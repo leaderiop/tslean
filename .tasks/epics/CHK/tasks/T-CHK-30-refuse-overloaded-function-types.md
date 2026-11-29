@@ -3,7 +3,7 @@ id: T-CHK-30
 title: "A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf4-impl-T-CHK-30
 claimed_at: "2026-11-29T17:47:55Z"
 size: S
@@ -64,10 +64,10 @@ For `type F = { (a: number): number; (...xs: number[]): number }` or a declared 
 - **Deleted:** none. **Kept unchanged:** `rest-function-types.test.ts`, `callable-object-types.test.ts` (T-CHK-29), goldens, corpus (unless a flip is justified).
 
 ## Acceptance criteria
-- [ ] Overload sets are refused, located; controls extract — `npx vitest run packages/front/test/overloaded-function-types.test.ts` exit 0.
-- [ ] Mutation: `> 1` to `> 2`, drop the check, check only when a later signature is rest, check only the first two: each fails a named test; report killed/survivors.
-- [ ] Corpus, goldens and census unchanged, or each change justified (R3); generators `--check` exit 0; census `cmp` exit 0 (report `../qadi` writes, T-TRK-16).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] Overload sets are refused, located; controls extract — `npx vitest run packages/front/test/overloaded-function-types.test.ts` exit 0.
+- [x] Mutation: `> 1` to `> 2`, drop the check, check only when a later signature is rest, check only the first two: each fails a named test; report killed/survivors.
+- [x] Corpus, goldens and census unchanged, or each change justified (R3); generators `--check` exit 0; census `cmp` exit 0 (report `../qadi` writes, T-TRK-16).
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - Do not confuse the implementation signature of a declaration overload with a visible overload.
@@ -78,3 +78,20 @@ For `type F = { (a: number): number; (...xs: number[]): number }` or a declared 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T18:05Z · wf4-impl-T-CHK-30 · in-progress → review
+- Did: fixture `packages/front/test/fixtures/overloaded-function-types/{input.ts,tsconfig.json}` and `packages/front/test/overloaded-function-types.test.ts` (22 tests). Refused `TSL-E230`, located at the use line, message pinned to `<label> with N call signatures: an overload set is outside v0 (one signature per function type)`: fixed-then-rest, rest-then-fixed, fixed-then-fixed, three and four signatures (the four-signature one ends in a rest overload), a generic-plus-fixed overload alias, an inline overload object type, `typeof ov` (an overloaded declaration) as a parameter, as a return type and as a field of an inline record, `xs.map(ov)` (refused at the call line), the interface `OverloadIface` (refused at its declaration, named) and its uses directly and through an alias, a record `HoldsOverloads` whose field is an overload set (refused as a whole, naming the field). Controls: single fixed signature (arrow and object-literal form), optional, single rest: still extract with the pinned `fn`. A single generic signature keeps `TSL-E111`. `typeof oneVisible` (one overload plus an implementation) maps to `fn` of its one visible overload, so the implementation signature is not counted. Pinned as on `main`: `callsOv` (only CALLS `ov`) is refused `TSL-E217` (its overload signatures have no body, `TSL-E230` "function ov has no body"; the one-row question is T-CHK-46), and no overload refusal is reported on the `ov(1)` line.
+- **Deviation (plan drift, no code change needed):** the Deliverable (`callSignatures.length > 1` refused, located, naming the count; length 1 unchanged; reads `certain`) is already on `main` since T-CHK-29 (`callableShape` admits a plain function type only with `calls.length === 1`, `callableObjectRefusal` refuses `calls > 1` first, with the count; recorded there as an accepted deviation, with a note handing the tests and mutations to this task). So Instruction 2 ("add the length check before `mapSignature`") is satisfied by the existing check; adding a second count check in `mapObject` would duplicate it at three call sites (`mapObject`, `mapIntersection`, interface pass 1) for no behaviour change. The only `types.ts` edit is the comment on that branch (points at this task and test; states that only the call-visible list counts). The T-CHK-29 note (the "drop the check" mutation is masked unless the tests pin the message) is handled: every refusal test pins the overload message and the count, so dropping the branch is killed (below). `mapSignature` and call lowering untouched.
+- Baseline: on `main` (`types.ts` of `main`, this fixture): 22/22 pass (identical behaviour: comment-only diff). Before T-CHK-29 (`types.ts` of `d7b61266`): 17 failed, 5 passed: every overload set EXTRACTED as `fn` of the first signature (C09.30); only the controls, `TSL-E111`, `callsOv` and the `ov(1)` line passed.
+- Code choice: `TSL-E230` (as T-CHK-24/T-CHK-29); no better row in spec 008; no new code, no CCR.
+- Acceptance:
+  - `npx vitest run packages/front/test/overloaded-function-types.test.ts` → exit 0, 22 passed
+  - Mutations (`mutate-T-CHK-30.py` in my scratch dir, each restores `types.ts`; `git diff` empty after): `gt1-to-gt2` (`shape.calls > 1` → `> 2`) KILLED (12 failed); `drop-overload-check` (branch disabled) KILLED (14); `only-when-later-rest` (an overload set is plain unless a later signature is rest, overload branch off) KILLED (15); `only-first-two-exactly-2` (refuse only exactly 2; 3+ admitted as plain) KILLED (3); `only-first-two-count-capped` (count `min(calls, 2)`) KILLED (2); `plain-allows-overloads` (`calls.length === 1` → `>= 1`, the T-CHK-29 survivor) KILLED (14); `count-dropped-from-message` KILLED (14). 7/7 killed, no survivors.
+  - Generators `--check` (`TMPDIR=$PWD/.tmp`): `gen-tsir-goldens` exit 0 (49 byte-identical), `gen-corpus-lean` exit 0 (132 byte-identical), `gen-loop-examples` exit 0, `gen-lean-grids` exit 0, `gen-lean-tokens` exit 0. Corpus, goldens, digest inputs unchanged (no regenerated artifact listed or changed).
+  - Census: `node scripts/tsl-census.mjs` on `../qadi` (a3ac039a) with the branch's `types.ts` and with `main`'s → `cmp` exit 0 (byte-identical). No census row carries the overload message (`grep -c "overload set"` → 0): the library overload sets the corpus reaches (`concat`, `replace`) are read as call signatures by call lowering, never mapped here; no flip. The committed `qadi.json` is stale against `../qadi` (sha c75220e committed vs a3ac039 live, as T-CHK-29 recorded): `cmp` against it exits 1 for that reason only; it was restored (`git checkout`), not in touches. `../qadi` writes (T-TRK-16): none, `git -C ../qadi status --porcelain` identical before and after (its own pre-existing `.planning/` changes untouched).
+  - `node scripts/check-plan.mjs` → exit 0 (524 tasks valid; 2 warnings: both trackers stale, by design on a branch)
+- Read-first check: no extracted overloaded declaration exists in `fixtures/` or `packages/*/test/fixtures` (grep for body-less `function` signatures finds only two single-signature `.d.ts` declarations in `panic-packages/rest`), so nothing flips.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `npx vitest run packages/front` → exit 0, 85 files, 5756 tests (includes `lower-panic`, `internal-error-sweep`, `scale-sweep`, `rest-function-types`, `callable-object-types`, unchanged; load 11.08 → 89.64 during the run); `npx vitest run packages/drt` → exit 0, 9 files, 302 tests (load 88.30).
+- Full `pnpm check`: not run (no §7 full-run path in the diff); the reviewer's §9 step 5 run is pending. baseline-only: n/a.
+- `git diff --stat main...HEAD`: `packages/front/src/types.ts` (comment, 3 lines), the test, `fixtures/overloaded-function-types/{input.ts,tsconfig.json}`, this task file; all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
+- Open: none. No `fixtures/README.md` row, as for the sibling front fixtures (T-CHK-29 precedent). Next: T-CHK-46 (overloaded DECLARATIONS: the duplicate `v:…#ov` rows visible in this fixture's outcomes) can start from this fixture.
