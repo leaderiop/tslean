@@ -1,10 +1,12 @@
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
+import { localSourceName } from "../src/lower/context.ts"
 import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
@@ -428,5 +430,75 @@ describe("T-SRC-04 a mutation of fresh storage (TSL-E313)", async () => {
       expect(found, name).toHaveLength(1)
       expect(found[0]?.message, name).toContain("the parameter `xs`")
     }
+  })
+})
+
+/** T-OUT-09 (C05.3, D-10 §2): the TSL-E313 message reads a local's source name through `idName`
+ * (`@ts-lean/tsir`), the only parser of `l:` ids. A numbered local (`l:x#2`, a shadowing binding,
+ * T-P0-58 §5.1) was named by its number: the old hand parse dropped everything up to the last `#`
+ * and reported "the local `2`". The message text is pinned whole, not as a fragment. */
+describe("T-OUT-09 a numbered local is named by its source name", () => {
+  const message = (operand: string): string =>
+    `A built-in that mutates its receiver is called on a value that is not a fresh temporary: \`Array#push\` mutates its receiver, ${operand}; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call`
+  const push = writerOf("Array", "push")
+  const NUMBERED_PARAMS = new Set(["l:p", "l:q#2"])
+
+  it("names `l:x#2`, `l:x#0` and `l:out#12` by their source name, never by the number", () => {
+    for (const [ref, name] of [["l:x#2", "x"], ["l:x#0", "x"], ["l:out#12", "out"], ["l:x", "x"]] as const) {
+      const found = findReceiverMutations([{ k: "expr", expr: call(idOf(push), varOf(ref), push) }], PARAMS)
+      expect(found.map((f) => f.what), ref).toEqual([`the local \`${name}\``])
+    }
+  })
+
+  it("renders the whole TSL-E313 message for Array#push and Map#set on `l:x#2` as it does for `l:x`", () => {
+    for (const [owner, member] of [["Array", "push"], ["Map", "set"]] as const) {
+      const writer = writerOf(owner, member)
+      const text = `A built-in that mutates its receiver is called on a value that is not a fresh temporary: \`${owner}#${member}\` mutates its receiver, the local \`x\`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call`
+      for (const ref of ["l:x", "l:x#2"]) {
+        const diagnostic = refuseReceiverMutation([{ k: "expr", expr: call(idOf(writer), varOf(ref), writer) }], PARAMS)
+        expect(diagnostic?.code, `${owner}#${member} on ${ref}`).toBe("TSL-E313")
+        expect(diagnostic?.message, `${owner}#${member} on ${ref}`).toBe(text)
+      }
+    }
+  })
+
+  it("keeps the module constant and parameter wording, and composes an element, a field and a cast of a numbered local", () => {
+    const cases: ReadonlyArray<readonly [TsirExpr, string]> = [
+      [varOf("v:input.ts#c"), "the module constant `c`"],
+      [varOf("v:src/m.ts#c"), "the module constant `c`"],
+      [varOf("l:p"), "the parameter `p`"],
+      [varOf("l:q#2"), "the parameter `q`"],
+      [{ k: "index", arr: varOf("l:x#2"), index: lit(0), ...container }, "an element of the local `x`"],
+      [{ k: "field", obj: varOf("l:x#2"), name: "items", optionalChain: false, ...container }, "the field `items` of the local `x`"],
+      [{ k: "assumeCast", arg: varOf("l:x#2"), to: { k: "num" }, assumption: "a:1" as never, ...container }, "the local `x`"],
+    ]
+    for (const [operand, what] of cases) {
+      const diagnostic = refuseReceiverMutation([{ k: "expr", expr: call(idOf(push), operand, push) }], NUMBERED_PARAMS)
+      expect(diagnostic?.message, what).toBe(message(what))
+    }
+  })
+
+  it("names a shadowing bare-block local of a source program by its source name", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tslean-receiver-mutation-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./**/*.ts"] }))
+      writeFileSync(
+        join(dir, "index.ts"),
+        "export function shadowPush(): number {\n  const x: number[] = []\n  {\n    const x: number[] = [1]\n    x.push(2)\n  }\n  return x.length\n}\n",
+      )
+      const { program, outcomes } = await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+      expect(outcomes.find((o) => o.decl === "v:index.ts#shadowPush")).toMatchObject({ status: "refused", codes: ["TSL-E313"] })
+      const found = program.diagnostics.filter((d) => d.code === "TSL-E313")
+      expect(found.map((d) => d.message)).toEqual([message("the local `x`")])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("localSourceName strips the numbering of a local id (the front suite pins it, not only ids.test.ts)", () => {
+    expect(localSourceName("l:x#2")).toBe("x")
+    expect(localSourceName("l:x#0")).toBe("x")
+    expect(localSourceName("l:out#12")).toBe("out")
+    expect(localSourceName("l:x")).toBe("x")
   })
 })
