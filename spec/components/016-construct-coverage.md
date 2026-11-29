@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.6 |
+> | Revision | 1.7 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.7 (2026-11-29): CCR-EL-243 — T-BLT-33 (C03.40): the `NonNullExpression` row and a note below the expressions table state what `x!` does in each position. On a plain operand it is the assumed unwrap (`getDM`, a model failure on `undefined`); inside an optional chain the same `nonNull` assumption is absorbed by the chain's single `Option`, so a present chain whose member returns `undefined` is `undefined` in Lean where Node throws a `TypeError`: the assumption being false, recorded, not a model failure. Making it a model failure is rejected (the absent chain would fail too). No code change; `packages/translate/test/nonnull-in-chain.test.ts` pins both emissions. |
 > | Change History | 1.6 (2026-11-29): CCR-EL-242 — T-BLT-25 (C03.25, C03.24): the `NewExpression` row states that `new Map()` carries the Lean type of its result (`JsMap.empty` names no value type; a receiver position or the copy constructor gave Lean none to synthesize), and records enum and literal-union Map keys as a deliberate limit refused by kind (TSL-E113 for the Map type, TSL-E205 for the entries constructor whose result is one); a Set of a literal union stays modelled. |
 > | Change History | 1.5 (2026-10-08): CCR-EL-225 — T-FLOW-16 (C01.12): the `AsExpression` row states the semantics of a cast from an option to its payload. `x as T` with `x: T \| undefined` is the same assumed unwrap as `x!`: the payload where the value is defined, and a model failure (`ModelError.unsupported`) where it is `undefined`, the cast's recorded `cast` assumption (ASSUMED) being violated. Node continues with `undefined` there; the divergence is the documented class "assumed cast violated", never a proven claim. |
 > | Change History | 1.4 (2026-10-06): CCR-EL-211 — T-BLT-08: the `NewExpression` row names the modelled constructor forms (`Map.new`, `Map.new:copy`, `Map.new:entries`, `Set.new`, `Set.new:array`, `Set.new:copy`); the `ForOfStatement` row states what the translator emits (arrays and sets; a string head is refused TSL-E500, `emitForOf`), the code-unit vs code-point decision being EL-COMP-012's. |
@@ -97,7 +98,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `ClassExpression` | refused (TSL-E214) | TSL-E214 — class expressions |
 | `OmittedExpression` | n/a | sparse array holes are outside the verified subset |
 | `AsExpression` | modelled | `assumeCast` with a recorded cast assumption; over an option cast to its payload (`xs[i] as number`, `m.get(k) as V`, `r as Rule` for `r: Rule \| undefined`) the value is the payload and `undefined` is a model failure, as for `x!` (CCR-EL-225) |
-| `NonNullExpression` | modelled | `assumeCast` with a recorded nonNull assumption |
+| `NonNullExpression` | modelled | `assumeCast` with a recorded nonNull assumption; on a plain operand the value is the payload and `undefined` is a model failure (EL-COMP-008, `TSL-E512` conversion paragraph); inside an optional chain (`o?.a.find(f)!.toFixed()`) the same assumption is absorbed by the chain, and a present chain whose member returns `undefined` is `undefined` in Lean where Node throws a `TypeError` (see the note below the table, CCR-EL-243) |
 | `SyntheticExpression` | n/a | synthetic; never appears in user code |
 | `SatisfiesExpression` | modelled | erased: satisfies only checks, never converts |
 | `TemplateSpan` | modelled | strConcat part |
@@ -105,6 +106,26 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `JsxElement` | refused (TSL-E214) | TSL-E214 — JSX is outside the verified subset |
 | `JsxSelfClosingElement` | refused (TSL-E214) | TSL-E214 — JSX is outside the verified subset |
 | `JsxAttribute` | refused (TSL-E214) | TSL-E214 — JSX is outside the verified subset |
+
+**The non-null assertion in two positions (CCR-EL-243).** `x!` lowers to
+`assumeCast` with a `nonNull` assumption wherever it is written, and the
+assumption is the author's: it is recorded in the assumption register
+(`a:nonNull.N` in the report) and the claim that rests on it is ASSUMED. On a
+plain operand (`xs.find(f)!.toFixed()`) the Lean model unwraps the option with
+`getDM` and **fails** on `none` (`TsLean.failModel TsLean.ModelError.unsupported`),
+the conversion EL-COMP-008 describes under `TSL-E512`. Inside an optional
+chain (`o?.a.find(f)!.toFixed()`) it is the same recorded assumption, but the
+chain's plumbing absorbs it: the chain carries one `Option`, which holds both
+"the chain was absent" (`o` is `undefined`, so the whole expression is
+`undefined`, ECMA-262 §13.3.9) and "the member returned `undefined`" (the
+assertion is false). The rest of the chain runs in the `some` branch of that
+`Option`, so a present chain whose member returns `undefined` yields `none` in
+Lean, the value `undefined`, where Node throws a `TypeError` on the next member
+access. The divergence is exactly the `nonNull` assumption being false; it is
+not a model failure and not a defect. A model failure on `none` there would
+also fail the absent chain, which is wrong, and telling the two apart would
+need a nested option, which the model never has (`TSL-E500`, one absent value
+per type).
 
 ## Types (`SyntaxKind` type kinds)
 
