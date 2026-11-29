@@ -1,6 +1,6 @@
 import type { Assumption, AssumptionId, SourceSpan, TsirType } from "@ts-lean/tsir"
 import type { CheckerAdapter, Node, SourceFile, VariableDeclaration, VariableDeclarationList } from "./tsapi.ts"
-import { certain, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
+import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
 import { spanOf } from "./span.ts"
 
 /** Trust annotator (T-P0-10, TSL-S4): every silent trust point becomes an
@@ -113,6 +113,9 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
     try {
       type = certain(() => adapter.typeAt(node))
     } catch (error) {
+      // Only a contained checker panic is set aside (T-CHK-13, T-CHK-41): any other error is a defect of the scan and is thrown,
+      // never recorded as an unknown node and read as the checker panicking.
+      if (!(error instanceof CheckerPanicError)) throw error
       // The type the checker cannot write is a numeric literal past the double range (T-CHK-35): a number, never `any`, so it is
       // answered. The declaration that spells or depends on it is refused `TSL-E218` by the lowering; a sibling declarator of
       // the same statement is not made "unanswered" by it.
