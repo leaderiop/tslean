@@ -44,9 +44,17 @@ function declared(result: Result): string[] {
   return result.program.modules.flatMap((m) => [...m.functions.map((f) => f.name), ...m.constants.map((c) => c.name)]).sort()
 }
 
+/** What a fault never changes: `fixed` rows (a declarator refused whatever the scan sees, e.g. a binding pattern), and
+ * `dependents`, a declaration refused with `code` exactly when the declaration it calls (`on`) is refused. */
+interface Around {
+  readonly fixed?: Readonly<Record<string, string>>
+  readonly dependents?: Readonly<Record<string, { readonly on: string; readonly code: string }>>
+}
+
 /** For each `trust.ts` read index of a fixture (`expected[at]` lists the declarations a fault at read `at` refuses), the
- * exact outcome rows of `names`, the declarations left in the program, and the declaration each TSL-E241 names. */
-function faultEveryRead(fixture: string, names: readonly string[], expected: readonly (readonly string[])[]): void {
+ * exact outcome rows of `names` (plus `around`), the declarations left in the program, and the declaration each TSL-E241
+ * names. */
+function faultEveryRead(fixture: string, names: readonly string[], expected: readonly (readonly string[])[], around: Around = {}): void {
   const dir = `${DIR}/${fixture}`
   it(`${fixture}: the fixture makes exactly the ${expected.length} trust.ts reads the table describes`, async () => {
     const result = await extract(dir, Number.POSITIVE_INFINITY)
@@ -56,9 +64,14 @@ function faultEveryRead(fixture: string, names: readonly string[], expected: rea
     it(`${fixture}: trust scan, fault at read ${at}: refuses ${refused.length === 0 ? "nothing" : refused.join(" and ")}`, async () => {
       const result = await extract(dir, at)
       expect(result.trustReads).toBe(expected.length)
-      const want = Object.fromEntries(names.map((name) => [name, refused.includes(name) ? "refused:TSL-E241" : "extracted:"]))
-      expect(rows(result, dir)).toEqual(want)
-      expect(declared(result)).toEqual(names.filter((name) => !refused.includes(name)).sort())
+      const row = (name: string): string => {
+        const dependent = around.dependents?.[name]
+        if (refused.includes(name)) return "refused:TSL-E241"
+        if (dependent !== undefined && refused.includes(dependent.on)) return `refused:${dependent.code}`
+        return "extracted:"
+      }
+      expect(rows(result, dir)).toEqual({ ...Object.fromEntries(names.map((name) => [name, row(name)])), ...around.fixed })
+      expect(declared(result)).toEqual(names.filter((name) => row(name) === "extracted:").sort())
       const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\S+) is not trusted/.exec(d.message)?.[1])
       expect(messages.sort()).toEqual([...refused].sort())
     })
@@ -163,6 +176,25 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
     expect(faulted.h).toBe("extracted:")
     const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\S+) is not trusted/.exec(d.message)?.[1])
     expect(messages.sort()).toEqual([...instances].sort())
+  })
+
+  /** The owner of an instance is the declarator whose name it equals or extends by `__`, never by a bare prefix: over
+   * `export const g = <T,>(x: T): T => x, g_ = 2` + `export const use = (): number => g(1)`, the 31 reads are the
+   * statement, `export` and list (0-2), g's declarator and its subtree (3-15), g_'s declarator (16-18), use's statement
+   * (19-29) and end of file (30). A fault in g's declarator refuses the instance `g__lit(1)` (and `use`, which calls it,
+   * TSL-E217), and not `g_`, although `g__lit(1)` starts with `g_` and `g_` is the longer name; a fault in g_'s declarator
+   * refuses g_ alone. Kills mutant V1 (the owner filter `startsWith(name)` without the `__` boundary). */
+  faultEveryRead("generic-sibling", ["g__lit(1)", "g_", "use"], [...repeat(["g__lit(1)", "g_"], 3), ...repeat(["g__lit(1)"], 13), ...repeat(["g_"], 3), ...repeat(["use"], 11), []], {
+    dependents: { use: { on: "g__lit(1)", code: "TSL-E217" } },
+  })
+
+  /** A binding-pattern declarator yields no extracted declaration, so an unknown inside it holds nobody: over
+   * `export const p = 1, { q } = { q: 2 }, r = 3` + `export const after = 4`, the 24 reads are the statement, `export` and
+   * list (0-2), p's declarator (3-5), the pattern declarator `{ q } = { q: 2 }` (6-13), r's (14-16), after's statement
+   * (17-22) and end of file (23). A fault inside the pattern refuses neither p nor r (the pattern itself stays refused
+   * TSL-E230 by the lowering). Kills mutant V4 (`ownsDeclaration` true for an unnamed declarator). */
+  faultEveryRead("pattern", ["p", "r", "after"], [...repeat(["p", "r"], 3), ...repeat(["p"], 3), ...repeat([], 8), ...repeat(["r"], 3), ...repeat(["after"], 6), []], {
+    fixed: { anonymous: "refused:TSL-E230" },
   })
 
   /** After the lowering fix, the `[]` of `e` reaches the scan as an unknown inside the statement that also holds `m` and

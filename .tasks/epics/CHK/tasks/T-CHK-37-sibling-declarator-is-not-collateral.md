@@ -3,7 +3,7 @@ id: T-CHK-37
 title: "A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan)"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf4-impl-T-CHK-37
 claimed_at: 2026-11-29T17:47:54Z
 size: S
@@ -140,3 +140,16 @@ In `export const a = 1, b = <refused or panicking>, c = 3` the declarators the l
   - [ ] **F3 (blocking, soundness, test gap):** nothing pins the `__` boundary of the owner match. Under V1, the reviewer probe (a throwaway fixture, not committed) `export const g = <T,>(x: T): T => x, g_ = 2` + `export const use = (): number => g(1)` with a fault at trust.ts reads 3-7 (g's declarator) leaves `g__lit(1)` and `use` **extracted**: the instance's owner becomes the sibling `g_` (the longest bare prefix), so an unknown in `g` is charged to nobody and the instance is trusted. The branch code is correct (reads 3-7 refuse `g__lit(1)` and `use`, `g_` extracted). Fix: add a sibling whose name extends a generic's name by a single `_` (e.g. add `g_ = 2` to `sibling-declarators/generic/input.ts`, or a new fixture), fault the generic declarator's reads, and assert that the instance is refused and `g_` is not; report V1 killed.
   - [ ] **F4 (minor, Goal: a sibling is not collateral):** no test faults the `pattern` fixture, so V4 (a pattern declarator's unknown holds `p` and `r`) survives. Fix: run `faultEveryRead("pattern", …)` (or one read inside `{ q } = { q: 2 }`) asserting that `p` and `r` stay extracted for a fault inside the pattern declarator; report V4 killed.
 - Full `pnpm check`: not run (§9 step 5 is for an approval). baseline-only: n/a.
+
+### 2026-11-29T18:52Z · wf4-impl-T-CHK-37 · in-progress → review
+- Did (review round 2 findings; base main 56449ee2 as rebased by the reviewer; `src/` unchanged, test-only fix):
+  - [x] **F3** fixed: new fixture `sibling-declarators/generic-sibling/input.ts` (`export const g = <T,>(x: T): T => x, g_ = 2` + `export const use = (): number => g(1)`, the reviewer's probe; a new fixture so the `generic` test's read index stays put) faulted at EVERY one of its 31 `trust.ts` reads with `faultEveryRead`: 0-2 (statement, `export`, list) refuse `g__lit(1)` and `g_`; 3-15 (g's declarator and its subtree) refuse `g__lit(1)` alone and `use` by TSL-E217 (it calls the refused instance), `g_` extracted; 16-18 `g_` alone; 19-29 `use` alone (TSL-E241); 30 nothing. `faultEveryRead` gained an optional `around` argument: `dependents` (a row refused with a given code exactly when the declaration it calls is refused) and `fixed` rows.
+  - [x] **F4** fixed: `faultEveryRead("pattern", ["p", "r", "after"], …, { fixed: { anonymous: "refused:TSL-E230" } })` over all 24 reads: 0-2 refuse `p` and `r`; 3-5 `p`; 6-13 (inside `{ q } = { q: 2 }`) nothing, `p` and `r` stay extracted; 14-16 `r`; 17-22 `after`; 23 nothing.
+- Acceptance / findings:
+  - `pnpm exec vitest run packages/front/test/sibling-declarators.test.ts` → exit 0, 131 passed (was 74: +32 `generic-sibling`, +25 `pattern`).
+  - Mutations (in the worktree, source restored after, `git diff --stat packages/front/src/extract.ts` empty): **V1** (`ownsDeclaration` filter `declaration.startsWith(name)`, longest-owner kept) **KILLED** (16 failed: generic-sibling reads 3-15 and 16-18); **V4** (`declarator.name === undefined` → `return true`) **KILLED** (8 failed: pattern reads 6-13). 2 run, 0 survivors.
+  - `pnpm exec vitest run packages/front/test/sibling-declarators.test.ts packages/front/test/lower-panic.test.ts packages/front/test/empty-tuple.test.ts packages/front/test/panic-survivors.test.ts` → exit 0, 4 files, 339 passed (load 23.72).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` "front hygiene: ok"; `node scripts/check-plan.mjs` exit 0 (524 tasks valid, only the two branch-stale tracker warnings, §5); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (49 byte-identical); `gen-corpus-lean.mjs --check` exit 0 (132 byte-identical).
+- Full `pnpm check`: not run (§7: no `scripts/**`, config, lockfile or `schema.ts` in the diff). baseline-only: n/a (reviewer's run).
+- Scope: new paths `packages/front/test/fixtures/sibling-declarators/generic-sibling/{input.ts,tsconfig.json}` (inside `touches`) and the test file; no tracker edit, no `fixtures/README.md` row (as for the other front test fixtures).
+- Deviations: none. Open: none.
