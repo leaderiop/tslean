@@ -3,7 +3,7 @@ id: T-FLOW-24
 title: "Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: wf6-impl-T-FLOW-24
 claimed_at: 2026-11-29T22:09:37Z
 size: M
@@ -127,3 +127,17 @@ relates: [T-FLOW-16, T-FLOW-05, T-P2-39]
 - Open: none.
 - Next: the reviewer rebases onto `main` (T-BLT-36 merged since; no shared file) and runs the full gate once.
 
+
+### 2026-11-30T00:30Z · wf6-rev-T-FLOW-24 · review → done
+- Reviewed (§9, in order): the diff against Deliverables 1–4, Out of scope, Pitfalls (projection only under `site.assumed`, no second flag; the arm record rebuilt to a declared record by the existing rule; `U | undefined` is two bindings, each `NARROW_FAIL`) and D-02 (one `convert.ts` case applied by `applyConversion`, no `emitExpr` special case). §7: files changed = touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations judged: 1 (`vitest.config.ts`, SPAWNING_TESTS; V8 edges by plan commit 0c428f34 on `main`) accepted, the file is required by rule (d) and the ordering is in the plan; 2 (`cast-assumption-report.test.ts`) accepted, `check-lean-seam` exit 0 and no open task touches it (`check-plan` exit 0); 3 (refusing a rebuild that fills `none`) accepted as the conservative, sound choice that keeps `conversion`'s `absent`/`missingOnWidening` parity invariant; 4/5 environmental, no effect on the tree.
+- Acceptance (re-run on the branch):
+  - `pnpm exec vitest run packages/translate/test/variant-cast.test.ts packages/cli/test/cast-assumption-report.test.ts packages/translate/test/convert.test.ts packages/translate/test/cast-option-unwrap.test.ts packages/translate/test/flow-conversions.test.ts` → exit 0, 5 files, 128 passed.
+  - Control: `main`'s `convert.ts` with the branch tests → `variant-cast.test.ts` 3 failed / 2 passed (the extraction/emission row, the Node-vs-Lean row and the emission-shape row fail; the two controls pass).
+  - Spec: `check-registries && check-links && check-ccr` → exit 0 (242 registered, 242 cited).
+  - `gen-tsir-goldens --check` → 49 byte-identical; `gen-corpus-lean --check` → 132 byte-identical.
+- Mutations (reviewer's own, `convert.ts` against `variant-cast.test.ts` + `convert.test.ts`): R1 drop the `absent.length > 0` refusal → KILLED (convert.test "would fill an optional field with none"); R2 the option branch returns the projection without the option unwrap → KILLED (3); R3 `then` not applied after the projection → KILLED (3); R4 the first variant regardless of tag → KILLED (4); R6 the projection without `site.assumed` → KILLED (3, the refusal rows and the control); R5 drop `own.union.id === union.id` → SURVIVED, equivalent: a variant record holds no tag field, so `tagOfRecord`'s fallback scans the unions in the same order as `variantOf` and returns the same tag (the guard is redundant, not a soundness check). Test mutations: T1 `left(R)` expected to agree → KILLED (Lean guard fails); T2 `optCast(Square)` Node outcome recorded as `NaN` → KILLED. Survivors: R5 (equivalent).
+- Cheap gates: `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (526 tasks, the 2 branch stale-tracker warnings by design); `check-lean-seam` 0; `check-translate-imports` 0; `check-lean-axioms TsLean` 0.
+- Rebased onto `main` e941bec1 (T-BLT-36 merge + T-CHK-42 claim: front/tsir/plan files, no overlap), no conflicts. R4: the task lists no regenerated artifact; the generators' `--check` and the full run confirm them unchanged.
+- Full run: `pnpm check` on the rebased tree (HEAD 4e49d2c9) → exit 0, "run-check: all steps passed"; ratchet `10841 tests, 0 unexpected failure(s), 3 known failure(s)` (the evaluate-decision KNOWN-FAILURE tests); DRT `pr` 88 functions, 17003 cases, divergences 0, flaky 0, harness 0. No flake re-runs needed (loadavg 5.23 9.12 10.62 at the end).
+- baseline-only: yes.
+- Open: none.
