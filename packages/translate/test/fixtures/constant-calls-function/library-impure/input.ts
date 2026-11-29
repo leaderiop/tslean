@@ -9,3 +9,7 @@ export const FRAC: number = floorHalf(7)
 export const viaRoll = (): number => roll() + 1
 export const VIA_ROLL: number = viaRoll()
 export const DIRECT: number = Math.random()
+// `sort` of more than one element is a merge sort Lean's evaluator does not unfold: the run names the call, in a callee as directly
+export const sorted = (xs: ReadonlyArray<number>): ReadonlyArray<number> => [...xs].sort((a, b) => a - b)
+export const SORTED: ReadonlyArray<number> = sorted([3, 1, 2])
+export const DIRECT_SORTED: ReadonlyArray<number> = [3, 1, 2].sort((a, b) => a - b)

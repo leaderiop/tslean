@@ -1,5 +1,5 @@
 import { constantFlows, exprParts, functionFlows, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
-import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import { BUILTIN_FLOW_FACTS, FORM_IDS } from "@ts-lean/tsir/builtins"
 import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
@@ -276,12 +276,51 @@ function deadZoneBlocker(constant: TsirConst, program: ProgramIndex): string | n
   return hit
 }
 
+/** T-OUT-19 (C10.16, D-05): the library calls a callee may hold in a constant's initialiser are the catalogue's facade forms
+ * (`@ts-lean/tsir/builtins#FORM_IDS`: `Math.floor`, `reduce`, `filter`, `some`, `sort`, `new Set`, …). Each is a
+ * deterministic function of its operands, with no randomness, clock or I/O, and is modelled by a `TsLean` row, so in a
+ * callee it is judged exactly as when the same call is written directly in the initialiser: the reference run
+ * ({@link checkConstant}, T-OUT-17) decides whether the run stays inside the model, and Lean's `rfl` checks it completes.
+ * A write a form performs (`sort` of a parameter) is a parameter write, refused on its own (`mutatesParams`). A library
+ * call with no facade form (`form: null`: an adapter operation, such as the Effect library's) has no row and no value
+ * Lean can compute; an opaque external (`Math.random`, `Date.now`, an unmodelled member) is an `extCall`, judged by
+ * {@link firstExternal}. */
+const PURE_LIBRARY_FORMS: ReadonlySet<string> = new Set(FORM_IDS)
+
+/** The first library call of the function (lambda bodies included) that is not a pure facade form, by its model id
+ * (`null`: none). */
+function unmodelledLibraryCall(fn: TsirFunction): string | null {
+  let found: string | null = null
+  walkStmts(fn.body, { expr: (e) => { if (found === null && e.k === "libCall" && (e.form === null || !PURE_LIBRARY_FORMS.has(e.form))) found = String(e.model) } })
+  return found
+}
+
+/** The first opaque external operation reachable from `start` over call and value edges (reference order, depth first),
+ * by its id without the `x:` prefix, so the refusal names the call that has no model (`null`: none). */
+function firstExternal(start: string, program: ProgramIndex): string | null {
+  const seen = new Set<string>()
+  const visit = (current: string): string | null => {
+    if (seen.has(current)) return null
+    seen.add(current)
+    for (const ref of program.references(current)) {
+      if (ref.edge === "external") return ref.target.replace(/^x:/, "")
+      if ((ref.edge === "call" || ref.edge === "value") && program.declaration(ref.target)?.kind === "function") {
+        const hit = visit(ref.target)
+        if (hit !== null) return hit
+      }
+    }
+    return null
+  }
+  return visit(start)
+}
+
 /** T-OUT-15 (C10.12): why the initialiser of constant `constant` cannot be evaluated to a value in its `def` (`null`: it
  * can). JavaScript evaluates the initialiser once, at module load, in source order. So the initialiser is a value only
  * when everything it reaches over call and value edges is
  *
- *  - a function that cannot fail or hang the load: no `throws` (a throw fails the load of the module), no effect or
- *    opaque external (no value Lean can hold), no write into a parameter, not recursive and loop-free (a
+ *  - a function that cannot fail or hang the load: no `throws` (a throw fails the load of the module), no opaque
+ *    external and no library call without a facade form (no value Lean can hold; a pure facade form such as `Math.floor`
+ *    or `reduce` is judged by the reference run, as in the initialiser, T-OUT-19), no write into a parameter, not recursive and loop-free (a
  *    `partial_fixpoint` and a `Loop.run` are not reduced by Lean, which checks that the computation
  *    completes: the `rfl` proof in the `def`);
  *  - declared BEFORE the constant, when it is a declaration of the same module: the callee is evaluated at the
@@ -306,7 +345,7 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
   while (queue.length > 0) {
     const current = queue.shift()!
     for (const ref of program.references(current)) {
-      if (ref.edge === "external") return `${current === id ? "its initialiser" : local(current)} calls an external library operation that has no model (it has no value Lean can compute)`
+      if (ref.edge === "external") return `${current === id ? "its initialiser" : local(current)} calls an external library operation that has no model: \`${ref.target.replace(/^x:/, "")}\` (it has no value Lean can compute)`
       if (ref.edge !== "call" && ref.edge !== "value") continue
       const decl = program.declaration(ref.target)
       if (decl === undefined || decl.kind === "type") continue // a missing declaration is TSL-E507's
@@ -320,8 +359,14 @@ function evaluationBlocker(constant: TsirConst, program: ProgramIndex): string |
       if (decl.kind === "constant" || seen.has(ref.target)) continue
       seen.add(ref.target)
       const fn = decl.node
+      // An opaque external is named before the throw it is also counted as (an unmodelled call's result, and whether it
+      // throws, are unknown): the refusal says which call has no value Lean can compute (T-OUT-19).
+      const external = program.reachesExternal(ref.target) ? firstExternal(ref.target, program) : null
+      if (external !== null) return `it calls ${name}, which reaches an external library operation that has no model: \`${external}\` (it has no value Lean can compute)`
       if (program.throws(ref.target) || fn.throws !== null || fn.effects.throws) return `it calls ${name}, which may throw (JavaScript fails to load the module when an initialiser throws)`
-      if (fn.effects.libEffects.length > 0) return `it calls ${name}, which uses the library effect ${fn.effects.libEffects.map((e) => `\`${String(e)}\``).join(", ")}`
+      // A pure facade form is no blocker (T-OUT-19): the reference run and `rfl` judge it, as in the initialiser itself.
+      const unmodelled = unmodelledLibraryCall(fn)
+      if (unmodelled !== null) return `it calls ${name}, which uses the library call \`${unmodelled}\`, which has no facade form (it has no value Lean can compute)`
       if (fn.effects.async) return `it calls ${name}, which is asynchronous`
       if (program.reachesExternal(ref.target)) return `it calls ${name}, which reaches an external library operation that has no model`
       if (program.fixedError(ref.target)) return `it calls ${name}, whose error type is fixed to TslValue`

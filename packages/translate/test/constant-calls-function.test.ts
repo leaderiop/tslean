@@ -560,12 +560,14 @@ describe("a constant that calls a module function using a modelled, pure library
       ["STAMP", /calls `stamp`, which reaches an external library operation that has no model: `es\/DateConstructor#now`/],
       ["VIA_ROLL", /calls `viaRoll`, which reaches an external library operation that has no model: `es\/Math#random`/],
       ["DIRECT", /its initialiser calls an external library operation that has no model: `es\/Math#random`/],
-      ["FRAC", /leaves the verified model when the module loads/],
+      ["FRAC", /leaves the verified model when the module loads: `Math\.floor\(<a non-integral number>\)`/],
+      ["SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
+      ["DIRECT_SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
     ] as const) {
       expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
       expect(of(name).detail, name).toMatch(detail)
     }
-    for (const name of ["roll", "stamp", "viaRoll", "floorHalf"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    for (const name of ["roll", "stamp", "viaRoll", "floorHalf", "sorted"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
     // Node loads it: the refusals are coverage (no value Lean can compute, or one the model erases), not a defect of the source.
     expect((await nodeLoad(impure)).status).toBe(0)
   })
