@@ -39,8 +39,10 @@ import { localCopySymbol, localSymbol, recordCtorSymbol, recordSortSymbol, selec
  * - **Bounds.** Loops unroll to `N` iterations; a live path that still
  *   satisfies the loop condition after the last iteration asserts
  *   `bound-exceeded`, which the script forbids. BOUNDED therefore means "no
- *   violation among executions with at most N iterations per loop entry and
- *   array inputs of length at most N" (spec 010 §5–§6).
+ *   violation among executions with at most N iterations per loop entry,
+ *   array inputs of length at most N and top-level string inputs of at most
+ *   max(N, L) code units, L derived from the function's own literals"
+ *   (`stringBound`, spec 010 §5–§6).
  * - **Unsupported forms** are collected in `unsupported` (one shared list
  *   for every branch and iteration); any entry makes the whole query
  *   `unknown` in the driver. */
@@ -69,6 +71,90 @@ export interface EncodeSpecs {
 
 export const JS_NUM = "JsNum"
 const STR = "(Seq (_ BitVec 16))"
+
+/** The widest string-length bound the encoder widens to (T-RUN-10, spec 010
+ * section 6). See the measurement in the task's handoff: Z3 answers the
+ * `===` and `.length` queries of a 64-code-unit literal at S = 64 far below
+ * the 2000 ms default query timeout, with headroom for a loaded machine. */
+export const STRING_BOUND_CAP = 64
+
+/** The string-length bound of one function and why it could not be reached. */
+export interface StringBound {
+  /** S: the `(<= (seq.len s) S)` bound of every top-level string input. */
+  readonly bound: number
+  /** Non-empty when a literal or threshold exceeds both the depth and the
+   * cap: the function is encoded at `bound` and its queries are `unknown`. */
+  readonly reasons: readonly string[]
+}
+
+const LENGTH_RELATIONS: ReadonlySet<string> = new Set(["lt", "le", "gt", "ge", "eq", "ne"])
+
+/** The string-length bound of `fn` at depth N (T-RUN-10, spec 010 section 6):
+ * S = max(N, L), L the larger of (i) the longest string literal (in UTF-16
+ * code units) of the parameter types, the body and the given specs, switch
+ * case values included, and (ii) one more than the integer part of every
+ * number literal a string's `.length` is compared with (either operand
+ * order). Pure; it walks the function and the specs once. An L above both
+ * N and STRING_BOUND_CAP is never clamped silently: S is max(N, cap) and
+ * `reasons` names what did not fit. */
+export function stringBound(fn: TsirFunction, specs: EncodeSpecs | undefined, depth: number, types: TypeTable): StringBound {
+  let literal = 0
+  let threshold = 0
+  const isString = (type: TsirType): boolean => {
+    const resolved = types.resolve(type)
+    if (resolved.k !== "type") return false
+    return resolved.ty.k === "str" || (resolved.ty.k === "lit" && typeof resolved.ty.value === "string")
+  }
+  const isStringLength = (node: Record<string, unknown>): boolean =>
+    node.k === "field" && node.name === "length" && isString((node.obj as TsirExpr).type)
+  const numberLit = (node: Record<string, unknown>): number | undefined =>
+    node.k === "lit" && typeof node.value === "number" && Number.isFinite(node.value) && node.value >= 0 ? node.value : undefined
+  const compared = (a: unknown, b: unknown): void => {
+    if (a === null || typeof a !== "object" || b === null || typeof b !== "object") return
+    const value = numberLit(b as Record<string, unknown>)
+    if (value !== undefined && isStringLength(a as Record<string, unknown>)) threshold = Math.max(threshold, Math.floor(value) + 1)
+  }
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item)
+      return
+    }
+    if (node === null || typeof node !== "object") return
+    const o = node as Record<string, unknown>
+    if (o.k === "lit" && typeof o.value === "string") literal = Math.max(literal, o.value.length)
+    // Switch case values (a TSIR `CaseMatch`): raw literals, not `lit` nodes.
+    if (o.k === "literal" && Array.isArray(o.values)) {
+      for (const value of o.values) if (typeof value === "string") literal = Math.max(literal, value.length)
+    }
+    if (o.k === "num" && typeof o.op === "string" && LENGTH_RELATIONS.has(o.op) && Array.isArray(o.args) && o.args.length === 2) {
+      compared(o.args[0], o.args[1])
+      compared(o.args[1], o.args[0])
+    }
+    if (o.k === "eq") {
+      compared(o.l, o.r)
+      compared(o.r, o.l)
+    }
+    for (const [key, value] of Object.entries(o)) if (key !== "span") visit(value)
+  }
+  // String literal parameter types (`coupon: "FLASH"`, asserted equal to the literal in declareParam).
+  for (const param of fn.params) visit(param.type)
+  visit(fn.body)
+  if (specs !== undefined) {
+    visit(specs.requires)
+    visit(specs.ensures)
+  }
+  const needed = Math.max(literal, threshold)
+  if (needed <= depth) return { bound: depth, reasons: [] }
+  if (needed <= STRING_BOUND_CAP) return { bound: needed, reasons: [] }
+  const reasons: string[] = []
+  if (literal > depth && literal > STRING_BOUND_CAP) {
+    reasons.push(`string literal of ${literal} code units exceeds the string bound cap ${STRING_BOUND_CAP}`)
+  }
+  if (threshold > depth && threshold > STRING_BOUND_CAP) {
+    reasons.push(`string length threshold of ${threshold} code units exceeds the string bound cap ${STRING_BOUND_CAP}`)
+  }
+  return { bound: Math.max(depth, STRING_BOUND_CAP), reasons }
+}
 const BOOL = "Bool"
 const MAX_SAFE = "9007199254740991"
 
@@ -388,6 +474,8 @@ class Encoder {
   private readonly types: TypeTable
   private readonly tsir: TsirModule
   private readonly depth: number
+  /** S: the length bound of a top-level string input (stringBound; arrays keep `depth`). */
+  private stringBound: number
   /** Every flow site of the function body by its value node (T-FLOW-09), for the encoded-sort check in `expr`. */
   private readonly sitesOf = new Map<TsirExpr, readonly FlowSite[]>()
   /** `rule@path` of the sites already reported: one entry per site, whichever check finds it first. */
@@ -405,9 +493,13 @@ class Encoder {
     this.types = programTypeTable([tsir])
     this.tsir = tsir
     this.depth = depth
+    this.stringBound = depth
   }
 
   run(fn: TsirFunction, specs: EncodeSpecs | undefined): EncodeResult {
+    const strings = stringBound(fn, specs, this.depth, this.types)
+    this.stringBound = strings.bound
+    for (const reason of strings.reasons) this.reportUnsupported(reason)
     const env = new Map<string, Val>()
     for (const param of fn.params) env.set(param.id, this.declareParam(param.id, param.type))
     this.resultSort = this.sortOf(fn.result) ?? ""
@@ -493,7 +585,8 @@ class Encoder {
     // An unencodable parameter is left undeclared; any read is unsupported.
     if (sort === undefined) return { t: name, s: "" }
     this.declarations.push(`(declare-const ${name} ${sort})`)
-    if (sort.startsWith("(Seq ")) this.assertions.push(`(assert (<= (seq.len ${name}) ${this.depth}))`)
+    // A top-level string input is bounded by S, an array input by N (spec 010 section 6, T-RUN-10).
+    if (sort.startsWith("(Seq ")) this.assertions.push(`(assert (<= (seq.len ${name}) ${sort === STR ? this.stringBound : this.depth}))`)
     if (sort === JS_NUM) this.numInputs.add(name)
     // Every JavaScript input is well-formed (a fraction's part lies in
     // (0, 1), its floor inside [−2^52, 2^52)): true of every input, so

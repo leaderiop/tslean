@@ -169,9 +169,11 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
     expect(await specOf(guarded("lenEq", op("eq", len(v("s", STR)), n(6))), "lenEq", 3)).toMatchObject({ kind: "counterexample" })
   }, 60_000)
 
-  it("case 2: s + \"x\" === \"abcdef\" is refuted at depth 3 (the input is 5 long)", async () => {
-    const spec = await specOf(guarded("cat", eq(concat(v("s", STR), s("x")), s("abcdef"))), "cat", 3)
+  // The task text writes `s + "x" === "abcdef"`, which no s satisfies (it ends in "f"); "abcdex" keeps its point: the input is 5 long.
+  it("case 2: s + \"x\" === \"abcdex\" is refuted at depth 3 (the input s = \"abcde\" is 5 long)", async () => {
+    const spec = await specOf(guarded("cat", eq(concat(v("s", STR), s("x")), s("abcdex"))), "cat", 3)
     expect(spec).toMatchObject({ kind: "counterexample" })
+    if (spec.kind === "counterexample") expect(binding(spec.model, "s")).toBeDefined()
   }, 60_000)
 
   it("case 2: a string literal type parameter longer than depth is not vacuous (coupon: \"FLASH\")", async () => {
