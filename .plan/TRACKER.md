@@ -359,5 +359,4 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-TRK-14](../.tasks/epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `claimed` | wf2-impl-T-TRK-14 | `tests/check-step-10-spawn.test.ts`, `vitest.config.ts` |
 | [T-CLAIM-10](../.tasks/epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `claimed` | wf2-impl-T-CLAIM-10 | `fixtures/apps/spec-claims.ts`, `fixtures/README.md`, `packages/cli/test/report.test.ts`, `fixtures/golden/tsir/**`, `lean/TsLeanCorpus/**`, `lean/TsLeanCorpus.lean`, `packages/cli/test/golden/corpus.report.digest.json`, `.reports/tsl/drt/pr.json`, `.reports/tsl/drt/nightly.json`, `.reports/tsl/census/qadi.json` |
