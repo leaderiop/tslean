@@ -3,7 +3,7 @@ id: T-OUT-25
 title: "Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: wf4-impl-T-OUT-25
 claimed_at: 2026-11-29T18:30:21Z
 size: S
@@ -84,3 +84,16 @@ T-OUT-21 (C10.18) added the refusal as the existing `TSL-E500` with a specific d
 - Deviations: none. T-OUT-23 is `todo`, so no other depth refusal is stated (Read first, item 3).
 - Open: none.
 - Next: the reviewer re-runs the test and the spec checks; T-OUT-23 (or T-OUT-24, if it changes the budget) must extend this clause, and the pin test fails if the budget or the stem changes without the spec.
+
+### 2026-11-29T20:40Z · wf4-rev-T-OUT-25 · review → done
+- Reviewed (§9, a different agent from the implementer; nothing taken from the implementer's log): diff vs Deliverables 1-3, Out of scope (no change to the estimate, budget or constants: `funs.ts` untouched) and the Pitfall (the clause disclaims exactness: "it does not promise that every function Lean rejects on depth is refused"). The row's prose on the estimate (block elements nest, nested block below its element, each `else if` rung one deeper) checked against `elaborationDepth`, `NEST_COST`, `ELSE_IF_STEP` and the refusal text in `emitFunction`: accurate. §7: `git diff --stat main...HEAD` lists only the task file and the 3 `touches` paths; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. CCR-EL-244 is the claim-commit reservation, prepended to `spec/README.md` (revision 1.245) and cited in spec 008's Change History (1.48). Deviation (the nested `.lake/.lake` copy removed by the implementer): setup only, untracked, no effect on the tree; accepted.
+- Acceptance (re-run in the worktree):
+  - `pnpm vitest run packages/translate/test/elaboration-depth-spec.test.ts` → exit 0, 5 passed
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 176 active links OK; 241 registered, 241 cited)
+  - `node scripts/check-plan.mjs` → exit 0, 524 tasks valid (2 warnings: both trackers stale on the branch, by design)
+  - `pnpm check` (once, on the tree rebased onto main 56449ee2, HEAD 9fefd539 before this commit) → exit 0; Test Files 1 failed | 310 passed, Tests 3 failed | 10604 passed: the only failures are the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; `run-check: all steps passed`. Load average 18.66 at start, 20.34 at the end.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok).
+- Mutations (reviewer's own script, judged by the new test): 14 run, 14 KILLED, 0 survivors. Code: C1 budget 400→399; C2 detail "into smaller functions"→"into helpers"; C3 detail drops "(Lean's `maxRecDepth`)"; C4 code E500→E599; C5 threshold ×3; C6 plain element cost 1→2; C7 "elaboration steps"→"steps". Spec: S1 callers E507→E502; S2 `maxRecDepth` 512→256; S3 quoted budget 400→401; S4 drops "a heuristic, not a proof"; S5 drops "never a silent value"; S6 `ELABORATION_BUDGET` = 450; S7 drops the CCR cite. Tree restored and clean after each.
+- Rebase: onto main 56449ee2 (T-TRK-35, T-CLAIM-EXIT claim: neither touches translate or spec 008), no conflicts. Reviewer duty R4: no regenerated artifact listed or changed; nothing to regenerate.
+- Baseline-only: yes
+- Findings: none. Approved.
