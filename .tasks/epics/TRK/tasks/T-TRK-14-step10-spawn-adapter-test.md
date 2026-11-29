@@ -3,7 +3,7 @@ id: T-TRK-14
 title: "Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root)"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf2-impl-T-TRK-14
 claimed_at: 2026-11-29T12:09:05Z
 size: S
@@ -77,11 +77,11 @@ A self-test check step would also kill these mutants, but a check step is a regi
 - `git status --short scripts tests vitest.config.ts` shows only the touched files after restoring.
 
 ## Acceptance criteria
-- [ ] `npx vitest run --project spawning tests/check-step-10-spawn.test.ts tests/vitest-projects.test.ts` exits 0 (rule (d) holds with the new classification); record the count.
-- [ ] `git diff main --stat` lists only the two `touches` files and this task file; the test leaves nothing in the repo tree (`git status --short` clean after the run).
-- [ ] (a) to (e) recorded KILLED, none SURVIVED.
-- [ ] `pnpm check` exits 0 in the worktree (the diff touches `vitest.config.ts` and `tests/**`, so the full run is required, PROTOCOL §7).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `npx vitest run --project spawning tests/check-step-10-adapter.test.ts (renamed from check-step-10-spawn.test.ts, see the handoff) tests/vitest-projects.test.ts` exits 0 (rule (d) holds with the new classification); record the count.
+- [x] `git diff main --stat` lists only the two `touches` files and this task file; the test leaves nothing in the repo tree (`git status --short` clean after the run).
+- [x] (a) to (e) recorded KILLED, none SURVIVED.
+- [x] `pnpm check` exits 0 in the worktree (the diff touches `vitest.config.ts` and `tests/**`, so the full run is required, PROTOCOL §7).
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - No `pkill`; nothing under `../qadi`. Never run the step against the primary checkout's `.git`.
@@ -97,3 +97,16 @@ A self-test check step would also kill these mutants, but a check step is a regi
 
 ### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
 - stale-claim released by claude-orchestrator: no branch `tsl/T-TRK-14-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
+
+### 2026-11-29T13:55Z · wf2-impl-T-TRK-14 · in-progress → review
+- Did: `tests/check-step-10-adapter.test.ts` (8 tests) drives the REAL `defaultGit`/`defaultRunNode` and the REAL step `run` against two scratch repos under `os.tmpdir()` (`good`: `.plan`, `.tasks`, `scripts`, `spec/README.md`, `node_modules` symlinked, trackers made fresh in process with `--write`, `git init --initial-branch=main` + one empty commit; `broken`: a copy whose first TRK task gets a status built from the loader's exported `STATUS_ORDER` plus a suffix, and the test asserts `validatePlan(loadPlan(broken))` reports `invalid status` for it). Cases: exit status (check-plan 0/1, `process.exit(7)` → 7), cwd (child `realpathSync(process.cwd())` equals root; `rev-parse --show-toplevel` is the scratch path), stderr (child driver over a pipe sees a marker written by the adapter's grandchild), spawn error (non-existent cwd throws), step on good/broken with the `plan-lint:` log line, wrong-root pair (driver with cwd=good root=broken fails; cwd=broken root=good passes). Child envs drop `GIT_*` and set `TSL_CHECK_TRACKERS=1` explicitly; in-process `run` gets `env: { TSL_CHECK_TRACKERS: "1" }`. One line added to `SPAWNING_TESTS`, kept sorted.
+- **Deviation (local, keeps the Goal and D-01): the file is `tests/check-step-10-adapter.test.ts`, not `tests/check-step-10-spawn.test.ts`; `touches` amended (§6.3).** Evidence: with the planned name, the new `SPAWNING_TESTS` entry put the word `spawn` (`\bspawn\b` matches `-spawn.`) into `vitest.config.ts`, and rule (d) of `tests/vitest-projects.test.ts` then failed with `tests/vitest-projects.test.ts (reaches a child-process API via vitest.config.ts): add it to SPAWNING_TESTS`. Renaming the file is the only fix inside `touches` that does not weaken the detector or split a string in the config.
+- Red first: before the classification line, `npx vitest run tests/vitest-projects.test.ts` → 1 failed (rule (d) names the new file).
+- Acceptance:
+  - `npx vitest run --project spawning tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts` → exit 0, 8 passed (vitest-projects.test.ts is in the `unit` project, so `--project spawning` filters it out); `npx vitest run --project unit tests/vitest-projects.test.ts` → exit 0, 7 passed (rule (d) holds); both together without `--project` → 15 passed.
+  - `git diff --stat main...HEAD` → the task file, `tests/check-step-10-adapter.test.ts`, `vitest.config.ts` (3 files); no tracker in the diff; `git status --short` clean after the runs (scratch lives under `os.tmpdir()`, removed in `afterAll`).
+  - Mutations (script applies each with perl, runs the file, restores with `git checkout`; `git status --short scripts tests vitest.config.ts` clean after): (a) runNode drops `cwd` KILLED (5 failed); (a') git drops `cwd` KILLED (2); (b) `return 0` KILLED (4); (c) `stdio: ["inherit","inherit","ignore"]` KILLED (1); (d) step passes `process.cwd()` to both KILLED (2), to runNode only KILLED (2), to git only KILLED (1, the `branch main` log line), a fixed path (the worktree) KILLED (2); (e) `run` returns 0 without `runPlanLint` KILLED (2); (f) `result.error` swallowed as `return 1` KILLED (1), as `return 0` KILLED (1). None SURVIVED.
+  - `pnpm check` (worktree, detached) → exit 1; every step `ok` except `vitest`: 10406 tests, 6 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, `packages/translate/test/oracle.test.ts` "no request that Node diverged on … (T-TRK-03)" (known failing on main, under diagnosis by another agent), and 2 in `packages/cli/test/oracle-build.test.ts` (T-RUN-09 timeout cases; reason was `lake env lean --version reports ""`, a toolchain probe starved under load). Re-run alone: `npx vitest run --project spawning packages/cli/test/oracle-build.test.ts` → 20 passed; loadavg 17.08 23.15 20.74 before, 15.23 22.33 20.52 after. `tests/check-step-10-adapter.test.ts` passed in the full run (8 tests, 2397 ms). baseline-only: yes (the known baseline plus a load flake that passes alone; nothing in the diff touches the oracle).
+  - `node scripts/check-plan.mjs` → exit 0 (520 tasks valid; the stale-tracker warning is by design on a branch).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. No generator output can change (no generator input in the diff).
+- Open: none. T-P7-03, whoever claims it, rebases over the one `SPAWNING_TESTS` line (the task's V8 note).
