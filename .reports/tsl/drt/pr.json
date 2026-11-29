@@ -178,6 +178,10 @@
       "tsirHash": "1c34e0f47c7293e3e051de5b477fa0befe712aeb1f262d4ac139a8089a9d8da8"
     },
     {
+      "path": "apps/spec-claims.ts",
+      "tsirHash": "865bab02134edca7738662bf8bfad05b6b1d6517e357528caeff047d95c825bd"
+    },
+    {
       "path": "apps/tagged-data-union.ts",
       "tsirHash": "ac68ca2cecb7cf59d7e480e55e232f842aed3d608c52c31e3009322742439842"
     },
@@ -196,10 +200,10 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 86,
-    "cases": 16603,
-    "agree": 14591,
-    "ok": 14591,
+    "functions": 88,
+    "cases": 17003,
+    "agree": 14991,
+    "ok": 14991,
     "throw": 0,
     "outOfModel": 2012,
     "outside": {
@@ -1288,6 +1292,32 @@
       "seed": 2142755289,
       "cases": 200,
       "distinctInputs": 190,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/spec-claims.ts#grantIgnoringRevocation",
+      "seed": 146243234,
+      "cases": 200,
+      "distinctInputs": 4,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/spec-claims.ts#grantWhenAllowed",
+      "seed": 72127395,
+      "cases": 200,
+      "distinctInputs": 4,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,

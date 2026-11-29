@@ -178,6 +178,10 @@
       "tsirHash": "1c34e0f47c7293e3e051de5b477fa0befe712aeb1f262d4ac139a8089a9d8da8"
     },
     {
+      "path": "apps/spec-claims.ts",
+      "tsirHash": "865bab02134edca7738662bf8bfad05b6b1d6517e357528caeff047d95c825bd"
+    },
+    {
       "path": "apps/tagged-data-union.ts",
       "tsirHash": "ac68ca2cecb7cf59d7e480e55e232f842aed3d608c52c31e3009322742439842"
     },
@@ -192,20 +196,20 @@
   ],
   "profile": "nightly",
   "seed": 1592606800,
-  "casesPerFunction": 12049,
+  "casesPerFunction": 11765,
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 86,
-    "cases": 1000070,
-    "agree": 878556,
-    "ok": 878556,
+    "functions": 88,
+    "cases": 1000028,
+    "agree": 881365,
+    "ok": 881365,
     "throw": 0,
-    "outOfModel": 121514,
+    "outOfModel": 118663,
     "outside": {
-      "fail:nonIntegral": 60186,
-      "fail:unsafeNumber": 13132,
-      "none:external": 48196
+      "fail:nonIntegral": 58803,
+      "fail:unsafeNumber": 12800,
+      "none:external": 47060
     },
     "divergences": 0,
     "flaky": 0,
@@ -215,9 +219,9 @@
     {
       "key": "v:apps/combining-algorithms.ts#batchDecide",
       "seed": 13040064,
-      "cases": 12049,
-      "distinctInputs": 7262,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7098,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -228,9 +232,9 @@
     {
       "key": "v:apps/combining-algorithms.ts#denyOverrides",
       "seed": 73285563,
-      "cases": 12049,
-      "distinctInputs": 336,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 334,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -241,9 +245,9 @@
     {
       "key": "v:apps/combining-algorithms.ts#firstApplicable",
       "seed": 1919764072,
-      "cases": 12049,
+      "cases": 11765,
       "distinctInputs": 335,
-      "ok": 12049,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -254,9 +258,9 @@
     {
       "key": "v:apps/combining-algorithms.ts#soloDecision",
       "seed": 81152847,
-      "cases": 12049,
-      "distinctInputs": 1178,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 1159,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -267,24 +271,24 @@
     {
       "key": "v:apps/decision-fold.ts#evalNode",
       "seed": 2012872275,
-      "cases": 12049,
-      "distinctInputs": 11593,
-      "ok": 11780,
+      "cases": 11765,
+      "distinctInputs": 11325,
+      "ok": 11505,
       "throw": 0,
-      "outOfModel": 269,
+      "outOfModel": 260,
       "outside": {
-        "fail:nonIntegral": 269
+        "fail:nonIntegral": 260
       },
-      "outOfModelRatio": 0.0223,
+      "outOfModelRatio": 0.0221,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/decisions-fail-closed.ts#evaluate",
       "seed": 838678387,
-      "cases": 12049,
-      "distinctInputs": 1181,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 1159,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -295,9 +299,9 @@
     {
       "key": "v:apps/decisions-fail-closed.ts#resolverAnonymous",
       "seed": 1980495598,
-      "cases": 12049,
-      "distinctInputs": 6519,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6375,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -308,9 +312,9 @@
     {
       "key": "v:apps/decisions-fail-closed.ts#resolverNever",
       "seed": 968053585,
-      "cases": 12049,
-      "distinctInputs": 6536,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6411,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -334,9 +338,9 @@
     {
       "key": "v:apps/evaluator-kernels.ts#allOf",
       "seed": 2004624756,
-      "cases": 12049,
+      "cases": 11765,
       "distinctInputs": 31,
-      "ok": 12049,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -347,9 +351,9 @@
     {
       "key": "v:apps/evaluator-kernels.ts#anyOf",
       "seed": 1621883404,
-      "cases": 12049,
+      "cases": 11765,
       "distinctInputs": 31,
-      "ok": 12049,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -360,9 +364,9 @@
     {
       "key": "v:apps/evaluator-kernels.ts#hasActedPolicy",
       "seed": 1713885375,
-      "cases": 12049,
+      "cases": 11765,
       "distinctInputs": 3,
-      "ok": 12049,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -373,9 +377,9 @@
     {
       "key": "v:apps/evaluator-kernels.ts#hasNotActedPolicy",
       "seed": 965731319,
-      "cases": 12049,
+      "cases": 11765,
       "distinctInputs": 3,
-      "ok": 12049,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -399,9 +403,9 @@
     {
       "key": "v:apps/evaluator-kernels.ts#notHasActedNaive",
       "seed": 1056670848,
-      "cases": 12049,
+      "cases": 11765,
       "distinctInputs": 3,
-      "ok": 12049,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -412,9 +416,9 @@
     {
       "key": "v:apps/field-path-shape.ts#compareFieldPaths",
       "seed": 1657870798,
-      "cases": 12049,
-      "distinctInputs": 8164,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7984,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -425,13 +429,13 @@
     {
       "key": "v:apps/field-path-shape.ts#compareShapes",
       "seed": 969875519,
-      "cases": 12049,
-      "distinctInputs": 11371,
-      "ok": 10970,
+      "cases": 11765,
+      "distinctInputs": 11102,
+      "ok": 10711,
       "throw": 0,
-      "outOfModel": 1079,
+      "outOfModel": 1054,
       "outside": {
-        "fail:nonIntegral": 1079
+        "fail:nonIntegral": 1054
       },
       "outOfModelRatio": 0.0896,
       "divergences": 0,
@@ -440,9 +444,9 @@
     {
       "key": "v:apps/field-path-shape.ts#parseFieldPath",
       "seed": 1555090214,
-      "cases": 12049,
-      "distinctInputs": 6707,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6557,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -453,9 +457,9 @@
     {
       "key": "v:apps/field-path-shape.ts#shapeOf",
       "seed": 638806219,
-      "cases": 12049,
-      "distinctInputs": 6619,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6489,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -466,9 +470,9 @@
     {
       "key": "v:apps/inline-object-param.ts#makeStamp",
       "seed": 2066506642,
-      "cases": 12049,
-      "distinctInputs": 8981,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8782,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -479,9 +483,9 @@
     {
       "key": "v:apps/inline-object-param.ts#stampLabel",
       "seed": 252850135,
-      "cases": 12049,
-      "distinctInputs": 4672,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 4566,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -492,24 +496,24 @@
     {
       "key": "v:apps/label-lattice.ts#compareLabels",
       "seed": 1188125775,
-      "cases": 12049,
-      "distinctInputs": 11337,
-      "ok": 9133,
+      "cases": 11765,
+      "distinctInputs": 11076,
+      "ok": 8923,
       "throw": 0,
-      "outOfModel": 2916,
+      "outOfModel": 2842,
       "outside": {
-        "fail:nonIntegral": 2916
+        "fail:nonIntegral": 2842
       },
-      "outOfModelRatio": 0.242,
+      "outOfModelRatio": 0.2416,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/label-lattice.ts#covers",
       "seed": 363149362,
-      "cases": 12049,
-      "distinctInputs": 9021,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8815,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -520,70 +524,70 @@
     {
       "key": "v:apps/label-lattice.ts#joinLabel",
       "seed": 892352358,
-      "cases": 12049,
-      "distinctInputs": 11381,
-      "ok": 9106,
+      "cases": 11765,
+      "distinctInputs": 11112,
+      "ok": 8896,
       "throw": 0,
-      "outOfModel": 2943,
+      "outOfModel": 2869,
       "outside": {
-        "fail:nonIntegral": 2943
+        "fail:nonIntegral": 2869
       },
-      "outOfModelRatio": 0.2443,
+      "outOfModelRatio": 0.2439,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/label-lattice.ts#labelDominates",
       "seed": 1956047153,
-      "cases": 12049,
-      "distinctInputs": 11393,
-      "ok": 9153,
+      "cases": 11765,
+      "distinctInputs": 11131,
+      "ok": 8926,
       "throw": 0,
-      "outOfModel": 2896,
+      "outOfModel": 2839,
       "outside": {
-        "fail:nonIntegral": 2896
+        "fail:nonIntegral": 2839
       },
-      "outOfModelRatio": 0.2404,
+      "outOfModelRatio": 0.2413,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/label-lattice.ts#meetLabel",
       "seed": 1472857638,
-      "cases": 12049,
-      "distinctInputs": 11384,
-      "ok": 9140,
+      "cases": 11765,
+      "distinctInputs": 11129,
+      "ok": 8914,
       "throw": 0,
-      "outOfModel": 2909,
+      "outOfModel": 2851,
       "outside": {
-        "fail:nonIntegral": 2909
+        "fail:nonIntegral": 2851
       },
-      "outOfModelRatio": 0.2414,
+      "outOfModelRatio": 0.2423,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/ledger-service.ts#applyCredit",
       "seed": 1397850519,
-      "cases": 12049,
-      "distinctInputs": 11896,
-      "ok": 10083,
+      "cases": 11765,
+      "distinctInputs": 11617,
+      "ok": 9858,
       "throw": 0,
-      "outOfModel": 1966,
+      "outOfModel": 1907,
       "outside": {
-        "fail:nonIntegral": 960,
-        "fail:unsafeNumber": 1006
+        "fail:nonIntegral": 929,
+        "fail:unsafeNumber": 978
       },
-      "outOfModelRatio": 0.1632,
+      "outOfModelRatio": 0.1621,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/ledger-service.ts#lookupBalance",
       "seed": 1973223827,
-      "cases": 12049,
-      "distinctInputs": 11093,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 10839,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -594,24 +598,24 @@
     {
       "key": "v:apps/matcher-eval.ts#evaluateMExpr",
       "seed": 2145849450,
-      "cases": 12049,
-      "distinctInputs": 9262,
-      "ok": 11581,
+      "cases": 11765,
+      "distinctInputs": 9056,
+      "ok": 11307,
       "throw": 0,
-      "outOfModel": 468,
+      "outOfModel": 458,
       "outside": {
-        "fail:nonIntegral": 468
+        "fail:nonIntegral": 458
       },
-      "outOfModelRatio": 0.0388,
+      "outOfModelRatio": 0.0389,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/matcher-refs.ts#referencesTag",
       "seed": 2131680212,
-      "cases": 12049,
-      "distinctInputs": 8769,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8574,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -622,13 +626,13 @@
     {
       "key": "v:apps/number-guard-erasure.ts#clampDepth",
       "seed": 1612822919,
-      "cases": 12049,
-      "distinctInputs": 3084,
+      "cases": 11765,
+      "distinctInputs": 3025,
       "ok": 0,
       "throw": 0,
-      "outOfModel": 12049,
+      "outOfModel": 11765,
       "outside": {
-        "none:external": 12049
+        "none:external": 11765
       },
       "outOfModelRatio": 1,
       "divergences": 0,
@@ -637,13 +641,13 @@
     {
       "key": "v:apps/number-guard-erasure.ts#isBoundedValue",
       "seed": 1204150673,
-      "cases": 12049,
-      "distinctInputs": 4430,
+      "cases": 11765,
+      "distinctInputs": 4339,
       "ok": 0,
       "throw": 0,
-      "outOfModel": 12049,
+      "outOfModel": 11765,
       "outside": {
-        "none:external": 12049
+        "none:external": 11765
       },
       "outOfModelRatio": 1,
       "divergences": 0,
@@ -652,13 +656,13 @@
     {
       "key": "v:apps/number-guard-erasure.ts#isInvalidPermits",
       "seed": 1277623598,
-      "cases": 12049,
-      "distinctInputs": 517,
+      "cases": 11765,
+      "distinctInputs": 505,
       "ok": 0,
       "throw": 0,
-      "outOfModel": 12049,
+      "outOfModel": 11765,
       "outside": {
-        "none:external": 12049
+        "none:external": 11765
       },
       "outOfModelRatio": 1,
       "divergences": 0,
@@ -667,13 +671,13 @@
     {
       "key": "v:apps/number-guard-erasure.ts#isValidPermits",
       "seed": 1311226492,
-      "cases": 12049,
-      "distinctInputs": 567,
+      "cases": 11765,
+      "distinctInputs": 551,
       "ok": 0,
       "throw": 0,
-      "outOfModel": 12049,
+      "outOfModel": 11765,
       "outside": {
-        "none:external": 12049
+        "none:external": 11765
       },
       "outOfModelRatio": 1,
       "divergences": 0,
@@ -682,9 +686,9 @@
     {
       "key": "v:apps/payment-port.ts#findReceipt",
       "seed": 2131774709,
-      "cases": 12049,
-      "distinctInputs": 10783,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 10528,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -695,9 +699,9 @@
     {
       "key": "v:apps/payment-service.ts#findReceipt",
       "seed": 2003204122,
-      "cases": 12049,
-      "distinctInputs": 10931,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 10677,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -721,25 +725,25 @@
     {
       "key": "v:apps/payment-service.ts#makeReceipt",
       "seed": 993976503,
-      "cases": 12049,
-      "distinctInputs": 3028,
-      "ok": 7174,
+      "cases": 11765,
+      "distinctInputs": 2961,
+      "ok": 7012,
       "throw": 0,
-      "outOfModel": 4875,
+      "outOfModel": 4753,
       "outside": {
-        "fail:nonIntegral": 2641,
-        "fail:unsafeNumber": 2234
+        "fail:nonIntegral": 2579,
+        "fail:unsafeNumber": 2174
       },
-      "outOfModelRatio": 0.4046,
+      "outOfModelRatio": 0.404,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/payment-service.ts#withStoredReceipt",
       "seed": 551301907,
-      "cases": 12049,
-      "distinctInputs": 10919,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 10661,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -750,9 +754,9 @@
     {
       "key": "v:apps/permission-key.ts#grantOf",
       "seed": 866575081,
-      "cases": 12049,
-      "distinctInputs": 8583,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8387,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -763,9 +767,9 @@
     {
       "key": "v:apps/permission-key.ts#permissionKey",
       "seed": 1764361413,
-      "cases": 12049,
-      "distinctInputs": 8248,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8073,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -776,9 +780,9 @@
     {
       "key": "v:apps/permission-provenance.ts#permissionProvenance",
       "seed": 825624646,
-      "cases": 12049,
-      "distinctInputs": 11626,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 11352,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -789,9 +793,9 @@
     {
       "key": "v:apps/policy-field-options.ts#hasRole",
       "seed": 1964974871,
-      "cases": 12049,
-      "distinctInputs": 8450,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8271,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -802,9 +806,9 @@
     {
       "key": "v:apps/policy-history-options.ts#hasActed",
       "seed": 658055115,
-      "cases": 12049,
-      "distinctInputs": 8966,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8757,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -815,9 +819,9 @@
     {
       "key": "v:apps/policy-relationship-signature.ts#hasRelationship",
       "seed": 1430484660,
-      "cases": 12049,
-      "distinctInputs": 9678,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 9449,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -828,9 +832,9 @@
     {
       "key": "v:apps/policy-relationship-signature.ts#hasSignature",
       "seed": 1471464180,
-      "cases": 12049,
-      "distinctInputs": 9723,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 9509,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -841,24 +845,24 @@
     {
       "key": "v:apps/policy-trees.ts#evalChain",
       "seed": 294891683,
-      "cases": 12049,
-      "distinctInputs": 8019,
-      "ok": 10759,
+      "cases": 11765,
+      "distinctInputs": 7844,
+      "ok": 10508,
       "throw": 0,
-      "outOfModel": 1290,
+      "outOfModel": 1257,
       "outside": {
-        "fail:nonIntegral": 1290
+        "fail:nonIntegral": 1257
       },
-      "outOfModelRatio": 0.1071,
+      "outOfModelRatio": 0.1068,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#compileLeaf",
       "seed": 670082362,
-      "cases": 12049,
-      "distinctInputs": 3405,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 3335,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -869,58 +873,58 @@
     {
       "key": "v:apps/predicate-agreement.ts#evalAll2",
       "seed": 230574220,
-      "cases": 12049,
-      "distinctInputs": 8883,
-      "ok": 9408,
+      "cases": 11765,
+      "distinctInputs": 8695,
+      "ok": 9181,
       "throw": 0,
-      "outOfModel": 2641,
+      "outOfModel": 2584,
       "outside": {
-        "fail:nonIntegral": 2641
+        "fail:nonIntegral": 2584
       },
-      "outOfModelRatio": 0.2192,
+      "outOfModelRatio": 0.2196,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#evalAny2",
       "seed": 559684916,
-      "cases": 12049,
-      "distinctInputs": 8924,
-      "ok": 9635,
+      "cases": 11765,
+      "distinctInputs": 8730,
+      "ok": 9407,
       "throw": 0,
-      "outOfModel": 2414,
+      "outOfModel": 2358,
       "outside": {
-        "fail:nonIntegral": 2414
+        "fail:nonIntegral": 2358
       },
-      "outOfModelRatio": 0.2003,
+      "outOfModelRatio": 0.2004,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#evalMatcher",
       "seed": 2051824797,
-      "cases": 12049,
-      "distinctInputs": 5350,
-      "ok": 10149,
+      "cases": 11765,
+      "distinctInputs": 5253,
+      "ok": 9909,
       "throw": 0,
-      "outOfModel": 1900,
+      "outOfModel": 1856,
       "outside": {
-        "fail:nonIntegral": 1900
+        "fail:nonIntegral": 1856
       },
-      "outOfModelRatio": 0.1577,
+      "outOfModelRatio": 0.1578,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#evalNegate",
       "seed": 950594891,
-      "cases": 12049,
-      "distinctInputs": 5443,
-      "ok": 10073,
+      "cases": 11765,
+      "distinctInputs": 5332,
+      "ok": 9836,
       "throw": 0,
-      "outOfModel": 1976,
+      "outOfModel": 1929,
       "outside": {
-        "fail:nonIntegral": 1976
+        "fail:nonIntegral": 1929
       },
       "outOfModelRatio": 0.164,
       "divergences": 0,
@@ -929,107 +933,107 @@
     {
       "key": "v:apps/predicate-agreement.ts#explainAll2",
       "seed": 1308405982,
-      "cases": 12049,
-      "distinctInputs": 6992,
-      "ok": 6503,
+      "cases": 11765,
+      "distinctInputs": 6838,
+      "ok": 6352,
       "throw": 0,
-      "outOfModel": 5546,
+      "outOfModel": 5413,
       "outside": {
-        "fail:nonIntegral": 2853,
-        "fail:unsafeNumber": 2693
+        "fail:nonIntegral": 2788,
+        "fail:unsafeNumber": 2625
       },
-      "outOfModelRatio": 0.4603,
+      "outOfModelRatio": 0.4601,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#explainAny2",
       "seed": 1613711726,
-      "cases": 12049,
-      "distinctInputs": 7086,
-      "ok": 6341,
+      "cases": 11765,
+      "distinctInputs": 6926,
+      "ok": 6204,
       "throw": 0,
-      "outOfModel": 5708,
+      "outOfModel": 5561,
       "outside": {
-        "fail:nonIntegral": 2962,
-        "fail:unsafeNumber": 2746
+        "fail:nonIntegral": 2883,
+        "fail:unsafeNumber": 2678
       },
-      "outOfModelRatio": 0.4737,
+      "outOfModelRatio": 0.4727,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#explainCompare",
       "seed": 1264801841,
-      "cases": 12049,
-      "distinctInputs": 3330,
-      "ok": 7255,
+      "cases": 11765,
+      "distinctInputs": 3253,
+      "ok": 7087,
       "throw": 0,
-      "outOfModel": 4794,
+      "outOfModel": 4678,
       "outside": {
-        "fail:nonIntegral": 2579,
-        "fail:unsafeNumber": 2215
+        "fail:nonIntegral": 2514,
+        "fail:unsafeNumber": 2164
       },
-      "outOfModelRatio": 0.3979,
+      "outOfModelRatio": 0.3976,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#explainNegate",
       "seed": 1732188271,
-      "cases": 12049,
-      "distinctInputs": 3420,
-      "ok": 7243,
+      "cases": 11765,
+      "distinctInputs": 3333,
+      "ok": 7083,
       "throw": 0,
-      "outOfModel": 4806,
+      "outOfModel": 4682,
       "outside": {
-        "fail:nonIntegral": 2568,
-        "fail:unsafeNumber": 2238
+        "fail:nonIntegral": 2501,
+        "fail:unsafeNumber": 2181
       },
-      "outOfModelRatio": 0.3989,
+      "outOfModelRatio": 0.398,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#runAll2",
       "seed": 1952036243,
-      "cases": 12049,
-      "distinctInputs": 8998,
-      "ok": 9299,
+      "cases": 11765,
+      "distinctInputs": 8810,
+      "ok": 9081,
       "throw": 0,
-      "outOfModel": 2750,
+      "outOfModel": 2684,
       "outside": {
-        "fail:nonIntegral": 2750
+        "fail:nonIntegral": 2684
       },
-      "outOfModelRatio": 0.2282,
+      "outOfModelRatio": 0.2281,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#runAny2",
       "seed": 687881055,
-      "cases": 12049,
-      "distinctInputs": 8965,
-      "ok": 9707,
+      "cases": 11765,
+      "distinctInputs": 8768,
+      "ok": 9473,
       "throw": 0,
-      "outOfModel": 2342,
+      "outOfModel": 2292,
       "outside": {
-        "fail:nonIntegral": 2342
+        "fail:nonIntegral": 2292
       },
-      "outOfModelRatio": 0.1944,
+      "outOfModelRatio": 0.1948,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-agreement.ts#runFilter",
       "seed": 1653130825,
-      "cases": 12049,
-      "distinctInputs": 5364,
-      "ok": 10111,
+      "cases": 11765,
+      "distinctInputs": 5249,
+      "ok": 9873,
       "throw": 0,
-      "outOfModel": 1938,
+      "outOfModel": 1892,
       "outside": {
-        "fail:nonIntegral": 1938
+        "fail:nonIntegral": 1892
       },
       "outOfModelRatio": 0.1608,
       "divergences": 0,
@@ -1038,54 +1042,54 @@
     {
       "key": "v:apps/predicate-agreement.ts#runNegate",
       "seed": 1006747345,
-      "cases": 12049,
-      "distinctInputs": 5445,
-      "ok": 10086,
+      "cases": 11765,
+      "distinctInputs": 5331,
+      "ok": 9858,
       "throw": 0,
-      "outOfModel": 1963,
+      "outOfModel": 1907,
       "outside": {
-        "fail:nonIntegral": 1963
+        "fail:nonIntegral": 1907
       },
-      "outOfModelRatio": 0.1629,
+      "outOfModelRatio": 0.1621,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-tree.ts#evalTree",
       "seed": 1061872058,
-      "cases": 12049,
-      "distinctInputs": 11702,
-      "ok": 11475,
+      "cases": 11765,
+      "distinctInputs": 11425,
+      "ok": 11200,
       "throw": 0,
-      "outOfModel": 574,
+      "outOfModel": 565,
       "outside": {
-        "fail:nonIntegral": 574
+        "fail:nonIntegral": 565
       },
-      "outOfModelRatio": 0.0476,
+      "outOfModelRatio": 0.048,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-tree.ts#evalTreeDirect",
       "seed": 1746472058,
-      "cases": 12049,
-      "distinctInputs": 11710,
-      "ok": 11620,
+      "cases": 11765,
+      "distinctInputs": 11440,
+      "ok": 11342,
       "throw": 0,
-      "outOfModel": 429,
+      "outOfModel": 423,
       "outside": {
-        "fail:nonIntegral": 429
+        "fail:nonIntegral": 423
       },
-      "outOfModelRatio": 0.0356,
+      "outOfModelRatio": 0.036,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/predicate-tree.ts#explainTree",
       "seed": 2117636702,
-      "cases": 12049,
-      "distinctInputs": 11248,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 10993,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1096,9 +1100,9 @@
     {
       "key": "v:apps/role-permissions.ts#flattenPermissions",
       "seed": 863497173,
-      "cases": 12049,
-      "distinctInputs": 11582,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 11308,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1109,9 +1113,9 @@
     {
       "key": "v:apps/role-permissions.ts#roleNames",
       "seed": 1973094908,
-      "cases": 12049,
-      "distinctInputs": 11593,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 11328,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1122,9 +1126,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#allOf",
       "seed": 955352323,
-      "cases": 12049,
-      "distinctInputs": 8363,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8169,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1135,9 +1139,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#hasRole",
       "seed": 1714508318,
-      "cases": 12049,
-      "distinctInputs": 6844,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6711,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1148,9 +1152,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#isRules",
       "seed": 62496149,
-      "cases": 12049,
-      "distinctInputs": 7902,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7718,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1161,9 +1165,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#makeRule",
       "seed": 1988167582,
-      "cases": 12049,
-      "distinctInputs": 8163,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7978,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1174,9 +1178,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#not",
       "seed": 1965884912,
-      "cases": 12049,
-      "distinctInputs": 7842,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7662,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1187,9 +1191,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#ruleCount",
       "seed": 918305145,
-      "cases": 12049,
-      "distinctInputs": 7918,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7754,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1200,9 +1204,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#ruleEffect",
       "seed": 952373259,
-      "cases": 12049,
-      "distinctInputs": 6977,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6830,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1213,9 +1217,9 @@
     {
       "key": "v:apps/rule-policy-mutual.ts#rules",
       "seed": 670242819,
-      "cases": 12049,
-      "distinctInputs": 8174,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7984,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1226,69 +1230,95 @@
     {
       "key": "v:apps/security-label.ts#compareLabels",
       "seed": 341458605,
-      "cases": 12049,
-      "distinctInputs": 11280,
-      "ok": 9174,
+      "cases": 11765,
+      "distinctInputs": 11014,
+      "ok": 8947,
       "throw": 0,
-      "outOfModel": 2875,
+      "outOfModel": 2818,
       "outside": {
-        "fail:nonIntegral": 2875
+        "fail:nonIntegral": 2818
       },
-      "outOfModelRatio": 0.2386,
+      "outOfModelRatio": 0.2395,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/security-label.ts#join",
       "seed": 275393504,
-      "cases": 12049,
-      "distinctInputs": 11359,
-      "ok": 9009,
+      "cases": 11765,
+      "distinctInputs": 11097,
+      "ok": 8786,
       "throw": 0,
-      "outOfModel": 3040,
+      "outOfModel": 2979,
       "outside": {
-        "fail:nonIntegral": 3040
+        "fail:nonIntegral": 2979
       },
-      "outOfModelRatio": 0.2523,
+      "outOfModelRatio": 0.2532,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/security-label.ts#labelDominates",
       "seed": 608467531,
-      "cases": 12049,
-      "distinctInputs": 11341,
-      "ok": 9122,
+      "cases": 11765,
+      "distinctInputs": 11070,
+      "ok": 8894,
       "throw": 0,
-      "outOfModel": 2927,
+      "outOfModel": 2871,
       "outside": {
-        "fail:nonIntegral": 2927
+        "fail:nonIntegral": 2871
       },
-      "outOfModelRatio": 0.2429,
+      "outOfModelRatio": 0.244,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/security-label.ts#meet",
       "seed": 767716084,
-      "cases": 12049,
-      "distinctInputs": 11352,
-      "ok": 8965,
+      "cases": 11765,
+      "distinctInputs": 11083,
+      "ok": 8744,
       "throw": 0,
-      "outOfModel": 3084,
+      "outOfModel": 3021,
       "outside": {
-        "fail:nonIntegral": 3084
+        "fail:nonIntegral": 3021
       },
-      "outOfModelRatio": 0.256,
+      "outOfModelRatio": 0.2568,
       "divergences": 0,
       "harness": 0
     },
     {
       "key": "v:apps/simplify-policy.ts#simplify",
       "seed": 2142755289,
-      "cases": 12049,
-      "distinctInputs": 9658,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 9430,
+      "ok": 11765,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/spec-claims.ts#grantIgnoringRevocation",
+      "seed": 146243234,
+      "cases": 11765,
+      "distinctInputs": 4,
+      "ok": 11765,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/spec-claims.ts#grantWhenAllowed",
+      "seed": 72127395,
+      "cases": 11765,
+      "distinctInputs": 4,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1299,9 +1329,9 @@
     {
       "key": "v:apps/tagged-data-union.ts#errorCode",
       "seed": 1855782636,
-      "cases": 12049,
-      "distinctInputs": 6979,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6821,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1312,9 +1342,9 @@
     {
       "key": "v:apps/tagged-data-union.ts#isAllow",
       "seed": 1428793293,
-      "cases": 12049,
-      "distinctInputs": 9900,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 9672,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1325,9 +1355,9 @@
     {
       "key": "v:apps/tagged-data-union.ts#missingAttribute",
       "seed": 1530901057,
-      "cases": 12049,
-      "distinctInputs": 6887,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 6732,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1338,9 +1368,9 @@
     {
       "key": "v:apps/tagged-data-union.ts#stampSubjectId",
       "seed": 483846067,
-      "cases": 12049,
-      "distinctInputs": 8288,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 8101,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1351,9 +1381,9 @@
     {
       "key": "v:apps/tagged-data-union.ts#traceLabel",
       "seed": 1964266364,
-      "cases": 12049,
-      "distinctInputs": 7440,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7276,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1364,9 +1394,9 @@
     {
       "key": "v:apps/tagged-data-union.ts#tracePolicyTag",
       "seed": 229614476,
-      "cases": 12049,
-      "distinctInputs": 7502,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7331,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1377,9 +1407,9 @@
     {
       "key": "v:apps/visible-fields.ts#unionFields",
       "seed": 1947888492,
-      "cases": 12049,
-      "distinctInputs": 7781,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 7606,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1390,9 +1420,9 @@
     {
       "key": "v:apps/void-and-return-record.ts#fieldsKey",
       "seed": 1653760778,
-      "cases": 12049,
-      "distinctInputs": 4999,
-      "ok": 12049,
+      "cases": 11765,
+      "distinctInputs": 4883,
+      "ok": 11765,
       "throw": 0,
       "outOfModel": 0,
       "outside": {},
@@ -1468,13 +1498,13 @@
     }
   ],
   "warnings": [
-    "v:apps/number-guard-erasure.ts#clampDepth: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
+    "v:apps/number-guard-erasure.ts#clampDepth: 100 % of the cases are outside the model (none:external 11765): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/number-guard-erasure.ts#clampDepth: no case agreed on a value (nothing was compared)",
-    "v:apps/number-guard-erasure.ts#isBoundedValue: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
+    "v:apps/number-guard-erasure.ts#isBoundedValue: 100 % of the cases are outside the model (none:external 11765): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/number-guard-erasure.ts#isBoundedValue: no case agreed on a value (nothing was compared)",
-    "v:apps/number-guard-erasure.ts#isInvalidPermits: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
+    "v:apps/number-guard-erasure.ts#isInvalidPermits: 100 % of the cases are outside the model (none:external 11765): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/number-guard-erasure.ts#isInvalidPermits: no case agreed on a value (nothing was compared)",
-    "v:apps/number-guard-erasure.ts#isValidPermits: 100 % of the cases are outside the model (none:external 12049): add preconditions or SMT inputs (T-PS-05)",
+    "v:apps/number-guard-erasure.ts#isValidPermits: 100 % of the cases are outside the model (none:external 11765): add preconditions or SMT inputs (T-PS-05)",
     "v:apps/number-guard-erasure.ts#isValidPermits: no case agreed on a value (nothing was compared)"
   ],
   "blindSpots": [
