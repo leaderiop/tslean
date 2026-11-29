@@ -15,6 +15,7 @@ touches:
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/long-function-body.test.ts"
   - "packages/translate/test/fixtures/long-function-body/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
