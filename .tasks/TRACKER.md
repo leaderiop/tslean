@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 22 | 0 | 32 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 27 | 0 | 37 | 84 % |
+| [BLT](epics/BLT/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 27 | 0 | 37 | 84 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 15 | 94 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 34 | 0 | 46 | 81 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 24 | 76 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 52 | 5 | 0 | 0 | 0 | 0 | 184 | 0 | 241 | 83 % |
+| **all** | 51 | 6 | 0 | 0 | 0 | 0 | 184 | 0 | 241 | 83 % |
 
 Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 45.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 45.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test |  | S | process | — |
 | [T-BLT-33](epics/BLT/tasks/T-BLT-33-spec-notes-for-the-optional-chain-lowering.md) | Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T \| null`) are in the spec 008 trigger list |  | S | translate | — |
 | [T-RUN-14](epics/RUN/tasks/T-RUN-14-lake-bound-over-settimeout-max.md) | A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill |  | S | smt | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
@@ -164,7 +163,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 45.5 agent-days (S = ½, 
 | C03.24 | Coverage gap. The Map entries form refuses enum and literal-union keys (`new Map<Color, V… | T-BLT-25 (`done`) | closed |
 | C03.25 | Loud Lean failure (pre-existing). `new Map<K, V>()` and `new Map(new Map<K, V>())` emit a… | T-BLT-25 (`done`) | closed |
 | C03.26 | Diagnostic quality. When the constructor's result type is unmapped (`new Map(null)`, `new… | T-BLT-24 (`done`) | closed |
-| C03.27 | Test gap. The exported standalone `TsirExpr` codec skips `validateForms` (only `decodeTsi… | T-BLT-26 (`todo`) | open |
+| C03.27 | Test gap. The exported standalone `TsirExpr` codec skips `validateForms` (only `decodeTsi… | T-BLT-26 (`claimed`) | open |
 | C03.28 | Gate gap (neither present in the tree). Rule (a) of `scripts/check-builtin-ids.mjs` lexes… | T-BLT-27 (`done`) | closed |
 | C03.29 | Test gap (four surviving mutants of the T-BLT-09 gate). Dropping the `@effect/` import-pr… | T-BLT-27 (`done`) | closed |
 | C03.30 | Gate gap (false green; benign in the tree today). `scripts/check-builtin-ids.mjs` reads a… | T-BLT-28 (`done`) | closed |
@@ -511,7 +510,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `done` | impl-blt-23 | S | soundness | W28 | T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16 | D-03 | C03.21 | — |
 | [T-BLT-24](epics/BLT/tasks/T-BLT-24-constructor-forms-refusals-by-kind.md) | Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind | `done` | claude-blt24 | S | soundness | W32 | T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05 | D-03 | C03.22, C03.23, C03.26 | — |
 | [T-BLT-25](epics/BLT/tasks/T-BLT-25-map-empty-annotation-and-enum-keys.md) | Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form | `done` | wf2-impl-T-BLT-25 | S |  | W33 | T-BLT-08, T-BLT-24, T-FLOW-16, T-FLOW-17, T-BLT-12, T-BLT-14, T-BLT-15, T-CHK-25, T-OUT-03, T-OUT-08, T-RUN-05 | D-03 | C03.24, C03.25 | — |
-| [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `todo` | — | S |  | W33 | T-BLT-08, T-BLT-24, T-CHK-25, T-P3-13 | D-03 | C03.27 | — |
+| [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test | `claimed` | wf3-impl-T-BLT-26 | S |  | W33 | T-BLT-08, T-BLT-24, T-CHK-25, T-P3-13 | D-03 | C03.27 | — |
 | [T-BLT-27](epics/BLT/tasks/T-BLT-27-harden-builtin-id-gate.md) | Harden the built-in id gate: regex literals after ) and }, split-string ids, and four named tests for the surviving mutants | `done` | impl-T-BLT-27 | M |  | W19 | T-BLT-09 | D-03 | C03.28, C03.29 | — |
 | [T-BLT-28](epics/BLT/tasks/T-BLT-28-gate-postfix-slash-and-grouped-operands.md) | Close two false greens of the built-in id gate: a slash after a postfix !, ++ or -- is read both ways, and literals inside groups, indexed arrays and template substitutions are assembled | `done` | impl-T-BLT-28 | M |  | W20 | T-BLT-27 | D-03 | C03.30, C03.31 | — |
 | [T-BLT-29](epics/BLT/tasks/T-BLT-29-constructor-result-rows-are-honest.md) | Make the constructor rows' `result` honest: a constructor that can return an existing reference (`Object`, `Proxy`, a typed-array or `DataView` view of a buffer, a `RegExp` of a `RegExp`) is no longer `fresh`, and a catalogue invariant keeps it so | `done` | impl-T-BLT-29 | S |  | W21 | T-BLT-14 | D-03 | C03.32 | — |

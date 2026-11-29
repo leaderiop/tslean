@@ -3,9 +3,9 @@ id: T-BLT-26
 title: "The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test"
 phase: BLT
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-BLT-26
+claimed_at: 2026-11-29T13:46:49Z
 size: S
 priority: normal
 depends_on: [T-BLT-08, T-BLT-24, T-CHK-25, T-P3-13]
