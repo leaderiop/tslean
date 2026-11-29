@@ -8,7 +8,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-BLT-25 (C03.25, C03.24). `new Map<K, V>()` and `new Map(new Map<K, V>())` read as a receiver emitted a bare
  * `TsLean.JsMap.empty`, whose value type Lean cannot synthesize: the empty constructor now carries the Lean type of the
- * call's result (`(TsLean.JsMap.empty : TsLean.JsMap V)`). The Set analogues (`JsSet` has no parameter) elaborate as
+ * call's result (`(TsLean.JsMap.empty : (TsLean.JsMap V))`). The Set analogues (`JsSet` has no parameter) elaborate as
  * they are and are pinned with them. Enum and literal-union Map keys are a deliberate limit, refused by kind. The
  * expected values are what Node computes, by running the fixture itself. */
 
@@ -34,8 +34,8 @@ describe("the empty Map/Set constructors elaborate in Lean (T-BLT-25, C03.25)", 
   it("the empty Map carries the Lean type of the call's result, alone and under the copy constructor", async () => {
     const { mod } = await fixture()
     const body = moduleText(mod).join("\n")
-    expect(body).toContain("return (TsLean.JsMap.empty : TsLean.JsMap TsLean.JsNum).size")
-    expect(body).toContain("return (TsLean.JsMap.copy (TsLean.JsMap.empty : TsLean.JsMap Bool)).size")
+    expect(body).toContain("return (TsLean.JsMap.empty : (TsLean.JsMap TsLean.JsNum)).size")
+    expect(body).toContain("return (TsLean.JsMap.copy (TsLean.JsMap.empty : (TsLean.JsMap Bool))).size")
     expect(body).not.toMatch(/TsLean\.JsMap\.empty(?! :)/)
   })
 

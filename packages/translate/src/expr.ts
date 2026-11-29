@@ -636,7 +636,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const plain = rowCall(payload)
         return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, wraps ? "wrap" : "flatten", ctx, elementOption !== undefined)
       }
-      const { fn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
+      const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
+      // C03.25 (T-BLT-25): `JsMap.empty` names no value type, and a receiver position (`new Map<K, V>().size`) or the
+      // copy constructor (`new Map(new Map<K, V>())`) gives Lean none to unify with: the term carries the Lean type of
+      // the call's result. `JsSet` has no parameter, so `new Set<T>()` needs none.
+      const fn = form === "Map.new" ? `(${rowFn} : ${tyOf(rowResult, ctx)})` : rowFn
       const applied = [fn, ...all].join(" ")
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
