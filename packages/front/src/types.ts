@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
+import { spanOf } from "./span.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
 import { declEdges, declarationGroups, unaliased } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
@@ -1486,6 +1487,11 @@ function mapIntersection(
   if (members.some((m) => !ctx.adapter.typeFacts(m).has("object"))) {
     return typeDiagnostic(ctx, "TSL-E108", at, "intersection with a non-object member")
   }
+  // A member that carries a call or construct signature would be merged by its properties alone, the signature dropped (T-CHK-29).
+  for (const member of members) {
+    const refusal = callableObjectRefusal(ctx, callableShape(ctx, member, true), at, "an intersection member")
+    if (refusal !== undefined) return refusal
+  }
   // The checker refuses synthesized intersection handles ("empty type
   // handle"), so members are merged field-by-field: a property is optional
   // only when optional in every member, and conflicting member types refuse.
@@ -1637,14 +1643,12 @@ function mapObject(
   if (ctx.adapter.typeFacts(type).has("mapped") && certain(() => ctx.adapter.properties(type)).length === 0) {
     return typeDiagnostic(ctx, "TSL-E106", at, "unresolved mapped type")
   }
-  const callSignatures = certain(() => ctx.adapter.callSignatures(type))
-  if (callSignatures.length > 0) {
-    return mapSignature(ctx, callSignatures[0]!, at, depth)
-  }
-  const constructSignatures = certain(() => ctx.adapter.constructSignatures(type))
-  if (constructSignatures.length > 0) {
-    return typeDiagnostic(ctx, "TSL-E107", at, "constructor signatures are outside v0")
-  }
+  // A plain function type (`(a: T) => R`: one call signature, nothing else) maps through `mapSignature`; any other object type
+  // that carries a call or construct signature is refused by kind (T-CHK-29), never mapped to a record or a function that drops a part.
+  const callable = callableShape(ctx, type)
+  if (callable.plainCall !== undefined) return mapSignature(ctx, callable.plainCall, at, depth)
+  const callableRefusal = callableObjectRefusal(ctx, callable, at, "an object type")
+  if (callableRefusal !== undefined) return callableRefusal
 
   let indexInfos = certain(() => ctx.adapter.indexInfos(type))
   let properties = certain(() => ctx.adapter.properties(type))
@@ -1829,6 +1833,44 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
       return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
     })
     if (same) return record.id
+  }
+  return undefined
+}
+
+/** The signatures and members of an object type, read once (T-CHK-29). `plainCall` is set only for a plain function type: exactly
+ * one call signature and nothing else (no construct signature, property, index signature or type argument; a generic interface's
+ * instantiation is a reference with type arguments, an anonymous function type is not). A type read as a record (a declared
+ * interface, an intersection member: only its properties are kept) is never a plain function type, even with a single call
+ * signature and no member: its record would drop the signature. */
+type CallableShape = {
+  readonly calls: number
+  readonly constructs: number
+  readonly plainCall: SignatureRef | undefined
+}
+
+function callableShape(ctx: TypeMapContext, type: CheckerType, readAsRecord = false): CallableShape {
+  const calls = certain(() => ctx.adapter.callSignatures(type))
+  const constructs = certain(() => ctx.adapter.constructSignatures(type))
+  if (calls.length === 0 && constructs.length === 0) return { calls: 0, constructs: 0, plainCall: undefined }
+  const plain =
+    !readAsRecord &&
+    calls.length === 1 &&
+    constructs.length === 0 &&
+    certain(() => ctx.adapter.properties(type)).length === 0 &&
+    certain(() => ctx.adapter.indexInfos(type)).length === 0 &&
+    (typeArgumentsOf(ctx, type) ?? []).length === 0
+  return { calls: calls.length, constructs: constructs.length, plainCall: plain ? calls[0] : undefined }
+}
+
+/** The refusal of an object type that carries a call or construct signature and is not a plain function type (T-CHK-29, C09.29):
+ * `TSL-E230` (the unsupported-shape row a type can be refused with) for a call signature, `TSL-E107` for a construct signature. */
+function callableObjectRefusal(ctx: TypeMapContext, shape: CallableShape, at: Node, label: string): Diagnostic | undefined {
+  if (shape.plainCall !== undefined) return undefined
+  if (shape.calls > 0) {
+    return typeDiagnostic(ctx, "TSL-E230", at, `${label} with a call signature: a callable object type is outside v0 (its record would drop the signature)`)
+  }
+  if (shape.constructs > 0) {
+    return typeDiagnostic(ctx, "TSL-E107", at, `${label} with a construct signature: constructor signatures are outside v0`)
   }
   return undefined
 }
@@ -2029,7 +2071,14 @@ function collectTypeDeclsOnce(
         // `Role<"admin">` resolve to the default-constraint shape.
         continue
       }
-      if (certain(() => ctx.adapter.indexInfos(entry.type)).length > 0) {
+      // An interface with a call or construct signature (its own or inherited through `extends`) is refused by kind (T-CHK-29):
+      // its record would hold the properties only and drop the signature. The refusal is cached under the name, so every
+      // reference site (a parameter, a field, a return type, an alias, an intersection member) re-refuses with it.
+      const callable = callableObjectRefusal(ctx, callableShape(ctx, entry.type, true), entry.declaration, `interface ${entry.name}`)
+      if (callable !== undefined) {
+        caches(ctx).aliases.set(entry.name, callable)
+        caches(ctx).diagnostics.push(callable)
+      } else if (certain(() => ctx.adapter.indexInfos(entry.type)).length > 0) {
         const refusal = typeDiagnostic(ctx, "TSL-E104", entry.declaration, "numeric index signature")
         caches(ctx).aliases.set(entry.name, refusal)
         // T-P0-28: the refusal is a located diagnostic of the module, not
@@ -2164,7 +2213,9 @@ function collectTypeDeclsOnce(
           ? typeDiagnostic(ctx, "TSL-E116", entry.declaration, `no type found for property ${fieldName}`)
           : mapPropertyField(ctx, propertyShape(ctx.adapter, prop), propType, entry.declaration, 1)
       if (isDiagnostic(mapped)) {
-        failure = { ...mapped, message: `${label} ${entry.name} is refused, field ${fieldName}: ${mapped.message}` }
+        // Located at THIS record: a field type refused at collection (a callable interface, T-CHK-29) comes back from the
+        // cache located at its own declaration, which would attribute the record's refusal to the other declaration.
+        failure = { ...mapped, span: spanOf(entry.declaration, ctx.sourceFile, ctx.repoRoot), message: `${label} ${entry.name} is refused, field ${fieldName}: ${mapped.message}` }
         break
       }
       fields.push({ name: fieldName, type: mapped, optional: ctx.adapter.symbolFacts(prop).has("optional") })
