@@ -46,3 +46,26 @@ export function whileNum(n: number): number {
   }
   return c
 }
+
+// T-BLT-32: `||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (ECMA-262 §13.13):
+// `c || p` is `true` when `c`, else `p`; `c && p` is `p` when `c`, else `false`; `p` is evaluated only on the path
+// that reaches it. The `p`-first shapes are controls, emitted as before.
+export function orIf(c: boolean, p: boolean | undefined): number {
+  if (c || p) return 1
+  return 0
+}
+export const orVal = (c: boolean, p: boolean | undefined): boolean | undefined => c || p
+export const orCoal = (c: boolean, p: boolean | undefined): boolean => (c || p) ?? false
+export function andIf(c: boolean, p: boolean | undefined): number {
+  if (c && p) return 1
+  return 0
+}
+export const andVal = (c: boolean, p: boolean | undefined): boolean | undefined => c && p
+export const andCoal = (c: boolean, p: boolean | undefined): boolean => (c && p) ?? false
+export const optOrBool = (p: boolean | undefined, c: boolean): boolean => p || c
+export const optOrOpt = (p: boolean | undefined, q: boolean | undefined): boolean | undefined => p || q
+export const optAndBool = (p: boolean | undefined, c: boolean): boolean | undefined => p && c
+export const optAndOpt = (p: boolean | undefined, q: boolean | undefined): boolean | undefined => p && q
+// The right operand faults the model (`x + 0.5` is a value-erased fraction): it must run only on the path that reaches it.
+export const shortOr = (c: boolean, x: number): boolean | undefined => c || (x + 0.5 > 1 ? true : undefined)
+export const shortAnd = (c: boolean, x: number): boolean | undefined => c && (x + 0.5 > 1 ? true : undefined)

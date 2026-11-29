@@ -22,8 +22,8 @@ import { translateOne } from "./support/translate-one.ts"
 const DIR = "packages/translate/test/fixtures/truthiness"
 const REL = `${DIR}/input.ts`
 
-/** Slots: `n` number, `o` number | undefined, `s` string, `b` boolean. */
-type Slot = "n" | "o" | "s" | "b"
+/** Slots: `n` number, `o` number | undefined, `s` string, `b` boolean, `p` boolean | undefined. */
+type Slot = "n" | "o" | "s" | "b" | "p"
 
 /** The model's image of a JS number (EL-COMP-006: a finite non-integer is the
  * value-erased `frac`, `-0` is `int 0`). */
@@ -41,6 +41,7 @@ function term(v: unknown, slot: Slot): string {
     case "o": return v === undefined ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
     case "s": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
     case "b": return v ? "true" : "false"
+    case "p": return v === undefined ? "(none : Option Bool)" : `(some ${v ? "true" : "false"})`
   }
 }
 
@@ -51,7 +52,27 @@ interface Row {
   readonly result: Slot
   /** The model fails (`nonIntegral`) where JavaScript prints a fraction. */
   readonly modelFailure?: true
+  /** T-BLT-32: the right operand that faults the model is evaluated, so Lean is not `.ok` (Node returns a value). */
+  readonly leanError?: true
 }
+
+/** T-BLT-32: `(c, p)` over `{true, false} x {true, false, undefined}`, and the controls with the option on the left. */
+const BOOLS = [true, false] as const
+const OPTS = [true, false, undefined] as const
+const grid = (fn: string, slots: "bp" | "pb" | "pp", result: Slot): readonly Row[] =>
+  slots === "bp"
+    ? BOOLS.flatMap((c) => OPTS.map((p): Row => ({ fn, args: [c, p], slots, result })))
+    : slots === "pb"
+      ? OPTS.flatMap((p) => BOOLS.map((c): Row => ({ fn, args: [p, c], slots, result })))
+      : OPTS.flatMap((p) => OPTS.map((q): Row => ({ fn, args: [p, q], slots, result })))
+const OPTION_BOOL_ROWS: readonly Row[] = [
+  ...grid("orIf", "bp", "n"), ...grid("orVal", "bp", "p"), ...grid("orCoal", "bp", "b"),
+  ...grid("andIf", "bp", "n"), ...grid("andVal", "bp", "p"), ...grid("andCoal", "bp", "b"),
+  ...grid("optOrBool", "pb", "b"), ...grid("optOrOpt", "pp", "p"), ...grid("optAndBool", "pb", "p"), ...grid("optAndOpt", "pp", "p"),
+  // Evaluation order: the right operand faults the model (`x + 0.5` is the value-erased `frac`) only where it runs.
+  { fn: "shortOr", args: [true, 1], slots: "bn", result: "p" }, { fn: "shortOr", args: [false, 1], slots: "bn", result: "p", leanError: true },
+  { fn: "shortAnd", args: [false, 1], slots: "bn", result: "p" }, { fn: "shortAnd", args: [true, 1], slots: "bn", result: "p", leanError: true },
+]
 
 const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b], slots: "nn", result: "n" })
 const ROWS: readonly Row[] = [
@@ -74,7 +95,43 @@ const ROWS: readonly Row[] = [
   ...[0, NaN, 3, -0].map((n): Row => ({ fn: "ifNum", args: [n], slots: "n", result: "n" })),
   { fn: "condStr", args: [""], slots: "s", result: "n" }, { fn: "condStr", args: ["x"], slots: "s", result: "n" },
   { fn: "whileNum", args: [3], slots: "n", result: "n" }, { fn: "whileNum", args: [0], slots: "n", result: "n" },
+  ...OPTION_BOOL_ROWS,
 ]
+
+/** T-BLT-32 controls: the declarations with the option on the LEFT, as `main` @ 47a5e119 emitted them (recorded before
+ * the change; fresh-name suffixes read as `_N`, since the module-wide counter moves when other declarations stop being
+ * refused). */
+const CONTROLS_ON_MAIN = `def optAndBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε (Option Bool) :=
+  do
+    let and_l_N := p
+    return (if (match and_l_N with | some v => v | none => false) then (some c) else and_l_N)
+def optAndOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsResult ε (Option Bool) :=
+  do
+    let and_l_N := p
+    return (if (match and_l_N with | some v => v | none => false) then q else and_l_N)
+def optOrBool {ε : Type} (p : (Option Bool)) (c : Bool) : TsLean.JsResult ε Bool :=
+  do
+    let or_l_N := p
+    let or_N ← if (match or_l_N with | some v => v | none => false) then do
+        or_l_N.getDM (TsLean.failModel TsLean.ModelError.unsupported)
+      else do
+        pure c
+    return or_N
+def optOrOpt {ε : Type} (p : (Option Bool)) (q : (Option Bool)) : TsLean.JsResult ε (Option Bool) :=
+  do
+    let or_l_N := p
+    return (if (match or_l_N with | some v => v | none => false) then or_l_N else q)`
+
+/** The text of the named top-level `def`s of an emitted module, in module order. */
+function declText(lines: readonly string[], names: readonly string[]): string {
+  const out: string[] = []
+  let keep = false
+  for (const line of lines) {
+    if (!line.startsWith(" ")) keep = names.some((n) => line.startsWith(`def ${n} `))
+    if (keep) out.push(line)
+  }
+  return out.join("\n")
+}
 
 async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -95,9 +152,10 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
       const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => term(a, row.slots[i] as Slot)).join(" ")})`
-      const outcome = row.modelFailure === true ? "| some (.error (.model _)) => true" : `| some (.ok v) => decide (v = ${term(node, row.result)})`
+      const outcome = row.modelFailure === true ? "| some (.error (.model _)) => true" : row.leanError === true ? "| some (.ok _) => false | some _ => true" : `| some (.ok v) => decide (v = ${term(node, row.result)})`
       if (row.modelFailure === true) expect(typeof node, `${row.fn}: Node renders ${String(node)}`).toBe("string")
-      return `-- ${row.fn}(${row.args.map((a) => (a === undefined ? "undefined" : Object.is(a, -0) ? "-0" : String(a))).join(", ")}) — Node: ${JSON.stringify(node)}${row.modelFailure === true ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : ""}\n#guard (match ${call}.run with ${outcome} | _ => false)`
+      if (row.leanError === true) expect(node, `${row.fn}: Node returns a value`).not.toBeUndefined()
+      return `-- ${row.fn}(${row.args.map((a) => (a === undefined ? "undefined" : Object.is(a, -0) ? "-0" : String(a))).join(", ")}) — Node: ${JSON.stringify(node)}${row.modelFailure === true ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : row.leanError === true ? " (the faulting right operand runs: Lean is not .ok)" : ""}\n#guard (match ${call}.run with ${outcome} | _ => false)`
     })
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
@@ -112,5 +170,31 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
     const mixed = { k: "logic", op: "or", l: v("l:a", { k: "num" }), r: v("l:b", { k: "str" }), type: { k: "opaque" }, span: SPAN }
     const { outcome } = translateOne({ expr: mixed as never }, { params: { a: { k: "num" }, b: { k: "str" } } })
     expect(outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : "emitted").toMatch(/TSL-E500/)
+  })
+})
+
+describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (T-BLT-32)", () => {
+  it("emits every shape (no refusal), and the option-on-the-left controls exactly as on main", async () => {
+    const { mod } = await fixture()
+    const translation = translate([mod])
+    for (const fn of ["orIf", "orVal", "orCoal", "andIf", "andVal", "andCoal", "shortOr", "shortAnd"]) {
+      const o = translation.declarations.get(`v:${REL}#${fn}`)
+      expect(o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`).toBe(`${fn}: emitted`)
+    }
+    const lines = moduleText(mod)
+    // The ill-typed form (`if` over the `Option Bool` the left operand was converted to) is gone.
+    expect(lines.join("\n")).not.toMatch(/if or_l_[0-9]+ then or_l_/)
+    expect(declText(lines, ["optAndBool", "optAndOpt", "optOrBool", "optOrOpt"]).replaceAll(/_[0-9]+\b/g, "_N")).toBe(CONTROLS_ON_MAIN)
+  })
+
+  it("a guard that contradicts Node is rejected by Lean (the rows are not vacuous)", { timeout: 600000 }, async () => {
+    const { mod, generic } = await fixture()
+    const g = (fn: string): string => (generic.has(fn) ? `${fn} (ε := Empty)` : fn)
+    // Node: `true || undefined` is `true`, `false && undefined` is `false`.
+    for (const wrong of [`(${g("orVal")} true (none : Option Bool))`, `(${g("andVal")} false (none : Option Bool))`]) {
+      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n#guard (match ${wrong}.run with | some (.ok v) => decide (v = (none : Option Bool)) | _ => false)\n`)
+      expect(result.status, wrong).not.toBe(0)
+      expect(result.output).toMatch(/guard/i)
+    }
   })
 })
