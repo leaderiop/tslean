@@ -438,8 +438,9 @@ describe("library forms, statements, optionals and collections, against real Lea
     "INCLUDES_FRAC_BOTH", "INDEX_OF_FRAC", "OUT_OF_RANGE", "SUM_LIST_FRAC", "FIRST_ABOVE_FRAC", "EVENS_FRAC", "LABELLED", "GUARDED_FRAC", "MOVED_FRAC", "MOVED_CHAIN", "BOX_NONE_USE",
     "SQUARE", "NONE_BANG", "NULLISH_FRAC", "COND_TAKEN", "SET_TWO_FRAC", "MAP_FRAC_KEYS", "SORTED_DEFAULT", "SORTED_CMP",
   ].sort()
-  /** Refused for a reason that is not the run's: a callee with a library effect, an unmodelled external (T-OUT-15), and a reader of a refused constant (TSL-E507). */
-  const REFUSED_OTHERWISE = ["BASE_PLUS_PLUS", "LAST_OF", "SET_HAS", "SET_HAS_FRAC", "SET_HAS_MISS"].sort()
+  /** Refused for a reason that is not the run's: an unmodelled external (T-OUT-15), and a reader of a refused constant (TSL-E507).
+   * `LAST_OF` (a callee using `xs.at(-1)`, a pure facade form) is a value since T-OUT-19: the run and Lean judge it, as in the initialiser. */
+  const REFUSED_OTHERWISE = ["BASE_PLUS_PLUS", "SET_HAS", "SET_HAS_FRAC", "SET_HAS_MISS"].sort()
 
   it("the run refuses exactly the constants Lean rejects; everything else it emits elaborates with Node's value", { timeout: 900000 }, async () => {
     const j = await judge("forms", { strict: true })

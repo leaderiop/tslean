@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/constant-calls-function.test.ts"
   - "packages/translate/test/fixtures/constant-calls-function/**"
+  - "packages/translate/test/constant-initialiser-17.test.ts"
 kpis: []
 adrs: []
 evidence: []
