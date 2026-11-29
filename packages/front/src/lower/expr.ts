@@ -674,7 +674,30 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
     return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
   }
+  // A callee that reads a function-typed record field (`h.run(n)`, `o.a.run(n)`, `h.run?.(n)`, `BOX.run(n)`,
+  // `h["run"](n)`) resolves: it is classified by its type (D-09, T-CHK-42), not reported as unresolved. TSIR has no
+  // call of a value (a `call` names a declaration or a local), so it is refused as a form, naming the local form.
+  const field = functionFieldCallee(ctx, callee)
+  if (field !== undefined) {
+    return refuseExpr(ctx, "TSL-E214", callee, `callee ${field} reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (\`const f = ${field}; f(…)\`)`)
+  }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+}
+
+/** The source text of a callee that is a property or element access reading a FIELD (a property, not a method, an
+ * accessor or a namespace member) whose type, without `undefined`/`null`, has a call signature; `undefined` otherwise.
+ * A checker panic propagates (`certain`), as on every other query of the lowering. */
+function functionFieldCallee(ctx: LowerContext, callee: Node): string | undefined {
+  if (callee.kind !== SyntaxKind.PropertyAccessExpression && callee.kind !== SyntaxKind.ElementAccessExpression) return undefined
+  // The checker answers the field's symbol at the access (`h.run`), or at the key of an element access (`h["run"]`).
+  const symbol = certain(() => ctx.adapter.symbolAt(callee)) ?? (callee.kind === SyntaxKind.ElementAccessExpression ? certain(() => ctx.adapter.symbolAt((callee as unknown as { argumentExpression: Node }).argumentExpression)) : undefined)
+  if (symbol === undefined) return undefined
+  const facts = certain(() => ctx.adapter.symbolFacts(symbol))
+  if (!facts.has("property") || facts.has("method") || facts.has("getAccessor")) return undefined
+  const type = certain(() => ctx.adapter.typeAt(callee))
+  const callable = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
+  if (callable === undefined || certain(() => ctx.adapter.callSignatures(callable)).length === 0) return undefined
+  return ctx.adapter.nodeText(callee)
 }
 
 /** The REST parameter of the signature a call resolves to: how many parameters come before it, and its symbol. `undefined`
