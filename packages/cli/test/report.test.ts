@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { BENCH_CATALOGUE, BENCH_MODULE, MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
@@ -844,4 +844,87 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
     d.verdictReasons = [big]
     expect(gate.checkClaims(d).join("\n")).toContain("...[truncated]")
   }, HANG_MS)
+})
+
+describe("T-CLAIM-10 (C08.13): the corpus module fixtures/apps/spec-claims.ts end to end: real verify, analyze (solver, TS replay, Lean oracle), drt, report and the corpus gate", { timeout: 600000 }, () => {
+  const BOUNDED_FN = "v:apps/spec-claims.ts#grantWhenAllowed"
+  const REFUTED_FN = "v:apps/spec-claims.ts#grantIgnoringRevocation"
+  let project = ""
+  let smt: any
+  let claims: any
+  let reportCode = -1
+  /** One ts-lean sub-command of the corpus pipeline, from the repository root (the corpus oracle is built there). */
+  const cli = (args: string[]): number => {
+    const r = spawnSync(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", ...args], { cwd: process.cwd(), encoding: "utf8", maxBuffer: 1 << 28 })
+    if (r.error !== undefined) throw r.error
+    return r.status ?? 1
+  }
+  beforeAll(() => {
+    // The module byte for byte, at its corpus path: the oracle key `v:apps/spec-claims.ts#…` is the corpus's own.
+    project = mkdtempSync(join(tmpdir(), "tsl-spec-claims-"))
+    mkdirSync(join(project, "apps"))
+    writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./apps/**/*.ts"] }))
+    copyFileSync(join(process.cwd(), "fixtures/apps/spec-claims.ts"), join(project, "apps/spec-claims.ts"))
+    const tsconfig = join(project, "tsconfig.json")
+    expect(cli(["verify", "--project", tsconfig, "--report", join(project, "verify.json")])).toBe(0)
+    expect(cli(["analyze", "--project", tsconfig, "--out", join(project, "smt.json")])).toBe(0)
+    expect(cli(["extract", "--project", tsconfig, "--out", join(project, "tsir")])).toBe(0)
+    expect(cli(["drt", "--profile", "pr", "--tsir", join(project, "tsir"), "--out", join(project, "drt")])).toBe(0)
+    reportCode = cli(["report", "--verify", join(project, "verify.json"), "--smt", join(project, "smt.json"), "--drt", join(project, "drt/pr.json"), "--divergences", join(project, "drt/divergences.json"), "--out", join(project, "claims.json")])
+    smt = JSON.parse(readFileSync(join(project, "smt.json"), "utf8"))
+    claims = JSON.parse(readFileSync(join(project, "claims.json"), "utf8"))
+  }, 600000)
+  afterAll(() => rmSync(project, { recursive: true, force: true }))
+  const declOf = (doc: any, id: string): any => doc.declarations.find((d: any) => d.id === id)
+  const copy = (): any => JSON.parse(JSON.stringify(claims))
+
+  it("analyze: grantWhenAllowed is BOUNDED(N); grantIgnoringRevocation is REFUTED by {allowed: true, revoked: true}, replayed on real TS and agreed by the Lean oracle", () => {
+    const row = (fn: string) => smt.functions.find((f: any) => f.module === "apps/spec-claims.ts" && f.fn === fn)
+    expect(row("grantWhenAllowed")).toMatchObject({ verdict: "BOUNDED", query: "spec" })
+    expect(row("grantWhenAllowed").depth).toBeGreaterThanOrEqual(1)
+    expect(row("grantIgnoringRevocation")).toMatchObject({ verdict: "REFUTED", query: "spec", replayStatus: "ok", input: { allowed: true, revoked: true }, result: { actual: false, expected: true }, lean: { k: "agree" }, findings: [] })
+    expect(smt.summary).toMatchObject({ functions: 2, refuted: 1, bounded: 1, unconfirmed: 0, unknown: 0, translationDivergences: 0 })
+  })
+
+  it("report: BOUNDED(N) and a REFUTED whose replay is confirmed (TS and Lean agree) in tsl-claims/0; summary BOUNDED >= 1, REFUTED >= 1; the verdict records the refuted spec as its only reason", () => {
+    const bounded = declOf(claims, BOUNDED_FN)
+    expect(bounded.spec.headline.level).toBe("BOUNDED")
+    expect(bounded.spec.headline.depth).toBeGreaterThanOrEqual(1)
+    const refutedDecl = declOf(claims, REFUTED_FN)
+    expect(refutedDecl.spec.headline).toMatchObject({ level: "REFUTED", witness: { input: [{ allowed: true, revoked: true }], outcome: { actual: false, expected: true } } })
+    expect(refutedDecl.spec.evidence.flat()).toContainEqual(expect.objectContaining({ tier: "counterexample", replay: expect.objectContaining({ confirmed: true, lean: { k: "agree" } }) }))
+    for (const id of [BOUNDED_FN, REFUTED_FN]) expect(declOf(claims, id).fidelity.headline.level).toBe("TESTED")
+    expect(claims.summary.BOUNDED).toBeGreaterThanOrEqual(1)
+    expect(claims.summary.REFUTED).toBeGreaterThanOrEqual(1)
+    expect(claims.verdict).toBe("fail")
+    expect(claims.verdictReasons).toEqual([`${REFUTED_FN}: spec is REFUTED`])
+    expect(reportCode).toBe(1)
+    expect(claimInvariants(claims)).toEqual([])
+  })
+
+  it("the corpus gate accepts the intended refutation (no violation: exit 0), and the path mode, which never applies the corpus list, exits 1", () => {
+    expect(gate.CORPUS_INTENDED_REFUTATIONS.has(REFUTED_FN)).toBe(true)
+    expect(gate.checkCorpusClaims(claims)).toEqual([])
+    expect(checkFile(claims)).toBe(1)
+    expect(err).toContain(`check-report-claims:   because: ${REFUTED_FN}: spec is REFUTED`)
+  })
+
+  it("a forged copy with the REFUTED replay record removed fails the corpus gate and exits 1 in the path mode", () => {
+    const forged = copy()
+    for (const source of declOf(forged, REFUTED_FN).spec.evidence) for (const ev of source) delete ev.replay
+    expect(gate.checkCorpusClaims(forged).length).toBeGreaterThan(0)
+    expect(checkFile(forged)).toBe(1)
+  })
+
+  it("an intended refutation the Lean oracle did not agree with is not excused, though the TS replay alone keeps it REFUTED", () => {
+    const skipped = copy()
+    for (const source of declOf(skipped, REFUTED_FN).spec.evidence) for (const ev of source) ev.replay.lean = { k: "skipped", reason: "the replay did not run" }
+    expect(gate.checkCorpusClaims(skipped)).toEqual([`intended refutation ${REFUTED_FN}: no counterexample confirmed by the TypeScript replay with the Lean oracle agreeing`, `verdict is "fail", not pass`, `  because: ${REFUTED_FN}: spec is REFUTED`])
+  })
+
+  it("an intended refutation that is gone fails the gate; a REFUTED that is not on the list is never excused", () => {
+    const gone = gate.checkCorpusClaims(claims, new Map([...gate.CORPUS_INTENDED_REFUTATIONS, ["v:apps/spec-claims.ts#ghost", "absent"], [BOUNDED_FN, "not refuted"]]))
+    expect(gone).toEqual([`intended refutation v:apps/spec-claims.ts#ghost: no such declaration`, `intended refutation ${BOUNDED_FN}: spec is BOUNDED, not REFUTED`])
+    expect(gate.checkCorpusClaims(claims, new Map())).toEqual([`verdict is "fail", not pass`, `  because: ${REFUTED_FN}: spec is REFUTED`])
+  })
 })
