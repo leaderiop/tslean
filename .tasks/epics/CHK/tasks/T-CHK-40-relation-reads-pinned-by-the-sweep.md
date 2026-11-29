@@ -3,7 +3,7 @@ id: T-CHK-40
 title: "The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf3-impl-T-CHK-40
 claimed_at: 2026-11-29T14:41:07Z
 size: S
@@ -109,3 +109,14 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
   - [ ] F1 (Goal and PROTOCOL §6.5). The Goal covers "every `certain` wrap of the call-flow relation that the all-reads panic sweep does not kill", and this branch's own census found 12 more surviving relation wraps in `call-flows.ts` that have no fixture, no proof entry and no filed task: 168 (`residualOf` typeText), 221 (`unionRule` parts), 308, 339, 363, 364, 375, 406, 469, 471, 612, 613. The handoff says "no task filed". The census also leaves survivors in expr.ts, module.ts and types.ts that no `SURVIVORS`/`RELATION_WALK`/mono/`UNREACHED`/`BARE` entry covers. Either give the 12 call-flows.ts wraps a fixture or a proof entry here, or file a follow-up task under §6.5 (a plan commit on main) that lists every census survivor without an entry, with its census row. Then cite the task id in the handoff and drop "no task filed".
   - [ ] F2 (nit, evidence). The per-wrap census counts in the `RELATION_WALK` texts ("30 violations at 9 of its 12 faulted positions") do not match the handoff table rows for the same wraps ("148 C K5/31", "149 A K5/84", "150 A K7/126"). They are different runs (mode and fixture set). Name the run that each number comes from, so a reviewer can reproduce it.
 - Baseline-only: n/a (no full run: changes requested before §9 step 5).
+
+### 2026-11-29T19:30Z · wf3-impl-T-CHK-40 · in-progress → review
+- Did (F1): filed **T-CHK-47** under PROTOCOL §6.5, plan commit `2a586af4` on `main` (under the lock, both trackers regenerated, `node scripts/check-plan.mjs --check-trackers` exit 0, 524 tasks valid): finding C09.50, CHK README rows, T-CHK-EXIT `depends_on`; `depends_on: [T-CHK-40, T-FLOW-29]` (both touch `lower-panic.test.ts`, V8). It lists, with its census row and its wrapped query, every census survivor of (6) above that no `SURVIVORS`, `RETIRED`, `RELATION_WALK`, `MONO_EQUIVALENT`, `NAMED_KILLS`, `UNREACHED` or `BARE` entry covers: 64 of the 81 survivors, matched by site id (code text and `#n` ordinal) against the test file: the 12 `call-flows.ts` wraps 168, 221, 308, 339, 363, 364, 375, 406, 469, 471, 612, 613; 23 in `expr.ts`; 8 in `module.ts`; 21 in `types.ts` (including `types.ts:1334`, the FIRST of the two `memberName` lines: `UNREACHED` covers only the second, 1381). The 17 covered: call-flows 103, 145, 148#2, 150#2, 239 (`RELATION_WALK`); expr 285, 287, 403, 876, 1280 and types 1104, 1110, 1467, 1470, 1503 (`SURVIVORS`); expr 1448 (`RETIRED`); types 1905 (`NAMED_KILLS`, a mode-C survivor killed by name). The earlier "no task filed" is withdrawn.
+- Did (F2): the three kill texts of `RELATION_WALK` (148 `properties`, 149 `indexInfos`, 150 `callSignatures`) now name the run their numbers come from: `PANIC_SITE=src/lower/call-flows.ts:<148|149|150> PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0 PANIC_FIXTURES=panic,effect-adapter,panic-packages`, wrap removed (mode A). Re-run now (load 5.6 to 23): 148 30 violations at 9 of 12 positions in `rest`, 0 of 4 in `panic`, 0 of 68 in `effect-adapter` (9/84); 149 10 at 5 of 12, 0/4, 0/68 (5/84); 150 14 at 7 of 12, 0/4, 0/68, plus `returnType` 2 and 40 positions without a violation (7/126). The texts give both the per-fixture and the total count. 149 and 150 equal the table rows `149 A K5/84` and `150 A K7/126` (same run, the table counts every fixture's positions); 148's table row `148 C K5/31` is the broad census's by-caller run (`PANIC_BY_CALLER=1`, mode C), not the mode-A one, and the text says so.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0, 171 passed (169.9 s, load 13 to 14).
+  - `node scripts/check-plan.mjs` → exit 0, 521 tasks valid (the branch predates T-CHK-47's filing; stale-tracker warnings of a branch).
+- Gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` exit 0. The diff since the review changes only text strings in `lower-panic.test.ts` and this file: no generator reads them, `panic-survivors.test.ts` not affected (not re-run).
+- Tree: see the commit; base unchanged (6a266c88); `git diff --stat main...HEAD`: the four `touches` paths and this file.
+- Baseline-only: n/a (no full run by the implementer).
+- Open: T-CHK-47 (the 64 uncovered census survivors). Next: none.
