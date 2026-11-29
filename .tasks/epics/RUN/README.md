@@ -35,6 +35,7 @@
 | C06.11 | `scripts/drt-mutation.mjs` has no post-state mutant class (a dropped write-back, a stale throw-path post-state, swapped post-states, a short post list), and the committed corpus has no backward function to mutate | **T-RUN-11** |
 | C06.12 | The post-state mutant class has no `post-long` mutant, `main()`'s `0 targets` exit and the `error` status are untested, the corpus path never runs for real, and the per-class synthetic fallback is undecided | **T-RUN-12** |
 | C06.13 | `drt` and `verify` run `lake` synchronously with no bound and no interrupt cleanup (T-RUN-09 closed `analyze` only) | **T-RUN-13** |
+| C06.14 | A lake bound above `setTimeout`'s maximum becomes a 1 ms kill (analyze, drt, verify) | **T-RUN-14** |
 
 ## Task graph
 
