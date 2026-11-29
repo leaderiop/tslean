@@ -696,8 +696,9 @@ export const fmEmptyControl = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => 
 export const fmOptionControl = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<Rule | undefined> => rs.flatMap((r) => (c ? r : undefined))
 export const fmNestedControl = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => others.flatMap((o) => [o]))
 
-// --- T-FLOW-30: a lambda landing at a widening function site is judged by the values it RETURNS, each at the calling
-// type's result (the array arm's element for flatMap): a fresh literal holds no excess own key ------------------------
+// --- T-FLOW-30: a lambda landing at a widening function site is judged by the values it RETURNS, each at the lambda's
+// OWN result type (the place the conversion to the calling type's result reads from; for a flatMap array arm, every
+// item of that array): a fresh literal holds no excess own key -------------------------------------------------------
 
 export const lrMapBlock = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
   rs.map<NotedRule>((r) => {
@@ -711,7 +712,17 @@ export const lrFlatBlock = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> =
     return [{ condition: r.condition, effect: r.effect }]
   })
 export const lrFlatElement = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => ({ condition: r.condition, effect: r.effect }))
-// Stay refused (TSL-E305): a returned value that is not exact at the calling type's result.
+// The same arm under an option: the option's payload is a declared reference, so it stays refused too (T-FLOW-31).
+export const lrFlatOptionElement = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule | undefined> =>
+  rs.flatMap<NotedRule | undefined>((r): Rule | undefined => ({ condition: r.condition, effect: r.effect }))
+// A top-level gap (`(result).note`) over a literal holding a nested field READ of the same type on both sides: only
+// the literal's own keys matter (the shallow reading), the nested `Rule` lands at `Rule` unconverted.
+export interface NotedRuleBox {
+  readonly r: Rule
+  readonly note?: string
+}
+export const lrMapNestedRead = (hs: ReadonlyArray<RuleHolder>): ReadonlyArray<NotedRuleBox> => hs.map<NotedRuleBox>((h) => ({ r: h.r }))
+// Stay refused (TSL-E305): a returned value that is not exact at the lambda's own result type.
 export const lrMapSpread = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r) => ({ ...r }))
 export const lrMapBlockMixed = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
   rs.map<NotedRule>((r) => {

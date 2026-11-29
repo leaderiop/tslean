@@ -1446,15 +1446,19 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
   })
 
   // T-FLOW-30 (C01.24, D-02 Decision 6): a lambda at a widening function site is judged by the values it RETURNS, each
-  // at the calling type's result (for a flatMap array arm, the array: the element of every item), never by the lambda
-  // expression itself (which is no allocation). The translation fills the absent `note` with `none`.
+  // at the lambda's OWN result type (the place the conversion to the calling type's result reads the missing field
+  // from; for a flatMap array arm, every item of that array), in the deep reading only when the result's gap is nested,
+  // never by the lambda expression itself (which is no allocation). The translation fills the absent `note` with `none`.
   it.each([
     ["fmMapExact", "map: an expression body returning a fresh literal"],
     ["fmExactNoted", "flatMap: an array literal of fresh literals (the array path)"],
     ["lrMapBlock", "map: a block body, every return a fresh literal"],
     ["lrMapChoice", "map: a conditional, both arms fresh literals"],
     ["lrFlatBlock", "flatMap: a block body returning an array literal"],
-  ])("%s (%s) is extracted: every returned value is exact at the calling type's result (T-FLOW-30)", async (name) => {
+    // The gap is top-level (`(result).note`): the shallow reading, so the nested field read `h.r` (a `Rule` landing at
+    // `Rule`) does not matter. The deep reading would refuse it as an unknown origin.
+    ["lrMapNestedRead", "map: a top-level gap over a literal holding a nested field read of the same type"],
+  ])("%s (%s) is extracted: every returned value is exact at the lambda's own result type (T-FLOW-30)", async (name) => {
     const result = await enforcedResult()
     expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
     expect(result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`)).toEqual([])
@@ -1464,6 +1468,7 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     // A flatMap arm whose own result is a declared reference keeps the refusal although its return is exact: the
     // translator classifies the arm without the type table and would emit Lean that does not elaborate (T-FLOW-31).
     ["lrFlatElement", "flatMap: a non-array arm typed at a declared reference, pending T-FLOW-31", WIDENS_ELEMENT],
+    ["lrFlatOptionElement", "flatMap: a non-array arm typed at an option of a declared reference, pending T-FLOW-31", WIDENS_ELEMENT],
     ["lrMapSpread", "a spread of the parameter into a wider record", WIDENS_ELEMENT],
     ["lrMapBlockMixed", "a block body whose LAST return is the parameter", WIDENS_ELEMENT],
     ["lrMapBlockMixedFirst", "a block body whose FIRST return is the parameter", WIDENS_ELEMENT],

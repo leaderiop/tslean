@@ -3,7 +3,7 @@ id: T-FLOW-30
 title: "Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted)"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf3-impl-T-FLOW-30
 claimed_at: "2026-11-29T13:27:04Z"
 size: M
@@ -103,3 +103,18 @@ Reproduced 2026-10-11 on the T-FLOW-21 branch (`extractProgram` over `packages/f
   - [ ] **3 (nit).** The fixture section header in `fixtures/ownership-exact/input.ts` ("each at the calling type's result ...") and the accepted rows' test title/comment in `ownership-exact.test.ts` ("every returned value is exact at the calling type's result") contradict deviation 1 and the code (judged at the lambda's OWN result). Reword.
 - Observation (pre-existing, not this task's to fix; suggest filing): a zero-parameter `map` callback emits Lean that does not elaborate: `rs.map<Rule>(() => base)` (no widening, so unaffected by this diff) declares the external's `p1 : JsResult ε α1` and passes `fun () => ...` ("Application type mismatch ... expected JsResult TslValue Record_Rule"). T-FLOW-30 newly admits `rs.map<NotedRule>(() => base)` (captured exact local) into the same loud failure.
 - Full `pnpm check`: not run (outcome is changes requested, §9 step 5).
+
+### 2026-11-29T15:25Z · wf3-impl-T-FLOW-30 · in-progress → review
+- Did (review findings of wf3-rev-T-FLOW-30, all inside touches; `exact.ts` unchanged):
+  - [x] **1.** New stay-refused row `lrFlatOptionElement` (`rs.flatMap<NotedRule | undefined>((r): Rule | undefined => ({ condition: r.condition, effect: r.effect }))`, WIDENS_ELEMENT, pending T-FLOW-31) next to `lrFlatElement` in `ownership-exact.test.ts` and the fixture. Mutation `guard-no-option` (`type.k === "ref" || (type.k === "option" && reference(type.some))` -> `type.k === "ref"`) fails exactly `lrFlatOptionElement` (1 failed | 560 passed).
+  - [x] **2.** New accepted row `lrMapNestedRead` (`hs.map<NotedRuleBox>((h) => ({ r: h.r }))`, `RuleHolder { r: Rule }` into the new fixture type `NotedRuleBox { r: Rule; note?: string }`): the gap is top-level (`(result).note`) and the literal holds a nested field read of the same type `Rule` on both sides, so only the shallow reading accepts it. Mutation `always-deep` (`gap.nested ? deep : shallow` -> `deep`) fails exactly `lrMapNestedRead` (1 failed | 560 passed). Node vs real Lean for the new accepted row (throwaway probe, not committed, files removed from the worktree; copy under the scratch dir `wf3-impl-T-FLOW-30-fix/probe/`): `lrMapNestedRead` extracted with no code, emitted callback `({ r := x.r, note := none } : Record_NotedRuleBox)`, 3 `#guard`s over 0, 1 and 3 holders against fresh Node runs (Node's items have own keys exactly `["r"]`), `lean` exit 0 with no error; control (expected `note` forced to `some "x"`) rejected.
+  - [x] **3.** Reworded the fixture section header (`fixtures/ownership-exact/input.ts`) and the accepted rows' comment and title (`ownership-exact.test.ts`): each return is judged at the lambda's OWN result type (deviation 1), deep only when the result's gap is nested; the stay-refused comment in the fixture likewise.
+- Mutation script: scratch dir `wf3-impl-T-FLOW-30-fix/mutate-fix-T-FLOW-30.py` (restores `exact.ts` in `finally`; tree clean afterwards). The earlier 9 mutations are unaffected (no source change).
+- Commands and results (load 15-38 during the runs):
+  - `pnpm vitest run packages/front/test/ownership-exact.test.ts` -> 561 passed.
+  - `pnpm vitest run packages/translate/test/flow-conversions.test.ts packages/translate/test/library-callback-flows.test.ts packages/translate/test/flatmap-result.test.ts packages/front/test` -> 86 files, 5692 passed.
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (521 tasks valid, 2 stale-tracker warnings, by design on a branch); `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` all exit 0.
+  - Census: `node scripts/tsl-census.mjs` on the previous head's tree (the two test files stashed) and on this tree, both exit 0; `cmp` of the two `qadi.json` -> identical (committed report restored with `git checkout`).
+- Full `pnpm check`: not run (§7: the diff touches no scripts/**, config, lockfile or schema.ts).
+- Scope: `git diff --stat main...HEAD` lists only `packages/front/src/ownership/exact.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/fixtures/ownership-exact/input.ts` and this task file; no tracker edit.
+- Open: the reviewer's observation (pre-existing on main, outside this task): a zero-parameter `map` callback (`rs.map<Rule>(() => base)`) emits Lean that does not elaborate (external declares `p1 : JsResult ε α1`, gets `fun () => ...`); T-FLOW-30 also admits `rs.map<NotedRule>(() => base)` into the same loud Lean error (not a silent miscompile). Not filed by this implementer (filing is a plan commit on `main`); recommended for filing as a translate-lane task.
