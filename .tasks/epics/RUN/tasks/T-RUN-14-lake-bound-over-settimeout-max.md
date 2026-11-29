@@ -3,7 +3,7 @@ id: T-RUN-14
 title: "A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill"
 phase: RUN
 lane: smt
-status: review
+status: done
 owner: wf3-impl-T-RUN-14
 claimed_at: 2026-11-29T14:31:53Z
 size: S
@@ -71,3 +71,12 @@ relates: [T-RUN-09, T-RUN-13]
 - Full `pnpm check`: not run (§7: the diff touches none of the paths that require it); the reviewer's §9 run stands.
 - `git diff --stat main...HEAD`: only the four `touches` paths and this task file; no tracker edits.
 - Open: none.
+
+### 2026-11-29T16:20Z · wf3-rev-T-RUN-14 · review → done
+- §9.1 diff: only the four `touches` paths and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Deliverables met: `processToolchain` clamps once to `2 ** 31 - 1`, both adapters use the clamped value; the test drives `parseOracleBuildTimeout("3000000")` through `corpusOracleAsync`/`corpusOracle` with a lake that answers after 2 s. `verify` (`--lake-timeout`) also reaches the clamp (`commands/verify.ts` → `boundedToolchain` → `processToolchain`); `lean/toolchain.ts` holds the only `setTimeout` on a user bound. Out of scope respected (no default or name changed).
+- Deviations judged: clamping instead of refusing is allowed by the Goal; it sits in the adapter (D-07) and covers programmatic callers. Docs (`docs/cli.md`) and the parse comment match the code. Not exporting the constant is fine because the tests check behaviour. The `.lake/config` nesting on `cp -a .lake ./.lake` is confirmed (`git ls-files .lake` lists `.lake/config/0/*`); it is an environment note, not a code issue.
+- §9.2 acceptance (re-run): `pnpm vitest run packages/cli/test/oracle-build.test.ts` → exit 0, 22 passed; `node scripts/check-plan.mjs` → exit 0 (521 tasks valid, only the stale-tracker warnings expected on a branch).
+- §9.3 mutations (T-RUN-14 tests, each restored): M1 no clamp (`Math.min(...)` → `options.timeoutMs`) → 2/2 FAIL; M2 limit `2 ** 31` (off by one) → 2/2 FAIL; M3 async `setTimeout` takes the unclamped `options.timeoutMs` → 2/2 FAIL; M4 sync `spawnSync` takes the unclamped value → survives. This is an equivalent mutant: libuv takes a 64-bit timeout, and only the timeout message after 24.8 days would differ. Test mutation T1 (lake answers at once, with M1 applied) → 2 pass, so the 2 s sleep is load-bearing. Throwaway probe (deleted): `buildAsync` with `timeoutMs` 2^31-1, 2^31 and Infinity waits out a 1 s lake with no `TimeoutOverflowWarning`; a 100 ms bound still throws `LeanToolchainTimeout` in both adapters.
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; vitest `lean-toolchain lean-scenarios drt verify` → 4 files, 132 passed. No generator output can change.
+- §9.5: rebased onto main 6a266c88 (T-CHK-29 merge plus the T-CHK-40 claim, `packages/front` only). R4: the task lists no regenerated artifacts. Full `pnpm check` once on the rebased tree: exit 1. All 90 steps ran, and the only failing step is vitest: 10518 tests, 4 failed. The failures are the 3 known `evaluate-decision.differential` tests and `packages/translate/test/oracle.test.ts` "no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)", the known latent timing failure fixed by T-TRK-36. Load 12.67 20.41 22.69.
+- baseline-only: yes
