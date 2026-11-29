@@ -3,7 +3,7 @@ id: T-BLT-33
 title: "Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T | null`) are in the spec 008 trigger list"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf3-impl-T-BLT-33
 claimed_at: 2026-11-29T14:15:53Z
 size: S
