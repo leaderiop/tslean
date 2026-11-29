@@ -1404,9 +1404,7 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     ["fmOptionElement", "an option element", WIDENS_ELEMENT],
     ["fmOptionArray", "an option arm holding an array", WIDENS_ARRAY],
     ["fmTupleReceiver", "a tuple receiver", WIDENS_ARRAY],
-    // A fresh exact literal is refused too: a lambda is no allocation, exactly as for `map<NotedRule>((r) => ({ ... }))`.
-    ["fmExactNoted", "a fresh literal", WIDENS_ARRAY],
-    ["fmMapExact", "map: the same refusal for a fresh literal", WIDENS_ELEMENT],
+    // A callback returning its parameter: an unknown origin (T-FLOW-30 keeps it refused).
     ["fmMapWiden", "map: the existing refusal", WIDENS_ELEMENT],
   ])("%s (%s) is refused with TSL-E305 at the flatMap callback", async (name, _shape, why) => {
     const result = await enforcedResult()
@@ -1445,6 +1443,37 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     expect(outcomeOf(result, "fmUnion")).toEqual({ status: "refused", codes: ["TSL-E103"] })
     expect(outcomeOf(result, "fmEmpty")).toEqual({ status: "refused", codes: ["TSL-E116"] })
     expect(outcomeOf(result, "fmEmptyControl")).toEqual({ status: "refused", codes: ["TSL-E116"] })
+  })
+
+  // T-FLOW-30 (C01.24, D-02 Decision 6): a lambda at a widening function site is judged by the values it RETURNS, each
+  // at the calling type's result (for a flatMap array arm, the array: the element of every item), never by the lambda
+  // expression itself (which is no allocation). The translation fills the absent `note` with `none`.
+  it.each([
+    ["fmMapExact", "map: an expression body returning a fresh literal"],
+    ["fmExactNoted", "flatMap: an array literal of fresh literals (the array path)"],
+    ["lrMapBlock", "map: a block body, every return a fresh literal"],
+    ["lrMapChoice", "map: a conditional, both arms fresh literals"],
+    ["lrFlatBlock", "flatMap: a block body returning an array literal"],
+    ["lrFlatElement", "flatMap: a non-array arm, a fresh literal"],
+  ])("%s (%s) is extracted: every returned value is exact at the calling type's result (T-FLOW-30)", async (name) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
+    expect(result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`)).toEqual([])
+  })
+
+  it.each([
+    ["lrMapSpread", "a spread of the parameter into a wider record", WIDENS_ELEMENT],
+    ["lrMapBlockMixed", "a block body whose LAST return is the parameter", WIDENS_ELEMENT],
+    ["lrMapChoiceMixed", "a conditional with one inexact arm", WIDENS_ELEMENT],
+    ["lrMapCaptured", "a value read from a captured array", WIDENS_ELEMENT],
+    ["lrMapLibrary", "a library call returning its operand", WIDENS_ELEMENT],
+    ["lrFlatMixed", "flatMap: an array literal with one inexact item", WIDENS_ARRAY],
+  ])("%s (%s) stays refused with TSL-E305 at the callback (T-FLOW-30)", async (name, _shape, why) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })
+    const found = result.exactnessFindings.filter((f) => f.decl === `v:${REL}#${name}`).map((f) => f.message).join("\n")
+    expect(found).toContain("widening of a lambda expression to")
+    expect(found).toContain(why)
   })
 
   it("the refusal names the widened call's field and the calling type, not a second code", async () => {

@@ -695,3 +695,31 @@ export const fmTupleReceiver = (t: readonly [Rule, Rule]): ReadonlyArray<NotedRu
 export const fmEmptyControl = (rs: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => [])
 export const fmOptionControl = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<Rule | undefined> => rs.flatMap((r) => (c ? r : undefined))
 export const fmNestedControl = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<Rule> => rs.flatMap((r) => others.flatMap((o) => [o]))
+
+// --- T-FLOW-30: a lambda landing at a widening function site is judged by the values it RETURNS, each at the calling
+// type's result (the array arm's element for flatMap): a fresh literal holds no excess own key ------------------------
+
+export const lrMapBlock = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
+  rs.map<NotedRule>((r) => {
+    if (c) return { condition: r.effect, effect: r.condition }
+    return { condition: r.condition, effect: r.effect }
+  })
+export const lrMapChoice = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
+  rs.map<NotedRule>((r) => (c ? { condition: r.effect, effect: r.condition } : { condition: r.condition, effect: r.effect }))
+export const lrFlatBlock = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> =>
+  rs.flatMap<NotedRule>((r) => {
+    return [{ condition: r.condition, effect: r.effect }]
+  })
+export const lrFlatElement = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => ({ condition: r.condition, effect: r.effect }))
+// Stay refused (TSL-E305): a returned value that is not exact at the calling type's result.
+export const lrMapSpread = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r) => ({ ...r }))
+export const lrMapBlockMixed = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
+  rs.map<NotedRule>((r) => {
+    if (c) return { condition: r.condition, effect: r.effect }
+    return r
+  })
+export const lrMapChoiceMixed = (rs: ReadonlyArray<Rule>, c: boolean): ReadonlyArray<NotedRule> =>
+  rs.map<NotedRule>((r) => (c ? { condition: r.condition, effect: r.effect } : r))
+export const lrMapCaptured = (rs: ReadonlyArray<Rule>, others: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r, i) => others[i] ?? r)
+export const lrMapLibrary = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.map<NotedRule>((r) => Object.assign({ condition: r.condition, effect: r.effect }, r))
+export const lrFlatMixed = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => [{ condition: r.condition, effect: r.effect }, r])
