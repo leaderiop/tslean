@@ -3,7 +3,7 @@ id: T-CHK-42
 title: "Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf6-impl-T-CHK-42
 claimed_at: 2026-11-29T22:38:48Z
 size: S
