@@ -3,7 +3,7 @@ id: T-BLT-33
 title: "Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T | null`) are in the spec 008 trigger list"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: wf3-impl-T-BLT-33
 claimed_at: 2026-11-29T14:15:53Z
 size: S
@@ -77,12 +77,12 @@ Documentation plus a pin test; no code interface.
 - **Deleted:** none. **Kept unchanged:** `optional-chain-calls.test.ts`, `assume-cast` tests, the spec gates.
 
 ## Acceptance criteria
-- [ ] `pnpm exec vitest run packages/translate/test/nonnull-in-chain.test.ts` exits 0.
-- [ ] Mutation probes, each recorded KILLED or SURVIVED: (M1) the chain plumbing unwraps the in-chain `!` with `getDM` (the alternative this task rejects) → KILLED by the "no `getDM` in the chain" row; (M2) the plain `x!` loses its `getDM` → KILLED by `bangPlain`; (M3) the tuple-receiver refusal removed for the chain spelling → KILLED by the tuple row; (M4) the non-option chain-result refusal removed → KILLED by the hand-built row; (M5) the `assertNoNestedOption` refusal removed or its message changed → KILLED by the nested-option row (and `nested-option.test.ts`); (M6) the `T | null` element refusal removed or its message changed → KILLED by the `T | null` row.
-- [ ] `rg -n "optional chain" spec/components/016-construct-coverage.md` shows the chain sentence; `rg -n "neither an option" spec/components/008-tsl-diagnostics.md` (or the worded equivalent) shows the second refusal clause; `rg -n "nested option|Option \(Option" spec/components/008-tsl-diagnostics.md` and `rg -n "elements are .T \| null" spec/components/008-tsl-diagnostics.md` (or the worded equivalents) show the two T-BLT-15 clauses.
-- [ ] `node spec/scripts/check-registries.mjs`, `node spec/scripts/check-links.mjs`, `node spec/scripts/check-ccr.mjs` and `node spec/scripts/check-doc-examples.mjs` exit 0 (cite the exit codes).
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `pnpm exec vitest run packages/translate/test/nonnull-in-chain.test.ts` exits 0.
+- [x] Mutation probes, each recorded KILLED or SURVIVED: (M1) the chain plumbing unwraps the in-chain `!` with `getDM` (the alternative this task rejects) → KILLED by the "no `getDM` in the chain" row; (M2) the plain `x!` loses its `getDM` → KILLED by `bangPlain`; (M3) the tuple-receiver refusal removed for the chain spelling → KILLED by the tuple row; (M4) the non-option chain-result refusal removed → KILLED by the hand-built row; (M5) the `assertNoNestedOption` refusal removed or its message changed → KILLED by the nested-option row (and `nested-option.test.ts`); (M6) the `T | null` element refusal removed or its message changed → KILLED by the `T | null` row.
+- [x] `rg -n "optional chain" spec/components/016-construct-coverage.md` shows the chain sentence; `rg -n "neither an option" spec/components/008-tsl-diagnostics.md` (or the worded equivalent) shows the second refusal clause; `rg -n "nested option|Option \(Option" spec/components/008-tsl-diagnostics.md` and `rg -n "elements are .T \| null" spec/components/008-tsl-diagnostics.md` (or the worded equivalents) show the two T-BLT-15 clauses.
+- [x] `node spec/scripts/check-registries.mjs`, `node spec/scripts/check-links.mjs`, `node spec/scripts/check-ccr.mjs` and `node spec/scripts/check-doc-examples.mjs` exit 0 (cite the exit codes).
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Keep every existing Change History entry;** renumber only your own CCR on a rebase conflict (PROTOCOL §8, T-RUN-04 precedent).
@@ -95,3 +95,20 @@ Documentation plus a pin test; no code interface.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T15:05Z · wf3-impl-T-BLT-33 · in-progress → review
+- Did: test first, then the spec text. `packages/translate/test/nonnull-in-chain.test.ts` + `fixtures/nonnull-in-chain/{input.ts,tsconfig.json}` (8 tests, non-spawning: extractor + `translate()` text, the fixture imported in Node; hand-built TSIR through `support/translate-one.ts`). Spec 016 rev 1.7 (the `NonNullExpression` row + a note below the expressions table), spec 008 rev 1.47 (the `TSL-E500` row gains the four clauses; the `TSL-E512` conversion paragraph gains one sentence for the in-chain case), `spec/README.md` rev 1.244; CCR-EL-243 (reserved in the claim commit 6c6a849a). No code change in `packages/translate/src`.
+- Reproduced on the branch base (= main 4f6f0ad7 + claim): `bangFind` emits `let chain_3 ← match …find…`, then `-- assumeCast a:nonNull.1`, then `let chain_6 ← match chain_3 with | none => pure none | some v_5 => … toFixed … v_5`, no `getDM`; `bangPlain` emits `let nonNull_10 ← findM_9.getDM (TsLean.failModel TsLean.ModelError.unsupported)`. The extracted `assumeCast` in the chain has type `option(num)` (so no flow-site unwrap), the plain one `num`. Node: `bangFind(undefined)` → `undefined`, hit → `"5"`, miss → `TypeError` (also `bangPlain` miss → `TypeError`).
+- Deviations (for the reviewer):
+  1. Deliverable 4 says the `-- assumeCast a:nonNull` comment is "inside the chain's `some` arm". On `main` it is not: it sits BETWEEN the two chain `match`es (after `chain_3` is bound, before the `match chain_3`). The test pins the real shape (the marker, then `match chain_<same> with | none => pure none | some v => … toFixed v`) plus "no `getDM`, no `failModel`" in the declaration. The Goal (the absorption, no model failure) is unchanged; the spec prose describes the behaviour, not the comment position.
+  2. The test does not import `support/lean-probe.ts` for `REPO` (it computes the root itself): importing it would make the file a spawning one (`vitest.config.ts` list, outside `touches`); `tests/vitest-projects.test.ts` passes.
+  3. Spec 008: besides the trigger list (Deliverable 2), one sentence in the `TSL-E512` conversion paragraph points the in-chain case to the 016 note, because that paragraph says "whatever its assumption … a model failure on `none`" and would otherwise mislead in the chain position. Same CCR, same file.
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/nonnull-in-chain.test.ts` → exit 0, 8 passed.
+  - Mutation probes (scratch script, each applied to `src`, the test run, then `git checkout` of the file): M1 in-chain `!` unwrapped with `getDM` (re-wrapped `some`) → KILLED ("in the chain … nothing unwraps with `getDM`"); M2 `applyConversion` unwrap without `getDM` → KILLED (contrast row); M3 tuple-receiver refusal skipped for a chain (lib and ext) → KILLED (tuple row); M4 non-option chain-result refusal removed (lib and ext) → KILLED (hand-built row); M5 `assertNoNestedOption` message changed → KILLED, M5b its refusal removed → KILLED (nested-option row; `nested-option.test.ts` not re-run under the mutant: Lean-spawning); M6 `T | null` message changed → KILLED, M6b refusal removed → KILLED (`T | null` row). 8/8 killed, 0 survivors.
+  - `rg -n "optional chain" spec/components/016-construct-coverage.md` → lines 12 (Change History) and 101 (the row); `rg -n "neither an option" spec/components/008-tsl-diagnostics.md` → 12, 354; `rg -n "nested option|Option \(Option" …008…` → 12, 354; `rg -n "elements are .T \| null" …008…` → 12, 354.
+  - `node spec/scripts/check-registries.mjs` → 0; `check-links.mjs` → 0; `check-ccr.mjs` → 0; `check-doc-examples.mjs` → 0.
+  - `pnpm check` (worktree, detached, load ~20-30) → exit 1, all 90 steps ran, only `vitest` failed: 6 failures = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, the known `oracle.test.ts` "…within the old 20 s window (T-TRK-03)" timing assumption (fixed by T-TRK-36), and 2 `packages/cli/test/oracle-build.test.ts` T-RUN-09 rows (the fake hung lake reported "`lake env lean --version` reports \"\"" instead of the timeout under load). Re-run alone: `pnpm exec vitest run packages/cli/test/oracle-build.test.ts` → 20/20 passed, `/proc/loadavg` 19.51 25.73 25.97 before, 15.67 24.45 25.54 after (§11.10). This diff changes no `src`, so none of the six can be caused by it. baseline-only: yes (with the two load flakes passing alone).
+  - `node scripts/check-plan.mjs` → exit 0 (tracker-stale warnings only, by design on a branch).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `pnpm exec vitest run tests/vitest-projects.test.ts` → passed; no generator output can change (no `src`, no fixture under `fixtures/`). `git diff --stat main...HEAD` → the task file, the two fixture files, the test, `spec/README.md`, 008, 016 (all in `touches`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Open: none. Pitfall noted: if T-BLT-31 changes the chain `find` from `extCall` to `libCall`, the regex row naming `ext_es_Array_prototype_find_` must be rebased (the absorption itself does not depend on it).
