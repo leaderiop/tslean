@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31]
+depends_on: [T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31, T-BLT-36]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"

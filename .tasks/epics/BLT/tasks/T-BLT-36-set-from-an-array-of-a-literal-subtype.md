@@ -15,6 +15,7 @@ touches:
   - "packages/tsir/test/builtins-forms-constructors.test.ts"
   - "packages/front/test/collection-constructor-refusals.test.ts"
   - "packages/front/test/fixtures/collection-constructor-refusals/**"
+  - "packages/front/src/lower/expr.ts"   # §6.3 amendment (T-BLT-36): typeResolverOf, the front's only TypeResolver, must supply enumerates so forms.ts can tell a string enum from a record; was held by T-FLOW-23 (now done)
 kpis: []
 adrs: []
 evidence: []
