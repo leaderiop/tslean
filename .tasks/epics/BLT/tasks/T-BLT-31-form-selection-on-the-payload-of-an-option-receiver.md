@@ -3,7 +3,7 @@ id: T-BLT-31
 title: "Select the call form on the payload of an option receiver, so `o?.a.includes(x)`, `o?.a.find(f)`, `o?.s.split(\",\")`, `o?.st.has(k)` and `xs?.map(f)` are `libCall`s with rows, not opaque externals, and the chain-versus-member result is decided once"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: wf3-impl-T-BLT-31
 claimed_at: 2026-11-29T13:27:09Z
 size: M
@@ -220,3 +220,31 @@ Rows (input vectors; `A1 = {a:[1,2,3]}`; Node values from the 2026-10-08 reviewe
   - `git diff --stat main...HEAD`: 15 files, all in touches (after the amendment); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
 - Deviations: the touches amendment above (in addition to the earlier `at-call.test.ts` one). M2 and M9 remain recorded SURVIVED as equivalent (previous entry).
 - Open: none. / Next: reviewer; `at-call.test.ts`'s `withForms` pass is a no-op for the chain module and could be deleted by a follow-up.
+
+### 2026-11-29T20:30Z · wf4-rev-T-BLT-31 · review → done
+- Reviewer: wf4-rev-T-BLT-31 (not the implementer). Branch HEAD e87b5ba6 before this commit; merge base = `main` 413e729d, so no rebase was needed. R4: the task lists no regenerated artifact and the generators report byte-identity, so nothing was regenerated and the digest is untouched.
+- §9.1 diff: 15 files, all in `touches`. The two touches amendments (`at-call.test.ts`, `nonnull-in-chain.test.ts`) are justified. Each pin expected an external for a chain call the front now selects a row for (`Array.at`, `Array.find`), which is this task's intended effect. The rest of each pin is unchanged. `check-plan` reports no V8/V9/V10 conflict. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Decision followed: no TSIR field, `memberResultOf` in `@ts-lean/tsir/builtins` (forms.ts), unwrap only for an optional-chain call (`isOptionalChainCall`). `FacadeRow.optionalResult` deleted, `FORMED`/`FORMS` deleted, review pins kept. The libCall chain branch now accepts a nil-typed chain (`unit`), as spec 008's E500 wording ("neither an option nor `undefined`/`void`/`null`") already states. The implementer read the accumulator from the callback's first parameter instead of the seed. I accept this deviation: the seed `undefined` of `reduceOpt` has type `undef`, not the accumulator's type. Reviewer probe: `reduce((acc: number | undefined, x) => (acc ?? 0) + x, 0)` on a chain, where the annotation is wider than TS's `U = number`. It flattens, the row runs over the `Option` accumulator (seed `some 0`), and Lean `#guard`s agree with Node: `[1,2,3]` → `some 6`, `[]` → `some 0`, absent → `none`. The same holds for `reduce<number>(…)`.
+- §9.2 acceptance, re-run from the branch:
+  - `pnpm exec vitest run packages/front/test/optional-chain-forms.test.ts packages/tsir/test/option-receiver-forms.test.ts packages/translate/test/optional-chain-calls.test.ts packages/translate/test/facade.test.ts packages/translate/test/at-call.test.ts packages/tsir/test/form-migration.test.ts packages/translate/test/nonnull-in-chain.test.ts` → exit 0, 7 files, 119 passed. Control: mutant R1 (main's selection on the option) fails 13 tests, including the front libCall rows and the libCall control guard.
+  - `rg -n "optionalResult" packages` → exit 1 (no match).
+  - Generators `--check`: gen-tsir-goldens 0 (49 byte-identical), gen-corpus-lean 0 (132 byte-identical), gen-loop-examples 0, gen-lean-grids 0 (4015 guards up to date), gen-lean-tokens 0.
+  - DRT `pr`: check-step 80-drt-pr of the full run below → ok, 88 functions, 17003 cases, agree 14991, outside the model 2012, divergences 0, flaky 0, harness 0.
+  - qadi census: `node --experimental-strip-types scripts/tsl-census.mjs` on the branch, then in a clean detached worktree of `main` 413e729d, back to back. Both used the same `../qadi` HEAD a3ac039a and both exited 0. `cmp` of the two `qadi.json` → 0, identical, so no module moved. The tracked file was restored in both trees and the census worktree removed.
+- §9.3 reviewer mutations (each restored; the 7 files above):
+  - KILLED: R1 never unwrap (13 failed); R3 `isOptionalChainCall` does not walk through a call link (1, the libCall pin); R5 `memberResultOf` strips `undefined` for every row (13); R6 the seed case ignores the callback parameter (3, including the Lean broad rows); R7 the translator always wraps (4, Lean); R8 flow facts read the accumulator from the chain type (2); R9 flow facts keep the option self (3); R10 `deriveLibCallForm` does not unwrap (6); R12 `Array#reduce` dropped from `OWN_RESULT` (4); R13 `String#at` dropped (4).
+  - SURVIVED: R2 (unwrap without the chain test). It is equivalent. Probe: a narrowed `if (xs !== undefined) xs.includes(1)` and `if (o.a) o.a.includes(1)` record a non-option receiver, so no type-valid program reaches it.
+  - SURVIVED: R4 (no walk through `!` in the chain). It is a test gap only: a probe shows `o?.a!.includes(x)` is a libCall with the branch code, and the mutant would degrade it to the opaque external, which is not unsound.
+  - SURVIVED: R11 (`unit` → `wrap` for a nil-typed libCall chain). It cannot be reached from the front, because no form returns `void`. Only hand-built TSIR reaches it.
+  - The implementer's M2/M9 equivalence claims are confirmed: M2 as R2 above, and M9 because only the Map/Set constructor forms read `call.result`.
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → 0 (524 tasks valid, 2 tracker-stale warnings, by design on a branch).
+- §9.5 full gate, once on the final tree (detached, `.tmp/full-check.log`): exit 1.
+  - vitest: 311 files, 10610 tests, 4 failed. Three of them are the KNOWN-FAILURE `evaluate-decision.differential` tests.
+  - The fourth is `packages/cli/test/oracle-build.test.ts` › "processProgramOracleAsync (SIGTERM ignored …)": the fake lake's `lake env lean --version` returned `""`, the documented fake-lake load flake in a package this task does not touch.
+  - §11.10 re-runs of that file alone: it failed 4 more times at load 26–27. It then passed 22/22 twice at load 14.0, passed with a different TMPDIR, and passed 2/2 on a clean `main` worktree.
+  - Every other step passed, including 10-plan-lint, 14-determinism, 53-loop-examples, 72-tsir-goldens, 74-corpus-lean, 77-regeneration, 80-lake-oracle, 80-drt-pr, 83-builtin-ids and 90-report-claims.
+  - baseline-only: yes. The only other failure is the known load flake, which was re-run alone and passed, as recorded above.
+- Open (follow-ups, not blocking):
+  - (1) pin `o?.a!.f(x)` as a libCall (R4);
+  - (2) a hand-built test for a nil-typed libCall chain (R11);
+  - (3) `at-call.test.ts`'s `withForms` pass is a no-op for the chain module (implementer's note);
+  - (4) `form-migration.test.ts` was not extended with a chain, because it is outside `touches`: M8/R10 are killed in `option-receiver-forms.test.ts` instead.
