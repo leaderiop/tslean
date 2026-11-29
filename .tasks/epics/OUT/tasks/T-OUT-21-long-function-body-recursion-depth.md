@@ -3,9 +3,9 @@ id: T-OUT-21
 title: "A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def)"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-OUT-21
+claimed_at: "2026-11-29T15:01:42Z"
 size: M
 priority: normal
 depends_on: [T-OUT-17, T-OUT-16, T-OUT-19, T-OUT-20]
