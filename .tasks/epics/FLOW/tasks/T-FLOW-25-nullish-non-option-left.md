@@ -3,7 +3,7 @@ id: T-FLOW-25
 title: "`n ?? e` with a non-option left operand and a fallible right operand emits `match n with | some v` on a non-option (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf5-impl-T-FLOW-25
 claimed_at: 2026-11-29T21:16:20Z
 size: S
@@ -61,11 +61,11 @@ Every `a ?? b` whose left operand is not an `Option` and whose right operand nee
 - **New at the interface:** `nullish-non-option-left.test.ts`. **Deleted:** none. **Kept:** the option-left `??` rows.
 
 ## Acceptance criteria
-- [ ] The three shapes elaborate and agree with Node (the model failure of `a!` on `undefined` asserted) — `pnpm exec vitest run packages/translate/test/nullish-non-option-left.test.ts`.
-- [ ] Mutation proof, KILLED/SURVIVED: the `match` emitted for a non-option left -> KILLED; the option-left form changed -> KILLED by the control row.
-- [ ] TSIR goldens and corpus byte-identical or each change justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The three shapes elaborate and agree with Node (the model failure of `a!` on `undefined` asserted) — `pnpm exec vitest run packages/translate/test/nullish-non-option-left.test.ts`.
+- [x] Mutation proof, KILLED/SURVIVED: the `match` emitted for a non-option left -> KILLED; the option-left form changed -> KILLED by the control row.
+- [x] TSIR goldens and corpus byte-identical or each change justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Do not widen the option-left path.** `xs[i] ?? d` (an option left) keeps its `match`; only the non-option left changes.
@@ -76,3 +76,24 @@ Every `a ?? b` whose left operand is not an `Option` and whose right operand nee
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T22:05Z · wf5-impl-T-FLOW-25 · in-progress → review
+- Did: `packages/translate/src/expr.ts` `case "logic"`, `nullish`: the T-BLT-34 early return `if (optionRight && neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)` drops its `optionRight` condition, so EVERY `a ?? b` whose left operand's TSIR type is never nullish (`num`, `str`, `bool`, `lit`, `bigint`, arrays, tuples, maps, sets, records/enums/unions) lowers to the left operand alone; the right operand is dead (ECMA-262 §13.13.2) and is never emitted, so its bindings (an out-of-range `xs[i]!`) cannot run. One existing path (T-BLT-34's), no second site; the option-left `match` and `optionNullish` are unchanged. New `packages/translate/test/nullish-non-option-left.test.ts` + `fixtures/nullish-non-option-left/{input.ts,tsconfig.json}` (Node vs real Lean, 16 rows: `plainN` `n ?? xs[i]!`, `bangL` `(a!) ?? xs[i]!`, `castL` `(a as number) ?? (xs[i] as number)`, `strL`, `pureR` `n ?? d`, and the control `optL` `o ?? xs[i]!`; emitted-text pins with fresh-name numbers normalised; a negative control guard). `vitest.config.ts`: one SPAWNING_TESTS line. `packages/translate/test/expr.test.ts`: the row "emits ?? via TsLean.Logic.nullish with a thunk" used a `num` left (`x: number`) and pinned exactly the ill-typed form; its left is now an `Option number` (the form still emits `Logic.nullish` with a thunk, and `fun () =>` is asserted).
+- Reproduction before the change (Instruction 1, with the real translator and `lake env lean` through the test harness, base tree a590c380 parent): `plainN`, `bangL`, `castL`, `strL` emit `match <l> with | some v => pure v | none => do …` and Lean reports `Type mismatch some v … expected JsNum` (resp. `JsString`); `pureR` emits `TsLean.Logic.nullish n (fun () => d)` and Lean reports `failed to synthesize Logic.Nullish JsNum ?m`. The new test ran red on that tree: 2 failed | 3 passed (the `optL` control and the no-refusal row passed).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/nullish-non-option-left.test.ts` → exit 0, 5 passed (16 Node/Lean rows; `bangL(undefined,[7],0)` and `castL(undefined,[8],0)`: Node 7 / 8, Lean not `.ok`, asserted; `optL(undefined,[],0)`: Node undefined, Lean not `.ok`; `plainN(5,[],0)` = 5 in Lean, so the dead right operand never fails)
+  - Mutation proof (each run against the new test file, file restored after each): M1 the old guard `optionRight && neverNullish` (the `match` emitted for a non-option left) → KILLED (2 failed: text pin + Lean elaboration); M2 option-left arm renamed `| some w => pure w` → KILLED by the `optL` control text row (1 failed); M3 guard `if (true)` (option left also lowered to itself) → KILLED (3 failed); M4 right operand's bindings still emitted beside the left → KILLED (2 failed: "right operand is not emitted" + Lean row `plainN(5,[],0)`). Survivors: none.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 49 goldens byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 132 corpus files byte-identical; DRT `pr`: check-step 80 `80-drt-pr ok` in the full run (0 divergences)
+  - `pnpm check` (detached, in the worktree, tree 62b9f01d) → exit 0, `run-check: all steps passed`; ratchet `10797 tests, 0 unexpected failure(s), 3 known failure(s) still failing` (exactly the 3 `evaluate-decision.differential` KNOWN-FAILURE lines)
+  - `node scripts/check-plan.mjs` → exit 0, `526 tasks valid` (2 warnings: both trackers stale on the branch, by design)
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `pnpm exec vitest run packages/translate` → exit 0, 87 files, 1006 passed; `pnpm exec vitest run tests/vitest-projects.test.ts` → 7 passed; `null-undef.test.ts` and `option-eq.test.ts` are inside that package run.
+  - `git diff --stat main...HEAD` → 7 files, all in `touches` (after the amendment below); no tracker edits on the branch.
+- Tree: 62b9f01d798e93c26fe70def088773ba32c081c3 (HEAD 4c587d0f before this handoff commit); base main b2b2a313.
+- Baseline-only: yes (the full run passed; the only failing tests are the 3 known `evaluate-decision.differential` ones).
+- Probes: M1–M4 above, all killed.
+- Regenerated artifacts: unchanged (TSIR goldens and Lean corpus byte-identical; the digest is not an input of this change; no corpus function has a never-nullish left `??`, which is consistent with the corpus elaborating today).
+- Flakes: none (load 4 to 45 during the full run).
+- Evidence: this entry; commits 56f8a6b7 (failing test), 4c587d0f (fix).
+- Deviations: (1) `touches` amended (PROTOCOL §6.3) by the plan commit b2b2a313 on `main`: `vitest.config.ts` (a new real-Lean test file must be in SPAWNING_TESTS, `tests/vitest-projects.test.ts`) and `packages/translate/test/expr.test.ts` (its `??` row pinned the ill-typed form over a `num` left). V8 on `vitest.config.ts` raised T-TRK-16, T-TRK-29 and T-BLT-21 (todo): the same plan commit adds T-FLOW-25 to their `depends_on`, the precedent of T-OUT-21 (ea687cb9). (2) The task's Why says the no-bindings form `TsLean.Logic.nullish (l) (fun () => r)` "elaborates for a non-option `l`": it does not (`TsLean/Logic.lean` has `Nullish` instances only for `Option α` and `TslValue`; `n ?? d` for `n: number` fails with `failed to synthesize Logic.Nullish JsNum`). The fix therefore covers both forms through the one T-BLT-34 path (Deliverable 1's "pure <l>", taken for any never-nullish left), which keeps the Goal ("No module with 0 refused that Lean rejects") and D-02 (the left type is read from `expr.l.type`). The `pureR` row pins it. T-BLT-34's "keep the verdict of `0 ?? d`": the literal `0 ?? d` is a TypeScript error (TS2869) and never reaches the translator; the verdicts of extracted shapes go from ill-typed `emitted` to well-typed `emitted`, no refusal is widened or narrowed. (3) A never-nullish left with a right operand the translator would refuse (a dead right) is now emitted, as the right is never emitted; sound, since `b` is unreachable.
+- Open: a non-option left whose TSIR type is not decided never-nullish (a type parameter, `unknown`/`TslValue` aside) keeps the `match`/`Logic.nullish` paths; not probed here (out of scope).
+- Next: reviewer: rebase on main (expect `vitest.config.ts` SPAWNING_TESTS to merge as a one-line append), re-run the test file, the two generators `--check`, the M1–M4 mutations, then `pnpm check` once; merge; regenerate both trackers; remove `../tsl-T-FLOW-25`.
