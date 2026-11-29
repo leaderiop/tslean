@@ -71,6 +71,8 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["line", 170, "refused"],
   ["line", 200, "refused"],
   ["lets", 100, "emitted"],
+  // exactly at the budget (3 per statement and the closing `pure`: 400): admitted
+  ["lets", 133, "emitted"],
   ["lets", 200, "refused"],
   ["ifs", 60, "emitted"],
   ["ifs", 150, "refused"],
@@ -219,6 +221,8 @@ describe("a function body too deep for Lean is a located refusal, and the rest o
       const fn = mod.functions.find((f) => f.name === name)!
       expect(outcome.span, name).toEqual(fn.span)
     }
+    // the depth the refusal names, just over the budget (the `let mut`, 3 per statement, the closing `pure`)
+    expect(outcomeOf(checked, mod, "line133")).toMatchObject({ status: "refused", detail: expect.stringContaining("nests 401 elaboration steps deep") })
     const caller = outcomeOf(checked, mod, "callsLine200")
     expect(caller.status).toBe("refused")
     if (caller.status === "refused") {
