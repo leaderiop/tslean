@@ -3,7 +3,7 @@ id: T-CHK-37
 title: "A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan)"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf4-impl-T-CHK-37
 claimed_at: 2026-11-29T17:47:54Z
 size: S
@@ -153,3 +153,11 @@ In `export const a = 1, b = <refused or panicking>, c = 3` the declarators the l
 - Full `pnpm check`: not run (§7: no `scripts/**`, config, lockfile or `schema.ts` in the diff). baseline-only: n/a (reviewer's run).
 - Scope: new paths `packages/front/test/fixtures/sibling-declarators/generic-sibling/{input.ts,tsconfig.json}` (inside `touches`) and the test file; no tracker edit, no `fixtures/README.md` row (as for the other front test fixtures).
 - Deviations: none. Open: none.
+
+### 2026-11-29T20:20Z · wf4-rev-T-CHK-37 · review → done (approved)
+- Reviewed (PROTOCOL §9 steps 1-5) the round-3 diff (00efa57f: test-only, new fixture `sibling-declarators/generic-sibling`, `faultEveryRead` `around` argument, the `pattern` fixture faulted at every read). Diff stays in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty; "Deviations: none" accepted (a new fixture instead of editing `generic/input.ts` keeps the `generic` read index; it is inside the `touches` glob). F3 and F4 checked off.
+- Re-run (clean branch): `pnpm exec vitest run packages/front/test/sibling-declarators.test.ts` → 131 passed; `pnpm exec vitest run packages/front` → 86 files, 5887 passed; `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (two branch-stale tracker warnings, §5); `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` `--check` all 0.
+- Reviewer mutations (5, `extract.ts`, against the new test file, source restored after): V1 owner filter by bare prefix KILLED (16 failed); V4 pattern declarator holds everything KILLED (8 failed); N1 owner boundary `name_` instead of `name__` KILLED (16 failed); N2 shortest owner KILLED (6 failed); N3 statement-level unknown inverted KILLED (98 failed). 0 survivors (R10 from round 1 stays an equivalent mutant, not a finding).
+- Rebased onto main cfb962b8 (T-BLT-31 touched `packages/front/src/lower/expr.ts`, same package: full gate re-run on the rebased tree). No regenerated artifact in `touches`, so R4 has nothing to regenerate (goldens/corpus `--check` 0 above).
+- Full `pnpm check` on cffeb6be (rebased on cfb962b8): exit 0, "run-check: all steps passed"; vitest 313 files, 10760 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only (load 20-23). **baseline-only: yes.**
+- main then moved to 47a5e119 (a plan claim commit of T-BLT-32 touching only its task file and the trackers): rebased again; it cannot affect this diff; `node scripts/check-plan.mjs` 0 re-run.
