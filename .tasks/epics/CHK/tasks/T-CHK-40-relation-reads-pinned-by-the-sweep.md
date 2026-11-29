@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-CHK-13, T-CHK-14, T-FLOW-22]
+depends_on: [T-CHK-13, T-CHK-14, T-FLOW-22, T-CHK-43]
 human_gate: null
 touches:
   - "packages/front/test/lower-panic.test.ts"
@@ -73,3 +73,6 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
 
 ### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
 - stale-claim released by claude-orchestrator: no branch `tsl/T-CHK-40-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
+
+### 2026-11-29T12:17Z · wf2-impl-T-CHK-43 · todo → todo
+- Did: plan ordering only (D-01 V8): `depends_on` gains T-CHK-43. T-CHK-43 must amend `packages/front/test/lower-panic.test.ts` (PROTOCOL §6.3): the sweep's source scan requires every new adapter read of `src/mono.ts` to be listed there (its resolved-signature reads), so T-CHK-43 and this task (and T-FLOW-29, which already depends on this task) share that file and need an order. T-CHK-43 is in progress; this task builds on its `NAMED_KILLS`/`MONO_EQUIVALENT` entries.
