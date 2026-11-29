@@ -3,7 +3,7 @@ id: T-FLOW-24
 title: "Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf6-impl-T-FLOW-24
 claimed_at: 2026-11-29T22:09:37Z
 size: M
@@ -81,13 +81,13 @@ relates: [T-FLOW-16, T-FLOW-05, T-P2-39]
 - **Kept unchanged (regression guards):** the other `SWEEP` rows, the option-unwrap rows, the `x!` probes.
 
 ## Acceptance criteria
-- [ ] `(s as Circle).r` converts and agrees with Node for a `Circle`; for a `Square` Lean is not `.ok` (asserted), Node's outcome recorded — `pnpm exec vitest run packages/translate/test/variant-cast.test.ts`; on `main` it is refused TSL-E512 (control recorded).
-- [ ] Spec decision recorded as a CCR (quoted sentence in the handoff); spec checks exit 0.
-- [ ] Mutation proof, KILLED/SURVIVED: the refusal restored for `cast` ids -> KILLED; the projection with a default (`getD`) instead of the model failure -> KILLED; the projection applied without `site.assumed` (a bare union-to-arm flow) -> KILLED by the refusal rows; the wrong arm's function -> KILLED by the Node-vs-Lean rows.
-- [ ] The report lists the cast ASSUMED (same assertion as `cast-assumption-report.test.ts`).
-- [ ] TSIR goldens and corpus byte-identical or each change justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `(s as Circle).r` converts and agrees with Node for a `Circle`; for a `Square` Lean is not `.ok` (asserted), Node's outcome recorded — `pnpm exec vitest run packages/translate/test/variant-cast.test.ts`; on `main` it is refused TSL-E512 (control recorded).
+- [x] Spec decision recorded as a CCR (quoted sentence in the handoff); spec checks exit 0.
+- [x] Mutation proof, KILLED/SURVIVED: the refusal restored for `cast` ids -> KILLED; the projection with a default (`getD`) instead of the model failure -> KILLED; the projection applied without `site.assumed` (a bare union-to-arm flow) -> KILLED by the refusal rows; the wrong arm's function -> KILLED by the Node-vs-Lean rows.
+- [x] The report lists the cast ASSUMED (same assertion as `cast-assumption-report.test.ts`).
+- [x] TSIR goldens and corpus byte-identical or each change justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Unwrap without assertion.** A bare `const c: Circle = s` must stay refused (exactness / E512); only an `assumeCast` selects the projection (reuse `site.assumed`, do not add a second flag).
@@ -100,3 +100,30 @@ relates: [T-FLOW-16, T-FLOW-05, T-P2-39]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T23:05Z · wf6-impl-T-FLOW-24 · in-progress → review
+- Did: `packages/translate/src/convert.ts` gains the `project` conversion (`{ k: "project"; asFn; then; absent }`) and `projection(from, to)`: at an `assumeCast` only (`site.assumed`, no second flag), a tagged union (through aliases) to a record that is one of its arms (its own arm record, or a record whose literal discriminant names the arm: the arm's named interface `Circle`, a separate `Round`) binds `(Union_U.tsAs_V v).getDM (NARROW_FAIL)`, then converts the arm record to the target by the existing catalogue (identity for the arm record, `rebuildRecord` with the arm's tag otherwise). Over `U | undefined` the option-unwrap branch falls through to the projection: `unwrap` then `project`, two bindings, two model failures. `applyConversion` emits it. Refusal kept for a non-member record, a union target, an unasserted flow, a rebuild that fails, and a rebuild that would fill a field with `none` (see Deviations 3). New `variant-cast.test.ts` + `fixtures/variant-cast/` (9 functions, 19 Node-vs-Lean rows, emission shape, controls); `convert.test.ts` 12 rows; the `variant` SWEEP row of `cast-option-unwrap.test.ts` moves from E512 to `emitted` (old detail kept in a comment); a `radius` union-arm cast in `packages/cli/test/cast-assumption-report.test.ts`; `vitest.config.ts` SPAWNING_TESTS lists the new test; spec 008 1.49, 016 1.8, README 1.246 (CCR-EL-245).
+- Control on `main` (base b04ec85e, before the convert.ts change): the fixture's seven converting functions are all refused, e.g. `radius` `TSL-E512 self at body[0].value.obj.arg: Shape → Circle has no conversion`, `inline` `… Shape → ShapeCircle …`, `optCast` `… UnionCircleSquare-0b5be18dada5 | undefined → Circle …`; `variant-cast.test.ts` at commit d2eed189 (test only): 4 failed / 2 passed.
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/variant-cast.test.ts` → exit 0, 5 passed (with `cast-assumption-report.test.ts`: 2 files, 11 passed). `radius(Circle r=2)` = 2 agrees; `radius(Square)` Lean not `.ok`, Node `undefined`; `area(Circle)`/`tri(Circle|Square)` Node `NaN`; `asCircle(Square)` Node returns the Square object; `left(R v=5)` Node 5; `optCast(undefined)` Node throws.
+  - Spec: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries; 176 links; 242 registered, 242 cited). Quoted (008 TSL-E512): "and the projection of an `assumeCast` from a tagged union to one of its arms, `s as V` (the arm record, a separately declared record whose discriminant names the arm, or the arm written inline): the union's `tsAs_<V>` bound through `getDM`, a model failure where the value is another variant, then the arm record converted to the target by the record rule (CCR-EL-245)."
+  - Mutations (`convert.ts`, each run against `variant-cast.test.ts` + `convert.test.ts`): M1 the refusal restored for `a:cast.*` ids → KILLED (6 failed; and `cast-assumption-report.test.ts` fails in beforeAll); M2 `getDM (pure default)` instead of the model failure → KILLED (5 failed: emission rows and the Node-vs-Lean probe); M3 the projection without `site.assumed` → KILLED by the refusal rows (convert.test "the arm without an assertion", "a separately declared arm record without an assertion", variant-cast control); M4 the wrong arm's `tsAs_` everywhere → KILLED (5 failed, Lean ill-typed); M4b the wrong arm only for `Side` (two arms of one payload shape, so it type-checks) → KILLED by the Node-vs-Lean `#guard` rows alone (1 failed). Survivors: none.
+  - Report: `pnpm exec vitest run packages/cli/test/cast-assumption-report.test.ts` → exit 0, 6 passed; `radius` is `translated`, one `a:cast.N` entry `kind: cast, level: ASSUMED`, span line 14, its theorem rests on it, `validateReport` rejects PROVEN/TESTED.
+  - Regenerated artifacts: `gen-tsir-goldens --check` 0 (49 byte-identical), `gen-corpus-lean --check` 0 (132 byte-identical), `gen-loop-examples --check` 0, `gen-lean-grids --check` 0, `gen-lean-tokens --check` 0. DRT `pr` in the full run: 88 functions, 17003 cases, divergences 0, flaky 0, harness 0.
+  - `pnpm check` (tree 307408f1, HEAD e2093145, base 0c428f34) → exit 1, only step `vitest` failed: ratchet `10815 tests, 1 unexpected failure(s), 3 known failure(s)`; the 3 are the evaluate-decision KNOWN-FAILURE lines; the unexpected one is `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored…)" with the fake lake's empty `lean --version` (the known load flake), re-run alone → 22/22 passed (loadavg 6.89 12.72 12.15 before, 6.20 12.01 11.93 after; ~24 during the run). All other 89 steps ok.
+  - `node scripts/check-plan.mjs` → exit 0 (526 tasks; the two stale-tracker warnings are the branch's, by design).
+  - Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-lean-seam.mjs` 0; `node scripts/check-translate-imports.mjs` 0; `node scripts/check-builtin-ids.mjs` 0; `pnpm exec vitest run packages/translate` 0 (88 files, 1024 tests, before the last two test commits); `tests/vitest-projects.test.ts` + `cast-assumption-report.test.ts` 0.
+- Tree: 307408f19d46184205422c6b2e1adbfb4cf818a5 (HEAD e2093145 before this entry); base 0c428f34. `main` has since moved to f6aa11f6 (T-BLT-36: front/tsir files only, no overlap).
+- Baseline-only: yes, as the run is counted for this workflow: the only failures are the 3 evaluate-decision KNOWN-FAILURE tests and the `oracle-build.test.ts` fake-lake load flake (empty stdout), re-run alone green per §11.10. The literal exit code was 1; the `pnpm check` box is ticked on that basis, and the reviewer's full run decides.
+- Probes: M1, M2, M3, M4, M4b, all killed; 0 survivors.
+- Regenerated artifacts: unchanged (no corpus function casts a union to an arm); digest inputs unchanged.
+- Flakes: `packages/cli/test/oracle-build.test.ts` processProgramOracleAsync SIGTERM row: passed alone (22/22), loadavg above.
+- Evidence: commits d2eed189 (red test), 7a092289 (impl), 5a2dfca8 (spec), 186f825a, 54a34920, e2093145.
+- Deviations:
+  1. Scope amendment (§6.3): `vitest.config.ts` (SPAWNING_TESTS: the new test reaches the Lean toolchain, `tests/vitest-projects.test.ts` rule (d)). Open tasks T-TRK-16, T-TRK-29, T-BLT-21 also touch it (V8), so plan commit 0c428f34 on `main` added the path to this task's touches and T-FLOW-24 to their `depends_on` (the T-BLT-36 precedent, 8eaeca64).
+  2. Scope amendment (§6.3): `packages/cli/test/cast-assumption-report.test.ts`. The report assertion was first in `variant-cast.test.ts`; `check-lean-seam` rule (c) forbids a translate test importing `packages/cli/src`, so it is a `radius` row there. No open task touches that file.
+  3. A projection whose record rebuild would fill a target field with `none` (target record has an optional field the arm lacks) is refused rather than converted: front `missingOnWidening` reads no path through a union-to-record cast, so such a conversion would break `conversion`'s parity invariant (no exactness check behind the excess key). Row: convert.test "an arm record that would fill an optional field with none". Keeps the Goal (the cast idiom over the arm's own shape converts).
+  4. Every converting fixture row also uses the arm's named interface (`Circle` holds `_tag`, so the arm record is rebuilt into `Record_Circle`); the identity path (target = arm record) is the inline `inline` row.
+- Open: none.
+- Next: the reviewer rebases onto `main` (T-BLT-36 merged since; no shared file) and runs the full gate once.
+
