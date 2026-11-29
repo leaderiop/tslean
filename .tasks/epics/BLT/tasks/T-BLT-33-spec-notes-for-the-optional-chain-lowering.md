@@ -3,7 +3,7 @@ id: T-BLT-33
 title: "Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T | null`) are in the spec 008 trigger list"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: wf3-impl-T-BLT-33
 claimed_at: 2026-11-29T14:15:53Z
 size: S
@@ -112,3 +112,22 @@ Documentation plus a pin test; no code interface.
   - `node scripts/check-plan.mjs` → exit 0 (tracker-stale warnings only, by design on a branch).
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `pnpm exec vitest run tests/vitest-projects.test.ts` → passed; no generator output can change (no `src`, no fixture under `fixtures/`). `git diff --stat main...HEAD` → the task file, the two fixture files, the test, `spec/README.md`, 008, 016 (all in `touches`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
 - Open: none. Pitfall noted: if T-BLT-31 changes the chain `find` from `extCall` to `libCall`, the regex row naming `ext_es_Array_prototype_find_` must be rebased (the absorption itself does not depend on it).
+
+### 2026-11-29T16:10Z · wf3-rev-T-BLT-33 · review → done
+- Reviewed (§9, in order) from the task worktree. Diff vs Deliverables / Out of scope / Pitfalls / D-03: the 7 changed paths are all in `touches`; no `packages/translate/src` change; every existing Change History entry kept; the prose says Lean yields `undefined` and Node throws, never "fails" or "defect to fix". `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Deviations judged against reproduced evidence:
+  1. Marker position: ACCEPTED. A reviewer probe (throwaway test, deleted) dumped `bangFind`: `let chain_3 ← match … | some v_2 => … ext_es_Array_prototype_find_… v_2 …`, then `-- assumeCast a:nonNull.1` at the `do` level, then `let chain_6 ← match chain_3 with | none => pure none | some v_5 => … toFixed … v_5`; no `getDM`. The marker is between the two matches, not inside the `some` arm; the test pins the real shape and the Goal's absorption is what the spec states.
+  2. Own `REPO` instead of `lean-probe.ts`: ACCEPTED (keeps the file in the `unit` project, no `vitest.config.ts` edit; `tests/vitest-projects.test.ts` passes).
+  3. One sentence in 008's `TSL-E512` conversion paragraph: ACCEPTED (same file and CCR; without it that paragraph's "whatever its assumption … a model failure on `none`" contradicts the 016 note).
+  4. Ticked `pnpm check` box on an exit-1 run: ACCEPTED only because the reviewer's full run below supersedes it (§7 third box).
+  5. M5 not re-run against `nested-option.test.ts`: ACCEPTED; the acceptance needs the M5 mutant KILLED, and the new row kills it (R5a, R5b below).
+- Acceptance re-run (pre-rebase, clean branch checkout):
+  - `pnpm exec vitest run packages/translate/test/nonnull-in-chain.test.ts` → exit 0, 8 passed.
+  - `node spec/scripts/check-registries.mjs` → 0; `check-links.mjs` → 0; `check-ccr.mjs` → 0; `check-doc-examples.mjs` → 0.
+  - `rg -n "optional chain" …016…` → 12, 101; `rg -n "neither an option" …008…` → 12, 354; `rg -n "nested option|Option \(Option" …008…` → 12, 243, 354; `rg -n "elements are .T \| null" …008…` → 12, 354.
+  - `node scripts/check-plan.mjs` → exit 0 (2 tracker-stale warnings, by design on a branch).
+- Reviewer mutations (own script, each applied, the test run, the file restored): R1 in-chain `assumeCast` over an option unwrapped with `getDM` and re-wrapped → KILLED; R1b `-- assumeCast` marker dropped → KILLED (3); R2 `applyConversion` unwrap without `getDM` → KILLED; R3a lib tuple-receiver refusal skipped for a chain → KILLED; R3b ext the same → KILLED; R4a lib non-option chain result accepted → KILLED; R4b ext the same → KILLED; R5a nested-option message changed → KILLED; R5b `assertNoNestedOption` disabled → KILLED; R6a `T | null` message changed → KILLED; R6b `T | null` guard disabled → KILLED; R6c guard kept only for `null | undefined` → KILLED. Test-side: RT1 fixture `o?.a…!.toFixed()` → `o!.a…?.toFixed()` → KILLED (2); RT2 in-chain `!` → `?.` → KILLED (3). 14/14 killed, 0 survivors.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `pnpm exec vitest run tests/vitest-projects.test.ts packages/translate/test/nonnull-in-chain.test.ts` → 15 passed. No generator input changed (no `src`, nothing under `fixtures/`), and the task lists no regenerated artifact.
+- Rebased onto `main` @ 6a266c88 (T-BLT-26, T-CHK-29, claims of T-RUN-14 / T-CHK-40): clean. R4: no regenerated artifact listed, nothing to regenerate.
+- Full `pnpm check` ONCE on the rebased tree (worktree, detached; `df` 397G free) → exit 1; all 90 steps ran, only `vitest` failed: 10524 tests, 5 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, the known `oracle.test.ts` "…within the old 20 s window (T-TRK-03)" timing assumption (fixed by T-TRK-36, not yours), and `tests/test-tree-purity.test.ts` "identical before, inside and after a call …" (T-TRK-08): its `before` snapshot saw a transient `fixtures/.ts-lean-specs-<host>-<pid>-…/` scratch directory that a concurrent spec extraction (`packages/front/src/specs.ts`, allowed inside the project root by design) had made and removed by the `inside` snapshot. A concurrency race in the test, unrelated to this diff (no `src`, no path the snapshot reads beyond the new test and fixture, which are present in both snapshots). Re-run alone: `pnpm exec vitest run tests/test-tree-purity.test.ts` → 32/32 passed; `/proc/loadavg` 16.56 22.09 23.31 before, 16.12 21.91 23.24 after (§11.10). baseline-only: no (the known baseline plus one concurrency flake that passes alone; approved as explained per §11.10).
+- Open: the tree-purity race (a dynamic snapshot of `fixtures/` concurrent with spec extraction in the same `pnpm check`) is a latent flake on `main`, reported to the orchestrator, not filed here.
