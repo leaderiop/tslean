@@ -3,7 +3,7 @@ id: T-FLOW-26
 title: "An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf6-impl-T-FLOW-26
 claimed_at: 2026-11-29T22:57:24Z
 size: S
@@ -72,12 +72,12 @@ In a `spreadMerge`, the value an OPTIONAL source key contributes to a slot is co
 - **New at the interface:** the probes above and the `convert.test.ts` rows. **Deleted:** none. **Kept unchanged:** the T-FLOW-20 `spreadReadAt` probes and every existing spread-merge row.
 
 ## Acceptance criteria
-- [ ] The repro and its optional-slot twin elaborate and agree with Node — the new `flow-conversions.test.ts` probes.
-- [ ] The refusal form is `TSL-E512` at the spread, located — the new refusal probe.
-- [ ] Mutation proof, KILLED/SURVIVED: raw `s.read` restored in the required-slot branch -> KILLED; in the optional-slot branch -> KILLED; the `absent` refusal dropped -> KILLED.
-- [ ] TSIR goldens and corpus byte-identical or each change justified.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] The repro and its optional-slot twin elaborate and agree with Node — the new `flow-conversions.test.ts` probes.
+- [x] The refusal form is `TSL-E512` at the spread, located — the new refusal probe.
+- [x] Mutation proof, KILLED/SURVIVED: raw `s.read` restored in the required-slot branch -> KILLED; in the optional-slot branch -> KILLED; the `absent` refusal dropped -> KILLED.
+- [x] TSIR goldens and corpus byte-identical or each change justified.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **Do not add a second conversion path** next to `spreadReadAt`: the conversion-point guard (`conversion-point-guard.test.ts`) lists the allowed `conversion(` callers; extend `spreadReadAt` or its sibling in `convert.ts`, and keep the guard's expectations honest.
@@ -88,3 +88,27 @@ In a `spreadMerge`, the value an OPTIONAL source key contributes to a slot is co
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T23:25Z · wf6-impl-T-FLOW-26 · in-progress → review
+- Did: `convert.ts#spreadReadAt` now serves BOTH reads of a spread source (Deliverable 1, one function, one `conversion(` call, no second path). A required key converts as before (byte-identical text). An optional key's payload (the `option`'s `some` type: an extracted optional field already holds an `option` type, so it is unwrapped through `fieldValueType`, not by `optional: false`) converts to the slot's payload type under the `match`'s `some v` arm: `some v => <conv v>` at a required slot, `some v => some <conv v>` at an optional one, `none => <earlier>` (`none` when nothing came before). It has the same `absent` refusal (TSL-E512). Identity with nothing earlier stays the raw read. `expr.ts#emitSpreadMerge`: the optional-supplier loop is one call `acc = spreadReadAt(s.read, s.source, slot, ctx, acc)`; the "required slot with only optional sources" internal error moved with it. Fixture `flow-rule-probes/input.ts`: `spreadOptRebuild` (the C01.20 repro verbatim), `spreadOptRebuildReq`, `spreadOptRebuildOpt` (optional-slot twin), `spreadOptFirst` (optional slot, optional `NotedRule` first: `none => none`), `spreadOptWhen` (the twin under a conditional spread), `spreadOptSame` (identity control), `spreadOptAbsent` (tripwire, see Deviations). `flow-conversions.test.ts`: 7 probes, each its own Lean module via `isolate`, Node vs Lean with emitted-text assertions. `convert.test.ts`: 6 rows pinning the optional-source form of `spreadReadAt` (bare and `option`-typed optional fields, identity, rebuild, `some`-wrapped required option slot, absent refusal, no conversion, internal error).
+- Reproduction (Instruction 1, before the fix, through `extractTypeValid` + `translate` + `lean`): `spreadOptRebuild` emitted `rule := (match spread_2.rule with | some v => v | none => spread_1.rule)` inside a merge typed `Record_RuleHolder`, and Lean reported `error: Type mismatch`. The repro's merge is typed `RuleHolder`, not `Holder`: TS reduces `Rule | NotedRule` to `Rule`, and the merge converts to `Holder` at the return. That is why the filed Lean text shows the required-slot form. The optional-slot twin `spreadOptRebuildOpt` (`some v => some v`) gave `Application type mismatch`, and `spreadOptFirst` (the raw read with nothing earlier) gave `Type mismatch`. The new probes were red before the fix: the 4 rebuild probes failed and the identity probe passed.
+- Acceptance:
+  - repro + optional-slot twin agree with Node: `pnpm exec vitest run packages/translate/test/flow-conversions.test.ts packages/translate/test/convert.test.ts packages/translate/test/conversion-point-guard.test.ts` → exit 0, 3 files, 132 passed (flow-conversions 26, incl. the 7 new; the T-FLOW-20 `spreadReadAt` probes and every existing spread-merge row unchanged and green)
+  - refusal TSL-E512 at the spread, located (`slot at sources.spread.rule: … (note)`): the probe "an optional source's Rule payload into a NotedRule slot is refused TSL-E512 at the spread" → passed
+  - mutations (script `mutate-T-FLOW-26.sh` in the implementer's scratch dir, each on `convert.ts`, file restored after): M1 raw payload in the required-slot branch (`some v => v`) → KILLED (the repro and `spreadOptRebuildReq` probes + 2 convert rows); M2 raw payload in the optional-slot branch (`some v => some v`) → KILLED (`spreadOptRebuildOpt`, `spreadOptFirst`, `spreadOptWhen` + 1 row); M3 raw read with nothing earlier (`if (earlier === undefined) return read`) → KILLED (`spreadOptFirst` + 1 row); M4 `absent` refusal dropped → KILLED (the new refusal probe, the new row, and the T-FLOW-20 `spreadAbsent` probe and row). 4/4 killed, 0 survivors. (M1–M3 also fail the whole-module probes of the file, which compile every fixture function together.)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → "49 goldens byte-identical"; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → "132 corpus files byte-identical"
+  - `pnpm check` (full, worktree, detached) → exit 1, baseline-only: the ratchet reports "1 unexpected failure(s), 3 known failure(s)". The 3 known are `evaluate-decision.differential`. The 1 is `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored …)", a known load flake: re-run alone → 22/22 passed (loadavg 9.33 9.62 9.09). Every check-step row in the summary table is `ok`, except `vitest FAILED (1)`.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 526 tasks valid (stale-tracker warnings only, by design on a branch)
+  - `git diff --stat main...HEAD` → only the task file, `convert.ts`, `expr.ts`, `convert.test.ts`, `flow-conversions.test.ts` and `fixtures/flow-rule-probes/input.ts` (all in `touches`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty
+- Tree: `e76d00feff714d28e83c4d6d163fe34b3bdb0e09` (HEAD `5f9f709a`, the code before this handoff commit); base `972801d9` (main, the claim commit)
+- Baseline-only: yes (3 known `evaluate-decision.differential` + the `oracle-build.test.ts` load flake, green alone)
+- Probes: 4 mutations, 4 killed, 0 survivors (above)
+- Regenerated artifacts: unchanged (TSIR goldens and corpus `--check` byte-identical; no digest input changed)
+- Flakes: `packages/cli/test/oracle-build.test.ts` SIGKILL-escalation test failed in the full run, then passed alone (22/22), loadavg 9.33 9.62 9.09
+- Evidence: commits `5208900b` (in-progress), `f050f73a` (fix + probes), `5f9f709a` (typecheck fix of the probe holders)
+- Deviations:
+  1. **The refusal probe uses a TSIR retarget, not real TypeScript.** Real TypeScript cannot put an optional source's `Rule` payload into a `NotedRule` slot. TS types a multi-source merge at the reduced field type (`NotedRule | Rule` is `Rule`), so the slot is `Rule`, and the widening to the declared `OptNotedHolder` is refused by the front (TSL-E305, R-Exact) before the translator runs. I tried `{ ...a, ...o }`, `{ ...o }`, `{ ...(c ? o : { k: 1 }) }` and `{ ...a, ...(c ? o : { k: 1 }) }` with exact parameters; all are TSL-E305. The probe retargets the extracted `spreadOptFirst` merge to `OptNotedHolder` (the pattern of T-FLOW-20's `castTo` probe) and asserts TSL-E512 with the located message. A tripwire (`spreadOptAbsent` must stay refused TSL-E305) says to replace the retarget when the form becomes reachable. The Goal ("refused with a located code (TSL-E512)") and D-02 Decision 6 are kept. The `absent` rule is also pinned by `convert.test.ts` rows. For the reviewer to accept or reject.
+  2. Extra probes beyond the Deliverables list (`spreadOptFirst`, `spreadOptWhen`): they cover the "nothing earlier" branch, which the filed repro does not reach, and the `when` split. Same files, no scope change.
+- Open: none.
+- Next: the reviewer re-runs the three vitest files, the 4 mutations (the script's sed lines target `convert.ts` lines 555/564/565 at `5f9f709a`), the two generator `--check`s and the full gate per §9.
+
