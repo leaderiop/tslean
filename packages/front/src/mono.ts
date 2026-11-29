@@ -142,11 +142,11 @@ function mergeCandidates(candidates: Candidates): Map<string, MonoBinding> | nul
     const widened = distinct.map((record) => widenLiteral(record.encoded))
     const first = widened[0]
     if (first === undefined) return null
-    if (widened.every((w) => JSON.stringify(w) === JSON.stringify(first))) {
-      // Literal candidates widen to their primitive: the widest recorded
-      // binding is the one to keep for lowering.
-      const widest = [...distinct].sort((a, b) => Number(a.encoded.k === "lit") - Number(b.encoded.k === "lit"))[0]
-      if (widest === undefined) return null
+    // Literal candidates merge into their primitive only when the primitive itself is a candidate (`pick(a, 0)` with `a: number` is
+    // T = number): that binding is kept for lowering. Distinct literals alone (`"a"` and `"b"`) have no candidate to keep (TypeScript
+    // gives their union, or their primitive), so the tuple is unresolvable, never the first literal (T-CHK-43).
+    const widest = distinct.find((record) => record.encoded.k !== "lit")
+    if (widest !== undefined && widened.every((w) => JSON.stringify(w) === JSON.stringify(first))) {
       bindings.set(name, widest)
       continue
     }
@@ -206,11 +206,8 @@ function unifyAgainst(
     // that is exactly `undefined` binds nothing (another argument or the default decides).
     const reduced = reduceByMatchingMembers(adapter, formalUnion, actual)
     if (reduced === "nothing") return true
-    const actuals = reduced ?? [actual]
-    for (const member of actuals) {
-      if (!unifyAgainstFormalUnion(adapter, formalUnion, member, candidates, mapArg, file, at, depth, seen)) return false
-    }
-    return true
+    if (reduced === "unresolvable") return false
+    return unifyAgainstFormalUnion(adapter, formalUnion, reduced ?? actual, candidates, mapArg, file, at, depth, seen)
   }
   const actualUnion = unionConstituents(adapter, actual)
   if (actualUnion !== undefined) {
@@ -288,38 +285,40 @@ function unifyAgainstFormalUnion(
 }
 
 /** The identity a union member is matched by: `undefined`, `null` and `void` by kind (the checker has several `undefined` types,
- * an optional parameter's among them), any other type by its id and its literal twins' ids. */
-function memberKeys(adapter: CheckerAdapter, type: CheckerType): readonly string[] {
+ * an optional parameter's among them), any other type by its id (an instantiated parameter keeps the declared formal's own
+ * non-generic members, so the ids are the same). */
+function memberKey(adapter: CheckerAdapter, type: CheckerType): string {
   const facts = adapter.typeFacts(type)
-  for (const kind of ["undefined", "null", "void"] as const) if (facts.has(kind)) return [kind]
-  return certain(() => adapter.literalTypeIds(type)).map((id) => `#${id}`)
+  for (const kind of ["undefined", "null", "void"] as const) if (facts.has(kind)) return kind
+  return `#${adapter.typeId(type)}`
 }
 
 /** TypeScript's matching step for a union formal (`inferFromMatchingTypes`): the actual's members that are a non-parameter member
  * of the formal are removed. `"nothing"` when every member matched (nothing is left to infer from), `undefined` when none matched
- * (the actual is unified whole, as before), else the members left: one checker type when it can be had exactly (a single member, or
- * the actual without its `null`/`undefined` when those were all that matched), else each member left, unified one by one. */
-function reduceByMatchingMembers(adapter: CheckerAdapter, formalUnion: readonly CheckerType[], actual: CheckerType): "nothing" | readonly CheckerType[] | undefined {
+ * (the actual is unified whole, as before), else the one checker type left: a single member, or the actual without its
+ * `null`/`undefined` when those were all that matched. Any other remainder is a union the adapter cannot build: `"unresolvable"`,
+ * and the call is refused. */
+function reduceByMatchingMembers(adapter: CheckerAdapter, formalUnion: readonly CheckerType[], actual: CheckerType): "nothing" | "unresolvable" | CheckerType | undefined {
   const fixed = new Set<string>()
   for (const member of formalUnion) {
     if (member === undefined || isTypeParameter(adapter, member)) continue
-    for (const key of memberKeys(adapter, member)) fixed.add(key)
+    fixed.add(memberKey(adapter, member))
   }
   const parts = unionConstituents(adapter, actual) ?? [actual]
-  const matched = parts.filter((part) => memberKeys(adapter, part).some((key) => fixed.has(key)))
+  const matched = parts.filter((part) => fixed.has(memberKey(adapter, part)))
   if (matched.length === 0) return undefined
   const left = parts.filter((part) => !matched.includes(part))
-  if (left.length === 0) return "nothing"
-  if (left.length === 1) return left
+  const [only] = left
+  if (only === undefined) return "nothing"
+  if (left.length === 1) return only
   const nullish = (part: CheckerType): boolean => {
     const facts = adapter.typeFacts(part)
     return facts.has("undefined") || facts.has("null")
   }
   if (matched.every(nullish) && parts.filter(nullish).length === matched.length) {
-    const stripped = certain(() => adapter.nonNullable(actual))
-    if (stripped !== undefined) return [stripped]
+    return certain(() => adapter.nonNullable(actual)) ?? "unresolvable"
   }
-  return left
+  return "unresolvable"
 }
 
 /** Union constituents of a checker type (the adapter's `unionParts`);
@@ -548,6 +547,7 @@ interface UnresolvedTuple {
   readonly unresolved: string
 }
 const NO_TUPLE: UnresolvedTuple = { unresolved: "a type argument is not inferable or does not map to a verified type" }
+const NO_INSTANTIATION: UnresolvedTuple = { unresolved: "the checker resolved no instantiation of this generic's signature for the call" }
 
 function resolveTuple(
   call: Node,
@@ -577,6 +577,7 @@ function resolveTuple(
     const argumentsView = call as unknown as { arguments: readonly Node[] }
     const pairCount = Math.min(view.parameters.length, argumentsView.arguments.length)
     const instantiated = instantiatedParameterTypes(call, generic, view.parameters.length, adapter)
+    if (instantiated === undefined) return NO_INSTANTIATION
     for (let i = 0; i < pairCount; i += 1) {
       const formalNode = view.parameters[i]
       const actualNode = argumentsView.arguments[i]
@@ -585,8 +586,8 @@ function resolveTuple(
       // The parameter's type in the signature the checker resolved for this call is TypeScript's own inference substituted
       // (T-CHK-43): unified against the declared formal it binds what TypeScript inferred, the literal widening (`lw("x")` is
       // `string`, `idt("x")` with T the return type stays `"x"`), a constraint's fallback and every union member included. The
-      // argument's own type is the source only when the checker gives no such signature.
-      const actual = instantiated?.[i] ?? certain(() => adapter.typeAt(actualNode))
+      // argument node stays the anchor of the binding.
+      const actual = instantiated[i]
       if (formal === undefined || actual === undefined) return NO_TUPLE
       // A call whose argument cannot be matched is not rescued by a default: the inference failed, and the call is refused.
       if (!unifyAgainst(adapter, formal, actual, candidates, mapArg, file, actualNode)) return NO_TUPLE
@@ -636,16 +637,16 @@ function resolveTuple(
 }
 
 /** The parameter types of the signature the checker resolved for the call, when it is an instantiation of this generic's own
- * signature (as many type parameters and parameters as the declaration); `undefined` otherwise. A rest parameter is the type of its
- * symbol (the array), never the element type at that position. */
+ * signature (as many type parameters and parameters as the declaration); `undefined` otherwise, and the call is refused (never
+ * inferred from the argument types instead). A rest parameter is the type of its symbol (the array), never the element type at that
+ * position. A lost read here only refuses: every miss is `undefined` or a count that does not match. */
 function instantiatedParameterTypes(call: Node, generic: CollectedGeneric, parameterCount: number, adapter: CheckerAdapter): readonly (CheckerType | undefined)[] | undefined {
   const resolved = certain(() => adapter.resolvedSignature(call))
   if (resolved === undefined) return undefined
   const declared = certain(() => adapter.declaredSignature(resolved))
   if (declared === undefined || declared === resolved) return undefined
   if (certain(() => adapter.signatureShape(declared).typeParameters).length !== generic.typeParamNames.length) return undefined
-  const shape = adapter.signatureShape(resolved)
-  const parameters = certain(() => shape.parameters)
+  const parameters = certain(() => adapter.signatureShape(resolved).parameters)
   if (parameters.length !== parameterCount) return undefined
   return parameters.map((symbol) => certain(() => adapter.typeOfSymbol(symbol)))
 }

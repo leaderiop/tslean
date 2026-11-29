@@ -19,6 +19,19 @@ export function nu<T>(x: T | null): T[] {
 }
 export const useNu = (x: string | null): string[] => nu(x)
 
+// (2) several members left once `undefined` matched: the argument without its `undefined` (T = "a" | "b")
+export function ue<T>(x: T | undefined): T[] {
+  return x === undefined ? [] : [x]
+}
+export const useUe = (x: "a" | "b" | undefined): ("a" | "b")[] => ue(x)
+
+// (2) several members left once a literal matched: TypeScript's T is `"b" | "c"`, a union the planner cannot build from the parts, so
+// the call is refused (never one of the members)
+export function ul<T extends string>(x: T | "a"): number {
+  return x.length
+}
+export const useUl = (x: "a" | "b" | "c"): number => ul(x)
+
 // (3) a literal candidate at top level is widened when T has no primitive constraint and T is not the return type itself
 export function lw<T>(x: T): T[] {
   return [x]

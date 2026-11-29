@@ -53,6 +53,16 @@ describe("monomorphization inference agrees with TypeScript (T-CHK-43)", () => {
     expect(instancesOf(program, "nu")).toEqual(["nu__str"])
   })
 
+  it("(2) several members left: the argument without its `undefined` when that is all that matched (`ue`), else the call is refused (`ul`)", async () => {
+    const { program } = await extract()
+    const [name] = instancesOf(program, "ue")
+    expect(instancesOf(program, "ue")).toHaveLength(1)
+    expect(name).toMatch(/^ue__ref\(t:.*\)$/)
+    expect(name).not.toContain("opt(")
+    expect(instancesOf(program, "ul")).toEqual([])
+    expect(refusalOf(program, "ul")).toEqual([expect.stringContaining("a type argument is not inferable")])
+  })
+
   it("(3) a top-level literal is widened when T has no primitive constraint and is not the return type: `lw(\"x\")` and `lw(\"y\")` are one instance", async () => {
     const { program } = await extract()
     expect(instancesOf(program, "lw")).toEqual(["lw__bool", "lw__num", "lw__str"])
@@ -85,6 +95,6 @@ describe("monomorphization inference agrees with TypeScript (T-CHK-43)", () => {
   it("no other declaration of the fixture is refused", async () => {
     const { outcomes } = await extract()
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status === "refused").map((o) => o.decl.split("#")[1])
-    expect(refused.sort()).toEqual(["cb", "cbq", "useCb", "useCbq"])
+    expect(refused.sort()).toEqual(["cb", "cbq", "ul", "useCb", "useCbq", "useUl"])
   })
 })
