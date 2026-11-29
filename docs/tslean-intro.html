@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meet TSLean</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout concept: a short story in five beats, one idea per screen, with a playable demo as the hook. */
+:root{
+  --bg:#F5F6FB; --surface:#FFFFFF; --surface2:#ECEEF8; --ink:#14172B; --muted:#5A6079; --line:#DADDEC;
+  --accent:#4B3FE0; --accent-ink:#FFFFFF; --accent-soft:#E4E1FF;
+  --hit:#FFD84D; --hit-ink:#2A2200; --good:#16803C; --good-bg:#DDF3E4; --bad:#C0263A; --bad-bg:#FCE0E4;
+  --code-bg:#15182C; --code-ink:#E4E7F7; --code-mute:#8A91B5; --code-kw:#A9A2FF; --code-str:#FFD98A; --code-num:#8FE3C4;
+  --font-display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.code,code,.log,.counter,.q .expr,.q button,.tag,.kicker,.soon,th{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D0F1C; --surface:#161A2E; --surface2:#1E2340; --ink:#ECEEFA; --muted:#A0A6C4; --line:#2A3050;
+    --accent:#8F86FF; --accent-ink:#0D0F1C; --accent-soft:#272266;
+    --hit:#FFD84D; --hit-ink:#2A2200; --good:#62D38C; --good-bg:#12321F; --bad:#FF8C9B; --bad-bg:#3C1520;
+    --code-bg:#090B16;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D0F1C; --surface:#161A2E; --surface2:#1E2340; --ink:#ECEEFA; --muted:#A0A6C4; --line:#2A3050;
+  --accent:#8F86FF; --accent-ink:#0D0F1C; --accent-soft:#272266;
+  --hit:#FFD84D; --hit-ink:#2A2200; --good:#62D38C; --good-bg:#12321F; --bad:#FF8C9B; --bad-bg:#3C1520;
+  --code-bg:#090B16;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.6}
+.wrap{max-width:900px;margin-inline:auto;padding-inline:18px;padding-block:0 80px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.08}
+h1{font-size:clamp(2.5rem,7vw,4.4rem);font-weight:800;letter-spacing:-.035em}
+h2{font-size:clamp(1.7rem,4.4vw,2.6rem);font-weight:800;letter-spacing:-.025em}
+h3{font-size:1.2rem;font-weight:700;letter-spacing:-.01em}
+p{margin:0}
+.lead{font-size:1.2rem;color:var(--muted);max-width:58ch}
+.kicker{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+mark{background:var(--hit);color:var(--hit-ink);padding:0 .2em;border-radius:3px}
+code{font-family:var(--font-mono);font-size:.88em;background:var(--surface2);padding:1px 6px;border-radius:5px}
+section{padding-block:64px 0;display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+section > *,.story > *,.pair > *,.demo > *,.vs > *,.status > *,.quiz > *{min-width:0}
+header{padding-block:64px 8px;display:grid;gap:20px}
+
+.code{background:var(--code-bg);color:var(--code-ink);border-radius:14px;padding:18px 20px;font-family:var(--font-mono);font-size:.9rem;line-height:1.7;overflow-x:auto;margin:0;min-width:0}
+.code .c{color:var(--code-mute);font-style:italic}.code .k{color:var(--code-kw)}.code .s{color:var(--code-str)}.code .n{color:var(--code-num)}
+.code .hot{background:rgba(255,216,77,.18);outline:1px solid rgba(255,216,77,.55);border-radius:4px;padding:0 2px}
+.code .promise{color:#FFB3C1;font-weight:600}
+
+/* demo */
+.demo{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:18px}
+.demo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.panel{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;align-content:start;background:var(--bg);min-width:0}
+.panel h3{display:flex;align-items:center;gap:10px}
+.tag{font-family:var(--font-mono);font-size:.7rem;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);letter-spacing:.04em}
+button.go{font:inherit;font-weight:700;font-size:1rem;border:0;border-radius:11px;padding:12px 18px;cursor:pointer;background:var(--accent);color:var(--accent-ink);justify-self:start}
+button.go.alt{background:var(--ink);color:var(--bg)}
+button.go:disabled{opacity:.5;cursor:default}
+button.go:focus-visible,.quiz button:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+.counter{font-family:var(--font-mono);font-size:2.3rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.sub{font-size:.9rem;color:var(--muted)}
+.meter{height:10px;background:var(--surface2);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--good);border-radius:99px}
+.result{border-radius:11px;padding:12px 14px;font-weight:700;display:flex;gap:10px;align-items:flex-start}
+.result.ok{background:var(--good-bg);color:var(--good)}
+.result.bad{background:var(--bad-bg);color:var(--bad)}
+.log{font-family:var(--font-mono);font-size:.82rem;line-height:1.75;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.log div{opacity:1}
+.log .step{color:var(--muted)}
+.log .found{color:var(--ink);font-weight:600}
+.log .found b{background:var(--hit);color:var(--hit-ink);padding:0 4px;border-radius:3px}
+.note{font-size:.85rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+
+/* compare */
+.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.vs .side{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px;align-content:start}
+.vs .side.win{border:2px solid var(--accent)}
+.vs ul{margin:0;padding-left:1.1em;display:grid;gap:6px}
+svg text{font-family:var(--font-body)}
+
+/* quiz */
+.quiz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;align-content:start}
+.q .expr{font-family:var(--font-mono);font-size:1.05rem;font-weight:600}
+.q .opts{display:flex;gap:8px;flex-wrap:wrap}
+.q button{font-family:var(--font-mono);font-size:.88rem;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:6px 11px;cursor:pointer}
+.q button.right{background:var(--good-bg);border-color:var(--good);color:var(--good);font-weight:700}
+.q button.wrong{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.q .why{font-size:.88rem;color:var(--muted)}
+.score{font-family:var(--font-mono);font-size:.9rem;color:var(--muted)}
+
+/* steps */
+.steps{display:grid;gap:14px;list-style:none;padding:0;margin:0;counter-reset:n}
+.steps li{counter-increment:n;display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.steps li::before{content:counter(n);width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:1.2rem}
+.steps li > div{display:grid;gap:8px;min-width:0}
+.soon{display:inline-block;font-family:var(--font-mono);font-size:.7rem;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--hit);color:var(--hit-ink);vertical-align:middle;margin-left:6px}
+
+/* story card */
+.story{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:14px}
+.story .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.story .pair.stack{grid-template-columns:minmax(0,1fr)}
+.story{grid-template-columns:minmax(0,1fr)}
+.label{display:inline-flex;gap:8px;align-items:center;font-family:var(--font-mono);font-size:.8rem}
+.chip{display:inline-block;width:12px;height:12px;border-radius:3px}
+
+.status{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.status .box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:10px;align-content:start}
+.status ul{margin:0;padding-left:1.1em;display:grid;gap:6px}
+.big{font-family:var(--font-display);font-weight:800;font-size:3rem;letter-spacing:-.04em;line-height:1}
+.bar{height:14px;background:var(--surface2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+
+.q-big{font-family:var(--font-display);font-size:1.35rem;font-weight:700;line-height:1.25}
+.ok-t{color:var(--good);font-weight:700}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:.9rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface2)}
+th:last-child,td:last-child{background:var(--accent-soft)}
+tr:last-child td{border-bottom:none}
+td:first-child{font-weight:700}
+td.yes{color:var(--good);font-weight:700}
+td.no{color:var(--muted)}
+.timeline{display:grid;gap:8px}
+.tl-row{display:grid;grid-template-columns:78px 1fr;gap:10px;align-items:center;font-size:.85rem}
+.tl-row .who{color:var(--muted);font-family:var(--font-mono);font-size:.76rem}
+.tl-track{position:relative;height:26px;border-radius:7px;background:var(--surface2);background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/6 - 1px),var(--line) calc(100%/6 - 1px),var(--line) calc(100%/6))}
+.tl-bar{position:absolute;top:3px;bottom:3px;border-radius:5px;background:var(--accent);opacity:.95;display:flex;align-items:center;justify-content:center;color:var(--accent-ink);font-family:var(--font-mono);font-size:.72rem;font-weight:600;font-variant-ligatures:none}
+.tl-bar.new{background:var(--hit);color:var(--hit-ink)}
+.tl-axis{display:grid;grid-template-columns:78px 1fr;gap:10px}
+.tl-axis div{display:grid;grid-template-columns:repeat(6,1fr);font-family:var(--font-mono);font-size:.68rem;color:var(--muted)}
+.pick{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:.95rem}
+.pick label{display:flex;gap:6px;align-items:center}
+.pick select{font:inherit;font-family:var(--font-mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.relgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.rel{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.84rem;background:var(--surface);display:grid;gap:2px}
+.rel small{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.rel.tested{border-color:var(--good);background:var(--good-bg)}
+.rel.tested small{color:var(--good)}
+.rel.broken{border:2px solid var(--bad);background:var(--bad-bg)}
+.rel.broken small{color:var(--bad);font-weight:700}
+.testlist{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:.9rem}
+.testlist li{display:flex;gap:10px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--bg);font-variant-ligatures:none}
+.testlist li span:last-child{font-family:var(--font-mono);font-weight:700}
+.callout{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);border-radius:12px;padding:14px 16px;display:grid;gap:6px;align-content:start;min-width:0}
+.callout.good{border-left-color:var(--good)}
+.callout.warn{border-left-color:var(--hit)}
+.callout b.t{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cols-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.cols-2 > *{min-width:0}
+.tldr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:6px}
+.tldr div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}
+.tldr b{font-family:var(--font-display);font-size:1.05rem}
+.tldr span{color:var(--muted);font-size:.92rem}
+.tldr div.me{border:2px solid var(--accent)}
+.faq{display:grid;gap:16px}
+.faq .qa{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.faq .qa > h3{font-size:1.35rem}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
+.fact{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);display:grid;gap:2px}
+.fact .v{font-family:var(--font-mono);font-weight:600;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.fact .d{font-size:.85rem;color:var(--muted)}
+.ledger{display:grid;gap:6px;font-family:var(--font-mono);font-size:.84rem;font-variant-ligatures:none}
+.ledger .row{display:flex;gap:10px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--surface);flex-wrap:wrap}
+.ledger .row.over{border-color:var(--bad);background:var(--bad-bg);color:var(--bad);font-weight:600}
+.ledger .row.refused{color:var(--muted)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+button.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.cta{background:var(--accent);color:var(--accent-ink);border-radius:20px;padding:28px;display:grid;gap:14px}
+.cta h2{color:var(--accent-ink)}
+.cta p{max-width:60ch}
+.cta ol{margin:0;padding-left:1.2em;display:grid;gap:8px}
+.cta code{background:rgba(255,255,255,.18);color:inherit}
+.real{display:inline-block;font-family:var(--font-mono);font-size:.7rem;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--good-bg);color:var(--good);letter-spacing:.04em}
+.story-q{font-family:var(--font-display);font-size:1.25rem;font-weight:700;line-height:1.3}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+details summary{cursor:pointer;font-weight:700}
+details[open] summary{margin-bottom:10px}
+dl.gloss{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0}
+dl.gloss dt{font-weight:700}
+dl.gloss dd{margin:0;color:var(--muted)}
+@media (max-width:520px){dl.gloss{grid-template-columns:1fr}dl.gloss dd{margin-bottom:6px}}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">A 5-minute intro</div>
+  <h1>Your tests only check the inputs you thought of.</h1>
+  <p class="lead">TSLean checks the ones you didn't. You write down what a function must always do, and it hunts for the one input that breaks that promise. Try it below.</p>
+  <div class="tldr" aria-label="In short">
+    <div><b>Tests</b><span>check the examples you wrote</span></div>
+    <div><b>Zod</b><span>checks the data coming in</span></div>
+    <div class="me"><b>TSLean</b><span>checks your logic, for every input</span></div>
+  </div>
+</header>
+
+<!-- ============ THE HOOK ============ -->
+<section id="play" aria-labelledby="play-h">
+  <div class="kicker">Play</div>
+  <h2 id="play-h">Can your tests find this bug?</h2>
+  <p class="lead">This function should always return a positive number. Someone left an old hotfix in it. Look at it for a second, then let the tests have a go.</p>
+
+<pre class="code" aria-label="Example function"><span class="promise">//@ requires a &gt;= 0 &amp;&amp; b &gt;= 0</span>
+<span class="promise">//@ requires b &lt;= 1000</span>
+<span class="promise">//@ ensures __result &gt; 0</span>        <span class="c">// the promise: always positive</span>
+<span class="k">export function</span> score(a: <span class="k">number</span>, b: <span class="k">number</span>): <span class="k">number</span> {
+  <span class="hot"><span class="k">if</span> (a === <span class="n">6546435456</span>) {</span>
+    <span class="k">return</span> <span class="n">-1</span>                   <span class="c">// hotfix from 2019, nobody remembers why</span>
+  } <span class="k">else</span> {
+    <span class="k">return</span> a + b + <span class="n">1</span>
+  }
+}</pre>
+
+  <div class="demo">
+    <div class="demo-grid">
+      <div class="panel" aria-live="polite">
+        <h3>Random tests <span class="tag">real, runs in your browser</span></h3>
+        <div class="counter" id="rt-count">0</div>
+        <div class="sub">inputs tried, each checked for <code>result &gt; 0</code></div>
+        <div class="meter"><i id="rt-meter"></i></div>
+        <button class="go alt" id="rt-go" type="button">Run 20,000 random tests</button>
+        <div id="rt-result"></div>
+      </div>
+      <div class="panel" aria-live="polite">
+        <h3>TSLean <span class="real">real command</span></h3>
+        <div class="log" id="ts-log"><div class="step">Waiting. Run the tests first, then ask TSLean.</div></div>
+        <button class="go" id="ts-go" type="button" disabled>Ask TSLean</button>
+        <div id="ts-result"></div>
+      </div>
+    </div>
+    <p class="note">Both panels are real. The random tests run in your browser on the function above. The TSLean panel shows the result of running <code>pnpm ts-lean analyze</code> on this exact file, recorded on 30 Sep 2026: three runs, 924 to 966 ms, all <b>REFUTED</b>. The command's report says which function and which promise broke, but doesn't print the failing input yet (a fix is filed as T-PS-20). The input shown, <code>a = 6546435456</code>, was read from the same engine called directly. The value of <code>b</code> is arbitrary: the solver picked 281.</p>
+  </div>
+</section>
+
+<!-- ============ WHY IT WORKS ============ -->
+<section aria-labelledby="why-h">
+  <div class="kicker">The trick</div>
+  <h2 id="why-h">Tests guess. TSLean reads the code.</h2>
+  <p class="lead">A test picks inputs and hopes. TSLean turns your function into a set of equations and asks a solver a direct question: <mark>"is there any input where the promise fails?"</mark> The solver doesn't guess numbers. It sees <code>a === 6546435456</code> and goes straight there.</p>
+
+  <div class="vs">
+    <div class="side">
+      <h3>Tests</h3>
+      <svg viewBox="0 0 260 120" role="img" aria-label="Scattered dots covering a few spots of the input space">
+        <rect x="1" y="1" width="258" height="118" rx="10" fill="var(--surface2)" stroke="var(--line)"/>
+        <g fill="var(--muted)">
+          <circle cx="30" cy="30" r="4"/><circle cx="80" cy="85" r="4"/><circle cx="140" cy="40" r="4"/><circle cx="200" cy="95" r="4"/><circle cx="60" cy="60" r="4"/><circle cx="230" cy="30" r="4"/><circle cx="170" cy="70" r="4"/><circle cx="110" cy="100" r="4"/>
+        </g>
+        <circle cx="214" cy="56" r="6" fill="var(--bad)"/>
+        <text x="200" y="52" text-anchor="end" font-size="11" fill="var(--bad)">bug</text>
+      </svg>
+      <ul><li>Check the examples someone wrote</li><li>Great for "does this case work?"</li><li>Silent about everything in between</li></ul>
+    </div>
+    <div class="side win">
+      <h3>TSLean</h3>
+      <svg viewBox="0 0 260 120" role="img" aria-label="The whole input space covered, with the bug pinpointed">
+        <rect x="1" y="1" width="258" height="118" rx="10" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <circle cx="214" cy="56" r="14" fill="none" stroke="var(--hit)" stroke-width="3"/>
+        <circle cx="214" cy="56" r="6" fill="var(--bad)"/>
+        <text x="194" y="52" text-anchor="end" font-size="11" fill="var(--ink)">found: a = 6546435456</text>
+        <text x="16" y="104" font-size="11" fill="var(--accent)">every input considered</text>
+      </svg>
+      <ul><li>Considers every possible input at once</li><li>Hands you the exact input that fails</li><li>Replays it on your real code, so a reported bug is a real bug</li></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ THE UNTESTABLE BUG ============ -->
+<section id="booking" aria-labelledby="booking-h">
+  <div class="kicker">The hard case</div>
+  <h2 id="booking-h">Eight green tests. One angry customer.</h2>
+  <p class="lead">The bug at the top of this page hid behind one magic number. This one hides behind nothing. It sits in a function every developer has written, the tests are careful, and the bug still ships. You would only find it by imagining the case nobody imagined.</p>
+
+  <div class="story">
+    <div class="kicker">Meeting-room booking</div>
+    <h3>Does this new booking clash with an existing one?</h3>
+<pre class="code"><span class="c">// times are whole hours; a booking is [start, end)</span>
+<span class="k">function</span> overlaps(aStart: <span class="k">number</span>, aEnd: <span class="k">number</span>, bStart: <span class="k">number</span>, bEnd: <span class="k">number</span>): <span class="k">boolean</span> {
+  <span class="k">return</span> (aStart &lt;= bStart &amp;&amp; bStart &lt; aEnd) || (aStart &lt; bEnd &amp;&amp; bEnd &lt;= aEnd)
+}</pre>
+    <p>The developer is careful. They write a test for every situation they can think of, run them, and ship.</p>
+    <div class="panel" aria-live="polite">
+      <h3>The test suite <span class="tag">real, runs in your browser</span></h3>
+      <ul class="testlist" id="bk-tests" aria-label="Test results"></ul>
+      <button class="go alt" id="bk-run" type="button">Run the 8 tests</button>
+      <div id="bk-tests-result"></div>
+    </div>
+  </div>
+
+  <div class="story">
+    <div class="kicker">Three weeks later, in production</div>
+    <h3>"Two teams were in Room 4 at the same time."</h3>
+    <p>The room is already booked from 10:00 to 11:00. Someone books 9:00 to 12:00 instead. Pick the new booking and see what the function above decides.</p>
+    <div class="panel" aria-live="polite">
+      <div class="pick">
+        <label>New booking starts <select id="bk-s"></select></label>
+        <label>ends <select id="bk-e"></select></label>
+        <button class="go ghost" id="bk-preset" type="button">Try the customer's booking: 9 to 12</button>
+      </div>
+      <div class="timeline" role="img" aria-label="Timeline of the existing and the new booking">
+        <div class="tl-row"><span class="who">existing</span><div class="tl-track"><div class="tl-bar" style="left:calc(100%/6*2);width:calc(100%/6)">10-11</div></div></div>
+        <div class="tl-row"><span class="who">new</span><div class="tl-track"><div class="tl-bar new" id="bk-new"></div></div></div>
+        <div class="tl-axis"><span></span><div><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span></div></div>
+      </div>
+      <div class="verdicts">
+        <div class="result" id="bk-mine"></div>
+        <div class="result" id="bk-real"></div>
+      </div>
+    </div>
+    <p class="sub">Nothing crashed, nothing looks odd, no error was thrown. The function just answered "no clash" and two teams walked into the same room.</p>
+  </div>
+
+  <div class="story">
+    <div class="kicker">Why the tests missed it</div>
+    <h3>There are 13 ways two time ranges can be arranged. The tests covered 6.</h3>
+    <p>Mathematicians list them: the new booking can start together with the old one, end together with it, sit inside it, cover it, touch it, and so on. The developer's 8 tests were sensible, but several were the same arrangement written twice. Green is tested and passing, grey is untested but happens to work, and red is untested and broken.</p>
+    <div class="relgrid" role="list">
+      <div class="rel tested" role="listitem"><small>tested</small>Same time</div>
+      <div class="rel" role="listitem"><small>untested</small>Start together, new one longer</div>
+      <div class="rel" role="listitem"><small>untested</small>Start together, new one shorter</div>
+      <div class="rel" role="listitem"><small>untested</small>End together, new one starts earlier</div>
+      <div class="rel" role="listitem"><small>untested</small>End together, new one starts later</div>
+      <div class="rel tested" role="listitem"><small>tested</small>New one is later, with a gap</div>
+      <div class="rel" role="listitem"><small>untested</small>New one is earlier, with a gap</div>
+      <div class="rel tested" role="listitem"><small>tested</small>New starts exactly when old ends</div>
+      <div class="rel" role="listitem"><small>untested</small>New ends exactly when old starts</div>
+      <div class="rel tested" role="listitem"><small>tested</small>New starts inside old, ends after it</div>
+      <div class="rel tested" role="listitem"><small>tested</small>New starts before old, ends inside it</div>
+      <div class="rel tested" role="listitem"><small>tested</small>New fits entirely inside old</div>
+      <div class="rel broken" role="listitem"><small>untested and broken</small>New covers old entirely</div>
+    </div>
+    <p class="sub">The broken one is the mirror image of a case that was tested. "New fits inside old" passes. "New covers old" is the same situation seen from the other side, and it fails. Across all pairs of small time ranges, the function is wrong for about 11% to 16% of them (measured in Node), and always in that one arrangement.</p>
+  </div>
+
+  <div class="story">
+    <div class="kicker">What TSLean does differently</div>
+    <h3>You don't have to imagine the bad case. You state what "overlap" means.</h3>
+<pre class="code"><span class="promise">//@ requires aStart &lt; aEnd &amp;&amp; bStart &lt; bEnd</span>       <span class="c">// valid bookings</span>
+<span class="promise">//@ requires aStart &gt;= 0 &amp;&amp; bStart &gt;= 0</span>            <span class="c">// times are never negative</span>
+<span class="promise">//@ requires aEnd &lt;= 24 &amp;&amp; bEnd &lt;= 24</span>              <span class="c">// bookings fit in one day</span>
+<span class="promise">//@ ensures __result === (aStart &lt; bEnd &amp;&amp; bStart &lt; aEnd)</span>  <span class="c">// "they share some time"</span>
+<span class="k">function</span> overlaps(aStart: <span class="k">number</span>, aEnd: <span class="k">number</span>, bStart: <span class="k">number</span>, bEnd: <span class="k">number</span>): <span class="k">boolean</span> { ... }</pre>
+    <p>That one line is the definition anyone would give if asked, "two bookings clash when each one starts before the other ends". TSLean then asks the solver for any pair where the function disagrees, across all 13 arrangements at once.</p>
+    <div class="panel" aria-live="polite">
+      <h3>TSLean <span class="real">real command</span></h3>
+      <div class="log" id="bk-log"><div class="step">Ready. This checks all arrangements at once.</div></div>
+      <button class="go" id="bk-ts" type="button">Ask TSLean</button>
+      <div id="bk-ts-result"></div>
+    </div>
+    <p class="note">The result of running <code>pnpm ts-lean analyze</code> on this exact function, recorded on 30 Sep 2026: three runs, 364 to 394 ms, all <b>REFUTED</b>. The command reads the <code>//@</code> lines itself. As on the first demo, the failing pair shown was read from the same engine called directly, because the report doesn't print inputs yet (T-PS-20).</p>
+  </div>
+
+  <div class="cols-2">
+    <div class="callout good"><b class="t">A second way in, with no formula at all</b>
+      <p>You don't even need to know the right answer. Swapping the two bookings must never change whether they clash. Try it on the customer's case: <code id="bk-sw">overlaps(10, 11, 9, 12)</code>. The two orders give different answers, so the function contradicts itself, and that tells you something is wrong before you know what.</p></div>
+    <div class="callout warn"><b class="t">Fair warning</b>
+      <p>This bug fires often enough that a property test with a random generator, like fast-check, would find it too. What matters here is the property: the sentence you were missing. TSLean checks it for every input, which also covers the one-in-a-billion bugs, and it says "no counterexample" once the code is fixed (run through the same command on the fixed version <code>aStart &lt; bEnd &amp;&amp; bStart &lt; aEnd</code>: <span class="ok-t">BOUNDED</span>, three runs).</p></div>
+  </div>
+</section>
+
+<!-- ============ QUIZ (moved below) ============ -->
+<!-- ============ QUIZ ============ -->
+<section aria-labelledby="quiz-h">
+  <div class="kicker">Quick quiz</div>
+  <h2 id="quiz-h">Do you really know JavaScript?</h2>
+  <p class="lead">To check your code, a tool has to know what JavaScript really does, not what we assume it does. Guess each answer.</p>
+  <div class="quiz" id="quiz"></div>
+  <div class="score" id="quiz-score" aria-live="polite"></div>
+  <p class="lead">A tool that treats numbers like school maths would get every one of these wrong. TSLean's model of JavaScript was checked against Node on <mark>11,269</mark> cases like these, and agrees on every one.</p>
+</section>
+
+<!-- ============ REAL STORY ============ -->
+<section aria-labelledby="story-h">
+  <div class="kicker">A true story</div>
+  <h2 id="story-h">The bug in a function that had been proved correct</h2>
+  <div class="story">
+    <p class="story-q">Binary search is taught in every course. In 2006, Joshua Bloch showed that nearly every version of it was broken, including the one he wrote for Java's standard library.</p>
+<pre class="code"><span class="k">int</span> mid = (low + high) / <span class="n">2</span>;   <span class="c">// the bug</span>
+<span class="k">int</span> mid = low + (high - low) / <span class="n">2</span>;   <span class="c">// the fix</span></pre>
+    <p>On an array with more than about a billion elements, <code>low + high</code> is bigger than the largest value a Java <code>int</code> can hold. It wraps around to a negative number, and the search crashes. Normal tests never use arrays that large, so nobody noticed.</p>
+    <p>The best part: the textbook version in <i>Programming Pearls</i> had been <mark>proved correct on paper</mark>. The proof quietly assumed that numbers don't overflow. That's the kind of unwritten assumption a machine-checked proof can't skip: it has to be stated, or the proof fails. You'll see TSLean do exactly that further down, with secret labels.</p>
+    <p class="sub">Source: Joshua Bloch, "Extra, Extra – Read All About It: Nearly All Binary Searches and Mergesorts are Broken", Google Research blog, June 2006.</p>
+  </div>
+</section>
+
+<!-- ============ BIGGER STORY ============ -->
+<section aria-labelledby="big-h">
+  <div class="kicker">Beyond one bug</div>
+  <h2 id="big-h">Some rules should hold forever. TSLean can prove them.</h2>
+  <p class="lead">Finding a bug is good. Sometimes you need more: a guarantee. Here is a real rule from the project's own test code, about who may read secret documents.</p>
+  <div class="story">
+    <h3>The rule: combining two secrecy labels must never lower the secrecy.</h3>
+    <div class="pair stack">
+<pre class="code"><span class="c">// A document's label: a level + topics</span>
+<span class="c">// e.g. { level: 2, topics: ["BIO"] }</span>
+
+<span class="k">const</span> join = (a, b) =&gt; ({
+  level:  Math.max(a.level, b.level),
+  topics: [...<span class="k">new</span> Set([...a.topics, ...b.topics])],
+})</pre>
+      <div style="display:grid;gap:10px;align-content:start">
+        <p>The easy mistake is to keep only the higher document's topics. Then a report mixing <b>BIO</b> and <b>NUC</b> material ends up labelled only <b>BIO</b>, and someone without NUC clearance can read it.</p>
+        <p>TSLean translated this <code>join</code> into a form a proof checker understands, and the project now holds a machine-checked proof that it <mark>never</mark> makes that mistake, for every possible pair of labels. Not a thousand pairs. All of them.</p>
+      </div>
+    </div>
+    <p class="sub">The bonus: the proof only works if levels are whole numbers. The code's type says <code>number</code>, which also allows <code>NaN</code>. The proof surfaced an assumption the code never wrote down. Tests would never have asked.</p>
+  </div>
+</section>
+
+<!-- ============ WHY NOT ZOD ============ -->
+<section id="zod" aria-labelledby="zod-h">
+  <div class="kicker">"But I already use Zod"</div>
+  <h2 id="zod-h">Good, keep it. Zod and TSLean answer different questions.</h2>
+  <div class="vs">
+    <div class="side">
+      <h3>Zod asks</h3>
+      <p class="q-big">"Is this <b>data</b> shaped right?"</p>
+      <ul><li>At runtime, one value at a time</li><li>At the edges: API bodies, forms, env files</li><li>Only for values that actually show up</li></ul>
+    </div>
+    <div class="side win">
+      <h3>TSLean asks</h3>
+      <p class="q-big">"Does my <b>code</b> always do the right thing?"</p>
+      <ul><li>Before you ship, for every possible input</li><li>Inside: the logic between the edges</li><li>Including values nobody has sent yet</li></ul>
+    </div>
+  </div>
+  <p class="lead">Zod checks the door. TSLean checks what happens in the rooms. Here are four bugs that walk straight past Zod.</p>
+
+  <!-- Example 1 -->
+  <div class="story">
+    <div class="kicker">Bug 1 · right shape, wrong logic</div>
+    <h3>Both versions return a perfectly valid label. One of them leaks secrets.</h3>
+    <div class="pair stack">
+<pre class="code"><span class="k">const</span> Label = z.object({
+  level:  z.number(),
+  topics: z.array(z.string()),
+})
+
+<span class="c">// correct: keeps every topic</span>
+<span class="k">const</span> join = (a, b) =&gt; ({
+  level:  Math.max(a.level, b.level),
+  topics: [...<span class="k">new</span> Set([...a.topics, ...b.topics])],
+})
+
+<span class="c">// buggy: keeps only the higher label's topics</span>
+<span class="k">const</span> joinBuggy = (a, b) =&gt; {
+  <span class="k">const</span> hi = a.level &gt;= b.level ? a : b
+  <span class="k">return</span> { level: hi.level, topics: hi.topics }
+}</pre>
+      <div class="panel" aria-live="polite">
+        <button class="go alt" id="z1-go" type="button">Validate 1,000 results with the Zod schema</button>
+        <div id="z1-zod"><p class="sub">Step 1: run both functions on 1,000 random label pairs and validate every result with the schema on the left.</p></div>
+        <button class="go" id="z1-ts" type="button" disabled>Check the rule with TSLean</button>
+        <div class="log" id="z1-log"><div class="step">Step 2: check the rule "the combined label covers both inputs".</div></div>
+      </div>
+    </div>
+    <p class="sub">The rule is "the combined label must cover both inputs". Zod can't state that, because it's about how the output relates to the inputs, not about the output alone. The shape check and the counterexample on this page are computed live in your browser. The "proved" verdict for the correct <code>join</code> refers to the real proof in the TSLean project.</p>
+  </div>
+
+  <!-- Example 2 -->
+  <div class="story">
+    <div class="kicker">Bug 2 · Zod finds it, in production</div>
+    <h3>You can make Zod check the result. It will catch the bug the day a customer hits it.</h3>
+    <div class="pair">
+<pre class="code"><span class="k">const</span> Score = z.number().positive()
+
+<span class="k">const</span> s = Score.parse(score(a, b))
+<span class="c">// throws only when a === 6546435456 really arrives:</span>
+<span class="c">// in production, for that user, on that day</span></pre>
+      <svg viewBox="0 0 360 150" role="img" aria-label="Timeline: TSLean finds the bug while you write code; Zod finds it when a customer triggers it in production" style="width:100%;height:auto">
+        <line x1="20" y1="70" x2="340" y2="70" stroke="var(--line)" stroke-width="3"/>
+        <circle cx="40" cy="70" r="7" fill="var(--accent)"/><text x="40" y="100" text-anchor="middle" font-size="12" fill="var(--ink)">writing code</text>
+        <circle cx="140" cy="70" r="7" fill="var(--muted)"/><text x="140" y="100" text-anchor="middle" font-size="12" fill="var(--muted)">ship</text>
+        <circle cx="315" cy="70" r="7" fill="var(--bad)"/><text x="315" y="100" text-anchor="middle" font-size="12" fill="var(--muted)">months later</text>
+        <text x="40" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">TSLean: here</text>
+        <text x="315" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="var(--bad)">Zod: here</text>
+        <text x="315" y="125" text-anchor="middle" font-size="12" fill="var(--bad)">a customer's request fails</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Example 3 -->
+  <div class="story">
+    <div class="kicker">Bug 3 · every step is valid, the total isn't</div>
+    <h3>A refund check that looks right, and pays out 160 on a 100 order.</h3>
+    <div class="pair stack">
+<pre class="code"><span class="k">const</span> Order = z.object({
+  charged:  z.number().nonnegative(),
+  refunded: z.number().nonnegative(),
+})
+
+<span class="promise">//@ requires order.refunded &lt;= order.charged</span>
+<span class="promise">//@ ensures  __result.refunded &lt;= __result.charged</span>
+<span class="k">function</span> refund(order: Order, amount: <span class="k">number</span>): Order {
+  <span class="k">if</span> (amount &gt; order.charged) <span class="k">throw new</span> Error(<span class="s">"too much"</span>)
+  <span class="c">// ↑ should compare with what's LEFT: charged - refunded</span>
+  <span class="k">return</span> { ...order, refunded: order.refunded + amount }
+}</pre>
+      <div class="panel" aria-live="polite">
+        <div class="btnrow"><button class="go alt" id="rf-go" type="button">Refund 80</button><button class="go ghost" id="rf-reset" type="button">Reset</button></div>
+        <div class="ledger" id="rf-ledger"><div class="row"><span>order = { charged: 100, refunded: 0 }</span><span class="ok-t">Zod ✓</span></div></div>
+        <div class="log" id="rf-ts"></div>
+        <p class="sub">Every state passes the schema, and each refund on its own is under the charge. The bug lives in the relationship between two fields and a sequence of calls. You could add a Zod refinement for <code>refunded ≤ charged</code>, but it would fire after the second 80 has already left your account. TSLean says the state can never get there. (Example written to show the idea; checking object results like this one is part of the work in progress.)</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Example 4 -->
+  <div class="story">
+    <div class="kicker">Bug 4 · nothing to validate at all</div>
+    <h3>"Paying twice with the same key charges the card once."</h3>
+    <div class="pair stack">
+<pre class="code"><span class="c">// both requests are perfectly valid data</span>
+pay({ key: <span class="s">"order-981"</span>, amount: <span class="n">49</span> })
+pay({ key: <span class="s">"order-981"</span>, amount: <span class="n">49</span> })  <span class="c">// user double-clicked</span>
+
+<span class="c">// the rule is about what happens ACROSS the two calls</span></pre>
+      <p>Each request passes any schema you like. The rule is about behaviour over time: the second call must not charge again. There is no single value for Zod to look at. This is the kind of rule TSLean is designed to prove about service code. <span class="soon">coming with Effect support</span></p>
+    </div>
+  </div>
+
+  <div class="tscroll"><table>
+    <thead><tr><th></th><th>TypeScript types</th><th>Zod</th><th>Unit tests</th><th>TSLean</th></tr></thead>
+    <tbody>
+      <tr><td>Data has the right shape</td><td>at compile time, trusted</td><td class="yes">✓ at runtime</td><td>for examples</td><td>assumes it, via types and <code>requires</code></td></tr>
+      <tr><td>Checks untrusted input (API, forms)</td><td class="no">✗</td><td class="yes">✓ its main job</td><td class="no">✗</td><td class="no">✗ not its job</td></tr>
+      <tr><td>"Always positive", "never above balance"</td><td class="no">✗</td><td>only per value, at runtime</td><td>for examples</td><td class="yes">✓ every input</td></tr>
+      <tr><td>Output relates to inputs</td><td class="no">✗</td><td class="no">✗ one value at a time</td><td>for examples</td><td class="yes">✓</td></tr>
+      <tr><td>Rules across several calls</td><td class="no">✗</td><td class="no">✗</td><td>if you write the scenario</td><td class="yes">✓ planned</td></tr>
+      <tr><td>Finds a hidden branch nobody tested</td><td class="no">✗</td><td>when a user hits it</td><td>if you guess it</td><td class="yes">✓ before shipping</td></tr>
+      <tr><td>Cost at runtime</td><td>none</td><td>every call</td><td>none</td><td>none</td></tr>
+    </tbody></table></div>
+  <p class="lead"><mark>Use both.</mark> Zod at the door, so bad data never gets in. TSLean inside, so good data never turns into a bad result.</p>
+</section>
+
+<!-- ============ MORE QUESTIONS ============ -->
+<section aria-labelledby="more-h">
+  <div class="kicker">Two more fair questions</div>
+  <h2 id="more-h">"Why not property-based testing?" and "Why not ask an AI?"</h2>
+  <div class="faq">
+    <div class="qa">
+      <h3>"fast-check would catch these."</h3>
+      <p>Some of them, yes, and you should use it. Property-based testing is the closest thing to TSLean: you state a rule, and the library tries hundreds of random inputs against it. It would catch Bugs 1 and 3 above in milliseconds. It still samples. Here is what happened when we pointed it at the <code>score</code> function from the top of the page:</p>
+<pre class="code">fc.assert(fc.property(fc.nat(), fc.nat(), (a, b) =&gt; score(a, b) &gt; <span class="n">0</span>))</pre>
+      <div class="facts">
+        <div class="fact"><span class="v">passed</span><span class="d">default run, 100 random inputs</span></div>
+        <div class="fact"><span class="v">2,147,483,647</span><span class="d">largest value <code>fc.nat()</code> produced in 200,000 draws, so it can never reach 6,546,435,456</span></div>
+        <div class="fact"><span class="v">passed</span><span class="d">1,000,000 runs over every safe integer</span></div>
+        <div class="fact"><span class="v">≈ 1 s</span><span class="d">for TSLean's solver to name the input that fails</span></div>
+      </div>
+      <p class="sub">Measured with fast-check 4.10.2 on 29 Sep 2026. A random sampler, however good, is looking for one number among about nine quadrillion. A solver reads the <code>if</code> and doesn't need luck. And TSLean uses fast-check itself: it generates random inputs to cross-check its own translation against your real code.</p>
+    </div>
+    <div class="qa">
+      <h3>"I can just ask an AI to review my code."</h3>
+      <p>Do that too. An AI reviewer is great at spotting smells and suggesting fixes. But it gives you an opinion, and an opinion can be confidently wrong. It can also read <code>if (a === 6546435456) return -1</code>, call it a "legacy special case", and move on.</p>
+      <div class="facts">
+        <div class="fact"><span class="v">AI review</span><span class="d">"this looks fine to me"; you have to trust it</span></div>
+        <div class="fact"><span class="v">TSLean</span><span class="d"><code>score(6546435456, 0)</code> returns <code>-1</code>; anyone can run it and see</span></div>
+      </div>
+      <p class="sub">A counterexample is something you can run. A proof is checked by a machine. Neither asks you to trust anyone, which matters most when the code was written by an AI in the first place.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ AI ============ -->
+<section aria-labelledby="ai-h">
+  <div class="kicker">Why now</div>
+  <h2 id="ai-h">AI writes more code than anyone can review.</h2>
+  <p class="lead">Coding assistants produce working-looking code in seconds. Reviewing it line by line doesn't scale. TSLean gives them a strict referee.</p>
+  <svg viewBox="0 0 820 170" role="img" aria-label="AI writes code, TSLean checks it, counterexamples go back to the AI, then you review only what matters" style="width:100%;height:auto;max-width:100%">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+    <rect x="10" y="40" width="190" height="72" rx="14" fill="var(--surface)" stroke="var(--line)"/>
+    <text x="105" y="72" text-anchor="middle" font-size="17" font-weight="700" fill="var(--ink)">AI writes code</text>
+    <text x="105" y="94" text-anchor="middle" font-size="13" fill="var(--muted)">+ the promises</text>
+    <rect x="315" y="40" width="190" height="72" rx="14" fill="var(--accent)" />
+    <text x="410" y="72" text-anchor="middle" font-size="17" font-weight="700" fill="var(--accent-ink)">TSLean checks</text>
+    <text x="410" y="94" text-anchor="middle" font-size="13" fill="var(--accent-ink)">every input</text>
+    <rect x="620" y="40" width="190" height="72" rx="14" fill="var(--surface)" stroke="var(--line)"/>
+    <text x="715" y="72" text-anchor="middle" font-size="17" font-weight="700" fill="var(--ink)">You review</text>
+    <text x="715" y="94" text-anchor="middle" font-size="13" fill="var(--muted)">only what matters</text>
+    <line x1="204" y1="76" x2="308" y2="76" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)"/>
+    <line x1="509" y1="76" x2="613" y2="76" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)"/>
+    <text x="561" y="66" text-anchor="middle" font-size="12" fill="var(--good)">passes</text>
+    <path d="M410,116 C410,160 105,160 105,118" fill="none" stroke="var(--bad)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+    <text x="258" y="158" text-anchor="middle" font-size="12" fill="var(--bad)">fails: "here's the input that breaks it, fix it"</text>
+  </svg>
+  <p class="lead">A failing input is feedback a machine can act on. The AI fixes its own mistake before a human ever looks.</p>
+</section>
+
+<!-- ============ HOW YOU'D USE IT ============ -->
+<section aria-labelledby="use-h">
+  <div class="kicker">Using it</div>
+  <h2 id="use-h">Three steps, no new language to learn</h2>
+  <ol class="steps">
+    <li><div><h3>Write TypeScript like you already do</h3><p>No special style. Just normal, strictly typed code.</p></div></li>
+    <li><div><h3>Write the promise in one comment</h3>
+<pre class="code"><span class="promise">//@ requires amount &gt; 0</span>          <span class="c">// what you expect coming in</span>
+<span class="promise">//@ ensures __result &lt;= balance</span>  <span class="c">// what you guarantee going out</span>
+<span class="k">function</span> withdraw(balance: <span class="k">number</span>, amount: <span class="k">number</span>): <span class="k">number</span> { ... }</pre>
+      <p class="sub">It's plain TypeScript inside a comment. Your code still compiles and runs exactly the same.</p></div></li>
+    <li><div><h3>Run one command <span class="real">works today</span></h3>
+<pre class="code">$ pnpm ts-lean analyze --project tsconfig.json
+analyze: 1 functions — <span class="t-g" style="color:#ff9dab;font-weight:600">1 REFUTED</span>, 0 BOUNDED, 0 unconfirmed, 0 unknown (394 ms)
+
+<span class="c"># the report (JSON) says which function and which promise broke</span></pre>
+      <p class="sub">That is real output from the project's own command line. It reads your <code>//@</code> comments, finds the broken promise and confirms it on your real code. You run it from inside the project for now. The report doesn't list the failing input yet, which is the next small fix.</p></div></li>
+  </ol>
+</section>
+
+<!-- ============ STATUS ============ -->
+<section aria-labelledby="status-h">
+  <div class="kicker">Where it is</div>
+  <h2 id="status-h">Early, real, and moving fast</h2>
+  <div class="status">
+    <div class="box">
+      <h3>Working prototype</h3>
+      <p>You can run it from the project's command line today and it finds real bugs in small, self-contained functions. It is not yet a tool you can install from a package manager.</p>
+      <p class="sub">About 590 changes in its first week of building.</p>
+    </div>
+    <div class="box">
+      <h3>Works today</h3>
+      <ul>
+        <li>Reads TypeScript with the official compiler</li>
+        <li>Knows JavaScript's quirks, checked against Node</li>
+        <li>Reads your <code>//@</code> promises and reports the broken ones</li>
+        <li>Found the bug at the top of this page in about a second</li>
+        <li>Real proofs about real code</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Coming next</h3>
+      <ul>
+        <li>The failing input printed right in the report</li>
+        <li>Automatic cross-checking on millions of inputs</li>
+        <li>Support for bigger, real-world projects</li>
+        <li>Effect and async code</li>
+      </ul>
+    </div>
+  </div>
+  <p class="sub">It works on small, self-contained functions today. If it meets code it can't understand exactly, it says so with a reason instead of guessing. Heavy arithmetic can be slow: a version of the first example that multiplies two unknowns took 5 to 7 seconds instead of one.</p>
+</section>
+
+<section aria-labelledby="cta-h">
+  <div class="cta">
+    <h2 id="cta-h">Try it on your own code</h2>
+    <p>Pick one function in your codebase that must never be wrong: money, permissions, limits, dates.</p>
+    <ol>
+      <li>Write its promise in one plain sentence, like "the total never goes negative".</li>
+      <li>Send the function and the sentence to the person who shared this page with you.</li>
+      <li>You get back either the input that breaks it, or an explanation of why TSLean can't check it yet.</li>
+    </ol>
+    <p>And if you got the quiz wrong, send it to a colleague. JavaScript surprises everyone.</p>
+  </div>
+</section>
+
+<section aria-labelledby="gloss-h">
+  <details>
+    <summary id="gloss-h">Words you might hear</summary>
+    <dl class="gloss">
+      <dt>Promise / spec</dt><dd>The comment that says what a function must always do. Not the JavaScript <code>Promise</code>.</dd>
+      <dt>Counterexample</dt><dd>An input that breaks the promise. TSLean's main output when something's wrong.</dd>
+      <dt>Solver (Z3)</dt><dd>A program that answers "is there any value that makes this true?" very fast.</dd>
+      <dt>Lean</dt><dd>A program that checks mathematical proofs. TSLean translates your code into it so a proof can be checked by machine, not by trust.</dd>
+      <dt>Proof</dt><dd>A guarantee for every input, not just the ones tested.</dd>
+    </dl>
+  </details>
+</section>
+
+<footer>TSLean · an intro for newcomers · figures as of 30 Sep 2026</footer>
+</div>
+
+<script>
+(function(){
+  // ---- the function under test (real) ----
+  function score(a, b){ if (a === 6546435456) { return -1 } else { return a + b + 1 } }
+  function rnd(){
+    var r = Math.random();
+    if (r < .1) return [0,1,2,42,100,999,1e6,2147483647][Math.floor(Math.random()*8)];
+    if (r < .5) return Math.floor(Math.random()*2000);
+    return Math.floor(Math.random()*1e10);
+  }
+  var $ = function(id){ return document.getElementById(id) };
+  var reduce = false;
+  try { reduce = matchMedia("(prefers-reduced-motion: reduce)").matches } catch(e){}
+
+  var rtGo = $("rt-go"), tsGo = $("ts-go");
+  rtGo.addEventListener("click", function(){
+    rtGo.disabled = true; $("rt-result").innerHTML = "";
+    var N = 20000, done = 0, failed = null;
+    function batch(){
+      var step = reduce ? N : 400;
+      for (var i = 0; i < step && done < N; i++, done++){
+        var a = rnd(), b = Math.floor(Math.random() * 1001);   // b is limited to 0..1000, as the promise says
+        if (!(score(a, b) > 0)) { failed = {a:a, b:b}; }
+      }
+      $("rt-count").textContent = done.toLocaleString("en-US");
+      $("rt-meter").style.width = (done / N * 100) + "%";
+      if (done < N && !failed) requestAnimationFrame(batch);
+      else finish();
+    }
+    function finish(){
+      rtGo.disabled = false; rtGo.textContent = "Run again";
+      tsGo.disabled = false;
+      if (failed) $("rt-result").innerHTML = '<div class="result bad">Wow, you got lucky: a = ' + failed.a + '. That almost never happens.</div>';
+      else $("rt-result").innerHTML = '<div class="result ok">✓ All ' + N.toLocaleString("en-US") + ' tests passed. Looks safe… right?</div>';
+    }
+    batch();
+  });
+
+  var lines = [
+    ["step", "1. Read the promise: a ≥ 0, 0 ≤ b ≤ 1000, result > 0"],
+    ["step", "2. Turn the function into equations for the Z3 solver"],
+    ["step", "3. Ask: is there an a, b where result ≤ 0?"],
+    ["found", "4. Z3 answers: <b>a = 6546435456</b>, b = 281"],
+    ["step", "5. Replay on the real TypeScript: score(6546435456, 281) → -1"],
+    ["found", "6. Verdict: REFUTED · about 0.95 s"],
+  ];
+  tsGo.addEventListener("click", function(){
+    tsGo.disabled = true; var log = $("ts-log"); log.innerHTML = ""; $("ts-result").innerHTML = "";
+    var i = 0;
+    function next(){
+      if (i < lines.length){
+        var d = document.createElement("div"); d.className = lines[i][0]; d.innerHTML = lines[i][1]; log.appendChild(d); i++;
+        setTimeout(next, reduce ? 0 : 380);
+      } else {
+        $("ts-result").innerHTML = '<div class="result bad">✘ Promise broken. Found in about a second, confirmed on the real code.</div>';
+        tsGo.disabled = false; tsGo.textContent = "Replay";
+      }
+    }
+    next();
+  });
+
+  // ---- quiz (answers verified in Node) ----
+  var Q = [
+    { e: '"😀".length', o: ["1", "2", "4"], a: "2", w: "JavaScript counts UTF-16 units, and an emoji takes two." },
+    { e: "[10, 9, 1].sort()", o: ["[1, 9, 10]", "[1, 10, 9]", "[10, 9, 1]"], a: "[1, 10, 9]", w: "The default sort compares text, and \"10\" comes before \"9\"." },
+    { e: "0.1 + 0.2 === 0.3", o: ["true", "false"], a: "false", w: "It's 0.30000000000000004. Decimals are stored in binary." },
+    { e: "NaN === NaN", o: ["true", "false"], a: "false", w: "NaN is the only value not equal to itself." },
+    { e: "Math.max()", o: ["0", "undefined", "-Infinity"], a: "-Infinity", w: "With nothing to compare, it starts from the lowest possible value." },
+    { e: "[...\"😀\"].length", o: ["1", "2"], a: "1", w: "Spreading a string walks whole characters, unlike .length." }
+  ];
+  var right = 0, answered = 0, host = $("quiz");
+  Q.forEach(function(q){
+    var card = document.createElement("div"); card.className = "q";
+    card.innerHTML = '<div class="expr">' + q.e.replace(/</g,"&lt;") + '</div><div class="opts"></div><div class="why" hidden></div>';
+    var opts = card.querySelector(".opts"), why = card.querySelector(".why"), locked = false;
+    q.o.forEach(function(opt){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = opt;
+      b.addEventListener("click", function(){
+        if (locked) return; locked = true; answered++;
+        if (opt === q.a) { b.className = "right"; right++ }
+        else { b.className = "wrong"; Array.prototype.forEach.call(opts.children, function(x){ if (x.textContent === q.a) x.className = "right" }) }
+        why.textContent = q.w; why.hidden = false;
+        $("quiz-score").textContent = "Score: " + right + " / " + answered + (answered === Q.length ? (right === Q.length ? "  · perfect, you'd make a good verifier" : "  · JavaScript is sneaky, that's the point") : "");
+      });
+      opts.appendChild(b);
+    });
+    host.appendChild(card);
+  });
+
+
+  // ---- meeting-room booking: the bug no one thought to test (real, runs in the browser) ----
+  function overlapsBuggy(as, ae, bs, be){ return (as <= bs && bs < ae) || (as < be && be <= ae) }
+  function overlapsRight(as, ae, bs, be){ return as < be && bs < ae }
+  var BK_TESTS = [
+    ["same time", [9,10,9,10], true],
+    ["new one starts inside the old one", [9,11,10,12], true],
+    ["new one ends inside the old one", [10,12,9,11], true],
+    ["new one fits inside the old one", [9,12,10,11], true],
+    ["back to back", [9,10,10,11], false],
+    ["far apart", [9,10,13,14], false],
+    ["new one starts earlier, ends inside", [9,11,8,10], true],
+    ["one-hour gap", [9,10,11,12], false]
+  ];
+  var bkList = $("bk-tests");
+  BK_TESTS.forEach(function(t, i){
+    var li = document.createElement("li");
+    li.innerHTML = "<span>" + (i + 1) + ". " + t[0] + " <span style=\"color:var(--muted)\">(existing " + t[1][0] + "-" + t[1][1] + ", new " + t[1][2] + "-" + t[1][3] + ")</span></span><span id=\"bk-t" + i + "\" style=\"color:var(--muted)\">·</span>";
+    bkList.appendChild(li);
+  });
+  $("bk-run").addEventListener("click", function(){
+    var pass = 0;
+    BK_TESTS.forEach(function(t, i){
+      var ok = overlapsBuggy.apply(null, t[1]) === t[2];
+      if (ok) pass++;
+      var el = $("bk-t" + i); el.textContent = ok ? "✓ pass" : "✗ FAIL"; el.style.color = ok ? "var(--good)" : "var(--bad)";
+    });
+    $("bk-tests-result").innerHTML = '<div class="result ok">' + pass + ' / ' + BK_TESTS.length + ' tests passed. Ship it.</div>';
+  });
+  var selS = $("bk-s"), selE = $("bk-e");
+  for (var h = 8; h <= 14; h++){
+    if (h <= 13) selS.appendChild(new Option(h + ":00", h));
+    if (h >= 9) selE.appendChild(new Option(h + ":00", h));
+  }
+  selS.value = 10; selE.value = 11;
+  function bkUpdate(){
+    var s = +selS.value, e = +selE.value;
+    if (e <= s){ e = s + 1; selE.value = e }
+    var bar = $("bk-new");
+    bar.style.left = "calc(100% / 6 * " + (s - 8) + ")"; bar.style.width = "calc(100% / 6 * " + (e - s) + ")"; bar.textContent = s + "-" + e;
+    var mine = overlapsBuggy(10, 11, s, e), real = overlapsRight(10, 11, s, e);
+    $("bk-mine").className = "result " + (mine === real ? "ok" : "bad");
+    $("bk-mine").textContent = "Your function says: " + (mine ? "clash, refuse" : "no clash, book it");
+    $("bk-real").className = "result " + (real ? "bad" : "ok");
+    $("bk-real").textContent = "Reality: " + (real ? "they overlap" : "free") + (mine !== real ? "  ← double-booked" : "");
+    $("bk-sw").textContent = "overlaps(10, 11, " + s + ", " + e + ") = " + overlapsBuggy(10, 11, s, e) + ",  overlaps(" + s + ", " + e + ", 10, 11) = " + overlapsBuggy(s, e, 10, 11);
+  }
+  selS.addEventListener("change", bkUpdate); selE.addEventListener("change", bkUpdate);
+  $("bk-preset").addEventListener("click", function(){ selS.value = 9; selE.value = 12; bkUpdate() });
+  selS.value = 9; selE.value = 12; bkUpdate();
+
+  var bkLines = [
+    ["step", "1. Read the promise: overlaps ⇔ aStart &lt; bEnd and bStart &lt; aEnd"],
+    ["step", "2. Assume valid bookings: start &lt; end, times between 0 and 24"],
+    ["step", "3. Ask Z3: is there any pair where the function disagrees?"],
+    ["found", "4. Z3 answers: existing = <b>18 to 19</b>, new = <b>17 to 20</b>"],
+    ["step", "5. Replay on the real TypeScript: overlaps(18, 19, 17, 20) → false"],
+    ["step", "   the promise says these ranges share time, so → true"],
+    ["found", "6. Verdict: REFUTED · about 0.4 s"]
+  ];
+  var bkTs = $("bk-ts");
+  bkTs.addEventListener("click", function(){
+    bkTs.disabled = true; var log = $("bk-log"); log.innerHTML = ""; $("bk-ts-result").innerHTML = "";
+    var i = 0;
+    (function next(){
+      if (i < bkLines.length){
+        var d = document.createElement("div"); d.className = bkLines[i][0]; d.innerHTML = bkLines[i][1]; log.appendChild(d); i++;
+        setTimeout(next, reduce ? 0 : 380);
+      } else {
+        $("bk-ts-result").innerHTML = '<div class="result bad">✘ The function is wrong when the new booking covers the old one. No test was needed to find it.</div>';
+        bkTs.disabled = false; bkTs.textContent = "Replay";
+      }
+    })();
+  });
+
+  // ---- "why not Zod": right shape, wrong logic (real, runs in the browser) ----
+  var TOPICS = ["BIO", "NUC", "CYBER", "FIN"];
+  function join(a, b){ return { level: Math.max(a.level, b.level), topics: Array.from(new Set(a.topics.concat(b.topics))) } }
+  function joinBuggy(a, b){ var hi = a.level >= b.level ? a : b; return { level: hi.level, topics: hi.topics } }
+  // the same checks as z.object({ level: z.number(), topics: z.array(z.string()) })
+  function labelShapeOk(x){
+    return x !== null && typeof x === "object" && typeof x.level === "number" && !isNaN(x.level) &&
+      Array.isArray(x.topics) && x.topics.every(function(t){ return typeof t === "string" });
+  }
+  function covers(x, y){ return x.level >= y.level && y.topics.every(function(t){ return x.topics.indexOf(t) >= 0 }) }
+  function randLabel(){
+    var t = TOPICS.filter(function(){ return Math.random() < .4 });
+    return { level: Math.floor(Math.random() * 4), topics: t };
+  }
+  function show(x){ return "{ level: " + x.level + ", topics: [" + x.topics.map(function(t){ return '"' + t + '"' }).join(", ") + "] }" }
+  var z1go = $("z1-go"), z1ts = $("z1-ts");
+  z1go.addEventListener("click", function(){
+    var okGood = 0, okBad = 0, N = 1000;
+    for (var i = 0; i < N; i++){
+      var a = randLabel(), b = randLabel();
+      if (labelShapeOk(join(a, b))) okGood++;
+      if (labelShapeOk(joinBuggy(a, b))) okBad++;
+    }
+    $("z1-zod").innerHTML =
+      '<div class="result ok">join: ' + okGood + ' / ' + N + ' valid ✓</div>' +
+      '<div class="result ok" style="margin-top:8px">joinBuggy: ' + okBad + ' / ' + N + ' valid ✓</div>' +
+      '<p class="sub" style="margin-top:8px">Zod is happy with both. The shape is fine. The logic isn\'t.</p>';
+    z1ts.disabled = false;
+  });
+
+  // ---- Bug 3: the refund that pays out 160 on a 100 order (real, runs in the browser) ----
+  function refundBuggy(order, amount){
+    if (amount > order.charged) throw new Error("too much");
+    return { charged: order.charged, refunded: order.refunded + amount };
+  }
+  function orderShapeOk(o){ return typeof o.charged === "number" && o.charged >= 0 && typeof o.refunded === "number" && o.refunded >= 0 }
+  var order = { charged: 100, refunded: 0 };
+  function row(text, cls){ var d = document.createElement("div"); d.className = "row" + (cls ? " " + cls : ""); d.innerHTML = text; $("rf-ledger").appendChild(d) }
+  $("rf-go").addEventListener("click", function(){
+    try {
+      var next = refundBuggy(order, 80);
+      var over = next.refunded > next.charged;
+      row("<span>refund 80 → { charged: " + next.charged + ", refunded: " + next.refunded + " }</span><span class=\"ok-t\">Zod " + (orderShapeOk(next) ? "✓" : "✗") + "</span>", over ? "over" : "");
+      order = next;
+      if (over && !$("rf-ts").innerHTML) {
+        $("rf-ts").innerHTML = '<div class="found">Paid out ' + order.refunded + ' on a ' + order.charged + ' order, and the schema still says ✓.</div>' +
+          '<div class="step">TSLean flags it before shipping: the promise fails for <b>charged = 100, refunded = 80, amount = 80</b>.</div>';
+      } else if (over) {
+        $("rf-ts").querySelector(".found").textContent = "Paid out " + order.refunded + " on a " + order.charged + " order, and the schema still says ✓.";
+      }
+    } catch (e) {
+      row("<span>refund 80 → refused: " + e.message + "</span><span></span>", "refused");
+    }
+  });
+  $("rf-reset").addEventListener("click", function(){
+    order = { charged: 100, refunded: 0 };
+    $("rf-ledger").innerHTML = '<div class="row"><span>order = { charged: 100, refunded: 0 }</span><span class="ok-t">Zod ✓</span></div>';
+    $("rf-ts").innerHTML = "";
+  });
+  z1ts.addEventListener("click", function(){
+    var a = { level: 2, topics: ["BIO"] }, b = { level: 1, topics: ["NUC"] };
+    var r = joinBuggy(a, b);
+    var log = $("z1-log");
+    log.innerHTML =
+      '<div class="step">Rule: join(a, b) covers a and covers b</div>' +
+      '<div class="step">join: <span class="ok-t">proved for every pair of labels</span></div>' +
+      '<div class="found">joinBuggy: fails for <b>a = ' + show(a) + '</b>, <b>b = ' + show(b) + '</b></div>' +
+      '<div class="step">joinBuggy(a, b) → ' + show(r) + '</div>' +
+      '<div class="step">covers b? ' + covers(r, b) + '. NUC material now carries a BIO-only label.</div>';
+  });
+})();
+</script>
+</body>
+</html>

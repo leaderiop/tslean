@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TSLean Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+/* Layout concept: a lab notebook. One column of reading, wide code and diagram plates, a status pill on every claim. */
+:root{
+  --bg:#F3F6F9; --surface:#FFFFFF; --surface2:#EAF0F5; --ink:#0D1B2A; --muted:#546478; --line:#D5DDE6;
+  --accent:#0A7C86; --accent-soft:#D6EEF0;
+  --ok:#1B7F3B; --ok-bg:#D9F0E0; --part:#9A6A08; --part-bg:#FBEFCB; --plan:#2D4FC4; --plan-bg:#DCE5FF; --bad:#B8283A; --bad-bg:#FBDDE1;
+  --code-bg:#0E1A2B; --code-ink:#DCE7F5; --code-mute:#7C90AA; --code-kw:#7FD1D9; --code-str:#F2C879; --code-num:#B7A3FF; --code-line:#1F3049;
+  --font-display:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-body:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A121D; --surface:#111C2C; --surface2:#172538; --ink:#E7EEF7; --muted:#93A4BA; --line:#22344B;
+    --accent:#3FCBD3; --accent-soft:#12363D;
+    --ok:#5FD08A; --ok-bg:#12331F; --part:#EDBE55; --part-bg:#3A2D0C; --plan:#8CA8FF; --plan-bg:#172755; --bad:#FF8A98; --bad-bg:#3D1620;
+    --code-bg:#070E18; --code-line:#1A2A40;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A121D; --surface:#111C2C; --surface2:#172538; --ink:#E7EEF7; --muted:#93A4BA; --line:#22344B;
+  --accent:#3FCBD3; --accent-soft:#12363D;
+  --ok:#5FD08A; --ok-bg:#12331F; --part:#EDBE55; --part-bg:#3A2D0C; --plan:#8CA8FF; --plan-bg:#172755; --bad:#FF8A98; --bad-bg:#3D1620;
+  --code-bg:#070E18; --code-line:#1A2A40;
+  color-scheme:dark;
+}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6}
+*{box-sizing:border-box}
+a{color:var(--accent)}
+.wrap{max-width:1080px;margin-inline:auto;padding-inline:16px;padding-block:0 72px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2.4rem,6vw,4.2rem);font-weight:800;letter-spacing:-.03em}
+h2{font-size:clamp(1.55rem,3.2vw,2.15rem);font-weight:800;letter-spacing:-.02em}
+h3{font-size:1.15rem;font-weight:700}
+p{margin:0}
+.lead{font-size:1.2rem;color:var(--muted);max-width:62ch}
+.eyebrow{font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.mono{font-family:var(--font-mono)}
+nav.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-inline:-16px;padding:10px 16px;display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.82rem}
+nav.top a{color:var(--muted);text-decoration:none;font-weight:500}
+nav.top a:hover{color:var(--accent)}
+nav.top b{color:var(--ink);margin-right:6px}
+header.hero{padding-block:56px 40px;display:grid;gap:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stat .n{font-family:var(--font-mono);font-size:1.9rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .l{font-size:.85rem;color:var(--muted);margin-top:2px}
+.stat .src{font-size:.72rem;color:var(--muted);margin-top:8px;font-family:var(--font-mono)}
+section{padding-block:48px 8px;display:grid;gap:18px;scroll-margin-top:60px}
+section > .head{display:grid;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.part{background:var(--part-bg);color:var(--part)}
+.pill.plan{background:var(--plan-bg);color:var(--plan)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.legend{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;font-size:.85rem;color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:10px;align-content:start;min-width:0}
+.card.plate{background:var(--surface2)}
+.callout{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);border-radius:8px;padding:14px 16px;display:grid;gap:6px;min-width:0}
+.callout.warn{border-left-color:var(--part)}
+.callout.bad{border-left-color:var(--bad)}
+.callout.good{border-left-color:var(--ok)}
+.callout b.t{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.codeblock{background:var(--code-bg);border:1px solid var(--code-line);border-radius:10px;overflow:hidden;min-width:0}
+.codeblock .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--code-line);font-family:var(--font-mono);font-size:.74rem;color:var(--code-mute)}
+.codeblock button{font:inherit;background:transparent;color:var(--code-mute);border:1px solid var(--code-line);border-radius:5px;padding:2px 8px;cursor:pointer}
+.codeblock button:hover,.codeblock button:focus-visible{color:var(--code-ink);border-color:var(--code-mute);outline:none}
+.codeblock pre{margin:0;padding:14px 16px;overflow-x:auto;font-family:var(--font-mono);font-size:.82rem;line-height:1.65;color:var(--code-ink);tab-size:2}
+.t-c{color:var(--code-mute);font-style:italic}.t-k{color:var(--code-kw)}.t-s{color:var(--code-str)}.t-n{color:var(--code-num)}.t-a{color:#FF9DAB;font-weight:600}.t-g{color:#7BE0A0}
+.plate-scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.plate-scroll pre.mermaid{margin:0;display:flex;justify-content:center;background:transparent}
+figcaption,.cap{font-size:.82rem;color:var(--muted);margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:560px}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface2)}
+tr:last-child td{border-bottom:none}
+td.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+code.i{font-family:var(--font-mono);font-size:.86em;background:var(--surface2);padding:1px 5px;border-radius:4px}
+.ladder{display:grid;gap:8px}
+.rung{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.rung .nm{font-family:var(--font-mono);font-weight:600;font-size:.9rem}
+.rung.r1{border-left:5px solid var(--ok)}.rung.r2{border-left:5px solid var(--part)}.rung.r3{border-left:5px solid var(--bad)}.rung.r4{border-left:5px solid var(--plan)}
+@media (max-width:640px){.rung{grid-template-columns:1fr;gap:6px}}
+.bars{display:grid;gap:9px}
+.bar-row{display:grid;grid-template-columns:minmax(90px,150px) 1fr minmax(70px,auto);gap:10px;align-items:center;font-size:.85rem}
+.bar-row .lbl{font-family:var(--font-mono);font-size:.78rem;overflow-wrap:anywhere}
+.track{background:var(--surface2);border-radius:5px;height:14px;overflow:hidden}
+.fill{height:100%;background:var(--accent);border-radius:5px}
+.fill.ok{background:var(--ok)}.fill.part{background:var(--part)}.fill.bad{background:var(--bad)}.fill.plan{background:var(--plan)}
+.bar-row .val{font-family:var(--font-mono);font-variant-numeric:tabular-nums;text-align:right;color:var(--muted);font-size:.78rem}
+.steps{display:grid;gap:10px;counter-reset:s;padding:0;margin:0;list-style:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.steps li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--bg);font-weight:800;display:grid;place-items:center;font-size:.85rem}
+.steps li > div{display:grid;gap:6px;min-width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:14px;align-items:start}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.88rem}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-family:var(--font-mono);font-size:.82rem;overflow-wrap:anywhere}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-size:.82rem;color:var(--muted);display:grid;gap:6px}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .4s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="top" aria-label="Sections">
+  <b>TSLean</b>
+  <a href="#idea">Idea</a><a href="#pipeline">Pipeline</a><a href="#trust">Trust levels</a>
+  <a href="#s1">Edge case</a><a href="#s2">JS semantics</a><a href="#s3">Access control</a><a href="#s4">Honest refusal</a><a href="#s5">Effect</a><a href="#s6">AI agents</a><a href="#s7">Self-testing</a>
+  <a href="#journey">Journey</a><a href="#kpis">KPIs</a><a href="#roadmap">Roadmap</a><a href="#limits">Limits</a>
+</nav>
+
+<header class="hero" id="idea">
+  <div class="eyebrow">Verification for TypeScript</div>
+  <h1>TSLean finds the input that breaks your function.</h1>
+  <p class="lead">You state what a function must always do. TSLean turns your TypeScript into Lean 4, searches every input for a violation, and shows the exact value that fails. It replays that value on your real code, so a report never contains a false alarm.</p>
+  <div class="legend" role="list" aria-label="Status legend">
+    <span role="listitem"><span class="pill ok">Runs today</span> I ran it or read a measured report</span>
+    <span role="listitem"><span class="pill part">Built, not wired</span> the parts exist, the end-to-end path does not</span>
+    <span role="listitem"><span class="pill plan">Planned</span> in the task plan, not built</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n">144 / 216</div><div class="l">plan tasks done</div><div class="src">TRACKER.md, 30 Sep 2026</div></div>
+    <div class="stat"><div class="n">11,269</div><div class="l">Node-derived checks of the Lean JS model, 100% agreement</div><div class="src">P1 exit report</div></div>
+    <div class="stat"><div class="n">0</div><div class="l">axioms or <span class="mono">sorry</span> in 1,788 generated declarations</div><div class="src">check-lean-axioms, T-P0-29</div></div>
+    <div class="stat"><div class="n">47 / 47</div><div class="l">corpus modules build in Lean</div><div class="src">P2 corpus frontier report</div></div>
+  </div>
+</header>
+
+<!-- ===== PIPELINE ===== -->
+<section id="pipeline">
+  <div class="head"><div class="eyebrow">How it works</div><h2>One pipeline, three ways to be wrong-proof</h2>
+  <p class="lead">TSLean is modelled on Aeneas, the Rust-to-Lean verifier. A separate front-end reads TypeScript with the official TS 7 checker and writes a versioned intermediate form (TSIR). Everything else reads TSIR, never source text.</p></div>
+  <div class="plate-scroll"><pre class="mermaid">
+flowchart LR
+  A["TypeScript project<br/>strict and type-valid"] --> B["Front-end<br/>TS 7 checker"]
+  B --> C[("TSIR v0<br/>versioned JSON")]
+  C --> D["Translator<br/>TSIR to Lean"]
+  D --> E["Lean 4 + TsLean library<br/>JS numbers, UTF-16, Map, Set"]
+  E --> F["Proofs<br/>checked by the Lean kernel"]
+  C --> G["SMT analyzer<br/>Z3, bounded"]
+  G --> H["Counterexample<br/>replayed on real TS"]
+  C --> I["Differential testing<br/>real TS vs generated Lean"]
+  D --> I
+  F --> J["Verdict per function"]
+  H --> J
+  I --> J
+  classDef ok fill:#cfeedd,stroke:#1e8e3e,color:#0b3d1c
+  classDef part fill:#fdeec4,stroke:#b7791f,color:#4a3208
+  classDef plan fill:#d9e4ff,stroke:#3b5bdb,color:#12245e
+  class B,C,D,E ok
+  class F,G,H,I part
+  class J plan
+  </pre></div>
+  <p class="cap">Green boxes run today. Amber boxes have working pieces that are not yet joined into one command. The blue box, one verdict per function, is the missing report layer (task T-PS-07).</p>
+  <div class="cols">
+    <div class="card"><h3>Lean proofs</h3><p>Strongest claim. The Lean kernel checks a proof that holds for every input. You write the proof, or reuse the library's lemmas.</p><span class="pill part">4 of 13 proof ports done</span></div>
+    <div class="card"><h3>SMT counterexamples</h3><p>Z3 searches for an input that violates your <code class="i">ensures</code>. The input is replayed on the real TypeScript before it is reported.</p><span class="pill part">Engine built, CLI path not wired</span></div>
+    <div class="card"><h3>Differential testing</h3><p>Run the real module and the generated Lean on millions of random inputs and compare results and post-state. Catches translator mistakes.</p><span class="pill part">Inputs, runner and Lean oracle built; comparator gate missing</span></div>
+  </div>
+</section>
+
+<!-- ===== TRUST LEVELS ===== -->
+<section id="trust">
+  <div class="head"><div class="eyebrow">Claim levels</div><h2>Every answer says how much to trust it</h2>
+  <p class="lead">Most tools say "no issues found". TSLean labels each result with what was actually established, and refuses what it cannot model faithfully.</p></div>
+  <div class="ladder">
+    <div class="rung r1"><span class="nm">PROVEN</span><span>Holds for every input. Checked by the Lean kernel. Assumptions (for example "levels are integers") are listed in the report.</span><span class="pill plan">Report layer planned</span></div>
+    <div class="rung r2"><span class="nm">BOUNDED</span><span>No violation within the search depth (default 3 loop unrollings, 2 s solver timeout). Says nothing beyond the bound.</span><span class="pill ok">Runs today</span></div>
+    <div class="rung r3"><span class="nm">COUNTEREXAMPLE</span><span>A concrete failing input, replayed on the real code. Zero unconfirmed counterexamples is a hard gate (TSL-S8).</span><span class="pill ok">Engine runs today</span></div>
+    <div class="rung r4"><span class="nm">REFUSED</span><span>TSLean will not guess. The construct gets a coded reason (<code class="i">TSL-E303</code>) instead of a silently different meaning.</span><span class="pill ok">Runs today</span></div>
+  </div>
+</section>
+
+<!-- ===== S1 ===== -->
+<section id="s1">
+  <div class="head"><div class="eyebrow">Scenario 1 · the hidden edge case</div><h2>A negative number behind one magic value</h2>
+  <p class="lead">The function must always return a positive number. One branch returns <code class="i">-1</code> for a single huge input. A random test hits that value about never. A solver reads the branch condition and goes straight to it.</p></div>
+  <div class="two">
+    <div class="codeblock"><div class="bar"><span>score.ts</span><button type="button" data-copy>copy</button></div><pre data-lang="ts">//@ ensures __result &gt; 0
+export function score(a: number, b: number): number {
+  if (a === 6546435456) return -1   // the hidden edge case
+  return 1
+}
+
+//@ ensures __result &gt; 0
+export function safeScore(a: number, b: number): number {
+  return 1
+}</pre></div>
+    <div class="codeblock"><div class="bar"><span>target report (illustrative)</span><button type="button" data-copy>copy</button></div><pre data-lang="json">{
+  "fn": "score",
+  "verdict": "COUNTEREXAMPLE",
+  "property": "ensures __result &gt; 0",
+  "input":  { "a": 6546435456, "b": 0 },
+  "replayed_on_real_ts": { "returned": -1 },
+  "confirmed": true
+},
+{
+  "fn": "safeScore",
+  "verdict": "BOUNDED",
+  "depth": 3
+}</pre></div>
+  </div>
+  <div class="callout warn"><b class="t">What I actually ran on this file · 29 Sep 2026</b>
+    <p><span class="mono">pnpm ts-lean analyze --project tsconfig.json</span> analysed both functions in 460 ms and returned <b>2 BOUNDED, 0 refuted</b>. In that run only the <code class="i">no-fail</code> query was planned (can the function crash). The <code class="i">//@ ensures</code> query never ran, because the CLI path does not attach the annotations yet. So the report above is the target, not today's output. Annotation syntax is <code class="i">__result</code>; an earlier draft of mine wrote <code class="i">\result</code>, which is wrong.</p></div>
+  <h3>The engine does find bugs, measured</h3>
+  <p>The seeded-bug bench feeds the solver four deliberately wrong functions built directly as TSIR, bypassing the annotation step. This is the run from today:</p>
+  <div class="card plate"><div class="bars" aria-label="Seeded bug bench">
+    <div class="bar-row"><span class="lbl">wrong-arithmetic-op</span><span class="track"><span class="fill bad" style="display:block;width:87%"></span></span><span class="val">824 ms · REFUTED</span></div>
+    <div class="bar-row"><span class="lbl">off-by-one-bound</span><span class="track"><span class="fill bad" style="display:block;width:84%"></span></span><span class="val">794 ms · REFUTED</span></div>
+    <div class="bar-row"><span class="lbl">emod-vs-tmod</span><span class="track"><span class="fill part" style="display:block;width:4%"></span></span><span class="val">37 ms · unknown</span></div>
+    <div class="bar-row"><span class="lbl">dropped-negation</span><span class="track"><span class="fill part" style="display:block;width:100%"></span></span><span class="val">943 ms · unconfirmed</span></div>
+  </div>
+  <p class="cap">Median 824 ms over the 2 confirmed bugs (target: under 1000 ms). The other two hit encoder gaps: no model yet for <code class="i">numMod</code> / <code class="i">numFloorDiv</code>, and a reified input that is not a safe integer. Unconfirmed results are never reported as bugs, which is the safety net working as designed. Four of the seven planned bug classes are scalar-representable; the string, array and evaluation-order classes wait for the differential-testing lane.</p></div>
+</section>
+
+<!-- ===== S2 ===== -->
+<section id="s2">
+  <div class="head"><div class="eyebrow">Scenario 2 · JavaScript is not what you remember</div><h2>The model knows the strange parts</h2>
+  <p class="lead">A verifier that treats <code class="i">number</code> as a mathematical integer proves things about a language that does not exist. TSLean's Lean library models JavaScript as it behaves, and checks the model against Node.</p></div>
+  <div class="two">
+    <div class="codeblock"><div class="bar"><span>facts the library models</span><button type="button" data-copy>copy</button></div><pre data-lang="ts">"😀".length            // 2      UTF-16 code units, not 1
+[10, 9, 1].sort()      // [1, 10, 9]   default sort is by string
+NaN === NaN            // false
+0.1 + 0.2 === 0.3      // false
+Math.max(NaN, 1)       // NaN    one NaN poisons the result
+[..."😀"].length       // 1      spread iterates code points</pre></div>
+    <div class="card">
+      <h3>How the model is kept honest</h3>
+      <dl class="kv">
+        <dt>Number model</dt><dd>five-way JsNum, checked safe-integer arithmetic (ADR-EL-008)</dd>
+        <dt>Strings</dt><dd>UTF-16 code-unit sequences, lone surrogates included (ADR-EL-009)</dd>
+        <dt>Grid checks</dt><dd>Num 6,364 · String 4,015 · NumBoundary 363 · Collections 267 · Array 260</dd>
+        <dt>Agreement</dt><dd>100% against Node, regenerated by <span class="mono">gen-lean-grids</span></dd>
+        <dt>Real bug caught</dt><dd>legacy emitter sorted strings by code point; fixed to UTF-16 order (EV-11)</dd>
+        <dt>Unmodelable</dt><dd>sign-observing operations are refused, not approximated</dd>
+      </dl>
+      <span class="pill ok">Runs today</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== S3 ===== -->
+<section id="s3">
+  <div class="head"><div class="eyebrow">Scenario 3 · advanced · access control</div><h2>Prove a security rule for every possible label</h2>
+  <p class="lead">This is real code from the project's corpus: a Bell–LaPadula style security label. The source documents a defect class where <code class="i">join</code> under-classifies, so a reader without the BIO clearance can read BIO material. The goal is a proof that the real implementation does not have it.</p></div>
+  <div class="two">
+    <div class="codeblock"><div class="bar"><span>fixtures/apps/security-label.ts (real)</span><button type="button" data-copy>copy</button></div><pre data-lang="ts">export interface SecurityLabel {
+  readonly level: number
+  readonly compartments: ReadonlyArray&lt;string&gt;
+}
+
+export const join = (a: SecurityLabel, b: SecurityLabel): SecurityLabel =&gt; ({
+  level: Math.max(a.level, b.level),
+  compartments: [...new Set([...a.compartments, ...b.compartments])],
+})</pre></div>
+    <div class="codeblock"><div class="bar"><span>the natural mistake (illustrative)</span><button type="button" data-copy>copy</button></div><pre data-lang="ts">// takes the higher level AND its compartments only
+export const joinBuggy = (a: SecurityLabel, b: SecurityLabel) =&gt; {
+  const hi = a.level &gt;= b.level ? a : b
+  return { level: hi.level, compartments: hi.compartments }
+}
+// a = { level: 2, compartments: ["BIO"] }
+// b = { level: 1, compartments: ["NUC"] }
+// joinBuggy(a, b) = { 2, ["BIO"] }  does not cover "NUC"
+// so the result does NOT dominate b: under-classified</pre></div>
+  </div>
+  <h3>The ported proof, over the Lean that TSLean generated</h3>
+  <div class="codeblock"><div class="bar"><span>proof/TsLeanProofs/SecurityLabel.lean (real)</span><button type="button" data-copy>copy</button></div><pre data-lang="lean">/-- Legacy `join_dominates_left` (INV-PILOT-004, ADR-QD-029), over the emitted
+`join`: the join of two labels with integral levels dominates the left operand. -/
+theorem join_dominates_left
+    (a b : Record_SecurityLabel) (i j : Int)
+    (ha : a.level = .int i) (hb : b.level = .int j) :
+    (join a b &gt;&gt;= fun m =&gt; labelDominates m a) = (pure true : JsResult ε Bool) := by
+  rw [join_eq a b i j ha hb]
+  simp only [pure_bind]
+  refine labelDominates_of_dominates _ a ⟨_, i, rfl, ha, ?_⟩ ?_
+  · split &lt;;&gt; omega
+  · intro y hy
+    exact (mem_dedupStrings _ y).2 (List.mem_append_left _ hy)</pre></div>
+  <div class="callout good"><b class="t">The part worth showing your friend</b>
+    <p>The theorem has hypotheses <code class="i">a.level = .int i</code> and <code class="i">b.level = .int j</code>. The TypeScript type is just <code class="i">number</code>, which also allows <code class="i">NaN</code>, and <code class="i">Math.max(NaN, 1)</code> is <code class="i">NaN</code>. The proof forces the hidden assumption "levels are integers" into the open. A unit test suite would never have asked the question.</p></div>
+  <div class="cols">
+    <div class="card"><h3>Status of this scenario</h3><p>The Lean for <code class="i">join</code> is generated from the TypeScript, and the dominance theorems are ported over it (task T-P2-21 landed, T-P2-22 re-bases them on the monadic Array facade). The <code class="i">joinBuggy</code> half is illustrative: catching it needs record and set support in the analyzer, or the differential-testing lane.</p><span class="pill part">Proof runs, buggy-variant check planned</span></div>
+    <div class="card"><h3>What a proof buys over tests</h3><p>Tests check the labels someone thought of. The theorem covers every pair of labels, including ones with duplicate compartments, empty lists and huge levels.</p></div>
+  </div>
+</section>
+
+<!-- ===== S4 ===== -->
+<section id="s4">
+  <div class="head"><div class="eyebrow">Scenario 4 · advanced · refusing to guess</div><h2>When the honest answer is "I can't translate this faithfully"</h2>
+  <p class="lead">Real code from the corpus. <code class="i">seen.some((r) =&gt; r === role)</code> compares two objects. In JavaScript that asks "is this the same object in memory". Lean has no memory addresses, so the closest translation asks "do they have the same contents". The two can disagree, so TSLean refuses.</p></div>
+  <div class="two">
+    <div class="codeblock"><div class="bar"><span>permission-provenance.ts (excerpt)</span><button type="button" data-copy>copy</button></div><pre data-lang="ts">const visit = (role: Role, seen: ReadonlyArray&lt;Role&gt;) =&gt; {
+  if (seen.some((r) =&gt; r === role)) return []   // object identity
+  ...
+}</pre></div>
+    <div class="codeblock"><div class="bar"><span>extract output</span></div><pre data-lang="txt">apps/permission-provenance.ts#visit
+  refused  TSL-E303  R-Identity: `===` on object-typed operands
+apps/permission-provenance.ts#permissionProvenance
+  refused  TSL-E217  (through visit)</pre></div>
+  </div>
+  <div class="tscroll"><table>
+    <thead><tr><th>Option (gate H-11)</th><th>What changes</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td><b>A</b> compare <code class="i">r.name === role.name</code></td><td>Both functions become translated and provable. Recommended.</td><td>Fixture no longer equals the original text. Agrees with JS unless two distinct roles share a name, which <code class="i">resolveRoleGraph</code> forbids.</td></tr>
+      <tr><td><b>B</b> assume structural identity</td><td>Original code stays faithful.</td><td>Every theorem becomes conditional. Needs an emitted <code class="i">BEq</code> for a nested inductive record.</td></tr>
+      <tr><td><b>C</b> keep the refusal</td><td>No work.</td><td>Two declarations stay unverified.</td></tr>
+    </tbody></table></div>
+  <p class="cap">A verifier that says "no" with a reason, and asks a human to decide, is worth more than one that quietly answers a different question. This decision is still open.</p>
+  <span class="pill ok">Runs today</span>
+</section>
+
+<!-- ===== S5 ===== -->
+<section id="s5">
+  <div class="head"><div class="eyebrow">Scenario 5 · advanced · Effect services</div><h2>Idempotent payments, proved once</h2>
+  <p class="lead">Real applications use Effect: services, typed errors, generators. The plan treats Effect as a trusted library model. The Lean carrier and its spec lemmas exist; the front-end adapter that lowers <code class="i">Effect.gen</code> into it does not yet.</p></div>
+  <div class="codeblock"><div class="bar"><span>illustrative target, not runnable today</span><button type="button" data-copy>copy</button></div><pre data-lang="ts">const charge = (req: ChargeRequest) =&gt; Effect.gen(function* () {
+  const ledger  = yield* Ledger
+  const gateway = yield* Gateway
+  const prior = yield* ledger.lookup(req.idempotencyKey)
+  if (Option.isSome(prior)) return prior.value          // replay: no second charge
+  const receipt = yield* gateway.capture(req)
+  yield* ledger.record(req.idempotencyKey, receipt)
+  return receipt
+})
+
+// property to prove (stated in Lean over the adapter's Effect model):
+//   for any ledger state, running `charge req` twice with the same key
+//   calls gateway.capture at most once and returns the same receipt.</pre></div>
+  <div class="cols">
+    <div class="card"><h3>Why an adapter</h3><p>The meaning of an Effect program lives in the runtime: fibers, interruption, scopes. Translating the library's own source would model how Effect is built. The adapter states what <code class="i">Effect&lt;A, E, R&gt;</code> means: <code class="i">E</code> becomes the fault channel, <code class="i">R</code> becomes services.</p></div>
+    <div class="card"><h3>Legacy theorems to re-prove</h3><p>PaymentIdempotency, AuthorizationSafety, DecisionsFailClosed, LedgerAccounting, TransferSafety, SchemaWidening, TaggedError unions and more (tasks T-P5-04a to 04e).</p></div>
+    <div class="card"><h3>State</h3><p>Spec and Lean model (<code class="i">TsLean.Lib.Effect</code>) done. Front-end adapter (T-P5-02) and translator adapter (T-P5-03b) still to do.</p><span class="pill part">Model built, adapter planned</span></div>
+  </div>
+</section>
+
+<!-- ===== S6 ===== -->
+<section id="s6">
+  <div class="head"><div class="eyebrow">Scenario 6 · advanced · the AI agent loop</div><h2>The agent writes it. TSLean decides if it merges.</h2>
+  <p class="lead">AI agents produce more code than people can review. The plan gives them a hard judge: a counterexample is machine-readable feedback the agent can repair against, and a proof is evidence a human can skip reading.</p></div>
+  <div class="plate-scroll"><pre class="mermaid">
+sequenceDiagram
+  participant Dev as Developer
+  participant Agent as AI agent
+  participant TSL as ts-lean
+  participant CI as CI gate
+  Dev->>Agent: Add refund support
+  Agent->>Agent: writes code and //@ ensures
+  loop until no counterexample
+    Agent->>TSL: ts-lean analyze
+    TSL-->>Agent: COUNTEREXAMPLE with replayed input
+    Agent->>Agent: repairs the function
+  end
+  Agent->>CI: pull request plus verification package
+  CI->>TSL: re-run, authoritative
+  TSL-->>CI: PROVEN, BOUNDED or REFUSED per function
+  CI-->>Dev: risk-ranked review list
+  </pre></div>
+  <div class="two">
+    <div class="codeblock"><div class="bar"><span>AGENTS.md rules (from the vision doc, abridged)</span><button type="button" data-copy>copy</button></div><pre data-lang="md">## Verification rules
+- Every exported function with money or permissions gets `//@ requires` and `//@ ensures`.
+- Run `ts-lean analyze` before opening a PR.
+- A COUNTEREXAMPLE is a failing test. Fix the code, never weaken the property.
+- REFUSED means restructure the code, not suppress the diagnostic.
+- Never add an assumption to make a proof go through without a human.</pre></div>
+    <div class="card"><h3>Metrics the plan defines</h3>
+      <dl class="kv">
+        <dt>Verified AI Delivery Rate</dt><dd>share of agent changes merged with proof evidence</dd>
+        <dt>AI-to-proof success</dt><dd>agent output that verifies on the first try</dd>
+        <dt>Formal repair loop</dt><dd>iterations from counterexample to green</dd>
+        <dt>Human review deflection</dt><dd>changes a proof let a person skip</dd>
+      </dl>
+      <span class="pill plan">Planned</span>
+    </div>
+  </div>
+  <div class="callout"><b class="t">What already works for this loop</b>
+    <p>The report is machine-readable JSON (<span class="mono">smt-analyze/1</span>, fields <span class="mono">module, fn, verdict, depth, query, ms</span>), analyses run deterministically, and each counterexample is replayed before it is reported. What is missing is the annotation wiring and the claim-level report.</p></div>
+</section>
+
+<!-- ===== S7 ===== -->
+<section id="s7">
+  <div class="head"><div class="eyebrow">Scenario 7 · advanced · testing the translator itself</div><h2>How do you know the Lean matches the TypeScript?</h2>
+  <p class="lead">The translator could be wrong. Differential random testing answers by running both sides on the same random inputs and comparing results and post-state. The harness is then attacked with deliberately broken translators to prove it would notice.</p></div>
+  <div class="plate-scroll"><pre class="mermaid">
+flowchart TB
+  T["TSIR types"] --> Ar["Arbitrary deriver<br/>fast-check inputs"]
+  Ar --> R1["TS runner<br/>calls the real module"]
+  Ar --> R2["Lean oracle<br/>generated program"]
+  R1 --> C{"Comparator"}
+  R2 --> C
+  C -->|equal| Ok["pass"]
+  C -->|differs| Sh["Shrink to the smallest input"]
+  Sh --> Cls["Classify:<br/>translator bug, model gap, TS quirk"]
+  M["Seeded translator bugs"] -.->|must be caught| C
+  classDef ok fill:#cfeedd,stroke:#1e8e3e,color:#0b3d1c
+  classDef plan fill:#d9e4ff,stroke:#3b5bdb,color:#12245e
+  class T,Ar,R1,R2 ok
+  class C,Ok,Sh,Cls,M plan
+  </pre></div>
+  <div class="tscroll"><table>
+    <thead><tr><th>Gate</th><th>Target</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Divergences (TSL-S3)</td><td class="num">0 per 10⁶ cases nightly, 0 per 10⁷ at P6</td><td><span class="pill plan">Planned</span></td></tr>
+      <tr><td>Harness mutation score</td><td class="num">100% of seeded bugs detected</td><td><span class="pill plan">Planned</span></td></tr>
+      <tr><td>test262 subset (TSL-S7)</td><td class="num">≥ 98% of a curated subset</td><td><span class="pill plan">Planned</span></td></tr>
+      <tr><td>Throughput (TSL-P4)</td><td class="num">≥ 10⁴ cases/s per core</td><td><span class="pill plan">Planned</span></td></tr>
+    </tbody></table></div>
+  <p class="cap">Built so far: the canonical value encoding (TS and Lean), the input generators derived from TSIR types, the TS runner and the Lean oracle. The oracle has already exposed real translator bugs, for example loops that were silently dropped (T-P2-32). Missing: the comparator gate (T-P4-05) and (T-P4-02) and the comparator gate (T-P4-05).</p>
+</section>
+
+<!-- ===== JOURNEY ===== -->
+<section id="journey">
+  <div class="head"><div class="eyebrow">User journey</div><h2>From existing project to verified function</h2></div>
+  <div class="plate-scroll"><pre class="mermaid">
+flowchart LR
+  S1["1. Write strict TypeScript"] --> S2["2. Add //@ requires and ensures"]
+  S2 --> S3["3. ts-lean extract"]
+  S3 --> S4["4. ts-lean analyze"]
+  S4 --> S5["5. ts-lean translate and verify"]
+  S5 --> S6["6. Prove or run DRT"]
+  S6 --> S7["7. CI gate and report"]
+  classDef ok fill:#cfeedd,stroke:#1e8e3e,color:#0b3d1c
+  classDef part fill:#fdeec4,stroke:#b7791f,color:#4a3208
+  classDef plan fill:#d9e4ff,stroke:#3b5bdb,color:#12245e
+  class S1,S3 ok
+  class S2,S4,S6 part
+  class S5,S7 plan
+  </pre></div>
+  <ol class="steps">
+    <li><div><h3>Write strict TypeScript</h3><p>Input must type-check under the TS 7 checker. Ill-typed input is rejected, so the verifier never reasons about code the compiler disagrees with.</p><span class="pill ok">Runs today</span></div></li>
+    <li><div><h3>State the property</h3><p>Add <code class="i">//@ requires</code> and <code class="i">//@ ensures</code> above a function. Expressions are ordinary TypeScript, lowered and type-checked like the rest.</p><div class="codeblock"><pre data-lang="ts">//@ requires n &gt; 0
+//@ ensures __result &gt; 0
+export function pos(n: number): number { return n }</pre></div><span class="pill part">Parser built; not attached in the CLI run</span></div></li>
+    <li><div><h3>Extract</h3><p>Lower the project to TSIR. Unsupported constructs come back as coded refusals.</p><div class="codeblock"><pre data-lang="sh">pnpm ts-lean extract --project tsconfig.json</pre></div><span class="pill ok">Runs today</span></div></li>
+    <li><div><h3>Analyze</h3><p>Bounded SMT check for crashes and for each <code class="i">ensures</code>. Writes a JSON report; exit code 0 means the report was written, 2 means a usage or project problem.</p><div class="codeblock"><pre data-lang="sh">pnpm ts-lean analyze --project tsconfig.json --depth 3 --timeout 2000
+# report: .reports/tsl/smt/analyze.json</pre></div><span class="pill part">Crash query runs; ensures query not wired</span></div></li>
+    <li><div><h3>Translate and verify</h3><p>Generate Lean, build it against the TsLean library, and check that hand-written proofs still compile after regeneration.</p><div class="codeblock"><pre data-lang="sh">ts-lean translate --project tsconfig.json    # planned (T-P2-10)
+ts-lean verify                               # planned (T-P2-10)</pre></div><span class="pill plan">Planned</span></div></li>
+    <li><div><h3>Prove, or let differential testing vouch</h3><p>Write Lean proofs with the <code class="i">TsLean.Spec</code> facade, or run <code class="i">ts-lean drt</code> so millions of random inputs compare real TS against generated Lean.</p><span class="pill part">Facade and proofs run; DRT gate planned</span></div></li>
+    <li><div><h3>Gate in CI</h3><p>One report with a claim level per function. CI fails on any unconfirmed counterexample or missing proof for a marked function.</p><span class="pill plan">Planned</span></div></li>
+  </ol>
+</section>
+
+<!-- ===== KPIS ===== -->
+<section id="kpis">
+  <div class="head"><div class="eyebrow">KPIs and metrics</div><h2>What is measured, what passed, what missed</h2>
+  <p class="lead">Every phase has an exit gate with a measurement command. Hard rows fail the phase if missed. The table lists the current position honestly, misses included.</p></div>
+  <div class="tscroll"><table>
+    <thead><tr><th>KPI</th><th>Target</th><th>Measured</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>TSL-S5 axioms / sorry</td><td class="num">0</td><td class="num">0 (661 lib decls at P1 exit, 1,788 corpus decls)</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>TSL-S6 determinism</td><td class="num">100% byte-identical</td><td class="num">100% for TSIR and Lean output</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>TSL-S4 undeclared assumptions</td><td class="num">0</td><td class="num">0 (22 declared, 47 modules)</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>TSL-M3 front-end hygiene</td><td class="num">0</td><td class="num">0</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>Lean model vs Node</td><td class="num">100%</td><td class="num">11,269 / 11,269</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>Corpus builds in Lean</td><td class="num">47 / 47</td><td class="num">47 / 47</td><td><span class="pill ok">Pass</span></td></tr>
+      <tr><td>Corpus functions</td><td class="num">translate what is supported</td><td class="num">92 extracted, 67 refused</td><td><span class="pill part">Growing</span></td></tr>
+      <tr><td>TSL-E5 counterexample time</td><td class="num">&lt; 1 s median</td><td class="num">824 ms (2 of 4 seeded bugs confirmed)</td><td><span class="pill part">Soft pass</span></td></tr>
+      <tr><td>TSL-C1 real-code extraction (P0 exit)</td><td class="num">≥ 40.8%</td><td class="num">23.9% (22 / 92 declarations)</td><td><span class="pill bad">Miss, waiver pending</span></td></tr>
+      <tr><td>TSL-P1 front-end speed</td><td class="num">≤ 250 ms, 47 fixtures</td><td class="num">1,545–1,810 ms</td><td><span class="pill bad">Miss, waiver pending</span></td></tr>
+      <tr><td>TSL-C1 end to end</td><td class="num">≥ 60% translate and typecheck</td><td class="num">not yet measurable</td><td><span class="pill plan">Planned</span></td></tr>
+      <tr><td>TSL-S3 DRT divergences</td><td class="num">0 per 10⁶ cases</td><td class="num">no gate yet</td><td><span class="pill plan">Planned</span></td></tr>
+      <tr><td>TSL-C3 generality corpus</td><td class="num">≥ 60%</td><td class="num">not measured</td><td><span class="pill plan">Planned</span></td></tr>
+    </tbody></table></div>
+  <p class="cap">The extraction census is dated 28 Sep and predates two front-end fixes (T-P0-29, T-P0-30), and its counting rules changed since P0 exit. Re-run <span class="mono">node scripts/tsl-census.mjs</span> for a current figure before quoting it.</p>
+
+  <div class="two">
+    <div class="card"><h3>Plan progress by phase</h3><p class="cap" style="margin:0">Task counts. Not readiness: the open tasks sit on the critical path.</p>
+      <div class="bars">
+        <div class="bar-row"><span class="lbl">M0 stabilize</span><span class="track"><span class="fill ok" style="display:block;width:100%"></span></span><span class="val">25/25</span></div>
+        <div class="bar-row"><span class="lbl">P1 Lean core</span><span class="track"><span class="fill ok" style="display:block;width:100%"></span></span><span class="val">22/22</span></div>
+        <div class="bar-row"><span class="lbl">P0 front-end</span><span class="track"><span class="fill" style="display:block;width:76.9%"></span></span><span class="val">40/52</span></div>
+        <div class="bar-row"><span class="lbl">PS SMT</span><span class="track"><span class="fill" style="display:block;width:53.8%"></span></span><span class="val">7/13</span></div>
+        <div class="bar-row"><span class="lbl">P3 ownership</span><span class="track"><span class="fill" style="display:block;width:53.8%"></span></span><span class="val">7/13</span></div>
+        <div class="bar-row"><span class="lbl">P2 translator</span><span class="track"><span class="fill" style="display:block;width:68.8%"></span></span><span class="val">33/48</span></div>
+        <div class="bar-row"><span class="lbl">P4 DRT</span><span class="track"><span class="fill part" style="display:block;width:36.4%"></span></span><span class="val">4/11</span></div>
+        <div class="bar-row"><span class="lbl">P6 generality</span><span class="track"><span class="fill part" style="display:block;width:16.7%"></span></span><span class="val">1/6</span></div>
+        <div class="bar-row"><span class="lbl">P5 adapters</span><span class="track"><span class="fill part" style="display:block;width:18.8%"></span></span><span class="val">3/16</span></div>
+        <div class="bar-row"><span class="lbl">P7 cutover</span><span class="track"><span class="fill part" style="display:block;width:0%"></span></span><span class="val">0/7</span></div>
+        <div class="bar-row"><span class="lbl">P8 heap model</span><span class="track"><span class="fill part" style="display:block;width:0%"></span></span><span class="val">0/3</span></div>
+      </div></div>
+    <div class="card"><h3>Which constructs real code trips on</h3><p class="cap" style="margin:0">Top refusal codes in the qadi census (28 Sep, 297 refused of 558 declarations). Bars scale to the largest.</p>
+      <div class="bars">
+        <div class="bar-row"><span class="lbl">TSL-E103</span><span class="track"><span class="fill bad" style="display:block;width:100%"></span></span><span class="val">69</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E121</span><span class="track"><span class="fill bad" style="display:block;width:55%"></span></span><span class="val">38</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E122</span><span class="track"><span class="fill bad" style="display:block;width:45%"></span></span><span class="val">31</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E213</span><span class="track"><span class="fill bad" style="display:block;width:43%"></span></span><span class="val">30</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E101</span><span class="track"><span class="fill bad" style="display:block;width:33%"></span></span><span class="val">23</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E111</span><span class="track"><span class="fill bad" style="display:block;width:29%"></span></span><span class="val">20</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E251</span><span class="track"><span class="fill bad" style="display:block;width:22%"></span></span><span class="val">15</span></div>
+        <div class="bar-row"><span class="lbl">TSL-E118</span><span class="track"><span class="fill bad" style="display:block;width:20%"></span></span><span class="val">14</span></div>
+      </div></div>
+  </div>
+
+  <div class="cols">
+    <div class="stat"><div class="n">587</div><div class="l">commits in 7 days (22–29 Sep 2026), built by a fleet of agents under a claim, review and merge protocol</div></div>
+    <div class="stat"><div class="n">~30k</div><div class="l">lines of TypeScript across the six packages, tests included</div></div>
+    <div class="stat"><div class="n">~17k</div><div class="l">lines in the Lean library and its grid tests</div></div>
+    <div class="stat"><div class="n">17</div><div class="l">architecture decision records (ADR-EL-001 to 017), flipped to Accepted phase by phase</div></div>
+  </div>
+</section>
+
+<!-- ===== ROADMAP ===== -->
+<section id="roadmap">
+  <div class="head"><div class="eyebrow">MVP readiness</div><h2>The shortest path to a demo you can trust</h2>
+  <p class="lead">The pieces that make one function checkable already exist. What is missing is the joining: annotations into the analyzer, the comparator gate that lets the Lean oracle vouch for the translator, and one command that reports a claim level.</p></div>
+  <div class="plate-scroll"><pre class="mermaid">
+flowchart LR
+  A["Wire //@ ensures into analyze"] --> D["Claim-level report<br/>T-PS-07"]
+  B["Lean oracle<br/>T-P4-02, done"] --> C["DRT gate<br/>T-P4-05"] --> D
+  E["translate and verify CLI<br/>T-P2-10"] --> D
+  D --> F["Narrow MVP:<br/>non-Effect TypeScript"]
+  F --> G["Effect adapters<br/>P5"] --> H["Generality corpus<br/>P6"] --> I["Cutover and rename to ts-lean<br/>P7"]
+  classDef plan fill:#d9e4ff,stroke:#3b5bdb,color:#12245e
+  classDef part fill:#fdeec4,stroke:#b7791f,color:#4a3208
+  classDef ok fill:#cfeedd,stroke:#1e8e3e,color:#0b3d1c
+  class A,C,D,E plan
+  class B ok
+  class F part
+  class G,H,I plan
+  </pre></div>
+  <div class="tscroll"><table>
+    <thead><tr><th>MVP need</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>Extract TypeScript to TSIR</td><td><span class="pill ok">Works</span> coverage on real code is low</td></tr>
+      <tr><td>Lean semantic library</td><td><span class="pill ok">Solid</span> the most complete part</td></tr>
+      <tr><td>Translate to Lean and typecheck</td><td><span class="pill ok">Works on the corpus</span> unproven on large real projects</td></tr>
+      <tr><td>Counterexample search</td><td><span class="pill part">Engine works</span> annotation wiring (T-PS-12) and a false-safe encoder bug (T-PS-10) are being fixed</td></tr>
+      <tr><td>Trust in the translation (DRT)</td><td><span class="pill part">Lean oracle built, gate missing</span></td></tr>
+      <tr><td>One command and claim-level report</td><td><span class="pill plan">Planned</span></td></tr>
+      <tr><td>Effect, Promise, JSON support</td><td><span class="pill part">Spec and Lean model only</span></td></tr>
+    </tbody></table></div>
+</section>
+
+<!-- ===== LIMITS ===== -->
+<section id="limits">
+  <div class="head"><div class="eyebrow">Read before you present it</div><h2>What to say, and what not to say</h2></div>
+  <div class="cols">
+    <div class="callout good"><b class="t">Safe to say</b>
+      <p>TSLean models JavaScript numbers and strings and checks that model against Node. It generates Lean from TypeScript and the whole test corpus builds. Its solver finds seeded bugs in about a second and replays them on real code. It refuses constructs it cannot translate faithfully.</p></div>
+    <div class="callout warn"><b class="t">Say with a qualifier</b>
+      <p>"Finds edge cases automatically": you still write the property, the annotation path in the CLI is not wired yet (T-PS-12, claimed), and the analyzer can wrongly answer BOUNDED for a function with an early-return bug (T-PS-10, claimed). "Proves your code": only for supported code, with hand-written proofs today, and always under listed assumptions.</p></div>
+    <div class="callout bad"><b class="t">Do not say</b>
+      <p>That it handles Effect programs end to end, that it verifies arbitrary TypeScript projects, or that "no bug found" means "no bug". A BOUNDED result covers the search depth only.</p></div>
+  </div>
+  <div class="callout"><b class="t">Sources</b>
+    <p>Task counts: <span class="mono">.plan/TRACKER.md</span>. Gates: <span class="mono">.plan/KPI-GATES.md</span> and the P0 and P1 exit reports. Corpus figures: <span class="mono">.plan/reports/P2-corpus-frontier.md</span>. Census: <span class="mono">.reports/tsl/census/qadi.json</span>. Bench and the 460 ms analyze run: executed on 29 Sep 2026. Scenarios 5, 6 and 7 and every block marked illustrative describe planned behaviour.</p></div>
+</section>
+
+<footer><span>TSLean showcase · figures as of 29 Sep 2026 · the project is under active development and the tracker changes daily</span></footer>
+</div>
+
+<script>
+(function(){
+  var KW={
+    ts:"export const let function return if else interface type readonly yield new import from as of".split(" "),
+    lean:"theorem def by fun at rw simp exact refine intro split omega apply unfold rfl pure true false Type".split(" "),
+    sh:"pnpm ts-lean node".split(" "),
+    json:"true false null".split(" "),md:[],txt:[]};
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+  function hl(el){
+    var lang=el.getAttribute("data-lang")||"txt";
+    var src=el.textContent, out="", i=0;
+    var cm=lang==="lean"?/^(--.*|\/-[\s\S]*?-\/)/:(lang==="sh"?/^#.*/:(lang==="md"?/(?!)/:/^(\/\/.*|\/\*[\s\S]*?\*\/)/));
+    var str=/^("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/;
+    var num=/^\b\d[\d_.]*\b/;
+    var kw=KW[lang]||KW.txt;
+    while(i<src.length){
+      var rest=src.slice(i), m;
+      if((m=rest.match(cm))&&m.index===0&&m[0]){var cls=/^\/\/@/.test(m[0])?"t-a":"t-c";out+='<span class="'+cls+'">'+esc(m[0])+'</span>';i+=m[0].length;continue;}
+      if(lang==="md"&&/^#+ .*/.test(rest)&&(i===0||src[i-1]==="\n")){m=rest.match(/^#+ .*/);out+='<span class="t-k">'+esc(m[0])+'</span>';i+=m[0].length;continue;}
+      if((m=rest.match(str))){out+='<span class="t-s">'+esc(m[0])+'</span>';i+=m[0].length;continue;}
+      if((m=rest.match(num))){out+='<span class="t-n">'+esc(m[0])+'</span>';i+=m[0].length;continue;}
+      if((m=rest.match(/^[A-Za-z_][\w.\-]*/))){
+        var w=m[0];
+        if(kw.indexOf(w)>=0){out+='<span class="t-k">'+esc(w)+'</span>';}
+        else if(/^(REFUTED|COUNTEREXAMPLE|BOUNDED|PROVEN|refused)$/.test(w)){out+='<span class="t-g">'+esc(w)+'</span>';}
+        else out+=esc(w);
+        i+=w.length;continue;
+      }
+      out+=esc(src[i]);i++;
+    }
+    el.innerHTML=out;
+  }
+  var pres=document.querySelectorAll(".codeblock pre[data-lang]");
+  for(var p=0;p<pres.length;p++){try{hl(pres[p]);}catch(e){}}
+  var btns=document.querySelectorAll("[data-copy]");
+  Array.prototype.forEach.call(btns,function(b){
+    b.addEventListener("click",function(){
+      var pre=b.closest(".codeblock").querySelector("pre");
+      var text=pre.textContent;
+      function done(t){b.textContent=t;setTimeout(function(){b.textContent="copy";},1400);}
+      function fallback(){var r=document.createRange();r.selectNodeContents(pre);var s=window.getSelection();s.removeAllRanges();s.addRange(r);done("selected");}
+      try{navigator.clipboard.writeText(text).then(function(){done("copied");},fallback);}catch(e){fallback();}
+    });
+  });
+})();
+</script>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+const dark = matchMedia("(prefers-color-scheme: dark)").matches || document.documentElement.dataset.theme === "dark";
+mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default", securityLevel: "loose" });
+</script>
+</body>
+</html>

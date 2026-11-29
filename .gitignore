@@ -6,3 +6,7 @@ el-check-*/
 
 # Lean build output — lake regenerates .lake/build from source on every build (T-M0-18)
 .lake/build/
+
+# Local scratch and exported agent sessions
+.tmp/
+omp-session-*.html
