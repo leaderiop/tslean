@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
 | [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 33 | 0 | 46 | 78 % |
-| [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
+| [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 24 | 76 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 56 | 5 | 0 | 0 | 0 | 0 | 180 | 0 | 241 | 82 % |
+| **all** | 56 | 4 | 0 | 0 | 0 | 0 | 181 | 0 | 241 | 83 % |
 
-Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 48 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -36,6 +36,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, 
 | [T-BLT-31](epics/BLT/tasks/T-BLT-31-form-selection-on-the-payload-of-an-option-receiver.md) | Select the call form on the payload of an option receiver, so `o?.a.includes(x)`, `o?.a.find(f)`, `o?.s.split(",")`, `o?.st.has(k)` and `xs?.map(f)` are `libCall`s with rows, not opaque externals, and the chain-versus-member result is decided once |  | M | front | — |
 | [T-BLT-33](epics/BLT/tasks/T-BLT-33-spec-notes-for-the-optional-chain-lowering.md) | Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T \| null`) are in the spec 008 trigger list |  | S | translate | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses |  | S | front | — |
+| [T-OUT-21](epics/OUT/tasks/T-OUT-21-long-function-body-recursion-depth.md) | A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def) |  | M | translate | — |
 
 ## 3. External waits
 
@@ -307,7 +308,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, 
 | C10.13 | **Coverage (located refusal).** A module constant whose initialiser calls a hoisted `func… | T-OUT-16 (`done`) | closed |
 | C10.14 | **Loud failure (elaboration error, no value invented).** A constant that calls a callee w… | T-OUT-17 (`done`) | closed |
 | C10.15 | **Soundness (silent).** A module constant that reads a constant declared after it (`expor… | T-OUT-18 (`done`) | closed |
-| C10.16 | **Coverage (located refusal).** A module constant that calls a module function containing… | T-OUT-19 (`claimed`) | open |
+| C10.16 | **Coverage (located refusal).** A module constant that calls a module function containing… | T-OUT-19 (`done`) | closed |
 | C10.17 | **Soundness (silent).** A module constant that READS an arrow `const` function declared a… | T-OUT-20 (`done`) | closed |
 | C10.18 | **Coverage (loud).** A function whose body holds about a hundred sequential statements (`… | T-OUT-21 (`todo`) | open |
 | C10.19 | **Performance.** `translate()` is quadratic in two places: `bind` (`scoped-names.ts`) cop… | T-OUT-22 (`todo`) | open |
@@ -356,7 +357,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, 
 - **W29** — T-CLAIM-09 ✓, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13, T-PIPE-07 ✓, T-CLAIM-10, T-OUT-16 ✓
 - **W31** — T-TRK-26 ✓, T-TRK-35, T-VAL-07 ✓, T-RUN-14, T-CLAIM-EXIT, T-CHK-23 ✓, T-CHK-25 ✓, T-OUT-20 ✓
-- **W32** — T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CHK-26 ✓, T-CHK-43, T-OUT-09, T-OUT-19
+- **W32** — T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CHK-26 ✓, T-CHK-43, T-OUT-09, T-OUT-19 ✓
 - **W33** — T-FLOW-30, T-BLT-25 ✓, T-BLT-26, T-CHK-29, T-CHK-37, T-CHK-40, T-OUT-21
 - **W34** — T-TRK-14, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
 - **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
@@ -673,7 +674,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `done` | impl-out16 | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
 | [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `done` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
 | [T-OUT-18](epics/OUT/tasks/T-OUT-18-constant-reads-later-constant.md) | A module constant that reads a constant declared after it (`export const C = LATER; export const LATER = 5`) is emitted although Node throws a ReferenceError at module load | `done` | impl-out18 | S | soundness | W28 | T-OUT-15 | D-05 | C10.15 | — |
-| [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure | `claimed` | wf2-impl-T-OUT-19 | S |  | W32 | T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20 | D-05 | C10.16 | — |
+| [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure | `done` | wf2-impl-T-OUT-19 | S |  | W32 | T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20 | D-05 | C10.16 | — |
 | [T-OUT-20](epics/OUT/tasks/T-OUT-20-constant-reads-later-const-function.md) | A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load | `done` | impl-T-OUT-20 | S | soundness | W31 | T-OUT-16, T-OUT-18, T-PIPE-07 | D-05 | C10.17 | — |
 | [T-OUT-21](epics/OUT/tasks/T-OUT-21-long-function-body-recursion-depth.md) | A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def) | `todo` | — | M |  | W33 | T-OUT-17, T-OUT-16, T-OUT-19, T-OUT-20 | D-05 | C10.18 | — |
 | [T-OUT-22](epics/OUT/tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying) | `todo` | — | M |  | W34 | T-OUT-21 | D-05 | C10.19 | — |
