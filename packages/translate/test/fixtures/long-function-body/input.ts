@@ -3250,6 +3250,1131 @@ export function trys100(x: number): number {
   return s
 }
 
+export function sw60(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    default: return 0
+  }
+}
+
+export function sw70(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    default: return 0
+  }
+}
+
+export function sw90(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    default: return 0
+  }
+}
+
+export function sw150(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    case 90: return 90
+    case 91: return 91
+    case 92: return 92
+    case 93: return 93
+    case 94: return 94
+    case 95: return 95
+    case 96: return 96
+    case 97: return 97
+    case 98: return 98
+    case 99: return 99
+    case 100: return 100
+    case 101: return 101
+    case 102: return 102
+    case 103: return 103
+    case 104: return 104
+    case 105: return 105
+    case 106: return 106
+    case 107: return 107
+    case 108: return 108
+    case 109: return 109
+    case 110: return 110
+    case 111: return 111
+    case 112: return 112
+    case 113: return 113
+    case 114: return 114
+    case 115: return 115
+    case 116: return 116
+    case 117: return 117
+    case 118: return 118
+    case 119: return 119
+    case 120: return 120
+    case 121: return 121
+    case 122: return 122
+    case 123: return 123
+    case 124: return 124
+    case 125: return 125
+    case 126: return 126
+    case 127: return 127
+    case 128: return 128
+    case 129: return 129
+    case 130: return 130
+    case 131: return 131
+    case 132: return 132
+    case 133: return 133
+    case 134: return 134
+    case 135: return 135
+    case 136: return 136
+    case 137: return 137
+    case 138: return 138
+    case 139: return 139
+    case 140: return 140
+    case 141: return 141
+    case 142: return 142
+    case 143: return 143
+    case 144: return 144
+    case 145: return 145
+    case 146: return 146
+    case 147: return 147
+    case 148: return 148
+    case 149: return 149
+    default: return 0
+  }
+}
+
+export function swpost130(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      break
+    case 1:
+      s = s + 1
+      break
+    case 2:
+      s = s + 2
+      break
+    case 3:
+      s = s + 3
+      break
+    case 4:
+      s = s + 4
+      break
+    case 5:
+      s = s + 5
+      break
+    case 6:
+      s = s + 6
+      break
+    case 7:
+      s = s + 7
+      break
+    case 8:
+      s = s + 8
+      break
+    case 9:
+      s = s + 9
+      break
+    case 10:
+      s = s + 10
+      break
+    case 11:
+      s = s + 11
+      break
+    case 12:
+      s = s + 12
+      break
+    case 13:
+      s = s + 13
+      break
+    case 14:
+      s = s + 14
+      break
+    case 15:
+      s = s + 15
+      break
+    case 16:
+      s = s + 16
+      break
+    case 17:
+      s = s + 17
+      break
+    case 18:
+      s = s + 18
+      break
+    case 19:
+      s = s + 19
+      break
+    case 20:
+      s = s + 20
+      break
+    case 21:
+      s = s + 21
+      break
+    case 22:
+      s = s + 22
+      break
+    case 23:
+      s = s + 23
+      break
+    case 24:
+      s = s + 24
+      break
+    case 25:
+      s = s + 25
+      break
+    case 26:
+      s = s + 26
+      break
+    case 27:
+      s = s + 27
+      break
+    case 28:
+      s = s + 28
+      break
+    case 29:
+      s = s + 29
+      break
+    case 30:
+      s = s + 30
+      break
+    case 31:
+      s = s + 31
+      break
+    case 32:
+      s = s + 32
+      break
+    case 33:
+      s = s + 33
+      break
+    case 34:
+      s = s + 34
+      break
+    case 35:
+      s = s + 35
+      break
+    case 36:
+      s = s + 36
+      break
+    case 37:
+      s = s + 37
+      break
+    case 38:
+      s = s + 38
+      break
+    case 39:
+      s = s + 39
+      break
+    case 40:
+      s = s + 40
+      break
+    case 41:
+      s = s + 41
+      break
+    case 42:
+      s = s + 42
+      break
+    case 43:
+      s = s + 43
+      break
+    case 44:
+      s = s + 44
+      break
+    case 45:
+      s = s + 45
+      break
+    case 46:
+      s = s + 46
+      break
+    case 47:
+      s = s + 47
+      break
+    case 48:
+      s = s + 48
+      break
+    case 49:
+      s = s + 49
+      break
+    case 50:
+      s = s + 50
+      break
+    case 51:
+      s = s + 51
+      break
+    case 52:
+      s = s + 52
+      break
+    case 53:
+      s = s + 53
+      break
+    case 54:
+      s = s + 54
+      break
+    case 55:
+      s = s + 55
+      break
+    case 56:
+      s = s + 56
+      break
+    case 57:
+      s = s + 57
+      break
+    case 58:
+      s = s + 58
+      break
+    case 59:
+      s = s + 59
+      break
+    default:
+      s = 0
+  }
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  s = s + 1
+  return s
+}
+
+export function param132(x: number): number {
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  return x
+}
+
+export function param133(x: number): number {
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  x = x + 1
+  return x
+}
+
+export function tail133(x: number): number {
+  const a1 = x + 1
+  const a2 = a1 + 1
+  const a3 = a2 + 1
+  const a4 = a3 + 1
+  const a5 = a4 + 1
+  const a6 = a5 + 1
+  const a7 = a6 + 1
+  const a8 = a7 + 1
+  const a9 = a8 + 1
+  const a10 = a9 + 1
+  const a11 = a10 + 1
+  const a12 = a11 + 1
+  const a13 = a12 + 1
+  const a14 = a13 + 1
+  const a15 = a14 + 1
+  const a16 = a15 + 1
+  const a17 = a16 + 1
+  const a18 = a17 + 1
+  const a19 = a18 + 1
+  const a20 = a19 + 1
+  const a21 = a20 + 1
+  const a22 = a21 + 1
+  const a23 = a22 + 1
+  const a24 = a23 + 1
+  const a25 = a24 + 1
+  const a26 = a25 + 1
+  const a27 = a26 + 1
+  const a28 = a27 + 1
+  const a29 = a28 + 1
+  const a30 = a29 + 1
+  const a31 = a30 + 1
+  const a32 = a31 + 1
+  const a33 = a32 + 1
+  const a34 = a33 + 1
+  const a35 = a34 + 1
+  const a36 = a35 + 1
+  const a37 = a36 + 1
+  const a38 = a37 + 1
+  const a39 = a38 + 1
+  const a40 = a39 + 1
+  const a41 = a40 + 1
+  const a42 = a41 + 1
+  const a43 = a42 + 1
+  const a44 = a43 + 1
+  const a45 = a44 + 1
+  const a46 = a45 + 1
+  const a47 = a46 + 1
+  const a48 = a47 + 1
+  const a49 = a48 + 1
+  const a50 = a49 + 1
+  const a51 = a50 + 1
+  const a52 = a51 + 1
+  const a53 = a52 + 1
+  const a54 = a53 + 1
+  const a55 = a54 + 1
+  const a56 = a55 + 1
+  const a57 = a56 + 1
+  const a58 = a57 + 1
+  const a59 = a58 + 1
+  const a60 = a59 + 1
+  const a61 = a60 + 1
+  const a62 = a61 + 1
+  const a63 = a62 + 1
+  const a64 = a63 + 1
+  const a65 = a64 + 1
+  const a66 = a65 + 1
+  const a67 = a66 + 1
+  const a68 = a67 + 1
+  const a69 = a68 + 1
+  const a70 = a69 + 1
+  const a71 = a70 + 1
+  const a72 = a71 + 1
+  const a73 = a72 + 1
+  const a74 = a73 + 1
+  const a75 = a74 + 1
+  const a76 = a75 + 1
+  const a77 = a76 + 1
+  const a78 = a77 + 1
+  const a79 = a78 + 1
+  const a80 = a79 + 1
+  const a81 = a80 + 1
+  const a82 = a81 + 1
+  const a83 = a82 + 1
+  const a84 = a83 + 1
+  const a85 = a84 + 1
+  const a86 = a85 + 1
+  const a87 = a86 + 1
+  const a88 = a87 + 1
+  const a89 = a88 + 1
+  const a90 = a89 + 1
+  const a91 = a90 + 1
+  const a92 = a91 + 1
+  const a93 = a92 + 1
+  const a94 = a93 + 1
+  const a95 = a94 + 1
+  const a96 = a95 + 1
+  const a97 = a96 + 1
+  const a98 = a97 + 1
+  const a99 = a98 + 1
+  const a100 = a99 + 1
+  const a101 = a100 + 1
+  const a102 = a101 + 1
+  const a103 = a102 + 1
+  const a104 = a103 + 1
+  const a105 = a104 + 1
+  const a106 = a105 + 1
+  const a107 = a106 + 1
+  const a108 = a107 + 1
+  const a109 = a108 + 1
+  const a110 = a109 + 1
+  const a111 = a110 + 1
+  const a112 = a111 + 1
+  const a113 = a112 + 1
+  const a114 = a113 + 1
+  const a115 = a114 + 1
+  const a116 = a115 + 1
+  const a117 = a116 + 1
+  const a118 = a117 + 1
+  const a119 = a118 + 1
+  const a120 = a119 + 1
+  const a121 = a120 + 1
+  const a122 = a121 + 1
+  const a123 = a122 + 1
+  const a124 = a123 + 1
+  const a125 = a124 + 1
+  const a126 = a125 + 1
+  const a127 = a126 + 1
+  const a128 = a127 + 1
+  const a129 = a128 + 1
+  const a130 = a129 + 1
+  const a131 = a130 + 1
+  const a132 = a131 + 1
+  const a133 = a132 + 1
+  switch (x) {
+    default: return a133
+  }
+}
+
 export function callsLine200(x: number): number {
   return line200(x) + 1
 }

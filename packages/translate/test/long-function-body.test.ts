@@ -53,6 +53,14 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
   returns: (n) => `  let s = x\n${repeat(n, () => "  if (s > 1000) { return s }\n  s = s + 1\n")}  return s\n`,
   // `if` blocks nested `n` deep
   nested: (n) => `  let s = x + 100\n${repeat(n, (i) => `${"  ".repeat(i + 1)}if (s > 3) {\n`)}${"  ".repeat(n + 1)}s = s - 1\n${repeat(n, (i) => `${"  ".repeat(n - i)}}\n`)}  return s\n`,
+  // a numeric `switch` whose cases return: a flat `if … / else if … / else` chain, each `else if` a rung deeper
+  sw: (n) => `  switch (x) {\n${repeat(n, (i) => `    case ${i}: return ${i}\n`)}    default: return 0\n  }\n`,
+  // a 60-case `switch` statement, then a straight line of `s = s + 1`: the line sees the chain's `if`, not its rungs
+  swpost: (n) => `  let s = x\n  switch (x) {\n${repeat(60, (i) => `    case ${i}:\n      s = s + ${i}\n      break\n`)}    default:\n      s = 0\n  }\n${repeat(n, () => "  s = s + 1\n")}  return s\n`,
+  // the parameter itself reassigned: its `let mut x := x` copy is the block's first element
+  param: (n) => `${repeat(n, () => "  x = x + 1\n")}  return x\n`,
+  // `lets`, ending in a `switch` with only a `default`: the translator closes the block with its unreachable end
+  tail: (n) => `${repeat(n, (i) => `  const a${i + 1} = ${i === 0 ? "x" : `a${i}`} + 1\n`)}  switch (x) {\n    default: return a${n}\n  }\n`,
   // `try … catch` whose body binds
   trys: (n) => `  let s = x\n${repeat(n, (i) => `  try {\n    const q${i} = s + 1\n    if (q${i} > 1000) { throw "big" }\n  } catch (e) {\n    const w${i} = 0\n  }\n`)}  return s\n`,
 }
@@ -85,6 +93,16 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["nested", 30, "emitted"],
   ["nested", 70, "refused"],
   ["trys", 100, "emitted"],
+  ["sw", 60, "emitted"],
+  ["sw", 70, "margin"],
+  ["sw", 90, "refused"],
+  ["sw", 150, "refused"],
+  ["swpost", 130, "emitted"],
+  // the copy of the reassigned parameter is what takes these over the budget (132: 398; 133: 401)
+  ["param", 132, "emitted"],
+  ["param", 133, "margin"],
+  // the closing unreachable end is what takes this one over the budget (lets133 is 400)
+  ["tail", 133, "margin"],
 ]
 
 const fnName = (family: string, n: number): string => `${family}${n}`
@@ -177,9 +195,16 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
     ["a plain element costs 1", ["let a := x", "s := a", "pure s"], 3],
     ["a bind costs 2", ["let a ← f x", "pure a"], 3],
     ["a bind through a tuple pattern costs 7", ["let (c, st) ← g x", "pure st"], 8],
+    ["a tuple pattern without a bind costs 5", ["let (a, b) := p", "pure a"], 6],
     ["`if` without `else` costs 2", ["if b then", "  s := x", "pure s"], 8],
     ["`if … else` costs 1 and its `else` 0", ["if b then", "  s := x", "else", "  s := y", "pure s"], 7],
-    ["`else if` costs 1", ["if b then", "  s := x", "else if c then", "  s := y", "else", "  s := z", "pure s"], 8],
+    // a flat chain: the `if` costs 2 before an `else if`; the k-th `else if` sits 6·k below the `if`, its block 6 below it,
+    // and a final `else` one below the last rung, its block 5 below that
+    ["an `else if` sits 6 below the chain's `if`, its block 6 below it", ["if b then", "  s := x", "else if c then", "  s := y", "else", "  s := z", "pure s"], 13],
+    ["each further `else if` sits 6 deeper", ["if a then", "  s := x", "else if b then", "  s := y", "else if c then", "  s := z", "pure s"], 19],
+    ["a final `else` after the rungs sits 1 below the last one", ["if a then", "  s := x", "else if b then", "  s := y", "else", "  s := z", "  s := z", "  s := z", "  s := z", "  s := z", "  s := z", "  s := z", "pure s"], 19],
+    ["the rungs are counted from the chain's own `if`", ["s := a", "s := b", "if a then", "  s := x", "else if b then", "  s := y", "pure s"], 15],
+    ["the elements after a chain see only its `if`'s cost of 2", ["if a then", "  s := x", "else if b then", "  s := y", ...Array.from({ length: 20 }, () => "s := s")], 22],
     ["`for` costs 1", ["for y in xs do", "  s := y", "pure s"], 7],
     ["a `match` arm costs 0", ["match c with", "| .ret r =>", "    return r", "| _ => pure ()", "pure s"], 7],
     ["a nested block starts 5 below its element, after the element's cost", ["let a ← (do", "    let b ← f x", "    pure b", "  )", "pure a"], 10],
@@ -194,7 +219,7 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
   }
 
   it("the budget is the calibrated one", () => {
-    // Lean rejected every probed block at an estimate of 486 to 515 (`maxRecDepth` 512); 400 is about 0.8 of the lowest.
+    // No probed function estimated under 503 failed on depth (`maxRecDepth` 512); 400 is about 0.8 of that.
     expect(ELABORATION_BUDGET).toBe(400)
     expect(elaboration).toEqual({ enabled: true, budget: ELABORATION_BUDGET })
   })
@@ -223,6 +248,9 @@ describe("a function body too deep for Lean is a located refusal, and the rest o
     }
     // the depth the refusal names, just over the budget (the `let mut`, 3 per statement, the closing `pure`)
     expect(outcomeOf(checked, mod, "line133")).toMatchObject({ status: "refused", detail: expect.stringContaining("nests 401 elaboration steps deep") })
+    // the parameter's `let mut` copy and the block's closing unreachable end count: each is the step over the budget
+    expect(outcomeOf(checked, mod, "param133")).toMatchObject({ status: "refused", detail: expect.stringContaining("nests 401 elaboration steps deep") })
+    expect(outcomeOf(checked, mod, "tail133")).toMatchObject({ status: "refused", detail: expect.stringContaining("nests 401 elaboration steps deep") })
     const caller = outcomeOf(checked, mod, "callsLine200")
     expect(caller.status).toBe("refused")
     if (caller.status === "refused") {

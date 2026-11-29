@@ -180,12 +180,18 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
  * The estimate is the deepest point of the block: an element sits at the sum of the costs of the elements before it in its
  * block, and a nested block starts {@link NEST_COST} below its element, after the element's own cost. The costs were
  * measured on real Lean (4.34) with families of one element repeated until Lean failed, the error's position giving the
- * depth: a plain element (`let x := …`, `s := …`, `pure …`) 1; a bind (`let x ← …`) 2; a bind through a tuple pattern
- * (`let (c, st) ← TsLean.Loop.run …`) 7; `if … then` 2 alone, 1 when an `else` follows; `else if` 1; `else`, a `match` arm
- * and a closing parenthesis 0; `for` 1. On those families and on fuzzed functions (sequences, branches, loops, early exits,
- * `try`, lambdas, nesting up to seven deep) Lean failed at estimates of 486 to 515 and accepted every function estimated
- * under 486. The estimate is a calibrated heuristic, not a proof: a function it admits that Lean still rejects is the old
- * loud elaboration error, never a silent value. */
+ * depth: a plain element (`let x := …`, `s := …`, `pure …`) 1; a bind (`let x ← …`) 2; a tuple pattern 5 as a `let`
+ * (`let (a, b) := …`) and 7 as a bind (`let (c, st) ← TsLean.Loop.run …`); `if … then` 2 alone or before an `else if`,
+ * 1 when a plain `else` follows; `else`, `else if`, a `match` arm and a closing parenthesis 0; `for` 1. A flat
+ * `if … / else if … / … / else` chain (what a `switch` lowers to) is the exception to the sum along the block: Lean
+ * expands each `else if` into an `else` whose block holds the rest of the chain, so the k-th `else if` of a chain sits
+ * {@link ELSE_IF_STEP}·k below the chain's `if`, and its block (and a final `else`'s block) one step further and then
+ * {@link NEST_COST} below; the elements after the chain still see only the `if`'s cost (measured: 240 three-case `switch`
+ * statements in a row, and a 60-case `switch` followed by 130 statements, elaborate; an 85-case `switch` fails at its 82nd
+ * `else if`). On those families and on fuzzed functions (sequences, branches, loops, early exits, `switch`, `try`,
+ * lambdas, nesting up to seven deep) no function estimated under 503 failed on depth, and Lean accepted functions
+ * estimated up to 493. The estimate is a calibrated heuristic, not a proof: a function it admits that Lean still rejects
+ * is the old loud elaboration error, never a silent value. */
 export const ELABORATION_BUDGET = 400
 
 /** The depth check: `enabled` off is the emission before T-OUT-21 (the tests' control). */
@@ -194,13 +200,17 @@ export const elaboration = { enabled: true, budget: ELABORATION_BUDGET }
 /** How far below its element a nested block starts. */
 const NEST_COST = 5
 
+/** How far below the previous rung of a flat `if … / else if …` chain each `else if` sits: Lean reads `else if c then …`
+ * as `else` holding `if c then …`, so a rung is a nested block (5) under an `if` (1). */
+const ELSE_IF_STEP = 6
+
 /** What one element of a block adds to the depth of the elements after it. `elseFollows`: the element is an `if` whose
- * next element in the block is its `else`. */
+ * next element in the block is a plain `else` (not an `else if`). */
 function elementCost(text: string, elseFollows: boolean): number {
-  if (/^else if\b/.test(text)) return 1
   if (/^else\b/.test(text) || text.startsWith("|") || text.startsWith(")")) return 0
   if (/^if\b/.test(text)) return elseFollows ? 1 : 2
-  if (/^let \(.*←/.test(text)) return 7
+  // a tuple pattern: 5 as a plain `let`, 7 as a bind (no emitter writes the plain form today; measured all the same)
+  if (/^let \(/.test(text)) return text.includes("←") ? 7 : 5
   if (text.includes("←")) return 2
   return 1
 }
@@ -214,13 +224,28 @@ export function elaborationDepth(block: readonly string[]): number {
   const walk = (from: number, to: number, base: number): void => {
     const level = indent(lines[from]!)
     let depth = base
+    // the flat chain the element belongs to: the depth of its `if` and how many `else if` rungs came so far
+    let chain = { at: 0, rungs: 0 }
     for (let i = from; i < to;) {
       let end = i + 1
       while (end < to && indent(lines[end]!) > level) end++
       const text = lines[i]!.trim()
-      const cost = elementCost(text, end < to && /^else\b/.test(lines[end]!.trim()))
-      deepest = Math.max(deepest, depth)
-      if (end > i + 1) walk(i + 1, end, depth + cost + NEST_COST)
+      const cost = elementCost(text, end < to && /^else\b(?! if\b)/.test(lines[end]!.trim()))
+      // where the element sits, and where its nested block starts
+      let at = depth
+      let inner = depth + cost + NEST_COST
+      if (/^if\b/.test(text)) chain = { at: depth, rungs: 0 }
+      else if (/^else if\b/.test(text)) {
+        chain = { at: chain.at, rungs: chain.rungs + 1 }
+        at = chain.at + ELSE_IF_STEP * chain.rungs
+        inner = at + 1 + NEST_COST
+      } else if (/^else\b/.test(text)) {
+        // one below the last rung; with no rung, that is where the `if`'s cost of 1 already put it
+        at = chain.at + ELSE_IF_STEP * chain.rungs + 1
+        inner = at + NEST_COST
+      }
+      deepest = Math.max(deepest, at)
+      if (end > i + 1) walk(i + 1, end, inner)
       depth += cost
       i = end
     }
