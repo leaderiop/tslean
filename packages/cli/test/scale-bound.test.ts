@@ -118,7 +118,19 @@ describe("the deepest source below the bound goes through the translator (T-CHK-
     return low
   }
 
-  for (const [name, source] of [["parentheses", parens], ["a left-nested sum", sum], ["a string concatenation", concat], ["an else-if ladder", ladder], ["a call chain", chain], ["nested conditionals", conditional]] as const) {
+  /** What the translator makes of the deepest accepted source: `emitted`, or `too deep` (T-OUT-21: the function's `do` block
+   * is past the depth Lean elaborates, refused TSL-E500 at the function; real Lean rejects the unchecked emission of these
+   * three with `maximum recursion depth has been reached`, measured by T-OUT-21). Either way the source went through the
+   * translator: no crash, no project refusal. */
+  const shapes = [
+    ["parentheses", parens, "emitted"],
+    ["a left-nested sum", sum, "too deep"],
+    ["a string concatenation", concat, "emitted"],
+    ["an else-if ladder", ladder, "too deep"],
+    ["a call chain", chain, "emitted"],
+    ["nested conditionals", conditional, "too deep"],
+  ] as const
+  for (const [name, source, translated] of shapes) {
     it(`${name}: the deepest accepted source is extracted and translated, the next one is refused`, async () => {
       const n = await deepest(source)
       expect(n).toBeGreaterThan(30)
@@ -127,7 +139,12 @@ describe("the deepest source below the bound goes through the translator (T-CHK-
       expect(outcomes.map((o) => o.status)).toEqual(["extracted"])
       const translation = translate(program.modules)
       expect(translation.projectRefusals).toEqual([])
-      expect([...translation.declarations.values()].map((d) => d.status)).toEqual(["emitted"])
+      const declarations = [...translation.declarations.values()]
+      if (translated === "emitted") expect(declarations.map((d) => d.status)).toEqual(["emitted"])
+      else {
+        expect(declarations.map((d) => [d.status, d.status === "refused" ? d.code : null])).toEqual([["refused", "TSL-E500"]])
+        expect(declarations[0]!.status === "refused" && declarations[0]!.detail).toMatch(/^has a body too deep for Lean to elaborate/)
+      }
       const past = project(source(n + 1))
       expect(await boundCodes(past)).toEqual(["TSL-E006"])
     }, 120_000)

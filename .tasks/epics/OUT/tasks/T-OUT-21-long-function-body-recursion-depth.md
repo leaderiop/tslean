@@ -16,6 +16,7 @@ touches:
   - "packages/translate/test/long-function-body.test.ts"
   - "packages/translate/test/fixtures/long-function-body/**"
   - "vitest.config.ts"
+  - "packages/cli/test/scale-bound.test.ts"
 kpis: []
 adrs: []
 evidence: []
