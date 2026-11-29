@@ -1454,7 +1454,6 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     ["lrMapBlock", "map: a block body, every return a fresh literal"],
     ["lrMapChoice", "map: a conditional, both arms fresh literals"],
     ["lrFlatBlock", "flatMap: a block body returning an array literal"],
-    ["lrFlatElement", "flatMap: a non-array arm, a fresh literal"],
   ])("%s (%s) is extracted: every returned value is exact at the calling type's result (T-FLOW-30)", async (name) => {
     const result = await enforcedResult()
     expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
@@ -1462,6 +1461,9 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
   })
 
   it.each([
+    // A flatMap arm whose own result is a declared reference keeps the refusal although its return is exact: the
+    // translator classifies the arm without the type table and would emit Lean that does not elaborate (T-FLOW-31).
+    ["lrFlatElement", "flatMap: a non-array arm typed at a declared reference, pending T-FLOW-31", WIDENS_ELEMENT],
     ["lrMapSpread", "a spread of the parameter into a wider record", WIDENS_ELEMENT],
     ["lrMapBlockMixed", "a block body whose LAST return is the parameter", WIDENS_ELEMENT],
     ["lrMapBlockMixedFirst", "a block body whose FIRST return is the parameter", WIDENS_ELEMENT],
