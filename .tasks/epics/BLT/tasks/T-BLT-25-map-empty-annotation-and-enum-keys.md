@@ -3,7 +3,7 @@ id: T-BLT-25
 title: "Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf2-impl-T-BLT-25
 claimed_at: 2026-11-29T11:14:40Z
 size: S
