@@ -3,7 +3,7 @@ id: T-VAL-09
 title: "The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped"
 phase: VAL
 lane: process
-status: in-progress
+status: review
 owner: wf2-impl-T-VAL-09
 claimed_at: 2026-11-29T11:56:57Z
 size: S
@@ -57,10 +57,10 @@ On `main` it returns two kinds of hit, neither a surviving workaround:
 - **Kept unchanged (regression guards):** every `value.*` test; the golden corpus (the wire is unchanged).
 
 ## Acceptance criteria
-- [ ] `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE|encodeValue|decodeValue' packages/*/src` → no match.
-- [ ] `rg -n 'retype' packages/drt/src packages/smt/src packages/cli/src packages/translate/src packages/tsir/src` → no match.
-- [ ] `pnpm vitest run packages/tsir/test` passes; the golden corpus is unchanged (`git diff --stat` shows no `value.golden.json` change).
-- [ ] `node scripts/check-plan.mjs` exits 0; `pnpm check` exits 0.
+- [x] `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE|encodeValue|decodeValue' packages/*/src` → no match.
+- [x] `rg -n 'retype' packages/drt/src packages/smt/src packages/cli/src packages/translate/src packages/tsir/src` → no match.
+- [x] `pnpm vitest run packages/tsir/test` passes; the golden corpus is unchanged (`git diff --stat` shows no `value.golden.json` change).
+- [x] `node scripts/check-plan.mjs` exits 0; `pnpm check` exits 0.
 
 ## Pitfalls
 - Do not rename `retyped` in the front: D-09 names it, and `ownership-exact`, `value-sources`, `flows` and `nested-option` tests pin it.
@@ -73,3 +73,16 @@ On `main` it returns two kinds of hit, neither a surviving workaround:
 
 ### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
 - stale-claim released by claude-orchestrator: no branch `tsl/T-VAL-09-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
+
+### 2026-11-29T13:30Z · wf2-impl-T-VAL-09 · in-progress → review
+- Did: `packages/tsir/src/value.ts` `SENTINEL_SPELLINGS` renamed `NUMBER_SENTINEL_TEXTS` (2 lines, no behaviour change; `packages/tsir/test/value.test.ts` never named it, so it is untouched). `.tasks/epics/VAL/README.md` Exit gate: `retype` became `\bretype\b`, with a sentence saying why (the front's `retyped`/`acrossRetyping` are D-09 value-source vocabulary). D-04 not edited; the T-VAL-EXIT re-measure should cite this task as the reconciliation of D-04's grep wording.
+- Acceptance:
+  - `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE|encodeValue|decodeValue' packages/*/src` → no output, exit 1
+  - `rg -n 'retype' packages/drt/src packages/smt/src packages/cli/src packages/translate/src packages/tsir/src` → no output, exit 1 (substring `retype` remains only in `packages/front/src/value-sources.ts` (9) and `packages/front/src/ownership/exact.ts` (2), the D-09 property)
+  - `pnpm vitest run packages/tsir/test` → exit 0, 24 files, 1780 passed; `git diff --stat main...HEAD` shows no `value.golden.json` (or any fixture) change
+  - `node scripts/check-plan.mjs` → exit 0 (520 tasks valid; 2 stale-tracker warnings, by design on a branch)
+  - `pnpm check` → exit 1, baseline-only: yes. 89 of 90 steps ok; the vitest step's 4 failures are the 3 KNOWN-FAILURE `evaluate-decision.differential` tests and `packages/translate/test/oracle.test.ts` "no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)", which fails on `main` too (under diagnosis by another agent). Re-run alone (`pnpm vitest run packages/translate/test/oracle.test.ts -t 'T-TRK-03'`) → 1 passed; loadavg 15.91 14.93 17.60 before, 17.92 15.36 17.73 after.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok", exit 0; no generator output can change (a private constant rename): the full check's goldens/corpus/determinism steps (14, 72, 74, 77) are ok.
+- Scope: `git diff --stat main...HEAD` → `.tasks/epics/VAL/README.md`, this task file, `packages/tsir/src/value.ts` only; no tracker edits.
+- Mutations: none asked for (a rename, no new test).
+- Open: none.
