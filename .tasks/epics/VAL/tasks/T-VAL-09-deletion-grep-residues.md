@@ -3,9 +3,9 @@ id: T-VAL-09
 title: "The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped"
 phase: VAL
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf2-impl-T-VAL-09
+claimed_at: 2026-11-29T11:56:57Z
 size: S
 priority: normal
 depends_on: [T-VAL-05, T-VAL-07]
