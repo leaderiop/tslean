@@ -319,3 +319,75 @@ describe("detached type mapping (T-CHK-02, D-09 Option 1)", () => {
     })
   })
 })
+
+// T-CHK-26 (C09.26): over the project's refused non-string enums (`packages/front/test/fixtures/types`), a
+// detached mapping of a reference to one is a refusal, never a `ref` to the absent declaration, and leaves
+// the context answering exactly as a fresh collected one.
+function refusedEnumFixture<A>(
+  use: (f: {
+    readonly context: () => TypeMapContext
+    readonly parameter: (fn: string) => { readonly type: CheckerType; readonly at: Node }
+  }) => A,
+): A {
+  return withProject(
+    { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/types/tsconfig.json" },
+    ({ adapter, sourceFiles }) => {
+      const sourceFile = sourceFiles.find((file: SourceFile) => file.fileName.endsWith("/fixtures/types/input.ts"))
+      if (sourceFile === undefined) throw new Error("fixture input.ts not found")
+      const parameter = (fn: string) => {
+        let hit: Node | undefined
+        sourceFile.forEachChild((node: Node) => {
+          const name = (node as unknown as { name?: Node }).name
+          if (hit === undefined && node.kind === SyntaxKind.FunctionDeclaration && name !== undefined && adapter.nodeText(name) === fn) {
+            hit = (node as unknown as { parameters: readonly Node[] }).parameters[0]
+          }
+        })
+        const at = hit === undefined ? undefined : (hit as unknown as { name?: Node }).name
+        const type = at === undefined ? undefined : adapter.typeAt(at)
+        if (at === undefined || type === undefined) throw new Error(`parameter of ${fn} not found`)
+        return { type, at }
+      }
+      return use({
+        context: () => {
+          const ctx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: repositoryRoot() })
+          collectTypeDecls(ctx, sourceFiles)
+          return ctx
+        },
+        parameter,
+      })
+    },
+  )
+}
+
+describe("detached type mapping over refused enums (T-CHK-26)", () => {
+  const refused = ["takesMany", "takesHetero", "takesKonst", "takesManyUnion", "takesHeteroUnion", "takesKonstUnion", "takesSingle", "takesSingleUnion"]
+
+  it("a reference to a refused multi-member, heterogeneous or const enum is no usable detached mapping", () => {
+    refusedEnumFixture((f) => {
+      const ctx = f.context()
+      const before = state(ctx)
+      for (const fn of refused) {
+        const { type, at } = f.parameter(fn)
+        expect(mapTypeDetached(ctx, type, at), fn).toBeUndefined()
+        expect(state(ctx), fn).toBe(before)
+        // Afterwards an ordinary mapping answers exactly as in a fresh collected context: TSL-E114.
+        const afterwards = mapType(ctx, type, at, 0)
+        expect(isDiagnostic(afterwards) && afterwards.code, fn).toBe("TSL-E114")
+        expect(afterwards, fn).toEqual(mapType(f.context(), type, at, 0))
+      }
+    })
+  })
+
+  it("control: a string enum maps detached to a ref its declarations hold, as in a fresh context", () => {
+    refusedEnumFixture((f) => {
+      const ctx = f.context()
+      const before = state(ctx)
+      const { type, at } = f.parameter("takesText")
+      const mapped = mapTypeDetached(ctx, type, at)
+      expect(mapped).toMatchObject({ k: "ref", decl: expect.stringMatching(/#Color2$/) })
+      expect(declarations(ctx).has((mapped as { decl: string }).decl)).toBe(true)
+      expect(state(ctx)).toBe(before)
+      expect(mapped).toEqual(mapType(f.context(), type, at, 0))
+    })
+  })
+})

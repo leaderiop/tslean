@@ -136,6 +136,33 @@ function expectDiag(value: TsirType | Diagnostic, code: string): Diagnostic {
   return value as Diagnostic
 }
 
+/** Every `ref` reachable from `outcome` (through the declarations it names) whose declaration is absent. */
+function danglingRefs(ctx: TypeMapContext, outcome: TsirType | Diagnostic): string[] {
+  const table = declarations(ctx)
+  const dangling: string[] = []
+  const seen = new Set<string>()
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item)
+      return
+    }
+    if (value === null || typeof value !== "object") return
+    const record = value as Record<string, unknown>
+    if (record["k"] === "ref" && typeof record["decl"] === "string") {
+      const id = record["decl"]
+      if (seen.has(id)) return
+      seen.add(id)
+      const decl = table.get(id)
+      if (decl === undefined) dangling.push(id)
+      else walk(decl)
+      return
+    }
+    for (const [key, item] of Object.entries(record)) if (key !== "span") walk(item)
+  }
+  walk(outcome)
+  return dangling
+}
+
 function refId(outcome: TsirType | Diagnostic): string {
   const type = asType(outcome)
   expect(type.k).toBe("ref")
@@ -407,6 +434,76 @@ describe("mapType refusals", () => {
   it("refuses a non-string enum (TSL-E114)", () => {
     typesFixture(({ mapFieldType }) => {
       expectDiag(mapFieldType("MixedEnumUser", "m"), "TSL-E114")
+    })
+  })
+
+  // T-CHK-26 (C09.26): a refused non-string enum declared in the project refuses by kind at every
+  // reference site (record field, function parameter, union member) and never maps to a `ref` whose
+  // declaration is absent. The string enum and the single-member numeric enum are the controls.
+  const refusedEnums = ["Many", "Hetero", "Konst"] as const
+  const fieldOfEnum = { Many: "many", Hetero: "hetero", Konst: "konst" } as const
+
+  it("a refused multi-member, heterogeneous or const enum is TSL-E114 as a record field", () => {
+    typesFixture(({ ctx, mapFieldType }) => {
+      for (const name of refusedEnums) {
+        const mapped = mapFieldType("ManyUser", fieldOfEnum[name])
+        expect(danglingRefs(ctx, mapped), name).toEqual([])
+        expect(expectDiag(mapped, "TSL-E114").message, name).toContain(`enum ${name}`)
+      }
+    })
+  })
+
+  it("a refused multi-member, heterogeneous or const enum is TSL-E114 as a function parameter", () => {
+    typesFixture(({ ctx, mapParameterType }) => {
+      for (const name of refusedEnums) {
+        const mapped = mapParameterType(`takes${name}`, 0)
+        expect(danglingRefs(ctx, mapped), name).toEqual([])
+        expect(expectDiag(mapped, "TSL-E114").message, name).toContain(`enum ${name}`)
+      }
+    })
+  })
+
+  it("a refused multi-member, heterogeneous or const enum is TSL-E114 as a union member", () => {
+    typesFixture(({ ctx, mapParameterType }) => {
+      // `Many | undefined`, `Hetero | string`, `Konst | null`: the checker flattens the enum into its
+      // member literals, each of which refuses with the enum (was TSL-E103, "not discriminated").
+      for (const name of refusedEnums) {
+        const mapped = mapParameterType(`takes${name}Union`, 0)
+        expect(danglingRefs(ctx, mapped), name).toEqual([])
+        expect(expectDiag(mapped, "TSL-E114").message, name).toContain(`enum member ${name}.`)
+      }
+    })
+  })
+
+  it("the refused enums are refused once at collection, and they and their holders leave the declarations", () => {
+    typesFixture(({ ctx, diagnostics }) => {
+      for (const name of refusedEnums) {
+        const own = diagnostics.filter((d) => d.code === "TSL-E114" && !d.message.includes(" is refused") && d.message.endsWith(`enum ${name}`))
+        expect(own, name).toHaveLength(1)
+        expect([...declarations(ctx).keys()].some((id) => id.endsWith(`#${name}`)), name).toBe(false)
+      }
+      expect([...declarations(ctx).keys()].some((id) => id.endsWith("#ManyUser"))).toBe(false)
+      expect(diagnostics.map((d) => `${d.code} ${d.message}`)).toContainEqual(expect.stringMatching(/^TSL-E114 interface ManyUser is refused, field many: .*enum Many$/))
+    })
+  })
+
+  it("controls: a string enum stays a ref to its enum declaration, a single-member numeric enum still refuses", () => {
+    typesFixture(({ ctx, mapFieldType, mapParameterType }) => {
+      for (const mapped of [mapFieldType("ManyUser", "text"), mapParameterType("takesText", 0)]) {
+        expect(danglingRefs(ctx, mapped)).toEqual([])
+        expect(declarations(ctx).get(refId(mapped))).toMatchObject({ k: "enum", name: "Color2", members: ["Red", "Green"] })
+      }
+      const textOption = asType(mapParameterType("takesTextUnion", 0))
+      expect(textOption).toMatchObject({ k: "option", none: "undef", some: { k: "ref" } })
+      expect(danglingRefs(ctx, textOption)).toEqual([])
+      // An interface named like a refused enum's member (`Konst.Y`) is no member literal: its union still maps.
+      const yOrZ = asType(mapParameterType("takesYOrZ", 0))
+      expect(declarations(ctx).get(refId(yOrZ))?.k).toBe("union")
+      expect(danglingRefs(ctx, yOrZ)).toEqual([])
+      for (const mapped of [mapFieldType("ManyUser", "single"), mapParameterType("takesSingle", 0), mapParameterType("takesSingleUnion", 0)]) {
+        expect(danglingRefs(ctx, mapped)).toEqual([])
+        expectDiag(mapped, "TSL-E114")
+      }
     })
   })
 

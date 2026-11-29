@@ -165,3 +165,74 @@ export function takesEnumMember(e: Pair2.A): void {
 export function takesComputedEnum(e: Computed): void {
   void e
 }
+
+// T-CHK-26: non-string enums declared in the project are refused at
+// collection (TSL-E114); every reference to one — a record field, a function
+// parameter, a union member (here a parameter union) — re-refuses by kind and never becomes a `ref` to
+// the absent declaration. A string enum and a single-member numeric enum are
+// the controls.
+export enum Many {
+  A = 1,
+  B = 2,
+  C = 3,
+}
+export enum Hetero {
+  N = 1,
+  S = "s",
+}
+export const enum Konst {
+  X = 1,
+  Y = 2,
+}
+export enum Single {
+  Only = 7,
+}
+export interface ManyUser {
+  readonly many: Many
+  readonly hetero: Hetero
+  readonly konst: Konst
+  readonly single: Single
+  readonly text: Color2
+}
+export function takesMany(e: Many): void {
+  void e
+}
+export function takesHetero(e: Hetero): void {
+  void e
+}
+export function takesKonst(e: Konst): void {
+  void e
+}
+export function takesSingle(e: Single): void {
+  void e
+}
+export function takesText(e: Color2): void {
+  void e
+}
+export function takesManyUnion(e: Many | undefined): void {
+  void e
+}
+export function takesHeteroUnion(e: Hetero | string): void {
+  void e
+}
+export function takesKonstUnion(e: Konst | null): void {
+  void e
+}
+export function takesSingleUnion(e: Single | undefined): void {
+  void e
+}
+export function takesTextUnion(e: Color2 | undefined): void {
+  void e
+}
+// T-CHK-26: an interface that shares its name with a refused enum's member
+// (`Konst.Y`) is no enum member: inside a union it still maps.
+export interface Y {
+  readonly kind: "y"
+  readonly v: number
+}
+export interface Z {
+  readonly kind: "z"
+}
+export function takesYOrZ(e: Y | Z): void {
+  void e
+}

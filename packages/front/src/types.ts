@@ -1197,6 +1197,17 @@ function mapUnion(
     return { k: "option", some: inner, none }
   }
 
+  // T-CHK-26: a union member that is a member literal of a refused enum (the checker flattens
+  // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself.
+  for (const part of rest) {
+    if (literalValue(ctx, part) === undefined) continue
+    const partSymbol = certain(() => ctx.adapter.typeSymbol(part))
+    const partName = partSymbol === undefined ? undefined : ctx.adapter.symbolName(partSymbol)
+    if (partName !== undefined && caches(ctx).refusedEnums.has(partName)) {
+      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${ctx.adapter.typeText(part)}`)
+    }
+  }
+
   const literals = literalParts(ctx, rest)
   if (literals !== undefined) {
     // `boolean` surfaces as the literal union `true | false` on this
@@ -2061,6 +2072,9 @@ function collectTypeDeclsOnce(
     if (stringOnly) {
       caches(ctx).decls.set(entry.id, { k: "enum", id: entry.id, name: entry.name, members: memberNames })
     } else {
+      // T-CHK-26: the refused enum leaves `ids` (pass 2 registered every enum name), so no reference
+      // site resolves it to a `ref` whose declaration is absent; the name refuses by kind instead.
+      if (caches(ctx).ids.get(entry.name) === entry.id) caches(ctx).ids.delete(entry.name)
       caches(ctx).refusedEnums.add(entry.name)
       for (const memberName of memberNames) caches(ctx).refusedEnums.add(memberName)
       caches(ctx).diagnostics.push(
