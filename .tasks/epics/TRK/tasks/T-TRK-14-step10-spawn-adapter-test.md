@@ -3,7 +3,7 @@ id: T-TRK-14
 title: "Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root)"
 phase: TRK
 lane: process
-status: review
+status: in-progress
 owner: wf2-impl-T-TRK-14
 claimed_at: 2026-11-29T12:09:05Z
 size: S
@@ -110,3 +110,23 @@ A self-test check step would also kill these mutants, but a check step is a regi
   - `node scripts/check-plan.mjs` → exit 0 (520 tasks valid; the stale-tracker warning is by design on a branch).
   - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. No generator output can change (no generator input in the diff).
 - Open: none. T-P7-03, whoever claims it, rebases over the one `SPAWNING_TESTS` line (the task's V8 note).
+
+### 2026-11-29T13:40Z · wf2-rev-T-TRK-14 · review → in-progress (changes requested)
+- Reviewed from a clean worktree of `tsl/T-TRK-14-step10-spawn-test` (d35d36f5). Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `git diff --stat main...HEAD` → the task file, `tests/check-step-10-adapter.test.ts`, `vitest.config.ts` only.
+- Deviation (file renamed to `-adapter`): **accepted**. Reproduced: with the file and the `SPAWNING_TESTS` entry spelled `tests/check-step-10-spawn.test.ts`, `npx vitest run --project unit tests/vitest-projects.test.ts` → 1 failed, `tests/vitest-projects.test.ts (reaches a child-process API via vitest.config.ts)`; restored after. The `--project spawning` filter dropping `vitest-projects.test.ts` is also confirmed; the extra `--project unit` run is the right proof.
+- Acceptance re-run: `npx vitest run --project spawning tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts` → exit 0, 8 passed; `npx vitest run --project unit tests/vitest-projects.test.ts` → 7 passed; both without `--project` → 15 passed; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warnings only, by design on a branch); `git status --short` clean after the runs.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+- Independent mutations (each applied with perl, run against `--project spawning tests/check-step-10-adapter.test.ts`, restored with `git checkout`; tree clean after):
+  - adapter `status === 0 ? 0 : 1` KILLED (1); adapter `stdio: "pipe"` KILLED (1); adapter `cwd: root + "/.."` KILLED (4); `defaultGit` drops `cwd` KILLED (2); step `return 0 * runPlanLint(...)` KILLED (2).
+  - test mutants: `breakOneTask` call removed KILLED (3); `broken = good` KILLED (3); stderr marker written to stdout KILLED (1).
+  - **SURVIVED: adapter `?? 1` → `?? 0`** (a child killed by a signal has `status: null`; the adapter then returns 0, so a check-plan killed by OOM/SIGKILL passes step 10).
+  - **SURVIVED: step `defaultRunNode(args.slice(0, 1), root)`** (the wrapper drops the `--check-trackers` flag; on `main` a stale tracker then passes step 10, which is the gate's own job, PROTOCOL §2). Every fixture is either fresh (`good`) or invalid (`broken`), so the flags never decide an outcome.
+  - **SURVIVED: step `runPlanLint({ root, env: process.env, ... })`** (the wrapper ignores its `env` argument, so `TSL_CHECK_TRACKERS` passed to `run` is lost).
+  - survived, not requested: adapter stdout ignored (`["inherit","ignore","inherit"]`; the Goal names stderr only); step `=== 0 ? 0 : 1` (equivalent for the step's contract).
+- Probe evidence that the survivors are cheap to kill: `defaultRunNode(["-e", "process.kill(process.pid, \"SIGKILL\")"], cwd)` → 1 on the real adapter; a scratch copy with fresh trackers plus one appended line in `.tasks/TRACKER.md` → `node scripts/check-plan.mjs` exit 0, `--check-trackers` exit 1.
+- Findings (all inside `touches`, `tests/check-step-10-adapter.test.ts` only):
+  - [ ] **F1** Add a signal case: `defaultRunNode(["-e", "process.kill(process.pid, 'SIGKILL')"], good)` must not return 0 (assert 1, the documented fallback). Kills `?? 0`.
+  - [ ] **F2** Add a third scratch copy `stale` (copy of `good` with one line appended to `.tasks/TRACKER.md`, or any change that leaves the plan valid but a tracker stale). Assert: `defaultRunNode(["scripts/check-plan.mjs"], stale)` → 0 and with `--check-trackers` → 1; the real step `run({ root: stale, env: { TSL_CHECK_TRACKERS: "1" } })` → non-zero and `run({ root: stale, env: { TSL_CHECK_TRACKERS: "0" } })` → 0 (the scratch branch is `main`, so the `=0` case is the one that proves `env` is forwarded). Kills the dropped-flag and the ignored-`env` mutants.
+  - [ ] **F3** Record the three mutants above as KILLED in the next handoff, and re-run the original (a) to (f) set against the new file.
+  - [ ] **F4** (wording) The `pnpm check` acceptance box says "exits 0" but the run exited 1 (baseline plus a load flake); leave it ticked only with the explicit "baseline-only: yes" note in the entry, as now. No change needed if the next full run is baseline-only.
+- Full check: not run (§9 step 5 runs only for an approval). baseline-only: n/a.
