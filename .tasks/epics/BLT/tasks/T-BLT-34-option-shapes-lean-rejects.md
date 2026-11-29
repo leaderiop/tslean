@@ -3,7 +3,7 @@ id: T-BLT-34
 title: "Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number | undefined`, `reduce<number | undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} | undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult`"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: wf5-impl-T-BLT-34
 claimed_at: "2026-11-29T19:59:50Z"
 size: M
@@ -193,3 +193,25 @@ export function optProp(o: { n: number } | undefined): number | undefined { retu
 - Full `pnpm check`: not run (§9 step 5 runs only for an approval).
 - Baseline-only: n/a (no full run).
 - Load: 8.69 9.05 11.43.
+
+### 2026-11-29T20:55Z · wf5-impl-T-BLT-34 · in-progress → review
+- Did (the four findings of the 20:45Z review):
+  - [x] **F1 (R13).** New row function `nullishBound(xs, i, x)` = `xs[i] ?? (x > 1 ? x : undefined)` over `GAP_XS` x `GAP_INDEXES` x x {0, 2} (48 cells; an absent left with x = 2 is `.ok (some 2)`, with x = 0 `.ok none`). The text assertion pins the monadic `none` arm through its last line: `| none => do` / `let gt_N ← TsLean.JsNum.gt x (TsLean.JsNum.int 1)` / `pure (if gt_N then (some x) else none)`. R13 (`pure none` in the arm) now KILLED by the Lean `#guard` rows (the module's `#guard`s fail: `nested-option.test.ts:527`, the Lean-output check, before any text assertion).
+  - [x] **F2 (R14).** New row `filterIdx(ys)` = `ys.filter((x, i): x is number => x !== undefined && i >= 0)` over `GAP_YS` (5 cells) and a text assertion (`TsLean.Array.filterIdxM … TsLean.Array.mapM (fun kept_N => kept_N.getDM …)`). R14 (`Array.filter:idx` dropped from `predicatePayload`) KILLED (rows: Lean type mismatch; the contradicting-guard control no longer elaborates either).
+  - [x] **F3 (R1), preferred fix taken.** `!leanIsOption(expr.l, ctx)` removed from the never-nullish `??` branch in `packages/translate/src/expr.ts` (the comment now names the narrowed-local case). New rows `nullishNarrow(a, d)` (`if (a !== undefined) { return a ?? d } return 0`, a parameter; a {u, 0, 4} x d {u, 7}, 6 cells) and `nullishNarrowRead(xs, i, d)` (`const a = xs[i]; if (a !== undefined) { return a ?? d } return d`; `GAP_XS` x `GAP_INDEXES` x d {u, 7}, 48 cells). Emitted `nullishNarrow`: `let a_some_N ← a.getDM (TsLean.failModel TsLean.ModelError.unsupported)` / `return (some a_some_N)` (asserted); `nullishNarrowRead` has no `Logic.nullish` and no `TSL-E` (asserted). Both were `TSL-E512` before. R1 (the condition restored) KILLED (rows: `TSL-E512`, the declarations are not emitted).
+  - [x] **F4, lowered (inside `touches`).** `o?.ys.filter((x) => x !== undefined)` now unwraps under the chain: the libCall chain branch asks `predicatePayload(form, receiverType, memberResult, ctx)` (the member's own `W[]`, not the chain's `W[] | undefined`) and passes `unwrap` to `emitOptionalChainCall`, which binds `let present_N ← TsLean.Array.mapM (fun kept_N => kept_N.getDM …) res_N` after the monadic row and wraps that (`pure (some present_N)`); a `unit` relation never unwraps. The unwrap text is one helper, `presentPayloads`, shared with the plain `filter` path. New row `chainFilter(o)` over o {u, {ys: []}, {ys: [u]}, {ys: [1, u, 2]}, {ys: [u, u]}, {ys: [3, 1]}} (6 cells) and a text assertion (`| some v_N => do … filterM … mapM (fun kept_N => kept_N.getDM … pure (some …`). Mutations: F4m (`unwrap` passed as `false`) KILLED and F4m2 (the wrapped value is the raw `filterM` list) KILLED (rows: Lean `Type mismatch chain_N … Option (List (Option JsNum))`; contradicting-guard control). Nothing filed (the gap is closed here).
+- Grid: `gaps` now 430 `#guard` rows (317 + `nullishBound` 48, `filterIdx` 5, `nullishNarrow` 6, `nullishNarrowRead` 48, `chainFilter` 6), every cell agrees with Node through the real Lean compiler; `gaps/literal` unchanged (6).
+- Acceptance / gates (worktree, `TMPDIR=$PWD/.tmp`):
+  - `pnpm exec vitest run packages/translate/test/nested-option.test.ts packages/translate/test/facade.test.ts` → exit 0, 2 files, 52 passed.
+  - Mutations (`/tmp/claude-1002/-home-yopu-Project-Perso-tslean/540e1bc2-431b-4713-9ed8-e31893399757/scratchpad/wf5-impl-T-BLT-34-fix/mutate-fix-T-BLT-34.py`, each applied alone, `vitest run nested-option.test.ts -t T-BLT-34`, reverted; `git diff` afterwards shows only the intended edits): R13 KILLED, R14 KILLED, R1 KILLED, F4m KILLED, F4m2 KILLED. 5 run, 5 killed, 0 survivors. Earlier record unchanged (16/16 killed; the reviewer's R2, R3, R5 equivalences stand).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (`525 tasks valid`, 2 stale-tracker warnings, by design on a branch).
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → exit 0 each (byte-identical: removing the `leanIsOption` condition and the chain unwrap move no golden and no corpus file).
+  - `pnpm exec vitest run packages/translate` → exit 0, 86 files, 1000 passed.
+  - `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out .tmp/drt-pr` → exit 0, `drt: PASS`, 88 functions, 17003 cases, divergences 0.
+  - `git diff --stat main...HEAD` → only `touches` paths plus this task file; no tracker on the branch.
+- Full `pnpm check`: not run by the implementer (§7: the diff touches no `scripts/**`, `vitest.config.*`, `package.json`, lockfile, `lakefile.toml`, `lean-toolchain` or `schema.ts`; no `lean/` change). The previous round's full run was baseline-only (plus the `oracle-build` load flake, passing alone).
+- Baseline-only: n/a this round (no full run).
+- Load: 9.06 9.42 10.88 during the mutations, 4.57 7.73 9.99 after DRT.
+- Deviations: none new. The branch is still based on 884910ba (`main` has moved to 0ef2456f with plan-only and T-CHK-41 commits); the reviewer rebases per §9 step 5.
+- Open: none from this review. T-BLT-37 (filed earlier) still covers `x ?? d` with a never-nullish left and a non-option `d`.
+- Next: reviewer repeats §9 steps 1 to 4 on the new diff (`git diff ee93036c..HEAD`) and runs R13/R14/R1 plus the chain probe.

@@ -488,6 +488,15 @@ const GAP_ROWS: Row[] = [
   ...GAP_YS.map((ys): Row => ({ fn: "filterLie", args: [ys], ...(ys.some((y) => y === undefined) ? { lean: "model fault" as const } : {}) })),
   // the callback runs on every element: an element `1` anywhere faults the model
   ...[[], [2, u, 3], [2, 1], [1], [u, 4, 1]].map((ys): Row => ({ fn: "filterOrder", args: [ys], ...(ys.includes(1) ? { lean: "model fault" as const } : {}) })),
+  // the VALUE of a right operand with bindings: an absent left with x = 2 is `some 2`, with x = 0 `none` (F1, R13)
+  ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [0, 2].map((x) => ({ fn: "nullishBound", args: [xs, i, x] })))),
+  // the index form of a type predicate (`filter:idx`, F2, R14)
+  ...GAP_YS.map((ys) => ({ fn: "filterIdx", args: [ys] })),
+  // a never-nullish left that is a narrowed option local: a parameter, a `const` read (F3, R1)
+  ...[u, 0, 4].flatMap((a) => [u, 7].map((d) => ({ fn: "nullishNarrow", args: [a, d] }))),
+  ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [u, 7].map((d) => ({ fn: "nullishNarrowRead", args: [xs, i, d] })))),
+  // a type-predicate `filter` under an optional chain (F4)
+  ...[u, { ys: [] }, { ys: [u] }, { ys: [1, u, 2] }, { ys: [u, u] }, { ys: [3, 1] }].map((o) => ({ fn: "chainFilter", args: [o] })),
 ]
 
 /** The text of one emitted `def`, its fresh-name counters erased (they move with every other function of the module). */
@@ -526,6 +535,14 @@ describe("the option shapes Lean rejected translate with the JavaScript semantic
     expect(defOf(emitted, "nullishUndef")).toContain("return (match TsLean.Array.getIndex xs i with | some present_N => some present_N | none => d)")
     expect(defOf(emitted, "nullishOpt")).toContain("return (match _root_.Option.join (TsLean.Array.getIndex ys i) with | some present_N => some present_N | none => d)")
     expect(defOf(emitted, "nullishLazy")).toMatch(/let nullish_N ← match TsLean\.Array\.getIndex xs i with\n\s+\| some present_N => pure \(some present_N\)\n\s+\| none => do\n\s+let add_N ← /)
+    // the `none` arm returns the right operand's value, its bindings first
+    expect(defOf(emitted, "nullishBound")).toMatch(/let nullish_N ← match TsLean\.Array\.getIndex xs i with\n\s+\| some present_N => pure \(some present_N\)\n\s+\| none => do\n\s+let gt_N ← TsLean\.JsNum\.gt x \(TsLean\.JsNum\.int 1\)\n\s+pure \(if gt_N then \(some x\) else none\)\n/)
+    // a narrowed option local `a ?? d` is `a` (its payload, re-wrapped at the return)
+    expect(defOf(emitted, "nullishNarrow")).toMatch(/let a_some_N ← a\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\n\s+return \(some a_some_N\)\n/)
+    expect(defOf(emitted, "nullishNarrowRead")).not.toMatch(/Logic\.nullish|TSL-E/)
+    // the index form and the chain form unwrap the kept payloads too
+    expect(defOf(emitted, "filterIdx")).toMatch(/TsLean\.Array\.filterIdxM [^]*?TsLean\.Array\.mapM \(fun kept_N => kept_N\.getDM /)
+    expect(defOf(emitted, "chainFilter")).toMatch(/\| some v_N => do\n[^]*?TsLean\.Array\.filterM [^]*?TsLean\.Array\.mapM \(fun kept_N => kept_N\.getDM [^]*?pure \(some /)
     // the `reduce` callback `x ?? a` over number elements is `x` (the right operand is unreachable), lifted to the accumulator
     expect(defOf(emitted, "reduceOpt")).toMatch(/TsLean\.Array\.reduceM \(fun p_N p_N => \(fun \(a : \(Option TsLean\.JsNum\)\) \(x : TsLean\.JsNum\) => do\n\s+pure x\) p_N p_N >>= fun r_N => pure \(some r_N\)\) none xs/)
     // the type-predicate filter keeps the present payloads of `filterM`, in order

@@ -448,10 +448,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (expr.op === "nullish") {
         const optionRight = isOptionType(expr.r.type) || isNilType(expr.r.type)
         // `a ?? b` with a left operand that is never `null`/`undefined` (`(a, x) => x ?? a` over `number` elements, whose
-        // type the checker records as the left's): `b` is unreachable (ECMA-262 §13.13.2), so the value is `a`, and `b`,
-        // an option with no conversion to the left's type, is never emitted (T-BLT-34). A right operand at the left's
-        // type keeps today's emission.
-        if (optionRight && !leanIsOption(expr.l, ctx) && neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
+        // type the checker records as the left's, or a local narrowed by `a !== undefined`, whose Lean value is still an
+        // `Option` and is read at its payload): `b` is unreachable (ECMA-262 §13.13.2), so the value is `a`, and `b`, an
+        // option with no conversion to the left's type, is never emitted (T-BLT-34). A right operand at the left's type
+        // keeps today's emission.
+        if (optionRight && neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
         // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
         // (`Logic.nullish` returns the payload, so it has no instance for an option `b`). `b` runs only in the `none` arm.
         if (optionRight && expr.l.type.k === "option" && expr.type.k === "option") return optionNullish(expr, ctx)
@@ -663,7 +664,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         const payload = ctx.names.fresh("v")
         const plain = rowCall(payload)
         const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
-        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined)
+        // `o?.ys.filter(x => x !== undefined)`: the member's own result is the type predicate's `W[]`, unwrapped as below
+        const unwrap = plain.monadic && predicatePayload(form, receiverType, memberResult, ctx) !== undefined
+        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined, unwrap)
       }
       const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
       // C03.25 (T-BLT-25): `JsMap.empty` names no value type, and a receiver position (`new Map<K, V>().size`) or the
@@ -680,8 +683,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // (inferred, so proved by the checker, or explicit, the author's claim). The kept elements are its present
         // payloads, in order, with the callback run once per element by `filterM`; an absent element the predicate kept
         // (a false explicit claim) fails the model, never yields a list that violates its own type (T-BLT-34).
-        const x = ctx.names.fresh("kept")
-        const unwrapped = bindMonadic("present", `TsLean.Array.mapM (fun ${x} => ${x}.getDM (${NARROW_FAIL})) ${bound.name}`, ctx)
+        const unwrapped = bindMonadic("present", presentPayloads(bound.name, ctx), ctx)
         return { bindings: [...allBindings, bound.binding, unwrapped.binding], doc: ident(unwrapped.name) }
       }
       return { bindings: [...allBindings, bound.binding], doc: flattenOption(ident(bound.name), elementOption) }
@@ -1066,6 +1068,13 @@ function predicatePayload(form: string, receiverType: TsirType | null, resultTyp
   const kept = types.resolve(resultType.elem)
   if (elem.k !== "option" || kept.k === "option" || isNilType(kept)) return undefined
   return tyOf(elem.some, ctx) === tyOf(kept, ctx) ? kept : undefined
+}
+
+/** The present payloads of `list`, a `filterM` result kept by a type predicate `x is W`, in order: an absent element (kept
+ * by a false explicit claim) fails the model (T-BLT-34). */
+function presentPayloads(list: string, ctx: DeclarationScope): string {
+  const x = ctx.names.fresh("kept")
+  return `TsLean.Array.mapM (fun ${x} => ${x}.getDM (${NARROW_FAIL})) ${list}`
 }
 
 /** `a ?? b` with an option `a`, an option (or `undefined`) `b` and an option result (ECMA-262 §13.13.2, T-BLT-34): `a`
@@ -1465,6 +1474,8 @@ function emitOptionalChainCall(
   ctx: DeclarationScope,
   /** The row's own result is `Option (Option W)` (an element reader over `(W | undefined)[]): joined into the chain's value. */
   joined = false,
+  /** The (monadic) row is a `filter` by a type predicate: its value is the present payloads of what it kept (T-BLT-34). */
+  unwrap = false,
 ): Emission {
   const applied = [call.fn, ...call.args].join(" ")
   const term = call.args.length === 0 ? call.fn : `(${applied})`
@@ -1475,8 +1486,10 @@ function emitOptionalChainCall(
   }
   const bound = bindMonadic("chain", "", ctx)
   const value = ctx.names.fresh("res")
-  const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`] : []
-  const plain = call.monadic ? value : term
+  const unwrapping = unwrap && call.monadic && result !== "unit"
+  const kept = unwrapping ? ctx.names.fresh("present") : value
+  const run = call.monadic ? [`let ${result === "unit" ? "_" : value} ← ${applied}`, ...(unwrapping ? [`let ${kept} ← ${presentPayloads(value, ctx)}`] : [])] : []
+  const plain = call.monadic ? kept : term
   const last = result === "unit" ? "pure ()" : result === "wrap" ? `pure (some ${plain})` : `pure ${joined ? `(_root_.Option.join ${plain})` : plain}`
   return {
     bindings: [

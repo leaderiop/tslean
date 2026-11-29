@@ -56,3 +56,30 @@ export function filterPlain(ys: (number | undefined)[]): (number | undefined)[] 
 export function filterOrder(ys: (number | undefined)[]): number[] {
   return ys.filter((x): x is number => x !== undefined && (x === 1 ? x + 0.5 > 1 : true))
 }
+
+// the value of a right operand with bindings (`x > 1` binds): an absent left takes it, `x` or `undefined`
+export function nullishBound(xs: number[], i: number, x: number): number | undefined {
+  return xs[i] ?? (x > 1 ? x : undefined)
+}
+// `filter` with the index form of a type predicate
+export function filterIdx(ys: (number | undefined)[]): number[] {
+  return ys.filter((x, i): x is number => x !== undefined && i >= 0)
+}
+// a never-nullish left that is a narrowed option local (a parameter, a joined read): `a`, the right operand unreachable
+export function nullishNarrow(a: number | undefined, d: number | undefined): number | undefined {
+  if (a !== undefined) {
+    return a ?? d
+  }
+  return 0
+}
+export function nullishNarrowRead(xs: number[], i: number, d: number | undefined): number | undefined {
+  const a = xs[i]
+  if (a !== undefined) {
+    return a ?? d
+  }
+  return d
+}
+// a type-predicate `filter` under an optional chain: the chain's present value is the present payloads
+export function chainFilter(o: { readonly ys: (number | undefined)[] } | undefined): number[] | undefined {
+  return o?.ys.filter((x) => x !== undefined)
+}
