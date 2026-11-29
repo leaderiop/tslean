@@ -3,7 +3,7 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: review
+status: in-progress
 owner: wf2-impl-T-RUN-13
 claimed_at: 2026-11-29T11:41:02Z
 size: S
@@ -135,3 +135,14 @@ C06.9 closed `analyze` only. A CI gate (`drt`, `verify --gate`) that hangs on a 
   - Full `pnpm check`: not required by §7 and not run. baseline-only: not measured (the reviewer's run).
 - Deviations: deviation 2 of the first entry is now true as written: the audit and introspection still block, and a signal during one ends the run when the call returns. Open (not filed): a Ctrl-C during introspection waits up to the bound (default 1800 s), because the detached lake does not get the terminal's signal; an async `elaborate` in `lean/toolchain.ts` would remove the wait. That is outside this task's touches, and it is documented in docs/cli.md.
 - Note: the branch is not rebased onto main (main moved); the reviewer rebases per §9 step 5.
+
+### 2026-11-29T12:59Z · wf2-rev-T-RUN-13 · review → in-progress (changes requested)
+- Review (PROTOCOL §9 steps 1-4, on the branch tip 4ab7e598, not rebased; no full check, the outcome is a bounce):
+  - Diff vs Deliverables / Out of scope / Pitfalls: the same 8 files, all in touches (with the accepted §6.3 amendment). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The fix (`yieldForSignal` after the introspection and after each `auditLibrary`, `runSteps` awaiting `audit`) and the docs/help/header text match what I reproduced. Deviation "elaborate stays synchronous, a Ctrl-C during introspection can wait up to the bound" accepted: documented, `lean/toolchain.ts` outside touches.
+  - Acceptance: `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/verify.test.ts` → exit 0, 2 files, 61 passed (load 9.5). `node scripts/check-plan.mjs` → exit 0, 520 tasks valid (2 stale-tracker warnings, expected on a branch).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (load 25.5).
+  - Reviewer mutations (`pnpm vitest run packages/cli/test/verify.test.ts -t T-RUN-13`, baseline 10 passed): R1 zero yield turns → 3 failed (killed); R4 no yield in the audit's catch path → 1 failed (killed); R6 `runSteps` does not await `audit` → 2 failed (killed); R7 no yield after the introspection → 2 failed (killed); R2 one turn instead of two → 0 failed (survived; equivalent per the implementer's probe, accepted); R3 no rethrow in `yieldForSignal` → 0 failed (survived; equivalent: the guard's handler ends the process itself, accepted); **R5 no yield after a `auditLibrary` that returns normally → 0 failed: SURVIVED**.
+  - Probe for R5 (fake lake: version ok, `lake build` exits 0, Introspect.lean fails at once, KernelAudit.lean sleeps 4 s then exits 1, i.e. the audit returns normally with an incomplete finding; `--lake-timeout 30`; SIGTERM 0.5 s into the audit): branch code → exit 143, TMPDIR empty (correct). With R5 applied → **exit 1, the report written and the generated workspace left in TMPDIR**: the F1 defect is back, and no test sees it. Every new audit test reaches `auditLibrary` only through the bound (a thrown `LeanToolchainTimeout`, the catch path), never through the path a real interrupted audit takes (lake finishes, `auditLibrary` returns).
+- Findings:
+  - [ ] **F4 (test gap, the F1 fix's main path): a signal during a kernel audit that completes normally has no test** (mutant R5 survives). Add a test in the T-RUN-13 describe of `packages/cli/test/verify.test.ts`: a fake lake whose `KernelAudit.lean` call sleeps a few seconds and then exits (e.g. exit 1, so `auditLibrary` returns an incomplete finding, no throw), Introspect.lean failing at once as in `elaborateHangingLake(true)`, a bound well above the sleep (e.g. `--lake-timeout 30`); send SIGTERM (and/or SIGINT) after the audit has started → the child ends by the signal (code null), no report, nothing left in its TMPDIR, the fake's pids gone. Mutation proof: delete the `await yieldForSignal(signal)` after `audits.push`'s preceding `try`/`catch` (the success-path one) → the new test fails. Consider the same "returns normally" variant for the introspection (it shares one yield line, so it is optional).
+- Note for the next review: the branch still needs a rebase onto main.
