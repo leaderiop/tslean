@@ -56,11 +56,24 @@ export function lakeCallProblem(what: string, error: LeanToolchainError): string
   return `${what} could not run: ${error.message}`
 }
 
+/** After a `lake` call that blocked the event loop (the bounded synchronous `elaborate` of the kernel audit and the
+ * theorem introspection): lets the loop dispatch a SIGINT/SIGTERM that arrived meanwhile, then rethrows when it aborted
+ * the run. Without it the rest of the pipeline runs in microtasks only, the run's handlers are removed before the
+ * pending signal is dispatched, and the signal is lost (T-RUN-13). Two timer turns, so the loop passes its poll phase
+ * (where a pending signal is dispatched) at least once, whatever phase this continuation runs in. */
+async function yieldForSignal(signal: AbortSignal | undefined): Promise<void> {
+  if (signal === undefined) return
+  for (let i = 0; i < 2; i += 1) await new Promise<void>((r) => setTimeout(r, 0))
+  if (signal.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("verify was interrupted")
+}
+
 /** Steps 1-5 with the skip rules (`runSteps`), once. No claim level is decided here (D-08 / T-CLAIM-02).
  *
  * The build waits on `lake` through the adapter's `buildAsync` when it has one (the process adapter), so a signal is
- * handled while it runs; `deps.signal` aborts it (the lake it started is killed, and the pipeline rejects). A `lake`
- * call that outlives the toolchain's bound is a step failure, never an exception. */
+ * handled while it runs; `deps.signal` aborts it (the lake it started is killed, and the pipeline rejects). The kernel
+ * audit and the theorem introspection block (`elaborate` is synchronous): after each, the pipeline yields to the event
+ * loop so a signal that arrived during it is dispatched, and rejects when it aborted the run. A `lake` call that
+ * outlives the toolchain's bound is a step failure, never an exception. */
 export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal }): Promise<VerifyEvidence> {
   const tc = deps.toolchain
   const signal = deps.signal
@@ -107,10 +120,11 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         if (!(error instanceof LeanToolchainError)) throw error
         introspection = { failure: lakeCallProblem("the theorem introspection (lake env lean)", error) }
       }
+      await yieldForSignal(signal)
       return step<Built>("build", "pass", detail, [], { introspection })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
-    audit(_translated, built) {
+    async audit(_translated, built) {
       const intro = "failure" in built.introspection ? null : built.introspection
       const failures: ReportFailure[] = []
       for (const a of target.audits) {
@@ -120,8 +134,10 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
         } catch (error) {
           if (!(error instanceof LeanToolchainError)) throw error
           failures.push({ message: error.message, lean: null, theorem: null, ts: [] })
+          await yieldForSignal(signal)
           continue
         }
+        await yieldForSignal(signal)
         audits.push(audit)
         for (const f of audit.findings) {
           if (f.kind === "source-token" || f.kind === "source-attribute" || f.kind === "source-option" || f.kind === "unscannable") {

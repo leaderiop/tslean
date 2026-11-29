@@ -712,6 +712,18 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     execFileSync("chmod", ["755", lake])
     return { lake, pids }
   }
+  /** A lake whose version check answers, whose `lake build` passes, and whose `lake env lean <file>` (the theorem
+   * introspection and the kernel audit, both synchronous `elaborate` calls) hangs like {@link hangingLake}'s. With
+   * `auditOnly`, the introspection fails at once (exit 1) and only the kernel audit (`KernelAudit.lean`) hangs. */
+  const elaborateHangingLake = (auditOnly = false): { readonly lake: string; readonly pids: string } => {
+    const dir = tempDir("tsl-verify-lake-")
+    const pids = join(dir, "pids")
+    const lake = join(dir, "lake")
+    const fastIntrospection = auditOnly ? `case "$3" in *Introspect.lean) echo "introspection refused by the fake lake"; exit 1;; esac\n` : ""
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ] && [ "$3" = "--version" ]; then echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\nif [ "$1" = "build" ]; then exit 0; fi\n${fastIntrospection}trap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`)
+    execFileSync("chmod", ["755", lake])
+    return { lake, pids }
+  }
   const pidsOf = (path: string): number[] => {
     const pids = exists(path) ? readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number) : []
     for (const pid of pids) if (!started.includes(pid)) started.push(pid)
@@ -775,6 +787,26 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
     for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
   })
 
+  it("a theorem introspection (lake env lean) that outlives --lake-timeout is an introspection failure, not a crash: exit 1, a valid report, the theorems step says why; every lake it started is gone", async () => {
+    const { lake, pids } = elaborateHangingLake()
+    const project = tsProject({ "index.ts": DOUBLE })
+    const out = tempDir("tsl-verify-bound-")
+    const r = await verifyWith(lake, ["--root", REPO, "--project", join(project, "tsconfig.json"), "--report", join(out, "r.json"), "--lake-timeout", "1"])
+    expect(r.code, r.stdout).toBe(1)
+    const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    expect(validateReport(report)).toEqual([])
+    expect(report.verdict).toBe("fail")
+    const byName = new Map(report.steps.map((s) => [s.step, s]))
+    expect(byName.get("build")?.status).toBe("pass")
+    expect(byName.get("theorems")?.status).toBe("fail")
+    expect(byName.get("theorems")?.detail).toBe("introspection failed: the theorem introspection (lake env lean) timed out after 1s (the lake it started was killed)")
+    // The kernel audit's own `lake env lean` hangs too and is bounded the same way.
+    expect(byName.get("audit")?.status).toBe("fail")
+    const all = pidsOf(pids)
+    expect(all.length).toBeGreaterThanOrEqual(2)
+    for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
   it("TSL_LAKE_TIMEOUT bounds the version check when the flag is absent: exit 2, `lake env lean --version timed out after 0.5s`, no report; an invalid value is a usage error", async () => {
     const { lake, pids } = hangingLake(true)
     const out = tempDir("tsl-verify-bound-")
@@ -821,6 +853,59 @@ describe("ts-lean verify: every lake call is bounded and an interrupt cleans up 
       expect(readdirSync(home)).toEqual([])
     })
   }
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    it(`${signal} while the theorem introspection (a blocking lake env lean) hangs is not lost: once the bounded call returns, the process ends by ${signal}, no report, nothing left in TMPDIR`, async () => {
+      const { lake, pids } = elaborateHangingLake()
+      const project = tsProject({ "index.ts": DOUBLE })
+      const home = tempDir("tsl-verify-home-")
+      const report = join(home, "out", "r.json")
+      // The introspection blocks the event loop until the bound kills its lake (the lake is detached, so the signal does
+      // not reach it): the signal is dispatched when the call returns, and must still end the run.
+      const child = spawnChild(process.execPath, ["--experimental-strip-types", CLI, "verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--report", report, "--lake-timeout", "6"], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, stdio: "ignore" })
+      if (child.pid !== undefined) started.push(child.pid)
+      const ended = new Promise<{ code: number | null; signal: string | null }>((done) => child.on("exit", (code, sig) => done({ code, signal: sig })))
+      for (let i = 0; i < 1200 && pidsOf(pids).length < 2; i += 1) await sleep(100)
+      expect(pidsOf(pids)).toHaveLength(2)
+      expect(exists(join(home, "out", "workspace", "lakefile.toml"))).toBe(true)
+      child.kill(signal)
+      const end = await Promise.race([ended, sleep(90000).then(() => "hung" as const)])
+      if (end === "hung") {
+        child.kill("SIGKILL")
+        throw new Error(`verify did not end within 90 s of ${signal}`)
+      }
+      expect(end.signal).toBe(signal)
+      expect(end.code).toBeNull()
+      // Only the introspection's lake was started: the audit never ran.
+      expect(pidsOf(pids)).toHaveLength(2)
+      for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+      expect(readdirSync(home)).toEqual([])
+    })
+  }
+
+  it("SIGTERM while the kernel audit (a blocking lake env lean) hangs is not lost either: the process ends by SIGTERM, no report, nothing left in TMPDIR", async () => {
+    const { lake, pids } = elaborateHangingLake(true)
+    const project = tsProject({ "index.ts": DOUBLE })
+    const home = tempDir("tsl-verify-home-")
+    const report = join(home, "out", "r.json")
+    const child = spawnChild(process.execPath, ["--experimental-strip-types", CLI, "verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--report", report, "--lake-timeout", "6"], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, stdio: "ignore" })
+    if (child.pid !== undefined) started.push(child.pid)
+    const ended = new Promise<{ code: number | null; signal: string | null }>((done) => child.on("exit", (code, sig) => done({ code, signal: sig })))
+    for (let i = 0; i < 1200 && pidsOf(pids).length < 2; i += 1) await sleep(100)
+    expect(pidsOf(pids)).toHaveLength(2)
+    child.kill("SIGTERM")
+    const end = await Promise.race([ended, sleep(90000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      throw new Error("verify did not end within 90 s of SIGTERM")
+    }
+    expect(end.signal).toBe("SIGTERM")
+    expect(end.code).toBeNull()
+    // The first audited library's lake only: no second audit started after the signal.
+    expect(pidsOf(pids)).toHaveLength(2)
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    expect(readdirSync(home)).toEqual([])
+  })
 
   it("an interrupted run keeps a workspace it did not create (a reused --workspace is the user's)", async () => {
     const { lake, pids } = hangingLake()

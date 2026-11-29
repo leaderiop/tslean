@@ -60,9 +60,13 @@ then SIGKILL after two seconds. It is never a pattern kill.
   created it (a reused `--workspace` is kept). It writes no report and ends
   with the signal's own status (130 for SIGINT, 143 for SIGTERM in a shell).
   `verify`'s kernel audit and theorem introspection (`lake env lean`) still
-  block: a signal that arrives during one is handled when it returns, at the
-  latest at the bound. SIGKILL cannot be handled and leaves those directories
-  behind; they are safe to delete.
+  block the process, and the `lake` they start runs in a process group of its
+  own, so a Ctrl-C does not reach it. A signal that arrives during one is not
+  lost: it is handled as soon as the call returns (when `lake` finishes, or at
+  the latest when the bound kills it), and the run then ends the same way, by
+  the signal, with no report and the directories it created removed. Lower
+  `--lake-timeout` to shorten that wait. SIGKILL cannot be handled and leaves
+  those directories behind; they are safe to delete.
 
 ## `ts-lean analyze`: replay on the real TypeScript and the Lean oracle
 

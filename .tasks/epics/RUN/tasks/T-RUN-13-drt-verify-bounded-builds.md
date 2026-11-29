@@ -3,7 +3,7 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: in-progress
+status: review
 owner: wf2-impl-T-RUN-13
 claimed_at: 2026-11-29T11:41:02Z
 size: S
@@ -111,3 +111,27 @@ C06.9 closed `analyze` only. A CI gate (`drt`, `verify --gate`) that hangs on a 
   - [ ] **F2 (test gap): the introspection bound as data has no test** (mutant A survives). Add a test: the same fake lake with `--lake-timeout 1` and no signal → exit 1, the report written and valid, the theorems step detail `introspection failed: the theorem introspection (lake env lean) timed out after 1s (the lake it started was killed)`, the fake's pids gone.
   - [ ] Correct `docs/cli.md` and the `verify` header comment to the behaviour after F1.
 - Note for the next review: the branch needs a rebase onto main (main has moved since the claim).
+
+### 2026-11-29T12:55Z (date -u) · wf2-impl-T-RUN-13 · in-progress → review
+- Did (the review's findings):
+  - [x] **F1**: `pipeline/verify.ts` has `yieldForSignal(signal)`: two `setTimeout(0)` turns of the event loop (so it passes a poll phase, where a pending signal is dispatched), then a rethrow when the signal aborted the run. It runs after the theorem introspection and after each `auditLibrary` (success and error paths). `StepPlan.audit` may return a Promise and `runSteps` awaits it (`pipeline/steps.ts`). The guard's handler then runs as on a build: the process ends by the signal, no report, the created workspace removed. No call yields when no signal is passed (recorded adapters, unit tests). Elaborate stays synchronous (the yield fix; `lean/toolchain.ts` is not touched). `setTimeout`, not `setImmediate`: the cli package's local node typings have no `node:timers`, and a probe (`sigprobe.mjs`, a SIGINT sent during a blocking `spawnSync`) showed one `setTimeout(0)` turn is enough to dispatch it, and zero turns lose it, as the reviewer found.
+  - [x] **F2**: new test, the fake lake from the probe (version ok, `lake build` exits 0, `lake env lean <file>` hangs) with `--lake-timeout 1` and no signal: exit 1, a valid report, verdict fail, build pass, theorems detail `introspection failed: the theorem introspection (lake env lean) timed out after 1s (the lake it started was killed)`, audit fail (its own `lake env lean` is bounded the same way), every recorded pid gone.
+  - [x] F1 tests: SIGINT and SIGTERM while the introspection hangs (`--lake-timeout 6`): the child ends by the signal (code null), only the introspection's lake was started, its pids are gone, nothing left in TMPDIR. And SIGTERM while the kernel audit hangs (the fake fails `Introspect.lean` at once, hangs on `KernelAudit.lean`): the same.
+  - [x] **F3**: `docs/cli.md` ("Bounds and interrupts"): the audit and introspection block and their lake has its own process group, so Ctrl-C does not reach it; a signal during one is handled as soon as the call returns (at the latest at the bound), and the run ends by the signal, no report, directories removed; lower `--lake-timeout` to shorten the wait. The `commands/verify.ts` header comment and the `--help` text say the same.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/verify.test.ts packages/cli/test/pipeline.test.ts` → exit 0, 3 files, 121 passed (load 18.9 at start)
+  - mutations (script `mutate-fix.py`, each with `-t T-RUN-13` on verify.test.ts; baseline 10 passed):
+    - `yieldForSignal` returns at once → 2 failed (SIGINT, SIGTERM during introspection): killed
+    - no yield after the introspection → 2 failed (the same): killed
+    - no yield after `auditLibrary` → 1 failed (SIGTERM during the audit): killed
+    - reviewer mutant A, the introspection's `LeanToolchainError` rethrown → 3 failed (the F2 test and both introspection signal tests): killed
+  - `node scripts/check-plan.mjs` → exit 0, 520 tasks valid (2 warnings: stale trackers, expected on a branch)
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok")
+  - generators: no input changes; the corpus digest test in `verify.test.ts` passes (report byte-identical).
+  - other affected vitest files: `lean-scenarios.test.ts cast-assumption-report.test.ts oracle-build.test.ts` → exit 0, 3 files, 51 passed (load 7.4)
+  - `git diff --stat main...HEAD`: the same 8 files, all in touches; no tracker edits on the branch.
+  - Full `pnpm check`: not required by §7 and not run. baseline-only: not measured (the reviewer's run).
+- Deviations: deviation 2 of the first entry is now true as written: the audit and introspection still block, and a signal during one ends the run when the call returns. Open (not filed): a Ctrl-C during introspection waits up to the bound (default 1800 s), because the detached lake does not get the terminal's signal; an async `elaborate` in `lean/toolchain.ts` would remove the wait. That is outside this task's touches, and it is documented in docs/cli.md.
+- Note: the branch is not rebased onto main (main moved); the reviewer rebases per §9 step 5.

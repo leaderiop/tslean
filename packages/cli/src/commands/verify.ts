@@ -53,7 +53,11 @@ import type { VerifyEvidence } from "../pipeline/verify.ts"
  * on `lake` without blocking the event loop, so SIGINT and SIGTERM are
  * handled while they run: the lake is killed, the generated workspace the run
  * created is removed, no report is written and the process ends with the
- * signal. */
+ * signal. The kernel audit and the theorem introspection (`lake env lean`)
+ * block the event loop; a signal that arrives during one is handled as soon
+ * as it returns (when lake finishes, at the latest at the bound), because the
+ * pipeline yields to the event loop after each, and the run then ends the
+ * same way. */
 
 export const REPORT_FORMAT = "tsl-report/1"
 
@@ -189,7 +193,9 @@ Exit codes:
      toolchain is missing, the wrong version or did not answer in time
 
 SIGINT/SIGTERM kill the lake the run started, remove the generated workspace
-if this run created it, write no report and end the process with the signal.`
+if this run created it, write no report and end the process with the signal.
+During the kernel audit or the theorem introspection (lake env lean, which
+blocks) this happens as soon as that call returns, at the latest at the bound.`
 
 /* ---------------- report shape (EL-COMP-013) ---------------- */
 
