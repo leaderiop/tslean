@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 26 | 0 | 37 | 69 % |
+| [TRK](epics/TRK/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 26 | 0 | 37 | 69 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 32 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 33 | 0 | 46 | 78 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 56 | 5 | 0 | 0 | 0 | 0 | 179 | 0 | 240 | 82 % |
+| **all** | 55 | 6 | 0 | 0 | 0 | 0 | 179 | 0 | 240 | 82 % |
 
 Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | soundness | S | front | — |
-| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) |  | S | process | — |
 | [T-TRK-36](epics/TRK/tasks/T-TRK-36-oracle-late-answer-verdict-is-not-a-wall-clock-race.md) | The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow |  | S | translate | — |
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) |  | M | front | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test |  | S | process | — |
@@ -85,7 +84,7 @@ Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 48.5 agent-days (S = ½, 
 | T12 | Check-step 10 (`scripts/check-steps/10-plan-lint.mjs`) runs `check-plan.mjs` without `--c… | T-TRK-11 (`done`) | closed |
 | T13 | The PROTOCOL §9 merge step ("regenerate TRACKER"), the §6.5 filing step ("add it to TRACK… | T-TRK-12 (`done`) | closed |
 | T14 | The step-10 tracker guard added by T-TRK-11 is pinned only by source-text assertions, bec… | T-TRK-13 (`done`) | closed |
-| T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`todo`) | open |
+| T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`claimed`) | open |
 | T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`todo`) | open |
 | T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`todo`) | open |
 | T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`todo`) | open |
@@ -403,7 +402,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-TRK-11](epics/TRK/tasks/T-TRK-11-step10-checks-trackers-on-main.md) | Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true | `done` | claude-impl-TRK11 | S |  | W0 | — | D-01 | T12 | — |
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
-| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `todo` | — | S |  | W34 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25, T-BLT-25 | D-01 | T15 | — |
+| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `claimed` | wf2-impl-T-TRK-14 | S |  | W34 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25, T-BLT-25 | D-01 | T15 | — |
 | [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W48 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23 | D-01 | T16 | — |
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W35 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
