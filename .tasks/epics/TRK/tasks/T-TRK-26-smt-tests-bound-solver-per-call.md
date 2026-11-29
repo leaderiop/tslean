@@ -3,7 +3,7 @@ id: T-TRK-26
 title: "The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure"
 phase: TRK
 lane: smt
-status: claimed
+status: in-progress
 owner: wf-impl-T-TRK-26
 claimed_at: 2026-11-29T10:00:53Z
 size: S
