@@ -15,11 +15,11 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
-| [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
+| [CLAIM](epics/CLAIM/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
 | [CHK](epics/CHK/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 37 | 0 | 47 | 78 % |
 | [OUT](epics/OUT/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 44 | 4 | 0 | 0 | 0 | 0 | 196 | 0 | 244 | 85 % |
+| **all** | 43 | 5 | 0 | 0 | 0 | 0 | 196 | 0 | 244 | 85 % |
 
 Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 42.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 42.5 agent-days (S = ½, 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
+_None._
 
 ## 3. External waits
 
@@ -595,7 +593,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-CLAIM-08](epics/CLAIM/tasks/T-CLAIM-08-wide-deps-default-stack-test.md) | Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test | `done` | impl-T-CLAIM-08 | S |  | W14 | T-CLAIM-06 | D-08, D-11 | C08.10 | — |
 | [T-CLAIM-09](epics/CLAIM/tasks/T-CLAIM-09-bench-entries-carry-module-and-fn.md) | Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report | `done` | impl-claim09 | M |  | W29 | T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-19, T-TRK-25, T-TRK-34, T-CHK-16, T-P3-13 | D-08, D-11 | C08.11, C08.14 | — |
 | [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `done` | wf3-impl-T-CLAIM-10 | M | soundness | W31 | T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-CHK-14, T-TRK-34, T-RUN-13 | D-08, D-11 | C08.13 | — |
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W32 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
+| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf4-impl-T-CLAIM-EXIT | S |  | W32 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
 
 ### [CHK — The checker adapter](epics/CHK/README.md)
 
