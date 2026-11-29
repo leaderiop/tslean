@@ -3,7 +3,7 @@ id: T-RUN-10
 title: "A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth"
 phase: RUN
 lane: smt
-status: review
+status: done
 owner: wf-impl-T-RUN-10
 claimed_at: 2026-11-29T10:01:03Z
 size: M
@@ -148,3 +148,20 @@ No public interface change. `encodeFunction(tsir, fnName, depth, specs)` keeps i
   7. The task asked for spec 010 Change History row "1.9". That revision is taken (T-RUN-09; 1.10 is T-CLAIM-09), so the row is 1.11.
 - Open: none filed. `docs/cli.md:197` and spec 013 `:301` define BOUNDED(N) only by reference (to `project.claimLevels`, `claims.ts` and spec 010), so neither became false and neither was edited. Risk: under very high load (the load average reached 150 during this run) a satisfiable string query near the cap can still time out. That gives `unknown`, never BOUNDED.
 - Next: the reviewer re-runs `pnpm vitest run packages/smt/test/string-bound.test.ts` and the mutation script idea above; CCR-EL-241 is reserved in the claim commit.
+
+### 2026-11-29T13:10Z · wf2-rev-T-RUN-10 · review → done
+- Reviewed: rebased onto main 51e200c2 (T-TRK-26, T-BLT-24 landed since caa941ed; clean rebase), then onto 44add0ff (plan-only commits). `git diff --stat main...HEAD`: the task file, `packages/smt/src/encode.ts`, `packages/smt/test/string-bound.test.ts`, `spec/README.md`, `spec/components/010-smt-analyzer.md` (all in touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. Deviations 1-7 accepted: (1) `"abcdef"` is unsatisfiable, `"abcdex"` keeps the point; (2) the cap is chosen from a measurement as the task asks; (3) the `types` argument keeps the helper pure and lets rule (ii) skip array `.length`; (4)-(6) only widen (sound) or keep byte-identity; (7) 1.9/1.10 are taken. `solve.ts` needs no edit (case 6, my T2 mutation). Module constants and calls are unsupported in the encoder (`encode.ts` var/call cases), so no unseen literal can reach a string comparison; an alias to a literal type is not asserted equal to the literal in `declareParam` (only `type.k === "lit"` is), so it is not vacuous either.
+- Acceptance (re-run by me, load 7-35):
+  - `pnpm vitest run packages/smt/test/string-bound.test.ts` → exit 0, 19 passed; with `main`'s `encode.ts` → 14 failed (case 1: `depth 1: expected { kind: 'bounded' } to match { kind: 'counterexample' }`)
+  - `pnpm vitest run packages/smt` → exit 0, 17 files, 269 passed
+  - `pnpm vitest run packages/cli/test/analyze.test.ts packages/cli/test/smt-differential.test.ts analyze-bigint analyze-type-valid analyze-lean-replay` → exit 0, 5 files, 189 passed
+  - End to end (my own scratch project, the task's `price`, default depth): `analyze: 1 functions — 1 REFUTED, 0 BOUNDED, 0 unconfirmed, 0 unknown` / `src/index.ts price  REFUTED [spec]  input {qty: 11, coupon: "FLASH"}  returned -1`
+  - `check-ccr`, `check-registries`, `check-links` exit 0; `rg -n "string inputs have at most"` → line 246
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-tokens`, `gen-loop-examples`, `gen-lean-grids` `--check` → exit 0; no regenerated file in the diff
+  - `node scripts/check-plan.mjs` → exit 0 (stale-tracker warnings only); `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`
+- Mutations (17 run, each on the whole new test file, files restored after each): M1 bound = depth killed (14); M2 drop `.length` threshold killed (5); M3 drop parameter-type walk killed (literal-type case); M4 S on arrays killed (2 per-position tests); M5 no cap killed (case 4); M8 drop spec walk killed; M9 drop switch literals killed; M10 code points instead of UTF-16 units killed; M11 threshold without +1 killed (4); M12 one operand order only killed; M14 drop the cap reason report killed (case 4); M17 `isString` always true killed; M18 off-by-one at `needed <= depth` killed (case 1); test mutations T1 case 1 on the fixed function killed, T2 case 6 without localize killed. Survivors: M13 drop the `eq`-node branch: equivalent in practice, since the front-end lowers `num === num` (every `.length === <literal>`) to a `num` `eq` op (`packages/front/src/lower/expr.ts:835`), so the `eq` branch is a conservative widening that only ever raises S (sound); accepted, no test required. M16 above-the-cap bound = depth instead of max(depth, cap): equivalent on verdicts (the query is `unknown` from the reported reason either way).
+- R4: the task lists no regenerated artifact; none changed.
+- Full gate: `pnpm check` once on the rebased tree 755014a5 (main 51e200c2 + the branch): exit 0, `run-check: all steps passed`, vitest 3 failed / 10378 passed, the 3 failures the KNOWN-FAILURE `evaluate-decision.differential` tests; `oracle.test.ts` passed this run. Load 16-36 during the run.
+- Main moved after the run (44add0ff: 5 plan commits, `.tasks`/`.plan` files only, no code): rebased, re-ran `node scripts/check-plan.mjs` (the only thing they can affect); no full re-run.
+- baseline-only: yes
+- Open (nit, not blocking): `string-bound.test.ts` passes a local `timeoutMs: 20_000` rather than T-TRK-26's shared `SOLVER_TIMEOUT_MS` (`packages/smt/test/support/solver-bound.ts`, landed after this branch was written), and case 1's four `solveQueries` calls could exceed its 120_000 vitest timeout only at about 100x the measured per-call time (~0.2 s). Worth aligning in a later smt-test touch.
