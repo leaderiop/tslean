@@ -3,7 +3,7 @@ id: T-CHK-26
 title: "A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf-impl-T-CHK-26
 claimed_at: 2026-11-29T10:00:51Z
 size: S
@@ -116,3 +116,15 @@ In the checker-type mapping path (`types.ts` `mapCheckerType`, ~line 915) consul
 - Flakes: none. Load average 119-131 during the targeted runs, 18-127 during the front suite.
 - Deviations: none beyond the previous entry. The new fixture directory is inside `packages/front/test/fixtures/types/**` (in `touches`); package-test fixtures carry no `fixtures/README.md` row (as the other `packages/front/test/fixtures/*`).
 - Open: the pre-existing name-key hazard (a bare member-literal type `S.A` maps through `ids`/`refusedEnums` by its bare name) stays out of scope, as in the previous entry.
+
+### 2026-11-29T13:00Z · wf2-rev-T-CHK-26 · review → done (approved)
+- Rebased onto main 51e200c2 (T-TRK-26 touched only smt/cli tests and trackers; no conflict). Branch HEAD before this entry: b8f01a143b08b64e2eb83dc92686c6f20ec0b474.
+- §9.1: diff within `touches` (9 files); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1-3 re-judged: 1 (drop the refused name from `ids`, guarded by `ids.get(name) === id`) accepted; 2 (`mapUnion` member-literal check, now keyed on the owning enum's qualified `Enum.Member`) accepted; 3 (expr fixture `Level` → string enum) accepted per the earlier reproduced evidence.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/types.test.ts packages/front/test/types-detached.test.ts` → exit 0, 51 passed
+  - main's `types.ts` with the branch tests → 6 failed | 45 passed (field, parameter, union member, collection, detached, string-enum collision control)
+- Mutations (each over the two acceptance files, then restored): M1 keep refused name in `ids` → killed (4); M2 union check disabled → killed (3); M4 unguarded `ids.delete` → killed (Shared row); M5 qualified keys not recorded → killed (3); M6 bare member name instead of qualified key → killed (2); M7 union check `continue` instead of refusing → killed (3). Survivors: none (M3 literal guard is an equivalent pre-filter, as the implementer argued).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0, 518 tasks valid (2 stale-tracker warnings, by design); `gen-tsir-goldens.mjs --check` → 48 byte-identical; `gen-corpus-lean.mjs --check` → 129 byte-identical; `pnpm vitest run packages/front/test` → 82 files, 5632 passed.
+- R4: the task lists no regenerated artifact; goldens and corpus byte-identical, digest inputs unchanged.
+- Full `pnpm check` (rebased tree, detached run) → exit 0, "run-check: all steps passed"; vitest 3 failed | 10369 passed, the 3 failures being the KNOWN-FAILURE evaluate-decision.differential rows. The oracle T-TRK-03 row passed in this run. Load average 15-32.
+- baseline-only: yes
