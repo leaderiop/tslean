@@ -17,6 +17,8 @@ touches:
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/es/collections.ts"
   - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
