@@ -3,7 +3,7 @@ id: T-OUT-09
 title: "receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(\":\") parses"
 phase: OUT
 lane: front
-status: review
+status: done
 owner: wf3-impl-T-OUT-09
 claimed_at: 2026-11-29T14:47:09Z
 size: S
@@ -114,3 +114,17 @@ Other `.indexOf(":")` parses on main at filing time: `packages/front/src/extract
 - Full `pnpm check`: not run (§7: the diff touches no `scripts/**`, config, lockfile or `schema.ts`); reviewer's run per §9.
 - `git diff --stat main...HEAD` → only the task file, `packages/front/src/value-sources.ts`, `packages/front/test/receiver-mutation.test.ts`; no tracker edits.
 - Open: none. C05.3 can close once T-OUT-02 is done (per the task text).
+
+### 2026-11-29T16:40Z · wf3-rev-T-OUT-09 · review → done
+- Reviewed (PROTOCOL §9) from a clean worktree of `tsl/T-OUT-09-receiver-mutation-idname` (2fe92278, already on main 07a02350: no rebase needed). Diff: the task file, `packages/front/src/value-sources.ts` (1 import, 1 line), `packages/front/test/receiver-mutation.test.ts`; tracker diff vs main empty.
+- Deviations judged: (1) adding `value-sources.ts` to `touches` is correct: T-SRC-04 moved the named line there verbatim (`describeValue`, `case "var"`); no open task lists it in front matter (T-TRK-EXIT only names it in body text) and `check-plan` stays valid. (2) Verified: `receiver-mutation.ts` has no id parse left (its `localSourceName` is `idName`, `context.ts:207`); `extract.ts` has no `indexOf(":")`/`indexOf("#")`. (3) The added `localSourceName` import and the temp-dir source program are inside `touches`; the source program does yield a numbered local (it fails under the old line). (4) `.lake` copy is not committed.
+- Acceptance (re-run):
+  - `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → 41 passed; with the old line restored → 4 failed (the three new cases plus the source program).
+  - `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` → only `packages/smt/src/names.ts:152` (`decodeSymbol`, quoted SMT symbol text, T-OUT-10). `rg -n 'indexOf\("#"\)' …` → no match.
+  - `rg --hidden -n 'ref\.slice\(ref\.indexOf' packages/front/src` → no match (exit 1).
+  - `gen-tsir-goldens.mjs --check` → 49 byte-identical, exit 0; `gen-corpus-lean.mjs --check` → 132 byte-identical, exit 0.
+- Mutations (reviewer's own, each against `receiver-mutation.test.ts`, restored): R1 old hand parse → 4 failed; R2 `localSourceName` = `String(id).replace(/^l:/, "")` → 1 failed; R3 `idName` without the `#\d+` strip → 5 failed; R4 `name = ref.slice(2)` → 6 failed; R5 `v:` branch keyed on `l:` → 11 failed; R6 parameter wording disabled → 5 failed; R7 rewrite the numbering to `#9` before `idName` → 41 passed (equivalent mutant: `idName` strips any `#<digits>`). No non-equivalent survivor. Probe: `v:` ids with one `#` and the malformed two-`#` form give the same name under `idName` as under the old parse, so un-numbered messages are byte-identical.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 521 tasks valid (2 stale-tracker warnings, by design on a branch), exit 0; `pnpm vitest run packages/front packages/tsir/test/ids.test.ts` → 85 files, 5714 passed (load 12.58 18.94 22.03).
+- R4: the task lists no regenerated artifact; nothing to regenerate.
+- Full `pnpm check` (once, on 2fe92278 = main + branch) → exit 0, "run-check: all steps passed"; vitest 3 failed | 10518 passed, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests; the oracle T-TRK-03 timing test passed (T-TRK-36 is on main). baseline-only: yes. Load after the run: 7.26 12.55 16.65.
+- Outcome: approved; merged `--ff-only` from the primary checkout.
