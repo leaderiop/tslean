@@ -3,9 +3,9 @@ id: T-OUT-09
 title: "receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(\":\") parses"
 phase: OUT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-OUT-09
+claimed_at: 2026-11-29T14:47:09Z
 size: S
 priority: normal
 depends_on: [T-OUT-05, T-BLT-08, T-BLT-11, T-BLT-29, T-SRC-04, T-PIPE-07, T-CHK-23, T-CHK-16, T-CHK-25]
