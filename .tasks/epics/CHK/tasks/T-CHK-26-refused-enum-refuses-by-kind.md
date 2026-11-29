@@ -3,7 +3,7 @@ id: T-CHK-26
 title: "A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf-impl-T-CHK-26
 claimed_at: 2026-11-29T10:00:51Z
 size: S
