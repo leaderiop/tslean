@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-010 |
-> | Revision | 1.10 |
+> | Revision | 1.11 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.11 (2026-11-29): CCR-EL-241 — T-RUN-10 (C06.10; D-06, D-08) bounds string inputs by the function's own literals, not by `--depth` alone (§5, §6). A top-level string input was asserted `(<= (seq.len s) N)`, so `coupon === "FLASH"` was dead at the default depth 3 and a buggy function was reported BOUNDED (`{qty: 11, coupon: "FLASH"}` returns -1). It is now bounded by S = max(N, L), L the longest string literal (UTF-16 code units) of the parameter types, the body, the switch cases and the requires/ensures, or one more than a number literal a string's `.length` is compared with, whichever is larger (`stringBound` in `packages/smt/src/encode.ts`). S is capped at `STRING_BOUND_CAP` = 32, chosen from measured Z3 times; an L above both N and the cap is never clamped silently: the function is `unknown` with the reason `string literal of <n> code units exceeds the string bound cap 32` (or `string length threshold of <n> code units …`). Arrays keep N; string record fields and array elements stay unbounded in length. Localization re-encodes at d with S = max(d, L). No report format change: a function whose strings fit in N encodes byte-identically, and the corpus digest is unchanged. |
 > | Change History | 1.10 (2026-10-11): CCR-EL-238 — T-CLAIM-09 (C08.11; D-08 Decision 1, D-10 §8, D-11) names every bench entry. The report is `smt-analyze/4` (the single further format change D-10 §8 allows after `smt-analyze/3`): each `bench.entries[i]` carries `module` and `fn`, the declaration id `v:<module>#<fn>` of the seeded function, beside `bug` (key order `module`, `fn`, `bug`, `verdict`, …), so a violation of the bench is located by the function it names. The bench's functions are a closed catalogue, `BENCH_CATALOGUE` in `packages/cli/src/claims.ts` (module `bench.ts`; `wrong-arithmetic-op` is `wrongOp`, `emod-vs-tmod` is `emodBug`, `off-by-one-bound` is `offByOne`, `dropped-negation` is `droppedNeg`), which `benchSet` builds and `claimInvariants` checks the entries against: an entry that names a function the bench does not have (a ghost), a module other than `bench.ts`, a bug carried by another function or an unknown bug, a repeated function or a missing one is a located violation (`bench.entries[i] ("v:bench.ts#<fn>"): …`, a name a forged document chose printed bounded), and `ts-lean analyze` refuses to write such a document as before (`invalid smt-analyze/4`). An `smt-analyze/3` document (anonymous entries) is no longer read: `ts-lean report` answers `unsupported document: smt-analyze/3 (regenerate the report: ts-lean analyze --out <file>)` and exits 2. Nothing else changes: the function rows, the summary, the timings file (`smt-analyze-timings/1`, its entries still keyed by `bug`) and the report bytes of a run without `--bench` are those of revision 1.9, apart from the format name. |
 > | Change History | 1.9 (2026-10-11): CCR-EL-234 — T-RUN-09 (C06.9; D-06, D-07) revises §7 (Skips): the oracle build of `ts-lean analyze` is bounded, interruptible and specified where it was silent. Each `lake` call of a build (the version check, `lake build tsl-oracle`) has a bound (default 1800 s, `--oracle-build-timeout <seconds>` or `TSL_ORACLE_BUILD_TIMEOUT`); a build that outlives it is killed with the process group of the `lake` the run started and every Lean side that needed it is `skipped` with `oracle unavailable: oracle build timed out after <N>s`, never a hang or a throw. SIGINT and SIGTERM remove every workspace the run created and end it with the signal (the build is asynchronous so the handler runs while `lake` does). The order of two skip reasons is stated: `analyze` names an argument with no `tsl-value/0` form BEFORE a translator refusal (its report is per argument), where DRT (EL-COMP-009) reports the refusal first (its report is per declaration). `--root` defaults to the nearest ancestor of the working directory holding a `lakefile.toml` or `lakefile.lean`, and a root without a `lakefile.toml` is the reason `--root <dir> has no lakefile.toml (it must be this repository, which provides TsLean)`. No report field, schema or verdict changes. |
 > | Change History | 1.8 (2026-10-06): CCR-EL-214 — T-CLAIM-03 (C08.3, C08.7; D-08 Decisions 1, 3 and 5, D-10 §8) gives the SMT verdict ladder one owner. `smt` and `ts-lean analyze` report raw facts; the level of every query, function and bench entry is `claims.judgeSpec`'s judgement (§6, §7). `ReplayEvidence.verdict` (`REFUTED` | `unconfirmed`) is replaced by `confirmed: boolean`, `ReplayVerdict` and every level literal in `packages/smt/src` are gone, and `analyze` no longer has its own `Verdict`, aggregation, level mapping or no-query reason. `confirmed` is read from `replayStatus` (only `ok` and `thrown` can confirm), and `claimInvariants` rejects, in a function row or a bench entry, an unknown `replayStatus`, a REFUTED row whose status is not `ok`/`thrown`, and an `outside`/`failed`/`timeout` row that is not `unconfirmed`; the bench's `confirmedCount` is re-judged. `ts-lean analyze` runs `claimInvariants` on its `smt-analyze/3` document before writing it: a document that fails is `ts-lean internal error: invalid smt-analyze/3: …` on stderr, exit 1, nothing written. No format change: the report bytes are identical for identical inputs. |
@@ -126,6 +127,8 @@ the property.
 `Seq (_ BitVec 16)` — one UTF-16 code unit per element. String literals are
 `str.++` chains of `seq.unit ((_ int2bv 16) code)` per character. Z3's
 native code-point string theory is not used (doc 11 risk).
+A top-level string input's length is bounded by the string bound S of §6,
+not by N alone.
 
 ## 4. Records and arrays
 
@@ -163,7 +166,8 @@ Loops (`for`, `while`, `do…while`) unroll to N iterations; `break` and
 live path that still satisfies the loop condition after the last iteration
 asserts `bound-exceeded`, which the script forbids. `for…of` runs iteration
 k only on paths where the array has more than k elements. Array inputs have
-`(seq.len s) ≤ N`.
+`(seq.len s) ≤ N`; a top-level string input has `(seq.len s) ≤ S`, the string
+bound of §6.
 
 A state the sorts cannot represent is a **model escape**, recorded in the
 `model-escape` flag rather than dropped: today an array read out of bounds
@@ -197,10 +201,50 @@ The driver solves each query in tiers on the same script:
    requires alone, without the query's goal: satisfiable means the answer is
    `unknown`.
 
+**The string bound (T-RUN-10).** A string input's length is bounded by
+S = max(N, L), where L is derived from the function itself, never from a flag
+(`stringBound` in `packages/smt/src/encode.ts`). L is the larger of:
+
+- the length in UTF-16 code units (`"😀".length` is 2) of the longest string
+  literal the encoder reads: in the body, in the `requires`/`ensures`, in a
+  string literal parameter type (`coupon: "FLASH"`, asserted equal to its
+  literal) and in a `switch` case;
+- one more than the integer part of every non-negative number literal that a
+  string's `.length` is compared with (`<`, `<=`, `>`, `>=`, `===`, `!==`,
+  either operand order).
+
+A string use whose threshold the rule cannot see (a `.length` compared with
+a non-literal, a length flowing into arithmetic) is covered by S only, in
+the same way as "at most N elements". S is capped at `STRING_BOUND_CAP` = 32:
+measured with Z3 4.16 on a loaded machine, a satisfiable `s === <k units>`
+query takes about 0.85 s at k = 32 and 5.6 s at k = 64, so 32 keeps it
+answering under the 2000 ms default `--timeout`. When L exceeds both N and
+the cap, the function is encoded at max(N, cap) and reports the unsupported
+reason `string literal of <n> code units exceeds the string bound cap 32`
+(or `string length threshold of <n> code units exceeds the string bound cap
+32`), so every query is `unknown`, never BOUNDED or REFUTED on that path; S
+is never clamped silently. Localization (re-encoding at d < N) keeps
+S = max(d, L). A function whose literals and thresholds fit in N encodes
+byte-identically to the bound N; `smt-analyze` still records only N, since S
+is a deterministic function of the TSIR and N.
+
+Which input positions S bounds:
+
+| Position | Length bound |
+| --- | --- |
+| top-level `string` (or string literal type) parameter | S |
+| top-level array parameter | N elements (its own length; S does not apply) |
+| string array element | unbounded (no length assertion) |
+| string record field | unbounded (no length assertion) |
+| tuple | not encoded (unsupported) |
+
+An unbounded position needs no widening: BOUNDED covers every length there.
+
 BOUNDED is reported only when every tier is unsat and no unsupported form
 was met. It means: no input satisfying the requires, whose loops iterate at
-most N times per entry and whose array inputs have at most N elements,
-violates the property — over every JavaScript number (NaN, ±Infinity,
+most N times per entry, whose array inputs have at most N elements and whose
+string inputs have at most max(N, L) code units, L derived from the
+function's own literals, violates the property — over every JavaScript number (NaN, ±Infinity,
 fractions, unsafe integers and −0 included) and every dense array (an array
 input with holes, such as `new Array<number>(2)`, reads `undefined`, which
 the element sort cannot hold: it is outside the analyzed domain). It is not
