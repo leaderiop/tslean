@@ -1,5 +1,5 @@
 import type { Assumption, AssumptionId, SourceSpan, TsirType } from "@ts-lean/tsir"
-import type { CheckerAdapter, Node, SourceFile } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, VariableDeclaration, VariableDeclarationList } from "./tsapi.ts"
 import { certain, InfiniteLiteralTypeError, SyntaxKind } from "./tsapi.ts"
 import { spanOf } from "./span.ts"
 
@@ -69,11 +69,23 @@ export interface AnyScan {
  * pattern, which holds no extracted declaration. A node of the statement outside every declarator (the statement, a
  * modifier, the declaration list) has no `declarator` and is held by each declaration of the statement. */
 export interface UnknownNode extends SourceSpan {
-  readonly declarator?: { readonly name: string | undefined }
+  readonly declarator?: Declarator
+}
+
+/** A declarator of a top-level variable statement: its own `name` (undefined for a binding pattern) and the `names` of
+ * every identifier declarator of the same statement, itself included, so a holder test can tell the declarator's own
+ * instances (`name__<key>`) from a sibling whose name merely extends it (`g` and `g__x`, T-CHK-37). */
+export interface Declarator {
+  readonly name: string | undefined
+  readonly names: readonly string[]
 }
 
 /** Where the walk is, relative to the top-level variable statements: the declarator is what holds an unknown. */
-type Owner = { readonly at: "other" } | { readonly at: "statement" } | { readonly at: "list" } | { readonly at: "declarator"; readonly name: string | undefined }
+type Owner =
+  | { readonly at: "other" }
+  | { readonly at: "statement" }
+  | { readonly at: "list"; readonly names: readonly string[] }
+  | ({ readonly at: "declarator" } & Declarator)
 
 /** `any`-typed values are trust points: the checker's type carries no
  * information, so every consuming statement inherits unverified behavior.
@@ -109,7 +121,7 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
     const here = ownerOf(node, owner)
     if (!answered) {
       const at = spanOf(node, sourceFile, repoRoot)
-      unknowns.push(here.at === "declarator" ? { ...at, declarator: { name: here.name } } : at)
+      unknowns.push(here.at === "declarator" ? { ...at, declarator: { name: here.name, names: here.names } } : at)
     } else if (type !== undefined && adapter.typeFacts(type).has("any")) {
       const key = `${node.getStart(sourceFile)}:${node.getEnd()}`
       if (!seenSpans.has(key)) {
@@ -126,12 +138,17 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
 /** The owner of `node`, a child of a node owned by `parent`: a top-level variable statement's declaration list, then
  * each of its declarators (named by its identifier, undefined for a pattern); everything below a declarator is its. */
 function ownerOf(node: Node, parent: Owner): Owner {
-  if (parent.at === "statement" && node.kind === SyntaxKind.VariableDeclarationList) return { at: "list" }
-  if (parent.at === "list" && node.kind === SyntaxKind.VariableDeclaration) {
-    const name = (node as unknown as { readonly name: Node }).name
-    return { at: "declarator", name: name.kind === SyntaxKind.Identifier ? (name as unknown as { readonly text: string }).text : undefined }
+  if (parent.at === "statement" && node.kind === SyntaxKind.VariableDeclarationList) {
+    return { at: "list", names: (node as VariableDeclarationList).declarations.flatMap((declaration) => declaratorName(declaration) ?? []) }
   }
+  if (parent.at === "list" && node.kind === SyntaxKind.VariableDeclaration) return { at: "declarator", name: declaratorName(node), names: parent.names }
   return parent
+}
+
+/** The identifier a variable declarator binds; undefined for a binding pattern. */
+function declaratorName(declaration: Node): string | undefined {
+  const name = (declaration as VariableDeclaration).name
+  return name.kind === SyntaxKind.Identifier ? name.text : undefined
 }
 
 /** The trust assumptions for a scan's `any`-typed values, ids assigned now (the

@@ -39,6 +39,34 @@ async function extract(dir: string, at?: number): Promise<Result & { readonly tr
   }
 }
 
+/** Every extracted function and constant of the program, by name. */
+function declared(result: Result): string[] {
+  return result.program.modules.flatMap((m) => [...m.functions.map((f) => f.name), ...m.constants.map((c) => c.name)]).sort()
+}
+
+/** For each `trust.ts` read index of a fixture (`expected[at]` lists the declarations a fault at read `at` refuses), the
+ * exact outcome rows of `names`, the declarations left in the program, and the declaration each TSL-E241 names. */
+function faultEveryRead(fixture: string, names: readonly string[], expected: readonly (readonly string[])[]): void {
+  const dir = `${DIR}/${fixture}`
+  it(`${fixture}: the fixture makes exactly the ${expected.length} trust.ts reads the table describes`, async () => {
+    const result = await extract(dir, Number.POSITIVE_INFINITY)
+    expect(result.trustReads).toBe(expected.length)
+  })
+  for (const [at, refused] of expected.entries()) {
+    it(`${fixture}: trust scan, fault at read ${at}: refuses ${refused.length === 0 ? "nothing" : refused.join(" and ")}`, async () => {
+      const result = await extract(dir, at)
+      expect(result.trustReads).toBe(expected.length)
+      const want = Object.fromEntries(names.map((name) => [name, refused.includes(name) ? "refused:TSL-E241" : "extracted:"]))
+      expect(rows(result, dir)).toEqual(want)
+      expect(declared(result)).toEqual(names.filter((name) => !refused.includes(name)).sort())
+      const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\S+) is not trusted/.exec(d.message)?.[1])
+      expect(messages.sort()).toEqual([...refused].sort())
+    })
+  }
+}
+
+const repeat = (names: readonly string[], times: number): (readonly string[])[] => Array.from({ length: times }, () => names)
+
 /** A statement with several declarators has one span and, before T-CHK-37 (C09.38), one contained-failure boundary: a
  * panic while lowering one declarator rolled the whole statement back and refused only the FIRST declarator's name (the
  * others had no outcome row at all), and a trust-scan unknown in one declarator refused every sibling (they all carry the
@@ -99,42 +127,26 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
    * ok2's (6-8), then the same for `z` (9-14) and the end-of-file token (15). A fault on a declarator's node refuses that
    * declarator alone; a fault on the statement, its modifier or its list (no declarator's node) refuses each declarator
    * of the statement; the innocent `z` is refused only by a fault in its own statement. */
-  const expected: readonly (readonly string[])[] = [
-    ["ok1", "ok2"],
-    ["ok1", "ok2"],
-    ["ok1", "ok2"],
-    ["ok1"],
-    ["ok1"],
-    ["ok1"],
-    ["ok2"],
-    ["ok2"],
-    ["ok2"],
-    ["z"],
-    ["z"],
-    ["z"],
-    ["z"],
-    ["z"],
-    ["z"],
+  faultEveryRead("scan", ["ok1", "ok2", "z"], [...repeat(["ok1", "ok2"], 3), ...repeat(["ok1"], 3), ...repeat(["ok2"], 3), ...repeat(["z"], 6), []])
+
+  /** An unknown DEEP in a declarator's subtree holds that declarator: over
+   * `export const f = (): number => { const y = 1; return y }, k = 2` + `export const z = 9`, the 26 reads are the
+   * statement, `export` and list (0-2), f's declarator and everything under it (3-15, the nested `const y = 1` included:
+   * a nested variable declaration is not a new top-level declarator, else the unknown would be charged to a `y` that is
+   * no extracted declaration and f would be trusted), k's declarator (16-18), z's statement (19-24) and end of file (25). */
+  faultEveryRead("nested", ["f", "k", "z"], [...repeat(["f", "k"], 3), ...repeat(["f"], 13), ...repeat(["k"], 3), ...repeat(["z"], 6), []])
+
+  /** A sibling whose name extends another's is its own declarator, not collateral: `ab` is not held by `a`, and `g__x`
+   * (spelled like an instance of `g`) is not held by `g`, nor `g` by `g__x`. */
+  faultEveryRead("prefix", ["a", "ab", "g", "g__x", "z"], [
+    ...repeat(["a", "ab", "g", "g__x"], 3),
+    ...repeat(["a"], 3),
+    ...repeat(["ab"], 3),
+    ...repeat(["g"], 3),
+    ...repeat(["g__x"], 3),
+    ...repeat(["z"], 6),
     [],
-  ]
-
-  it("the scan fixture makes exactly the 16 trust.ts reads the table describes", async () => {
-    const result = await extract(`${DIR}/scan`, Number.POSITIVE_INFINITY)
-    expect(result.trustReads).toBe(expected.length)
-  })
-
-  for (const [at, refused] of expected.entries()) {
-    it(`trust scan, fault at read ${at}: refuses ${refused.length === 0 ? "nothing" : refused.join(" and ")}`, async () => {
-      const dir = `${DIR}/scan`
-      const result = await extract(dir, at)
-      expect(result.trustReads).toBe(expected.length)
-      const want = Object.fromEntries(["ok1", "ok2", "z"].map((name) => [name, refused.includes(name) ? "refused:TSL-E241" : "extracted:"]))
-      expect(rows(result, dir)).toEqual(want)
-      expect(constants(result)).toEqual(["ok1", "ok2", "z"].filter((name) => !refused.includes(name)))
-      const messages = result.program.diagnostics.filter((d) => d.code === "TSL-E241").map((d) => /so (\S+) is not trusted/.exec(d.message)?.[1])
-      expect(messages.sort()).toEqual([...refused].sort())
-    })
-  }
+  ])
 
   /** A generic arrow declarator yields instances named `g__<key>`, not `g`: an unknown on g's declarator node (read 3:
    * statement, `export`, list, then the declarator) holds every instance of g, and not the sibling h. */

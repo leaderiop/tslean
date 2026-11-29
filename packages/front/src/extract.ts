@@ -17,7 +17,7 @@ import { realmAssumptions } from "./ownership/realm.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
-import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type UnknownNode } from "./trust.ts"
+import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type Declarator, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -265,12 +265,13 @@ function scanModules(program: TsirProgram, project: LoadedProject, repoRoot: str
  * is still not reported extracted). The declarations of one top-level variable
  * statement all carry the statement's span, so an unknown inside one of its
  * declarators holds only the declarations of that declarator: its name, or an
- * instance of it (`name__<key>`, a generic arrow); a sibling declarator is not
- * collateral (T-CHK-37). */
+ * instance of it (`name__<key>`, a generic arrow; see `ownsDeclaration` for a
+ * sibling whose name extends it); a sibling declarator is not collateral
+ * (T-CHK-37). */
 function refuseUnanswered(program: TsirProgram, outcomes: LoweredOutcome[], scans: ReadonlyMap<string, AnyScan>): void {
   const refusals: LateRefusal[] = []
   const holds = (decl: string, outer: SourceSpan, inner: UnknownNode): boolean =>
-    outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end && (inner.declarator === undefined || ownsDeclaration(inner.declarator.name, idName(decl)))
+    outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end && (inner.declarator === undefined || ownsDeclaration(inner.declarator, idName(decl)))
   for (const module of program.modules) {
     const unknowns = scans.get(module.path)?.unknowns ?? []
     if (unknowns.length === 0) continue
@@ -289,10 +290,18 @@ function refuseUnanswered(program: TsirProgram, outcomes: LoweredOutcome[], scan
   refuseAfterLowering(program, outcomes, refusals)
 }
 
-/** Whether a declaration named `declaration` comes from the declarator named `declarator` (undefined: a binding
- * pattern, which yields no extracted declaration): the declarator's own name, or a monomorphic instance of it. */
-function ownsDeclaration(declarator: string | undefined, declaration: string): boolean {
-  return declarator !== undefined && (declaration === declarator || declaration.startsWith(`${declarator}__`))
+/** Whether a declaration named `declaration` comes from `declarator` (a binding pattern, name undefined, yields no
+ * extracted declaration): its own name, or a monomorphic instance of it (`name__<key>`). The owner is the LONGEST
+ * declarator name of the statement the declaration equals or extends by `__`, so a sibling whose name extends another's
+ * (`g` and `g__x`) is its own declarator, not an instance of `g`. This is exact: an instance key starts with a type
+ * encoding (`num`, `lit(…)`, `ref(…)`, …) and joins its parts with a single `_`, so an instance of `g` never extends
+ * a sibling `g__x` by `__`, and an instance named exactly like a sibling would already be a duplicate declaration id. */
+function ownsDeclaration(declarator: Declarator, declaration: string): boolean {
+  if (declarator.name === undefined) return false
+  const owner = declarator.names
+    .filter((name) => declaration === name || declaration.startsWith(`${name}__`))
+    .reduce<string | undefined>((longest, name) => (longest === undefined || name.length > longest.length ? name : longest), undefined)
+  return owner === declarator.name
 }
 
 /** Attach trust assumptions per module: ts-ignore comment scans, `any`-typed
