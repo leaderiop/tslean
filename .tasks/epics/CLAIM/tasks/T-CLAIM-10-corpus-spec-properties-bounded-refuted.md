@@ -21,6 +21,9 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - ".reports/tsl/drt/nightly.json"
   - ".reports/tsl/census/qadi.json"
+  - "scripts/check-report-claims.mjs"
+  - "spec/components/013-tsl-report.md"
+  - "spec/README.md"
 kpis: [TSL-S8]
 adrs: [ADR-EL-015]
 evidence: []

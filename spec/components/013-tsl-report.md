@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.12 |
+> | Revision | 1.13 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.13 (2026-11-29): CCR-EL-240 — T-CLAIM-10 (C08.13; D-08, D-11): §7 records the gate semantics of an intended refutation. The corpus gains `fixtures/apps/spec-claims.ts`, one spec BOUNDED(N) (`grantWhenAllowed`) and one false on purpose (`grantIgnoringRevocation`, REFUTED by `{allowed: true, revoked: true}`, confirmed on real TypeScript with the Lean oracle agreeing). The combined report is unchanged: a REFUTED spec is a claim about the program and keeps failing `verdict` (`<id>: spec is REFUTED`, `ts-lean report` exit 1); no format change (D-08). The corpus mode of `scripts/check-report-claims.mjs` alone excuses that one reason for the declarations of `CORPUS_INTENDED_REFUTATIONS`, each required present, REFUTED and confirmed by both replays; the path mode never applies the list; a forged REFUTED without its replay record still fails `claimInvariants`. |
 > | Change History | 1.12 (2026-10-11): CCR-EL-238 — T-CLAIM-09 (C08.11; D-08 Decision 1, D-10 §8): §7 reads `smt-analyze/4` (the bench entries of `ts-lean analyze --bench` carry `module` and `fn`; EL-COMP-010 revision 1.10) and an `smt-analyze/3` document is refused like an `smt-analyze/2` one. §7 records the decision on the bench: it stays OUTSIDE `tsl-claims/0`, on purpose. The seeded functions (`bench.ts#wrongOp`, …) are not declarations of the verified program (no verify row, no TSIR hash), and an entry REFUTED by its seeded bug is the bench working, which the verdict would read as a refuted spec; a combined report that carried it would need a format change of its own, which D-08 does not allow after the one `smt-analyze/4` bump. What the report does with the bench is check it: `claimInvariants` runs on the smt input, so a bench entry that names a ghost function, a module other than `bench.ts`, a repeated or a missing function fails the verdict (`smt input: bench.entries[i] ("v:bench.ts#<fn>"): …`) and the gate exits 1. |
 > | Change History | 1.11 (2026-10-11): CCR-EL-235 — T-P3-13: §4 says the `exact-boundary` register entry comes from a TSIR assumption of kind `exact` (EL-COMP-005 revision 1.20, `tsir/0.4`; it was a `cast`), and the §1.3 report example shows `tsir/0.4`. The entry, its id and its scope do not change. |
 > | Change History | 1.10 (2026-10-11): CCR-EL-205 — T-TRK-19 (T19; D-01, D-11): §4 states how the `fixture-deviation` register entry cites its provenance row. The row is identified by the module in the entry's id (`d:fixture.<module>`); the entry's `source` is file-level, `{ file: "fixtures/README.md", line: 1, column: 1 }` (a `source` is a `{ file, line, column }` location with numeric `line` and `column`, so `1, 1` stands for "the file"), and never a line of the README. The README is hand-edited and append-only, so a line number made `report.sha256` (and the committed corpus digest) move whenever a row was added above the deviation row. A report is now byte-identical under any README edit that leaves the deviation row's text unchanged. No other field, level or verdict changes; the one changed value in the committed digest is `report.sha256` (and `bytes` where the line number's digit count differs). |
@@ -600,3 +601,22 @@ the freshly extracted module and every row to equal verify's: a hash edited
 in the document, or evidence produced for another TSIR, fails. A failing
 sub-command fails the gate with its exit code and output; nothing is skipped.
 Check step `90-report-claims.mjs` runs this mode.
+
+**An intended refutation (T-CLAIM-10, C08.13).** The corpus carries one spec that
+is false on purpose, `fixtures/apps/spec-claims.ts#grantIgnoringRevocation`
+(its sibling `grantWhenAllowed` is BOUNDED(N)), so the combined report, analyze,
+DRT and step 90 exercise a real REFUTED end to end. A refuted spec is a claim
+about the program, not a tool failure, and the combined report records it as it
+is: headline REFUTED with its confirming replay record, `summary.REFUTED` counts
+it, and `verdict` is `fail` with the reason `<id>: spec is REFUTED` (`ts-lean
+report` exits 1), with no format change (D-08). The gate's no-argument mode
+judges that document with `checkCorpusClaims`: a `fail` whose every reason is
+`<id>: spec is REFUTED` for an id of `CORPUS_INTENDED_REFUTATIONS` (declaration id
+to why the spec is false) passes, and only when each listed declaration is
+present, REFUTED, and has a counterexample whose TypeScript replay confirmed it
+(`replay.confirmed`) with the Lean oracle agreeing (`replay.lean.k` = `agree`).
+A listed declaration that is gone, no longer REFUTED or not agreed by Lean fails
+the gate, so the exhibit cannot rot; any other REFUTED, and every other reason,
+fails as before; a forged REFUTED without its replay record fails
+`claimInvariants`. The path mode never applies the list: another project's
+declaration of the same id is not the corpus's exhibit.
