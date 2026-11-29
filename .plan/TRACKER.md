@@ -352,11 +352,3 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-BLT-32](../.tasks/epics/BLT/tasks/T-BLT-32-boolean-operator-with-an-option-boolean-operand.md) | `c \|\| p` with `c: boolean` and `p: boolean \| undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics | `claimed` | wf4-impl-T-BLT-32 | `packages/translate/src/expr.ts`, `packages/translate/test/truthiness.test.ts`, `packages/translate/test/fixtures/truthiness/**` |
