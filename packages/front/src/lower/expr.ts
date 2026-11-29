@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorOriginName, formById, selectForm } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, selectForm } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -39,11 +39,35 @@ function isDiagnostic(value: Lowered): value is Diagnostic {
   return "code" in value
 }
 
-/** Map the checker type at a node through the shared type mapper. */
-function typeAt(ctx: LowerContext, node: Node): TsirType {
+/** The checker type at a node, through the shared type mapper: the mapped type, or the mapper's refusal.
+ * A refusal is never a `TsirType` (T-BLT-24, C03.22): a type with a refused part anywhere inside it
+ * (`Map<string | number, number>`'s key) is a refusal too, so no caller can hand a diagnostic-shaped type
+ * to `selectForm` or into the IR. */
+type TypeAt = { readonly type: TsirType } | { readonly refusal: Diagnostic }
+
+function typeAt(ctx: LowerContext, node: Node): TypeAt {
   const type = certain(() => ctx.adapter.typeAt(node))
   if (type === undefined) throw new Error(`lower: no checker type at SyntaxKind ${node.kind}`)
-  return mapType(ctx.types, type, node, 0) as TsirType
+  const mapped = mapType(ctx.types, type, node, 0)
+  if ("code" in mapped) return { refusal: mapped }
+  const embedded = findEmbeddedDiagnostic(mapped)
+  return embedded === undefined ? { type: mapped } : { refusal: embedded }
+}
+
+/** The DEFERRED refusal (TSL-S1): a site with no fallback of its own keeps the mapper's refusal in the node's type
+ * slot, because a consumer may still replace that type (a `null` literal under an annotation, an `unknown` local
+ * under `typeof`), and the declaration-level guard (`findEmbeddedDiagnostic` in `lowerFunctionLike` and the module
+ * constant path) refuses any declaration that still carries one. This is the one place a `Diagnostic` stands in a
+ * `TsirType` slot; a site that DECIDES on the type (`selectForm`, the constructor forms) reads the tagged `TypeAt`
+ * instead and never sees it (T-BLT-24, C03.22). */
+function deferredType(typed: TypeAt): TsirType {
+  return "type" in typed ? typed.type : (typed.refusal as unknown as TsirType)
+}
+
+/** Refuse the expression with the type mapper's own refusal (its code, its reason), recorded like `refuseExpr`. */
+function refuseType(ctx: LowerContext, typed: { readonly refusal: Diagnostic }): Diagnostic {
+  ctx.diagnostics.push(typed.refusal)
+  return typed.refusal
 }
 
 function ctxSpan(ctx: LowerContext, node: Node): SourceSpan {
@@ -117,7 +141,7 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.TypeOfExpression: {
       const operand = lowerExpr(ctx, childOf(node, 0))
       if (isDiagnostic(operand)) return operand
-      const type = typeAt(ctx, node)
+      const type = deferredType(typeAt(ctx, node))
       return { k: "typeTest", op: "typeof", arg: operand, value: null, type, span: ctxSpan(ctx, node) }
     }
     case 216: // SyntaxKind.TaggedTemplate — present at runtime, not in the static declarations
@@ -171,13 +195,13 @@ function childOf(node: Node, index: number): Node {
 }
 
 function lit(ctx: LowerContext, node: Node, value: string | number | boolean | null): Lowered {
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "lit", value, type, span: ctxSpan(ctx, node) }
 }
 
 function bigintLit(ctx: LowerContext, node: Node): Lowered {
   const text = (node as unknown as { text: string }).text
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "lit", value: { bigint: text.replace(/n$/, "") }, type, span: ctxSpan(ctx, node) }
 }
 
@@ -197,23 +221,20 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   // aliases and re-exports), never by the identifier's text.
   const declId = resolveModuleDecl(ctx, node, shorthand)
   if (declId !== undefined) {
-    const type = typeAt(ctx, node)
+    const type = deferredType(typeAt(ctx, node))
     return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
   }
   const local = localOf(ctx, node, shorthand)
   if (local !== undefined) {
-    let type = typeAt(ctx, node)
-    if (isTypeDiagnostic(type as TsirType | Diagnostic)) {
-      // Flow narrowing can leave a type with no TSIR shape (`T & {}` after
-      // `x === undefined` on a `T`). Narrowing is not modelled (the frontier
-      // report records it), so the reference keeps its DECLARED type.
-      // A reference with no mappable declared type either (`unknown`) keeps
-      // the diagnostic-shaped type: `typeof x === "…"` tests are legal over
-      // it, and the function-level guard in `lowerFunctionLike` refuses any
-      // function that still carries one.
-      const declared = declaredTypeOf(ctx, node)
-      if (declared !== undefined) type = declared
-    }
+    const typed = typeAt(ctx, node)
+    // Flow narrowing can leave a type with no TSIR shape (`T & {}` after
+    // `x === undefined` on a `T`). Narrowing is not modelled (the frontier
+    // report records it), so the reference keeps its DECLARED type.
+    // A reference with no mappable declared type either (`unknown`) keeps
+    // the deferred refusal: `typeof x === "…"` tests are legal over it, and
+    // the function-level guard in `lowerFunctionLike` refuses any function
+    // that still carries one.
+    const type = "type" in typed ? typed.type : (declaredTypeOf(ctx, node) ?? deferredType(typed))
     return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
@@ -265,12 +286,12 @@ function declaredTypeOf(ctx: LowerContext, node: Node): TsirType | undefined {
   if (symbol === undefined) return undefined
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   if (declared === undefined) return undefined
-  const mapped = mapType(ctx.types, declared, node, 0) as TsirType | Diagnostic
+  const mapped = mapType(ctx.types, declared, node, 0)
   return isTypeDiagnostic(mapped) ? undefined : mapped
 }
 
 function libConst(ctx: LowerContext, node: Node, model: string): Lowered {
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "libConst", model: model as never, type, span: ctxSpan(ctx, node) }
 }
 
@@ -309,7 +330,7 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   const name = (view.name as unknown as { text: string }).text
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
 }
 
@@ -336,11 +357,11 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (name !== undefined) {
     if (typeof name !== "string") return name
     const optionalChain = view.questionDotToken !== undefined
-    return { k: "field", obj: arr, name, optionalChain, type: typeAt(ctx, node), span: ctxSpan(ctx, node) }
+    return { k: "field", obj: arr, name, optionalChain, type: deferredType(typeAt(ctx, node)), span: ctxSpan(ctx, node) }
   }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
 }
 
@@ -534,9 +555,22 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // The form is selected ONCE, here, from the row and the lowered types (D-03 §3 "Decide once").
       const row = builtinRow(ref)
       // A constructor no row models never needs the result type (the reason is fixed).
-      const type = ref.placement === "constructor" && row.forms.length === 0 ? undefined : typeAt(ctx, node)
+      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : typeAt(ctx, node)
+      // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
+      // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
+      // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
+      // (`new Map<string | number, number>()`) is refused by the mapper's own kind and code. Any other call
+      // is no form's call, so it stays the opaque external below (its type deferred).
+      const refused = typed !== undefined && "refusal" in typed ? typed : undefined
+      if (refused !== undefined && ref.placement === "constructor") {
+        const reason = ref.owner === "Map" || ref.owner === "Set" ? constructorRefusalReason(ref.owner, args.map((a) => a.type), typeResolverOf(ctx)) : undefined
+        return reason === undefined ? refuseType(ctx, refused) : refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${reason}`)
+      }
+      const type = typed !== undefined && "type" in typed ? typed.type : undefined
       const selected =
-        type === undefined
+        refused !== undefined
+          ? ({ k: "unmodelled", reason: "the call's result type has no TSIR form" } as const)
+          : type === undefined
           ? ({ k: "unmodelled", reason: "no facade row models this call" } as const)
           : selectForm(row, { receiver: receiver === null ? null : receiver.type, args: args.map((a) => a.type), result: type } satisfies FormCall, typeResolverOf(ctx), callShapeFacts(ctx, node, row))
       if (selected.k === "form") {
@@ -560,7 +594,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     // member the catalogue has no form for stay an OPAQUE external: never the short form, which would be
     // a different program (T-P0-29/T-P0-30).
     if (origin.k === "package" || origin.k === "lib") {
-      const type = typeAt(ctx, node)
+      const type = deferredType(typeAt(ctx, node))
       const name =
         origin.k === "package"
           ? `${origin.pkg}/${origin.module}#${origin.export}`
@@ -584,7 +618,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     // call site's type-argument tuple; the callee is the instance id.
     const instance = ctx.mono?.instanceByCall.get(node)
     if (instance !== undefined) {
-      const type = typeAt(ctx, node)
+      const type = deferredType(typeAt(ctx, node))
       return { k: "call", callee: instance.id, args, type, span: ctxSpan(ctx, node) }
     }
     const named = moduleDeclId(ctx, callee)
@@ -593,12 +627,12 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
     const declId = resolveModuleDecl(ctx, callee)
     if (declId !== undefined) {
-      const type = typeAt(ctx, node)
+      const type = deferredType(typeAt(ctx, node))
       return shortCircuitOptionalCall(ctx, node, { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) })
     }
     const local = localOf(ctx, callee)
     if (local !== undefined) {
-      const type = typeAt(ctx, node)
+      const type = deferredType(typeAt(ctx, node))
       return shortCircuitOptionalCall(ctx, node, { k: "call", callee: local, args, type, span: ctxSpan(ctx, node) })
     }
     return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
@@ -634,7 +668,7 @@ function lowerRestArguments(ctx: LowerContext, node: Node, argumentNodes: readon
   if (declared === undefined) return refuseExpr(ctx, "TSL-E214", node, `call of ${calleeText}: the rest parameter has no checker type`)
   const mapped = mapType(ctx.types, declared, node, 0)
   if ("code" in mapped) return mapped
-  const list = restListOf(ctx.types, mapped as TsirType)
+  const list = restListOf(ctx.types, mapped)
   if (list.k === "tuple") return refuseTupleRestCall(ctx, (node as unknown as { expression: Node }).expression, calleeText)
   if (list.k === "other") return refuseExpr(ctx, "TSL-E230", node, `call of ${calleeText}, whose rest parameter is neither an array nor a tuple`)
   const out: TsirExpr[] = []
@@ -755,7 +789,7 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(l)) return l
   const r = lowerExpr(ctx, right)
   if (isDiagnostic(r)) return r
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
 
   if (operator === SyntaxKind.PlusToken) {
     if (isNumType(l.type) && isNumType(r.type)) {
@@ -888,13 +922,13 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
   if (view.operator === SyntaxKind.MinusToken) {
     const operand = lowerExpr(ctx, view.operand)
     if (isDiagnostic(operand)) return operand
-    const type = typeAt(ctx, node)
+    const type = deferredType(typeAt(ctx, node))
     return { k: "num", op: "neg", args: [operand], type, span: ctxSpan(ctx, node) }
   }
   if (view.operator === SyntaxKind.ExclamationToken) {
     const operand = lowerExpr(ctx, view.operand)
     if (isDiagnostic(operand)) return operand
-    const type = typeAt(ctx, node)
+    const type = deferredType(typeAt(ctx, node))
     return { k: "not", arg: operand, type, span: ctxSpan(ctx, node) }
   }
   if (view.operator === SyntaxKind.PlusPlusToken || view.operator === SyntaxKind.MinusMinusToken) {
@@ -923,20 +957,18 @@ function lowerConditional(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(thenBranch)) return thenBranch
   const elseBranch = lowerExpr(ctx, view.whenFalse)
   if (isDiagnostic(elseBranch)) return elseBranch
-  let type = typeAt(ctx, node)
-  if (isTypeDiagnostic(type as TsirType | Diagnostic)) {
+  const typed = typeAt(ctx, node)
+  let type: TsirType
+  if ("refusal" in typed) {
     // The checker types `c ? {} : { a }` as a union that is not a mappable
     // tagged union. The conditional's value is one of its branches, so the
     // type is the branches' common type, else the type the context demands.
     const common = JSON.stringify(thenBranch.type) === JSON.stringify(elseBranch.type) ? thenBranch.type : undefined
-    const contextual = contextualType(ctx, node)
-    const resolved = common !== undefined && !isTypeDiagnostic(common) ? common : contextual
-    if (resolved === undefined) {
-      const diagnostic = type as unknown as Diagnostic
-      ctx.diagnostics.push(diagnostic)
-      return diagnostic
-    }
+    const resolved = common !== undefined && !isTypeDiagnostic(common) ? common : contextualType(ctx, node)
+    if (resolved === undefined) return refuseType(ctx, typed)
     type = resolved
+  } else {
+    type = typed.type
   }
   return { k: "cond", test, then: thenBranch, else: elseBranch, type, span: ctxSpan(ctx, node) }
 }
@@ -1093,7 +1125,7 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const before = sources.slice(0, spreadIndex).flatMap(fieldsOf)
     const after = sources.slice(spreadIndex + 1).flatMap(fieldsOf)
     if (before.every((f) => isTotalPure(f.value)) && (before.length === 0 || !spreadMayOverride(ctx, base.type, before.map((f) => f.name)))) {
-      const type = typeAt(ctx, node)
+      const type = deferredType(typeAt(ctx, node))
       return { k: "spreadUpdate", base, fields: [...before, ...after], type, span: ctxSpan(ctx, node) }
     }
   }
@@ -1101,22 +1133,15 @@ function lowerObjectLiteral(ctx: LowerContext, node: Node): Lowered {
     const refusal = checkMergeSource(ctx, source.node, source.value)
     if (refusal !== undefined) return refusal
   }
-  let type = typeAt(ctx, node)
-  if (isTypeDiagnostic(type)) {
-    const contextual = contextualType(ctx, node)
-    if (contextual === undefined) {
-      const diagnostic = type as unknown as Diagnostic
-      ctx.diagnostics.push(diagnostic)
-      return diagnostic
-    }
-    type = contextual
-  }
+  const typed = typeAt(ctx, node)
+  const type = "type" in typed ? typed.type : contextualType(ctx, node)
+  if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "spreadMerge", sources, type, span: ctxSpan(ctx, node) }
 }
 
 function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]): Lowered {
-  const type = typeAt(ctx, node)
-  let decl = (type as unknown as { readonly decl?: TypeId }).decl
+  const typed = typeAt(ctx, node)
+  let decl = "type" in typed && typed.type.k === "ref" ? typed.type.decl : undefined
   if (decl === undefined) {
     // The literal's own type is not a named record (`{}` has no properties,
     // `{ xs: [] }` has an unmappable `never[]` member): the record is the one
@@ -1254,7 +1279,7 @@ function contextualRecordFor(ctx: LowerContext, node: Node, names: readonly stri
 function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
   const contextual = certain(() => ctx.adapter.contextualType(node))
   if (contextual === undefined) return undefined
-  const mapped = mapType(ctx.types, contextual, node, 0) as TsirType | Diagnostic
+  const mapped = mapType(ctx.types, contextual, node, 0)
   return isTypeDiagnostic(mapped) ? undefined : mapped
 }
 
@@ -1541,18 +1566,12 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
     if (isDiagnostic(lowered)) return lowered
     items.push({ k: "item", value: lowered })
   }
-  let type = typeAt(ctx, node)
-  if (findEmbeddedDiagnostic(type) !== undefined) {
-    // `[]` is typed `never[]`, which has no TSIR type: the element type is
-    // the one the context demands (`const s: State = { xs: [] }`).
-    const contextual = contextualType(ctx, node)
-    if (contextual === undefined || findEmbeddedDiagnostic(contextual) !== undefined) {
-      const embedded = findEmbeddedDiagnostic(type)!
-      ctx.diagnostics.push(embedded)
-      return embedded
-    }
-    type = contextual
-  }
+  const typed = typeAt(ctx, node)
+  // `[]` is typed `never[]`, which has no TSIR type: the element type is
+  // the one the context demands (`const s: State = { xs: [] }`).
+  const contextual = "type" in typed ? undefined : contextualType(ctx, node)
+  const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
+  if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "array", items, type, span: ctxSpan(ctx, node) }
 }
 
@@ -1581,7 +1600,7 @@ function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
       parts.push({ k: "lit", value: text, type: { k: "str" }, span: ctxSpan(ctx, node) })
     }
   }
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "strConcat", parts, type, span: ctxSpan(ctx, node) }
 }
 
@@ -1626,13 +1645,14 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       const name = (parameter.name as unknown as { readonly text: string }).text
       const id = bindLocal(ctx, parameter.name, name)
       const declared = certain(() => ctx.adapter.typeAt(parameter.name))
-      const paramType = (declared === undefined
-        ? refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
-        : mapType(ctx.types, declared, parameter.name, 0)) as TsirType
+      if (declared === undefined) return refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
+      const mappedParam = mapType(ctx.types, declared, parameter.name, 0)
+      // A refused parameter type refuses the lambda by its kind (T-BLT-24: never a diagnostic-shaped type in the IR).
+      const paramType = deferredType("code" in mappedParam ? { refusal: mappedParam } : { type: mappedParam })
       // A rest lambda is a closure of ONE list parameter flagged `rest`, as a declaration is (`tsir/0.6`, T-CHK-25, mirrors
       // module.ts); a tuple rest is refused by kind.
       if (parameter.dotDotDotToken !== undefined) {
-        if ("code" in paramType) return paramType as unknown as Diagnostic
+        if ("code" in mappedParam) return mappedParam
         const list = restListOf(ctx.types, paramType)
         if (list.k === "tuple") return refuseTupleRestParameter(ctx, parameter.name, name)
         if (list.k === "other") return refuseOtherRestParameter(ctx, parameter.name, name)
@@ -1697,7 +1717,7 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     }
   }
 
-  const type = typeAt(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
   return { k: "lambda", params, body: body as TsirExpr | TsirStmt[], captures, type, span: ctxSpan(ctx, node) }
 }
 
@@ -1793,7 +1813,8 @@ function lowerAsCast(ctx: LowerContext, node: Node): Lowered {
   if (declaredCast === undefined) {
     return refuseExpr(ctx, "TSL-E214", view.type, "cast target has no checker type")
   }
-  const mapped = mapType(ctx.types, declaredCast, view.type, 0) as TsirType
+  const cast = mapType(ctx.types, declaredCast, view.type, 0)
+  const mapped = deferredType("code" in cast ? { refusal: cast } : { type: cast })
   const assumption = freshAssumption(ctx, node, "cast", "`as` cast recorded for TSL-S4")
   return { k: "assumeCast", arg: inner, to: mapped, assumption, type: mapped, span: ctxSpan(ctx, node) }
 }
@@ -1803,7 +1824,8 @@ function lowerNonNull(ctx: LowerContext, node: Node): Lowered {
   const inner = lowerExpr(ctx, view.expression)
   if (isDiagnostic(inner)) return inner
   const assumption = freshAssumption(ctx, node, "nonNull", "`!` non-null assertion recorded for TSL-S4")
-  const mapped = mapType(ctx.types, typeAtHandle(ctx, node), node, 0) as TsirType
+  const nonNull = mapType(ctx.types, typeAtHandle(ctx, node), node, 0)
+  const mapped = deferredType("code" in nonNull ? { refusal: nonNull } : { type: nonNull })
   return {
     k: "assumeCast",
     arg: inner,

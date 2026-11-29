@@ -273,12 +273,19 @@ describe("(b) every construction path runs the relation (T-FLOW-08)", () => {
     ["nrExtFill", 517, "argument 1 of es/Array#prototype.fill"],
     ["nrExtMapSet", 518, "argument 2 of es/Map#prototype.set"],
     ["nrExtArrayFrom", 513, "argument 1 of es/ArrayConstructor#from"],
-    ["nrExtSetConstructor", 521, "at `[]`: the value there is an array"],
     ["nrExtReplaceCallback", 545, "argument 2 of es/String#prototype.replace"],
   ])("%s is refused with a located TSL-E305 (line %i)", async (name, line, why) => {
     const result = await exactResult()
     expect(result.outcomes.find((o) => o.decl === `v:${REL}#${name}`)).toMatchObject({ status: "refused", codes: ["TSL-E305"] })
     expect(result.program.diagnostics.find((d) => d.code === "TSL-E305" && d.span.file === REL && d.span.line === line)?.message).toContain(why)
+  }, 60_000)
+
+  it("a library `new` whose array's element type is not the constructed Set's is no form's call: refused TSL-E205 by kind before any flow (T-BLT-24, C03.23)", async () => {
+    // `new Set<Len>([xs])` was accepted as `Set.new:array` with no element comparison and then refused by the relation (E305);
+    // the form now compares the element types, so the call is refused by its kind first and never reaches the relation.
+    const result = await exactResult()
+    expect(result.outcomes.find((o) => o.decl === `v:${REL}#nrExtSetConstructor`)).toMatchObject({ status: "refused", codes: ["TSL-E205"] })
+    expect(result.program.diagnostics.find((d) => d.code === "TSL-E205" && d.span.file === REL && d.span.line === 521)?.message).toContain("new Set: a mismatched element type: the array's element type differs from the constructed Set's")
   }, 60_000)
 
   it("a modelled (facade) library method is refused at its argument; a record argument is not a flow", async () => {

@@ -243,6 +243,31 @@ function setConstructorRejection(arg: TsirType, result: TsirType, types: TypeRes
   const source = types.resolve(arg)
   void result
   if (source.k === "set") return "a mismatched element type: the argument Set's element type differs from the constructed Set's"
+  // C03.23: an array whose element type is not the constructed Set's (`new Set<number | undefined>(nums)`).
+  if (source.k === "array") return "a mismatched element type: the array's element type differs from the constructed Set's"
+  return `${constructorArgKind(source)}: \`new Set\` is modelled for no argument, an array, or a Set of the same element type`
+}
+
+/** Whether a value is TSIR-type-shaped at all: a refusal diagnostic (it has no `k`) never is. */
+function isTypeShaped(value: TsirType): boolean {
+  return typeof (value as { readonly k?: unknown }).k === "string"
+}
+
+/** The reason a `new Map(arg)` / `new Set(arg)` whose constructed type the model does not represent is refused,
+ * naming the argument's KIND (C03.26, D-03 §4): an argument of the constructor's own shape (a Map for `new Map`, an
+ * array or a Set for `new Set`) is a mismatched element type; any other names its kind (`null`, `undefined`, a Set
+ * where a Map is expected, an iterator). `undefined` for no argument: nothing to name, the caller refuses with the
+ * type mapper's own refusal. The front calls this in place of `selectForm` when the result type is refused, so
+ * `selectForm` never sees one (C03.22). */
+export function constructorRefusalReason(owner: "Map" | "Set", args: readonly TsirType[], types: TypeResolver): string | undefined {
+  const arg = args[0]
+  if (arg === undefined) return undefined
+  const source = isTypeShaped(arg) ? types.resolve(arg) : arg
+  if (owner === "Map") {
+    if (isTypeShaped(source) && (source.k === "map" || (source.k === "array" && types.resolve(source.elem).k === "tuple"))) return NOT_A_MAP
+    return `${constructorArgKind(source)}: \`new Map\` is modelled for no argument, a Map of the same key and value types, or an array of [key, value] tuples`
+  }
+  if (isTypeShaped(source) && (source.k === "set" || source.k === "array")) return NOT_A_SET
   return `${constructorArgKind(source)}: \`new Set\` is modelled for no argument, an array, or a Set of the same element type`
 }
 
@@ -392,7 +417,7 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call, types) => {
       const arg = call.args[0]
       const result = types.resolve(call.result)
-      if (arg === undefined || result.k !== "map") return NOT_A_MAP
+      if (arg === undefined || result.k !== "map") return constructorRefusalReason("Map", call.args, types) ?? NOT_A_MAP
       const source = types.resolve(arg)
       return source.k === "map" && sameType(source.key, result.key, types) && sameType(source.value, result.value, types) ? undefined : mapConstructorRejection(arg, result, types)
     },
@@ -403,20 +428,31 @@ const FORMS: Record<FormId, CallForm> = {
     accepts: (call, types) => {
       const arg = call.args[0]
       const result = types.resolve(call.result)
-      if (arg === undefined || result.k !== "map") return NOT_A_MAP
+      if (arg === undefined || result.k !== "map") return constructorRefusalReason("Map", call.args, types) ?? NOT_A_MAP
       const entries = entriesOf(arg, result, types)
       return entries === "ok" ? undefined : mapConstructorRejection(arg, result, types)
     },
   },
   "Set.new": { id: "Set.new", args: { min: 0, max: 0 }, accepts: () => undefined },
-  "Set.new:array": { id: "Set.new:array", args: { min: 1, max: 1 }, accepts: (call, types) => (types.resolve(call.args[0]!).k === "array" ? undefined : setConstructorRejection(call.args[0]!, types.resolve(call.result), types)) },
+  // C03.23: the array's element type is the constructed Set's own (`sameType`, as the copy forms compare).
+  "Set.new:array": {
+    id: "Set.new:array",
+    args: { min: 1, max: 1 },
+    accepts: (call, types) => {
+      const arg = call.args[0]!
+      const result = types.resolve(call.result)
+      if (result.k !== "set") return constructorRefusalReason("Set", call.args, types) ?? NOT_A_SET
+      const source = isTypeShaped(arg) ? types.resolve(arg) : arg
+      return isTypeShaped(source) && source.k === "array" && sameType(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
+    },
+  },
   "Set.new:copy": {
     id: "Set.new:copy",
     args: { min: 1, max: 1 },
     accepts: (call, types) => {
       const arg = call.args[0]
       const result = types.resolve(call.result)
-      if (arg === undefined || result.k !== "set") return NOT_A_SET
+      if (arg === undefined || result.k !== "set") return constructorRefusalReason("Set", call.args, types) ?? NOT_A_SET
       const source = types.resolve(arg)
       return source.k === "set" && sameType(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
     },
@@ -434,6 +470,13 @@ export function selectForm(row: { readonly forms: readonly { readonly id: string
   | { readonly k: "form"; readonly form: CallForm }
   | { readonly k: "unmodelled"; readonly reason: string } {
   if (row.forms.length === 0) return { k: "unmodelled", reason: "no facade row models this call" }
+  // A refusal in the result slot is no type (C03.22): no form is tried over it, whatever its `accepts` reads. A Map
+  // or Set constructor names the argument's kind, as it does for a constructed type the model does not represent.
+  if (!isTypeShaped(call.result)) {
+    const owner = row.forms.every(({ id }) => id.startsWith("Map.new")) ? "Map" : row.forms.every(({ id }) => id.startsWith("Set.new")) ? "Set" : undefined
+    const reason = owner === undefined ? undefined : (constructorRefusalReason(owner, call.args, types) ?? (owner === "Map" ? NOT_A_MAP : NOT_A_SET))
+    return { k: "unmodelled", reason: reason ?? "the call's result type has no TSIR form" }
+  }
   let lastReason = "no facade form accepted this call"
   for (const { id } of row.forms) {
     const form = formById(id as FormId)

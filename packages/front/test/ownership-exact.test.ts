@@ -913,7 +913,6 @@ describe("a non-record value handed to a library or external call expecting a re
     ["nrExtMapSet", 518, "structural flow of argument 2 of es/Map#prototype.set (number[]) into its parameter type Len: the value there is an array"],
     ["nrExtPromise", 519, "into its parameter type Len: the value there is an array"],
     ["nrExtArrayFromElements", 520, "into its parameter type Len at `[]`: the value there is an array"],
-    ["nrExtSetConstructor", 521, "into its parameter type Len at `[]`: the value there is an array"],
     ["nrExtStringOf", 522, "into its parameter type Len: the value there is a string"],
     // Second review: the elements a string (its characters), a Map (its
     // `[key, value]` entries) or an array-like record (its index fields)
@@ -932,6 +931,13 @@ describe("a non-record value handed to a library or external call expecting a re
     const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E305" && d.span.file === REL && d.span.line === line)
     expect(diagnostic?.message).toContain(why)
     expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#${name}`)
+  })
+
+  it("nrExtSetConstructor (line 521) is refused TSL-E205 by kind: the array's element type is not the constructed Set's (T-BLT-24, C03.23)", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "nrExtSetConstructor")).toEqual({ status: "refused", codes: ["TSL-E205"] })
+    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E205" && d.span.file === REL && d.span.line === 521)
+    expect(diagnostic?.message).toContain("new Set: a mismatched element type: the array's element type differs from the constructed Set's")
   })
 
   it("an Effect adapter call: `Effect.succeed<Len>(xs)` is refused at the argument; a record is not a flow", async () => {
