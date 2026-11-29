@@ -3,7 +3,7 @@ id: T-CLAIM-EXIT
 title: "Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CLAIM
 lane: process
-status: review
+status: done
 owner: wf4-impl-T-CLAIM-EXIT
 claimed_at: 2026-11-29T18:42:16Z
 size: S
@@ -119,3 +119,23 @@ D-01 §6: each epic exit shows with commands that the judgement really has one o
   3. "TESTED for every declaration DRT ran": 84 of the 88 are TESTED with K and seed equal to the DRT record. The other 4 (`number-guard-erasure.ts`) had 0 agreeing cases (all 200 outside the model) and are `untested`, which is correct under the K ≥ 1 definition (report section 7).
 - Open: none filed. R1 is a wording note for future exit tasks.
 - Next: the reviewer re-runs the report's commands. The corpus document for the tamper probes is rebuilt with the five gate steps (`verify --gate`, `analyze`, `drt --profile pr`, `report`).
+
+### 2026-11-29T19:27Z · wf4-rev-T-CLAIM-EXIT · review → done
+- Reviewer (different agent from the implementer). Approved and merged; every result below reproduced from the worktree, not from the implementer's log.
+- Diff (§9.1): only `.plan/GLOSSARY.md`, `.tasks/reports/CLAIM-exit.md` and this task file (all in `touches`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty; no code changed (Out of scope held); the 5 new glossary rows and the 2 extended rows match the Deliverables, no duplicate row.
+- Acceptance re-run:
+  - `rg -n '"Quot.sound"' packages/*/src` → 1 hit, `cli/src/lean/kernel-audit.ts:48`.
+  - `rg -n -e '"(PROVEN|BOUNDED|TESTED|REFUTED|ASSUMED)"' packages/smt/src packages/drt/src` → exit 1; `rg -n -e '(level|verdict|status):\s*"(PROVEN|…|ASSUMED)"' packages/cli/src --glob '!claims.ts'` → exit 1.
+  - Old formats: only the `commands/verify.ts:543` refusal comment. `analyze.test.ts` has no `describe("aggregateVerdict")` (exit 1).
+  - `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/report.test.ts` → exit 0, 219 passed; per-level `level: "<L>"` counts in claims.test.ts all ≥ 1 (stale 1); the T-PS-21 `[bench]`/`[aggregate]` table at claims.test.ts:56.
+  - `node scripts/check-report-claims.mjs` → exit 0, 40 s (loadavg 19.78).
+  - Own corpus build (`verify --gate`, `analyze`, `drt --profile pr`, `report`, into `.tmp/rev-corpus`): two `report` runs byte-identical (`cmp`); `.summary` ASSUMED 2015, BOUNDED 1, PROVEN 1142, REFUTED 1, TESTED 84, unknown 96, untested 20; 84 TESTED with K = ok + throw of the DRT function record (0 mismatches) and seed = the DRT run seed 1592606800 (D-08 §4: `seed` is the run seed, not the per-function derived seed; the report's "the seed equals its seed" is to be read so); the 4 ran-but-untested are `number-guard-erasure.ts` with "every one of 200 cases was outside the model"; 98 spec headlines (BOUNDED 1, REFUTED 1, unknown 96); 1142 PROVEN theorems, 0 with an empty `assumed`.
+  - C08.1-C08.14 `closed` in `.tasks/TRACKER.md` §5; T-CLAIM-01…10 and T-PS-07 `done`.
+- Deviations judged: (1) accepted: I re-ran the literal pattern (5 hits) and read each: `drt/compare.ts:368` (T-P4-05 per-case bucket), `translate/model-run.ts:32` (T-OUT-17), `front/lower/call-flows.ts:71` (local rule answer), `claims.ts:520/623` (string-shape guards in the owner, not the old `ALLOWED.has` PROVEN rule); `analyze.ts`, `commands/verify.ts` and `smt/src` hold no `aggregateVerdict`, `ReplayVerdict` or axiom set; (2) accepted (`-E` is `--encoding` in ripgrep 15); (3) accepted, matches `judgeFidelity` (`drt.agree < 1` → untested) and D-08; (4) accepted: `node .tasks/tracker.mjs` exits 1 on the branch only on the stale tracker; it is re-run on `main` after the merge's `--write` (below).
+- Probes (throwaway, at the gate's public interface, my own script on my own corpus document; `checkCorpusClaims` violations / path-mode exit): untampered 0 / 1 (failing verdict only, the intended refutation); sorryAx in a PROVEN theorem 4 / 1; kernelChecked false 4 / 1; unknown axiom 4 / 1; REFUTED replay record removed 4 / 1; replay `confirmed: false` 4 / 1; TESTED K + 1 1 / 1; K = 0 untested relabelled TESTED 3 / 1; a PROVEN theorem's `assumed` emptied 9 / 1; BOUNDED spec relabelled PROVEN 3 / 1. Every tamper caught with a located field.
+- Mutations (implementation guarded by the tests the exit relies on; all reverted): `judgeFidelity` `agree < 1` → `< 0`: killed (1 claims.test failure); `judgeTheorem` ignores `kernelChecked`: killed (3); K counts out-of-model cases: killed (2); `check-report-claims.mjs` `confirmedByBoth` → `true`: killed (report.test.ts T-CLAIM-10 "an intended refutation the Lean oracle did not agree with is not excused"). Survivors: none.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (524 tasks valid, 2 stale-tracker warnings by design).
+- Rebased onto `main` 47a5e119 (T-BLT-31 merge + T-BLT-32 claim; no overlap with this diff). R4: no regenerated artifact listed or changed.
+- Full check on the rebased tree (tree 217888382ba0e6a59bb3a226a087f001a34eabfd), detached: `pnpm check` exit 0, `run-check: all steps passed`; vitest 3 failed | 10629 passed, the 3 failures the KNOWN-FAILURE `evaluate-decision.differential` tests; step 90-report-claims ok (38966 ms); loadavg 16.90 at start, 30.55 at end. No flake re-run needed.
+- Baseline-only: yes.
+- Nit (not blocking): report §7 "the seed equals its `seed`" is ambiguous; the recorded seed is the run seed per D-08 §4, which is correct.
