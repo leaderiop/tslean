@@ -3,9 +3,9 @@ id: T-CHK-41
 title: "scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf5-impl-T-CHK-41
+claimed_at: 2026-11-29T20:00:01Z
 size: S
 priority: normal
 depends_on: [T-CHK-13, T-CHK-23, T-CHK-37]
