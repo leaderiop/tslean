@@ -201,37 +201,27 @@ function unifyAgainst(
   }
   const formalUnion = unionConstituents(adapter, formal)
   if (formalUnion !== undefined) {
-    // Prefer constituents that actually BIND a parameter: `T | undefined`
-    // against a string argument must bind T := str, not succeed vacuously
-    // on the undefined leaf.
-    let leafSuccess: Candidates | undefined
-    for (const constituent of formalUnion) {
-      if (constituent === undefined) continue
-      const attempt: Candidates = new Map()
-      for (const [name, list] of candidates) attempt.set(name, [...list])
-      if (!unifyAgainst(adapter, constituent, actual, attempt, mapArg, file, at)) continue
-      const bindsNew = [...attempt].some(([name, list]) => {
-        const previous = candidates.get(name) ?? []
-        return list.length > previous.length
-      })
-      if (bindsNew) {
-        for (const [name, list] of attempt) candidates.set(name, list)
-        return true
-      }
-      leafSuccess ??= attempt
+    // TypeScript first matches the members the two unions share (`undefined` of `T | undefined` against `undefined` of
+    // `number | undefined`) and infers only from what is left (T-CHK-43): T is `number`, never the whole union, and an argument
+    // that is exactly `undefined` binds nothing (another argument or the default decides).
+    const reduced = reduceByMatchingMembers(adapter, formalUnion, actual)
+    if (reduced === "nothing") return true
+    const actuals = reduced ?? [actual]
+    for (const member of actuals) {
+      if (!unifyAgainstFormalUnion(adapter, formalUnion, member, candidates, mapArg, file, at, depth, seen)) return false
     }
-    if (leafSuccess !== undefined) {
-      for (const [name, list] of leafSuccess) candidates.set(name, list)
-      return true
-    }
-    return false
+    return true
   }
   const actualUnion = unionConstituents(adapter, actual)
   if (actualUnion !== undefined) {
+    // Member by member (T-CHK-43): each member is a fresh visit of the same formal, so the formal this call just marked seen must
+    // not short-circuit it (it used to: every member returned at the `seen` guard and nothing was bound).
     const snapshot: Candidates = new Map()
     for (const [name, list] of candidates) snapshot.set(name, [...list])
     for (const constituent of actualUnion) {
-      const ok = constituent !== undefined && unifyAgainst(adapter, formal, constituent, candidates, mapArg, file, at, depth + 1, seen)
+      const memberSeen = new Set(seen)
+      memberSeen.delete(formalId)
+      const ok = constituent !== undefined && unifyAgainst(adapter, formal, constituent, candidates, mapArg, file, at, depth + 1, memberSeen)
       if (!ok) {
         candidates.clear()
         for (const [name, list] of snapshot) candidates.set(name, list)
@@ -259,6 +249,77 @@ function unifyAgainst(
   // Structural leaf: primitives, literals, string/number-coercible — no
   // parameter to bind here.
   return true
+}
+
+/** Unify one (non-union) actual against the members of a union formal. Prefer the members that actually BIND a parameter:
+ * `T | undefined` against a string argument must bind T := str, not succeed vacuously on the undefined leaf. */
+function unifyAgainstFormalUnion(
+  adapter: CheckerAdapter,
+  formalUnion: readonly CheckerType[],
+  actual: CheckerType,
+  candidates: Candidates,
+  mapArg: PlanMonomorphizationInputs["mapArg"],
+  file: SourceFile,
+  at: Node,
+  depth: number,
+  seen: ReadonlySet<number>,
+): boolean {
+  let leafSuccess: Candidates | undefined
+  for (const constituent of formalUnion) {
+    if (constituent === undefined) continue
+    const attempt: Candidates = new Map()
+    for (const [name, list] of candidates) attempt.set(name, [...list])
+    if (!unifyAgainst(adapter, constituent, actual, attempt, mapArg, file, at, depth + 1, new Set(seen))) continue
+    const bindsNew = [...attempt].some(([name, list]) => {
+      const previous = candidates.get(name) ?? []
+      return list.length > previous.length
+    })
+    if (bindsNew) {
+      for (const [name, list] of attempt) candidates.set(name, list)
+      return true
+    }
+    leafSuccess ??= attempt
+  }
+  if (leafSuccess !== undefined) {
+    for (const [name, list] of leafSuccess) candidates.set(name, list)
+    return true
+  }
+  return false
+}
+
+/** The identity a union member is matched by: `undefined`, `null` and `void` by kind (the checker has several `undefined` types,
+ * an optional parameter's among them), any other type by its id and its literal twins' ids. */
+function memberKeys(adapter: CheckerAdapter, type: CheckerType): readonly string[] {
+  const facts = adapter.typeFacts(type)
+  for (const kind of ["undefined", "null", "void"] as const) if (facts.has(kind)) return [kind]
+  return certain(() => adapter.literalTypeIds(type)).map((id) => `#${id}`)
+}
+
+/** TypeScript's matching step for a union formal (`inferFromMatchingTypes`): the actual's members that are a non-parameter member
+ * of the formal are removed. `"nothing"` when every member matched (nothing is left to infer from), `undefined` when none matched
+ * (the actual is unified whole, as before), else the members left: one checker type when it can be had exactly (a single member, or
+ * the actual without its `null`/`undefined` when those were all that matched), else each member left, unified one by one. */
+function reduceByMatchingMembers(adapter: CheckerAdapter, formalUnion: readonly CheckerType[], actual: CheckerType): "nothing" | readonly CheckerType[] | undefined {
+  const fixed = new Set<string>()
+  for (const member of formalUnion) {
+    if (member === undefined || isTypeParameter(adapter, member)) continue
+    for (const key of memberKeys(adapter, member)) fixed.add(key)
+  }
+  const parts = unionConstituents(adapter, actual) ?? [actual]
+  const matched = parts.filter((part) => memberKeys(adapter, part).some((key) => fixed.has(key)))
+  if (matched.length === 0) return undefined
+  const left = parts.filter((part) => !matched.includes(part))
+  if (left.length === 0) return "nothing"
+  if (left.length === 1) return left
+  const nullish = (part: CheckerType): boolean => {
+    const facts = adapter.typeFacts(part)
+    return facts.has("undefined") || facts.has("null")
+  }
+  if (matched.every(nullish) && parts.filter(nullish).length === matched.length) {
+    const stripped = certain(() => adapter.nonNullable(actual))
+    if (stripped !== undefined) return [stripped]
+  }
+  return left
 }
 
 /** Union constituents of a checker type (the adapter's `unionParts`);
@@ -515,12 +576,17 @@ function resolveTuple(
     const view = generic.node as unknown as { parameters: readonly Node[] }
     const argumentsView = call as unknown as { arguments: readonly Node[] }
     const pairCount = Math.min(view.parameters.length, argumentsView.arguments.length)
+    const instantiated = instantiatedParameterTypes(call, generic, view.parameters.length, adapter)
     for (let i = 0; i < pairCount; i += 1) {
       const formalNode = view.parameters[i]
       const actualNode = argumentsView.arguments[i]
       if (formalNode === undefined || actualNode === undefined) return NO_TUPLE
       const formal = certain(() => adapter.typeAt(formalNode))
-      const actual = certain(() => adapter.typeAt(actualNode))
+      // The parameter's type in the signature the checker resolved for this call is TypeScript's own inference substituted
+      // (T-CHK-43): unified against the declared formal it binds what TypeScript inferred, the literal widening (`lw("x")` is
+      // `string`, `idt("x")` with T the return type stays `"x"`), a constraint's fallback and every union member included. The
+      // argument's own type is the source only when the checker gives no such signature.
+      const actual = instantiated?.[i] ?? certain(() => adapter.typeAt(actualNode))
       if (formal === undefined || actual === undefined) return NO_TUPLE
       // A call whose argument cannot be matched is not rescued by a default: the inference failed, and the call is refused.
       if (!unifyAgainst(adapter, formal, actual, candidates, mapArg, file, actualNode)) return NO_TUPLE
@@ -567,6 +633,21 @@ function resolveTuple(
     return { unresolved: `the type of this call under the defaults of ${[...defaulted].join(", ")} is not the type TypeScript gave it (TypeScript inferred the parameter from the call's context)` }
   }
   return { key: key.join("_"), bindings }
+}
+
+/** The parameter types of the signature the checker resolved for the call, when it is an instantiation of this generic's own
+ * signature (as many type parameters and parameters as the declaration); `undefined` otherwise. A rest parameter is the type of its
+ * symbol (the array), never the element type at that position. */
+function instantiatedParameterTypes(call: Node, generic: CollectedGeneric, parameterCount: number, adapter: CheckerAdapter): readonly (CheckerType | undefined)[] | undefined {
+  const resolved = certain(() => adapter.resolvedSignature(call))
+  if (resolved === undefined) return undefined
+  const declared = certain(() => adapter.declaredSignature(resolved))
+  if (declared === undefined || declared === resolved) return undefined
+  if (certain(() => adapter.signatureShape(declared).typeParameters).length !== generic.typeParamNames.length) return undefined
+  const shape = adapter.signatureShape(resolved)
+  const parameters = certain(() => shape.parameters)
+  if (parameters.length !== parameterCount) return undefined
+  return parameters.map((symbol) => certain(() => adapter.typeOfSymbol(symbol)))
 }
 
 /** The defaulted parameters that occur in the type of a parameter that receives an argument at this call: TypeScript infers those from

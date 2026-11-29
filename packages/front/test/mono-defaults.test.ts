@@ -56,10 +56,12 @@ describe("type parameter defaults (T-CHK-14)", () => {
   it("every default row is extracted, and no refusal is left for a defaulted generic", async () => {
     const { program, outcomes } = await extract("tsconfig.json")
     const refused = outcomes.filter((o) => o.decl.startsWith(`v:${INPUT}#`) && o.status === "refused").map((o) => o.decl.split("#")[1])
-    // w (inference failure), bare (nothing to bind), au (an inference gap) and cr (the call's context decides T) are the refusals the
-    // fixture holds, and the wrappers follow them.
-    expect(refused.sort()).toEqual(["au", "au2", "bare", "cr", "crU", "leak", "sp", "tq", "useAu", "useAu2", "useBare", "useCr", "useCrU", "useLeak", "useSp", "useTq", "useW", "w"])
-    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|au|au2|cr|crU|tq|leak|sp|class Box|Pair) is generic/.test(m))).toEqual([])
+    // w (inference failure), bare (nothing to bind), sp (a spread argument) and cr (the call's context decides T) are the refusals the
+    // fixture holds, and the wrappers follow them. au, au2 and tq (a union of records) are instances since T-CHK-43 (the occurrence
+    // rule they guarded is pinned in mono-inference.test.ts by a callback argument the unifier binds nothing from); their wrappers
+    // refuse their own parameter, a union with no tag (TSL-E103).
+    expect(refused.sort()).toEqual(["bare", "cr", "crU", "leak", "sp", "useAu", "useAu2", "useBare", "useCr", "useCrU", "useLeak", "useSp", "useTq", "useW", "w"])
+    expect(e122(program).filter((m) => m.includes("Generic declaration") && !/ (w|bare|cr|crU|leak|sp|class Box|Pair) is generic/.test(m))).toEqual([])
   })
 
   it("string default: `f()` is the instance T = string, the empty list typed List String", async () => {
@@ -99,7 +101,8 @@ describe("type parameter defaults (T-CHK-14)", () => {
 
   it("dependent default: `U = T` is T's binding (number), not the unsubstituted T", async () => {
     const { program } = await extract("tsconfig.json")
-    expect(instancesOf(program, "m")).toEqual(["m__lit(1)_lit(1)", "m__lit(true)_lit(true)", "m__num_num"])
+    // `m(1)` and `m(true)`: TypeScript widens the literal (T is not the return type at top level), so `m(1)` is the instance of `m(n)` (T-CHK-43)
+    expect(instancesOf(program, "m")).toEqual(["m__bool_bool", "m__num_num"])
     const instance = named(program, "m__num_num")
     expect(instance?.params.map((p) => p.type)).toEqual([NUM])
     expect(instance?.result).toEqual({ k: "tuple", elems: [NUM, { k: "array", elem: NUM, readonly: false }], readonly: false })
@@ -119,7 +122,7 @@ describe("type parameter defaults (T-CHK-14)", () => {
     expect(named(program, "pre__num_str")?.result).toEqual({ k: "tuple", elems: [NUM, { k: "array", elem: STR, readonly: false }], readonly: false })
   })
 
-  it("inference beats the default: `d(\"x\")` binds T from the argument, so the instance is never keyed by the default (number)", async () => {
+  it("inference beats the default: `d(\"x\")` binds T from the argument, so the instance is never keyed by the default (number); T is the return type at top level, so TypeScript keeps the literal", async () => {
     const { program } = await extract("tsconfig.json")
     expect(instancesOf(program, "d")).toEqual(['d__lit("x")'])
     const inferred = named(program, "useDInferred")
@@ -129,20 +132,17 @@ describe("type parameter defaults (T-CHK-14)", () => {
   it("inference through a structure beats the default: an array element and a record field bind T to number, a union member to its argument type, never to the string default", async () => {
     const { program } = await extract("tsconfig.json")
     expect(instancesOf(program, "el")).toEqual(["el__num"])
-    // The union member binds T to the WHOLE argument type (`number | undefined`), not to number as TypeScript infers: existing inference (no default involved), filed as a gap.
-    expect(instancesOf(program, "un")).toEqual(["un__opt(num,undef)"])
+    // The union member binds T to number, as TypeScript infers: the `undefined` members match and T takes what is left (T-CHK-43).
+    expect(instancesOf(program, "un")).toEqual(["un__num"])
     expect(instancesOf(program, "pr")).toEqual(["pr__num"])
   })
 
-  it("an inference the unifier cannot make is not rescued by the default: T occurs in the type of a parameter that receives an argument (a union of records)", async () => {
+  it("an argument that is a union of records binds T from its members (T-CHK-43), never the default", async () => {
     const { program } = await extract("tsconfig.json")
-    // The unifier binds nothing from an argument that is a union (`unifyAgainst` revisits the formal it marked seen), so without the
-    // occurrence rule `au(r)` would be the instance au__str: T = the default, where TypeScript infers number. Wrong binding, never accepted.
-    expect(instancesOf(program, "au")).toEqual([])
-    expect(refusalOf(program, "au")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
-    // T absent from the return type: the call-type check cannot see the gap, only the occurrence rule refuses it
-    expect(instancesOf(program, "au2")).toEqual([])
-    expect(refusalOf(program, "au2")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
+    // T-CHK-14 refused these by the occurrence rule while the unifier bound nothing from a union argument; T = number is
+    // TypeScript's inference, never the string default.
+    expect(instancesOf(program, "au")).toEqual(["au__num"])
+    expect(instancesOf(program, "au2")).toEqual(["au2__num"])
   })
 
   it("TypeScript's own answer for the call decides when a default is used: the context `(): string[] => cr()` infers T = string, so the default (number) is not the instance", async () => {
@@ -153,24 +153,25 @@ describe("type parameter defaults (T-CHK-14)", () => {
     expect(instancesOf(program, "f")).toContain("f__str")
   })
 
-  it("a literal argument is widened by the checker: `m(1)` is the instance of the literal, accepted because the call-type check compares modulo literals", async () => {
+  it("a literal argument is widened as the checker widens it: `m(1)` is the instance T = number (T-CHK-43)", async () => {
     const { program } = await extract("tsconfig.json")
-    expect(instancesOf(program, "m")).toContain("m__lit(1)_lit(1)")
+    expect(instancesOf(program, "m")).toContain("m__num_num")
+    expect(instancesOf(program, "m").some((name) => name.includes("lit("))).toBe(false)
   })
 
   it("a boolean literal is widened like a number or string literal (the call-type check compares modulo every literal kind); a default chain binds each default under the ones before it", async () => {
     const { program } = await extract("tsconfig.json")
-    expect(instancesOf(program, "m")).toContain("m__lit(true)_lit(true)")
+    expect(instancesOf(program, "m")).toContain("m__bool_bool")
     expect(instancesOf(program, "chain")).toEqual(["chain__num_arr(num)_arr(num)"])
     expect(named(program, "chain__num_arr(num)_arr(num)")?.result).toEqual({ k: "array", elem: { k: "array", elem: NUM, readonly: false }, readonly: false })
   })
 
-  it("a context the call's type cannot be mapped under (unknown[]) is never agreed with: no instance; a type query reaching the parameter counts as an occurrence", async () => {
+  it("a context the call's type cannot be mapped under (unknown[]) is never agreed with: no instance; a type query reaching a union of records binds T from it (T-CHK-43)", async () => {
     const { program } = await extract("tsconfig.json")
     expect(instancesOf(program, "crU")).toEqual([])
     expect(refusalOf(program, "crU")).toEqual([expect.stringContaining("is not the type TypeScript gave it")])
-    expect(instancesOf(program, "tq")).toEqual([])
-    expect(refusalOf(program, "tq")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
+    // the type-query occurrence rule itself is pinned in mono-inference.test.ts (a callback the unifier binds nothing from)
+    expect(instancesOf(program, "tq")).toEqual(["tq__num"])
   })
 
   it("the bindings a default was mapped under do not outlive the mapping: a self-call in a generic whose call came first is still polymorphic recursion", async () => {
