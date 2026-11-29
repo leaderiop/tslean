@@ -3,7 +3,7 @@ id: T-OUT-21
 title: "A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def)"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: wf3-impl-T-OUT-21
 claimed_at: "2026-11-29T15:01:42Z"
 size: M
@@ -119,3 +119,15 @@ Measured by T-OUT-17 with real Lean (`depth3` probes): `def line100` (100 statem
 - Regenerated artifacts: unchanged
 - Deviations: none new. `touches` unchanged (`stmt.ts` is still untouched: the estimate reads the emitted lines).
 - Open: T-OUT-25 (spec note), T-OUT-24 (heartbeats, unchanged).
+
+### 2026-11-29T18:20Z · wf3-rev-T-OUT-21 · review → done (approved)
+- Reviewed: diff main...HEAD against Deliverables / Out of scope / Pitfalls and §7 for the F1-F3 fixes (code commit cb10b47f after rebase). Only `touches` paths changed; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `rg 'else if' packages/translate/src` confirms `emitSwitch` (`stmt.ts:480`) is the only writer of a flat `else if`. Deviations: none new; F3 reproduced as plan commit f5fcc3a4 (T-OUT-25, C10.22) on main.
+- Re-run (clean branch checkout):
+  - `pnpm vitest run packages/translate/test/long-function-body.test.ts` → exit 0, 22 passed (real Lean)
+  - `pnpm vitest run packages/translate tests/vitest-projects.test.ts packages/cli/test/scale-bound.test.ts` → exit 0, 86 files, 994 tests
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (522 valid, 2 stale-tracker warnings by design); `gen-tsir-goldens.mjs --check` → 49 byte-identical; `gen-corpus-lean.mjs --check` → 132 byte-identical
+- Independent probe (throwaway fixture in the worktree `.tmp/revprobe`, not committed; estimate read with budget 0, real Lean 4.34 on the unchecked and checked emission): sw66 397 emitted/ok; sw67 403, sw81 487, sw82 493 refused, Lean ok (margin); sw84 505 refused, Lean fails; `pre30sw70` (30 statements then a 70-case `switch`) 516 refused, Lean fails; `pre60sw50` 486 margin; TS `if/else if` ladders elif90 722, elif150 1202 refused, Lean fails; optional-number scrutinee opt40 321 emitted/ok, opt90 721 refused, Lean fails; string scrutinee str70 424 margin, str90 544 refused, Lean fails; multi-value cases multi45 271 ok; `switch` nested in `if` (insw75 462), in a `while` (loopsw70 446), with 3-statement case bodies (body75 460) margin; two sequential 60-case `switch` statements 366 emitted/ok. Every unchecked Lean depth failure is refused (lowest 505), every emitted function elaborates, checked module 0 errors. F1 confirmed fixed.
+- Independent mutations (`<scratchpad>/wf3-rev-T-OUT-21/rev-mutate.py`, judged by the new test): 11 run, 10 KILLED, 1 SURVIVED. KILLED: R1 `else if` block without the +1; R2 rung offset k-1; R4 final `else` ignores the rungs; R5 chain state shared across nested blocks; R6 `if` always 2; R7 budget +1; R8 `else if` cost 1 (lookahead); T1 test row sw90 relabelled margin; T2 sw70 relabelled emitted; T3 control direction disabled. SURVIVED: R3 drop `deepest = max(deepest, at)`: equivalent for every emitted shape (an element with a header always has a nested block starting deeper than itself, `block()` writes `pure ()` for an empty body, and a plain element's position is covered by the block's final depth). F2 survivors (`body.lines` only, tuple without `←`) confirmed killed by the new rows (param133/tail133 401, pure tuple 6).
+- Rebased onto main f5fcc3a4 (only `.tasks` files and trackers changed); R4: the task lists no regenerated artifact, generators `--check` byte-identical, digest inputs untouched.
+- Full check: `pnpm check` on rebased tree 95b99704c39e1131afc16cb13fc7840c4829ea07 (HEAD fb5d5bac) → exit 0, "run-check: all steps passed"; vitest 3 failed | 10565 passed, the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests; the oracle.test.ts T-TRK-03 timing row passed (loadavg 8.28 8.35 7.11).
+- Baseline-only: yes
