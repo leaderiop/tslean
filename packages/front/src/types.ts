@@ -76,7 +76,8 @@ class TypeMapCaches {
    * whichever member is met first. */
   readonly namedAliases = new Set<string>()
   /** Enum names refused at collection (non-string members): mapping a
-   * value of the enum type re-refuses with TSL-E114 at the field site. */
+   * value of the enum type re-refuses with TSL-E114 at the field site. Holds the
+   * enum name, its bare member names and its qualified `Enum.Member` keys (T-CHK-26). */
   readonly refusedEnums = new Set<string>()
   /** Names of the declarations the collection set aside after a contained checker panic (T-CHK-13): every reference to one,
    * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
@@ -1198,13 +1199,18 @@ function mapUnion(
   }
 
   // T-CHK-26: a union member that is a member literal of a refused enum (the checker flattens
-  // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself.
+  // `Many | undefined` into the enum's member literals) refuses by kind, like the enum itself. The
+  // key is the owning enum's qualified member (`Many.A`), never the bare member name, so a member of
+  // an accepted enum that shares its name with a refused enum's member still maps.
   for (const part of rest) {
     if (literalValue(ctx, part) === undefined) continue
     const partSymbol = certain(() => ctx.adapter.typeSymbol(part))
-    const partName = partSymbol === undefined ? undefined : ctx.adapter.symbolName(partSymbol)
-    if (partName !== undefined && caches(ctx).refusedEnums.has(partName)) {
-      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${certain(() => ctx.adapter.typeText(part)) ?? partName}`)
+    if (partSymbol === undefined) continue
+    const ownerSymbol = certain(() => ctx.adapter.parentSymbol(partSymbol))
+    if (ownerSymbol === undefined) continue
+    const qualified = `${ctx.adapter.symbolName(ownerSymbol)}.${ctx.adapter.symbolName(partSymbol)}`
+    if (caches(ctx).refusedEnums.has(qualified)) {
+      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${qualified}`)
     }
   }
 
@@ -2076,7 +2082,11 @@ function collectTypeDeclsOnce(
       // site resolves it to a `ref` whose declaration is absent; the name refuses by kind instead.
       if (caches(ctx).ids.get(entry.name) === entry.id) caches(ctx).ids.delete(entry.name)
       caches(ctx).refusedEnums.add(entry.name)
-      for (const memberName of memberNames) caches(ctx).refusedEnums.add(memberName)
+      for (const memberName of memberNames) {
+        caches(ctx).refusedEnums.add(memberName)
+        // T-CHK-26: the qualified key (`Many.A`, never an identifier) is what a union's member literal is checked against.
+        caches(ctx).refusedEnums.add(`${entry.name}.${memberName}`)
+      }
       caches(ctx).diagnostics.push(
         typeDiagnostic(ctx, "TSL-E114", enumDecl, `enum ${entry.name}`),
       )

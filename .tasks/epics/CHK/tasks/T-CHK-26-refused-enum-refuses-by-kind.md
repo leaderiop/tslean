@@ -3,7 +3,7 @@ id: T-CHK-26
 title: "A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf-impl-T-CHK-26
 claimed_at: 2026-11-29T10:00:51Z
 size: S
@@ -95,3 +95,24 @@ In the checker-type mapping path (`types.ts` `mapCheckerType`, ~line 915) consul
 - Findings:
   - [ ] 1. `packages/front/src/types.ts` `mapUnion` (the T-CHK-26 block): the test `refusedEnums.has(partName)` matches the member's bare name, so any union that contains a member literal of an *accepted* enum (string enum) whose member name equals a member of any refused enum is now refused TSL-E114. On main it mapped. Key the check on the owning enum, not the member name: for example, resolve the part's enum (the member symbol's parent, or the `Enum.Member` qualified text) and test it against a set holding only refused enum *names*, or record qualified `Enum.Member` keys at collection. Add a control row to `types.test.ts` (fixture: a string enum and a refused enum that share a member name; `S | undefined` maps to an option, and a record field `S | null` stays registered). Then re-run M2 and M3.
   - [ ] 2. (minor) Add a row that kills M4: a refused non-string enum and an interface or string enum of the same name in another fixture file, where the other declaration's `ids` entry must survive. Alternatively, justify in the handoff why the guard is needed but untestable.
+
+### 2026-11-29T10:56Z · wf-impl-T-CHK-26 · in-progress → review
+- Did (review findings):
+  - [x] 1. `types.ts` `mapUnion`: the member-literal check now keys on the owning enum. It takes the part symbol's `parentSymbol` and tests the qualified `Enum.Member` key; collection pass 3 records `${enum}.${member}` in `refusedEnums` beside the bare names (no identifier contains a dot, so the bare-name readers are unaffected, and the checkpoint/restore of `refusedEnums` covers the new keys). New fixture `packages/front/test/fixtures/types/enum-collision/` (own tsconfig, so `fixtures/types/tsconfig.json` and its other users stay unchanged): `enum NumAB { A = 1, B = 2 }` (refused) with `enum StrAB { A = "a", B = "b" }`. New control row "a string enum sharing member names with a refused enum still maps in a union and in a record": `StrAB | undefined` maps to `option(ref …)` (as on main), the record `StrHolder { t: StrAB | null }` stays registered as `option(ref)` with no diagnostic, and `NumAB | undefined` still refuses `TSL-E114 enum member NumAB.A`.
+  - [x] 2. M4: same fixture, `enums.ts` `enum Shared { P = 1, Q = 2 }` (refused) and `records.ts` (listed later) `interface Shared` + `interface SharedHolder { s: Shared }`. Row "refusing an enum keeps the ids entry of a same-named interface declared later in another file": `records.ts#SharedHolder` is registered with field `s` a ref to `records.ts#Shared`, no dangling ref.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/types.test.ts packages/front/test/types-detached.test.ts` → exit 0, 51 passed
+  - the previous branch `types.ts` (HEAD 10097818) with the new tests → 1 failed | 50 passed (the finding-1 control row)
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0, "front hygiene: ok"
+  - `node scripts/check-plan.mjs` → exit 0, 518 tasks valid (2 warnings: both trackers stale on the branch, by design)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 48 goldens byte-identical
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 129 corpus files byte-identical
+  - `pnpm vitest run packages/front/test` → exit 0, 81 files, 5622 passed
+- Probes (each run over the two acceptance files, then restored): M0 bare-name check (old code) → killed (finding-1 control); M1 unchanged from the previous round (the `ids` delete is untouched); M2 union check disabled → killed (3: union-member row, detached row, finding-1 control); M3 literal guard removed → SURVIVES, now an equivalent mutant: the qualified key exists only for an enum's own members, and a part whose parent symbol is a refused enum is a member literal of it, so the guard only spares the symbol lookups for non-literal parts (the earlier M3 kill came from the bare-name collision with interface `Y`, which the qualified key removes; kept as a cheap pre-filter); M4 `ids` guard removed → killed (the `Shared` row); M5 qualified keys not recorded → killed (3 rows).
+- Tree: base 3fd11fc9; previous review HEAD 10097818.
+- Baseline-only: not run (full `pnpm check` not required: the diff touches none of the §7 paths).
+- Regenerated artifacts: unchanged (goldens and corpus byte-identical; digest inputs unchanged).
+- Flakes: none. Load average 119-131 during the targeted runs, 18-127 during the front suite.
+- Deviations: none beyond the previous entry. The new fixture directory is inside `packages/front/test/fixtures/types/**` (in `touches`); package-test fixtures carry no `fixtures/README.md` row (as the other `packages/front/test/fixtures/*`).
+- Open: the pre-existing name-key hazard (a bare member-literal type `S.A` maps through `ids`/`refusedEnums` by its bare name) stays out of scope, as in the previous entry.

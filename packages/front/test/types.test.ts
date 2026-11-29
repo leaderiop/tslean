@@ -507,6 +507,67 @@ describe("mapType refusals", () => {
     })
   })
 
+  // T-CHK-26 review findings 1 and 2: name collisions around a refused enum (fixtures/types/enum-collision).
+  const collisionFixture = <A>(use: (ctx: TypeMapContext, mapParameter: (fn: string) => TsirType | Diagnostic) => A): A =>
+    withProject(
+      { repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/types/enum-collision/tsconfig.json" },
+      ({ adapter, sourceFiles }) => {
+        const enumsFile = sourceFiles.find((file) => file.fileName.endsWith("/enum-collision/enums.ts"))
+        if (enumsFile === undefined) throw new Error("fixture enums.ts not found")
+        const ctx = createTypeMapContext({ adapter, sourceFile: enumsFile, sourceFiles, repoRoot: repositoryRoot() })
+        collectTypeDecls(ctx, sourceFiles)
+        const mapParameter = (fn: string): TsirType | Diagnostic => {
+          const statement = (enumsFile.statements ?? []).find((node) => {
+            if (node.kind !== SyntaxKind.FunctionDeclaration) return false
+            const name = (node as unknown as { name?: Node }).name
+            const symbol = name === undefined ? undefined : adapter.symbolAt(name)
+            return symbol !== undefined && adapter.symbolName(symbol) === fn
+          })
+          const name = statement === undefined ? undefined : (statement as unknown as { name?: Node }).name
+          const type = name === undefined ? undefined : adapter.typeAt(name)
+          const signature = type === undefined ? undefined : adapter.callSignatures(type)[0]
+          const parameter = signature === undefined ? undefined : adapter.signatureShape(signature).parameters[0]
+          const parameterType = parameter === undefined ? undefined : adapter.typeOfSymbol(parameter)
+          if (statement === undefined || parameterType === undefined) throw new Error(`parameter not found: ${fn}#0`)
+          return mapType(ctx, parameterType, statement, 0)
+        }
+        return use(ctx, mapParameter)
+      },
+    )
+
+  it("controls: a string enum sharing member names with a refused enum still maps in a union and in a record", () => {
+    collisionFixture((ctx, mapParameter) => {
+      const table = declarations(ctx)
+      const strId = [...table.keys()].find((id) => id.endsWith("enums.ts#StrAB"))
+      expect(strId).toBeDefined()
+      expect(table.get(strId!)).toMatchObject({ k: "enum", members: ["A", "B"] })
+      // `StrAB | undefined` flattens to `StrAB.A | StrAB.B | undefined`; `NumAB.A` is refused, `StrAB.A` is not:
+      // the union maps as on main, an option over the literal-union enum of the members.
+      const option = asType(mapParameter("takesStrOption"))
+      expect(option).toMatchObject({ k: "option", none: "undef", some: { k: "ref" } })
+      expect(danglingRefs(ctx, option)).toEqual([])
+      // The record holding `StrAB | null` stays registered.
+      const holder = [...table.values()].find((decl) => decl.id.endsWith("enums.ts#StrHolder"))
+      expect(holder).toMatchObject({ k: "record", fields: [{ name: "t", type: { k: "option", none: "null", some: { k: "ref" } } }] })
+      expect(declarationDiagnostics(ctx).map((d) => d.message).filter((m) => m.includes("StrHolder"))).toEqual([])
+      expect(danglingRefs(ctx, { k: "ref", decl: holder!.id })).toEqual([])
+      // The refused enum's own union still refuses by its qualified member.
+      expect(expectDiag(mapParameter("takesNumOption"), "TSL-E114").message).toContain("enum member NumAB.")
+    })
+  })
+
+  it("refusing an enum keeps the ids entry of a same-named interface declared later in another file", () => {
+    collisionFixture((ctx) => {
+      const table = declarations(ctx)
+      expect([...table.keys()].some((id) => id.endsWith("enums.ts#Shared"))).toBe(false)
+      const sharedId = [...table.keys()].find((id) => id.endsWith("records.ts#Shared"))
+      expect(sharedId).toBeDefined()
+      const holder = [...table.values()].find((decl) => decl.id.endsWith("records.ts#SharedHolder"))
+      expect(holder).toMatchObject({ k: "record", fields: [{ name: "s", type: { k: "ref", decl: sharedId } }] })
+      expect(danglingRefs(ctx, { k: "ref", decl: holder!.id })).toEqual([])
+    })
+  })
+
   it("refuses tuple rest members (TSL-E115)", () => {
     typesFixture(({ mapDeclared }) => {
       expectDiag(mapDeclared("NoRest"), "TSL-E115")
