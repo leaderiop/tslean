@@ -3,7 +3,7 @@ id: T-CHK-30
 title: "A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf4-impl-T-CHK-30
 claimed_at: "2026-11-29T17:47:55Z"
 size: S
@@ -95,3 +95,15 @@ For `type F = { (a: number): number; (...xs: number[]): number }` or a declared 
 - Full `pnpm check`: not run (no §7 full-run path in the diff); the reviewer's §9 step 5 run is pending. baseline-only: n/a.
 - `git diff --stat main...HEAD`: `packages/front/src/types.ts` (comment, 3 lines), the test, `fixtures/overloaded-function-types/{input.ts,tsconfig.json}`, this task file; all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
 - Open: none. No `fixtures/README.md` row, as for the sibling front fixtures (T-CHK-29 precedent). Next: T-CHK-46 (overloaded DECLARATIONS: the duplicate `v:…#ov` rows visible in this fixture's outcomes) can start from this fixture.
+
+### 2026-11-29T18:29Z · wf4-rev-T-CHK-30 · review → done
+- Reviewed (§9, a different agent from the implementer) on a branch already based on `main` 413e729d (no rebase needed; nothing touched by `main` since the claim).
+- Diff vs Deliverables / Out of scope / Pitfalls: `git diff --stat main...HEAD` = the task file, `packages/front/src/types.ts` (comment only, 3 lines), the test and the fixture; all inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. `mapSignature` and call lowering untouched.
+- Deviation (no length check added in this task) **accepted**: reproduced on `main` that `callableShape` admits a plain function only with `calls.length === 1` and `callableObjectRefusal` refuses `calls > 1` first, located, with the count; it is the single funnel for `mapObject` (line 1651), intersection members (1492) and interface pass 1 (2093), so a second check would duplicate it. The other `callSignatures` readers outside `types.ts` (`mono.ts`, `lower/module.ts returnTypeAt`) already require exactly one signature.
+- Acceptance re-run: `npx vitest run packages/front/test/overloaded-function-types.test.ts` → exit 0, 22 passed. Generators `--check`: `gen-tsir-goldens` exit 0 (49 byte-identical), `gen-corpus-lean` exit 0 (132 byte-identical), `gen-loop-examples` exit 0, `gen-lean-grids` exit 0, `gen-lean-tokens` exit 0. Census: `node scripts/tsl-census.mjs` on `../qadi` (a3ac039a) with the branch's and with `main`'s `types.ts` → `cmp` exit 0; `grep -c "overload set"` in the census → 0; committed `qadi.json` restored; `../qadi` porcelain status identical before/after (no writes). `node scripts/check-plan.mjs` → exit 0 (524 tasks, 2 stale-tracker warnings by design).
+- Reviewer mutations (own script, `types.ts` restored, `git status` clean after): `calls > 1`→`> 2` KILLED (12 failed); branch disabled KILLED (14); `=== 2` only KILLED (3); plain admits `calls >= 1` KILLED (14); plain admits `>= 1` and maps the LAST signature KILLED (14); count off by one in the message KILLED (15); count capped at 2 KILLED (2); label replaced by a constant KILLED (1); overload branch deleted (falls to the callable-object message) KILLED (14). 9/9 killed, no survivors.
+- Probes at the interface (throwaway fixture, deleted): an interface with an overloaded METHOD (`m(a: number); m(a: string)`) refused `TSL-E230` naming the field and 2 signatures; a generic interface overload set `G<number>` refused with the overload message; an intersection of two function types refused (callable intersection member); `Array<{overload set}>` refused; `const g = ov` refused with the overload message; a union with an overload set refused `TSL-E103`. Nothing extracts as `fn` of one overload.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `npx vitest run packages/front` → exit 0, 85 files, 5756 tests.
+- R4: no regenerated artifact listed or changed; nothing to regenerate.
+- Full `pnpm check` (once, detached, on 22a29333 = rebased tree) → exit 0, `run-check: all steps passed`; vitest 3 failed | 10599 passed, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests only. No timing flakes (load 86 → 23 during the run). **baseline-only: yes.**
+- Verdict: approved; merged `--ff-only` from the primary checkout under the lock, trackers regenerated on `main`.
