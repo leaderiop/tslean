@@ -3,7 +3,7 @@ id: T-BLT-25
 title: "Constructor forms in Lean: annotate the empty Map/Set so Lean synthesizes the key type, and decide enum and literal-union keys of the entries form"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: wf2-impl-T-BLT-25
 claimed_at: 2026-11-29T11:14:40Z
 size: S
@@ -90,3 +90,24 @@ relates: [T-BLT-08, T-BLT-24]
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; spec: check-registries / check-links / check-ccr → exit 0 (237 registered, 237 cited); `pnpm vitest run tests/vitest-projects.test.ts` + facade, optional-length, optional-chain-calls, nested-option, cast-option-unwrap, front collection-constructors → 9 files, 108 passed.
 - `git diff --stat main...HEAD`: 10 files, all inside touches (amended); no tracker edits on the branch.
 - Open: none. Next: a future task may widen `isMapKey` to string enums / literal unions (the Lean key is already `JsKey.str` of a `JsString` abbrev) if that coverage is wanted.
+
+### 2026-11-29T13:05Z · wf2-rev-T-BLT-25 · review → done
+- Review (PROTOCOL §9), reviewer wf2-rev-T-BLT-25, independent of the implementer's log.
+- Diff vs Deliverables / Out of scope / Pitfalls: `expr.ts` annotates `Map.new` only, with the Lean type of the row's result (`tyOf(rowResult)`); `JsMap` takes the value type only (`lean/TsLean/Map.lean:58`, `def empty : JsMap α`), so `(TsLean.JsMap.empty : (TsLean.JsMap V))` is the right shape of the deliverable's `JsMap K V`; `JsSet` is unparameterised (`Set.lean:30`), so no Set change is correct. C03.24: refusal-by-kind with a pinned test and a 016 row is one of the two outcomes the Deliverables allow; no new representation built (D-03, §10 respected). No T-BLT-24 territory touched. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. All changed files inside touches (amended).
+- Deviations judged: (1) touches amendment `vitest.config.ts` + `spec/README.md`: required by the Deliverables (SPAWNING_TESTS) and §8 (CCR register); accepted. (2) Plan commit 01366dd6 (T-TRK-14 depends_on += T-BLT-25): verified T-TRK-14/16, T-BLT-21, T-TRK-29 all list `vitest.config.ts`, are `todo`, and are already chained T-TRK-14 → T-TRK-16 → T-BLT-21 → T-TRK-29, so the single edge serialises them; the edge only delays tasks behind a small task now done; accepted. That commit staged only `.tasks/TRACKER.md` (`.plan/TRACKER.md` had no diff); `--check-trackers` exits 0 on main. (3) inner parentheses come from `leanType`; harmless. (4) no Set change: correct, see above.
+- Rebase onto main 03cf0d35 (over T-RUN-10, T-CHK-26, T-OUT-19/T-CHK-43/T-RUN-13 claims, T-BLT-36/T-TRK-36 filing): one conflict in the `spec/README.md` Change History cell (T-RUN-10 took 1.241); kept both entries in merge order, this task's entry renumbered to **1.242** and the Revision bumped to 1.242 (§8).
+- Acceptance (re-run on the rebased tree):
+  - `pnpm vitest run packages/translate/test/collection-constructors-annotated.test.ts packages/translate/test/collection-constructors.test.ts` → exit 0, 2 files, 13 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 48 byte-identical; `gen-corpus-lean.mjs --check` → 129 byte-identical; (pre-rebase) `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` `--check` → exit 0
+  - `node scripts/check-plan.mjs` → exit 0 (520 tasks valid; 2 stale-tracker warnings, by design on a branch)
+  - `pnpm check` (rebased worktree, once) → exit 1, **baseline-only: yes**: 4 failed / 10394 passed; failures = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests + `packages/translate/test/oracle.test.ts` "no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)" (known main failure, diagnosed elsewhere; diff does not touch the oracle). 89 of 90 steps ok, only `vitest` FAILED. loadavg at end: 10.82 13.72 21.01
+- Mutations (all restored, `git status` clean):
+  - M1 annotation dropped (`const fn = rowFn`) → killed: 2 tests fail (emission string; Lean `don't know how to synthesize implicit argument α`)
+  - M2 annotation forced to `(TsLean.JsMap TsLean.JsNum)` → killed (emission-string test; `JsMap Bool` expected)
+  - M3 test: Node expectation of `literalSetSize` + 1 in the Lean guards → killed (real-Lean test fails), so the guards are evaluated, not just elaborated
+  - Survivors: none.
+- Throwaway probes (fixture extended, reverted): `new Map<string, number | undefined>().size`, `new Map<number, Map<string, string[]>>().size`, generic `function gen<T>(x: T) { return new Map<string, T>().size }` with `gen(3)` → all elaborate in Lean with the annotation.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; check-registries / check-links / check-ccr → 0 (238 registered, 238 cited); `pnpm vitest run tests/vitest-projects.test.ts packages/translate/test/facade.test.ts` → 43 passed.
+- R4: the task lists no regenerated artifact; the TSIR and corpus generators' `--check` are byte-identical after the rebase, so the digest's inputs are unchanged (`verify.test.ts` green in the full run).
+- Minor note (no bounce): the acceptance box "`pnpm check` exits 0" is ticked on a baseline-only exit 1, which is §7's current meaning of green.
+- Verdict: approved, status done.
