@@ -3,7 +3,7 @@ id: T-CHK-29
 title: "A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf3-impl-T-CHK-29
 claimed_at: "2026-11-29T13:27:02Z"
 size: S
@@ -128,3 +128,18 @@ An interface or object type (named, aliased or anonymous-with-members) that has 
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `npx vitest run packages/front` → exit 0, 84 files, 5702 tests (load 19.17); `npx vitest run packages/drt` → exit 0, 9 files, 302 tests (load 19.53).
 - Full `pnpm check`: not run (no §7 full-run path in the diff); the reviewer's §9 step 5 run is pending. baseline-only: n/a.
 - `git diff --stat main...HEAD`: only `packages/front/src/types.ts`, the test, `fixtures/callable-object-types/{input.ts,other.ts,tsconfig.json}` and this task file; no tracker change.
+
+### 2026-11-29T14:40Z · wf3-rev-T-CHK-29 · review → done
+- Re-review of `6fbf9312` (the four findings of the 15:10Z entry) in the task worktree, clean tree; tracker diff vs `main` empty; `git diff --stat main...HEAD` inside `touches` (types.ts, the test, `fixtures/callable-object-types/{input.ts,other.ts,tsconfig.json}`, this file).
+- Findings verified closed: `takeCallCtor`/`takeAliasCallCtor` refused `TSL-E230` (no `TSL-E107` on the line), `takeCallIndex` refused `TSL-E230`, cross-module `Remote`/`RemoteProps`/`RemoteExt` refused `TSL-E230` at the use and at their declaration in `other.ts`; the overload-set refusal is recorded as a deviation with its own message, and the T-CHK-30 note is present. Deviations 1 (overload sets refused, sound direction, no corpus/golden/census flip) and 2 (cross-module callable interfaces refused) accepted against reproduced evidence below; the first-round deviations stand.
+- Acceptance re-run:
+  - `npx vitest run packages/front/test/callable-object-types.test.ts` → exit 0, 52 passed
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` `--check` → each exit 0
+  - census: `node scripts/tsl-census.mjs` on `../qadi` (a3ac039, only read) with `main`'s and the branch's `types.ts`: `extractedTotal` unchanged; flips exactly the listed ones (Ports.ts `PortLayerVisitor`/`PortDecorator` typeOnly → `TSL-E230`, typeOnly 250 → 248, refused 692 → 694; `tabulatePorts` E111 → E230, `decoratePorts` E402 → E230; module 34's two `TSL-E108` → `TSL-E107` (Policy); `PortSpanAttributesLike` E111 → E107); committed `qadi.json` restored
+  - `node scripts/check-plan.mjs` → exit 0 (521 tasks; 2 stale-tracker warnings, by design on a branch)
+- Throwaway probes (two-module fixture, deleted after), branch vs `main`: still extract on both: a cross-module function type alias, `typeof` a single-signature function, a cross-module method-bearing interface, `readonly number[]`, a generic alias `type GA<T> = { (a: T): T }` used as `GA<number>` (`fn`, faithful); now refused `TSL-E230` (extracted on `main`): a cross-module callable interface as a return type, a generic cross-module callable interface `RemoteGen<number>`, a cross-module record whose field is a callable interface, a local record with such a field, `RemoteCall & { z: number }`.
+- Reviewer mutations (`rev2-mutate.py`, my scratch dir, test file only, file restored): iface-name-undefined KILLED (5), mapObject-readAsRecord-false KILLED (2), intersection-readAsRecord-false KILLED (5), early-return-calls-only KILLED (5), call-only-when-no-construct KILLED (4), plain-allows-props KILLED (4), pass1-label-generic KILLED (6), pass1-readAsRecord-false KILLED (11), mapObject-refusal-skipped KILLED (19), drop-record-relocation KILLED (1). SURVIVED: drop-overload-branch (the `calls > 1` message; overload tests belong to T-CHK-30, as recorded), plain-allows-typeargs (now equivalent in reachable code: a type with type arguments and a call signature reaching `mapObject` is an interface instantiation, already read as a record; a generic alias instantiation carries no type arguments there and maps to a faithful `fn` with or without the conjunct; non-blocking, the conjunct is redundant).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `npx vitest run packages/front` 84 files / 5702 passed; `npx vitest run packages/drt` 9 / 302 passed (load 20.46).
+- Rebased onto `main` `6c6a849a` (clean). R4: the task lists no regenerated artifact; the generators' `--check` ran inside the full gate.
+- Full `pnpm check` on the rebased tree (`2abfea70`), once: exit 1; 90 steps, only the vitest step failed: 10510 tests, 6 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, `oracle.test.ts` "no request that Node diverged on … old 20 s window (T-TRK-03)" (the diagnosed latent timing assumption fixed by T-TRK-36), and two load flakes in `packages/cli`, neither reached by this diff: `drt.test.ts` "the right version but `lake build tsl-oracle` fails …" (stderr empty) and `drt-gate.test.ts` "leakyExit (shared worker, 3 cases) …". Each re-run alone once: passed (load 15.13 24.20 25.45). All other check-steps passed.
+- baseline-only: no (baseline plus the known T-TRK-03 timing test plus two load flakes that pass alone, recorded above).
