@@ -3,7 +3,7 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: review
+status: in-progress
 owner: wf2-impl-T-RUN-13
 claimed_at: 2026-11-29T11:41:02Z
 size: S
@@ -98,3 +98,16 @@ C06.9 closed `analyze` only. A CI gate (`drt`, `verify --gate`) that hangs on a 
   - Full `pnpm check`: not required by §7 (no scripts/**, package.json, lockfile, lakefile, lean-toolchain or schema.ts change), and not run. baseline-only: not measured (the reviewer's run).
 - Filed (§6.5, a plan commit on main 9d4cdc34): **T-RUN-14** / finding C06.14. `parseOracleBuildTimeout` accepts any positive number, and the async adapter passes `timeoutMs` to `setTimeout`, which Node sets to 1 ms above 2^31 - 1 ms. So `--oracle-build-timeout 3000000` (analyze, drt) or `--lake-timeout 3000000` (verify) kills every lake call at once. Found because a first "drop the bound" mutant (`1e9` s) killed the fake lake at once. T-RUN-14 depends on T-RUN-13 and is in T-RUN-EXIT's depends_on.
 - Open: none for this task. Next: T-RUN-14.
+
+### 2026-11-29T14:20Z · wf2-rev-T-RUN-13 · review → in-progress (changes requested)
+- Review (PROTOCOL §9 steps 1-4, on the branch tip 14f111c9, not rebased; no full check, the outcome is a bounce):
+  - Diff vs Deliverables / Out of scope: 8 files, all in touches (with the §6.3 amendment, which I accept: `runSteps` had to await the build). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+  - Acceptance: `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/verify.test.ts` → exit 0, 2 files, 57 passed (load 21.3). `node scripts/check-plan.mjs` → exit 0, 520 tasks valid (2 stale-tracker warnings, expected on a branch).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0.
+  - Reviewer mutations (`-t T-RUN-13` on the file): B verify tracks the leaf workspace instead of the outermost created dir → 2 failed (killed); C drt shard children not registered for kill → 1 failed (killed); D verify build rethrows every lake error → 1 failed (killed); E `TSL_LAKE_TIMEOUT` ignored → 1 failed (killed); F verify tracks an existing `--workspace` → 1 failed (killed); G drt build without the guard's signal → 2 failed (killed); **A introspection `LeanToolchainError` rethrown (the pre-branch crash) → 0 failed: SURVIVED**.
+  - Probe (fake lake: version ok, `lake build` exits 0, `lake env lean <file>` hangs; `verify --project <p> --report <dir>/r.json`): with `--lake-timeout 4` and no signal the run is correct (exit 1, audit and theorems steps fail with the timeout, report written). With `--lake-timeout 15` and `kill -INT <node pid>` sent while the introspection hangs: **exit=1 about 30 s after the signal, the report written, the generated workspace left in place, the process did not end by SIGINT**.
+- Findings:
+  - [ ] **F1 (important): SIGINT/SIGTERM during verify's kernel audit or theorem introspection is lost, not deferred.** The bounded synchronous `elaborate` runs lake `detached` (so a terminal Ctrl-C does not reach it) and blocks the event loop; everything after it (the rest of `build`, `audit`, `theorems`, `finish`) runs in microtasks, so the loop never dispatches the pending signal before `guard.dispose()` removes the listeners, and the signal is dropped. The run then writes its report and exits with the verdict code (1 in the probe, 0 possible on a passing project, e.g. a CI job cancel with SIGTERM), and the generated workspace this run created stays. On main the same Ctrl-C ended verify at once (no listener: default disposition), so this is a regression, and `docs/cli.md` ("a signal that arrives during one is handled when it returns, at the latest at the bound") and deviation 2 describe behaviour the code does not have. Fix: after every blocking lake call in `pipeline/verify.ts` (the `introspect` call and each `auditLibrary`), yield to the event loop (e.g. `await new Promise((r) => setImmediate(r))`; `StepPlan.audit` may then return a Promise, as `build` does) and rethrow when `signal.aborted`, so the guard's handler runs and the process ends with the signal, no report written, the workspace removed (or make `elaborate` asynchronous, which needs `lean/toolchain.ts` added to touches). Add a test: fake lake as in the probe, SIGINT and SIGTERM while `lake env lean <file>` hangs (with a bound of a few seconds) → the child ends by the signal, no report, nothing left in its TMPDIR. Mutation proof: drop the yield/abort check.
+  - [ ] **F2 (test gap): the introspection bound as data has no test** (mutant A survives). Add a test: the same fake lake with `--lake-timeout 1` and no signal → exit 1, the report written and valid, the theorems step detail `introspection failed: the theorem introspection (lake env lean) timed out after 1s (the lake it started was killed)`, the fake's pids gone.
+  - [ ] Correct `docs/cli.md` and the `verify` header comment to the behaviour after F1.
+- Note for the next review: the branch needs a rebase onto main (main has moved since the claim).
