@@ -418,6 +418,10 @@ export function typeResolverOf(ctx: LowerContext): TypeResolver {
       const resolved = unaliased(type, decls)
       return resolved.k === "ref" && (decls.get(resolved.decl) ?? { k: "alias" }).k !== "alias"
     },
+    enumerates: (type) => {
+      const resolved = unaliased(type, decls)
+      return resolved.k === "ref" && decls.get(resolved.decl)?.k === "enum"
+    },
   }
 }
 

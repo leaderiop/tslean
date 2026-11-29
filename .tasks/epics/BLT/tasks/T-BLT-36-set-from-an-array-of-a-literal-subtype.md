@@ -3,7 +3,7 @@ id: T-BLT-36
 title: "Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[]))"
 phase: BLT
 lane: front
-status: blocked
+status: review
 owner: wf5-impl-T-BLT-36
 claimed_at: "2026-11-29T19:59:56Z"
 size: S
@@ -54,10 +54,10 @@ T-BLT-24 (C03.23) made `Set.new:array` require `sameType(source.elem, result.ele
 3. tsir test: the predicate's accept/refuse table (literal subtype accepted; `number | undefined` from `number`, number from string-literal, a non-string-carried enum refused).
 
 ## Acceptance criteria
-- [ ] The three programs translate and the emitted Lean elaborates (a translate/Lean probe or the front test's Lean check), recorded in the handoff.
-- [ ] `setOptionalFromNums` and every other T-BLT-24 refusal stay refused with the same reasons.
-- [ ] `pnpm vitest run packages/front/test/collection-constructor-refusals.test.ts packages/tsir/test/builtins-forms-constructors.test.ts` → exit 0.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] The three programs translate and the emitted Lean elaborates (a translate/Lean probe or the front test's Lean check), recorded in the handoff.
+- [x] `setOptionalFromNums` and every other T-BLT-24 refusal stay refused with the same reasons.
+- [x] `pnpm vitest run packages/front/test/collection-constructor-refusals.test.ts packages/tsir/test/builtins-forms-constructors.test.ts` → exit 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - TypeScript assignability is not the criterion: a numeric enum or a branded type may be assignable and carried differently. Compare Lean carriers.
@@ -108,3 +108,32 @@ T-BLT-24 (C03.23) made `Set.new:array` require `sameType(source.elem, result.ele
   - [x] `node scripts/check-plan.mjs` exits 0.
 - **Unblocking condition / proposed correction:** after T-FLOW-23 is `done`, a plan commit adds `packages/front/src/lower/expr.ts` to this task's `touches`. V8 then also needs an order against the `todo` tasks that touch expr.ts (T-CHK-42, T-CHK-45, T-CHK-47): for example, they depend on T-BLT-36. Then rebase this branch onto main and add the 4-line `enumerates` to `typeResolverOf` (exactly the probe). The 5 front cases go green, and the task can move to review. `packages/front/src/throws.ts` `programTypeResolver` needs no change: it feeds only `libCallThrows`, which reads the recorded form, not types.
 - **Open:** number and boolean literal subtypes (`new Set<number>(readonly 1[])`) share the `JsNum`/`Bool` carrier too but stay refused. The Deliverable restricts the rule to string-carried types. They are a candidate for a follow-up task, not filed.
+
+### 2026-11-29T22:16Z · wf6-impl-T-BLT-36 (for owner wf5-impl-T-BLT-36) · blocked → in-progress → review
+- **Hand-over:** wf6-impl-T-BLT-36 finished the task for wf5-impl-T-BLT-36; the `owner` field stays wf5-impl-T-BLT-36.
+- **Unblocked:** T-FLOW-23 is `done`. Plan commit 8eaeca64 on `main` (under the lock, private script, trap release):
+  - adds `packages/front/src/lower/expr.ts` to `touches` (§6.3, reason inline);
+  - adds T-BLT-36 to `depends_on` of T-CHK-42 (V8). T-CHK-45 already depends on T-CHK-42.
+  - `check-plan --write` → 526 tasks valid; `--check-trackers` → exit 0.
+- **Did:** rebased onto main (8eaeca64), no conflict. Added exactly the probe's 4 lines to `typeResolverOf` in `packages/front/src/lower/expr.ts`: `enumerates` (aliases followed, a ref to an `enum` decl).
+- **Acceptance:**
+  - `pnpm vitest run packages/front/test/collection-constructor-refusals.test.ts packages/tsir/test/builtins-forms-constructors.test.ts` → exit 0, 2 files, 45 passed. The 5 front cases that were red are green. Every T-BLT-24 refusal (`setOptionalFromNums` and the others) keeps its code and reason.
+  - Probe `.tmp/probe36` (the three task programs, plus a string enum, a Set copy and `.has`), regenerated from scratch on the committed tree:
+    - `ts-lean extract -p .tmp/probe36/tsconfig.json --out .tmp/probe36/tsir` → exit 0, 0 refused.
+    - `ts-lean translate --tsir .tmp/probe36/tsir --out .tmp/probe36/lean --namespace Probe36` → exit 0, 9 translated, 0 refused. Emits `JsSet.ofValues (List.map JsKey.str …)` and `JsSet.copy s`.
+    - `lean -o` of `Probe36/Shapes`, `Probe36/External` and `Probe36/Src/Input` (LEAN_PATH = worktree `.lake/build/lib/lean`) → exit 0 each, 0 errors.
+  - `node scripts/check-plan.mjs` → exit 0, 526 tasks valid (2 stale-tracker warnings, expected on a branch).
+- **Cheap gates:**
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → ok
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 49 byte-identical
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 132 byte-identical
+- **Affected tests:**
+  - `pnpm vitest run packages/front/test packages/tsir/test` → exit 0, 114 files, 7734 passed (load 8.99 14.09 10.98).
+  - `pnpm vitest run` over the 11 translate test files that mention `Set.new` or `new Set<` (collection-constructors, constant-initialiser-17, facade, name-capture, program, cross-module-ref, model-run, checker-string-fidelity, loops, switch-default-only, tuples) → exit 0, 181 passed.
+- **Mutations of the new expr.ts lines:**
+  - `enumerates` → `false`: 5 front tests failed (killed).
+  - `enumerates` = any non-alias declared ref: 0 front tests failed. It is equivalent at the front, and the probe `.tmp/probe36n` shows why. A numeric enum is refused TSL-E114 and a record Set is refused TSL-E304 before form selection, so no other declared ref reaches a Set constructor. The tsir table (over `declResolver`) kills the same mutation (3 failed, earlier entry).
+- **Scope:** `git diff --stat main...HEAD` lists only `touches` paths and this task file. No tracker changed.
+- **Full check:** not run. The diff touches none of the §7 full-run paths; the reviewer runs it (§9).
+- **Open:** number and boolean literal subtypes are unchanged (see the previous entry).
