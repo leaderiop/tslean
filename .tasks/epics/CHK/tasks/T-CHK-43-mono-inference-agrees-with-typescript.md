@@ -3,7 +3,7 @@ id: T-CHK-43
 title: "Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T | undefined` binds the whole union, an inferred literal stays a literal)"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf2-impl-T-CHK-43
 claimed_at: "2026-11-29T11:39:35Z"
 size: M
