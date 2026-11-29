@@ -43,8 +43,9 @@ export interface StepPlan<X, T, B> {
   extract(): Promise<StepOutcome<X>>
   /** `null` when extraction produced nothing. */
   translate(extracted: X | null): StepOutcome<T>
-  /** Steps 3-5 on a translation that produced a value. */
-  build(translated: T): StepOutcome<B>
+  /** Steps 3-5 on a translation that produced a value. Asynchronous when it waits on `lake` without blocking the event
+   * loop (so a signal is handled while it runs, T-RUN-13). */
+  build(translated: T): StepOutcome<B> | Promise<StepOutcome<B>>
   /** Only when the build passed. */
   audit(translated: T, built: B): StepOutcome<unknown>
   /** Only when the build passed (after `audit`). */
@@ -77,7 +78,7 @@ export async function runSteps<X, T, B>(plan: StepPlan<X, T, B>): Promise<readon
       skipped("theorems", why ?? "the build did not pass, so no theorem can be read from the environment"),
     ]
   }
-  const built = plan.build(translation)
+  const built = await plan.build(translation)
   if (built.status !== "pass" || built.value === null) {
     return [extracted, translated, built, skipped("audit", "the build did not pass"), skipped("theorems", "the build did not pass, so no theorem can be read from the environment")]
   }

@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { SourceSpan, TsirModule } from "@ts-lean/tsir"
@@ -8,7 +8,7 @@ import { SCHEMA_VERSION, idModule, moduleHash, toCanonicalJson } from "@ts-lean/
 import { leanRootProblem } from "@ts-lean/translate"
 import type { GoldenManifest } from "../corpus.ts"
 import { CLAIM_LEVEL_DEFINITIONS, claimInvariants, judgeAssumption, judgeTheorem } from "../claims.ts"
-import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersion, processToolchain, readLakefile, resolveLake, toolchainHint } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainMismatch, LeanToolchainMissing, checkToolchainVersionAsync, readLakefile, toolchainHint } from "../lean/index.ts"
 import type { Introspection, IntrospectedTheorem, LeanToolchain } from "../lean/index.ts"
 import { CORPUS, PROJECT_LEAN_ROOT, projectLayout } from "../pipeline/layout.ts"
 import type { ProjectLayout } from "../pipeline/layout.ts"
@@ -17,7 +17,10 @@ import type { SourceIndex } from "../pipeline/locate.ts"
 import type { Location, ReportFailure, StepName, StepStatus } from "../pipeline/steps.ts"
 import { corpusTarget, projectTarget } from "../pipeline/target.ts"
 import type { VerifyTarget } from "../pipeline/target.ts"
-import { runVerifyPipeline } from "../pipeline/verify.ts"
+import { ORACLE_BUILD_TIMEOUT_SECONDS, boundedToolchain, parseOracleBuildTimeout } from "../pipeline/drt-corpus.ts"
+import { installInterruptCleanup } from "../pipeline/oracle-build.ts"
+import type { InterruptGuard } from "../pipeline/oracle-build.ts"
+import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
@@ -41,9 +44,36 @@ import type { VerifyEvidence } from "../pipeline/verify.ts"
  * Every step runs; a step that cannot run (its input failed) is recorded as
  * `skipped`, and the verdict is `pass` only when every step passed. Exit
  * codes: 0 pass; 1 a step failed or was skipped; 2 usage error, or the
- * project was refused before anything could be checked. */
+ * project was refused before anything could be checked.
+ *
+ * Every `lake` call is bounded (T-RUN-13: `--lake-timeout`, else
+ * `TSL_LAKE_TIMEOUT`, else {@link LAKE_TIMEOUT_SECONDS}): a build that
+ * outlives it is killed and is a failed build step; a version check that
+ * does is the missing-toolchain exit 2. The version check and the builds wait
+ * on `lake` without blocking the event loop, so SIGINT and SIGTERM are
+ * handled while they run: the lake is killed, the generated workspace the run
+ * created is removed, no report is written and the process ends with the
+ * signal. */
 
 export const REPORT_FORMAT = "tsl-report/1"
+
+/** The bound on each `lake` call of `verify`, in seconds, when neither `--lake-timeout` nor {@link LAKE_TIMEOUT_ENV} says
+ * otherwise: the oracle build's (thirty minutes, an order of magnitude above a cold build on a loaded machine), so it
+ * fires on a hung `lake`, never on a slow one. */
+export const LAKE_TIMEOUT_SECONDS = ORACLE_BUILD_TIMEOUT_SECONDS
+/** The environment variable that sets the bound (seconds) when the flag is absent. */
+export const LAKE_TIMEOUT_ENV = "TSL_LAKE_TIMEOUT"
+
+/** The bound in force: `--lake-timeout`, else {@link LAKE_TIMEOUT_ENV} (an invalid value throws: a usage error), else
+ * {@link LAKE_TIMEOUT_SECONDS}. */
+export function lakeTimeoutSeconds(explicit: number | undefined, env: Readonly<Record<string, string | undefined>> = process.env): number {
+  if (explicit !== undefined) return explicit
+  const fromEnv = env[LAKE_TIMEOUT_ENV]
+  if (fromEnv === undefined || fromEnv === "") return LAKE_TIMEOUT_SECONDS
+  const parsed = parseOracleBuildTimeout(fromEnv)
+  if (parsed === null) throw new Error(`${LAKE_TIMEOUT_ENV} must be a positive number of seconds, got ${JSON.stringify(fromEnv)}`)
+  return parsed
+}
 /** The opaque externals of a generated library (`<Root>.External.`). */
 const externalPrefix = (root: string): string => `${root}.External.`
 
@@ -59,13 +89,15 @@ export interface VerifyArgs {
   project?: string
   workspace?: string
   namespace?: string
+  /** `--lake-timeout`: the bound on each `lake` call, in seconds. */
+  lakeTimeout?: number
   gate: boolean
   help: boolean
 }
 
 export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
   const args: VerifyArgs = { root: ".", proofs: "TsLeanProofs", proofsGiven: false, report: ".reports/tsl/verify/report.json", gate: false, help: false }
-  const valued = new Set(["--root", "--lake-root", "--proofs", "--proof-dir", "--report", "--digest", "--project", "-p", "--workspace", "--namespace"])
+  const valued = new Set(["--root", "--lake-root", "--proofs", "--proof-dir", "--report", "--digest", "--project", "-p", "--workspace", "--namespace", "--lake-timeout"])
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
     const value = (): string | undefined => argv[++i]
@@ -84,6 +116,11 @@ export function parseVerifyArgs(argv: readonly string[]): VerifyArgs | string {
       else if (a === "--digest") args.digest = v
       else if (a === "--workspace") args.workspace = v
       else if (a === "--namespace") args.namespace = v
+      else if (a === "--lake-timeout") {
+        const seconds = parseOracleBuildTimeout(v)
+        if (seconds === null) return "--lake-timeout needs a positive number of seconds"
+        args.lakeTimeout = seconds
+      }
       else args.project = v
     } else return `unknown option ${a}`
   }
@@ -137,13 +174,22 @@ Options:
                          ${PROJECT_LEAN_ROOT}; not a library of --root)
   --proof-dir <dir>      Source directory of the project's proof library
                          (<dir>/<LeanLib>.lean and <dir>/<LeanLib>/**)
+  --lake-timeout <seconds>
+                         The bound on each lake call (default ${LAKE_TIMEOUT_SECONDS}, or the
+                         environment variable ${LAKE_TIMEOUT_ENV}). A lake build that
+                         outlives it is killed and fails the build step ("timed
+                         out after <N>s"); a version check that does exits 2
   --help, -h             Show this help
 
 Exit codes:
   0  every step passed
   1  a step failed or was skipped (the report says which, with TS locations)
   2  usage error, or the project was refused before anything was checked
-     (e.g. ill-typed: TSL-E001 at its TypeScript location)`
+     (e.g. ill-typed: TSL-E001 at its TypeScript location), or the Lean
+     toolchain is missing, the wrong version or did not answer in time
+
+SIGINT/SIGTERM kill the lake the run started, remove the generated workspace
+if this run created it, write no report and end the process with the signal.`
 
 /* ---------------- report shape (EL-COMP-013) ---------------- */
 
@@ -681,9 +727,19 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
 }
 
 /** What `runVerify` takes from outside: the Lean toolchain of the run (version-checked against the root), or an
- * exception for a missing or mismatched one. Default: the process toolchain. */
+ * exception for a missing or mismatched one. Default: the process toolchain, bounded. */
 export interface VerifyDeps {
   readonly toolchain?: (root: string) => LeanToolchain
+}
+
+/** The outermost directory of `dir` that does not exist yet (what creating `dir` creates); `null` when it exists. */
+function firstMissing(dir: string): string | null {
+  let missing: string | null = null
+  for (let d = resolve(dir); statSync(d, { throwIfNoEntry: false }) === undefined; d = dirname(d)) {
+    missing = d
+    if (dirname(d) === d) break
+  }
+  return missing
 }
 
 /** `ts-lean verify`: arguments → a {@link VerifyTarget} → `runVerifyPipeline` → the report. */
@@ -698,6 +754,23 @@ export async function runVerify(argv: readonly string[], deps: VerifyDeps = {}):
     console.log(VERIFY_HELP)
     return 0
   }
+  let timeoutSeconds: number
+  try {
+    timeoutSeconds = lakeTimeoutSeconds(args.lakeTimeout)
+  } catch (error) {
+    console.error(`error: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
+  // SIGINT and SIGTERM kill the lake the run started and remove what it created (T-RUN-13); installed for the run.
+  const guard = installInterruptCleanup()
+  try {
+    return await verifyRun(args, deps, timeoutSeconds, guard)
+  } finally {
+    guard.dispose()
+  }
+}
+
+async function verifyRun(args: VerifyArgs, deps: VerifyDeps, timeoutSeconds: number, guard: InterruptGuard): Promise<number> {
   const root = resolve(args.root)
   const corpus = args.project === undefined || resolve(args.project) === resolve(root, CORPUS.tsconfig)
   const usage = (message: string): number => {
@@ -713,37 +786,42 @@ export async function runVerify(argv: readonly string[], deps: VerifyDeps = {}):
     if (args.lakeRoot !== undefined) return usage("--lake-root applies to the corpus only (a project's workspace is generated: give its proof library with --proofs and --proof-dir)")
     if (args.proofsGiven !== (args.proofDir !== undefined)) return usage("a project's proof library needs both --proofs <LeanLib> and --proof-dir <dir>")
   }
-  const tc = toolchain(root, deps)
+  const tc = await toolchain(root, deps, timeoutSeconds, guard.signal)
   if (typeof tc === "number") return tc
   let target: VerifyTarget
   if (corpus) target = corpusTarget(root, { lakeRoot: resolve(args.lakeRoot ?? args.root), proofs: args.proofs })
   else {
+    const workspace = resolve(args.workspace ?? join(dirname(resolve(args.report)), "workspace"))
+    // A workspace this run creates is removed if the run is interrupted; one that existed is the user's and stays.
+    const created = firstMissing(workspace)
+    if (created !== null) guard.track(created)
     const made = projectTarget(root, resolve(args.project!), {
-      workspace: resolve(args.workspace ?? join(dirname(resolve(args.report)), "workspace")),
+      workspace,
       namespace: args.namespace ?? PROJECT_LEAN_ROOT,
       proofs: args.proofsGiven && args.proofDir !== undefined ? { lib: args.proofs, dir: args.proofDir } : null,
     })
     if ("problem" in made) return usage(made.problem)
     target = made
   }
-  const evidence = await runVerifyPipeline(target, { toolchain: tc })
+  const evidence = await runVerifyPipeline(target, { toolchain: tc, signal: guard.signal })
   const { code, report } = finish(args, root, target, evidence)
   if (report === null) return 1
   return evidence.refused ? 2 : code
 }
 
-/** The Lean toolchain of this run, version-checked once against `root`'s
- * `lean-toolchain`; or exit code 2 (the hint printed, no report written)
- * when it is missing, is not the pinned version, or cannot run. */
-function toolchain(root: string, deps: VerifyDeps): LeanToolchain | number {
+/** The Lean toolchain of this run (every `lake` call bounded by `timeoutSeconds`), version-checked once against
+ * `root`'s `lean-toolchain` without blocking the event loop; or exit code 2 (the hint printed, no report written) when
+ * it is missing, is not the pinned version, cannot run or does not answer within the bound. */
+async function toolchain(root: string, deps: VerifyDeps, timeoutSeconds: number, signal: AbortSignal): Promise<LeanToolchain | number> {
   try {
     if (deps.toolchain !== undefined) return deps.toolchain(root)
-    const tc = processToolchain(resolveLake())
-    checkToolchainVersion(tc, root)
+    const tc = boundedToolchain(timeoutSeconds)
+    await checkToolchainVersionAsync(tc, root, { signal })
     return tc
   } catch (error) {
+    if (signal.aborted) throw error
     if (error instanceof LeanToolchainMissing || error instanceof LeanToolchainMismatch) console.error(`verify: ${toolchainHint(error)}`)
-    else if (error instanceof LeanToolchainError) console.error(`verify: ${error.message}`)
+    else if (error instanceof LeanToolchainError) console.error(`verify: ${lakeCallProblem("lake env lean --version", error)}`)
     else throw error
     return 2
   }

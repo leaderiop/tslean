@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - "packages/cli/src/commands/drt.ts"
   - "packages/cli/src/commands/verify.ts"
+  - "packages/cli/src/pipeline/verify.ts"   # §6.3 amendment (T-RUN-13): the build step awaits buildAsync, a bounded lake call is a step failure
+  - "packages/cli/src/pipeline/steps.ts"    # §6.3 amendment (T-RUN-13): StepPlan.build may be asynchronous
   - "packages/cli/test/drt.test.ts"
   - "packages/cli/test/verify.test.ts"
   - "docs/cli.md"

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawn as nodeSpawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -9,7 +9,7 @@ import { moduleHash } from "@ts-lean/tsir"
 import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
 import { assembleReport, fixtureDeviations, reportDigest, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
-import { checkToolchainVersion, processToolchain, resolveLake } from "../src/lean/index.ts"
+import { checkToolchainVersion, processToolchain, resolveLake, toolchainVersion } from "../src/lean/index.ts"
 import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
 
 /* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/1.
@@ -682,5 +682,164 @@ describe("tsl-report/1 assembly and validation (T-P2-10, T-CLAIM-02)", () => {
   it("a failed kernel replay leaves no theorem PROVEN", () => {
     const report = assembleReport({ ...ctx, intro: { ...ctx.intro, kernel: { ok: false, checked: 2, error: "rejected" } } }, steps) as Report
     expect(report.theorems.map((t) => [t.status, t.kernelChecked])).toEqual([["UNPROVEN", false], ["UNPROVEN", false]])
+  })
+})
+
+/* T-RUN-13 (C06.13): every `lake` call of `ts-lean verify` is bounded (`--lake-timeout`, `TSL_LAKE_TIMEOUT`) and the
+ * command cleans up on SIGINT/SIGTERM like `analyze` (T-RUN-09). A fake `lake` on `TSL_LAKE` reports the pinned Lean
+ * and hangs in `lake build` (or in `lake env`), ignoring SIGTERM, with a child of its own; both pids go to a file. */
+describe("ts-lean verify: every lake call is bounded and an interrupt cleans up (T-RUN-13)", { timeout: 180000 }, () => {
+  const env = ENV as Record<string, string | undefined>
+  const started: number[] = []
+  afterAll(() => {
+    // Whatever a failing test left running (a mutant that drops the bound or the handler) is killed here.
+    for (const pid of started) {
+      try {
+        process.kill(pid, "SIGKILL")
+      } catch {
+        // gone
+      }
+    }
+  })
+  const pinned = toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+  /** The hanging lake (in `lake build`, or in `lake env` with `hangVersion`) and the file it writes its pids to. */
+  const hangingLake = (hangVersion = false): { readonly lake: string; readonly pids: string } => {
+    const dir = tempDir("tsl-verify-lake-")
+    const pids = join(dir, "pids")
+    const lake = join(dir, "lake")
+    const hang = `trap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then\n${hangVersion ? hang : ""}echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\n${hang}`)
+    execFileSync("chmod", ["755", lake])
+    return { lake, pids }
+  }
+  const pidsOf = (path: string): number[] => {
+    const pids = exists(path) ? readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number) : []
+    for (const pid of pids) if (!started.includes(pid)) started.push(pid)
+    return pids
+  }
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  const gone = async (pid: number): Promise<boolean> => {
+    for (let i = 0; i < 100 && alive(pid); i += 1) await sleep(100)
+    return !alive(pid)
+  }
+  /** `runVerify` in this process with the default (bounded process) toolchain on `lake`. */
+  async function verifyWith(lake: string, argv: readonly string[], extraEnv: Record<string, string> = {}): Promise<{ code: number; stdout: string }> {
+    const saved = Object.fromEntries(["TSL_LAKE", "TSL_LAKE_TIMEOUT", ...Object.keys(extraEnv)].map((k) => [k, env[k]]))
+    env.TSL_LAKE = lake
+    delete env.TSL_LAKE_TIMEOUT
+    Object.assign(env, extraEnv)
+    const lines: string[] = []
+    const keep = (...parts: unknown[]): void => void lines.push(parts.map(String).join(" "))
+    const spies = [vi.spyOn(console, "log").mockImplementation(keep), vi.spyOn(console, "error").mockImplementation(keep)]
+    try {
+      return { code: await runVerify(argv), stdout: lines.join("\n") }
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete env[k]
+        else env[k] = v
+      }
+    }
+  }
+
+  it("parses --lake-timeout (seconds, fractions allowed) and refuses anything else (exit 2)", () => {
+    expect(runCli(["verify", "--lake-timeout", "0"]).code).toBe(2)
+    expect(runCli(["verify", "--lake-timeout", "soon"]).stderr).toContain("--lake-timeout needs a positive number of seconds")
+  })
+
+  it("a lake build that outlives --lake-timeout fails the build step with `timed out after 1s` (exit 1, the report written); lake and its child are gone", async () => {
+    const { lake, pids } = hangingLake()
+    const project = tsProject({ "index.ts": DOUBLE })
+    const out = tempDir("tsl-verify-bound-")
+    const t0 = performance.now()
+    const r = await verifyWith(lake, ["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--report", join(out, "r.json"), "--lake-timeout", "1"])
+    expect(r.code, r.stdout).toBe(1)
+    expect(r.stdout).toContain("verify: build: fail — lake build TsLeanProject: 1 error(s)")
+    expect(r.stdout).toContain("lake build TsLeanProject timed out after 1s (the lake it started was killed)")
+    expect(r.stdout).toMatch(/verify: audit: skipped/)
+    const report = JSON.parse(readFileSync(join(out, "r.json"), "utf8")) as Report
+    expect(validateReport(report)).toEqual([])
+    expect(report.verdict).toBe("fail")
+    // 1 s bound + 2 s grace before SIGKILL (the fake ignores SIGTERM): far from the 1000 s it would hang.
+    expect(performance.now() - t0).toBeLessThan(60000)
+    const all = pidsOf(pids)
+    expect(all).toHaveLength(2)
+    for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("TSL_LAKE_TIMEOUT bounds the version check when the flag is absent: exit 2, `lake env lean --version timed out after 0.5s`, no report; an invalid value is a usage error", async () => {
+    const { lake, pids } = hangingLake(true)
+    const out = tempDir("tsl-verify-bound-")
+    const r = await verifyWith(lake, ["--root", REPO, "--report", join(out, "r.json")], { TSL_LAKE_TIMEOUT: "0.5" })
+    expect(r.code, r.stdout).toBe(2)
+    expect(r.stdout).toBe("verify: lake env lean --version timed out after 0.5s (the lake it started was killed)")
+    expect(exists(join(out, "r.json"))).toBe(false)
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    const bad = await verifyWith(lake, ["--root", REPO, "--report", join(out, "r.json")], { TSL_LAKE_TIMEOUT: "soon" })
+    expect(bad.code).toBe(2)
+    expect(bad.stdout).toContain('TSL_LAKE_TIMEOUT must be a positive number of seconds, got "soon"')
+  })
+
+  interface Child {
+    readonly pid?: number
+    kill(signal: string): boolean
+    on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+  }
+  const spawnChild = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env: Record<string, string | undefined>; readonly stdio: "ignore" }) => Child
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    it(`${signal} while lake build hangs: lake and its child are killed, the generated workspace is removed (nothing left in TMPDIR), no report, the process ends by ${signal}`, async () => {
+      const { lake, pids } = hangingLake()
+      const project = tsProject({ "index.ts": DOUBLE })
+      const home = tempDir("tsl-verify-home-")
+      // The report (and so the default workspace, workspace/ next to it) inside the child's TMPDIR.
+      const report = join(home, "out", "r.json")
+      const child = spawnChild(process.execPath, ["--experimental-strip-types", CLI, "verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--report", report], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, stdio: "ignore" })
+      if (child.pid !== undefined) started.push(child.pid)
+      const ended = new Promise<{ code: number | null; signal: string | null }>((done) => child.on("exit", (code, sig) => done({ code, signal: sig })))
+      for (let i = 0; i < 1200 && pidsOf(pids).length < 2; i += 1) await sleep(100)
+      expect(pidsOf(pids)).toHaveLength(2)
+      // The build is hanging inside the workspace this run generated.
+      expect(exists(join(home, "out", "workspace", "lakefile.toml"))).toBe(true)
+      child.kill(signal)
+      const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+      if (end === "hung") {
+        child.kill("SIGKILL")
+        throw new Error(`verify did not end within 60 s of ${signal}`)
+      }
+      expect(end.signal).toBe(signal)
+      expect(end.code).toBeNull()
+      for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+      expect(readdirSync(home)).toEqual([])
+    })
+  }
+
+  it("an interrupted run keeps a workspace it did not create (a reused --workspace is the user's)", async () => {
+    const { lake, pids } = hangingLake()
+    const project = tsProject({ "index.ts": DOUBLE })
+    const home = tempDir("tsl-verify-home-")
+    const ws = tempDir("tsl-verify-ws-")
+    const child = spawnChild(process.execPath, ["--experimental-strip-types", CLI, "verify", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", ws, "--report", join(home, "r.json")], { env: { ...ENV, TSL_LAKE: lake, TMPDIR: home }, stdio: "ignore" })
+    if (child.pid !== undefined) started.push(child.pid)
+    const ended = new Promise<{ code: number | null; signal: string | null }>((done) => child.on("exit", (code, sig) => done({ code, signal: sig })))
+    for (let i = 0; i < 1200 && pidsOf(pids).length < 2; i += 1) await sleep(100)
+    child.kill("SIGINT")
+    const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      throw new Error("verify did not end within 60 s of SIGINT")
+    }
+    expect(end.signal).toBe("SIGINT")
+    expect(exists(join(ws, "lakefile.toml"))).toBe(true)
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    expect(readdirSync(home)).toEqual([])
   })
 })

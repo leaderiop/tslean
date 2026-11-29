@@ -3,7 +3,7 @@ import type { ModuleSourceMap, SourceMapEntry } from "@ts-lean/translate"
 import type { TsirModule } from "@ts-lean/tsir"
 import type { GoldenManifest } from "../corpus.ts"
 import { judgeTheorem } from "../claims.ts"
-import { LeanToolchainError, auditLibrary, formatAuditFinding, introspect } from "../lean/index.ts"
+import { LeanToolchainError, LeanToolchainTimeout, auditLibrary, formatAuditFinding, introspect } from "../lean/index.ts"
 import type { Introspection, IntrospectionFailure, LeanAudit, LeanToolchain } from "../lean/index.ts"
 import { byString, entryOf, indexMaps, lakeFailures, locateLean, toPosix, tsPath } from "./locate.ts"
 import { runSteps, step } from "./steps.ts"
@@ -46,9 +46,24 @@ interface Built {
   readonly introspection: Introspection | IntrospectionFailure
 }
 
-/** Steps 1-5 with the skip rules (`runSteps`), once. No claim level is decided here (D-08 / T-CLAIM-02). */
-export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain }): Promise<VerifyEvidence> {
+/** `3` for 3000 ms, `0.5` for 500 ms: a bound as a message spells it. */
+const boundSeconds = (ms: number): string => String(Number((ms / 1000).toFixed(3)))
+
+/** Why a `lake` call could not give an answer (it outlived the toolchain's bound and was killed, or could not run), as a
+ * step failure message: never an exception (T-RUN-13). */
+export function lakeCallProblem(what: string, error: LeanToolchainError): string {
+  if (error instanceof LeanToolchainTimeout) return `${what} timed out after ${boundSeconds(error.timeoutMs)}s (the lake it started was killed)`
+  return `${what} could not run: ${error.message}`
+}
+
+/** Steps 1-5 with the skip rules (`runSteps`), once. No claim level is decided here (D-08 / T-CLAIM-02).
+ *
+ * The build waits on `lake` through the adapter's `buildAsync` when it has one (the process adapter), so a signal is
+ * handled while it runs; `deps.signal` aborts it (the lake it started is killed, and the pipeline rejects). A `lake`
+ * call that outlives the toolchain's bound is a step failure, never an exception. */
+export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly toolchain: LeanToolchain; readonly signal?: AbortSignal }): Promise<VerifyEvidence> {
   const tc = deps.toolchain
+  const signal = deps.signal
   const { layout } = target
   const audits: LeanAudit[] = []
   let introspection: Introspection | IntrospectionFailure | null = null
@@ -64,13 +79,21 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
     extract: () => target.extract(),
     translate: (extracted) => target.translate(extracted),
     // 3. build.
-    build(translated) {
+    async build(translated) {
       index = indexMaps(translated.maps, translated.leanModules)
       const problem = target.prepare()
       if (problem !== null) return step("build", "fail", problem.problem, [{ message: problem.problem, lean: null, theorem: null, ts: [] }])
       const failures: ReportFailure[] = []
       for (const b of target.builds) {
-        const r = tc.build(b.cwd, b.targets)
+        let r
+        try {
+          r = tc.buildAsync === undefined ? tc.build(b.cwd, b.targets) : await tc.buildAsync(b.cwd, b.targets, signal === undefined ? {} : { signal })
+        } catch (error) {
+          if (signal?.aborted === true || !(error instanceof LeanToolchainError)) throw error
+          const message = lakeCallProblem(`lake build ${b.targets.join(" ")}`, error)
+          failures.push({ message, lean: null, theorem: null, ts: [] })
+          continue
+        }
         if (r.exit !== 0) pushAll(failures, lakeFailures(r, b.cwd, index, layout))
       }
       const passed = failures.length === 0
@@ -78,7 +101,12 @@ export async function runVerifyPipeline(target: VerifyTarget, deps: { readonly t
       if (!passed) return step("build", "fail", detail, failures)
       // Theorem introspection (needs the build): computed before the audit so
       // the audit's failures can be located through the theorems.
-      introspection = introspect(tc, target.workspace, { proofs: target.proofs, corpusNames: translated.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
+      try {
+        introspection = introspect(tc, target.workspace, { proofs: target.proofs, corpusNames: translated.maps.flatMap((m) => m.entries.map((e) => e.lean)).sort(byString), root: layout.leanRoot })
+      } catch (error) {
+        if (!(error instanceof LeanToolchainError)) throw error
+        introspection = { failure: lakeCallProblem("the theorem introspection (lake env lean)", error) }
+      }
       return step<Built>("build", "pass", detail, [], { introspection })
     },
     // 4. audit: no forbidden token, no disallowed axiom (the Lean audit).
