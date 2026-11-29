@@ -3,7 +3,7 @@ id: T-CHK-40
 title: "The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf3-impl-T-CHK-40
 claimed_at: 2026-11-29T14:41:07Z
 size: S
@@ -120,3 +120,14 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
 - Tree: see the commit; base unchanged (6a266c88); `git diff --stat main...HEAD`: the four `touches` paths and this file.
 - Baseline-only: n/a (no full run by the implementer).
 - Open: T-CHK-47 (the 64 uncovered census survivors). Next: none.
+
+### 2026-11-29T20:30Z · wf3-rev-T-CHK-40 · review → done (approved)
+- Reviewed 2608b419 (F1/F2 fix round), then rebased onto `main` 2a586af4 (tree 889fb874, HEAD 16ebbe81 before this entry). Diff vs `main`: the four `touches` paths and this file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Since the last review only text strings in `RELATION_WALK` and this file changed. The four source files of the census are unchanged on `main`, so the census line numbers still hold.
+- F1 verified: T-CHK-47 is on `main` (2a586af4). It adds C09.50 to FINDINGS, the CHK README rows and the T-CHK-EXIT edge, and depends on T-CHK-40 and T-FLOW-29 (V8 on `lower-panic.test.ts`). I re-derived the 64 independently from the census table: 81 survivors (call-flows 17, expr 29, module 8, types 27), less the 17 covered (call-flows 103/145/148#2/150#2/239 in `RELATION_WALK`; expr 285/287/403/876/1280 and types 1104/1110/1467/1470/1503 in `SURVIVORS`; expr 1448 in `RETIRED`; types 1905 in `NAMED_KILLS`), leaves 12+23+8+21 = 64, the same as the filed rows. I grepped the wrapped queries of the filed rows against `BARE`/`UNREACHED` (for example `aliasSymbol(type)` at types.ts:1098, where `UNREACHED` names only `setAsideAlias` at :1022, and `nodeText(memberNode)`, where `UNREACHED` names only `#2` at :1381): none is covered. Deviation (filing over fixtures) accepted: F1 allowed it. The L size and the normal priority are reasonable for 64 wraps, structural evidence only.
+- F2 verified by reproduction: unwrapping call-flows.ts:149 and running `PANIC_SITE=src/lower/call-flows.ts:149 PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0 PANIC_FIXTURES=panic,effect-adapter,panic-packages` gives exit 1, `panic-packages/rest: indexInfos (12 panic positions)` with 10 violations at 5 distinct positions (2123s, 2236s, 2356s, 2372, 2372s), the `panic` and `effect-adapter` groups pass, and the indexInfos named kill fails. This matches the text. Restored afterwards (`git status` clean).
+- Acceptance re-run (pre-rebase branch): `pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0, 171 passed (155.2 s); `node scripts/check-plan.mjs` → exit 0, 521 tasks valid (branch stale-tracker warnings).
+- Gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 (ok); `node scripts/check-plan.mjs` 0.
+- Mutations: the implementation and test mutations of the previous round still apply, because the code did not change: 148 #1, 149 and 150 #1 each fail exactly their named kill; 145, 148 #2, 150 #2 and 239 pass as argued; dropping the indexInfos named kill or weakening `takesIndexHolder` fails the pins; 0 survivors. This round adds the 149 reproduction above. The new texts are prose that no test reads, so no mutation applies to them.
+- R4: the task lists no regenerated artifact; nothing to regenerate.
+- Full `pnpm check` on the rebased tree (once, detached): exit 0, `run-check: all steps passed`. Tests 3 failed | 10577 passed (309 files). The only failures are the 3 KNOWN-FAILURE `evaluate-decision.differential` tests. The oracle timing test did not fail. Load 10 to 12.
+- Baseline-only: yes.
