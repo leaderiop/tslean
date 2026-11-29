@@ -3,6 +3,7 @@ import type { FlowRule, TsirExpr, TsirFunction, TsirModule, TsirStmt, TsirType }
 import { FLOW_RULES, RESULT_LOCAL } from "@ts-lean/tsir"
 import { encodeFunction } from "../src/encode.ts"
 import { solveQueries } from "../src/solve.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 /* T-FLOW-09 (D-02 Decision 3): the encoder checks sort agreement at EVERY flow site `functionFlows` enumerates,
  * not at `let`, `assign` and `return` only. One mismatch/control pair per `FlowRule`, at the encoder's interface
@@ -212,17 +213,17 @@ describe("the encoder checks sort agreement at every flow site (T-FLOW-09)", () 
       const encoded = encodeFunction(module, "probe", 3)
       expect(encoded.unsupported.some((u) => u.startsWith("flow "))).toBe(true)
       expect(encoded.script).toContain("(assert bound-exceeded)")
-      const verdicts = await solveQueries(module, "probe", 3)
+      const verdicts = await solveQueries(module, "probe", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
       expect(verdicts.length).toBeGreaterThan(0)
       expect(verdicts.map((v) => v.kind)).not.toContain("bounded")
     }
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("the control for that guard is BOUNDED, so the guard has teeth: only the mismatched sort changes the verdict", async () => {
-    const kinds = async (init: TsirExpr) => (await solveQueries(moduleOf({ body: [letOf("y", NUM, init), ret(one)], ensures }), "probe", 3)).map((v) => v.kind)
+    const kinds = async (init: TsirExpr) => (await solveQueries(moduleOf({ body: [letOf("y", NUM, init), ret(one)], ensures }), "probe", 3, { timeoutMs: SOLVER_TIMEOUT_MS })).map((v) => v.kind)
     expect(await kinds(x)).toContain("bounded")
     expect(await kinds(s)).not.toContain("bounded")
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("the former statement-level checks are flow entries now: let, assign and return keep their coverage", () => {
     expect(flowEntries({ body: [letOf("y", NUM, s), ret(x)] })).toHaveLength(1)

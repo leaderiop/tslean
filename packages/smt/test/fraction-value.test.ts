@@ -8,6 +8,7 @@ import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { encodeFunction, exactReal, fractionTerm } from "../src/encode.ts"
 import { fractionValue, parseModel, parseReal, rationalToNumber, reifyInputs } from "../src/reify.ts"
 import { runCheck } from "../src/check.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -94,7 +95,7 @@ describe("exact fraction literals", () => {
     const values = [0.1, -0.1, 1e-300, 2 ** 52 - 0.5, 1 / 3]
     const decls = values.map((value, i) => `(declare-const c${i} JsNum)\n(assert (= c${i} ${fractionTerm(value)}))`)
     const { script } = encodeFunction(moduleReturning(lit(1)), "f", 1)
-    const check = await runCheck(`${script}\n${decls.join("\n")}`)
+    const check = await runCheck(`${script}\n${decls.join("\n")}`, SOLVER_TIMEOUT_MS)
     expect(check.status).toBe("sat")
     const entries = new Map(parseModel(check.model ?? "").map((e) => [e.name, e.value]))
     values.forEach((value, i) => {
@@ -102,7 +103,7 @@ describe("exact fraction literals", () => {
       expect(real, `c${i}`).toBeDefined()
       expect(rationalToNumber(real!.p, real!.q)).toBe(value)
     })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })
 
 describe("reading model reals", () => {

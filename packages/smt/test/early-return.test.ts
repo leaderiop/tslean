@@ -15,6 +15,7 @@ import { canonicalSymbol } from "../src/names.ts"
 import { parseModel, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 const target = inProcessTarget()
 
@@ -95,7 +96,7 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
   })
 
   it("finds the early-return counterexample exactly, and replay refutes it", async () => {
-    const [spec] = await solveQueries(earlyReturn([gt0]), "earlyReturn", 3)
+    const [spec] = await solveQueries(earlyReturn([gt0]), "earlyReturn", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ name: "spec", kind: "counterexample", exact: true, depth: 1 })
     if (spec?.kind !== "counterexample") return
     expect(binding(spec.model, "a")).toBe("(jsInt 6546435456)")
@@ -104,21 +105,21 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
     const dir = mkdtempSync(join(tmpdir(), "tslean-early-"))
     tempDirs.push(dir)
     writeFileSync(join(dir, "index.ts"), "export function earlyReturn(a: number, b: number): number {\n  if (a === 6546435456) return -1\n  return 1\n}\n")
-    const evidence = await replayCounterexample(join(dir, "index.ts"), earlyReturn([gt0]), "earlyReturn", { model: spec.model, depth: spec.depth }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), earlyReturn([gt0]), "earlyReturn", { model: spec.model, depth: spec.depth }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([6546435456, 0])
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("does not over-approximate: ensures __result === 1 || __result === -1 is BOUNDED", async () => {
     const ensures = [or(op("eq", R, n(1)), op("eq", R, n(-1)))]
-    const [spec] = await solveQueries(earlyReturn(ensures), "earlyReturn", 3)
+    const [spec] = await solveQueries(earlyReturn(ensures), "earlyReturn", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ name: "spec", kind: "bounded", depth: 3 })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("nested early return: if (a) { if (b) return 0 } return 1 is refuted with a and b truthy", async () => {
     const tsir = moduleOf("nested", [{ name: "a" }, { name: "b" }], [iff(v("a"), [iff(v("b"), [ret(n(0))])]), ret(n(1))], [gt0])
-    const [spec] = await solveQueries(tsir, "nested", 3)
+    const [spec] = await solveQueries(tsir, "nested", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ kind: "counterexample", exact: true })
     if (spec?.kind !== "counterexample") return
     for (const name of ["a", "b"]) {
@@ -128,7 +129,7 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
       expect(value).not.toBe("jsNaN")
       expect(value).not.toBe("(jsInt 0)")
     }
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("an early return in iteration 2 of a 3-iteration for loop is found and localized to depth 2", async () => {
     // for (let i = 0; i < 3; i = i + 1) { if (i === 1) return n }; return 1
@@ -142,9 +143,9 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
       label: null,
     } as unknown as TsirStmt
     const tsir = moduleOf("forEarly", [{ name: "n" }], [loop, ret(n(1))], [gt0])
-    const [spec] = await solveQueries(tsir, "forEarly", 3)
+    const [spec] = await solveQueries(tsir, "forEarly", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ kind: "counterexample", exact: true, depth: 2 })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("dead code after an unconditional return does not make a sat query unsat (nor unknown)", async () => {
     // return a === 3 ? -1 : 1; a = 5; <an unsupported call>
@@ -153,40 +154,40 @@ describe("early returns guard the rest of the body (T-PS-10)", () => {
       assign("a", n(5)),
       { k: "expr", expr: { k: "call", callee: "v:index.ts#log", args: [], type: NUM, span: SP } } as TsirStmt,
     ]
-    const [spec] = await solveQueries(moduleOf("deadCode", [{ name: "a" }], body, [gt0]), "deadCode", 3)
+    const [spec] = await solveQueries(moduleOf("deadCode", [{ name: "a" }], body, [gt0]), "deadCode", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ kind: "counterexample", exact: true })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("an unsupported form inside a branch makes the query unknown instead of excluding the branch", async () => {
     // if (a === 5) { log(); return -1 } return 1 — was a false BOUNDED.
     const call = { k: "expr", expr: { k: "call", callee: "v:index.ts#log", args: [], type: NUM, span: SP } } as TsirStmt
     const tsir = moduleOf("callInBranch", [{ name: "a" }], [iff(op("eq", v("a"), n(5)), [call, ret(n(-1))]), ret(n(1))], [gt0])
-    const results = await solveQueries(tsir, "callInBranch", 3)
+    const results = await solveQueries(tsir, "callInBranch", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     for (const result of results) expect(result.kind).toBe("unknown")
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("a violation of one of several ensures is a counterexample", async () => {
     // return x, ensures __result > 0 and __result < 10: x = 0 violates only
     // the first. Negating each ensures separately asked for both at once.
     const tsir = moduleOf("identity", [{ name: "x" }], [ret(v("x"))], [gt0, op("lt", R, n(10))])
-    const [spec] = await solveQueries(tsir, "identity", 3)
+    const [spec] = await solveQueries(tsir, "identity", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ kind: "counterexample", exact: true })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("an early return inside a for…of body is guarded per iteration", async () => {
     // for (const x of xs) { if (x === 7) return -1 } return 1 — found at xs[1].
     const forOf = { k: "forOf", binding: "l:x", iterable: v("xs", ARR), body: [iff(op("eq", v("x"), n(7)), [ret(n(-1))])], label: null } as unknown as TsirStmt
     const tsir = moduleOf("forOfEarly", [{ name: "xs", type: ARR }], [forOf, ret(n(1))], [gt0])
-    const [spec] = await solveQueries(tsir, "forOfEarly", 3)
+    const [spec] = await solveQueries(tsir, "forOfEarly", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ kind: "counterexample", exact: true, depth: 1 })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("the no-fail query shares the guarded encoding", async () => {
     // if (a === 6546435456) return a * a * a; return 1 — the unsafe product
     // lives only on the early-return path.
     const cube = op("mul", op("mul", v("a"), v("a")), v("a"))
     const tsir = moduleOf("cube", [{ name: "a" }], [iff(op("eq", v("a"), n(6546435456)), [ret(cube)]), ret(n(1))], [])
-    const [noFail] = await solveQueries(tsir, "cube", 3)
+    const [noFail] = await solveQueries(tsir, "cube", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(noFail).toMatchObject({ name: "no-fail", kind: "counterexample" })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })

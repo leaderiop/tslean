@@ -17,6 +17,7 @@ import {
   symbolForParam,
 } from "../src/reify.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 const target = inProcessTarget()
 
@@ -260,7 +261,7 @@ describe("replayCounterexample", () => {
     // this fixture instead ensures __result >= x, violated by -1.
     const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
-    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([0])
     expect(evidence.replay.status).toBe("ok")
@@ -271,7 +272,7 @@ describe("replayCounterexample", () => {
   it("marks a counterexample unconfirmed when the real result satisfies every ensures", async () => {
     const ensures = [{ k: "num", op: "le", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
-    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("encoder bug")
   })
@@ -281,7 +282,7 @@ describe("replayCounterexample", () => {
       "export function dec(x: number): number {\n  if (x === 0) throw new RangeError('x must be positive')\n  return x - 1\n}\n",
       null,
     )
-    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(true)
     expect(evidence.replay.status).toBe("thrown")
     // The real message, not the "[object Object]" a tsl-value printed as (D-06, T-RUN-01).
@@ -290,10 +291,10 @@ describe("replayCounterexample", () => {
 
   it("reports a thrown primitive by its value and a bigint result as the bigint itself", async () => {
     const thrower = makeModule("export function dec(x: number): number {\n  if (x === 0) throw 'zero'\n  return x - 1\n}\n", null)
-    const thrown = await replayCounterexample(join(thrower.dir, "index.ts"), thrower.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target })
+    const thrown = await replayCounterexample(join(thrower.dir, "index.ts"), thrower.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(thrown.replay).toEqual({ status: "thrown", detail: "zero" })
     const big = makeModule("export function dec(x: number): number {\n  return BigInt(x) as unknown as number\n}\n", null)
-    const result = await replayCounterexample(join(big.dir, "index.ts"), big.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target })
+    const result = await replayCounterexample(join(big.dir, "index.ts"), big.tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(result.confirmed).toBe(true)
     expect(result.replay.detail).toBe(BigInt(0))
   })
@@ -303,7 +304,7 @@ describe("replayCounterexample", () => {
     for (const query of ["no-fail", "spec"] as const) {
       const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
       const mod = query === "spec" ? makeModule("export function dec(x: number): number {\n  return dec(x + 1)\n}\n", ensures) : { dir, tsir }
-      const evidence = await replayCounterexample(join(mod.dir, "index.ts"), mod.tsir, "dec", { model: MODEL, depth: 1, query }, { target })
+      const evidence = await replayCounterexample(join(mod.dir, "index.ts"), mod.tsir, "dec", { model: MODEL, depth: 1, query }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
       expect(evidence.confirmed).toBe(false)
       expect(evidence.replay.status).toBe("outside")
       expect(evidence.reason).toMatch(/^outside the model: call-stack RangeError/)
@@ -313,7 +314,7 @@ describe("replayCounterexample", () => {
   it("each replay runs on a fresh copy of the module: state never carries over between attempts", async () => {
     const { dir, tsir } = makeModule("let calls = 0\nexport function dec(x: number): number {\n  calls += 1\n  return calls\n}\n", null)
     for (let i = 0; i < 2; i += 1) {
-      const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target })
+      const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail" }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
       expect(evidence.replay).toEqual({ status: "ok", detail: 1 })
     }
   })
@@ -322,7 +323,7 @@ describe("replayCounterexample", () => {
     const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const badModel = "(define-fun |v:l:index.ts_dec_x| () JsNum\n  (jsWeird 1))"
-    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: badModel, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("encoder bug")
     expect(evidence.reason).toContain("not a JsNum value")
@@ -331,7 +332,7 @@ describe("replayCounterexample", () => {
   it("never confirms against a module that does not load (the runner's error is not a throw)", async () => {
     const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
-    const evidence = await replayCounterexample(join(dir, "missing.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
+    const evidence = await replayCounterexample(join(dir, "missing.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.replay.status).toBe("failed")
     expect(evidence.reason).toContain("cannot load module")
@@ -339,27 +340,27 @@ describe("replayCounterexample", () => {
 
   it("confirms a no-fail counterexample only when the real result is not a safe integer", async () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
-    const nan = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: "(define-fun |v:l:index.ts_dec_x| () JsNum\n  jsNaN)", depth: 1, query: "no-fail" }, { target })
+    const nan = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: "(define-fun |v:l:index.ts_dec_x| () JsNum\n  jsNaN)", depth: 1, query: "no-fail" }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(nan.confirmed).toBe(true)
     expect(nan.replay).toEqual({ status: "ok", detail: Number.NaN })
-    const safe = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail", exact: false }, { target })
+    const safe = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1, query: "no-fail", exact: false }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(safe.confirmed).toBe(false)
     expect(safe.reason).toContain("not confirmed (havoc over-approximation)")
-  })
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("does not confirm inputs the requires exclude", async () => {
     const ensures = [{ k: "num", op: "ge", args: [resultVar(), numVar("index.ts_dec_x")], type: BOOL, span: SPAN }]
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", ensures)
     const fn = tsir.functions[0]!
     const withRequires = { ...tsir, functions: [{ ...fn, specs: { requires: [{ k: "num", op: "gt", args: [numVar("index.ts_dec_x"), lit(5)], type: BOOL, span: SPAN }], ensures } }] } as unknown as TsirModule
-    const evidence = await replayCounterexample(join(dir, "index.ts"), withRequires, "dec", { model: MODEL, depth: 1 }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), withRequires, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("violate the requires")
   })
 
   it("records a missing ensures as unconfirmable", async () => {
     const { dir, tsir } = makeModule("export function dec(x: number): number {\n  return x - 1\n}\n", null)
-    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target })
+    const evidence = await replayCounterexample(join(dir, "index.ts"), tsir, "dec", { model: MODEL, depth: 1 }, { target, timeoutMs: SOLVER_TIMEOUT_MS })
     expect(evidence.confirmed).toBe(false)
     expect(evidence.reason).toContain("no ensures")
   })
@@ -370,7 +371,7 @@ describe("runCheck applies its timeout parameter", () => {
     // The solve.ts driver prepends its own (set-option) — last wins, so the
     // parameter and the driver agree. A trivial unsat check proves the
     // option string does not corrupt parsing.
-    const result = await runCheck("(declare-fun x () Int)\n(assert (> x 1))\n(assert (< x 0))")
+    const result = await runCheck("(declare-fun x () Int)\n(assert (> x 1))\n(assert (< x 0))", SOLVER_TIMEOUT_MS)
     expect(result.status).toBe("unsat")
-  })
+  }, SOLVER_TEST_TIMEOUT_MS)
 })

@@ -36,6 +36,9 @@ import { openReplayTarget } from "../src/replay-target.ts"
 const DEPTH = 3
 // Generous per-query budget: verdicts must not depend on machine load
 // (T-M0-21 precedent). The fixture's queries solve in milliseconds.
+// It bounds every solver call, `solveQueries` and the block-and-re-solve rounds of
+// `replayCounterexample` alike (T-TRK-26); smt's test/support/solver-bound.ts is not
+// importable from cli, so the constant stays here (at least that file's 30_000).
 const SOLVER_TIMEOUT_MS = 60_000
 
 const SOURCE = `
@@ -933,7 +936,7 @@ async function check(label: string, fnName: string, c: Case): Promise<void> {
         depth: result.depth,
         query: result.name === "no-fail" ? "no-fail" : "spec",
         exact: result.exact,
-      }, { target: replayTarget })
+      }, { target: replayTarget, timeoutMs: SOLVER_TIMEOUT_MS })
       const args = evidence.args
       const out = evidence.replay.detail
       const confirmed = evidence.confirmed

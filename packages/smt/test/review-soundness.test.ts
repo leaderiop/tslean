@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { solveQueries } from "../src/solve.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 const SP = { file: "index.ts", start: 0, end: 0, line: 1, column: 1 }
 const NUM: TsirType = { k: "num" }
@@ -55,7 +56,7 @@ function moduleOf(name: string, params: readonly { readonly name: string; readon
 
 async function spec(tsir: TsirModule): Promise<Awaited<ReturnType<typeof solveQueries>>[number] | undefined> {
   const name = tsir.functions[0]!.name
-  return (await solveQueries(tsir, name, 3)).find((q) => q.name === "spec")
+  return (await solveQueries(tsir, name, 3, { timeoutMs: SOLVER_TIMEOUT_MS })).find((q) => q.name === "spec")
 }
 
 describe("block scoping of shadowing declarations", () => {
@@ -71,7 +72,7 @@ describe("block scoping of shadowing declarations", () => {
   it("a let in a branch does not leak into the enclosing scope (was a false BOUNDED)", async () => {
     const result = await spec(moduleOf("shadow", [{ name: "a" }], shadow, [op("eq", R, lit(1))]))
     expect(result).toMatchObject({ kind: "counterexample", exact: true })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("for…of's binding does not leak past the loop", async () => {
     // const x = 5; for (const x of xs) { if (x === 1) break }; return x — always 5.
@@ -81,7 +82,7 @@ describe("block scoping of shadowing declarations", () => {
       ret(v("x")),
     ]
     expect(await spec(moduleOf("forOfShadow", [{ name: "xs", type: ARR }], body, [op("eq", R, lit(5))]))).toMatchObject({ kind: "bounded" })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("a for-init declaration is in scope for the loop and leaves scope with it", async () => {
     // let i = 7; let c = 0; for (let i = 0; i < 2; i = i + 1) { c = c + i }; return i + c — always 8.
@@ -100,7 +101,7 @@ describe("block scoping of shadowing declarations", () => {
       ret(op("add", v("i"), v("c"))),
     ]
     expect(await spec(moduleOf("forInit", [{ name: "a" }], body, [op("eq", R, lit(8))]))).toMatchObject({ kind: "bounded" })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })
 
 describe("−0 through division", () => {
@@ -110,7 +111,7 @@ describe("−0 through division", () => {
     const body = [iff(cond, [ret(op("neg", lit(1)))]), ret(lit(1))]
     const result = await spec(moduleOf("negZeroDiv", [{ name: "a" }, { name: "b" }], body, [op("gt", R, lit(0))]))
     expect(result?.kind).toBe("counterexample")
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("1 / -0 === 1 / 0 is not decided true (was a false BOUNDED)", async () => {
     // return 1 / -0 === 1 / 0 ? 1 : -1 — always -1 in JavaScript.
@@ -118,21 +119,21 @@ describe("−0 through division", () => {
     const body = [ret({ k: "cond", test, then: lit(1), else: op("neg", lit(1)), type: NUM, span: SP } as unknown as TsirExpr)]
     const result = await spec(moduleOf("negZeroLit", [{ name: "a" }], body, [op("gt", R, lit(0))]))
     expect(result?.kind).toBe("counterexample")
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })
 
 describe("exact counterexamples are only those replay can reproduce", () => {
   it("x === 1.5 is found, but not as an exact counterexample (fraction identities are the solver's choice)", async () => {
     const body = [ret({ k: "cond", test: op("eq", v("x"), lit(1.5)), then: op("neg", lit(1)), else: lit(1), type: NUM, span: SP } as unknown as TsirExpr)]
     expect(await spec(moduleOf("fracLit", [{ name: "x" }], body, [op("gt", R, lit(0))]))).toMatchObject({ kind: "counterexample", exact: false })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("an input integer no binary64 value represents is not exact", async () => {
     // x > 2^53 && x < 2^53 + 2: only 2^53 + 1, which is not a JavaScript number.
     const cond = and(op("gt", v("x"), lit(2 ** 53)), op("lt", v("x"), lit(2 ** 53 + 2)))
     const body = [iff(cond, [ret(op("neg", lit(1)))]), ret(lit(1))]
     expect(await spec(moduleOf("unrepresentable", [{ name: "x" }], body, [op("gt", R, lit(0))]))).toMatchObject({ kind: "counterexample", exact: false })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("a finite x % Infinity is x itself, fractions included (exact, no havoc)", async () => {
     // requires -Infinity < x && x < 0 && b === Infinity; ensures __result < 0 —
@@ -140,5 +141,5 @@ describe("exact counterexamples are only those replay can reproduce", () => {
     const body = [ret(op("mod", v("x"), v("b")))]
     const requires = [op("gt", v("x"), lit(Number.NEGATIVE_INFINITY)), op("lt", v("x"), lit(0)), op("eq", v("b"), lit(Number.POSITIVE_INFINITY))]
     expect(await spec(moduleOf("modInf", [{ name: "x" }, { name: "b" }], body, [op("lt", R, lit(0))], requires))).toMatchObject({ kind: "bounded" })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })

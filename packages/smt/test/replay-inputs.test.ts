@@ -14,6 +14,7 @@ import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { expectedOf, replayCounterexample } from "../src/reify.ts"
 import { solveQueries } from "../src/solve.ts"
 import { inProcessTarget } from "./support/in-process-target.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 const target = inProcessTarget()
 
@@ -72,15 +73,8 @@ function fixture(
   return { tsir, path: join(dir, "index.ts") }
 }
 
-// T-TRK-22: the solver's own bound (Z3 `(set-option :timeout)`, wall-clock), not vitest's per-test
-// timeout, decided the NaN-counterexample test at high load. solve.ts and reify.ts default to 5000 ms
-// per solver call; `solveQueries` of the NaN test takes 2.1 to 2.6 s at idle (load average 14 to 15,
-// 3 runs, see the T-TRK-22 handoff), so a loaded machine (load average about 180) pushed a call past
-// 5000 ms, Z3 answered `unknown` and the test failed although it passes alone. 30_000 ms gives each call six times
-// the default and stays below the 60_000 ms per-test timeouts of this file, which still bound a hang.
-// It is a bound, not a retry: an `unknown` that persists at 30_000 ms makes `refute` throw below, so a
-// real inability to decide still fails the test. Never raise it to hide a verdict that is not REFUTED.
-const SOLVER_TIMEOUT_MS = 30_000
+// T-TRK-22: every solver call of `refute` passes the shared bound (support/solver-bound.ts has the
+// measurements and the rule); an `unknown` that persists at the bound makes `refute` throw below.
 
 async function refute(tsir: TsirModule, path: string, name: string) {
   const [spec] = await solveQueries(tsir, name, 3, { timeoutMs: SOLVER_TIMEOUT_MS })
@@ -103,7 +97,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     expect(evidence.replay).toEqual({ status: "ok", detail: -1 })
     // `__result > 0` demands no single value (T-PS-20).
     expect(evidence).not.toHaveProperty("expected")
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("a * a + b * b + 1 with only ensures __result > 0: the NaN counterexample is REFUTED", async () => {
     const sum = op("add", op("add", op("mul", v("a"), v("a")), op("mul", v("b"), v("b"))), n(1))
@@ -113,7 +107,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const { spec, evidence } = await refute(tsir, path, "score")
     expect(spec.exact).toBe(true)
     expect(evidence.confirmed).toBe(true)
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("a fraction counterexample is replayed with the model's own magnitude and confirmed (T-PS-17)", async () => {
     // if (a > 0 && a < 1) return -1; return 1 — only a fraction reaches -1.
@@ -126,7 +120,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     const [a] = evidence.args as [number]
     expect(a > 0 && a < 1).toBe(true)
     expect(evidence.fractions).toEqual([`a=${a}`])
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("a fraction whose model magnitude does not confirm is retried with each representative set", async () => {
     // if (a < 0 && a > -1) return -1; return 1. The forced model a = 3.5
@@ -139,7 +133,7 @@ describe("replay of unconstrained and non-integer inputs (T-PS-11)", () => {
     expect(evidence.confirmed).toBe(true)
     expect(evidence.args).toEqual([-0.5])
     expect(evidence.fractions).toEqual(["a=-0.5"])
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })
 
 // T-PS-20: the report shows what a violated equality ensures demanded.
@@ -177,5 +171,5 @@ describe("the expected value of a violated equality ensures (T-PS-20)", () => {
     const a = evidence.args[0] as number
     expect(evidence.replay).toEqual({ status: "ok", detail: a * a })
     expect(evidence.expected).toEqual({ value: a + a })
-  }, 60_000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })

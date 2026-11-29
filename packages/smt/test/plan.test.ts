@@ -3,6 +3,7 @@ import type { TsirExpr, TsirModule, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { RESULT_LOCAL } from "@ts-lean/tsir"
 import { planQueries } from "../src/plan.ts"
 import { solveQueries } from "../src/solve.ts"
+import { SOLVER_TEST_TIMEOUT_MS, SOLVER_TIMEOUT_MS } from "./support/solver-bound.ts"
 
 const NUM = { k: "num" } as TsirType
 
@@ -126,7 +127,7 @@ describe("planQueries", () => {
 
 describe("solveQueries", () => {
   it("reports bounded for a tautological ensures and localizes a no-fail counterexample", async () => {
-    const [spec, noFail] = await solveQueries(doubleModule, "double", 3)
+    const [spec, noFail] = await solveQueries(doubleModule, "double", 3, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(spec).toMatchObject({ name: "spec", kind: "bounded", depth: 3 })
     // x > 0 is free: x = 2^62 overflows the safe range in x + x. The
     // counterexample needs no unrolling, so localization reports depth 1.
@@ -135,36 +136,36 @@ describe("solveQueries", () => {
     if (noFailResult.kind === "counterexample") {
       expect(noFailResult.model.length).toBeGreaterThan(0)
     }
-  }, 30000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("finds the counterexample for a wrong ensures", async () => {
-    const [specTmp] = await solveQueries(squareModule, "square", 2)
+    const [specTmp] = await solveQueries(squareModule, "square", 2, { timeoutMs: SOLVER_TIMEOUT_MS })
     const specResult = specTmp!
     expect(specResult).toMatchObject({ name: "spec", kind: "counterexample", depth: 1 })
     if (specResult.kind === "counterexample") {
       expect(specResult.model.length).toBeGreaterThan(0)
     }
-  }, 30000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("keeps fraction inputs in the domain: the requires bound only the integers", async () => {
     // |x| <= 2^51 does not exclude a fraction, and x + x on a fraction is the
     // spec 006 nonIntegral row: only a havoc counterexample exists (the
     // integer executions are all safe, so the exact tier is unsat).
-    const [noFail] = await solveQueries(safeModule, "safeDouble", 2)
+    const [noFail] = await solveQueries(safeModule, "safeDouble", 2, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(noFail).toMatchObject({ name: "no-fail", kind: "counterexample", exact: false })
-  }, 30000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("reports bounded when no execution leaves the safe integers", async () => {
     const pick = numModule({
       name: "pick",
       body: [{ k: "return", value: { k: "cond", test: numOp("eq", X, lit(0)), then: lit(1), else: lit(2), type: NUM } }],
     })
-    const [noFail] = await solveQueries(pick, "pick", 2)
+    const [noFail] = await solveQueries(pick, "pick", 2, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(noFail).toMatchObject({ name: "no-fail", kind: "bounded", depth: 2 })
-  }, 30000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 
   it("never reports bounded when unsupported forms truncate the unrolling", async () => {
-    const results = await solveQueries(unsupportedModule, "hasCall", 2)
+    const results = await solveQueries(unsupportedModule, "hasCall", 2, { timeoutMs: SOLVER_TIMEOUT_MS })
     expect(results.length).toBeGreaterThan(0)
     for (const result of results) {
       expect(result.kind).toBe("unknown")
@@ -172,5 +173,5 @@ describe("solveQueries", () => {
         expect(result.reason).toContain("unsupported forms")
       }
     }
-  }, 30000)
+  }, SOLVER_TEST_TIMEOUT_MS)
 })
