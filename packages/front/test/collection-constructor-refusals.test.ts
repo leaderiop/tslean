@@ -42,7 +42,6 @@ describe("constructor forms refuse by kind (T-BLT-24)", async () => {
     ["mapWiderKeyCopy", "new Map: a mismatched element type"],
     // C03.23
     ["setOptionalFromNums", "new Set: a mismatched element type: the array's element type differs from the constructed Set's"],
-    ["setStringFromLits", "new Set: a mismatched element type: the array's element type differs from the constructed Set's"],
     // C03.26
     ["mapFromNull", "new Map: an undefined or null argument"],
     ["mapFromUndefined", "new Map: an undefined or null argument"],
@@ -66,4 +65,20 @@ describe("constructor forms refuse by kind (T-BLT-24)", async () => {
     expect(outcome("setFromNums")?.status).toBe("extracted")
     expect(libCallForms("setFromNums")).toEqual(["Set.new:array"])
   })
+
+  // T-BLT-36 (C03.45): a string-literal union and a string enum are `abbrev … := TsLean.JsString`, the same Lean carrier
+  // as `string`, so the elements flow unchanged.
+  const sameCarrier: readonly (readonly [string, string])[] = [
+    ["setStringFromLits", "Set.new:array"],
+    ["setLitFromOneLit", "Set.new:array"],
+    ["setLit3FromLits", "Set.new:array"],
+    ["setStringFromDirs", "Set.new:array"],
+    ["setStringFromLitSet", "Set.new:copy"],
+  ]
+  for (const [name, form] of sameCarrier) {
+    it(`${name}: an element type with the same Lean carrier (JsString) is ${form}`, () => {
+      expect(outcome(name)?.status).toBe("extracted")
+      expect(libCallForms(name)).toEqual([form])
+    })
+  }
 })

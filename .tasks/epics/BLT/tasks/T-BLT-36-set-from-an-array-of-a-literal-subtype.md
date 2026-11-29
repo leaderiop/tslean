@@ -3,7 +3,7 @@ id: T-BLT-36
 title: "Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[]))"
 phase: BLT
 lane: front
-status: in-progress
+status: blocked
 owner: wf5-impl-T-BLT-36
 claimed_at: "2026-11-29T19:59:56Z"
 size: S
@@ -69,3 +69,42 @@ T-BLT-24 (C03.23) made `Set.new:array` require `sameType(source.elem, result.ele
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T20:25Z · wf5-impl-T-BLT-36 · in-progress → blocked
+- **Blocker:** T-FLOW-23 (`claimed`, wf5-impl-T-FLOW-23, in progress on `tsl/T-FLOW-23-type-assertion`) holds `packages/front/src/lower/expr.ts` (§3.4, §11.1). That file holds `typeResolverOf`, the ONLY `TypeResolver` the front's `selectForm` and `constructorRefusalReason` receive. The plan's `touches` miss it.
+- **Why the front resolver must change (§10 evidence):** `TypeResolver` exposes `resolve` (an enum, record or union ref resolves to itself) and `declares` (true for record, union AND enum). With only these, `forms.ts` cannot tell a string-literal union / string enum (`abbrev … := TsLean.JsString`) from a record or a union of records. `new Set<R2>(r1s)` is valid TS with two record refs carried differently, so TS assignability cannot stand in (Pitfalls). The decl kind has to come from the resolver.
+- **Did (on this branch):**
+  - `packages/tsir/src/builtins/forms.ts`: `TypeResolver.enumerates?` is optional, and absent means no ref is taken to be an enum (conservative, like `declares`). `declResolver` implements it (an `enum` decl, aliases followed). `stringCarried` is true for `str`, a string `lit` and an enum ref, aliases followed. `sameSetElement` = `sameType` or both string-carried. `Set.new:array` and `Set.new:copy` both use it. Refusal reasons are unchanged (`setConstructorRejection`).
+  - **`Set.new:copy` decision: same rule.** Same carrier argument: `TsLean.JsSet` is unparameterised (`JsKey`s), and `JsSet.copy` is the identity. `new Set<string>(s)` with `s: ReadonlySet<Lit>` is the same value.
+  - `packages/tsir/test/builtins-forms-constructors.test.ts`: the accept/refuse table runs over `declResolver` and covers both forms.
+    - Accepted: Lit→string, 'a'→Lit, Lit→Lit3, Lit3→Lit, 'a'→string, 'b'→'a', string enum→string, alias→alias, alias of 'a'→Lit, the exact compare.
+    - Refused with the same reasons: number→number|undefined, Lit→string|undefined, 'a'→number, number→string, 1→Lit, boolean→string, record→string, union→Lit, an unknown id, Lit[]→Lit.
+    - A resolver without `enumerates` (identity) still refuses a ref into `Set<string>`.
+    - The old row "a string literal array into `Set<string>` is refused" is replaced: it is now accepted (no resolver fact needed).
+  - Front fixture and test: `setStringFromLits` moves to a translated case. Added `setLitFromOneLit` (`new Set<Lit>(readonly "a"[])`), `setLit3FromLits` (`new Set<Lit3>(Lit[])`), `setStringFromDirs` (a string `enum`) and `setStringFromLitSet` (`Set.new:copy`). `setOptionalFromNums` and every other T-BLT-24 refusal are kept. **These 5 new front cases are red on this branch** until the expr.ts line below lands.
+- **Probe (temporary, uncommitted edit of `typeResolverOf`, reverted with `git checkout`):** add `enumerates: (type) => { const resolved = unaliased(type, decls); return resolved.k === "ref" && decls.get(resolved.decl)?.k === "enum" }` beside `declares` (4 lines).
+  - With it, `pnpm vitest run packages/front/test/collection-constructor-refusals.test.ts` → 14/14 passed. T-BLT-24's refusals keep the same codes and reasons.
+  - Probe project `.tmp/probe36` (the three task programs, plus string enum, Set copy and `new Set<string>(lits).has(k)`):
+    - `ts-lean extract` → 9 declarations, 0 refused.
+    - `ts-lean translate --namespace Probe36` → 9 translated, 0 refused. Emits `TsLean.JsSet.ofValues (_root_.List.map TsLean.JsKey.str xs)` and `JsSet.copy s`.
+    - `lean -o` of `Shapes`, `External` and `Src/Input` against the worktree `.lake` → exit 0 each.
+  - With it: `gen-tsir-goldens --check` → 49 byte-identical; `gen-corpus-lean --check` → 132 byte-identical. vitest over `packages/tsir/test` plus 10 front/translate files on Set constructors and forms → 36 files, 2084 passed (load 15.3).
+- **Cheap gates on the branch (committed state):**
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → ok
+  - `node scripts/check-plan.mjs` → exit 0, 525 tasks valid (stale-tracker warnings only)
+  - `gen-tsir-goldens --check` → 49 byte-identical
+  - `gen-corpus-lean --check` → 132 byte-identical
+  - `pnpm vitest run packages/tsir/test/builtins-forms-constructors.test.ts packages/tsir/test/builtins-forms.test.ts packages/tsir/test/schema.test.ts packages/tsir/test/expr-codec-forms.test.ts` → 89 passed
+- **Mutations (implementation), all killed by the tsir test:**
+  - any `lit` is string-carried → 1 failed
+  - `enumerates` = any declared id → 3 failed
+  - `Set.new:copy` back to `sameType` → 9 failed
+  - `str` not string-carried → 4 failed
+- **Acceptance:**
+  - [ ] three programs translate and elaborate: proven by the probe only; the committed front needs the expr.ts line.
+  - [x] T-BLT-24 refusals keep their reasons (front test, refused rows untouched, green on the branch).
+  - [ ] the two vitest files exit 0: the tsir file passes, the front file is 5 red until unblocked.
+  - [x] `node scripts/check-plan.mjs` exits 0.
+- **Unblocking condition / proposed correction:** after T-FLOW-23 is `done`, a plan commit adds `packages/front/src/lower/expr.ts` to this task's `touches`. V8 then also needs an order against the `todo` tasks that touch expr.ts (T-CHK-42, T-CHK-45, T-CHK-47): for example, they depend on T-BLT-36. Then rebase this branch onto main and add the 4-line `enumerates` to `typeResolverOf` (exactly the probe). The 5 front cases go green, and the task can move to review. `packages/front/src/throws.ts` `programTypeResolver` needs no change: it feeds only `libCallThrows`, which reads the recorded form, not types.
+- **Open:** number and boolean literal subtypes (`new Set<number>(readonly 1[])`) share the `JsNum`/`Bool` carrier too but stay refused. The Deliverable restricts the rule to string-carried types. They are a candidate for a follow-up task, not filed.
