@@ -3,7 +3,7 @@ id: T-CHK-29
 title: "A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf3-impl-T-CHK-29
 claimed_at: "2026-11-29T13:27:02Z"
 size: S
@@ -98,3 +98,16 @@ An interface or object type (named, aliased or anonymous-with-members) that has 
 - Full `pnpm check`: not run (diff touches none of the §7 full-run paths).
 - `git diff --stat main...HEAD`: only `packages/front/src/types.ts`, the new test, the new fixture (input.ts, tsconfig.json) and this task file; no tracker change.
 - Open: a generic interface with only a call signature (`GenericCall<number>`) is refused at its use (TSL-E230) while its declaration is the generic `TSL-E122` as before. Overloads stay T-CHK-30. No `fixtures/README.md` row: sibling front fixtures (`rest-function-types`, `tuple-types`) have none.
+
+### 2026-11-29T15:10Z · wf3-rev-T-CHK-29 · review → in-progress (changes requested)
+- Reviewed from a clean worktree of `c1d01019` (not rebased: changes requested). Tracker diff vs `main` empty; `git diff --stat main...HEAD` inside `touches`.
+- Re-run: `npx vitest run packages/front/test/callable-object-types.test.ts` → exit 0, 37 passed (against `main`'s `types.ts`: 28 failed, 9 passed, so the baseline and the `Record<string, number>` → `TSL-E106` deviation reproduce); the five generators `--check` → each exit 0; `node scripts/check-plan.mjs` → exit 0 (2 stale-tracker warnings, by design); census: `tsl-census.mjs` run on the same `../qadi` (a3ac039) with `main`'s and the branch's `types.ts`: `extractedTotal` unchanged, flips exactly those the implementer lists (PortLayerVisitor/PortDecorator typeOnly → `TSL-E230`; tabulatePorts, decoratePorts, Policy, POLICY_TAGS, PortSpanAttributesLike code-only changes); committed `qadi.json` restored.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `npx vitest run packages/front` 84 files / 5687 passed; `npx vitest run packages/drt` 9 / 302 passed (load 15.92).
+- Reviewer mutations (`rev-mutate-T-CHK-29.py`, test file only): plain-allows-properties KILLED (4), plain-allows-typeargs KILLED (2), intersection-not-record KILLED (5), pass1-no-cache KILLED (14), pass1-no-diagnostic KILLED (5), pass1-not-record KILLED (10), mapObject-refusal-dropped KILLED (7); **SURVIVED**: plain-allows-index, plain-allows-construct, plain-allows-overloads, construct-before-call.
+- Findings (fix all, then back to review):
+  - [ ] **Survivor `plain-allows-construct`** (`constructs.length === 0` → `true` in `callableShape`): an anonymous object type with one call AND a construct signature (`f: { (a: number): number; new (a: number): Point }`, inline and via an alias) would map to `fn` and drop the construct signature, and no test fails. Add it to the fixture, refused at the parameter, and pin the code (this also kills `construct-before-call`: say which code a call+construct type gets and why).
+  - [ ] **Survivor `plain-allows-index`** (`indexInfos(type).length === 0` → `true`): `f: { (a: number): number; [k: string]: number }` would map to `fn` dropping the index signature, untested. Add it, refused `TSL-E230` at the parameter.
+  - [ ] **Undisclosed out-of-scope change (overload sets).** The branch refuses overload sets, which extracted on `main` as `fn` of the first signature: probe `takeOv(f: { (a: number): number; (a: string): string })` and `takeTypeofOv(f: typeof ov)` (`ov` an overloaded declaration) are extracted on `main`, refused `TSL-E230` on the branch with the message "an object type with a call signature: a callable object type is outside v0 (its record would drop the signature)", which is wrong for `typeof ov`. The handoff says "Overloads stay with T-CHK-30", which is inaccurate. Refusing is the sound direction and may stay, but record it as a deviation (what flips, why, census/goldens show none) and note for T-CHK-30 that its "drop the check" mutation is masked by `callableObjectRefusal` unless its count check runs first. Do not add overload tests (T-CHK-30 owns them).
+  - [ ] **Cross-module inconsistency.** `interface Remote { (a: number): number }` declared in `other.ts` and used as `takeRemote(f: Remote)` in `input.ts` EXTRACTS as `fn` (on `main` and the branch), while the same-module `takeC2(f: C2)` is refused `TSL-E230`; this contradicts the handoff's "a declared interface is never treated as a plain function type". The `fn` is faithful, so not a silent drop. Either refuse it consistently in `mapObject` (a type whose symbol is a declared interface is read as a record), or record it as deliberate in the handoff; in both cases pin it with a two-module case in the fixture. Pin also the cross-module `interface RemoteProps { (a: number): number; k: number }` and `interface RemoteExt extends Remote { z: number }` uses, which extracted on `main` as `fn` dropping the property and are now correctly refused `TSL-E230`.
+- Non-blocking: deviations 1 (record relocation), 2, 3, 4 and 5 accepted against reproduced evidence.
+- baseline-only: n/a (full check not run: changes requested).
