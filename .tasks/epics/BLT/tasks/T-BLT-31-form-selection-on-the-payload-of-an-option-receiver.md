@@ -3,9 +3,9 @@ id: T-BLT-31
 title: "Select the call form on the payload of an option receiver, so `o?.a.includes(x)`, `o?.a.find(f)`, `o?.s.split(\",\")`, `o?.st.has(k)` and `xs?.map(f)` are `libCall`s with rows, not opaque externals, and the chain-versus-member result is decided once"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-BLT-31
+claimed_at: 2026-11-29T13:27:09Z
 size: M
 priority: normal
 depends_on: [T-BLT-12, T-BLT-14, T-BLT-15, T-BLT-24, T-BLT-25, T-BLT-29, T-FLOW-16, T-FLOW-17, T-FLOW-21, T-CHK-13, T-CHK-25, T-OUT-08, T-PIPE-07]
