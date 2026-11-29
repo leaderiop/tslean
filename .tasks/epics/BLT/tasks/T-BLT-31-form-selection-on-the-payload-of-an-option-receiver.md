@@ -248,3 +248,11 @@ Rows (input vectors; `A1 = {a:[1,2,3]}`; Node values from the 2026-10-08 reviewe
   - (2) a hand-built test for a nil-typed libCall chain (R11);
   - (3) `at-call.test.ts`'s `withForms` pass is a no-op for the chain module (implementer's note);
   - (4) `form-migration.test.ts` was not extended with a chain, because it is outside `touches`: M8/R10 are killed in `option-receiver-forms.test.ts` instead.
+
+### 2026-11-29T21:10Z · wf4-rev-T-BLT-31 · done (re-check after rebase onto moved main)
+- `main` moved 413e729d → 56449ee2 after the first full run. The new commits are T-CHK-30, T-TRK-35 and plan claims. They touch `packages/front` (a comment in `types.ts` and a new test) and `packages/cli` tests, so §9 requires the full gate again because `front` is this task's package. Rebased with no conflict; nothing to regenerate (R4).
+- `pnpm check` on the rebased tree (detached, `.tmp/full-check.log`, load 13 at start): exit 0, `run-check: all steps passed`.
+  - vitest: 312 files, 10632 tests; the only failures are the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (ratchet OK: 0 unexpected failures). The oracle-build flake did not recur.
+  - 80-drt-pr ok: 88 functions, 17003 cases, divergences 0.
+  - `node scripts/check-plan.mjs` → 0.
+  - baseline-only: yes.
