@@ -3,7 +3,7 @@ id: T-BLT-32
 title: "`c || p` with `c: boolean` and `p: boolean | undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf4-impl-T-BLT-32
 claimed_at: 2026-11-29T19:01:26Z
 size: S
