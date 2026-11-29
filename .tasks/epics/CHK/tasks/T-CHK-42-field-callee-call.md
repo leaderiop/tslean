@@ -3,7 +3,7 @@ id: T-CHK-42
 title: "Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf6-impl-T-CHK-42
 claimed_at: 2026-11-29T22:38:48Z
 size: S
@@ -60,14 +60,35 @@ A call whose callee is a property access that reads a function-typed record fiel
 - **New at the interface:** `field-callee.test.ts`.
 
 ## Acceptance criteria
-- [ ] Each form lowers and agrees with Node under real Lean, or is refused with an accurate code — `pnpm exec vitest run packages/front/test/field-callee.test.ts`.
-- [ ] Mutation proof, KILLED/SURVIVED, at least 10.
-- [ ] Goldens and corpus byte-identical or each change justified.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] Each form lowers and agrees with Node under real Lean, or is refused with an accurate code — `pnpm exec vitest run packages/front/test/field-callee.test.ts`.
+- [x] Mutation proof, KILLED/SURVIVED, at least 10.
+- [x] Goldens and corpus byte-identical or each change justified.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Out of scope
 - The error type of a function that reads a field (T-OUT-11).
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T23:33Z · wf6-impl-T-CHK-42 · in-progress → review
+- Did: reproduced on `main` (all seven field-callee forms `extractProgram` → refused `TSL-E213` "callee does not resolve"), test first, then the fix. `packages/front/src/lower/expr.ts`: before the last `TSL-E213` of `lowerCall`, `functionFieldCallee` classifies a property or element access callee by the checker (D-09): its symbol (at the access, or at the key of `h["run"]`) has the `property` fact and its non-nullable type has a call signature. Such a call is refused **`TSL-E214`** (an expression form outside the verified subset), located at the callee, message `callee <text> reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (\`const f = <text>; f(…)\`)`. A method member and a namespace member stay `TSL-E213`; a getter stays `TSL-E310`; a call-result callee (`m.get(k)?.(x)`, `mk()(n)`) and an element callee (`gs[0](n)`) stay `TSL-E213`. New `packages/front/test/field-callee.test.ts` + `fixtures/field-callee/**` (`h.run(n)`, `o.a.run(n)`, `h.run?.(n)`, `hs[0]?.run(n)`, `BOX.run(n)`, `OUTER.a.run(n)`, `h["run"](n)`; the local-form controls of each, extracted as a `call` of the local and emitted by `translate()`; method, namespace, getter and `Function`-typed controls).
+- Acceptance:
+  - `pnpm exec vitest run packages/front/test/field-callee.test.ts` → exit 0, 7 passed. No form lowers (see Deviation 1), so every form is "refused with an accurate code"; there is no lowered form to run under Lean. The local form's Node-vs-Lean rows are T-OUT-11's `packages/translate/test/record-fn-field-error-type.test.ts` (green in both full runs); this test pins that the local form is unchanged (extracted, `call` of `l:run…`, emitted).
+  - Mutation proof (script `mutate-t-chk-42.py` in the implementer's scratch dir; each mutant of `expr.ts` run against `field-callee`, `scope`, `optional-call-lowering` tests): 14 run, 13 KILLED, 1 SURVIVED. KILLED: M1 element access not a candidate shape; M2 no key-symbol fallback (`h["run"]`); M3 any symbol accepted (namespace member turns E214); M4 property check replaced by not-a-method; M5 the kind guard inverted; M6 no `nonNullable` (the optional field); M8 code kept `TSL-E213`; M9 located at the call instead of the callee (span length check); M10 message loses "function-typed record field"; M11 message loses the local-form hint; M12 names the receiver instead of the callee; M13 branch deleted; M14 no field symbol ever found. SURVIVED: M7 drop the call-signature requirement — equivalent on type-valid input: a called property has a callable type, and the only callable types without a call signature (`any`, `Function`) are refused by the mapper (`TSL-E100`) before the body lowers (`untypedCall` pins it).
+  - Goldens and corpus: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 49 byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 132 byte-identical; the digest test (`packages/cli/test/verify.test.ts`) green in both full runs.
+  - `pnpm check` (detached, worktree): run 1 on 2159c996 → exit 0, `run-check: all steps passed`, 10833 tests, only the 3 KNOWN-FAILURE `evaluate-decision.differential` tests. Run 2 on the final tree (90df64ad; the commit after run 1 drops two redundant guards and adds controls) → exit 1 with one unexpected failure, `packages/translate/test/scale-translate.test.ts` "20,000 locals in one function" (timing ratio 3.22 > 3, untouched by this diff); re-run alone → exit 0, 5 passed (load 7.15 8.89 8.95), §11.10.
+  - `node scripts/check-plan.mjs` → exit 0, 526 tasks valid (2 warnings: both trackers stale on the branch, by design).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-fixture-types.mjs` → exit 0 (baseline matches); `node scripts/check-translate-imports.mjs` → exit 0 (the new test imports `packages/translate/src/index.ts`, the entry); affected vitest: `field-callee`, `lower-panic`, `internal-error-sweep`, `scope`, `optional-call-lowering`, `lower-expr`, `callee-identity`, `translate/callee-option-unwrap` → exit 0, 419 passed.
+  - `git diff --stat main...HEAD` → 11 files, all inside the amended `touches`; no tracker change.
+- Tree: 28db8202b3aa0e41314e44c9747b19244e03e804 (HEAD 90df64ad); base e941bec1 (main has since moved to 972801d9).
+- Baseline-only: yes (run 1: only the 3 known `evaluate-decision.differential`; run 2: those plus the `scale-translate` timing flake, green alone).
+- Probes: the mutation run above; a probe of the unfixed tree (all seven forms `TSL-E213`).
+- Regenerated artifacts: unchanged (none listed).
+- Flakes: `packages/translate/test/scale-translate.test.ts > … 20,000 locals in one function` (full run 2), passed alone at load 7.15. In a parallel `vitest run packages/front packages/translate` before the full run, `adapter-effect` and `oracle.test.ts` failed on a concurrent `lake build` of the same `.lake` (missing `Shapes.olean`); both green in both full runs.
+- Deviations:
+  1. Refusal instead of lowering (the Goal's second branch). TSIR's `call` names a `DeclId | LocalId` only (`packages/tsir/src/schema.ts`), and TSIR has no let-expression, so a call of a field's value cannot be expressed without a schema change (a `tsir/` version, the translator, out of `touches` and size S). The code is the existing `TSL-E214` (accurate: an expression form outside the subset) with a message that says the callee reads a function-typed field; a dedicated code would need a spec 008 row and a CCR (no spec change here, no CCR).
+  2. `touches` amended (§6.3; no overlap with any claimed/in-progress/review task; `check-plan` V8 clean): `internal-error-sweep.test.ts` ("property (direct)" cells E213 → E214), `optional-call-lowering.test.ts` and `translate/test/callee-option-unwrap.test.ts` (the field callees `o.g?.(x)`, `o.a?.b?.(x)`, `o.g(n)` now E214; the call-result callee keeps E213), `scope.test.ts` (`localArray`: `Array.isArray(xs)` on a local object's function-typed field, now E214), and `fixtures/expr/input.ts` (one `fieldCallee` declaration so the `lower-panic` sweep reaches the new reads; adding the new fixture to `lower-panic.test.ts` instead would overlap T-FLOW-29 and T-CHK-47, V8).
+- Open: a lowering of the field-callee call needs TSIR to call a value (a `call` whose callee is an expression, or a let-expression); proposed as a follow-up for the plan owner, not filed here.
+- Next: reviewer — the guard is `symbolFacts(symbol).has("property")` alone (a TS symbol flag kind: methods, accessors, functions, variables and namespace members never carry it).
