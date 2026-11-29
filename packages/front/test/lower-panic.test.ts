@@ -684,6 +684,16 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(nameNode))#2", target: "mono-inference", read: -2, sticky: false },
   // The symbol of an identifier inside a supplied parameter's type (the same rule, walking the type).
   { site: "src/mono.ts|const symbol = certain(() => adapter.symbolAt(node))", target: "mono-defaults", read: 1, sticky: false },
+  // T-CHK-40, the relation's `holdsNoRecord` walk (R8) over an object parameter the mapper rejects (`panic-packages/rest`, the
+  // `callTakes*Holder` calls; `RELATION_WALK` below has every wrap of the walk). A lost read answers "no member here", the walk finds no
+  // declared record, and R8 relates the record argument vacuously (the call is extracted; refused TSL-E305 unfaulted). The `panic` sweep
+  // swept these lines first (with ES library callees only, whose members are all inert), so the sampled picks never fault them here.
+  // The property table of the parameter (`takesHolder`'s `{ inner: Len; tag?: any }`), the first read of the line.
+  { site: "src/lower/call-flows.ts|const properties = certain(() => walk.adapter.properties(type)).map((symbol) => certain(() => walk.adapter.typeOfSymbol(symbol)))", target: "panic-packages/rest", read: 0, sticky: false },
+  // The index signatures of the nested `{ [k: string]: Len; tag?: any }` (`takesIndexHolder`), read 3 of the 6 reads of the line.
+  { site: "src/lower/call-flows.ts|const indexed = certain(() => walk.adapter.indexInfos(type)).map((info) => info.value)", target: "panic-packages/rest", read: 3, sticky: false },
+  // The call signatures of the nested `{ (): Len; tag?: any }` (`takesCallHolder`), the sixth `callSignatures` read and read 5 of the line.
+  { site: "src/lower/call-flows.ts|const signatures = certain(() => walk.adapter.callSignatures(type)).flatMap((signature) => [certain(() => walk.adapter.signatureShape(signature).returnType)])", target: "panic-packages/rest", read: 5, sticky: false },
 ]
 
 describe("named kills: the wraps the sampled sweep does not pick (T-CHK-13)", () => {
@@ -888,6 +898,91 @@ describe("every certain wrap of src/mono.ts is killed by name or argued (T-CHK-1
     it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.site.slice(12, 70)}: the fixture declaration that reaches it still lowers as argued`, () => {
       const base = bases.get(entry.reached.target)!
       const found = Object.entries(base.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
+      expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
+      expect(found![1]).toBe(entry.reached.outcome)
+    })
+  }
+})
+
+/** T-CHK-40: every `certain` wrap of the call-flow relation's record walk (`isInert` and `holdsNoRecord` in `src/lower/call-flows.ts`, R8
+ * and the unknown-element cases of R4 and R5). T-CHK-13's census (`PANIC_SITE=<line> PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0`,
+ * each wrap removed in turn) found all of them surviving every read, one-shot and recurring, over the fixtures then reaching the walk
+ * (`panic`, `effect-adapter`: ES library callees, whose members are all inert). Each is now killed by name (`NAMED_KILLS`, through the
+ * `callTakes*Holder` calls of `panic-packages/rest`: an object parameter the mapper rejects that holds a declared record at the place the
+ * wrap reads) or argued here: a miss there is the conservative answer for every input. `key` is the T-CHK-13 census line (`de712c1f`).
+ * A line with two wraps has an entry per wrap, in the order of the line; `reached` names a declaration whose relation reads the wrap. */
+interface RelationWrap {
+  readonly key: string
+  readonly site: string
+  /** The adapter query of the wrap. */
+  readonly query: string
+  readonly how: "kill" | "proof"
+  readonly reached: { readonly target: string; readonly decl: string; readonly outcome: string }
+  readonly text: string
+}
+const RELATION_WALK: readonly RelationWrap[] = [
+  {
+    key: "call-flows.ts:101", site: "src/lower/call-flows.ts|const facts = certain(() => [...walk.adapter.typeFacts(type)])", query: "typeFacts (the settled tuple/array facts)", how: "proof",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesHolder", outcome: "refused:TSL-E305" },
+    text: "the only contained reads of the enumeration are the deferred `isTupleType` and `isArrayType` of an object type (`decodeTypeFacts`), whose miss leaves `tuple` or `array` out of the set; both are added only beside `object`, which is not an inert fact, so the set is inert with or without them and `isInert` (R8, and the callback check of R6) answers the same for every input. Attempts: `callTakesHolder`, `callTakesUnionHolder`, `callTakesIndexHolder`, `callTakesCallHolder` (rest) and the ES callees of `panic` and `effect-adapter`, every read of the line one-shot and recurring with the wrap removed: no violation",
+  },
+  {
+    key: "call-flows.ts:143", site: "src/lower/call-flows.ts|if (facts.has(\"union\")) return certain(() => walk.adapter.unionParts(type)).every((part) => holdsNoRecord(walk, part, depth + 1))", query: "unionParts", how: "proof",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesUnionHolder", outcome: "refused:TSL-E305" },
+    text: "a miss answers `[type]` (the adapter's fallback is the union itself, not `[]`), so `holdsNoRecord` asks the same question of the same union one level deeper: the next read answers it as before, or the bound (`depth > MAX_DEPTH`) answers false. A miss can only turn \"holds no record\" into \"not shown\" (a residual, a refusal), never the reverse. `callTakesUnionHolder` (`{ u: Len | symbol }`) is the input where an empty part list WOULD relate the record vacuously (checked by hand: forcing `[]` at the line extracts the call); with the adapter's answer every read, one-shot and recurring, with the wrap removed, over `panic`, `effect-adapter` and `panic-packages`: no violation",
+  },
+  {
+    key: "call-flows.ts:146", site: "src/lower/call-flows.ts|const properties = certain(() => walk.adapter.properties(type)).map((symbol) => certain(() => walk.adapter.typeOfSymbol(symbol)))", query: "properties", how: "kill",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesHolder", outcome: "refused:TSL-E305" },
+    text: "`callTakesHolder`: a lost property table reads as no properties, so the parameter `{ inner: Len; tag?: any }` holds no record and R8 relates the `Holder` argument (the call is extracted). Census with the wrap removed: 30 violations at 9 of its 12 faulted positions in `panic-packages/rest` (every `callTakes*Holder` call); none in `panic` or `effect-adapter`",
+  },
+  {
+    key: "call-flows.ts:146", site: "src/lower/call-flows.ts|const properties = certain(() => walk.adapter.properties(type)).map((symbol) => certain(() => walk.adapter.typeOfSymbol(symbol)))", query: "typeOfSymbol", how: "proof",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesHolder", outcome: "refused:TSL-E305" },
+    text: "a lost property type is `undefined`, and the walk's last line reads an `undefined` member as \"not shown to hold no record\" (`member !== undefined && ...`): the answer can only become false (a residual, a refusal). Census with the wrap removed, every read one-shot and recurring over `panic`, `effect-adapter` and `panic-packages` (the four holders): no violation",
+  },
+  {
+    key: "call-flows.ts:147", site: "src/lower/call-flows.ts|const indexed = certain(() => walk.adapter.indexInfos(type)).map((info) => info.value)", query: "indexInfos", how: "kill",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesIndexHolder", outcome: "refused:TSL-E305" },
+    text: "`callTakesIndexHolder`: a lost index-signature list hides the `Len` values of `{ [k: string]: Len; tag?: any }`, the nested parameter holds no record and R8 relates the argument (extracted). Census with the wrap removed: 10 violations at 5 of its 12 faulted positions in `panic-packages/rest` (one-shot at the nested read, recurring from it and from each earlier read); none in `panic` or `effect-adapter`",
+  },
+  {
+    key: "call-flows.ts:148", site: "src/lower/call-flows.ts|const signatures = certain(() => walk.adapter.callSignatures(type)).flatMap((signature) => [certain(() => walk.adapter.signatureShape(signature).returnType)])", query: "callSignatures", how: "kill",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesCallHolder", outcome: "refused:TSL-E305" },
+    text: "`callTakesCallHolder`: a lost signature list hides the `Len` result of `{ (): Len; tag?: any }`, the nested parameter holds no record and R8 relates the argument (extracted). Census with the wrap removed: 14 violations at 7 of its 12 faulted positions in `panic-packages/rest`; none in `panic` or `effect-adapter`",
+  },
+  {
+    key: "call-flows.ts:148", site: "src/lower/call-flows.ts|const signatures = certain(() => walk.adapter.callSignatures(type)).flatMap((signature) => [certain(() => walk.adapter.signatureShape(signature).returnType)])", query: "signatureShape(...).returnType", how: "proof",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesCallHolder", outcome: "refused:TSL-E305" },
+    text: "a lost return type is `undefined`, read by the walk's last line as \"not shown to hold no record\": the answer can only become false. Census with the wrap removed, every read one-shot and recurring over `panic`, `effect-adapter` and `panic-packages` (`callTakesCallHolder` reads it): no violation",
+  },
+]
+
+describe("every certain wrap of the relation's record walk is killed by name or argued (T-CHK-40)", () => {
+  it.skipIf(!STATIC)("each wrap of the walk's lines has exactly one entry, and each kill has a named kill", () => {
+    const all = sites()
+    for (const site of new Set(RELATION_WALK.map((entry) => entry.site))) {
+      const found = all.find((candidate) => candidate.id === site)
+      expect(found, `${site}: the line moved, changed or was removed`).toBeDefined()
+      // One entry per wrap: a wrap added to one of these lines needs its own entry.
+      const wraps = site.split("|")[1]!.split("certain(() => ").length - 1
+      expect(RELATION_WALK.filter((entry) => entry.site === site).length, site).toBe(wraps)
+    }
+    for (const entry of RELATION_WALK.filter((candidate) => candidate.how === "kill")) {
+      expect(NAMED_KILLS.some((kill) => kill.site === entry.site && kill.target === entry.reached.target), `${entry.key} ${entry.query}: no named kill`).toBe(true)
+    }
+    // The walk's own lines: every `certain` line of `isInert` and `holdsNoRecord` is in the table.
+    const source = readFileSync(`${root}/packages/front/src/lower/call-flows.ts`, "utf8")
+    const body = (name: string): string[] => {
+      const start = source.indexOf(`function ${name}(`)
+      return source.slice(start, source.indexOf("\n}\n", start)).split("\n").map((line) => line.trim()).filter((line) => line.includes("certain("))
+    }
+    expect([...body("isInert"), ...body("holdsNoRecord")].map((line) => `src/lower/call-flows.ts|${line}`).filter((id) => !RELATION_WALK.some((entry) => entry.site === id) && UNREACHED[id] === undefined)).toEqual([])
+  })
+
+  for (const entry of RELATION_WALK) {
+    it.skipIf(ONLY_FIXTURES !== undefined && !ONLY_FIXTURES.includes(entry.reached.target.split("/")[0]!))(`${entry.key} ${entry.query}: the declaration that reaches it still lowers as stated`, () => {
+      const found = Object.entries(bases.get(entry.reached.target)!.outcomes).find(([decl]) => decl.endsWith(entry.reached.decl))
       expect(found, `${entry.reached.target} has no declaration ${entry.reached.decl}`).toBeDefined()
       expect(found![1]).toBe(entry.reached.outcome)
     })

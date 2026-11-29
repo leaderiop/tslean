@@ -24,3 +24,10 @@ export declare const NUMLIT = 5
 // The same without `declare` (a declaration file is ambient as a whole, so `export const` needs no modifier): no `declare` keyword to fall back on.
 export const KEYLIT2 = "n"
 export const NUMLIT2 = 6
+// T-CHK-40: object parameters the mapper rejects whole (an `any` member, or a member of a type it refuses), so the relation decides by R8
+// (`holdsNoRecord`): each holds a declared record at one place the walk reads (a property, a union part, an index signature value, a call
+// signature result). A read lost without a panic there would answer "holds no record" and relate the record argument vacuously.
+export declare function takesHolder(h: { readonly inner: { readonly length: number }; readonly tag?: any }): void
+export declare function takesUnionHolder(h: { readonly u: { readonly length: number } | symbol }): void
+export declare function takesIndexHolder(h: { readonly inner: { readonly [k: string]: { readonly length: number }; readonly tag?: any } }): void
+export declare function takesCallHolder(h: { readonly inner: { (): { readonly length: number }; readonly tag?: any } }): void

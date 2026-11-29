@@ -65,3 +65,33 @@ export const hostKey = (v: number): { readonly n: number } => ({ [s.KEYLIT]: v }
 export const hostNum = (v: number): number => v + s.NUMLIT
 export const hostKey2 = (v: number): { readonly n: number } => ({ [s.KEYLIT2]: v })
 export const hostNum2 = (v: number): number => v + s.NUMLIT2
+
+// T-CHK-40: a record argument at an object parameter the mapper rejects (R8 walks it with `holdsNoRecord`); each is refused (the parameter
+// holds a declared record), and a read of the walk lost without a panic would relate it vacuously and extract the call.
+interface Len1 {
+  readonly length: number
+}
+interface Holder {
+  readonly inner: Len1
+}
+interface UnionHolder {
+  readonly u: Len1
+}
+interface IndexHolder {
+  readonly inner: { readonly [k: string]: Len1 }
+}
+interface CallHolder {
+  readonly inner: () => Len1
+}
+export function callTakesHolder(h: Holder): void {
+  s.takesHolder(h)
+}
+export function callTakesUnionHolder(h: UnionHolder): void {
+  s.takesUnionHolder(h)
+}
+export function callTakesIndexHolder(h: IndexHolder): void {
+  s.takesIndexHolder(h)
+}
+export function callTakesCallHolder(h: CallHolder): void {
+  s.takesCallHolder(h)
+}
