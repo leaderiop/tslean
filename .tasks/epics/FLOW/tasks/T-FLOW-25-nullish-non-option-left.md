@@ -14,6 +14,8 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/nullish-non-option-left.test.ts"
   - "packages/translate/test/fixtures/nullish-non-option-left/**"
+  - "packages/translate/test/expr.test.ts"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
