@@ -15,13 +15,13 @@
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
-| [CLAIM](epics/CLAIM/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
+| [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 47 | 79 % |
 | [OUT](epics/OUT/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 43 | 4 | 0 | 0 | 0 | 0 | 198 | 0 | 245 | 85 % |
+| **all** | 43 | 3 | 0 | 0 | 0 | 0 | 199 | 0 | 245 | 86 % |
 
-Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 41 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 40.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -356,7 +356,7 @@ Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 41 agent-days (S = ½, M 
 - **W29** — T-CLAIM-09 ✓, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13 ✓, T-PIPE-07 ✓, T-OUT-16 ✓
 - **W31** — T-TRK-26 ✓, T-VAL-07 ✓, T-RUN-14 ✓, T-CLAIM-10 ✓, T-CHK-23 ✓, T-CHK-25 ✓, T-OUT-20 ✓
-- **W32** — T-TRK-35 ✓, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09 ✓, T-OUT-19 ✓
+- **W32** — T-TRK-35 ✓, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT ✓, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09 ✓, T-OUT-19 ✓
 - **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37 ✓, T-CHK-40 ✓, T-OUT-21 ✓
 - **W34** — T-TRK-14 ✓, T-BLT-31 ✓, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41, T-OUT-22, T-OUT-25
 - **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
@@ -600,7 +600,7 @@ T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 →
 | [T-CLAIM-08](epics/CLAIM/tasks/T-CLAIM-08-wide-deps-default-stack-test.md) | Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test | `done` | impl-T-CLAIM-08 | S |  | W14 | T-CLAIM-06 | D-08, D-11 | C08.10 | — |
 | [T-CLAIM-09](epics/CLAIM/tasks/T-CLAIM-09-bench-entries-carry-module-and-fn.md) | Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report | `done` | impl-claim09 | M |  | W29 | T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-19, T-TRK-25, T-TRK-34, T-CHK-16, T-P3-13 | D-08, D-11 | C08.11, C08.14 | — |
 | [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `done` | wf3-impl-T-CLAIM-10 | M | soundness | W31 | T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-CHK-14, T-TRK-34, T-RUN-13 | D-08, D-11 | C08.13 | — |
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf4-impl-T-CLAIM-EXIT | S |  | W32 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
+| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `done` | wf4-impl-T-CLAIM-EXIT | S |  | W32 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
 
 ### [CHK — The checker adapter](epics/CHK/README.md)
 
