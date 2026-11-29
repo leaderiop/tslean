@@ -3,9 +3,9 @@ id: T-OUT-25
 title: "Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf4-impl-T-OUT-25
+claimed_at: 2026-11-29T18:30:21Z
 size: S
 priority: normal
 depends_on: [T-OUT-21]
@@ -17,7 +17,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-244
 decision: [D-05]
 findings: [C10.22]
 fulfils: []
