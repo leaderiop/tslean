@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { BENCH_CATALOGUE, BENCH_MODULE, MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
+import { BENCH_CATALOGUE, BENCH_MODULE, CLAIMS_INTERNAL, MAX_DOCUMENT_ARRAY, MAX_RECORDED_CHARS, claimInvariants, combineClaims, recorded } from "../src/claims.ts"
 import { runReport } from "../src/commands/report.ts"
 import { combine, plain, resum, world } from "./support/claims-world.ts"
 import type { World } from "./support/claims-world.ts"
@@ -574,13 +574,16 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
   const HANG_MS = 600_000
   /* A default-stack child is killed after this long. It is a hang detector, never a bound (D-01): the work of those
    * cases (a 300,000-element document is built, written, parsed and walked, up to twice per case) is the same at any
-   * load but runs 15-30 times slower at a 1-minute load of 200, so it is generous. No assertion reads the clock. The
-   * cases block the vitest worker in spawnSync, so the vitest timeout (HANG_MS) cannot interrupt a hung child; this
-   * spawn timeout is the detector, and a killed child fails the case with a message naming the timeout. */
-  const SPAWN_HANG_MS = 300_000
-  /* The node typings of this repo (packages/cli/src/node-cli.d.ts) declare no killSignal for spawnSync; the spread keeps
-   * the option out of the excess-property check, the runtime passes it through. */
-  const KILL_ON_HANG = { killSignal: "SIGKILL" } as const
+   * load but runs 15-30 times slower at a 1-minute load of 200, so it is generous: the slowest case ever seen took
+   * 183.9 s (verify.theorems.about at a 1-minute load of 280-316, T-TRK-34), and 900 s is 4.9 times that. No
+   * assertion reads the clock. The cases block the vitest worker in spawnSync, so the vitest timeout cannot interrupt
+   * a hung child; this spawn timeout is the detector, and a killed child fails the case with a message naming the
+   * timeout. Every spawn passes killSignal "SIGKILL": with the default SIGTERM a child that ignores it never returns. */
+  const SPAWN_HANG_MS = 900_000
+  /* The vitest timeout of a default-stack case is derived from its spawns, so it never speaks before a spawn timeout:
+   * one spawn timeout per spawn plus 60 s for the in-process work around them. */
+  const ONE_SPAWN_MS = SPAWN_HANG_MS + 60_000
+  const TWO_SPAWNS_MS = 2 * SPAWN_HANG_MS + 60_000
   const counting = <T>(wide: T[], label: string): { readonly reads: readonly number[]; readonly wide: T[] } => {
     const reads = [0, 0, 0]
     ;[0, wide.length >> 1, wide.length - 1].forEach((at, s) => {
@@ -647,19 +650,22 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
           import { claimInvariants } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "packages/cli/src/claims.ts")).href)}
           import { readFileSync } from "node:fs"
           const v = JSON.parse(readFileSync(${JSON.stringify(f.verify)}, "utf8"))
-          console.log(claimInvariants(v).length)`
-        const r = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", probe], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, ...KILL_ON_HANG })
+          const violations = claimInvariants(v)
+          console.log(violations.length, violations.some((x) => x.startsWith(${JSON.stringify(CLAIMS_INTERNAL)})) ? "internal" : "clean")`
+        const r = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", probe], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, killSignal: "SIGKILL" })
         expect(r.error, `${name} claimInvariants child timed out`).toBeUndefined()
         expect(r.stderr.replace(/\(node:\d+\)[^\n]*\n/g, ""), `${name} claimInvariants`).not.toMatch(/RangeError/)
         expect(r.status, `${name} claimInvariants exit`).toBe(0)
-        expect(Number(r.stdout.trim())).toBeGreaterThan(0)
-        const cli = spawnSync(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", "report", "--verify", f.verify, "--smt", f.smt, "--drt", f.drt, "--divergences", f.divergences, "--out", join(dir, "child-claims.json")], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, ...KILL_ON_HANG })
+        const [count, marker] = r.stdout.trim().split(" ")
+        expect(Number(count)).toBeGreaterThan(0)
+        expect(marker, `${name} claimInvariants returned a ${CLAIMS_INTERNAL} violation`).toBe("clean")
+        const cli = spawnSync(process.execPath, ["--experimental-strip-types", "packages/cli/src/main.ts", "report", "--verify", f.verify, "--smt", f.smt, "--drt", f.drt, "--divergences", f.divergences, "--out", join(dir, "child-claims.json")], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, killSignal: "SIGKILL" })
         expect(cli.error, `${name} CLI child timed out`).toBeUndefined()
         expect(cli.stderr, `${name} CLI stderr`).not.toMatch(/RangeError|Maximum call stack/)
         expect(cli.status, `${name} CLI exit (2: the located refusal)`).toBe(2)
         expect(cli.stderr).toMatch(/--verify .*: (declarations|declarations\.0\.theorems|project\.modules) is an array of 300000 elements, more than 50000/)
         expect(cli.stderr.length).toBeLessThan(5000)
-      }, HANG_MS)
+      }, TWO_SPAWNS_MS)
     }
   }
 
@@ -668,20 +674,22 @@ describe("F6: a wide input (300,000 array elements) is a located violation or a 
       const d = structuredClone(plain(combine(world())))
       d[field] = kinds(WIDE)[0]
       const file = put(`wide-${field}.json`, d)
-      const r = spawnSync(process.execPath, ["--experimental-strip-types", "scripts/check-report-claims.mjs", file], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, ...KILL_ON_HANG })
+      const r = spawnSync(process.execPath, ["--experimental-strip-types", "scripts/check-report-claims.mjs", file], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, killSignal: "SIGKILL" })
       expect(r.error, `${field} gate child timed out`).toBeUndefined()
       expect(r.stderr, field).not.toMatch(/RangeError|Maximum call stack/)
+      expect(r.stderr, `${field}: the gate printed a swallowed error`).not.toContain(CLAIMS_INTERNAL)
       expect(r.status, field).toBe(1)
-    }, HANG_MS)
+    }, ONE_SPAWN_MS)
   }
   for (const name of ["claims.theorems", "claims.declarations.theorems.strings", "verify.theorems", "verify.theorems.about", "verify.modules.valid", "smt.functions.bounded", "smt.bench.entries", "judgeSpec.bounded", "drt.functions.strings", "verify.declarations.deps", "claims.declarations.deps"]) {
     it(`default-stack child (${name}): 300,000 elements at the position are judged without a RangeError`, () => {
-      const r = spawnSync(process.execPath, ["--experimental-strip-types", join(process.cwd(), "packages/cli/test/support/wide-child.ts"), name], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, ...KILL_ON_HANG })
+      const r = spawnSync(process.execPath, ["--experimental-strip-types", join(process.cwd(), "packages/cli/test/support/wide-child.ts"), name], { encoding: "utf8", maxBuffer: 1 << 28, timeout: SPAWN_HANG_MS, killSignal: "SIGKILL" })
       expect(r.error, `${name} child timed out`).toBeUndefined()
       expect(r.stderr.replace(/\(node:\d+\)[^\n]*\n/g, ""), name).not.toMatch(/RangeError|Maximum call stack/)
+      expect(r.stderr, `${name}: the child saw a swallowed error`).not.toContain(CLAIMS_INTERNAL)
       expect(r.stdout, name).toMatch(/^ok \d+/)
       expect(r.status, name).toBe(0)
-    }, HANG_MS)
+    }, ONE_SPAWN_MS)
   }
   it("ts-lean report refuses a 300,000-element array at any position with a located exit 2 (the cap is MAX_DOCUMENT_ARRAY = 50,000); a real-sized one is not refused", async () => {
     expect(MAX_DOCUMENT_ARRAY).toBeGreaterThan(10_000)
