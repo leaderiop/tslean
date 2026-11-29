@@ -87,6 +87,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/library-callback-flows.test.ts",
   "packages/translate/test/libconst-rows.test.ts",
   "packages/translate/test/literal-node-text.test.ts",
+  "packages/translate/test/long-function-body.test.ts",
   "packages/translate/test/local-types-scope.test.ts",
   "packages/translate/test/lone-surrogate-literals.test.ts",
   "packages/translate/test/loops.test.ts",

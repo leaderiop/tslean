@@ -160,10 +160,74 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
     const body = emitStmts(fn.body, scope)
     const copies = [...new Set([...mutatedNames, ...reassigned])].map((n) => `let mut ${mangleIdent(n)} := ${mangleIdent(n)}`)
     const all = [...copies, ...body.lines, ...closing()]
+    // T-OUT-21: a block Lean's `do` elaborator cannot reach the end of is refused here, at the function, not left to fail
+    // the whole module in Lean.
+    const depth = elaborationDepth(all)
+    if (elaboration.enabled && depth > elaboration.budget) {
+      refuse("TSL-E500", `has a body too deep for Lean to elaborate: its \`do\` block nests ${depth} elaboration steps deep, over the budget of ${elaboration.budget} (Lean's \`maxRecDepth\`); split it into smaller functions`)
+    }
     for (const line of all.length === 0 ? ["pure ()"] : all) lines.push(`    ${line}`)
   }
   if (recursive) lines.push("partial_fixpoint")
   return { name: fn.name, lines, errorType: kind, backward: backward === null ? null : mutated, invented: [...names.invented] }
+}
+
+/** T-OUT-21 (C10.18, D-05): how deep Lean's `do` elaborator recurses on a function's block, in its own units. Lean
+ * elaborates each element of a `do` block inside the elaboration of the elements before it, and a nested block (a branch,
+ * a loop body, a lambda's `do`, a `try` body) inside the element that holds it, so a long block fails with `maximum
+ * recursion depth has been reached` (`maxRecDepth`, 512 by default) at the function, and the error fails the module.
+ *
+ * The estimate is the deepest point of the block: an element sits at the sum of the costs of the elements before it in its
+ * block, and a nested block starts {@link NEST_COST} below its element, after the element's own cost. The costs were
+ * measured on real Lean (4.34) with families of one element repeated until Lean failed, the error's position giving the
+ * depth: a plain element (`let x := …`, `s := …`, `pure …`) 1; a bind (`let x ← …`) 2; a bind through a tuple pattern
+ * (`let (c, st) ← TsLean.Loop.run …`) 7; `if … then` 2 alone, 1 when an `else` follows; `else if` 1; `else`, a `match` arm
+ * and a closing parenthesis 0; `for` 1. On those families and on fuzzed functions (sequences, branches, loops, early exits,
+ * `try`, lambdas, nesting up to seven deep) Lean failed at estimates of 486 to 515 and accepted every function estimated
+ * under 486. The estimate is a calibrated heuristic, not a proof: a function it admits that Lean still rejects is the old
+ * loud elaboration error, never a silent value. */
+export const ELABORATION_BUDGET = 400
+
+/** The depth check: `enabled` off is the emission before T-OUT-21 (the tests' control). */
+export const elaboration = { enabled: true, budget: ELABORATION_BUDGET }
+
+/** How far below its element a nested block starts. */
+const NEST_COST = 5
+
+/** What one element of a block adds to the depth of the elements after it. `elseFollows`: the element is an `if` whose
+ * next element in the block is its `else`. */
+function elementCost(text: string, elseFollows: boolean): number {
+  if (/^else if\b/.test(text)) return 1
+  if (/^else\b/.test(text) || text.startsWith("|") || text.startsWith(")")) return 0
+  if (/^if\b/.test(text)) return elseFollows ? 1 : 2
+  if (/^let \(.*←/.test(text)) return 7
+  if (text.includes("←")) return 2
+  return 1
+}
+
+/** The estimated elaboration depth of a `do` block, `block` its elements as the statement emitter returns them (indented
+ * relative to the block; an element may hold several physical lines). */
+export function elaborationDepth(block: readonly string[]): number {
+  const lines = block.flatMap((l) => l.split("\n")).filter((l) => l.trim() !== "")
+  const indent = (l: string): number => l.length - l.trimStart().length
+  let deepest = 0
+  const walk = (from: number, to: number, base: number): void => {
+    const level = indent(lines[from]!)
+    let depth = base
+    for (let i = from; i < to;) {
+      let end = i + 1
+      while (end < to && indent(lines[end]!) > level) end++
+      const text = lines[i]!.trim()
+      const cost = elementCost(text, end < to && /^else\b/.test(lines[end]!.trim()))
+      deepest = Math.max(deepest, depth)
+      if (end > i + 1) walk(i + 1, end, depth + cost + NEST_COST)
+      depth += cost
+      i = end
+    }
+    deepest = Math.max(deepest, depth)
+  }
+  if (lines.length > 0) walk(0, lines.length, 0)
+  return deepest
 }
 
 /** The pure-vs-monadic emission discipline from T-P2-04 carries: a
