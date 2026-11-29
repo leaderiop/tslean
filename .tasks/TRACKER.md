@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
-| [CHK](epics/CHK/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 36 | 0 | 47 | 77 % |
+| [CHK](epics/CHK/README.md) | 9 | 2 | 0 | 0 | 0 | 0 | 36 | 0 | 47 | 77 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 47 | 3 | 0 | 0 | 0 | 0 | 194 | 0 | 244 | 84 % |
+| **all** | 46 | 4 | 0 | 0 | 0 | 0 | 194 | 0 | 244 | 84 % |
 
 Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | soundness | S | front | — |
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom |  | S | evidence | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 | [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 |  | S | translate | — |
@@ -269,7 +268,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, 
 | C09.27 | **Red main (test pin).** `packages/translate/test/tuples.test.ts` row `callRestTuple` sti… | T-CHK-27 (`done`) | closed |
 | C09.28 | Spec text is stale after T-CHK-11: `spec/components/011-effect-adapter.md` line 393 names… | T-CHK-28 (`todo`) | open |
 | C09.29 | **Soundness-adjacent (dropped signature).** A named interface or object type with a call … | T-CHK-29 (`done`) | closed |
-| C09.30 | **Soundness-adjacent (hidden overload).** `mapType` maps only `callSignatures[0]`, so an … | T-CHK-30 (`todo`) | open |
+| C09.30 | **Soundness-adjacent (hidden overload).** `mapType` maps only `callSignatures[0]`, so an … | T-CHK-30 (`claimed`) | open |
 | C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`done`) | closed |
 | C09.32 | **Silent wrong value.** `lowerSwitchCases` checks `completesNormally` for every case but … | T-CHK-32 (`done`) | closed |
 | C09.33 | **Completeness (sound refusal, misleading message).** `lowerSwitchCases` takes a case lab… | T-CHK-33 (`done`) | closed |
@@ -633,7 +632,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `done` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
 | [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it | `todo` | — | S |  | W17 | T-CHK-11, T-P5-05 | D-09 | C09.28 | — |
 | [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | `done` | wf3-impl-T-CHK-29 | S | soundness | W33 | T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.29 | — |
-| [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | `todo` | — | S | soundness | W34 | T-CHK-29, T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.30 | — |
+| [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | `claimed` | wf4-impl-T-CHK-30 | S | soundness | W34 | T-CHK-29, T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.30 | — |
 | [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `done` | claude-chk31-implementer | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `done` | claude-chk32-implementer | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
 | [T-CHK-33](epics/CHK/tasks/T-CHK-33-negative-integer-case-label.md) | A negative integer `case` label (`case -1:`) is accepted as the label -1, not refused as a non-literal | `done` | claude-chk33-implementer | S |  | W24 | T-CHK-32 | D-05 | C09.33 | — |

@@ -3,9 +3,9 @@ id: T-CHK-30
 title: "A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf4-impl-T-CHK-30
+claimed_at: "2026-11-29T17:47:55Z"
 size: S
 priority: critical-path
 depends_on: [T-CHK-29, T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26]
