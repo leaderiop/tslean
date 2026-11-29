@@ -27,8 +27,9 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 interface Row {
   readonly fn: string
   readonly args: readonly unknown[]
-  /** `"fractional"`: Node truncates the index and returns a value, Lean fails `nonIntegral`. */
-  readonly lean?: "fractional"
+  /** `"fractional"`: Node truncates the index and returns a value, Lean fails `nonIntegral`. `"model fault"`: Node returns
+   * a value, Lean must fail the model (an erased fraction compared, or a false type-predicate claim; T-BLT-34). */
+  readonly lean?: "fractional" | "model fault"
 }
 
 type Fn = (...args: unknown[]) => unknown
@@ -151,8 +152,9 @@ function guardFor(row: Row, node: unknown, mod: TsirModule, generic: ReadonlySet
   const fn = mod.functions.find((f) => f.name === row.fn)!
   const params = fn.params.map((p, i) => term(row.args[i], p.type, mod))
   const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${params.join(" ")})`
-  const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}${row.lean === "fractional" ? " (fractional index: Lean fails nonIntegral)" : ""}`
+  const head = `-- ${row.fn}(${row.args.map(shown).join(", ")}) — Node: ${shown(node)}${row.lean === "fractional" ? " (fractional index: Lean fails nonIntegral)" : row.lean === "model fault" ? " (Lean: model fault)" : ""}`
   if (row.lean === "fractional") return `${head}\n#guard (match ${call}.run with | some (.error (.model .nonIntegral)) => true | _ => false)`
+  if (row.lean === "model fault") return `${head}\n#guard (match ${call}.run with | some (.error (.model _)) => true | _ => false)`
   return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(node, fn.result, mod)}) | _ => false)`
 }
 
@@ -454,5 +456,144 @@ describe("the structural guard: a nested option is refused loudly, never emitted
     expect(c).toContain("nested option")
     // and the unmodified function is emitted
     expect(refusalOf({ ...mod, functions: [plain] }, "plain")).toContain("emitted")
+  })
+})
+
+/** T-BLT-34 (C03.41): valid TypeScript over options that translated but Lean rejected (a type mismatch, or `TSL-E512`):
+ * `xs[i] ?? d` with an option `d`, `reduce<number | undefined>((a, x) => x ?? a, …)` and `ys.filter(x => x !== undefined)`
+ * (a type predicate). Each row runs in Node and is a `#guard` on the emitted Lean. */
+const GAPS = `${DIR}/gaps`
+const GAPS_REL = `${GAPS}/input.ts`
+const u = undefined
+const GAP_INDEXES = [0, 1, 2, 3, -1, -4, Number.NaN, 1.5]
+const GAP_XS: readonly (readonly number[])[] = [[], [1], [1, 2, 3]]
+const GAP_YS: readonly (readonly (number | undefined)[])[] = [[], [u], [1, u, 2], [u, u], [3, 1]]
+const present = (xs: readonly unknown[], i: number): boolean => Number.isInteger(i) && i >= 0 && i < xs.length && xs[i] !== undefined
+
+const GAP_ROWS: Row[] = [
+  ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [u, 0, 7].map((d) => ({ fn: "nullishUndef", args: [xs, i, d] })))),
+  ...[u, { xs: [1, 2] }, { xs: [] }].flatMap((o) => GAP_INDEXES.flatMap((i) => [u, 7].map((d) => ({ fn: "nullishChain", args: [o, i, d] })))),
+  ...NUMS.flatMap((ys) => GAP_INDEXES.flatMap((i) => [u, 7].map((d) => ({ fn: "nullishOpt", args: [ys, i, d] })))),
+  ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [0, 7].map((d) => ({ fn: "nullishNum", args: [xs, i, d] })))),
+  // the right operand is lazy: evaluated (a model fault in Lean) only when the left is absent
+  ...GAP_XS.flatMap((xs) => GAP_INDEXES.map((i): Row => ({ fn: "nullishLazy", args: [xs, i, 1], ...(present(xs, i) ? {} : { lean: "model fault" as const }) }))),
+  ...[[], [1], [1, 2], [3, 1], [2, 0, 5]].flatMap((xs) => [
+    { fn: "reduceOpt", args: [xs] },
+    { fn: "reduceOptInit", args: [xs, 5] },
+    { fn: "reduceNum", args: [xs] },
+    { fn: "reduceKeep", args: [xs] },
+  ]),
+  ...GAP_YS.flatMap((ys) => ["filterDefined", "filterExplicit", "filterPlain"].map((fn) => ({ fn, args: [ys] }))),
+  // the lying explicit predicate (`x is number` for `x !== 3`): an absent element it keeps is a model fault, never a list
+  ...GAP_YS.map((ys): Row => ({ fn: "filterLie", args: [ys], ...(ys.some((y) => y === undefined) ? { lean: "model fault" as const } : {}) })),
+  // the callback runs on every element: an element `1` anywhere faults the model
+  ...[[], [2, u, 3], [2, 1], [1], [u, 4, 1]].map((ys): Row => ({ fn: "filterOrder", args: [ys], ...(ys.includes(1) ? { lean: "model fault" as const } : {}) })),
+]
+
+/** The text of one emitted `def`, its fresh-name counters erased (they move with every other function of the module). */
+const defOf = (emitted: string, fn: string): string => {
+  const m = new RegExp(`^def ${fn} [^]*?(?=^def |^end |^-- )`, "m").exec(emitted)
+  if (m === null) throw new Error(`no def ${fn}`)
+  return m[0].replaceAll(/_\d+\b/g, "_N")
+}
+
+describe("the option shapes Lean rejected translate with the JavaScript semantics (T-BLT-34), in the real Lean compiler against fresh Node runs", () => {
+  it("the Node facts the rows rely on are real", async () => {
+    const exports = (await import(pathToFileURL(join(REPO, GAPS_REL)).href)) as Record<string, Fn>
+    expect(exports.nullishUndef!([1], 5, u)).toBeUndefined()
+    expect(exports.nullishUndef!([1], 0, u)).toBe(1)
+    expect(exports.nullishOpt!([u], 0, 7)).toBe(7)
+    expect(exports.reduceOpt!([])).toBeUndefined()
+    expect(exports.reduceOpt!([1, 2])).toBe(2)
+    expect(exports.filterDefined!([1, u, 2])).toEqual([1, 2])
+    expect(exports.filterLie!([u])).toEqual([u])
+    expect(exports.nullishLazy!([], 0, 1)).toBe(1)
+  })
+
+  it("every row agrees with Node: `??` with an option right operand, `reduce` over an option accumulator, `filter` by a type predicate", { timeout: 1800000 }, async () => {
+    const mod = await fixture(GAPS)
+    const guards = await guardsOf(GAPS, mod, GAP_ROWS)
+    const emitted = emittedOf(mod)
+    const result = await run(mod, GAPS_REL, guards.join("\n"))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    const translation = translate([mod])
+    for (const f of mod.functions) expect(translation.declarations.get(f.id as string)?.status, f.name).toBe("emitted")
+    expect(emitted).not.toContain("TSL-E512")
+    expect(emitted).not.toMatch(/Option \(Option/)
+    expect(guards.length).toBe(GAP_ROWS.length)
+    // `??` with an option right operand is one `match`, the right operand only in the `none` arm
+    expect(defOf(emitted, "nullishUndef")).toContain("return (match TsLean.Array.getIndex xs i with | some present_N => some present_N | none => d)")
+    expect(defOf(emitted, "nullishOpt")).toContain("return (match _root_.Option.join (TsLean.Array.getIndex ys i) with | some present_N => some present_N | none => d)")
+    expect(defOf(emitted, "nullishLazy")).toMatch(/let nullish_N ← match TsLean\.Array\.getIndex xs i with\n\s+\| some present_N => pure \(some present_N\)\n\s+\| none => do\n\s+let add_N ← /)
+    // the `reduce` callback `x ?? a` over number elements is `x` (the right operand is unreachable), lifted to the accumulator
+    expect(defOf(emitted, "reduceOpt")).toMatch(/TsLean\.Array\.reduceM \(fun p_N p_N => \(fun \(a : \(Option TsLean\.JsNum\)\) \(x : TsLean\.JsNum\) => do\n\s+pure x\) p_N p_N >>= fun r_N => pure \(some r_N\)\) none xs/)
+    // the type-predicate filter keeps the present payloads of `filterM`, in order
+    expect(defOf(emitted, "filterDefined")).toMatch(/let filterM_N ← TsLean\.Array\.filterM [^]*?let present_N ← TsLean\.Array\.mapM \(fun kept_N => kept_N\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\) filterM_N\n\s+return present_N/)
+  })
+
+  it("the controls are byte-identical to `main` (fresh-name counters aside): a non-option `d`, `reduce<number>`, `filter` without a predicate", async () => {
+    const emitted = emittedOf(await fixture(GAPS))
+    expect(defOf(emitted, "nullishNum")).toBe(
+      "def nullishNum {ε : Type} (xs : (List TsLean.JsNum)) (i : TsLean.JsNum) (d : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=\n  do\n    return (TsLean.Logic.nullish (TsLean.Array.getIndex xs i) (fun () => d))\n",
+    )
+    expect(defOf(emitted, "reduceNum")).toBe(
+      "def reduceNum {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε TsLean.JsNum :=\n  do\n    let reduceM_N ← TsLean.Array.reduceM (fun (a : TsLean.JsNum) (x : TsLean.JsNum) => do\n        let add_N ← TsLean.JsNum.add a x\n        pure add_N) (TsLean.JsNum.int 0) xs\n    return reduceM_N\n",
+    )
+    expect(defOf(emitted, "reduceKeep")).toBe(
+      "def reduceKeep {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε (Option TsLean.JsNum) :=\n  do\n    let reduceM_N ← TsLean.Array.reduceM (fun (a : (Option TsLean.JsNum)) (x : TsLean.JsNum) => do\n        let gt_N ← TsLean.JsNum.gt x (TsLean.JsNum.int 1)\n        pure (if gt_N then (some x) else a)) none xs\n    return reduceM_N\n",
+    )
+    expect(defOf(emitted, "filterPlain")).toBe(
+      "def filterPlain {ε : Type} (ys : (List (Option TsLean.JsNum))) : TsLean.JsResult ε (List (Option TsLean.JsNum)) :=\n  do\n    let filterM_N ← TsLean.Array.filterM (fun (x : (Option TsLean.JsNum)) => do\n        let eq_N ← match x, (some (TsLean.JsNum.int 3)) with\n          | some eqx_N, some eqy_N => TsLean.JsNum.strictEq eqx_N eqy_N\n          | none, none => pure true\n          | _, _ => pure false\n        pure (!eq_N)) ys\n    return filterM_N\n",
+    )
+  })
+
+  it("control: a guard that contradicts Node (an element `undefined` taken as present, a lie kept as a list) is rejected by the same probe", { timeout: 900000 }, async () => {
+    const mod = await fixture(GAPS)
+    const n = (k: number): string => `(TsLean.JsNum.int ${k})`
+    const wrong = [
+      `#guard (match (nullishOpt (ε := Empty) [none] ${n(0)} (some ${n(7)})).run with | some (.ok v) => v = none | _ => false)`,
+      `#guard (match (filterLie (ε := Empty) [none]).run with | some (.ok _) => true | _ => false)`,
+      `#guard (match (nullishLazy (ε := Empty) [] ${n(0)} ${n(1)}).run with | some (.ok _) => true | _ => false)`,
+    ]
+    for (const guard of wrong) expect((await run(mod, GAPS_REL, guard)).status, guard).not.toBe(0)
+    const right = `#guard (match (nullishOpt (ε := Empty) [none] ${n(0)} (some ${n(7)})).run with | some (.ok v) => v = some ${n(7)} | _ => false)`
+    expect((await run(mod, GAPS_REL, right)).status).toBe(0)
+  })
+})
+
+/** T-BLT-34 (C03.43): an optional chain whose receiver is the literal `undefined` / `null` (cast to an option type) used to
+ * map over a bare `none` Lean could not type. Each function returns `undefined` in Node: the `#guard` is `.ok none`. */
+const LITERAL = `${GAPS}/literal`
+const LITERAL_REL = `${LITERAL}/input.ts`
+
+async function literalFixture(): Promise<TsirModule> {
+  const { program, outcomes } = await extractTypeValid(`${LITERAL}/tsconfig.json`, { repoRoot: REPO })
+  // the chain-CALL form on a literal receiver is refused by the front (a method call through `?.` on a cast), so it never
+  // reaches the translator: recorded, not lowered
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${LITERAL_REL}#`) && o.status !== "extracted").map((o) => [o.decl.split("#")[1], o.status, o.codes])).toEqual([
+    ["litCall", "refused", ["TSL-E213"]],
+  ])
+  return program.modules.find((m) => m.path === LITERAL_REL) as TsirModule
+}
+
+describe("an optional chain over a literal `undefined` / `null` receiver elaborates (T-BLT-34, C03.43)", () => {
+  it("`optLit`, `litNone`, `litNull`, `litNum` and the typed-receiver control `optProp` agree with Node", { timeout: 900000 }, async () => {
+    const mod = await literalFixture()
+    const rows: Row[] = [...["optLit", "litNone", "litNull", "litNum"].map((fn) => ({ fn, args: [] })), ...[u, { n: 1 }].map((o) => ({ fn: "optProp", args: [o] }))]
+    const guards = await guardsOf(LITERAL, mod, rows)
+    const emitted = emittedOf(mod)
+    const result = await run(mod, LITERAL_REL, guards.join("\n"))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    expect(emitted).not.toMatch(/Option \(Option/)
+    // no `Option.map` / `Option.bind` argument is a bare `none`
+    expect(emitted).not.toMatch(/Option\.(map|bind) [^)]*\) none\b/)
+    expect(emitted).not.toMatch(/Option\.(map|bind) \S+ none\b/)
+    // the ascription is the RECEIVER's type (the cast's), never the chain's result type
+    expect(defOf(emitted, "optLit")).toMatch(/return \(_root_\.Option\.map \(fun o => o\.n\) \(none : \(Option TsLeanCorpus\.[^)]*\.Record_RecordN[^)]*\)\)\)/)
+    expect(defOf(emitted, "litNum")).toContain("return (_root_.Option.map TsLean.Array.length (none : (Option (List TsLean.JsNum))))")
+    // the control is byte-identical to `main`: a typed receiver is not ascribed
+    expect(defOf(emitted, "optProp")).toMatch(/^def optProp [^\n]*\n  do\n    return \(_root_\.Option\.map \(fun o => o\.n\) o\)\n$/)
   })
 })

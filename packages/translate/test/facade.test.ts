@@ -3,7 +3,7 @@ import { FORM_IDS, ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { isMonadic } from "../src/expr.ts"
-import { FACADE, facadeMonadic, facadeNames } from "../src/facade.ts"
+import { elementResultViolations, FACADE, facadeMonadic, facadeNames, optionResultForm } from "../src/facade.ts"
 import type { FacadeCall, FacadeEmission } from "../src/facade.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { pathToFileURL } from "node:url"
@@ -94,6 +94,42 @@ describe("rows that return an option (T-BLT-12: the optional-chain call flattens
     expect(elementReaders).toEqual(["Array.find", "Array.find:idx", "Array.at"])
     // an element row returns an option, so it is an option-always row too
     for (const form of elementReaders) expect(ownResult(form), form).toBe("option")
+  })
+
+  // T-BLT-34 (C03.42): the decision is DERIVED, not listed. Every option-result row declares `elementResult` or is named
+  // here with the reason it is not an element reader; a new option-result row fails until someone decides.
+  const NOT_ELEMENT_READERS: Readonly<Record<string, string>> = {
+    "String.at": "a string's element is a one-unit string, never an option: there is nothing to join",
+  }
+
+  it("every option-result row of FACADE decides elementResult or is allow-listed with a reason; no allow entry is dead (T-BLT-34)", () => {
+    expect(elementResultViolations(FACADE, NOT_ELEMENT_READERS)).toEqual([])
+    // the predicate is the catalogue's own judgement (`ownResultOf`), the same one the pin above reads
+    for (const form of FORM_IDS) expect(optionResultForm(form), form).toBe(ownResult(form) === "option")
+    // the allow list names only option-result rows that do not declare elementResult (no dead entries)
+    for (const form of Object.keys(NOT_ELEMENT_READERS)) {
+      expect(FORM_IDS as readonly string[], form).toContain(form)
+      expect(optionResultForm(form), form).toBe(true)
+      expect(FACADE[form as FormId].elementResult, form).toBeUndefined()
+    }
+  })
+
+  it("the checker rejects an option-result row that forgets elementResult, a dead allow entry and an entry with no reason (scratch tables, T-BLT-34)", () => {
+    const optionRows = (form: string): boolean => form === "Array.find" || form === "Array.atPure" || form === "String.at"
+    // T-BLT-15's mutant M13: a PURE element reader added without `elementResult`
+    const forgot = { ...FACADE, "Array.atPure": { names: ["TsLean.Array.atPure"], emit: () => ({ fn: "TsLean.Array.atPure", monadic: false, args: [] }) } }
+    expect(elementResultViolations(forgot, NOT_ELEMENT_READERS, optionRows)).toEqual(["Array.atPure: an option-result row decides neither elementResult nor an allow-list entry"])
+    expect(elementResultViolations({ ...forgot, "Array.atPure": { elementResult: true } }, NOT_ELEMENT_READERS, optionRows)).toEqual([])
+    // a row that is not an option result needs no decision
+    expect(elementResultViolations({ "Array.map": {} }, {}, optionRows)).toEqual([])
+    // a dead allow entry: a form with no row, a row that is no option result, a row that declares elementResult
+    expect(elementResultViolations(FACADE, { ...NOT_ELEMENT_READERS, "Array.gone": "removed" })).toEqual(["Array.gone: allow-list entry names no option-result row"])
+    expect(elementResultViolations(FACADE, { ...NOT_ELEMENT_READERS, "Array.map": "not an element" })).toEqual(["Array.map: allow-list entry names no option-result row"])
+    expect(elementResultViolations(FACADE, { ...NOT_ELEMENT_READERS, "Array.at": "duplicate" })).toEqual(["Array.at: allow-list entry for a row that declares elementResult"])
+    // the reason is required
+    expect(elementResultViolations(FACADE, { "String.at": " " })).toEqual(["String.at: allow-list entry has no reason"])
+    // and removing String.at's entry reports String.at
+    expect(elementResultViolations(FACADE, {})).toEqual(["String.at: an option-result row decides neither elementResult nor an allow-list entry"])
   })
 
   it("facadeMonadic reads the row on the payload of an optional-chain receiver (a number set is fallible, a string set is not)", () => {

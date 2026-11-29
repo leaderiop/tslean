@@ -1,0 +1,58 @@
+// T-BLT-34: valid TypeScript that translated but Lean rejected (C03.41). Each function is a row of
+// `nested-option.test.ts` ("the option shapes Lean rejected"), run in Node and as a `#guard` on the emitted Lean.
+
+// `??` with an option right operand: the result is an option, `xs[i]` when present, else `d`
+export function nullishUndef(xs: number[], i: number, d: number | undefined): number | undefined {
+  return xs[i] ?? d
+}
+export function nullishChain(o: { readonly xs: number[] } | undefined, i: number, d: number | undefined): number | undefined {
+  return o?.xs[i] ?? d
+}
+// over an array of optionals the left read is already joined (T-BLT-15): an element `undefined` takes `d`
+export function nullishOpt(ys: (number | undefined)[], i: number, d: number | undefined): number | undefined {
+  return ys[i] ?? d
+}
+// control: a non-option right operand keeps `Logic.nullish`
+export function nullishNum(xs: number[], i: number, d: number): number {
+  return xs[i] ?? d
+}
+// the right operand is lazy: `x + 0.5 > 1` is a model fault in Lean (an erased fraction compared with an integer)
+export function nullishLazy(xs: number[], i: number, x: number): number | undefined {
+  return xs[i] ?? (x + 0.5 > 1 ? 1 : undefined)
+}
+
+// `reduce` with an option accumulator: the callback's result is the accumulator's type
+export function reduceOpt(xs: number[]): number | undefined {
+  return xs.reduce<number | undefined>((a, x) => x ?? a, undefined)
+}
+export function reduceOptInit(xs: number[], d: number): number | undefined {
+  return xs.reduce<number | undefined>((a, x) => x ?? a, d)
+}
+// control: a non-option accumulator
+export function reduceNum(xs: number[]): number {
+  return xs.reduce<number>((a, x) => a + x, 0)
+}
+// the accumulator unchanged on a miss
+export function reduceKeep(xs: number[]): number | undefined {
+  return xs.reduce<number | undefined>((a, x) => (x > 1 ? x : a), undefined)
+}
+
+// `filter` with a type predicate: the result elements are the present values, in order
+export function filterDefined(ys: (number | undefined)[]): number[] {
+  return ys.filter((x) => x !== undefined)
+}
+export function filterExplicit(ys: (number | undefined)[]): number[] {
+  return ys.filter((x): x is number => x !== undefined)
+}
+// a lying explicit predicate: Node returns `[undefined]` for `[undefined]`, Lean must fail the model
+export function filterLie(ys: (number | undefined)[]): number[] {
+  return ys.filter((x): x is number => x !== 3)
+}
+// control: no predicate, the receiver's element type
+export function filterPlain(ys: (number | undefined)[]): (number | undefined)[] {
+  return ys.filter((x) => x !== 3)
+}
+// the callback runs once per element, in order: an element `1` (and only it) faults the model (`1 + 0.5 > 1`)
+export function filterOrder(ys: (number | undefined)[]): number[] {
+  return ys.filter((x): x is number => x !== undefined && (x === 1 ? x + 0.5 > 1 : true))
+}

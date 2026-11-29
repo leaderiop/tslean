@@ -143,6 +143,20 @@ function undefinedDoc(type: TsirType): LeanDoc {
   return isOptionType(type) ? ident("none") : raw("()")
 }
 
+/** The literal `undefined` / `null` cast to an option type (`undefined as {n: number} | undefined`): the bare `none`
+ * names no payload type, so where it is a receiver (`(undefined as R | undefined)?.n` maps a projection over it, and a
+ * `const` bound to it is read the same way) Lean cannot elaborate the field or the implicit argument (C03.43). It is
+ * ascribed with the CAST's type, the receiver's own (never the chain's result type). Any other value, a payload Lean has
+ * no type for (`unknown`, `never`) and every typed receiver (a parameter, a call result) are unchanged (T-BLT-34). */
+function typedNone(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): LeanDoc {
+  if (render(doc) !== "none") return doc
+  const resolved = declResolver(declsOf(ctx)).resolve(type)
+  if (resolved.k !== "option") return doc
+  const payload = declResolver(declsOf(ctx)).resolve(resolved.some)
+  if (payload.k === "unknown" || payload.k === "never") return doc
+  return raw(`(none : ${tyOf(resolved, ctx)})`)
+}
+
 /** Does the Lean value of `expr` have an `Option` type? A local declared
  * optional stays optional at its narrowed uses until it is unwrapped. */
 function leanIsOption(expr: TsirExpr, ctx: DeclarationScope): boolean {
@@ -430,6 +444,17 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: inner.bindings, doc: raw(`(!${arg(testDoc(inner.doc, expr.arg.type, ctx))})`) }
     }
     case "logic": {
+      if (expr.op === "nullish") {
+        const optionRight = isOptionType(expr.r.type) || isNilType(expr.r.type)
+        // `a ?? b` with a left operand that is never `null`/`undefined` (`(a, x) => x ?? a` over `number` elements, whose
+        // type the checker records as the left's): `b` is unreachable (ECMA-262 §13.13.2), so the value is `a`, and `b`,
+        // an option with no conversion to the left's type, is never emitted (T-BLT-34). A right operand at the left's
+        // type keeps today's emission.
+        if (optionRight && !leanIsOption(expr.l, ctx) && neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
+        // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
+        // (`Logic.nullish` returns the payload, so it has no instance for an option `b`). `b` runs only in the `none` arm.
+        if (optionRight && expr.l.type.k === "option" && expr.type.k === "option") return optionNullish(expr, ctx)
+      }
       // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
       const consumesOption = (expr.op === "nullish" || expr.op === "or") && expr.l.type.k === "option" && expr.type.k !== "option"
       // Operands of `||` / `&&` over values that are not booleans must be values of the result's type, or the
@@ -648,6 +673,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const allBindings = [...(receiver?.bindings ?? []), ...bindings]
       if (!monadic) return { bindings: allBindings, doc: flattenOption(raw(all.length === 0 ? fn : `(${applied})`), elementOption) }
       const bound = bindMonadic(fn.split(".").pop() ?? "lib", applied, ctx)
+      const present = predicatePayload(form, receiverType, resultType, ctx)
+      if (present !== undefined) {
+        // `ys.filter(x => x !== undefined)` over `(W | undefined)[]` typed `W[]`: the callback is a type predicate `x is W`
+        // (inferred, so proved by the checker, or explicit, the author's claim). The kept elements are its present
+        // payloads, in order, with the callback run once per element by `filterM`; an absent element the predicate kept
+        // (a false explicit claim) fails the model, never yields a list that violates its own type (T-BLT-34).
+        const x = ctx.names.fresh("kept")
+        const unwrapped = bindMonadic("present", `TsLean.Array.mapM (fun ${x} => ${x}.getDM (${NARROW_FAIL})) ${bound.name}`, ctx)
+        return { bindings: [...allBindings, bound.binding, unwrapped.binding], doc: ident(unwrapped.name) }
+      }
       return { bindings: [...allBindings, bound.binding], doc: flattenOption(ident(bound.name), elementOption) }
     }
     case "extCall": {
@@ -827,7 +862,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // `a[xs[0] as number]` index with a `JsNum`; `none` is a model failure, the
       // ASSUMED fact violated; T-FLOW-05, T-FLOW-16).
       const a = emitExpr(expr.arg, ctx, { assumed: String(expr.assumption) })
-      return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: a.doc }
+      return { bindings: [...a.bindings, `-- assumeCast ${expr.assumption}`], doc: typedNone(a.doc, expr.type, ctx) }
     }
     default:
       return assertNever(expr, "TSIR expression")
@@ -1017,6 +1052,44 @@ export function testDoc(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): Le
   if (isBoolType(type)) return doc
   const t = truthiness(arg(doc), type, ctx)
   return t === undefined ? refuse("TSL-E500", `the truthiness of a \`${type.k}\` value is not decided by its static type`) : raw(t)
+}
+
+/** A `filter` whose callback is a type predicate removing the absent value: the receiver's elements are `W | undefined`
+ * and the call's (narrowed) elements are `W` itself. A `filter` that keeps the receiver's element type (no predicate),
+ * or narrows to anything else, is not one. */
+function predicatePayload(form: string, receiverType: TsirType | null, resultType: TsirType, ctx: DeclarationScope): TsirType | undefined {
+  if (form !== "Array.filter" && form !== "Array.filter:idx") return undefined
+  if (receiverType === null || receiverType.k !== "array" || resultType.k !== "array") return undefined
+  const types = declResolver(declsOf(ctx))
+  const elem = types.resolve(receiverType.elem)
+  const kept = types.resolve(resultType.elem)
+  if (elem.k !== "option" || kept.k === "option" || isNilType(kept)) return undefined
+  return tyOf(elem.some, ctx) === tyOf(kept, ctx) ? kept : undefined
+}
+
+/** `a ?? b` with an option `a`, an option (or `undefined`) `b` and an option result (ECMA-262 §13.13.2, T-BLT-34): `a`
+ * when it is present, else `b`, which is evaluated only then. Both operands landed at the result's `Option` at their
+ * flow sites, so the present arm re-wraps the payload of the same type and the result is ONE option level (a joined
+ * element read `xs[i]` over `(W | undefined)[]` is already `Option W`, T-BLT-15): an absent `a` and an absent `b` are
+ * one `none`, never `some none`. `b`'s bindings run inside the `none` arm only. */
+function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
+  const l = emitExpr(expr.l, ctx)
+  const r = emitExpr(expr.r, ctx)
+  const v = ctx.names.fresh("present")
+  if (r.bindings.length === 0) {
+    return { bindings: l.bindings, doc: raw(`(match ${render(l.doc)} with | some ${v} => some ${v} | none => ${render(r.doc)})`) }
+  }
+  const bound = bindMonadic("nullish", "", ctx)
+  return {
+    bindings: [
+      ...l.bindings,
+      `${bound.binding}match ${render(l.doc)} with`,
+      `  | some ${v} => pure (some ${v})`,
+      "  | none => do",
+      ...indentBlock([...r.bindings, `pure ${arg(r.doc)}`], 4),
+    ],
+    doc: ident(bound.name),
+  }
 }
 
 /** `a || b` / `a && b` over non-boolean operands (ECMA-262 §13.13): the value

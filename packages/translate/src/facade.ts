@@ -1,3 +1,4 @@
+import { ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
@@ -202,6 +203,37 @@ function setConstructor(withArray: boolean): FacadeRow {
       return { fn, monadic: key === JS_KEY_NUM, args: [first === undefined ? "[]" : `(_root_.List.map ${key} ${first})`] }
     },
   }
+}
+
+/** Whether a form's row returns an option for every instantiation (`ownResultOf`, T-BLT-31: `find`, `at`, …). A form id
+ * is `<Owner>.<member>[:variant]`, the instance member of that owner. */
+export function optionResultForm(form: string): boolean {
+  const [owner, member] = form.split(":")[0]!.split(".") as [string, string | undefined]
+  return member !== undefined && ownResultOf({ owner, member, placement: "instance" }) === "option"
+}
+
+/** The forms that break the `elementResult` decision (T-BLT-34, C03.42): a row whose result is an option must declare
+ * `elementResult` (its option is the receiver's ELEMENT or absent, joined over `(W | undefined)[]`, T-BLT-15) or be named
+ * in `allow` with a non-empty reason (`String.at`: a string's element is a string, never an option). An `allow` entry
+ * that names no option-result row, a row that declares `elementResult` anyway, or an entry with no reason, is reported
+ * too, so the list cannot go stale. Pure: `facade.test.ts` runs it on `FACADE` and on scratch tables. */
+export function elementResultViolations(
+  rows: { readonly [form: string]: Pick<FacadeRow, "elementResult"> },
+  allow: { readonly [form: string]: string },
+  optionResult: (form: string) => boolean = optionResultForm,
+): readonly string[] {
+  const out: string[] = []
+  for (const [form, row] of Object.entries(rows)) {
+    if (optionResult(form) && row.elementResult !== true && !Object.hasOwn(allow, form)) {
+      out.push(`${form}: an option-result row decides neither elementResult nor an allow-list entry`)
+    }
+  }
+  for (const [form, reason] of Object.entries(allow)) {
+    if (!Object.hasOwn(rows, form) || !optionResult(form)) out.push(`${form}: allow-list entry names no option-result row`)
+    else if (rows[form]!.elementResult === true) out.push(`${form}: allow-list entry for a row that declares elementResult`)
+    if (reason.trim() === "") out.push(`${form}: allow-list entry has no reason`)
+  }
+  return out
 }
 
 /** Every Lean name the rows may emit, sorted. */
