@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 33 | 83 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 5 | 2 | 0 | 0 | 0 | 0 | 31 | 0 | 38 | 90 % |
+| [BLT](epics/BLT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 32 | 0 | 38 | 93 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 39 | 0 | 47 | 80 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 26 | 85 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 40 | 2 | 0 | 0 | 0 | 0 | 204 | 0 | 246 | 87 % |
+| **all** | 40 | 1 | 0 | 0 | 0 | 0 | 205 | 0 | 246 | 87 % |
 
-Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 37.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 36 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 37.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 |  | M | translate | — |
+| [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) |  | S | translate | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts |  | S | front | — |
 
 ## 3. External waits
@@ -175,9 +176,9 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 37.5 agent-days (S = ½, 
 | C03.38 | Completeness gap (T-BLT-12 open item 1). The front never selects a call form for a member… | T-BLT-31 (`done`) | closed |
 | C03.39 | Loud Lean failure and a completeness refusal (pre-existing; T-BLT-12 open item 2). `c \ | T-BLT-32 (`done`) | closed |
 | C03.40 | Documentation gap (T-BLT-12 open items 3 and 4). `o?.a.find(f)!.toFixed()`: the `!` insid… | T-BLT-33 (`done`) | closed |
-| C03.41 | Loud Lean elaboration gaps (pre-existing, reproduced on `main`; T-BLT-15 reviewer's Open … | T-BLT-34 (`claimed`) | open |
-| C03.42 | Test gap (T-BLT-15 reviewer's Open 3, mutant M13). No test fails if a future pure (non-mo… | T-BLT-34 (`claimed`) | open |
-| C03.43 | Loud Lean elaboration gap (pre-existing, reproduced on `main` @ fcd33bfd; found by the T-… | T-BLT-34 (`claimed`) | open |
+| C03.41 | Loud Lean elaboration gaps (pre-existing, reproduced on `main`; T-BLT-15 reviewer's Open … | T-BLT-34 (`done`) | closed |
+| C03.42 | Test gap (T-BLT-15 reviewer's Open 3, mutant M13). No test fails if a future pure (non-mo… | T-BLT-34 (`done`) | closed |
+| C03.43 | Loud Lean elaboration gap (pre-existing, reproduced on `main` @ fcd33bfd; found by the T-… | T-BLT-34 (`done`) | closed |
 | C03.44 | Loud Lean elaboration gap (pre-existing, found by the T-CHK-14 implementer): `const xs: n… | T-BLT-35 (`todo`) | open |
 | C03.45 | Coverage regression of T-BLT-24 (C03.23): `Set.new:array` requires `sameType` of the arra… | T-BLT-36 (`claimed`) | open |
 | C03.46 | Loud Lean elaboration gap (pre-existing, found by the T-BLT-34 implementer): `x ?? d` wit… | T-BLT-37 (`todo`) | open |
@@ -360,7 +361,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 37.5 agent-days (S = ½, 
 - **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37 ✓, T-CHK-40 ✓, T-OUT-21 ✓
 - **W34** — T-TRK-14 ✓, T-BLT-31 ✓, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41 ✓, T-OUT-22 ✓, T-OUT-25 ✓
 - **W35** — T-TRK-16, T-FLOW-23 ✓, T-BLT-32 ✓, T-BLT-36, T-CHK-38
-- **W36** — T-FLOW-24, T-BLT-21, T-BLT-34, T-CHK-39, T-CHK-42
+- **W36** — T-FLOW-24, T-BLT-21, T-BLT-34 ✓, T-CHK-39, T-CHK-42
 - **W37** — T-TRK-29, T-FLOW-25, T-FLOW-29, T-CHK-45
 - **W38** — T-FLOW-26, T-CHK-46, T-CHK-47
 - **W39** — T-FLOW-27, T-FLOW-28, T-CHK-EXIT
@@ -381,9 +382,9 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 37.5 agent-days (S = ½, 
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **15 agent-days** (★ in the tables).
+> Longest open chain by size weight: **14.5 agent-days** (★ in the tables).
 
-T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-FLOW-24 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 → T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -468,8 +469,8 @@ T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 →
 | [T-FLOW-21](epics/FLOW/tasks/T-FLOW-21-flatmap-callback-result-is-related-to-result-element.md) | Exactness relates a flatMap callback result (T \| readonly T[]) to the result element | `done` | impl-flow21 | M | soundness | W19 | T-FLOW-06, T-P2-57, T-BLT-07, T-BLT-08, T-OUT-05, T-SRC-04, T-P3-13 | D-02, D-03 | C01.15 | — |
 | [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `done` | impl-flow22 | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
 | [T-FLOW-23](epics/FLOW/tasks/T-FLOW-23-type-assertion-expression.md) | Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214) | `done` | wf5-impl-T-FLOW-23 | S |  | W35 | T-FLOW-16, T-FLOW-17, T-BLT-24, T-BLT-31, T-CHK-13, T-CHK-25, T-PIPE-07 | D-02 | C01.17 | — |
-| [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 | `todo` | — | M |  | W36 | T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33 | D-02 | C01.18 | — |
-| [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) ★ | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `todo` | — | S |  | W37 | T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25 | D-02 | C01.19 | — |
+| [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) ★ | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 | `todo` | — | M |  | W36 | T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33 | D-02 | C01.18 | — |
+| [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `todo` | — | S |  | W37 | T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25 | D-02 | C01.19 | — |
 | [T-FLOW-26](epics/FLOW/tasks/T-FLOW-26-optional-spread-source-converts-at-slot.md) ★ | An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused) | `todo` | — | S |  | W38 | T-FLOW-20, T-FLOW-24, T-FLOW-25 | D-02 | C01.20 | — |
 | [T-FLOW-27](epics/FLOW/tasks/T-FLOW-27-omitted-trailing-optional-argument.md) ★ | A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.21 | — |
 | [T-FLOW-28](epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.22 | — |
@@ -523,7 +524,7 @@ T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 →
 | [T-BLT-31](epics/BLT/tasks/T-BLT-31-form-selection-on-the-payload-of-an-option-receiver.md) | Select the call form on the payload of an option receiver, so `o?.a.includes(x)`, `o?.a.find(f)`, `o?.s.split(",")`, `o?.st.has(k)` and `xs?.map(f)` are `libCall`s with rows, not opaque externals, and the chain-versus-member result is decided once | `done` | wf3-impl-T-BLT-31 | M |  | W34 | T-BLT-12, T-BLT-14, T-BLT-15, T-BLT-24, T-BLT-25, T-BLT-29, T-FLOW-16, T-FLOW-17, T-FLOW-21, T-CHK-13, T-CHK-25, T-OUT-08, T-PIPE-07 | D-03 | C03.38 | — |
 | [T-BLT-32](epics/BLT/tasks/T-BLT-32-boolean-operator-with-an-option-boolean-operand.md) | `c \|\| p` with `c: boolean` and `p: boolean \| undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics | `done` | wf4-impl-T-BLT-32 | S |  | W35 | T-BLT-12, T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-29, T-BLT-31, T-OUT-08, T-CHK-25, T-PIPE-07 | D-03 | C03.39 | — |
 | [T-BLT-33](epics/BLT/tasks/T-BLT-33-spec-notes-for-the-optional-chain-lowering.md) | Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T \| null`) are in the spec 008 trigger list | `done` | wf3-impl-T-BLT-33 | S |  | W34 | T-BLT-12, T-BLT-15, T-BLT-25 | D-03 | C03.40 | — |
-| [T-BLT-34](epics/BLT/tasks/T-BLT-34-option-shapes-lean-rejects.md) ★ | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} \| undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult` | `claimed` | wf5-impl-T-BLT-34 | M |  | W36 | T-BLT-15, T-BLT-31, T-BLT-32 | D-03 | C03.41, C03.42, C03.43 | — |
+| [T-BLT-34](epics/BLT/tasks/T-BLT-34-option-shapes-lean-rejects.md) | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} \| undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult` | `done` | wf5-impl-T-BLT-34 | M |  | W36 | T-BLT-15, T-BLT-31, T-BLT-32 | D-03 | C03.41, C03.42, C03.43 | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) ★ | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it | `todo` | — | S |  | W41 | T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14 | D-03 | C03.44 | — |
 | [T-BLT-36](epics/BLT/tasks/T-BLT-36-set-from-an-array-of-a-literal-subtype.md) | Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[])) | `claimed` | wf5-impl-T-BLT-36 | S |  | W35 | T-BLT-24, T-BLT-25, T-BLT-31 | D-03 | C03.45 | — |
 | [T-BLT-37](epics/BLT/tasks/T-BLT-37-nullish-never-nullish-left.md) ★ | `x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it | `todo` | — | S |  | W46 | T-BLT-34, T-BLT-35, T-FLOW-31, T-FLOW-32, T-VAL-08, T-OUT-23 | D-03 | C03.46 | — |
