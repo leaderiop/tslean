@@ -3,7 +3,7 @@ id: T-BLT-32
 title: "`c || p` with `c: boolean` and `p: boolean | undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: wf4-impl-T-BLT-32
 claimed_at: 2026-11-29T19:01:26Z
 size: S
@@ -128,3 +128,37 @@ export function andCoal(c: boolean, p: boolean | undefined): boolean { return (c
 - Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. `pnpm exec vitest run packages/translate` → 84 files, 983 passed. `git diff --stat main...HEAD` → only `touches` paths and this task file; no tracker edits.
 - Tests replaced: none deleted. `rg -n "no single Lean carrier" packages/translate/test` found no existing pin to rewrite. The T-P2-41 rows, `optional-chain-calls.test.ts` and `conversion-point-guard.test.ts` are unchanged and green.
 - Open: T-FLOW-32 (C01.26) lowers `c && p` and fixes `n || p`. If the reviewer or owner prefers a D-02 amendment that sanctions converting a constant outside a site, the first cut `2d49693c` is a ready reference.
+
+### 2026-11-29T22:10Z · wf4-rev-T-BLT-32 · review → done
+- Reviewed (§9) from `../tsl-T-BLT-32`, rebased onto main @ 8047d0bd (22 commits moved, incl. T-OUT-22 in `packages/translate`; clean rebase). Diff = `touches` + this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Deviations judged against reproduced evidence:
+  - **D-02 8c vs this task's Decision: accepted.** Reproduced: the first cut's `expr.ts` (`2d49693c`) fails `conversion-point-guard.test.ts` (2 of 8: `conversion(`/`applyConversion(` called from `boolLogic`, R2/R3). A decision binds over a task (§15), so the guard stays. The `||` lowering through the existing `logic.l` flow site is semantically exact (`some c` is the result precisely when `c` is `true`), tests the Bool (Pitfall 1), evaluates `p` only in the else arm, and puts no `Option Bool` in an `if`.
+  - **`&&` not lowered, filed as T-FLOW-32 (C01.26): accepted.** This is the Decision's own stop clause. The refusal is by kind and pinned. C03.39 closes for `||` here; the `&&` remainder is traceable through C01.26, whose row names `c && p` explicitly. Note: this file's "Findings addressed" line still says "closed in full (both operators)", and acceptance M4 is ticked although N/A. Both are superseded by the implementer's handoff above and recorded here instead of being edited.
+  - **Fixture layout (`bool-and-option.ts`): accepted.** Inside `touches`, and it keeps T-P2-41's "no refusal in input.ts" assertion.
+- Acceptance (re-run, not trusted):
+  - `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts` → exit 0, 13 passed. Red on main (`expr.ts` @ eaa12bbc): 3 of 5 fail (4× `Application type mismatch` in the Lean probe; `if or_l_N then or_l_` present).
+  - Controls: with main's `expr.ts` and the emitted/no-ill-typed assertions disabled, the `CONTROLS_ON_MAIN` comparison passes, so the snapshot is main's emission.
+  - `rg -n "if or_l_[0-9]+ then or_l_" packages/translate/test` → exit 1.
+  - On the rebased tree: the five `gen-*.mjs --check` → exit 0 (49 goldens, 132 corpus files byte-identical; grids, tokens, loop examples up to date). DRT `pr` ran inside the full check (80-drt-pr ok).
+  - `node scripts/check-plan.mjs` → exit 0 (525 tasks valid, stale-tracker warnings only).
+- Reviewer mutations (`expr.ts`, run against `truthiness.test.ts`):
+  - R4 test presence (`some _ => true`) in place of the Bool → KILLED (Node-vs-Lean rows).
+  - R5 right-operand bindings hoisted before the test → KILLED (`shortOr` guard).
+  - R6 `||` else arm returns the left operand → KILLED.
+  - R7 `&&` refusal removed → KILLED (refusal pin: `andIf: emitted`).
+  - R1 drop the `expr.type.k === "option"` guard → SURVIVED, equivalent: for a bool result the landed type is `bool`.
+  - R2 drop the `isBoolType` guard → SURVIVED, equivalent on every row. It generalises the fix to `n || p` / `s || p` (T-FLOW-32 Deliverable 2) and never widens a refusal.
+  - R3 apply to `&&` too → SURVIVED, equivalent: `&&` with differing carriers is refused before, and with equal carriers the type is the same.
+- Test mutations:
+  - T1 invert the `leanError` outcome → KILLED.
+  - T2 alter one control in `CONTROLS_ON_MAIN` → KILLED.
+  - T3 drop `leanError` from `shortOr(false, 1)` → KILLED.
+  - The new rows are not vacuous.
+- Probe (throwaway fixture, removed): `c || g(x)` (monadic right operand, bound only in the else arm), `c || d || p`, `!(c || p)`, `(c || p) ? 1 : 2` and `c || p` with `p: boolean | null` all emit well-typed Lean; the evaluated cells agree with JS. `(c: true) || p` stays TSL-E500 (lit result, unchanged). **Informational for T-FLOW-32:** `(s: string, p: string | undefined) => s || p` is emitted ill-typed (`or_l.units` on an `Option JsString`) on this branch and, by the same cause, on main. It is the same class as `n || p`, so T-FLOW-32 should add a `s || p` row.
+- Cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `pnpm exec vitest run packages/translate` → 86 files, 993 passed.
+- R4: the task lists no regenerated artifact. The generators' `--check` is byte-identical, so nothing was regenerated.
+- Full `pnpm check` (once, detached, rebased tree @ ec208fff, load ~7) → exit 1. Every check step ok except vitest: 10776 tests, 6 failed.
+  - 3 are the KNOWN-FAILURE `evaluate-decision.differential` tests.
+  - 2 are `packages/cli/test/oracle-build.test.ts` (fake lake `--version` reported `""`). Re-run alone → 22 passed, both with and without `~/.elan/bin` on PATH (load 3.92).
+  - 1 is `packages/translate/test/scale-translate.test.ts` "5,000 top-level functions" (ratio 3.55 > 3 under load). Re-run alone → 5 passed (load 3.56).
+  - baseline-only: yes.
