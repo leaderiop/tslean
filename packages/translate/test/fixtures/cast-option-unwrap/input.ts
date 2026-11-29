@@ -90,7 +90,7 @@ export const injectCast = (r: RA | undefined): string => {
   const u: Tag = r as RA
   return u._tag
 }
-/** A type assertion in angle brackets (TSL-E214). */
+/** A type assertion in angle brackets: the same cast as `xs[i] as number` (T-FLOW-23). */
 export const angle = (xs: number[], i: number): number => <number>xs[i]
 /** A thrown cast value is the thrown-value rule's (TSL-E116 for `Error`). */
 export const thrown = (e: Error | undefined): never => {

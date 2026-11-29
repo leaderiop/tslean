@@ -7,6 +7,10 @@ import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-n
 import { collectExternalSignatures } from "../src/externals.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { leanCorpusTranslation } from "../../cli/src/corpus.ts"
+import { assembleReport, validateReport } from "../../cli/src/commands/verify.ts"
+import type { ReportStep } from "../../cli/src/commands/verify.ts"
+import type { ModuleSourceMap } from "../src/index.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -77,6 +81,9 @@ const ROWS: readonly Row[] = [
   { fn: "okAt", args: [[10, 20, 30], -1], lean: "error", node: "undefined" },
   { fn: "okAt", args: [[10, 20, 30], 0.5], lean: "error", node: "undefined" },
   { fn: "okAt", args: [[], 0], lean: "error", node: "undefined" },
+  // angle: `<number>xs[i]`, the angle spelling of `okAt` (T-FLOW-23)
+  { fn: "angle", args: [[10, 20, 30], 1] },
+  { fn: "angle", args: [[10, 20, 30], 3], lean: "error", node: "undefined" },
   // getOr: `(m.get(k) as number) + 1`
   { fn: "getOr", args: [new Map([["a", 1], ["b", 41]]), "a"] },
   { fn: "getOr", args: [new Map([["a", 1], ["b", 41]]), "b"] },
@@ -200,7 +207,7 @@ const id = (name: string): string => `v:${REL}#${name}`
 
 /** The functions whose option-to-payload cast now converts (each was refused TSL-E512 on `main` after T-FLOW-05; the
  * control, run on the base tree, is in the handoff). */
-const CONVERTING = ["okAt", "getOr", "recField", "idx", "nn", "arr", "recDrop", "cast", "arrElem", "arg", "letCast", "cond", "dbl", "lam", "chain", "nested", "retCast", "nullCast", "strCast", "unionCast"]
+const CONVERTING = ["okAt", "getOr", "recField", "idx", "nn", "arr", "recDrop", "cast", "arrElem", "arg", "letCast", "cond", "dbl", "lam", "chain", "nested", "retCast", "nullCast", "strCast", "unionCast", "angle"]
 
 /** The sweep (Deliverable 3): every other `as` shape, with the outcome it has and keeps. */
 const SWEEP: readonly { readonly fn: string; readonly shape: string; readonly extraction: "extracted" | string; readonly translation: "emitted" | string; readonly detail?: string }[] = [
@@ -209,7 +216,6 @@ const SWEEP: readonly { readonly fn: string; readonly shape: string; readonly ex
   { fn: "same", shape: "the same type: the identity", extraction: "extracted", translation: "emitted" },
   { fn: "widenFill", shape: "the cast fills an optional field the value may carry as an excess key: exactness refuses it, as it does for `r!`", extraction: "TSL-E305", translation: "not-reached" },
   { fn: "injectCast", shape: "the same, injected into a union variant", extraction: "TSL-E305", translation: "not-reached" },
-  { fn: "angle", shape: "`<number>xs[i]`, a type assertion in angle brackets", extraction: "TSL-E214", translation: "not-reached" },
   { fn: "thrown", shape: "a cast value thrown as an `Error` (the thrown-value rule's refusal)", extraction: "TSL-E116", translation: "not-reached" },
   { fn: "viaUnknown", shape: "`as unknown as T`: refused at the front", extraction: "TSL-E101", translation: "not-reached" },
   { fn: "toAny", shape: "`as any`: refused at the front", extraction: "TSL-E100", translation: "not-reached" },
@@ -267,6 +273,58 @@ describe("`x as T` from an option to its payload is the total unwrap of `x!` (T-
       const body = emitted.slice(start, next === -1 ? undefined : next)
       expect(body, name).not.toContain("getDM")
     }
+  })
+
+  it("`<number>xs[i]` emits the unwrap of `xs[i] as number`: the two bodies differ only in the assumption id (T-FLOW-23)", async () => {
+    const { mod } = await extracted()
+    const emitted = moduleText(mod).join("\n")
+    const body = (name: string): string => {
+      const start = emitted.indexOf(`def ${name} `)
+      const next = emitted.indexOf("\ndef ", start + 1)
+      return emitted.slice(start, next === -1 ? undefined : next).replace(/a:cast\.\d+/g, "a:cast.N").replace(/nonNull_\d+/g, "nonNull_N").replace(/^def \w+/, "def F")
+    }
+    expect(body("angle")).toContain("getDM")
+    expect(body("angle")).toMatch(/-- assumeCast a:cast\.N/)
+    expect(body("angle")).toBe(body("okAt"))
+  })
+
+  it("the report lists the cast of `<number>xs[i]` ASSUMED, at the assertion's span, and a theorem about it rests on it (T-FLOW-23)", async () => {
+    // The register block of `cast-assumption-report.test.ts`, over the fixture's `angle` alone (the real `assembleReport`).
+    const { mod: whole } = await extracted()
+    const angle = whole.functions.find((f) => f.name === "angle")!
+    const castIds = new Set(JSON.stringify(angle.body).match(/a:cast\.\d+/g) ?? [])
+    const mod = { ...whole, types: [], constants: [], externals: [], functions: [angle], assumptions: whole.assumptions.filter((a) => castIds.has(a.id)) } as TsirModule
+    const { files, translation } = leanCorpusTranslation({ refused: [], typeSpans: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
+    const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
+    const leanName = maps[0]!.entries.find((e) => e.tsirId === id("angle"))!.lean
+    const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((step) => ({ step, status: "pass", detail: "", failures: [] }))
+    const ctx = {
+      root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs",
+      manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: [REL], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] },
+      modules: [mod],
+      leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
+      maps,
+      intro: {
+        kernel: { ok: true, checked: 1, error: null },
+        decls: [{ lean: leanName, present: true, deps: [], fault: false, opaques: [] }],
+        hypotheses: [],
+        theorems: [{ name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [leanName], statement: "angle = angle", hypotheses: [] }],
+      },
+    } as unknown as Parameters<typeof assembleReport>[0]
+    const report = assembleReport(ctx, steps) as {
+      declarations: { id: string; assumptions: string[]; translation: { status: string } }[]
+      assumptions: { id: string; kind: string; level: string; decls: string[]; source: { line: number } | null; statement: string }[]
+      theorems: { name: string; assumptions: string[] }[]
+    }
+    expect(validateReport(report)).toEqual([])
+    const decl = report.declarations.find((d) => d.id === id("angle"))!
+    expect(decl.translation.status).toBe("translated")
+    const listed = decl.assumptions.filter((a) => a.startsWith("a:cast."))
+    expect(listed).toHaveLength(1)
+    const entry = report.assumptions.find((a) => a.id === listed[0])!
+    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: [id("angle")] })
+    expect(entry.source).toMatchObject({ line: angle.span.line })
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.angle_total")!.assumptions).toContain(listed[0])
   })
 
   it("`x as T` and `x!` emit the same unwrap: the two bodies differ only in the assumption id (one conversion point)", async () => {

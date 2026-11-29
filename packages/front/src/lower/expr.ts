@@ -130,6 +130,9 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.FunctionExpression:
       return lowerLambda(ctx, node)
     case SyntaxKind.AsExpression:
+    case SyntaxKind.TypeAssertionExpression:
+      // `<T>x` is the angle spelling of `x as T` (T-FLOW-23, D-02): the same `expression` and `type` children, the same
+      // cast (and `<const>x` is `x as const`).
       return lowerAsCast(ctx, node)
     case SyntaxKind.NonNullExpression:
       return lowerNonNull(ctx, node)
