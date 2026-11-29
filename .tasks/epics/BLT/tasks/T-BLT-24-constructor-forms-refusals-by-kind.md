@@ -3,7 +3,7 @@ id: T-BLT-24
 title: "Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: claude-blt24
 claimed_at: 2026-11-29T09:26:54Z
 size: S
@@ -100,3 +100,29 @@ Constructor forms never see a lowering `Diagnostic` where a `TsirType` is expect
   - `node scripts/check-plan.mjs` → exit 0 (518 tasks valid)
 - baseline-only: n/a (full run is the reviewer's, §9)
 - Open: none. / Next: T-BLT-25 (enum/literal-union keys of the entries form) builds on `constructorRefusalReason`.
+
+### 2026-11-29T13:05Z · wf-rev-T-BLT-24 · review → done
+- Did: independent review per PROTOCOL §9 (reviewer ≠ implementer claude-blt24); rebased onto main caa941ed (plan-only commits since the base; no conflict).
+- Acceptance (re-run by the reviewer, clean worktree):
+  - `pnpm vitest run packages/tsir/test/builtins-forms-constructors.test.ts packages/front/test/collection-constructor-refusals.test.ts packages/front/test/collection-constructors.test.ts` → exit 0, 3 files, 45 passed
+  - `rg -n "as unknown as TsirType|as TsirType" packages/front/src/lower/expr.ts` → one hit, line 64, inside `deferredType` (see Deviations 1)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0
+  - `gen-corpus-lean`, `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples`, `gen-tsir-goldens` `--check` → all exit 0
+  - `node scripts/check-plan.mjs` → exit 1 before the rebase (V8 T-FLOW-30/T-BLT-24, fixed on main in e68918d6), exit 0 after (518 tasks valid; stale-tracker warnings only, by design)
+  - `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty
+- Full gate: `TMPDIR=$PWD/.tmp pnpm check` on the rebased tree (HEAD c3676f89, tree 7b8cb6d2) → exit 0, "run-check: all steps passed"; vitest 10359 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; `oracle.test.ts` passed in the full run (load 126 at start, 33 at end). Worktree clean after the run.
+- Baseline-only: yes
+- Probes (mutations against the 4 constructor test files incl. translate `collection-constructors.test.ts`, 51 tests):
+  - killed: R1 constructor refused-result block disabled (8 failed); R2 Set.new:array without element compare (4); R3 selectForm result guard removed (1); R5 Map-shaped arg check dropped in `constructorRefusalReason` (3); R6 Set reason array check dropped (2); R7 `setConstructorRejection` array line dropped (4); R8 no-argument constructor E205 instead of the mapper code (1)
+  - survivors: R4 / R9 (`Map.new:copy` / `Set.new:copy` `accepts` fall back to NOT_A_MAP / NOT_A_SET instead of `constructorRefusalReason`): unreachable from the front (lowerCall refuses a refused result type before `selectForm`; `selectForm` refuses a non-type result; the checker never gives a `new Map`/`new Set` a type-shaped non-Map/Set result), defensive only. R10 = implementer's M5 (nested refusal not lifted in `typeAt`): equivalent, as claimed.
+  - test mutations: fixture `setFromNums` made mismatched → 1 failed; the `diagnostic()` helper made span-blind → 7 failed.
+  - interface probe, branch vs main sources (throwaway fixture, deleted): `new Set<Lit>(["a","b"])`, `new Set([1,2,3])`, `new Set<Lit>(lits)`, `new Set<string>(strs)`, `new Set<R>(records)`, `new Set<number>(xs.map(...))`, a conditional of two Sets: extracted on both. `new Map<string, Set<string|number>>()`, `new Set<ReadonlySet<string|number>>()`: E103 on both. Newly refused E205: `setStringFromLits`, `new Set<Lit>(xs: readonly "a"[])`, `new Set<Lit3>(xs: readonly Lit[])`, `new Set<number|undefined>(nums)`, `new Set<readonly number[]>(xss: number[][])` (the last is refused later on main by extractTypeValid anyway).
+  - Lean elaboration of those on MAIN sources: only `new Set<number | undefined>(nums)` is ill-typed (`List JsNum` vs `List JsString`). `new Set<string>(litUnion[])`, `new Set<Lit>("a"[])` and `new Set<Lit3>(Lit[])` elaborated (exit 0; the literal unions are `abbrev … := TsLean.JsString`). See Deviations 2.
+- Regenerated artifacts: unchanged (task lists none; all generator `--check` exit 0, corpus census delta 0).
+- Flakes: none in the full run (the implementer's `oracle.test.ts` timing failure did not reproduce).
+- Deviations:
+  1. ACCEPTED: generic sites keep the deferred refusal through the single helper `deferredType` (the one remaining `as unknown as TsirType`). Reproduced: making the 18 `const type = deferredType(typeAt(ctx, node))` sites refuse early → `pnpm vitest run packages/front` 15 failed / 5608 (adapter-effect, internal-error-sweep, lower-expr, lower-panic, collection-constructors, ownership-exact), i.e. a refusal widening the Pitfalls forbid. The Goal (constructor forms never see a Diagnostic as the result type) holds: every deciding site reads the tagged `TypeAt`; Diagnostic-shaped ARGUMENTS can still reach `selectForm` and are refused at runtime, as the Deliverables anticipate.
+  2. ACCEPTED with a recorded census delta outside the corpus: the Goal and Deliverables require the same `sameType` the copy forms use, so a literal-subtype array (`"a"[]` into `Set<Lit>`, `Lit[]` into `Set<Lit3>`, `Lit[]` into `Set<string>`) is now refused TSL-E205, although main emitted Lean that elaborated for those (C03.23's "does not elaborate" holds for `Set<number | undefined>`, not for the literal-union case under the current `abbrev` encoding). Refusing is loud, not unsound; corpus delta 0. Recommended follow-up (not filed by this review): accept an array whose element type is a literal subtype with the same Lean carrier, together with T-BLT-25's literal-union key work.
+  3. ACCEPTED: scope amendment (opaque-call-guard, ownership-exact): `nrExtSetConstructor` still refused, now E205 by kind instead of E305.
+- Nit (no change required): the `lowerLambda` comment "A refused parameter type refuses the lambda by its kind" describes an early refusal, but the code defers it (`deferredType`), as main did.
+- Open: Deviation 2 follow-up. / Next: T-FLOW-30 can be claimed (ordered after this task).
