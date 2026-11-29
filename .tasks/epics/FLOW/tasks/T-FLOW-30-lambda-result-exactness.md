@@ -3,7 +3,7 @@ id: T-FLOW-30
 title: "Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted)"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf3-impl-T-FLOW-30
 claimed_at: "2026-11-29T13:27:04Z"
 size: M
@@ -118,3 +118,14 @@ Reproduced 2026-10-11 on the T-FLOW-21 branch (`extractProgram` over `packages/f
 - Full `pnpm check`: not run (§7: the diff touches no scripts/**, config, lockfile or schema.ts).
 - Scope: `git diff --stat main...HEAD` lists only `packages/front/src/ownership/exact.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/fixtures/ownership-exact/input.ts` and this task file; no tracker edit.
 - Open: the reviewer's observation (pre-existing on main, outside this task): a zero-parameter `map` callback (`rs.map<Rule>(() => base)`) emits Lean that does not elaborate (external declares `p1 : JsResult ε α1`, gets `fun () => ...`); T-FLOW-30 also admits `rs.map<NotedRule>(() => base)` into the same loud Lean error (not a silent miscompile). Not filed by this implementer (filing is a plan commit on `main`); recommended for filing as a translate-lane task.
+
+### 2026-11-29T16:15Z · wf3-rev-T-FLOW-30 · review → done (approved)
+- Re-review of the fix commit (f3660922, rebased f2a6afe5); `exact.ts` unchanged since the first review. Scope after rebase: `git diff --stat main...HEAD` = exact.ts, ownership-exact.test.ts, fixtures/ownership-exact/input.ts, this file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty.
+- Findings: 1 fixed (`lrFlatOptionElement`), 2 fixed (`lrMapNestedRead`), 3 fixed (comments now say "the lambda's own result type").
+- Re-run: `pnpm vitest run packages/front/test/ownership-exact.test.ts` -> 561 passed.
+- Mutations (reviewer script `rev2-mutate-flow30.py` in the reviewer scratch dir, `exact.ts` restored in `finally`, tree clean): `guard-no-option` -> 1 failed (`lrFlatOptionElement`); `always-deep` -> 1 failed (`lrMapNestedRead`); `always-shallow` -> 6 failed (fmArray, fmBlock, fmNested, fmTupleReceiver, lrFlatMixed, +1); `no-guard` (drop `unclassifiedArms`) -> 2 failed (lrFlatElement, lrFlatOptionElement); `first-return` -> 1 failed (lrMapBlockMixed). Survivor: `empty-returns-ok` (drop `returns.length > 0`): benign. A lambda with no return delivers no value to the result, so accepting it would be sound.
+- Node vs real Lean, own probe for `lrMapNestedRead` (throwaway, removed from the worktree): emitted `({ r := x.r, note := none } : Record_NotedRuleBox)`, 3 `#guard`s over 0/1/3 holders against fresh Node runs, `lean` status 0; control (absent `note` forced to `some ""`) -> status 1.
+- Cheap gate (pre-rebase branch): `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (521 valid, 2 stale-tracker warnings by design); `gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples} --check` all 0.
+- Rebased onto main 6c6a849a (T-CLAIM-10 merged, T-BLT-33 claim). R4: the task lists no regenerated artifact; the full check's generator steps cover the rebased tree.
+- Full `pnpm check` on the rebased tree (once, load ~27-37): exit 1; 90 steps, 89 ok, only vitest failed: 4 failed | 10469 passed. Failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests plus `packages/translate/test/oracle.test.ts` "no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)", the diagnosed latent timing assumption (fixed by T-TRK-36), unrelated to this diff (front ownership only). baseline-only: yes (the known baseline plus the known T-TRK-03 oracle timing test).
+- Open (not filed here): the zero-parameter `map` callback Lean elaboration gap (pre-existing on main) is for the orchestrator to file as a translate-lane task.
