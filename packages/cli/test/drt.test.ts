@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process"
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync, spawn as nodeSpawn } from "node:child_process"
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { caseArbitrary } from "@ts-lean/drt"
@@ -398,5 +398,174 @@ describe("the DRT generator refuses what the oracle refuses (T-VAL-06)", () => {
       checked += 1
     }
     expect(checked).toBeGreaterThan(50)
+  })
+})
+
+/* T-RUN-13 (C06.13): `ts-lean drt` bounds its oracle build like `analyze` (T-RUN-09) and cleans up on SIGINT/SIGTERM.
+ * A fake `lake` on `TSL_LAKE` reports the pinned Lean and then hangs in `lake build`, ignoring SIGTERM, with a child of
+ * its own; both pids go to a file. */
+describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T-RUN-13)", { timeout: 120000 }, () => {
+  const scratch: string[] = []
+  const started: number[] = []
+  const savedLake = ENV.TSL_LAKE
+  const savedBound = ENV.TSL_ORACLE_BUILD_TIMEOUT
+  afterEach(() => {
+    if (savedLake === undefined) delete ENV.TSL_LAKE
+    else ENV.TSL_LAKE = savedLake
+    if (savedBound === undefined) delete ENV.TSL_ORACLE_BUILD_TIMEOUT
+    else ENV.TSL_ORACLE_BUILD_TIMEOUT = savedBound
+    vi.restoreAllMocks()
+    // Whatever a failing test left running (a mutant that drops the bound or the handler) is killed here.
+    for (const pid of started.splice(0)) {
+      try {
+        process.kill(pid, "SIGKILL")
+      } catch {
+        // gone
+      }
+    }
+    for (const d of scratch.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const temp = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-bound-"))
+    scratch.push(dir)
+    return dir
+  }
+  const pinned = toolchainVersion(readFileSync(join(REPO, "lean-toolchain"), "utf8"))
+  /** The hanging lake, and the file its `lake build` writes its pid and its child's to. */
+  const hangingLake = (): { readonly lake: string; readonly pids: string } => {
+    const dir = temp()
+    const pids = join(dir, "pids")
+    const lake = join(dir, "lake")
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then echo "Lean (version ${pinned}, x86_64-unknown-linux-gnu, commit 0, Release)"; exit 0; fi\ntrap '' TERM\necho $$ >> ${pids}\nsleep 1000 &\necho $! >> ${pids}\nwait\n`)
+    execFileSync("chmod", ["755", lake])
+    return { lake, pids }
+  }
+  const pidsOf = (path: string): number[] => {
+    const pids = existsSync(path) ? readFileSync(path, "utf8").split("\n").filter((l) => l !== "").map(Number) : []
+    for (const pid of pids) if (!started.includes(pid)) started.push(pid)
+    return pids
+  }
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  /** Waits (up to 10 s) for the process to be gone: a killed process stays visible to `kill(pid, 0)` until it is reaped. */
+  const gone = async (pid: number): Promise<boolean> => {
+    for (let i = 0; i < 100 && alive(pid); i += 1) await sleep(100)
+    return !alive(pid)
+  }
+  const waitFor = async (what: string, ready: () => boolean): Promise<void> => {
+    for (let i = 0; i < 1200; i += 1) {
+      if (ready()) return
+      await sleep(100)
+    }
+    throw new Error(`timed out waiting for ${what}`)
+  }
+  /** The command in process; what it printed. */
+  const run = async (argv: readonly string[]): Promise<{ code: number; stderr: string; stdout: string }> => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const code = await runDrtCommand(argv)
+    return { code, stderr: err.mock.calls.map((c) => c.join(" ")).join("\n"), stdout: log.mock.calls.map((c) => c.join(" ")).join("\n") }
+  }
+
+  it("parses --oracle-build-timeout (seconds, fractions allowed) and refuses anything else", () => {
+    expect(parseDrtArgs([])).toMatchObject({ oracleBuildTimeout: null })
+    expect(parseDrtArgs(["--oracle-build-timeout", "2.5"])).toMatchObject({ oracleBuildTimeout: 2.5 })
+    for (const v of ["0", "-1", "x", ""]) expect(typeof parseDrtArgs(["--oracle-build-timeout", v]), v).toBe("string")
+    expect(typeof parseDrtArgs(["--oracle-build-timeout"])).toBe("string")
+  })
+
+  it("a lake build that outlives --oracle-build-timeout: exit 2, `drt: oracle build timed out after 1s`, lake and its child are gone, nothing written", async () => {
+    const { lake, pids } = hangingLake()
+    ENV.TSL_LAKE = lake
+    const out = join(temp(), "reports")
+    const t0 = performance.now()
+    const r = await run(["--root", REPO, "--out", out, "--oracle-build-timeout", "1"])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toBe("drt: oracle build timed out after 1s")
+    expect(r.stdout).toBe("")
+    expect(existsSync(out)).toBe(false)
+    // 1 s bound + 2 s grace before SIGKILL (the fake ignores SIGTERM): far from the 1000 s it would hang.
+    expect(performance.now() - t0).toBeLessThan(30000)
+    const all = pidsOf(pids)
+    expect(all).toHaveLength(2)
+    for (const pid of all) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("TSL_ORACLE_BUILD_TIMEOUT sets the bound when the flag is absent; an invalid value is a usage error (exit 2) and nothing runs", async () => {
+    const { lake, pids } = hangingLake()
+    ENV.TSL_LAKE = lake
+    ENV.TSL_ORACLE_BUILD_TIMEOUT = "0.5"
+    const r = await run(["--root", REPO, "--out", join(temp(), "reports")])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toBe("drt: oracle build timed out after 0.5s")
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+    ENV.TSL_ORACLE_BUILD_TIMEOUT = "soon"
+    const bad = await run(["--root", REPO, "--out", join(temp(), "reports")])
+    expect(bad.code).toBe(2)
+    expect(bad.stderr).toContain('TSL_ORACLE_BUILD_TIMEOUT must be a positive number of seconds, got "soon"')
+  })
+
+  interface Child {
+    readonly pid?: number
+    kill(signal: string): boolean
+    on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+  }
+  const spawnChild = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly env: Record<string, string | undefined>; readonly stdio: "ignore" }) => Child
+  /** `ts-lean drt` as a child process with its own TMPDIR; `ready` says when to send `signal`; how it ended. */
+  async function interrupted(argv: readonly string[], env: Record<string, string>, signal: "SIGINT" | "SIGTERM", ready: (home: string) => boolean): Promise<{ readonly code: number | null; readonly signal: string | null; readonly home: string }> {
+    const home = temp()
+    const child = spawnChild(process.execPath, ["--experimental-strip-types", join(REPO, "packages/cli/src/main.ts"), "drt", ...argv], { env: { ...ENV, ...env, TMPDIR: home }, stdio: "ignore" })
+    if (child.pid !== undefined) started.push(child.pid)
+    const ended = new Promise<{ code: number | null; signal: string | null }>((done) => child.on("exit", (code, sig) => done({ code, signal: sig })))
+    await waitFor("the run to reach the point of interruption", () => ready(home))
+    child.kill(signal)
+    const end = await Promise.race([ended, sleep(60000).then(() => "hung" as const)])
+    if (end === "hung") {
+      child.kill("SIGKILL")
+      throw new Error(`drt did not end within 60 s of ${signal}`)
+    }
+    return { ...end, home }
+  }
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    it(`${signal} while lake build hangs: lake and its child are killed, the process ends by ${signal}, nothing is left in TMPDIR and no report is written`, async () => {
+      const { lake, pids } = hangingLake()
+      const out = join(temp(), "reports")
+      const r = await interrupted(["--root", REPO, "--out", out], { TSL_LAKE: lake }, signal, () => pidsOf(pids).length >= 2)
+      expect(r.signal).toBe(signal)
+      expect(r.code).toBeNull()
+      for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+      expect(readdirSync(r.home)).toEqual([])
+      expect(existsSync(out)).toBe(false)
+    })
+  }
+
+  it("SIGTERM while --jobs shards run: the shard processes are killed, the tsl-drt-shards-* directory is removed, the process ends by SIGTERM", async () => {
+    const dir = temp()
+    const pids = join(dir, "oracle-pids")
+    const oracle = join(dir, "hanging-oracle.sh")
+    // Never answers; records its pid and its parent's (a shard process); ends when its stdin closes.
+    writeFileSync(oracle, `#!/bin/sh\necho "$$ $PPID" >> ${pids}\ncat > /dev/null\n`)
+    execFileSync("chmod", ["755", oracle])
+    const shards = (home: string): string[] => readdirSync(home).filter((n) => n.startsWith("tsl-drt-shards-"))
+    const r = await interrupted(
+      ["--root", REPO, "--out", join(dir, "reports"), "--oracle", oracle, "--jobs", "2", "--timeout", "600000", "--only", "v:apps/predicate-tree.ts"],
+      {},
+      "SIGTERM",
+      (home) => existsSync(pids) && readFileSync(pids, "utf8").trim() !== "" && shards(home).length === 1,
+    )
+    const shardPids = readFileSync(pids, "utf8").trim().split("\n").map((l) => Number(l.split(" ")[1]))
+    for (const pid of shardPids) if (!started.includes(pid)) started.push(pid)
+    expect(r.signal).toBe("SIGTERM")
+    expect(r.code).toBeNull()
+    for (const pid of shardPids) expect(await gone(pid), `shard ${pid} is still running`).toBe(true)
+    expect(readdirSync(r.home)).toEqual([])
   })
 })

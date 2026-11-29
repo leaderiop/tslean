@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import type { DrtSpawn } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
@@ -8,9 +8,10 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { isObservabilityWarning, mergeReports, runDrt } from "@ts-lean/drt"
 import type { DrtReport } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
-import { NIGHTLY_MIN_TOTAL, PR_CASES, buildOracle, corpusFunctions, isOracleCommand, profileCases, toolchainProblem } from "../pipeline/drt-corpus.ts"
+import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem } from "../pipeline/drt-corpus.ts"
 import { CORPUS } from "../pipeline/layout.ts"
-import { processToolchain, resolveLake } from "../lean/index.ts"
+import { installInterruptCleanup, removeTree } from "../pipeline/oracle-build.ts"
+import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 
 /** `ts-lean drt` (T-P4-05): the differential random testing gate
  * (ADR-EL-014, EL-COMP-009 §8). Every exported corpus function runs on
@@ -24,7 +25,13 @@ import { processToolchain, resolveLake } from "../lean/index.ts"
  *
  * Exit codes: 0 the gate passes (no divergence, no flaky divergence, no
  * harness error, and the nightly case floor is met); 1 it fails; 2 usage
- * error, unreadable TSIR, or the oracle does not build. */
+ * error, unreadable TSIR, or the oracle does not build (or its build outlived
+ * the bound: `oracle build timed out after <N>s`).
+ *
+ * SIGINT and SIGTERM (T-RUN-13, as `analyze` since T-RUN-09): the oracle build
+ * is asynchronous, so the handler runs while `lake` does; it kills that lake
+ * (and its process group), the `--jobs` shard processes, removes the run's
+ * `tsl-drt-shards-*` directory and ends the process with the signal. */
 
 export interface DrtArgs {
   profile: "pr" | "nightly"
@@ -41,6 +48,9 @@ export interface DrtArgs {
   bench: boolean
   verbose: boolean
   shard: { index: number; count: number } | null
+  /** `--oracle-build-timeout`: the bound on each `lake` call of the oracle build, in seconds; `null`: the environment
+   * variable `TSL_ORACLE_BUILD_TIMEOUT`, else the default (`ORACLE_BUILD_TIMEOUT_SECONDS`). */
+  oracleBuildTimeout: number | null
   help: boolean
 }
 
@@ -56,7 +66,7 @@ const parseInteger = (v: string | undefined): number | null => {
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
     profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, oracle: null, build: true,
-    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, help: false,
+    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -89,6 +99,11 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       const v = value()
       if (v === undefined) return "--oracle needs an executable path"
       args.oracle = v
+    } else if (a === "--oracle-build-timeout") {
+      const v = value()
+      const seconds = v === undefined ? null : parseOracleBuildTimeout(v)
+      if (seconds === null) return "--oracle-build-timeout needs a positive number of seconds"
+      args.oracleBuildTimeout = seconds
     } else if (a === "--no-build") args.build = false
     else if (a === "--out") {
       const v = value()
@@ -129,6 +144,11 @@ Options:
   --timeout <ms>        per-call timeout on each side (default 5000)
   --oracle <exe>        oracle executable (default: build the tsl-oracle target, then use .lake/build/bin/tsl-oracle)
   --no-build            do not run lake build first
+  --oracle-build-timeout <seconds>
+                        the bound on each lake call of the oracle build (default
+                        ${ORACLE_BUILD_TIMEOUT_SECONDS}, or the environment variable ${ORACLE_BUILD_TIMEOUT_ENV});
+                        a build that outlives it is killed: exit 2, "oracle build
+                        timed out after <N>s"
   --out <dir>           report directory (default .reports/tsl/drt)
   --root <dir>          repository root (default .)
   --tsir <dir>          TSIR goldens (default ${CORPUS.goldens})
@@ -140,7 +160,10 @@ Options:
 Exit codes:
   0  pass: 0 divergences, 0 flaky, 0 harness errors (nightly: the case floor met)
   1  fail
-  2  usage error, unreadable TSIR, or the oracle does not build`
+  2  usage error, unreadable TSIR, or the oracle does not build (or timed out)
+
+SIGINT/SIGTERM kill the lake build and the --jobs shard processes, remove the
+run's temporary directory and end the process with the signal.`
 
 export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   const args = parseDrtArgs(argv)
@@ -153,6 +176,24 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
     console.log(DRT_HELP)
     return 0
   }
+  // The bound on the oracle build is refused up front when the environment spells it wrongly (a usage error).
+  let timeoutSeconds: number
+  try {
+    timeoutSeconds = oracleBuildTimeoutSeconds(args.oracleBuildTimeout ?? undefined)
+  } catch (error) {
+    console.error(`error: ${error instanceof Error ? error.message : String(error)}`)
+    return 2
+  }
+  // SIGINT and SIGTERM kill what the run started and remove what it created (T-RUN-13); installed for the run.
+  const guard = installInterruptCleanup()
+  try {
+    return await drtRun(args, argv, timeoutSeconds, guard)
+  } finally {
+    guard.dispose()
+  }
+}
+
+async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: number, guard: InterruptGuard): Promise<number> {
   const root = resolve(args.root)
   let modules: readonly TsirModule[]
   try {
@@ -166,7 +207,8 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
     if (args.build) {
       let built
       try {
-        built = buildOracle(processToolchain(resolveLake()), root)
+        // Bounded, and asynchronous so that a signal is handled while lake runs (the guard's signal kills it).
+        built = await buildOracleAsync(boundedToolchain(timeoutSeconds), root, { signal: guard.signal })
       } catch (error) {
         const problem = toolchainProblem(error)
         if (problem === null) throw error
@@ -219,7 +261,7 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
   let report: DrtReport
   if (args.jobs === 1) report = await runDrt(options)
   else {
-    const merged = await runShards(args, argv, root, oracle)
+    const merged = await runShards(args, argv, root, oracle, guard)
     if (typeof merged === "string") {
       console.error(`drt: ${merged}`)
       return 2
@@ -257,8 +299,15 @@ export async function runDrtCommand(argv: readonly string[]): Promise<number> {
  * each (`--shard i/N`), their reports merged into the report one process
  * would have written (the per-declaration seeds make the partition
  * irrelevant to the result). */
-async function runShards(args: DrtArgs, argv: readonly string[], root: string, oracle: string): Promise<DrtReport | string> {
+async function runShards(args: DrtArgs, argv: readonly string[], root: string, oracle: string, guard: InterruptGuard): Promise<DrtReport | string> {
   const tmp = mkdtempSync(join(tmpdir(), "tsl-drt-shards-"))
+  // An interrupt kills the shard processes first (a terminal signals the whole group, a `kill` only this process;
+  // SIGKILL, since they hold nothing to clean up), then removes the directory they write into.
+  const running = new Set<{ kill(signal: "SIGKILL"): boolean }>()
+  guard.onInterrupt(() => {
+    for (const child of running) child.kill("SIGKILL")
+  })
+  guard.track(tmp)
   try {
     const forwarded: string[] = []
     for (let i = 0; i < argv.length; i += 1) {
@@ -270,6 +319,7 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
     const children = Array.from({ length: args.jobs }, (_, i) => new Promise<string | null>((done) => {
       const out = join(tmp, String(i))
       const child = (spawn as unknown as DrtSpawn)(process.execPath, ["--experimental-strip-types", main, "drt", ...forwarded, "--root", root, "--oracle", oracle, "--no-build", "--out", out, "--shard", `${i}/${args.jobs}`], { cwd: root, stdio: ["pipe", "pipe", "pipe"] })
+      running.add(child)
       child.stdin.end()
       child.stdout.setEncoding("utf8")
       child.stdout.on("data", () => {})
@@ -279,13 +329,16 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
         errors += chunk
         if (args.verbose) console.error(chunk.trimEnd())
       })
-      child.on("exit", (code: number | null) => done(code === 0 ? null : `shard ${i}/${args.jobs} exited with ${code}: ${errors.slice(-2000)}`))
+      child.on("exit", (code: number | null) => {
+        running.delete(child)
+        done(code === 0 ? null : `shard ${i}/${args.jobs} exited with ${code}: ${errors.slice(-2000)}`)
+      })
     }))
     const failures = (await Promise.all(children)).filter((f): f is string => f !== null)
     if (failures.length > 0) return failures.join("\n")
     return mergeReports(Array.from({ length: args.jobs }, (_, i) => JSON.parse(readFileSync(join(tmp, String(i), `${args.profile}.json`), "utf8")) as DrtReport))
   } finally {
-    rmSync(tmp, { recursive: true, force: true })
+    removeTree(tmp)
   }
 }
 
