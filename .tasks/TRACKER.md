@@ -6,11 +6,11 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 26 | 0 | 36 | 70 % |
+| [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 26 | 0 | 37 | 69 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 32 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 26 | 0 | 36 | 84 % |
+| [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 26 | 0 | 37 | 83 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 10 | 84 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
 | [OUT](epics/OUT/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 58 | 4 | 0 | 0 | 0 | 0 | 176 | 0 | 238 | 82 % |
+| **all** | 60 | 4 | 0 | 0 | 0 | 0 | 176 | 0 | 240 | 81 % |
 
-Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-TRK-36](epics/TRK/tasks/T-TRK-36-oracle-late-answer-verdict-is-not-a-wall-clock-race.md) | The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow |  | S | translate | — |
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) |  | M | front | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test |  | S | process | — |
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped |  | S | process | — |
@@ -105,6 +106,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 | T33 | Test stability, residue of T24. (a) `packages/drt/test/tsrunner.fixtures.ts` keeps fixed … | T-TRK-33 (`done`) | closed |
 | T34 | Test stability, residue of T25. The 18 default-stack child cases of `packages/cli/test/re… | T-TRK-34 (`done`) | closed |
 | T35 | Test gap, residue of T34. The 4 default-stack child cases `claims.theorems`, `claims.decl… | T-TRK-35 (`todo`) | open |
+| T36 | Test stability: the T-TRK-03 late-answer verdict of `packages/translate/test/oracle.test.… | T-TRK-36 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -183,6 +185,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 | C03.42 | Test gap (T-BLT-15 reviewer's Open 3, mutant M13). No test fails if a future pure (non-mo… | T-BLT-34 (`todo`) | open |
 | C03.43 | Loud Lean elaboration gap (pre-existing, reproduced on `main` @ fcd33bfd; found by the T-… | T-BLT-34 (`todo`) | open |
 | C03.44 | Loud Lean elaboration gap (pre-existing, found by the T-CHK-14 implementer): `const xs: n… | T-BLT-35 (`todo`) | open |
+| C03.45 | Coverage regression of T-BLT-24 (C03.23): `Set.new:array` requires `sameType` of the arra… | T-BLT-36 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
 | C04.2 | "Is type T encodable, and how?" has three owners that disagree: the oracle's `codec()`; `… | T-VAL-03 (`done`), T-VAL-04 (`done`), T-VAL-05 (`done`), T-VAL-06 (`done`) | closed |
 | C04.3 | Alias resolution is implemented five times (`compare.resolveType`, `reify.recordOf`, `enc… | T-VAL-04 (`done`), T-SRC-01 (`done`) | closed |
@@ -322,7 +325,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -357,7 +360,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 - **W32** — T-BLT-24 ✓, T-VAL-09, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
 - **W33** — T-FLOW-30, T-BLT-25, T-BLT-26, T-CHK-29, T-CHK-37, T-OUT-21
 - **W34** — T-TRK-14, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
-- **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-CHK-38
+- **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-21, T-BLT-34, T-CHK-39, T-CHK-42
 - **W37** — T-TRK-29, T-FLOW-25, T-FLOW-29, T-CHK-45
 - **W38** — T-FLOW-26, T-CHK-46
@@ -422,7 +425,8 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-TRK-33](epics/TRK/tasks/T-TRK-33-tsrunner-fixtures-scaled-and-negative-proofs-event-driven.md) | The tsrunner test fixtures take a scale factor or wait for events, and the negative-proof sleeps become event-based or ratio proofs that cannot pass vacuously under load | `done` | impl-T-TRK-33 | S |  | W3 | T-TRK-24 | D-01 | T33 | — |
 | [T-TRK-34](epics/TRK/tasks/T-TRK-34-report-default-stack-children-load-tolerant.md) | The report F6 default-stack child cases carry a hang detector (spawn timeout, no assertion carries time) instead of 120 s per-test timeouts, and still fail on a naive recursive implementation | `done` | impl-T-TRK-34 | S |  | W20 | T-TRK-25 | D-01 | T34 | — |
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom | `todo` | — | S |  | W31 | T-TRK-34, T-CLAIM-09, T-CLAIM-10 | D-01 | T35 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W51 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-36](epics/TRK/tasks/T-TRK-36-oracle-late-answer-verdict-is-not-a-wall-clock-race.md) | The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow | `todo` | — | S |  | W0 | — | D-01 | T36 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W51 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
@@ -519,7 +523,8 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-BLT-33](epics/BLT/tasks/T-BLT-33-spec-notes-for-the-optional-chain-lowering.md) | Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T \| null`) are in the spec 008 trigger list | `todo` | — | S |  | W34 | T-BLT-12, T-BLT-15, T-BLT-25 | D-03 | C03.40 | — |
 | [T-BLT-34](epics/BLT/tasks/T-BLT-34-option-shapes-lean-rejects.md) ★ | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} \| undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult` | `todo` | — | M |  | W36 | T-BLT-15, T-BLT-31, T-BLT-32 | D-03 | C03.41, C03.42, C03.43 | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) ★ | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it | `todo` | — | S |  | W41 | T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14 | D-03 | C03.44 | — |
-| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W42 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34, T-BLT-35 | D-03, D-09, D-10 | — | — |
+| [T-BLT-36](epics/BLT/tasks/T-BLT-36-set-from-an-array-of-a-literal-subtype.md) | Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[])) | `todo` | — | S |  | W35 | T-BLT-24, T-BLT-25, T-BLT-31 | D-03 | C03.45 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W42 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34, T-BLT-35, T-BLT-36 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
 
