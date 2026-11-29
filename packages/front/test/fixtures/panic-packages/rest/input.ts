@@ -100,3 +100,10 @@ export function callTakesCallHolder(h: CallHolder): void {
 export const nsCall = (n: number): number => s.NS.twice(n)
 export const nsInnerCall = (n: number): number => s.NS.Inner.thrice(n)
 export const classCall = (n: number): number => s.Maker.make(n)
+// T-CHK-40: the argument split of R2 (an optional record into a union parameter the mapper refuses).
+export function callTakesLenOrTag(h: Len1 | undefined): void {
+  s.takesLenOrTag(h)
+}
+export function callTakesLenOrTagList(h: readonly number[] | undefined): void {
+  s.takesLenOrTag(h)
+}

@@ -42,3 +42,6 @@ export declare namespace NS {
 export declare class Maker {
   static make(n: number): number
 }
+// T-CHK-40: a union parameter the mapper refuses (one member has an `any` property), given an argument whose own type is a union: the
+// relation splits the argument into its constituents (`argumentConstituents`) before relating each to the parameter's members (R2).
+export declare function takesLenOrTag(x: { readonly length: number } | { readonly tag?: any } | undefined): void
