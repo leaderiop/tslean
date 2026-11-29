@@ -106,18 +106,24 @@ const killGroup = (pid: number, signal: string): void => {
 
 const DEFAULT_MAX_BUFFER = 256 * 1024 * 1024
 
+/** The longest bound a `lake` call can have: 2^31 - 1 ms (about 24.8 days), the largest delay `setTimeout` honours.
+ * Node sets a longer delay to 1 ms (with a `TimeoutOverflowWarning`), which would kill every call at once, so a longer
+ * `timeoutMs` is clamped to this, in both adapters (T-RUN-14). */
+const MAX_LAKE_TIMEOUT_MS = 2 ** 31 - 1
+
 export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs?: number; readonly maxBuffer?: number } = {}): LeanToolchain {
   const maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER
+  const timeoutMs = options.timeoutMs === undefined ? undefined : Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)
   /** Runs lake; the combined stdout + stderr, and the exit code. */
   const run = (args: readonly string[], cwd: string): { readonly exit: number; readonly output: string } => {
     const command = [lake.path, ...args]
     // A bound makes `lake` the leader of its own process group and kills it with SIGKILL (a lake that ignores SIGTERM
     // would otherwise never let `spawnSync` return); the group is then killed too, so no `lean` child outlives it.
-    const bounded = options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs, killSignal: "SIGKILL" as const, detached: true }
+    const bounded = timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: "SIGKILL" as const, detached: true }
     const r = spawnSync(lake.path, args, { cwd, encoding: "utf8", maxBuffer, ...bounded })
-    if (options.timeoutMs !== undefined && r.pid !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") {
+    if (timeoutMs !== undefined && r.pid !== undefined && (r.error as { readonly code?: string } | undefined)?.code === "ETIMEDOUT") {
       killGroup(r.pid, "SIGKILL")
-      throw new LeanToolchainTimeout(options.timeoutMs, command)
+      throw new LeanToolchainTimeout(timeoutMs, command)
     }
     if (r.error !== undefined) throw new LeanToolchainError(`could not run lake: ${r.error.message}`, command, r.error)
     if (r.status === null) throw new LeanToolchainError(`lake was terminated by ${r.signal ?? "a signal"}`, command)
@@ -140,13 +146,13 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
       let failure: Error | null = null
       let settled = false
       let grace: ReturnType<typeof setTimeout> | undefined
-      const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
-        failure ??= new LeanToolchainTimeout(options.timeoutMs!, command)
+      const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+        failure ??= new LeanToolchainTimeout(timeoutMs, command)
         if (child.pid !== undefined) killGroup(child.pid, "SIGTERM")
         grace = setTimeout(() => {
           if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
         }, KILL_GRACE_MS)
-      }, options.timeoutMs)
+      }, timeoutMs)
       const onAbort = (): void => {
         failure ??= new LeanToolchainError("lake was interrupted", command)
         if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")

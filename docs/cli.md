@@ -37,7 +37,11 @@ the two versions), and writes no report. Install elan or set `TSL_LAKE`.
 1800 seconds by default (the same as `analyze`'s oracle build, below), so a
 hung `lake` fails the run instead of hanging a CI gate. A call that outlives
 it is killed: the `lake` the run started and its process group get SIGTERM,
-then SIGKILL after two seconds. It is never a pattern kill.
+then SIGKILL after two seconds. It is never a pattern kill. A bound above
+2147483.647 seconds (2^31 - 1 ms, about 24.8 days, the longest delay Node's
+timers honour) is accepted and clamped to that maximum, for every flag and
+variable below and for `analyze`'s; a timeout then reports the clamped bound
+(T-RUN-14).
 
 - `ts-lean drt`: `--oracle-build-timeout <seconds>` or, when the flag is
   absent, `TSL_ORACLE_BUILD_TIMEOUT` (the names `analyze` uses) bounds the
@@ -112,7 +116,8 @@ information and never changes a verdict.
   `--oracle-build-timeout <seconds>` (a positive number, fractions allowed) or,
   when the flag is absent, by the environment variable
   `TSL_ORACLE_BUILD_TIMEOUT` (seconds; an invalid value is a usage error, exit
-  2, as is an invalid flag). A build that outlives it is killed (the `lake` the
+  2, as is an invalid flag; a value above 2147483.647 seconds is clamped to
+  it, as above). A build that outlives it is killed (the `lake` the
   run started and its process group, SIGTERM and then SIGKILL after two
   seconds; never a pattern kill) and every Lean side that needed it is
   `skipped: "oracle unavailable: oracle build timed out after <N>s"`, with the

@@ -319,6 +319,36 @@ describe("the oracle build is bounded: a hung lake is `oracle build timed out af
   })
 })
 
+/* T-RUN-14 (C06.14): a bound above what `setTimeout` can wait for (2^31 - 1 ms, about 24.8 days) is clamped to that
+ * maximum by the adapter. Node would otherwise set the timer to 1 ms, and every `lake` call would be killed at once and
+ * reported as `oracle build timed out after <the huge bound>s`. */
+describe("a bound above setTimeout's maximum is clamped, not turned into a 1 ms kill (T-RUN-14)", { timeout: 60000 }, () => {
+  /** A `lake` that reports the pinned version at once and answers `lake build` after 2 s, successfully. */
+  const slowLake = (): string => {
+    const lake = join(temp(), "lake")
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then echo "Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)"; exit 0; fi\nsleep 2\necho built\n`)
+    execFileSync("chmod", ["755", lake])
+    return lake
+  }
+
+  it("`--oracle-build-timeout 3000000` (about 35 days) is accepted, and a lake that answers after 2 s is not `timed out`", async () => {
+    const seconds = parseOracleBuildTimeout("3000000")
+    expect(seconds).toBe(3000000)
+    const repository = fakeRepository()
+    const oracle = { command: resolve(repository, ".lake/build/bin/tsl-oracle"), args: [], cwd: repository }
+    const lake = slowLake()
+    expect(await withLake(lake, () => corpusOracleAsync(repository, { timeoutSeconds: seconds! }))).toEqual(oracle)
+    expect(await withLake(lake, () => corpusOracle(repository, { timeoutSeconds: seconds! }))).toEqual(oracle)
+  })
+
+  it("processToolchain: both adapters wait out a 2 s lake under a bound of 3e9 ms", async () => {
+    const tc = processToolchain({ path: slowLake(), source: "TSL_LAKE" }, { timeoutMs: 3e9 })
+    const workspace = temp()
+    expect((await tc.buildAsync!(workspace, ["x"])).exit).toBe(0)
+    expect(tc.build(workspace, ["x"]).exit).toBe(0)
+  })
+})
+
 describe("the asynchronous adapter agrees with the synchronous one where the review probed it (T-RUN-09, reviewer)", { timeout: 60000 }, () => {
   /** A `lake` that runs `body` for every call. */
   const scripted = (body: string): string => {

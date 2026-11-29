@@ -81,7 +81,8 @@ export const ORACLE_BUILD_TIMEOUT_SECONDS = 1800
 export const ORACLE_BUILD_TIMEOUT_ENV = "TSL_ORACLE_BUILD_TIMEOUT"
 
 /** A bound as the flag and the variable spell it: a positive finite number of seconds (fractions allowed); `null` for
- * any other text. */
+ * any other text. A bound above what the adapter's timers can wait for (2^31 - 1 ms) is accepted here and clamped to
+ * that maximum by `processToolchain` (T-RUN-14), so it never becomes a 1 ms kill. */
 export function parseOracleBuildTimeout(text: string): number | null {
   if (!/^\s*(?:\d+(?:\.\d*)?|\.\d+)\s*$/.test(text)) return null
   const n = Number(text)
