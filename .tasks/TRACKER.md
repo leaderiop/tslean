@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
-| [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 35 | 0 | 47 | 76 % |
+| [CHK](epics/CHK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 36 | 0 | 47 | 77 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 49 | 2 | 0 | 0 | 0 | 0 | 193 | 0 | 244 | 84 % |
+| **all** | 49 | 1 | 0 | 0 | 0 | 0 | 194 | 0 | 244 | 84 % |
 
-Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 44 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -284,7 +284,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 44 agent-days (S = ½, M 
 | C09.40 | **Completeness (spurious refusal).** T-CHK-35's `TSL-E218` guard (`firstNonFiniteLiteral`… | T-CHK-39 (`todo`) | open |
 | C09.41 | **Diagnostic masking (verdict unchanged).** Declarations refused by an older syntactic ca… | T-CHK-39 (`todo`) | open |
 | C09.42 | **Wording.** (a) A dependent `TSL-E218` (`export const o = { 1e999: 1 }; export type K = … | T-CHK-39 (`todo`) | open |
-| C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`claimed`) | open |
+| C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`done`) | closed |
 | C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`todo`) | open |
 | C09.45 | **Coverage (located refusal, misleading code).** A call whose callee reads a function-typ… | T-CHK-42 (`todo`) | open |
 | C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`done`) | closed |
@@ -359,7 +359,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 44 agent-days (S = ½, M 
 - **W30** — T-FLOW-22 ✓, T-RUN-13 ✓, T-PIPE-07 ✓, T-OUT-16 ✓
 - **W31** — T-TRK-26 ✓, T-VAL-07 ✓, T-RUN-14 ✓, T-CLAIM-10 ✓, T-CHK-23 ✓, T-CHK-25 ✓, T-OUT-20 ✓
 - **W32** — T-TRK-35, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09 ✓, T-OUT-19 ✓
-- **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37, T-CHK-40, T-OUT-21 ✓
+- **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37, T-CHK-40 ✓, T-OUT-21 ✓
 - **W34** — T-TRK-14 ✓, T-BLT-31, T-BLT-33 ✓, T-CHK-30, T-CHK-41, T-OUT-22, T-OUT-25
 - **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-21, T-BLT-34, T-CHK-39, T-CHK-42
@@ -645,7 +645,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `todo` | — | S |  | W33 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
 | [T-CHK-38](epics/CHK/tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project | `todo` | — | S |  | W35 | T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35 | D-09 | C09.39 | — |
 | [T-CHK-39](epics/CHK/tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause | `todo` | — | M |  | W36 | T-CHK-35, T-CHK-38, T-CHK-37, T-CHK-13, T-CHK-26, T-CHK-29, T-CHK-30 | D-09 | C09.40, C09.41, C09.42 | — |
-| [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `claimed` | wf3-impl-T-CHK-40 | S |  | W33 | T-CHK-13, T-CHK-14, T-FLOW-22, T-CHK-43 | D-09 | C09.43 | — |
+| [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `done` | wf3-impl-T-CHK-40 | S |  | W33 | T-CHK-13, T-CHK-14, T-FLOW-22, T-CHK-43 | D-09 | C09.43 | — |
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `todo` | — | S |  | W34 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `todo` | — | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31 | D-09 | C09.45 | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `done` | wf2-impl-T-CHK-43 | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
