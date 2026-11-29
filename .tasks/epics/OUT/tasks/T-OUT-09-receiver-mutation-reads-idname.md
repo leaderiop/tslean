@@ -3,7 +3,7 @@ id: T-OUT-09
 title: "receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(\":\") parses"
 phase: OUT
 lane: front
-status: in-progress
+status: review
 owner: wf3-impl-T-OUT-09
 claimed_at: 2026-11-29T14:47:09Z
 size: S
@@ -76,12 +76,12 @@ Other `.indexOf(":")` parses on main at filing time: `packages/front/src/extract
 - **Kept unchanged (regression guards):** every existing `receiver-mutation.test.ts` expectation (messages for un-numbered ids are byte-identical), the TSIR goldens, the corpus and the digest.
 
 ## Acceptance criteria
-- [ ] Numbered local named by its source name — `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → pass, with the three new cases red before the change.
-- [ ] No hand parse of a TSIR id in the front end or SMT encoder — `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` → only `packages/smt/src/names.ts` (`decodeSymbol`, SMT symbol text, verified by T-OUT-10); every other hit is justified in the handoff.
-- [ ] `localSourceName` pins the `#k` strip in the front suite — `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → pass; with `localSourceName` returning `String(id).replace(/^l:/, "")` the new case fails.
-- [ ] `rg --hidden -n 'ref\.slice\(ref\.indexOf' packages/front/src` → no match.
-- [ ] Goldens unchanged — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` exit 0.
-- [ ] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` exit 0.
+- [x] Numbered local named by its source name — `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → pass, with the three new cases red before the change.
+- [x] No hand parse of a TSIR id in the front end or SMT encoder — `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` → only `packages/smt/src/names.ts` (`decodeSymbol`, SMT symbol text, verified by T-OUT-10); every other hit is justified in the handoff.
+- [x] `localSourceName` pins the `#k` strip in the front suite — `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → pass; with `localSourceName` returning `String(id).replace(/^l:/, "")` the new case fails.
+- [x] `rg --hidden -n 'ref\.slice\(ref\.indexOf' packages/front/src` → no match.
+- [x] Goldens unchanged — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `gen-corpus-lean.mjs --check` exit 0.
+- [x] Cheap gate: `pnpm typecheck:packages`, `node scripts/check-front-hygiene.mjs`, `node scripts/check-plan.mjs` exit 0.
 
 ## Pitfalls
 - `idName` treats a trailing `#<digits>` of an `l:` id as the numbering, not a name: a source local literally named `x#2` cannot exist (`#` is not an identifier character), so the strip is lossless. Do not "fix" `idName`.
@@ -94,3 +94,23 @@ Other `.indexOf(":")` parses on main at filing time: `packages/front/src/extract
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T15:00Z · wf3-impl-T-OUT-09 · in-progress → review
+- Did: the hand parse the task names is no longer in `receiver-mutation.ts`: T-SRC-04 (53f3c47d) moved the operand wording into `packages/front/src/value-sources.ts` `describeValue` (`case "var"`), byte-for-byte the same line (`ref.slice(ref.indexOf(":") + 1).replace(/^.*#/, "")`). It now reads `idName(ref)` (imported from `@ts-lean/tsir`). Every other message is byte-identical (v: wording, parameter wording, field/element/cast composition, call/libConst texts).
+- Deviations (for the reviewer):
+  1. **Scope amendment (§6.3):** `packages/front/src/value-sources.ts` added to `touches` (commit 42746be2). It holds the line the Goal names; no open `.plan`/`.tasks` task lists it in `touches` (only T-TRK-EXIT mentions it as a review target and depends on T-OUT-EXIT), and `node scripts/check-plan.mjs` stays valid (V8/V10 clean). The Goal and D-10 §2 are kept.
+  2. `receiver-mutation.ts` and `extract.ts` are unchanged: `receiver-mutation.ts` no longer parses an id (its `localSourceName` import is still used at :125, for a write's place, and `localSourceName` is already `idName` since T-OUT-05); `extract.ts` has no `indexOf(":")`/`indexOf("#")` left (T-OUT-05 removed the TSL-E241 parse).
+  3. The test file did not import `localSourceName` (the task assumed it did); the import was added for the new `localSourceName` case. A source fixture was built in a temp directory inside the test (mkdtemp, the `alias-chains.test.ts` pattern), because `fixtures/` is outside `touches`: a bare block shadowing `const x` and calling `x.push(2)` lowers the inner binding to `l:x#2`, and the full TSL-E313 message read "the local `2`" before the fix.
+- Tests (new, `packages/front/test/receiver-mutation.test.ts`, describe "T-OUT-09 a numbered local is named by its source name"): (1) `l:x#2`, `l:x#0`, `l:out#12`, `l:x` → `the local \`x\``/`out`; (2) whole message of `Array#push` and `Map#set` on `l:x#2` equals the `l:x` text; (3) `v:input.ts#c`, `v:src/m.ts#c` (module constant `c`), `l:p` and numbered param `l:q#2` (parameter `p`/`q`), element/field/cast of `l:x#2` compose with `x`; (4) source program with a shadowing bare-block local; (5) `localSourceName` over `l:x#2`, `l:x#0`, `l:out#12`, `l:x`. Red before the fix (tests b35d0ee8, then fix 992d9529): 4 failed (cases 1-4; "the local `2`", and "the parameter `2`" for `l:q#2`); case 5 passes on main by design (it guards the mutation below).
+- Acceptance:
+  - `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → before fix: 4 failed | 37 passed; after: 41 passed. With `value-sources.test.ts`: 192 passed.
+  - `rg --hidden -n -F -e '.indexOf(":")' -e '.replace(/^.*#/' packages/front/src packages/smt/src` → one hit: `packages/smt/src/names.ts:152` (`decodeSymbol`, the text of a quoted SMT symbol `|v:…|`, not a TSIR id; T-OUT-10). No other hit. Also `rg -n 'indexOf\("#"\)' packages/front/src packages/smt/src` → no match.
+  - `localSourceName` mutation `String(id).replace(/^l:/, "")` → 1 failed (the new `localSourceName` case).
+  - `rg --hidden -n 'ref\.slice\(ref\.indexOf' packages/front/src` → no match (exit 1).
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → "49 goldens byte-identical", exit 0; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → "132 corpus files byte-identical", exit 0. No digest input changes (diagnostic text only).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok", exit 0; `node scripts/check-plan.mjs` → "521 tasks valid (2 warning(s))" (the two stale-tracker warnings a branch has by design), exit 0.
+  - `pnpm vitest run packages/front` → 84 files, 5707 tests passed (load 20.73 24.20 23.96).
+- Mutations (Instructions step 4, each run against `receiver-mutation.test.ts`, all restored): M1 `localSourceName` → `String(id).replace(/^l:/, "")`: KILLED (1 failed). M2 old hand-parse line restored in `describeValue`: KILLED (4 failed). M3 `idName` without the `#\d+` strip: KILLED (5 failed). M4 parameter/local branches swapped: KILLED (11 failed). M5 the `v:` branch keyed on `l:`: KILLED (11 failed). No survivors.
+- Full `pnpm check`: not run (§7: the diff touches no `scripts/**`, config, lockfile or `schema.ts`); reviewer's run per §9.
+- `git diff --stat main...HEAD` → only the task file, `packages/front/src/value-sources.ts`, `packages/front/test/receiver-mutation.test.ts`; no tracker edits.
+- Open: none. C05.3 can close once T-OUT-02 is done (per the task text).
