@@ -3,7 +3,7 @@ id: T-FLOW-26
 title: "An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: wf6-impl-T-FLOW-26
 claimed_at: 2026-11-29T22:57:24Z
 size: S
@@ -112,3 +112,17 @@ In a `spreadMerge`, the value an OPTIONAL source key contributes to a slot is co
 - Open: none.
 - Next: the reviewer re-runs the three vitest files, the 4 mutations (the script's sed lines target `convert.ts` lines 555/564/565 at `5f9f709a`), the two generator `--check`s and the full gate per §9.
 
+
+### 2026-11-30T00:55Z · wf6-rev-T-FLOW-26 · review → done
+- Reviewed: diff `main...tsl/T-FLOW-26-optional-spread-convert` (base `972801d9` = main, no rebase needed) against Deliverables, Out of scope, Pitfalls and D-02 Decision 6. One function (`spreadReadAt`) serves the required and the optional source read with one `conversion(` call. No second conversion path (the conversion-point guard passes unchanged). The required read is byte-identical (goldens and corpus unchanged). `git diff --stat main...HEAD` touches only the task file and the five `touches` paths. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Acceptance (re-run by the reviewer):
+  - `pnpm exec vitest run packages/translate/test/flow-conversions.test.ts packages/translate/test/convert.test.ts packages/translate/test/conversion-point-guard.test.ts` → 3 files, 132 passed
+  - pre-fix reproduction: `convert.ts` and `expr.ts` from `main` with the branch's tests → the 6 new rebuild/refusal probes fail (the C01.20 repro, the required-slot form, the optional-slot twin, `spreadOptFirst`, `spreadOptWhen`, the TSL-E512 probe), and the identity control passes, as claimed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 49 goldens byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 132 corpus files byte-identical
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0
+- Reviewer mutations (independent; each runs flow-conversions + convert tests; the file is restored after each): R1 the optional-slot target loses its payload unwrap (`to = fieldValueType(slot)`) → KILLED (12); R2 `none =>` drops `earlier` → KILLED (16); R3 the identity shortcut with nothing earlier removed → KILLED (5, convert rows); R4 the optional source is not unwrapped (`from = fieldValueType(source)`) → KILLED (15); R5 the `some` wrap swapped between the required and optional slot → KILLED (16); R6 `expr.ts` stops passing `acc` → KILLED (14); R7 (test) the refusal probe's TSIR retarget turned off → KILLED (1: the probe depends on the retarget). 7/7 killed, 0 survivors.
+- Deviations judged: (1) the TSL-E512 probe on a retargeted TSIR is accepted. The same pattern as T-FLOW-20's `castTo` probe. The tripwire asserts that the real-TS form `spreadOptAbsent` is still refused TSL-E305 (the probe would fail when it becomes reachable), the `convert.test.ts` rows pin the `absent` rule directly, and R7 shows the probe is not vacuous. (2) The extra probes `spreadOptFirst` and `spreadOptWhen` are accepted: they cover the "nothing earlier" branch and the `when` split, inside `touches`.
+- Full gate: `pnpm check` (worktree, detached, tree `b5495d2f` = HEAD `60451cc0`) → exit 1. Ratchet: "2 unexpected failure(s), 3 known failure(s)". The 3 known are `evaluate-decision.differential`. The 2 unexpected are timing tests under load: `packages/cli/test/oracle-build.test.ts` (SIGTERM-ignored escalation, a known load flake) and `packages/translate/test/scale-translate.test.ts` "5,000 top-level functions" (ratio 3.41 vs < 3, 65 ms vs 222 ms). Re-run alone: scale-translate 5/5 passed (loadavg 9.74 9.75 9.22), oracle-build 22/22 passed (loadavg 9.60 9.72 9.21). Every check-step row is `ok` except `vitest FAILED (1)`.
+- Baseline-only: yes (3 known + 2 load flakes, each green alone, §11.10)
+- Regenerated artifacts: none listed, none changed (R4: nothing to regenerate)
+- Open: none.
