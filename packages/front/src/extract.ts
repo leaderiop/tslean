@@ -17,7 +17,7 @@ import { realmAssumptions } from "./ownership/realm.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
-import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan } from "./trust.ts"
+import { anyAssumptions, numberInputAssumption, resetTrustAssumptionIds, scanAnyTypedValues, scanTsIgnoreComments, type AnyScan, type UnknownNode } from "./trust.ts"
 import { attachSpecAnnotations, collectExactBoundaries } from "./specs.ts"
 
 export { refineMutationEffects, refineThrowEffects } from "./effects.ts"
@@ -262,10 +262,15 @@ function scanModules(program: TsirProgram, project: LoadedProject, repoRoot: str
  * A declaration is held by an unknown when its span contains the node's: the
  * extracted functions and constants (what gets pruned), and any extracted
  * outcome whose statement contains it (so a shape without a function of its own
- * is still not reported extracted). */
+ * is still not reported extracted). The declarations of one top-level variable
+ * statement all carry the statement's span, so an unknown inside one of its
+ * declarators holds only the declarations of that declarator: its name, or an
+ * instance of it (`name__<key>`, a generic arrow); a sibling declarator is not
+ * collateral (T-CHK-37). */
 function refuseUnanswered(program: TsirProgram, outcomes: LoweredOutcome[], scans: ReadonlyMap<string, AnyScan>): void {
   const refusals: LateRefusal[] = []
-  const holds = (outer: SourceSpan, inner: SourceSpan): boolean => outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end
+  const holds = (decl: string, outer: SourceSpan, inner: UnknownNode): boolean =>
+    outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end && (inner.declarator === undefined || ownsDeclaration(inner.declarator.name, idName(decl)))
   for (const module of program.modules) {
     const unknowns = scans.get(module.path)?.unknowns ?? []
     if (unknowns.length === 0) continue
@@ -276,12 +281,18 @@ function refuseUnanswered(program: TsirProgram, outcomes: LoweredOutcome[], scan
       if (outcome.status === "extracted" && outcome.span !== undefined && outcome.span.file === module.path) holders.set(outcome.decl, outcome.span)
     }
     for (const [decl, span] of holders) {
-      const held = unknowns.find((unknown) => holds(span, unknown))
+      const held = unknowns.find((unknown) => holds(decl, span, unknown))
       if (held === undefined) continue
       refusals.push({ decl, code: "TSL-E241", message: `the checker could not answer the type of a value at line ${held.line} of ${idModule(decl)}, so ${idName(decl)} is not trusted as free of \`any\` values`, span })
     }
   }
   refuseAfterLowering(program, outcomes, refusals)
+}
+
+/** Whether a declaration named `declaration` comes from the declarator named `declarator` (undefined: a binding
+ * pattern, which yields no extracted declaration): the declarator's own name, or a monomorphic instance of it. */
+function ownsDeclaration(declarator: string | undefined, declaration: string): boolean {
+  return declarator !== undefined && (declaration === declarator || declaration.startsWith(`${declarator}__`))
 }
 
 /** Attach trust assumptions per module: ts-ignore comment scans, `any`-typed

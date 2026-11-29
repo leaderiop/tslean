@@ -60,8 +60,20 @@ export function scanTsIgnoreComments(sourceFile: SourceFile, adapter: CheckerAda
  * caller (T-CHK-20), never trusted as clean. */
 export interface AnyScan {
   readonly anyValues: readonly SourceSpan[]
-  readonly unknowns: readonly SourceSpan[]
+  readonly unknowns: readonly UnknownNode[]
 }
+
+/** A node the checker could not type. `declarator` is set when the node sits inside one declarator of a top-level
+ * variable statement (`export const a = 1, b = [], c = 3`): every constant of that statement carries the statement's
+ * span, so only the declarator says which of them holds the node (T-CHK-37). Its `name` is undefined for a binding
+ * pattern, which holds no extracted declaration. A node of the statement outside every declarator (the statement, a
+ * modifier, the declaration list) has no `declarator` and is held by each declaration of the statement. */
+export interface UnknownNode extends SourceSpan {
+  readonly declarator?: { readonly name: string | undefined }
+}
+
+/** Where the walk is, relative to the top-level variable statements: the declarator is what holds an unknown. */
+type Owner = { readonly at: "other" } | { readonly at: "statement" } | { readonly at: "list" } | { readonly at: "declarator"; readonly name: string | undefined }
 
 /** `any`-typed values are trust points: the checker's type carries no
  * information, so every consuming statement inherits unverified behavior.
@@ -74,9 +86,9 @@ export interface AnyScan {
  * throws and the program is not lost; it is not silently read as clean either. */
 export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapter, repoRoot: string): AnyScan {
   const anyValues: SourceSpan[] = []
-  const unknowns: SourceSpan[] = []
+  const unknowns: UnknownNode[] = []
   const seenSpans = new Set<string>()
-  const walk = (node: Node): void => {
+  const walk = (node: Node, owner: Owner): void => {
     // Import declarations are never `any`-typed values, and querying the
     // type of a type-only import clause panics the TS 7 checker (its symbol
     // carries no value declared type — nil deref in
@@ -94,8 +106,10 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
       // the same statement is not made "unanswered" by it.
       if (!(error instanceof InfiniteLiteralTypeError)) answered = false
     }
+    const here = ownerOf(node, owner)
     if (!answered) {
-      unknowns.push(spanOf(node, sourceFile, repoRoot))
+      const at = spanOf(node, sourceFile, repoRoot)
+      unknowns.push(here.at === "declarator" ? { ...at, declarator: { name: here.name } } : at)
     } else if (type !== undefined && adapter.typeFacts(type).has("any")) {
       const key = `${node.getStart(sourceFile)}:${node.getEnd()}`
       if (!seenSpans.has(key)) {
@@ -103,10 +117,21 @@ export function scanAnyTypedValues(sourceFile: SourceFile, adapter: CheckerAdapt
         anyValues.push(spanOf(node, sourceFile, repoRoot))
       }
     }
-    node.forEachChild(walk)
+    node.forEachChild((child) => walk(child, here))
   }
-  sourceFile.forEachChild(walk)
+  sourceFile.forEachChild((statement) => walk(statement, statement.kind === SyntaxKind.VariableStatement ? { at: "statement" } : { at: "other" }))
   return { anyValues, unknowns }
+}
+
+/** The owner of `node`, a child of a node owned by `parent`: a top-level variable statement's declaration list, then
+ * each of its declarators (named by its identifier, undefined for a pattern); everything below a declarator is its. */
+function ownerOf(node: Node, parent: Owner): Owner {
+  if (parent.at === "statement" && node.kind === SyntaxKind.VariableDeclarationList) return { at: "list" }
+  if (parent.at === "list" && node.kind === SyntaxKind.VariableDeclaration) {
+    const name = (node as unknown as { readonly name: Node }).name
+    return { at: "declarator", name: name.kind === SyntaxKind.Identifier ? (name as unknown as { readonly text: string }).text : undefined }
+  }
+  return parent
 }
 
 /** The trust assumptions for a scan's `any`-typed values, ids assigned now (the
