@@ -198,7 +198,7 @@ describe("a constant whose initialiser calls a total, pure module function is a 
 describe("a binding initialiser that is not a total, pure value is refused TSL-E502, naming why (T-OUT-15)", () => {
   const dir = `${DIR}/refused`
 
-  it("recursion, a loop, a library effect, a throw, a later declaration and a function-valued result are refused; their readers TSL-E507; the pure constants and the functions are emitted", async () => {
+  it("recursion, a loop, a library call that leaves the model, a throw, a later declaration and a function-valued result are refused; their readers TSL-E507; the pure constants and the functions are emitted", async () => {
     const mod = await extracted(dir)
     const of = (name: string) => outcomeOf(mod, name, dir)
     const expectRefused = (name: string, detail: RegExp): void => {
@@ -208,7 +208,9 @@ describe("a binding initialiser that is not a total, pure value is refused TSL-E
     expectRefused("FACT", /calls `fact`, which is recursive/)
     expectRefused("MUTUAL", /calls `isEven`, which is recursive/)
     expectRefused("SUMMED", /calls `sumTo`, which contains a while loop/)
-    expectRefused("FLOORED", /calls `floorHalf`, which uses the library effect `lib:es\/Math#floor`/)
+    // A modelled library call in the callee is no longer a blocker (T-OUT-19): `Math.floor(7 / 2)` floors a non-integral number, which
+    // the model erases, so the reference run (T-OUT-17) refuses it, located.
+    expectRefused("FLOORED", /leaves the verified model when the module loads: .*non-integral/)
     expectRefused("ADDER", /holds a function/)
     expectRefused("SAFE", /calls `mayThrow`, which may throw/)
     expectRefused("SAFE_VIA", /calls `viaMayThrow`, which may throw/)
@@ -506,5 +508,77 @@ describe("a constant that reads a `const` function declared after it is refused 
     expect(before.status).toBe("emitted")
     const after = outcomeOf(await extracted(`${DIR}/dead-arrow-argument`), "C", `${DIR}/dead-arrow-argument`)
     expect(after.status).toBe("refused")
+  })
+})
+
+describe("a constant that calls a module function using a modelled, pure library call is a value (T-OUT-19, C10.16)", () => {
+  // A library call with a facade form (`Math.floor`, `reduce`, `filter`, `some`, `sort`, …) is a deterministic function of its
+  // operands that the `TsLean` rows model: in a callee it is judged as it already is written directly in the initialiser (the
+  // reference run of T-OUT-17 and Lean's `rfl` decide). A call with no model (an opaque external such as `Math.random`, or a
+  // library call with no facade form) has no value Lean can compute: the constant is refused and the detail names the call.
+  const dir = `${DIR}/library`
+  const NAMES = ["H", "T", "E", "S", "NO", "SORTED", "D", "B", "HT", "F"] as const
+
+  it("every constant and function is emitted; the constants that call a library-using function are evaluated in the def", async () => {
+    const mod = await extracted(dir)
+    const translation = translate([mod])
+    expect([...translation.declarations.values()].filter((d) => d.status !== "emitted").map((d) => `${d.id}: ${(d as unknown as Outcome).detail ?? ""}`)).toEqual([])
+    const text = translation.files[translation.modules.get(`${dir}/input.ts`)!.file]!
+    for (const name of NAMES.filter((n) => n !== "F")) {
+      const lines = text.split("\n")
+      const at = lines.findIndex((l) => new RegExp(`^def ${name}(?![\\w'])`).test(l))
+      expect(at, name).toBeGreaterThanOrEqual(0)
+      expect(lines.slice(at, at + 12).join("\n"), name).toContain("_root_.rfl)")
+    }
+  })
+
+  it("elaborates in the real Lean compiler and every constant has Node's value", { timeout: 900000 }, async () => {
+    const mod = await extracted(dir)
+    const exports = (await import(pathToFileURL(join(REPO, dir, "input.ts")).href)) as Record<string, unknown>
+    const term = (v: unknown): string => (Array.isArray(v) ? `[${v.map((x) => num(x as number)).join(", ")}]` : num(v as number))
+    const guards = NAMES.map((name) => {
+      const v = exports[name]
+      return `-- ${name} — Node: ${JSON.stringify(v)}\n${typeof v === "boolean" ? `#guard (${name} == ${String(v)})` : `#guard decide (${name} = ${term(v)})`}`
+    })
+    for (const c of mod.constants) expect((NAMES as readonly string[]).includes(c.name), c.name).toBe(true)
+    const result = await lean(program(mod, guards))
+    expect(result.output.split("\n").filter((l) => l.includes("error")).join("\n")).toBe("")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a wrong value is rejected by the same probe", { timeout: 900000 }, async () => {
+    const result = await lean(program(await extracted(dir), [`#guard decide (H = ${num(6)})`]))
+    expect(result.status).not.toBe(0)
+  })
+
+  it("an impure or unmodelled library call in the callee stays refused TSL-E502, and the detail names it; a run that leaves the model stays T-OUT-17's located refusal", async () => {
+    const impure = `${DIR}/library-impure`
+    const mod = await extracted(impure)
+    const of = (name: string): Outcome => outcomeOf(mod, name, impure)
+    for (const [name, detail] of [
+      ["ROLL", /calls `roll`, which reaches an external library operation that has no model: `es\/Math#random`/],
+      ["STAMP", /calls `stamp`, which reaches an external library operation that has no model: `es\/DateConstructor#now`/],
+      ["VIA_ROLL", /calls `viaRoll`, which reaches an external library operation that has no model: `es\/Math#random`/],
+      ["DIRECT", /its initialiser calls an external library operation that has no model: `es\/Math#random`/],
+      ["FRAC", /leaves the verified model when the module loads/],
+    ] as const) {
+      expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
+      expect(of(name).detail, name).toMatch(detail)
+    }
+    for (const name of ["roll", "stamp", "viaRoll", "floorHalf"]) expect({ name, status: of(name).status }).toEqual({ name, status: "emitted" })
+    // Node loads it: the refusals are coverage (no value Lean can compute, or one the model erases), not a defect of the source.
+    expect((await nodeLoad(impure)).status).toBe(0)
+  })
+
+  it("a library call with no facade form in the callee is refused, naming the call (the translator's own rule, at its interface)", async () => {
+    // The front end gives every catalogued call a form, so the form is erased on the extracted TSIR of `half` here.
+    const mod = await extracted(dir)
+    const erase = (e: unknown): unknown => (Array.isArray(e) ? e.map(erase) : e !== null && typeof e === "object" ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === "form" ? null : erase(v)])) : e)
+    const formless = { ...mod, functions: mod.functions.map((f) => (f.name === "half" ? ({ ...f, body: erase(f.body) } as typeof f) : f)) } as TsirModule
+    const o = outcomeOf(formless, "H", dir)
+    expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(o.detail).toMatch(/calls `half`, which uses the library call `lib:es\/Math#floor`, which has no facade form/)
+    // Control: the same module with the forms is emitted.
+    expect(outcomeOf(mod, "H", dir).status).toBe("emitted")
   })
 })
