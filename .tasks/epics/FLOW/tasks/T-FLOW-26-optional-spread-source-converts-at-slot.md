@@ -3,7 +3,7 @@ id: T-FLOW-26
 title: "An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: wf6-impl-T-FLOW-26
 claimed_at: 2026-11-29T22:57:24Z
 size: S
