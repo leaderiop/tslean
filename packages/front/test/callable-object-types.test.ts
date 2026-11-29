@@ -71,6 +71,12 @@ describe("callable object types are refused by kind, never a record that drops t
     ["takeGenericCall", "TSL-E230"],
     ["takeHoldsCallable", "TSL-E230"],
     ["returnsC2", "TSL-E230"],
+    ["takeCallCtor", "TSL-E230"],
+    ["takeAliasCallCtor", "TSL-E230"],
+    ["takeCallIndex", "TSL-E230"],
+    ["takeRemote", "TSL-E230"],
+    ["takeRemoteProps", "TSL-E230"],
+    ["takeRemoteExt", "TSL-E230"],
   ]
   for (const [name, code] of users) {
     it(`${name} is refused ${code}, never extracted`, () => {
@@ -92,8 +98,39 @@ describe("callable object types are refused by kind, never a record that drops t
 
   it("an instantiated generic interface with only a call signature is refused at its use", () => {
     const at = located("TSL-E230", lineOf("export function takeGenericCall"))
+    expect(at.some((d) => d.message.includes("interface GenericCall with a call signature"))).toBe(true)
+  })
+
+  // A call signature and a construct signature: the refusal names the call signature (TSL-E230), as `main` read the call
+  // signature first (it mapped the type to `fn` through it and never reached the construct check); TSL-E107 stays the code of a
+  // type whose only signatures are construct signatures (`Ctor`, `CtorWithProps`).
+  for (const name of ["takeCallCtor", "takeAliasCallCtor"]) {
+    it(`${name}: a call signature with a construct signature is refused TSL-E230 at the parameter, never a fn that drops the construct signature`, () => {
+      const at = located("TSL-E230", lineOf(`export function ${name}`))
+      expect(at.some((d) => d.message.includes("an object type with a call signature"))).toBe(true)
+      expect(located("TSL-E107", lineOf(`export function ${name}`))).toEqual([])
+    })
+  }
+
+  it("a call signature with an index signature is refused TSL-E230 at the parameter, never a fn that drops the index signature", () => {
+    const at = located("TSL-E230", lineOf("export function takeCallIndex"))
     expect(at.some((d) => d.message.includes("an object type with a call signature"))).toBe(true)
   })
+
+  // A callable interface declared in another module reaches the mapper unregistered (the use module never collected it): it is
+  // read as a record there too, like the same-module `C2`, so a declared interface is never mapped to a plain `fn` (T-CHK-29).
+  // On `main`, `takeRemote` extracted as `fn` (faithful), `takeRemoteProps` and `takeRemoteExt` as `fn` dropping the property.
+  for (const [name, iface] of [["takeRemote", "Remote"], ["takeRemoteProps", "RemoteProps"], ["takeRemoteExt", "RemoteExt"]] as const) {
+    it(`${name}: the cross-module interface ${iface} is refused TSL-E230 at the parameter, naming it`, () => {
+      const at = located("TSL-E230", lineOf(`export function ${name}`))
+      expect(at.some((d) => d.message.includes(`interface ${iface} with a call signature`))).toBe(true)
+    })
+    it(`the declaration ${iface} is refused TSL-E230 in its own module`, () => {
+      const decl = outcomes.find((o) => o.decl.endsWith(`/other.ts#${iface}`))
+      expect(decl?.status).toBe("refused")
+      expect(decl?.codes).toEqual(["TSL-E230"])
+    })
+  }
 
   it("a record whose field is a callable interface is refused as a whole, naming the field", () => {
     expect(outcomeOf("HoldsCallable")?.status).toBe("refused")

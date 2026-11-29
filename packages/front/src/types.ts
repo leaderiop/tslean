@@ -1645,9 +1645,12 @@ function mapObject(
   }
   // A plain function type (`(a: T) => R`: one call signature, nothing else) maps through `mapSignature`; any other object type
   // that carries a call or construct signature is refused by kind (T-CHK-29), never mapped to a record or a function that drops a part.
-  const callable = callableShape(ctx, type)
+  // A declared interface is read as a record wherever it is mapped: one of this module was refused at collection (pass 1) and
+  // re-refuses through the name cache above; one declared in another module reaches here unregistered and is refused the same way.
+  const interfaceName = declaredInterfaceName(ctx, type)
+  const callable = callableShape(ctx, type, interfaceName !== undefined)
   if (callable.plainCall !== undefined) return mapSignature(ctx, callable.plainCall, at, depth)
-  const callableRefusal = callableObjectRefusal(ctx, callable, at, "an object type")
+  const callableRefusal = callableObjectRefusal(ctx, callable, at, interfaceName === undefined ? "an object type" : `interface ${interfaceName}`)
   if (callableRefusal !== undefined) return callableRefusal
 
   let indexInfos = certain(() => ctx.adapter.indexInfos(type))
@@ -1862,10 +1865,22 @@ function callableShape(ctx: TypeMapContext, type: CheckerType, readAsRecord = fa
   return { calls: calls.length, constructs: constructs.length, plainCall: plain ? calls[0] : undefined }
 }
 
+/** The name of the interface `type` is an instance of, when its symbol is a declared interface (own or of another module). */
+function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string | undefined {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
+  return ctx.adapter.symbolName(symbol)
+}
+
 /** The refusal of an object type that carries a call or construct signature and is not a plain function type (T-CHK-29, C09.29):
  * `TSL-E230` (the unsupported-shape row a type can be refused with) for a call signature, `TSL-E107` for a construct signature. */
 function callableObjectRefusal(ctx: TypeMapContext, shape: CallableShape, at: Node, label: string): Diagnostic | undefined {
   if (shape.plainCall !== undefined) return undefined
+  // More than one call signature (an overload set, `typeof` an overloaded declaration included) is never plain either: TSIR has
+  // one signature per function type. Refused here with its count; T-CHK-30 owns the overload rule and its tests.
+  if (shape.calls > 1) {
+    return typeDiagnostic(ctx, "TSL-E230", at, `${label} with ${shape.calls} call signatures: an overload set is outside v0 (one signature per function type)`)
+  }
   if (shape.calls > 0) {
     return typeDiagnostic(ctx, "TSL-E230", at, `${label} with a call signature: a callable object type is outside v0 (its record would drop the signature)`)
   }

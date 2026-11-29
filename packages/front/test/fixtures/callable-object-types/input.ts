@@ -1,6 +1,8 @@
 // T-CHK-29 (C09.29): an object type that carries a call or construct signature is refused by kind, never mapped to a record
 // that drops the signature. Controls at the end must still extract.
 
+import type { Remote, RemoteExt, RemoteProps } from "./other.ts"
+
 export interface CallSig { (...xs: number[]): number }
 
 export interface C2 { (a: number): number }
@@ -73,6 +75,36 @@ export function takeHoldsCallable(h: HoldsCallable): number {
 
 export function returnsC2(): C2 {
   return (a: number) => a
+}
+
+// A call signature AND a construct signature (inline and through an alias): refused TSL-E230 (the call signature is named first,
+// it is the part the old branch mapped to `fn`), never a `fn` that drops the construct signature.
+export function takeCallCtor(f: { (a: number): number; new (a: number): Point }): number {
+  return 13
+}
+
+export type AliasCallCtor = { (a: number): number; new (a: number): Point }
+
+export function takeAliasCallCtor(f: AliasCallCtor): number {
+  return 14
+}
+
+// A call signature and an index signature: refused TSL-E230, never a `fn` that drops the index signature.
+export function takeCallIndex(f: { (a: number): number; [k: string]: number }): number {
+  return 15
+}
+
+// Callable interfaces declared in other.ts: refused at the use like the same-module ones.
+export function takeRemote(f: Remote): number {
+  return 16
+}
+
+export function takeRemoteProps(f: RemoteProps): number {
+  return 17
+}
+
+export function takeRemoteExt(f: RemoteExt): number {
+  return 18
 }
 
 export function callsTakeC2(): number {
