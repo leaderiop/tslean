@@ -3,7 +3,7 @@ id: T-FLOW-30
 title: "Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted)"
 phase: FLOW
 lane: front
-status: review
+status: in-progress
 owner: wf3-impl-T-FLOW-30
 claimed_at: "2026-11-29T13:27:04Z"
 size: M
@@ -89,3 +89,17 @@ Reproduced 2026-10-11 on the T-FLOW-21 branch (`extractProgram` over `packages/f
 - Full `pnpm check`: not run (§7: the diff touches no scripts/**, config, lockfile or schema.ts).
 - Scope: `git diff --stat main...HEAD` lists only `packages/front/src/ownership/exact.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/fixtures/ownership-exact/input.ts` and this task file; no tracker edit.
 - Open: T-FLOW-31 removes `unclassifiedSpreadArms` once the translator classifies with the type table.
+
+### 2026-11-29T14:07Z · wf3-rev-T-FLOW-30 · review → in-progress (changes requested)
+- Reviewed head 1fd5e55d (base 3862791a). Scope: `git diff --stat main...HEAD` = exact.ts, ownership-exact.test.ts, fixtures/ownership-exact/input.ts, this file; tracker diff empty.
+- Re-run (clean branch tree): `pnpm vitest run packages/front/test/ownership-exact.test.ts` -> 559 passed; translate `flow-conversions`, `library-callback-flows`, `flatmap-result` -> 27 passed; `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (2 stale-tracker warnings, by design); `gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples} --check` all 0; census `tsl-census.mjs` on the branch and with main's `exact.ts` -> `qadi.json` `cmp` identical.
+- Node vs real Lean (own probe, not committed, under the reviewer's scratch dir `wf3-rev-T-FLOW-30/probe/`): `fmMapExact`, `fmExactNoted`, `lrMapBlock`, `lrMapChoice`, `lrFlatBlock`, `lrMapWithNote`, plus `aLocal` (exact local), `aFnGood` (same-program exact fn), `aNested` (nested gap `.r.note`), `aUserFn` (user higher-order fn), `gArrOpt` (flatMap array arm into an option element): 40 `#guard`s comparing `TslValue.toJson` of the result with Node's, `lean` exit 0; control (expected `note` forced present) fails.
+- Soundness probes (front, all TSL-E305 as required): captured `let` reassigned, local spread / reassigned local in a block body, a same-program fn returning a spread, nested field read into a nested gap, `return r` inside switch / try-catch / finally / for-of / while, user HOF with `({ ...r })`, option arm `c ? r : undefined`, flatMap array of the parameter, captured object field, nested-lambda call, choice-valued local. `Object.assign` on a local: TSL-E313.
+- Deviations: 1 (judge at the lambda's own result) accepted: sound and stricter; my `target-undefined` mutation also fails `lrMapNarrowed`. 2 (flatMap reference arm refused) accepted: T-FLOW-31 owns it. 3 (probe uncommitted) accepted: reproduced independently above.
+- Mutations (reviewer script `rev-mutate-flow30.py`, 8 run): killed: `swap-param-direction` (`lrMapParamWiden`), `guard-any-call` (fmMapExact, lrMapBlock, lrMapChoice), `some-return` (lrMapBlockMixed, lrMapBlockMixedFirst), `target-undefined` (lrMapNarrowed). Survivors: `guard-no-option` (finding 1), `always-deep` (finding 2), `no-gap-means-accept` and `no-unalias` (equivalent: a result without gap means the site's gap came from a parameter, already refused; a lambda's type is a literal `fn`).
+- Findings (checklist):
+  - [ ] **1 (required).** The option branch of `unclassifiedSpreadArms` (`type.k === "option" && reference(type.some)`) is load-bearing and untested: with it removed all 559 tests pass, while `rs.flatMap<NotedRule | undefined>((r): Rule | undefined => ({ condition: r.condition, effect: r.effect }))` is then extracted and its emitted Lean does not elaborate ("Type mismatch { condition := ?, effect := ?, note := none } ... Shape_condition_effect_note ... but is expected to have type Record_Rule", reproduced in the reviewer probe). Add that shape as a stay-refused row (WIDENS_ELEMENT, pending T-FLOW-31) next to `lrFlatElement`, and show the mutation fails it.
+  - [ ] **2 (recommended).** No accepted row needs the shallow reading (`gap.nested ? deep : shallow` -> always `deep` survives). Add an accepted row whose gap is top-level and whose returned literal holds a nested non-literal value of the same type on both sides (e.g. a record field read from the parameter), so the deep-everywhere mutation fails; or justify in the handoff why none exists.
+  - [ ] **3 (nit).** The fixture section header in `fixtures/ownership-exact/input.ts` ("each at the calling type's result ...") and the accepted rows' test title/comment in `ownership-exact.test.ts` ("every returned value is exact at the calling type's result") contradict deviation 1 and the code (judged at the lambda's OWN result). Reword.
+- Observation (pre-existing, not this task's to fix; suggest filing): a zero-parameter `map` callback emits Lean that does not elaborate: `rs.map<Rule>(() => base)` (no widening, so unaffected by this diff) declares the external's `p1 : JsResult ε α1` and passes `fun () => ...` ("Application type mismatch ... expected JsResult TslValue Record_Rule"). T-FLOW-30 newly admits `rs.map<NotedRule>(() => base)` (captured exact local) into the same loud failure.
+- Full `pnpm check`: not run (outcome is changes requested, §9 step 5).
