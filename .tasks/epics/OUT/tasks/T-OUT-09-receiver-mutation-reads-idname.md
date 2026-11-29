@@ -3,7 +3,7 @@ id: T-OUT-09
 title: "receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(\":\") parses"
 phase: OUT
 lane: front
-status: claimed
+status: in-progress
 owner: wf3-impl-T-OUT-09
 claimed_at: 2026-11-29T14:47:09Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/src/extract.ts"
+  - "packages/front/src/value-sources.ts"
 kpis: []
 adrs: []
 evidence: []
