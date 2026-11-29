@@ -3,7 +3,7 @@ id: T-CHK-37
 title: "A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan)"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf4-impl-T-CHK-37
 claimed_at: 2026-11-29T17:47:54Z
 size: S
@@ -131,3 +131,12 @@ In `export const a = 1, b = <refused or panicking>, c = 3` the declarators the l
 - Scope: new paths are `packages/front/test/fixtures/sibling-declarators/{nested,prefix}/{input.ts,tsconfig.json}` (inside `touches`); otherwise `extract.ts`, `trust.ts`, the test file and this task file. No tracker edit. Like the earlier fixtures of this task, no `fixtures/README.md` row (that file is not in `touches`; front test fixtures under `packages/front/test/fixtures/` have had none so far).
 - Deviations: `trust.ts` exports one more type, `Declarator` (`UnknownNode.declarator` is a `Declarator`).
 - Open: none.
+
+### 2026-11-29T19:50Z · wf4-rev-T-CHK-37 · review → in-progress (changes requested, round 2)
+- Reviewed (PROTOCOL §9 steps 1-4) after rebasing the branch onto main 56449ee2 (clean rebase; main's new commits touch `packages/cli`, `packages/front/src/types.ts` and the T-CHK-30 test, none of this task's files). Diff stays in `touches`; tracker diff empty. F1 and F2 fixes read and accepted: the `Declarator { name, names }` deviation is needed for the longest-owner rule; the `__` exactness argument checks out against `mono.ts` `encodeTypeInstance` and `key.join("_")`; no `fixtures/README.md` row is consistent with the other front test fixtures.
+- Re-run: `pnpm exec vitest run packages/front/test/sibling-declarators.test.ts` → 74 passed; `pnpm typecheck:packages` 0; `check-front-hygiene` ok; `check-plan.mjs` 0; `gen-tsir-goldens --check` 0; `gen-corpus-lean --check` 0 (load 13).
+- Reviewer mutations (9, against the new test file, source restored after): V2 shortest owner KILLED; V3 own name only, no instances KILLED; V5 statement-level unknown held by none KILLED; V6 nested `VariableDeclaration` re-derives a declarator (R11) KILLED; V7 `names` only self KILLED; V8 declarator refusal named by the first declarator KILLED; V9 declarator refusal located at the statement KILLED; **V1 `ownsDeclaration` filter by bare prefix (`declaration.startsWith(name)`, keeping the longest-owner rule) SURVIVED; V4 a binding-pattern declarator (`name === undefined`) holds every declaration of its statement SURVIVED.**
+- Findings (checklist):
+  - [ ] **F3 (blocking, soundness, test gap):** nothing pins the `__` boundary of the owner match. Under V1, the reviewer probe (a throwaway fixture, not committed) `export const g = <T,>(x: T): T => x, g_ = 2` + `export const use = (): number => g(1)` with a fault at trust.ts reads 3-7 (g's declarator) leaves `g__lit(1)` and `use` **extracted**: the instance's owner becomes the sibling `g_` (the longest bare prefix), so an unknown in `g` is charged to nobody and the instance is trusted. The branch code is correct (reads 3-7 refuse `g__lit(1)` and `use`, `g_` extracted). Fix: add a sibling whose name extends a generic's name by a single `_` (e.g. add `g_ = 2` to `sibling-declarators/generic/input.ts`, or a new fixture), fault the generic declarator's reads, and assert that the instance is refused and `g_` is not; report V1 killed.
+  - [ ] **F4 (minor, Goal: a sibling is not collateral):** no test faults the `pattern` fixture, so V4 (a pattern declarator's unknown holds `p` and `r`) survives. Fix: run `faultEveryRead("pattern", …)` (or one read inside `{ q } = { q: 2 }`) asserting that `p` and `r` stay extracted for a fault inside the pattern declarator; report V4 killed.
+- Full `pnpm check`: not run (§9 step 5 is for an approval). baseline-only: n/a.
