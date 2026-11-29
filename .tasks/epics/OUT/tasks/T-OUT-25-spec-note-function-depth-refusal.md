@@ -97,3 +97,7 @@ T-OUT-21 (C10.18) added the refusal as the existing `TSL-E500` with a specific d
 - Rebase: onto main 56449ee2 (T-TRK-35, T-CLAIM-EXIT claim: neither touches translate or spec 008), no conflicts. Reviewer duty R4: no regenerated artifact listed or changed; nothing to regenerate.
 - Baseline-only: yes
 - Findings: none. Approved.
+
+### 2026-11-29T21:55Z · wf4-rev-T-OUT-25 · done (reviewer note after rebase onto moved main)
+- The first merge attempt's `--ff-only` failed: main had gained T-BLT-31 (touches `packages/translate`, the task's package), so the full gate was re-run on the tree rebased onto 47a5e119: `pnpm check` → exit 0, Test Files 1 failed | 312 passed, Tests 3 failed | 10634 passed, the only failures the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, `run-check: all steps passed`. Baseline-only: yes.
+- Main then moved again to eaa12bbc (T-CHK-37: `packages/front` only; T-FLOW-32 filing: plan files only). Re-ran what those commits can affect on the rebased tree: `pnpm typecheck:packages` → exit 0; `gen-tsir-goldens.mjs --check` → 49 byte-identical; `gen-corpus-lean.mjs --check` → 132 byte-identical; spec checks → exit 0 (241 registered, 241 cited); `node scripts/check-plan.mjs` → exit 0 (525 tasks valid); front hygiene ok; `pnpm vitest run packages/front` → 87 files, 5896 passed; `elaboration-depth-spec.test.ts` → 5 passed. Tracker diff on the branch empty.
