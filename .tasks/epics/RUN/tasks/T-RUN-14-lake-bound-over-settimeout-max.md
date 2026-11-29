@@ -3,7 +3,7 @@ id: T-RUN-14
 title: "A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill"
 phase: RUN
 lane: smt
-status: in-progress
+status: review
 owner: wf3-impl-T-RUN-14
 claimed_at: 2026-11-29T14:31:53Z
 size: S
@@ -49,12 +49,25 @@ relates: [T-RUN-09, T-RUN-13]
 - A test: `--oracle-build-timeout 3000000` with a fake `lake` that answers after 2 s is not `timed out` (or is a usage error, per the choice).
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/cli/test/oracle-build.test.ts` exit 0
-- [ ] the new test fails with the current code (mutation: restore the unbounded parse)
-- [ ] `node scripts/check-plan.mjs` exit 0
+- [x] `pnpm vitest run packages/cli/test/oracle-build.test.ts` exit 0
+- [x] the new test fails with the current code (mutation: restore the unbounded parse)
+- [x] `node scripts/check-plan.mjs` exit 0
 
 ## Out of scope
 - Any other change to the bound's default or names.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T14:38Z · wf3-impl-T-RUN-14 · todo → review
+- Choice (Goal: refuse or clamp): **clamp, in the adapter.** `processToolchain` (`lean/toolchain.ts`) clamps `timeoutMs` to `MAX_LAKE_TIMEOUT_MS = 2^31 - 1` once, and both adapters (`run`/`spawnSync` and `runAsync`/`setTimeout`) use the clamped value, so they behave the same and a timeout names the bound in force (`oracle build timed out after 2147483.647s`). Why clamp, not refuse: (1) the adapter is the one place every bound passes through (D-07: the bound lives in the adapter), so it also covers programmatic `timeoutSeconds`/`timeoutMs` callers, not only the three parsers; (2) refusing would need a distinct usage message, and the messages live in `commands/{analyze,drt,verify}.ts`, outside `touches` (the shared `parseOracleBuildTimeout` returning `null` would print the misleading "needs a positive number of seconds"); (3) a 24.8-day bound and a 35-day one are the same in practice. Recorded in `docs/cli.md` (the "Bounds and interrupts" paragraph and the `analyze` build-bound bullet) and in the `parseOracleBuildTimeout` doc comment (`pipeline/drt-corpus.ts`, comment only; the parse is unchanged and still accepts `3000000`).
+- Probe (before the fix): `spawnSync("sleep",["2"],{timeout:3e9})` waits the 2 s (libuv takes a 64-bit timeout), while `setTimeout(f, 3e9)` fires after 1 ms with `TimeoutOverflowWarning`: only the asynchronous adapter was broken; the clamp keeps the two equal.
+- Tests (new, `packages/cli/test/oracle-build.test.ts`, describe "a bound above setTimeout's maximum is clamped … (T-RUN-14)"): `parseOracleBuildTimeout("3000000")` is 3000000 and `corpusOracleAsync`/`corpusOracle` with that bound and a fake `lake` whose build answers after 2 s return the oracle command (not `timed out`); `processToolchain(…, { timeoutMs: 3e9 })` `buildAsync` and `build` both exit 0 on that lake. No test deleted; the T-RUN-09/T-RUN-13 bound tests stay untouched as regression guards.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/oracle-build.test.ts` → exit 0, 22 passed (load 29.86)
+  - mutation (restore the unbounded bound: `Math.min(options.timeoutMs, MAX_LAKE_TIMEOUT_MS)` → `options.timeoutMs`) → both new tests FAIL (`LeanToolchainTimeout: lake did not finish within 3000000000 ms`, and the corpus oracle `oracle build timed out after 3000000s`); restored. The same 2 tests also failed before the fix was written (test-first).
+  - `node scripts/check-plan.mjs` → exit 0 (521 tasks valid; only the stale-tracker warnings expected on a branch)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); no generator's output can change (no TSIR, Lean corpus or digest input touched); affected vitest: `packages/cli/test/lean-toolchain.test.ts packages/cli/test/lean-scenarios.test.ts` → exit 0, 69 passed; `packages/cli/test/drt.test.ts packages/cli/test/verify.test.ts` → exit 0, 63 passed.
+- Full `pnpm check`: not run (§7: the diff touches none of the paths that require it); the reviewer's §9 run stands.
+- `git diff --stat main...HEAD`: only the four `touches` paths and this task file; no tracker edits.
+- Open: none.
