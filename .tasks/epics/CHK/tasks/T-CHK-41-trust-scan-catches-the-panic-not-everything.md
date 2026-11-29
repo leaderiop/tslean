@@ -3,7 +3,7 @@ id: T-CHK-41
 title: "scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf5-impl-T-CHK-41
 claimed_at: 2026-11-29T20:00:01Z
 size: S
@@ -77,3 +77,19 @@ T-CHK-20 wrote `try { type = certain(() => adapter.typeAt(node)) } catch (error)
 - Full `pnpm check`: not run, and §7 does not require it (no scripts/, config, lockfile or schema change).
 - `git diff --stat main...HEAD`: only `packages/front/src/trust.ts`, `packages/front/test/empty-tuple.test.ts` and this task file. No tracker edits.
 - Open: none.
+
+### 2026-11-29T21:35Z · wf5-rev-T-CHK-41 · review → done
+- Reviewed (PROTOCOL §9) from the task worktree, independently of the implementer's log. Diff vs `main` touches only `packages/front/src/trust.ts`, `packages/front/test/empty-tuple.test.ts` and this task file, all in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. No spec/ change, no CCR needed, no regenerated artifact listed (R4: nothing to regenerate). The branch base is `main` 7dfebe90, so no rebase was needed.
+- Deviation judged: accepted. In `scanAnyTypedValues` `adapter.typeFacts(type)` is called after the `try`/`catch`, so only `certain(() => adapter.typeAt(node))` is guarded; a `typeFacts` injection could not distinguish the catch-all from the fix. Injecting through `typeAt` is the only test that pins the Goal (D-09 (ii)).
+- Acceptance re-run:
+  - `pnpm vitest run packages/front/test/empty-tuple.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 178 passed.
+  - `node scripts/check-plan.mjs` → exit 0, 525 tasks valid (2 warnings: trackers stale on the branch, by design).
+- Mutations (implementation), each reverted:
+  - rethrow line removed (catch-all back) → "a TypeError out of the scan's typeAt is thrown…" fails (killed).
+  - rethrow narrowed to `!(error instanceof InfiniteLiteralTypeError)` (real panics rethrown) → 6 tests fail incl. the control (killed).
+  - `unknowns.push` removed → control + scan-only/scan-any/scan-class fail (killed).
+  - rethrow narrowed to `error instanceof TypeError` → SURVIVES (the defect test injects only a `TypeError`). Not a bounce: the Deliverables name a `TypeError` injection, and the fix as written is the general one.
+- Mutations (new tests): injected error changed to `new CheckerPanicError("probe")` → the defect test fails (killed); control's expected span shifted by `"return ".length` → control fails (killed).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `gen-tsir-goldens.mjs --check` → 49 byte-identical; `gen-corpus-lean.mjs --check` → 132 byte-identical; `pnpm vitest run packages/front/test/panic-survivors.test.ts` → 32 passed.
+- Full `pnpm check` on the final tree (7dfebe90 + branch) → exit 0, "run-check: all steps passed"; vitest 3 failed | 10775 passed, the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline. baseline-only: yes. Load after the run: 12.67 19.49 16.48.
+- Verdict: approved; merged with `git merge --ff-only`.
