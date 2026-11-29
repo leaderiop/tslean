@@ -3,7 +3,7 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: in-progress
+status: review
 owner: wf2-impl-T-RUN-13
 claimed_at: 2026-11-29T11:41:02Z
 size: S
@@ -146,3 +146,20 @@ C06.9 closed `analyze` only. A CI gate (`drt`, `verify --gate`) that hangs on a 
 - Findings:
   - [ ] **F4 (test gap, the F1 fix's main path): a signal during a kernel audit that completes normally has no test** (mutant R5 survives). Add a test in the T-RUN-13 describe of `packages/cli/test/verify.test.ts`: a fake lake whose `KernelAudit.lean` call sleeps a few seconds and then exits (e.g. exit 1, so `auditLibrary` returns an incomplete finding, no throw), Introspect.lean failing at once as in `elaborateHangingLake(true)`, a bound well above the sleep (e.g. `--lake-timeout 30`); send SIGTERM (and/or SIGINT) after the audit has started → the child ends by the signal (code null), no report, nothing left in its TMPDIR, the fake's pids gone. Mutation proof: delete the `await yieldForSignal(signal)` after `audits.push`'s preceding `try`/`catch` (the success-path one) → the new test fails. Consider the same "returns normally" variant for the introspection (it shares one yield line, so it is optional).
 - Note for the next review: the branch still needs a rebase onto main.
+
+### 2026-11-29T13:03Z (date -u) · wf2-impl-T-RUN-13 · in-progress → review
+- Did (the review's finding):
+  - [x] **F4**: new fake `slowAuditLake(seconds)` in the T-RUN-13 describe of `packages/cli/test/verify.test.ts` (version ok, `lake build` exits 0, `Introspect.lean` fails at once, any other `lake env lean <file>` (the kernel audit) records its pid and its `sleep` child's pid, sleeps `seconds`, then exits 1, so `auditLibrary` returns normally). New tests, SIGINT and SIGTERM: `slowAuditLake(4)`, `--lake-timeout 30`, the signal 0.5 s after the audit's pids appear → the child ends by the signal (code null), no report file, exactly the first audit's 2 pids (no second audit started), both gone, TMPDIR empty. No source change. The optional "introspection returns normally" variant was not added: it shares the one post-introspection yield, which mutant R7 already kills.
+- Acceptance:
+  - `pnpm vitest run packages/cli/test/verify.test.ts -t "finishes on its own"` → exit 0, 2 passed (load ~10.9)
+  - mutation R5 (delete the `await yieldForSignal(signal)` after a successful `auditLibrary`, source restored afterwards): the same command → 2 failed (`expected null to be 'SIGINT'` / `'SIGTERM'`): killed
+  - `pnpm vitest run packages/cli/test/verify.test.ts packages/cli/test/drt.test.ts` → exit 0, 2 files, 63 passed (load 9.0 at start)
+  - `node scripts/check-plan.mjs` → exit 0, 520 tasks valid (2 warnings: stale trackers, expected on a branch)
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0
+  - generators: no input changes (test-only diff).
+  - `git diff --stat main...HEAD`: the same 8 files, all in touches; no tracker edits on the branch.
+  - Full `pnpm check`: not required by §7 and not run. baseline-only: not measured (the reviewer's run).
+- Deviations: none new.
+- Note: the branch is not rebased onto main; the reviewer rebases per §9 step 5.
