@@ -301,8 +301,9 @@ describe("`.at()` on the value of an optional chain (T-BLT-12's helper), in the 
     const result = await lean(text)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    // The call is inside the `some` branch, on the unwrapped payload; nothing applies the external to the `Option`.
-    expect(emitted).toMatch(/\| some v_\d+ => do\n(?:\s+let neg_\d+ ← TsLean\.JsNum\.neg \(TsLean\.JsNum\.int 1\)\n)?\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Array_prototype_at_[0-9a-f]{8} v_\d+ /)
+    // The call is inside the `some` branch, on the unwrapped payload; nothing applies the external to the `Option`. The
+    // front selects `Array.at` on the chain's payload (T-BLT-31), so the extractor's own call is the row's.
+    expect(emitted).toMatch(/\| some v_\d+ => do\n(?:\s+let neg_\d+ ← TsLean\.JsNum\.neg \(TsLean\.JsNum\.int 1\)\n)?\s+let res_\d+ ← TsLean\.Array\.atIndex v_\d+ /)
     expect(emitted).not.toMatch(/External\.ext_\w+ \(_root_\.Option/)
   })
 
