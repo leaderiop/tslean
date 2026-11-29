@@ -3,7 +3,7 @@ id: T-CHK-37
 title: "A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan)"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf4-impl-T-CHK-37
 claimed_at: 2026-11-29T17:47:54Z
 size: S
@@ -106,3 +106,12 @@ In `export const a = 1, b = <refused or panicking>, c = 3` the declarators the l
 - Open: none filed. Note for the reviewer: the scan still names "`any` values" in a TSL-E241 caused by an unknown (out of scope, per the task).
 - Tree: branch tsl/T-CHK-37-sibling-declarators, code commits e3a0d864 (lowering), the scan commit after it, 5b3bb9f4 (generic test); base 413e729d.
 
+
+### 2026-11-29T19:35Z · wf4-rev-T-CHK-37 · review → in-progress (changes requested)
+- Reviewed (PROTOCOL §9 steps 1-4) on the branch at bf084140, base = main 413e729d (no rebase needed). Diff stays in `touches`; tracker diff empty; deviations (1) E214, (2) `UnknownNode`, (3) the `module.ts` move, (4) statement/`export`/list reads holding every declarator: each checked against reproduced evidence and accepted ((1): the control test passes on main's `src/`; (4) is sound and the reads are no declarator's node).
+- Re-run: `pnpm exec vitest run packages/front/test/sibling-declarators.test.ts` → 24 passed; the same file against main's `module.ts`/`trust.ts`/`extract.ts` → 11 failed (red confirmed); `pnpm exec vitest run packages/front` → 85 files, 5758 passed (load 29); `pnpm typecheck:packages` 0; `check-front-hygiene` ok; `check-plan.mjs` 0; `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` `--check` all 0.
+- Reviewer mutations (11 run, against the new test file; R9-R11 also against `lower-panic`, `empty-tuple`, `panic-survivors`, 232 tests): R1 instances not owned KILLED; R2 declarator name lost KILLED; R3 statement-level unknown held by none KILLED; R4 declarator refusal at the statement KILLED; R5 no per-declarator boundary KILLED; R6 per-declarator refusal named by the first declarator KILLED; R7 no list transition KILLED; R8 no variable-statement root owner KILLED; **R9 `ownsDeclaration` by bare prefix (`startsWith(declarator)`) SURVIVED; R10 `contained` skips `constants.length = marks.constants` SURVIVED (pre-existing rollback, equivalent on these inputs: no declarator pushes a constant then throws; recorded, not a finding); R11 `ownerOf` re-derives a declarator for a `VariableDeclaration` under a declarator owner SURVIVED.**
+- Findings (checklist):
+  - [ ] **F1 (blocking, soundness):** no test pins that an unknown DEEP in a declarator's subtree holds that declarator. Under R11, `export const f = (): number => { const y = 1; return y }, k = 2` + `export const z = 9` with a fault at trust.ts reads 11-13 (the nodes of the nested `const y = 1`) leaves `f` **extracted** (the unknown is attributed to a non-existent declaration `y`, so nothing holds it: an unanswered value trusted). The branch's code is correct (reviewer probe: reads 3-15 refuse `f` only, 16-18 `k` only, 19-24 `z` only), but nothing fails if it regresses (repo DoD). Fix: add a fixture (e.g. `sibling-declarators/nested/input.ts` with the source above) and a test that injects a fault at every trust.ts read of the first statement and asserts the exact rows (`f` refused alone for each read inside `f`'s declarator, including those inside the nested `const y`; `k` alone for its own; both for reads 0-2), plus R11 killed in the handoff.
+  - [ ] **F2 (minor):** a sibling whose name extends another's is collateral: `ownsDeclaration("g", "g__x")` is true, so in `export const g = [] as never, g__x = 1` a fault in `g`'s declarator also refuses `g__x` (sound over-refusal, but against the Goal), and R9 (bare prefix, which also makes `ok` hold `ok1`) survives. Either make the instance test exact (e.g. compare against the instance names the lowering produced for that declarator, or require the declarator not to be a sibling's name), or at least add a sibling pair `a`/`ab` (kills R9) and document the `name__` limit in the `ownsDeclaration` comment.
+- Full `pnpm check`: not run (§9 step 5 is for an approval). baseline-only: n/a.
