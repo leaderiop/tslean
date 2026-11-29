@@ -161,3 +161,7 @@ export const numberIsInteger = (x: number) => Number.isInteger(x)
 export const threeParamMap = (xs: ReadonlyArray<number>) => xs.map((x, i, all) => x + i + all.length)
 export const objectIs = (a: number, b: number) => Object.is(a, b)
 export const sortOneParam = (xs: number[]) => xs.sort((a) => a)
+
+// T-CHK-42: a function-typed record field as a callee is refused TSL-E214 (the lower-panic sweep reaches its reads here).
+export type FieldRunner = { readonly k: number; readonly run: (n: number) => number }
+export const fieldCallee = (h: FieldRunner, n: number): number => h.run(n)

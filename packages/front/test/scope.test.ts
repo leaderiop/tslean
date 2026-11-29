@@ -100,8 +100,8 @@ describe("T-P0-54 the lowering scope ends with the function", async () => {
   it("recognizes a library constant or built-in by symbol: a local, a parameter or an import of that name is not one", () => {
     expect(fn(x, "shadow.ts", "localMath")?.body).toMatchObject([{ k: "let" }, { k: "return", value: { k: "field", obj: { k: "var", ref: "l:Math" }, name: "PI" } }])
     expect(fn(x, "shadow.ts", "paramNumber")?.body).toMatchObject([{ k: "return", value: { k: "field", obj: { k: "var", ref: "l:Number" }, name: "MAX_SAFE_INTEGER" } }])
-    // Not the `isArray` type test: a call of a local object's member (refused).
-    expect(outcome(x, "shadow.ts", "localArray")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
+    // Not the `isArray` type test: a call of a local object's function-typed field (refused TSL-E214, T-CHK-42).
+    expect(outcome(x, "shadow.ts", "localArray")).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
     // An import from a .d.ts module is the host's value, not the library's.
     expect(outcome(x, "shadow.ts", "importedInf")).toMatchObject({ status: "refused", codes: ["TSL-E213"] })
   })

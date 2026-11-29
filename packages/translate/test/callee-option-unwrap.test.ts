@@ -209,10 +209,11 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
       if (name === "andCall") expect(t).toMatchObject({ status: "refused", code: "TSL-E500" })
       else expect({ name, translation: t?.status }).toEqual({ name, translation: "emitted" })
     }
-    // A callee that is not a name (`o.g(n)`, `o.g?.(n)`, `o.a?.b?.(n)`, `m.get(k)?.(n)`) is TSL-E213 at the front: never an ill-typed call.
-    for (const name of ["memberCall", "memberOptCall", "chainOptCall", "mapGetCall"]) {
+    // A callee that is not a name is refused at the front, never an ill-typed call: a function-typed field (`o.g(n)`,
+    // `o.g?.(n)`, `o.a?.b?.(n)`) is TSL-E214 (T-CHK-42), a call result (`m.get(k)?.(n)`) TSL-E213.
+    for (const [name, code] of [["memberCall", "TSL-E214"], ["memberOptCall", "TSL-E214"], ["chainOptCall", "TSL-E214"], ["mapGetCall", "TSL-E213"]] as const) {
       const o = outcomes.find((x) => x.decl === id(REFUSED, name))
-      expect({ name, status: o?.status, code: (o?.codes ?? [])[0] }).toEqual({ name, status: "refused", code: "TSL-E213" })
+      expect({ name, status: o?.status, code: (o?.codes ?? [])[0] }).toEqual({ name, status: "refused", code })
     }
   })
 

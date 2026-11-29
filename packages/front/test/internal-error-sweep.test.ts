@@ -165,7 +165,8 @@ const KINDS: readonly Kind[] = [
     moduleDecl: (ct, a, type) =>
       `const G${a.name}: ${ct} = FLAG ? (x: ${a.param}): number => 0 : ${type.undef && type.nul ? "(FLAG ? undefined : null)" : type.undef ? "undefined" : type.nul ? "null" : `(y: ${a.param}): number => 1`}`,
   },
-  { name: "property (direct)", sig: (ct) => `o: { readonly g: ${ct} }`, prelude: () => "", callee: same("o.g"), addsUndef: false, refusal: "TSL-E213" },
+  // A function-typed field as the callee is classified by its type (T-CHK-42): TSL-E214, not the unresolved TSL-E213.
+  { name: "property (direct)", sig: (ct) => `o: { readonly g: ${ct} }`, prelude: () => "", callee: same("o.g"), addsUndef: false, refusal: "TSL-E214" },
   { name: "element read (direct)", sig: (ct) => `gs: ReadonlyArray<${ct}>`, prelude: () => "", callee: same("gs[0]"), addsUndef: true, refusal: "TSL-E213" },
   {
     name: "call result (direct)",

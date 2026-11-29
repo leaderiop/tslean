@@ -14,6 +14,11 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/field-callee.test.ts"
   - "packages/front/test/fixtures/field-callee/**"
+  - "packages/front/test/internal-error-sweep.test.ts"
+  - "packages/front/test/optional-call-lowering.test.ts"
+  - "packages/front/test/scope.test.ts"
+  - "packages/front/test/fixtures/expr/input.ts"
+  - "packages/translate/test/callee-option-unwrap.test.ts"
 kpis: []
 adrs: []
 evidence: []

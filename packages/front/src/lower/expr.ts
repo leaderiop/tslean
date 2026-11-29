@@ -692,12 +692,12 @@ function functionFieldCallee(ctx: LowerContext, callee: Node): string | undefine
   // The checker answers the field's symbol at the access (`h.run`), or at the key of an element access (`h["run"]`).
   const symbol = certain(() => ctx.adapter.symbolAt(callee)) ?? (callee.kind === SyntaxKind.ElementAccessExpression ? certain(() => ctx.adapter.symbolAt((callee as unknown as { argumentExpression: Node }).argumentExpression)) : undefined)
   if (symbol === undefined) return undefined
-  const facts = certain(() => ctx.adapter.symbolFacts(symbol))
+  const facts = ctx.adapter.symbolFacts(symbol)
   if (!facts.has("property") || facts.has("method") || facts.has("getAccessor")) return undefined
   const type = certain(() => ctx.adapter.typeAt(callee))
   const callable = type === undefined ? undefined : certain(() => ctx.adapter.nonNullable(type))
   if (callable === undefined || certain(() => ctx.adapter.callSignatures(callable)).length === 0) return undefined
-  return ctx.adapter.nodeText(callee)
+  return certain(() => ctx.adapter.nodeText(callee))
 }
 
 /** The REST parameter of the signature a call resolves to: how many parameters come before it, and its symbol. `undefined`

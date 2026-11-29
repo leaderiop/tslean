@@ -146,10 +146,10 @@ describe("`g?.(x)` is `g === undefined ? undefined : g(x)` in TSIR (T-FLOW-17)",
     expect(stmt).toMatchObject({ k: "expr", expr: { k: "cond", test: { k: "eq" }, else: { k: "call", callee: "l:f" } } })
   })
 
-  it("a callee that is not a name stays refused TSL-E213: `o.g?.(x)`, `o.a?.b?.(x)`, `m.get(k)?.(x)` never become an ill-typed call", async () => {
+  it("a callee that is not a name stays refused: `o.g?.(x)`, `o.a?.b?.(x)` (a function-typed field, TSL-E214, T-CHK-42), `m.get(k)?.(x)` (TSL-E213) never become an ill-typed call", async () => {
     const e = await extractSource(SOURCE)
-    for (const name of ["memberOptional", "chainOptional", "getOptional"]) {
-      expect({ name, status: e.outcomes.get(name)?.status, codes: e.outcomes.get(name)?.codes }).toEqual({ name, status: "refused", codes: ["TSL-E213"] })
+    for (const [name, code] of [["memberOptional", "TSL-E214"], ["chainOptional", "TSL-E214"], ["getOptional", "TSL-E213"]] as const) {
+      expect({ name, status: e.outcomes.get(name)?.status, codes: e.outcomes.get(name)?.codes }).toEqual({ name, status: "refused", codes: [code] })
     }
   })
 })
