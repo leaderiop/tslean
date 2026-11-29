@@ -3,7 +3,7 @@ id: T-CHK-29
 title: "A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf3-impl-T-CHK-29
 claimed_at: "2026-11-29T13:27:02Z"
 size: S
