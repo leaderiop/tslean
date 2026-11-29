@@ -76,4 +76,4 @@ T-CHK-20 wrote `try { type = certain(() => adapter.typeAt(node)) } catch (error)
 - Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 49 goldens byte-identical. `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 132 corpus files byte-identical (the scan runs in every extraction, so a defect it had swallowed would show up there). `pnpm vitest run packages/front/test/panic-survivors.test.ts` → 32 passed. `pnpm vitest run packages/front` → 87 files, 5898 tests passed: no extraction depended on the old catch-all.
 - Full `pnpm check`: not run, and §7 does not require it (no scripts/, config, lockfile or schema change).
 - `git diff --stat main...HEAD`: only `packages/front/src/trust.ts`, `packages/front/test/empty-tuple.test.ts` and this task file. No tracker edits.
-- Open: none.\n
+- Open: none.
