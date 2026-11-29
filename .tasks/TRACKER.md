@@ -13,13 +13,13 @@
 | [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 26 | 0 | 37 | 83 % |
 | [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 10 | 84 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 14 | 94 % |
+| [RUN](epics/RUN/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 14 | 94 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
 | [CHK](epics/CHK/README.md) | 12 | 1 | 0 | 0 | 0 | 0 | 33 | 0 | 46 | 78 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 58 | 4 | 0 | 0 | 0 | 0 | 178 | 0 | 240 | 82 % |
+| **all** | 57 | 5 | 0 | 0 | 0 | 0 | 178 | 0 | 240 | 82 % |
 
 Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 49 agent-days (S = ½, M = 1½, L = 4).
 
@@ -34,7 +34,6 @@ Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 49 agent-days (S = ½, M 
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) |  | M | front | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test |  | S | process | — |
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped |  | S | process | — |
-| [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does |  | S | smt | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses |  | S | front | — |
 
@@ -213,7 +212,7 @@ Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 49 agent-days (S = ½, M 
 | C06.10 | **Soundness (silent wrong BOUNDED).** A `string` parameter is a `(Seq (_ BitVec 16))` ass… | T-RUN-10 (`done`) | closed |
 | C06.11 | Test-evidence gap (T-RUN-06 follow-up). `scripts/drt-mutation.mjs` (the harness mutation … | T-RUN-11 (`done`) | closed |
 | C06.12 | Test-evidence gaps in the post-state mutant class (T-RUN-11 reviewer's Open 1 and 2, impl… | T-RUN-12 (`done`) | closed |
-| C06.13 | The `drt` and `verify` commands still run `lake` synchronously with no bound (`commands/d… | T-RUN-13 (`todo`) | open |
+| C06.13 | The `drt` and `verify` commands still run `lake` synchronously with no bound (`commands/d… | T-RUN-13 (`claimed`) | open |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`done`) | closed |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
@@ -563,7 +562,7 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | `done` | wf-impl-T-RUN-10 | M | soundness | W32 | T-CHK-25, T-CLAIM-09, T-RUN-09 | D-06, D-08 | C06.10 | — |
 | [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program | `done` | claude-impl-T-RUN-11 | M |  | W22 | T-RUN-06, T-BLT-15 | D-06 | C06.11 | — |
 | [T-RUN-12](epics/RUN/tasks/T-RUN-12-post-state-mutant-class-gaps.md) | Close the T-RUN-11 gaps in the post-state mutant class: a `post-long` mutant, a spawn test for `main()`'s `0 targets` exit (also under `--list`) and the `error` status of a non-compiling post mutant, the corpus path run for real, and the per-class synthetic fallback decided | `done` | claude-run12-implementer | M |  | W23 | T-RUN-11 | D-06 | C06.12 | — |
-| [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does | `todo` | — | S |  | W30 | T-RUN-09, T-CLAIM-09 | D-07 | C06.13 | — |
+| [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does | `claimed` | wf2-impl-T-RUN-13 | S |  | W30 | T-RUN-09, T-CLAIM-09 | D-07 | C06.13 | — |
 | [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W47 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-RUN-13, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
