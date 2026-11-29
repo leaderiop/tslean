@@ -3,7 +3,7 @@ id: T-CLAIM-EXIT
 title: "Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CLAIM
 lane: process
-status: claimed
+status: in-progress
 owner: wf4-impl-T-CLAIM-EXIT
 claimed_at: 2026-11-29T18:42:16Z
 size: S
