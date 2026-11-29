@@ -3,9 +3,9 @@ id: T-RUN-10
 title: "A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth"
 phase: RUN
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf-impl-T-RUN-10
+claimed_at: 2026-11-29T10:01:03Z
 size: M
 priority: critical-path
 depends_on: [T-CHK-25, T-CLAIM-09, T-RUN-09]
@@ -18,7 +18,7 @@ touches:
 kpis: [TSL-S8, TSL-C6]
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null                     # reserve CCR-EL-218 (or the next free number, `grep -rhoE 'CCR-EL-2[0-9]{2}' .tasks .plan spec docs | sort -u | tail -3`) in the claim commit: the spec 010 section 6 text changes
+ccr: CCR-EL-241
 decision: [D-06, D-08]
 findings: [C06.10]
 fulfils: []
