@@ -19,6 +19,7 @@ touches:
   - "packages/translate/src/facade.ts"
   - "packages/translate/test/facade.test.ts"
   - "packages/translate/test/at-call.test.ts"
+  - "packages/translate/test/nonnull-in-chain.test.ts"
   - "packages/translate/test/optional-chain-calls.test.ts"
   - "packages/translate/test/fixtures/optional-chain-calls/**"
   - "packages/tsir/test/option-receiver-forms.test.ts"
