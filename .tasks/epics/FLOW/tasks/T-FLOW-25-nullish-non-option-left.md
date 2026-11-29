@@ -3,7 +3,7 @@ id: T-FLOW-25
 title: "`n ?? e` with a non-option left operand and a fallible right operand emits `match n with | some v` on a non-option (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: wf5-impl-T-FLOW-25
 claimed_at: 2026-11-29T21:16:20Z
 size: S
