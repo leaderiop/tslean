@@ -614,6 +614,26 @@ function containFailure(
   externals: TsirExternal[],
   lower: () => DeclarationOutcome[],
 ): DeclarationOutcome[] {
+  // The declared name (`statementKindLabel` reads `export const boom = …`).
+  const declared = () => declarationName(statement) ?? statementKindLabel(statement)
+  const typeOnly = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration
+  return contained(ctx, statement, declared, typeOnly ? "t" : "v", rel, functions, constants, externals, lower)
+}
+
+/** The rollback and refusal of `containFailure`, for any boundary: a whole statement, or one declarator of a variable
+ * statement (`lowerModuleConst`, T-CHK-37), so a throw while lowering one declarator rolls back that declarator only
+ * and is refused at it, by its own name. */
+function contained(
+  ctx: LowerContext,
+  at: Node,
+  declaredName: () => string,
+  kind: "t" | "v",
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+  lower: () => DeclarationOutcome[],
+): DeclarationOutcome[] {
   const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value, assumeCounter: ctx.assumeCounter.n, diagnostics: ctx.diagnostics.length }
   // The type mapper registers declarations lazily and in transactions that
   // restore only on a refusal, not on a throw: without this checkpoint a failed
@@ -638,14 +658,12 @@ function containFailure(
     ctx.locals.clear()
     resetLabelState(ctx)
     const message = error instanceof Error ? error.message : String(error)
-    // The declared name (`statementKindLabel` reads `export const boom = …`).
-    const declared = declarationName(statement) ?? statementKindLabel(statement)
+    const declared = declaredName()
     // A query about an infinite literal type (a constant, alias or member typed by `1e999`) is a named refusal, not a lowering defect (T-CHK-35).
     const diagnostic = error instanceof InfiniteLiteralTypeError
-      ? refuseStmt(ctx, "TSL-E218", statement, `${declared}: ${message}; write \`Infinity\` or \`-Infinity\``)
-      : refuseStmt(ctx, "TSL-E241", statement, `the lowering of ${declared} failed: ${message.replace(/\s+/g, " ")}`)
-    const typeOnly = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration
-    return [{ decl: `${typeOnly ? "t" : "v"}:${rel}#${declared}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+      ? refuseStmt(ctx, "TSL-E218", at, `${declared}: ${message}; write \`Infinity\` or \`-Infinity\``)
+      : refuseStmt(ctx, "TSL-E241", at, `the lowering of ${declared} failed: ${message.replace(/\s+/g, " ")}`)
+    return [{ decl: `${kind}:${rel}#${declared}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
 }
 
@@ -1125,151 +1143,150 @@ function lowerModuleConst(
   const outcomes: DeclarationOutcome[] = []
   const list = (statement as VariableStatement).declarationList
   const binding = bindingKind(list)
-  const isLet = binding === "let"
-  const isConstKeyword = binding === "const"
+  // Each declarator is its own contained-failure boundary (T-CHK-37, C09.38): a throw while lowering one rolls back
+  // that declarator only and refuses it, located at it and by its name; the declarators before and after it keep
+  // their outcomes and what they lowered.
   for (const declaration of list.declarations) {
-    const nameNode = (declaration as unknown as { name: Node }).name
-    const name = identifierText(nameNode)
-    const id: DeclId = `v:${rel}#${name ?? "anonymous"}`
-    if (name === undefined) {
-      outcomes.push({
-        decl: id,
-        status: "refused",
-        codes: [refuseStmt(ctx, "TSL-E230", statement, "destructuring module constants bind several names — declare each binding separately").code as DiagnosticCode],
-      })
-      continue
-    }
-    // `using` / `await using` (flags `Using` = 4; `await using` also carries
-    // the `Const` bit): the value is disposed when the module body ends —
-    // code the model does not run (T-P2-56; it lowered as a constant).
-    if (binding === "using" || binding === "awaitUsing") {
-      outcomes.push({
-        decl: id,
-        status: "refused",
-        codes: [refuseStmt(ctx, "TSL-E242", statement, `module-level \`using ${name}\` disposes its value when the module body ends, and the model does not run that`).code as DiagnosticCode],
-      })
-      continue
-    }
-    if (!isConstKeyword || isLet) {
-      const keyword = isLet ? "let" : "var"
-      outcomes.push({
-        decl: id,
-        status: "refused",
-        codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
-      })
-      continue
-    }
-    // Before the first checker query about the declaration: the type of `1e999` cannot be read (T-CHK-35).
-    const nonFinite = firstNonFiniteLiteral(declaration)
-    if (nonFinite !== undefined) {
-      outcomes.push({ decl: id, status: "refused", codes: [refuseNonFiniteLiteral(ctx, nonFinite, name).code as DiagnosticCode] })
-      continue
-    }
-    const initializer = (declaration as unknown as { initializer?: Node }).initializer
-    // A const-form Context.Service declaration is a port of the services
-    // record (EL-COMP-011 §5): no value IR (T-P5-02).
-    if (serviceTable(ctx.adapter, ctx.sourceFiles).byDeclaration.has(declaration)) {
-      outcomes.push({ decl: id, status: "typeOnly", codes: [] })
-      continue
-    }
-    // A Layer value is dependency-injection wiring (§5): recognized, never
-    // verified.
-    {
-      const declared = typeAt(ctx, nameNode)
-      if (!("code" in declared) && declared.k === "lib" && declared.model === LAYER_TYPE) {
-        const diagnostic = refuseStmt(ctx, "TSL-E402", statement, `${name} is a Layer (EL-COMP-011 §5)`)
-        outcomes.push({ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
-        continue
-      }
-    }
-    // Schema wiring (T-P1-16): `const X = Schema.Union([...])` / `Schema.Struct(...)`
-    // consts carry the module's TYPE definitions — the type mapper owns them
-    // (collectTypeDecls → the alias/union capability). They produce no value
-    // IR, so they record as typeOnly instead of refusing on the opaque
-    // library callee.
-    if (initializer !== undefined && initializer.kind === SyntaxKind.CallExpression) {
-      const calleeText = qualifiedTextOfNode((initializer as unknown as { expression?: Node }).expression)
-      if (calleeText !== null && calleeText.startsWith("Schema.")) {
-        outcomes.push({ decl: id, status: "typeOnly", codes: [] })
-        continue
-      }
-    }
-    if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression)) {
-      // Arrow-function consts are FUNCTIONS in the IR (T-P0-08) — the const
-      // binding is the function's name, not a constant value.
-      const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
-      if ((generic?.length ?? 0) > 0) {
-        for (const outcome of lowerGenericInstances(ctx, initializer, name, rel, functions, externals, (node, instanceName, bindings) =>
-          lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings),
-        )) {
-          outcomes.push(outcome)
-        }
-        continue
-      }
-      const lowered = lowerFunctionLike(ctx, initializer, name, rel, undefined, isExported(statement))
-      if ("code" in lowered) {
-        ctx.diagnostics.push(lowered)
-        outcomes.push({ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] })
-        continue
-      }
-      functions.push(lowered.function)
-      pushAll(externals, lowered.externals)
-      outcomes.push({ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) })
-      continue
-    }
-    if (initializer === undefined) {
-      outcomes.push({
-        decl: id,
-        status: "refused",
-        codes: [refuseStmt(ctx, "TSL-E230", statement, `module const ${name} has no initializer`).code as DiagnosticCode],
-      })
-      continue
-    }
-    const lowered = lowerExpr(ctx, initializer)
-    if ("code" in lowered) {
-      outcomes.push({ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] })
-      continue
-    }
-    const embedded = findEmbeddedDiagnostic(lowered)
-    if (embedded !== undefined) {
-      ctx.diagnostics.push(embedded)
-      outcomes.push({ decl: id, status: "refused", codes: [embedded.code as DiagnosticCode] })
-      continue
-    }
-    // A constant's initialiser is a body too (T-P0-47): `const n = shared.push(1)`.
-    const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(lowered)
-    if (mutation !== undefined) {
-      ctx.diagnostics.push(mutation)
-      outcomes.push({ decl: id, status: "refused", codes: [mutation.code as DiagnosticCode] })
-      continue
-    }
-    const constType = typeAt(ctx, nameNode)
-    if ("code" in constType) return [{ decl: id, status: "refused", codes: [constType.code as DiagnosticCode] }]
-    if (ctx.keepEffectComputations !== true) {
-      const use = effectComputationUse([lowered, constType])
-      if (use !== undefined) {
-        const diagnostic = refuseStmt(ctx, "TSL-E400", statement, `${name} ${use}`)
-        outcomes.push({ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
-        continue
-      }
-    }
-    const constExternals = collectExternals(ctx, initializer, lowered)
-    if ("code" in constExternals) {
-      outcomes.push({ decl: id, status: "refused", codes: [constExternals.code as DiagnosticCode] })
-      continue
-    }
-    constants.push({
-      id,
-      name,
-      exported: isExported(statement),
-      type: constType,
-      value: lowered,
-      span: span(ctx, statement),
-    })
-    pushAll(externals, constExternals)
-    outcomes.push({ decl: id, status: "extracted", codes: [] })
+    const name = identifierText((declaration as unknown as { name: Node }).name)
+    pushAll(outcomes, contained(ctx, declaration, () => name ?? "anonymous", "v", rel, functions, constants, externals, () =>
+      lowerModuleDeclarator(ctx, statement, declaration as unknown as Node, binding, rel, functions, constants, externals),
+    ))
   }
   return outcomes
+}
+
+/** The outcomes of one declarator of a module-level variable statement. */
+function lowerModuleDeclarator(
+  ctx: LowerContext,
+  statement: Node,
+  declaration: Node,
+  binding: ReturnType<typeof bindingKind>,
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
+  const isLet = binding === "let"
+  const isConstKeyword = binding === "const"
+  const nameNode = (declaration as unknown as { name: Node }).name
+  const name = identifierText(nameNode)
+  const id: DeclId = `v:${rel}#${name ?? "anonymous"}`
+  if (name === undefined) {
+    return [{
+      decl: id,
+      status: "refused",
+      codes: [refuseStmt(ctx, "TSL-E230", statement, "destructuring module constants bind several names — declare each binding separately").code as DiagnosticCode],
+    }]
+  }
+  // `using` / `await using` (flags `Using` = 4; `await using` also carries
+  // the `Const` bit): the value is disposed when the module body ends —
+  // code the model does not run (T-P2-56; it lowered as a constant).
+  if (binding === "using" || binding === "awaitUsing") {
+    return [{
+      decl: id,
+      status: "refused",
+      codes: [refuseStmt(ctx, "TSL-E242", statement, `module-level \`using ${name}\` disposes its value when the module body ends, and the model does not run that`).code as DiagnosticCode],
+    }]
+  }
+  if (!isConstKeyword || isLet) {
+    const keyword = isLet ? "let" : "var"
+    return [{
+      decl: id,
+      status: "refused",
+      codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
+    }]
+  }
+  // Before the first checker query about the declaration: the type of `1e999` cannot be read (T-CHK-35).
+  const nonFinite = firstNonFiniteLiteral(declaration)
+  if (nonFinite !== undefined) {
+    return [{ decl: id, status: "refused", codes: [refuseNonFiniteLiteral(ctx, nonFinite, name).code as DiagnosticCode] }]
+  }
+  const initializer = (declaration as unknown as { initializer?: Node }).initializer
+  // A const-form Context.Service declaration is a port of the services
+  // record (EL-COMP-011 §5): no value IR (T-P5-02).
+  if (serviceTable(ctx.adapter, ctx.sourceFiles).byDeclaration.has(declaration)) {
+    return [{ decl: id, status: "typeOnly", codes: [] }]
+  }
+  // A Layer value is dependency-injection wiring (§5): recognized, never
+  // verified.
+  {
+    const declared = typeAt(ctx, nameNode)
+    if (!("code" in declared) && declared.k === "lib" && declared.model === LAYER_TYPE) {
+      const diagnostic = refuseStmt(ctx, "TSL-E402", statement, `${name} is a Layer (EL-COMP-011 §5)`)
+      return [{ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
+  }
+  // Schema wiring (T-P1-16): `const X = Schema.Union([...])` / `Schema.Struct(...)`
+  // consts carry the module's TYPE definitions — the type mapper owns them
+  // (collectTypeDecls → the alias/union capability). They produce no value
+  // IR, so they record as typeOnly instead of refusing on the opaque
+  // library callee.
+  if (initializer !== undefined && initializer.kind === SyntaxKind.CallExpression) {
+    const calleeText = qualifiedTextOfNode((initializer as unknown as { expression?: Node }).expression)
+    if (calleeText !== null && calleeText.startsWith("Schema.")) {
+      return [{ decl: id, status: "typeOnly", codes: [] }]
+    }
+  }
+  if (initializer !== undefined && (initializer.kind === SyntaxKind.ArrowFunction || initializer.kind === SyntaxKind.FunctionExpression)) {
+    // Arrow-function consts are FUNCTIONS in the IR (T-P0-08) — the const
+    // binding is the function's name, not a constant value.
+    const generic = (initializer as unknown as { typeParameters?: readonly Node[] }).typeParameters
+    if ((generic?.length ?? 0) > 0) {
+      return lowerGenericInstances(ctx, initializer, name, rel, functions, externals, (node, instanceName, bindings) =>
+        lowerFunctionLike(ctx, node, instanceName, rel, undefined, isExported(statement), bindings),
+      )
+    }
+    const lowered = lowerFunctionLike(ctx, initializer, name, rel, undefined, isExported(statement))
+    if ("code" in lowered) {
+      ctx.diagnostics.push(lowered)
+      return [{ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] }]
+    }
+    functions.push(lowered.function)
+    pushAll(externals, lowered.externals)
+    return [{ decl: id, status: "extracted", codes: uniqueCodes(lowered.diagnostics) }]
+  }
+  if (initializer === undefined) {
+    return [{
+      decl: id,
+      status: "refused",
+      codes: [refuseStmt(ctx, "TSL-E230", statement, `module const ${name} has no initializer`).code as DiagnosticCode],
+    }]
+  }
+  const lowered = lowerExpr(ctx, initializer)
+  if ("code" in lowered) return [{ decl: id, status: "refused", codes: [lowered.code as DiagnosticCode] }]
+  const embedded = findEmbeddedDiagnostic(lowered)
+  if (embedded !== undefined) {
+    ctx.diagnostics.push(embedded)
+    return [{ decl: id, status: "refused", codes: [embedded.code as DiagnosticCode] }]
+  }
+  // A constant's initialiser is a body too (T-P0-47): `const n = shared.push(1)`.
+  const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(lowered)
+  if (mutation !== undefined) {
+    ctx.diagnostics.push(mutation)
+    return [{ decl: id, status: "refused", codes: [mutation.code as DiagnosticCode] }]
+  }
+  const constType = typeAt(ctx, nameNode)
+  // The declarators before this one keep their outcome rows (it used to return this row alone).
+  if ("code" in constType) return [{ decl: id, status: "refused", codes: [constType.code as DiagnosticCode] }]
+  if (ctx.keepEffectComputations !== true) {
+    const use = effectComputationUse([lowered, constType])
+    if (use !== undefined) {
+      const diagnostic = refuseStmt(ctx, "TSL-E400", statement, `${name} ${use}`)
+      return [{ decl: id, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
+  }
+  const constExternals = collectExternals(ctx, initializer, lowered)
+  if ("code" in constExternals) return [{ decl: id, status: "refused", codes: [constExternals.code as DiagnosticCode] }]
+  constants.push({
+    id,
+    name,
+    exported: isExported(statement),
+    type: constType,
+    value: lowered,
+    span: span(ctx, statement),
+  })
+  pushAll(externals, constExternals)
+  return [{ decl: id, status: "extracted", codes: [] }]
 }
 
 // --- classes (v0: readonly fields + methods, no heritage) -------------------
