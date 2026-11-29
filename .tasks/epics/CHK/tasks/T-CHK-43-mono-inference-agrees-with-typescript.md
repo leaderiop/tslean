@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/mono.ts"
   - "packages/front/test/mono-inference.test.ts"
   - "packages/front/test/fixtures/mono-inference/**"
+  - "packages/front/test/mono-defaults.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: []
 adrs: []
 evidence: []
