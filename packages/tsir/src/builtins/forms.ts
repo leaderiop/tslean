@@ -1,6 +1,7 @@
-import type { BuiltinError } from "./catalogue.ts"
+import type { BuiltinError, BuiltinRow } from "./catalogue.ts"
 import { builtinRow } from "./catalogue.ts"
 import { builtinRef } from "./ref.ts"
+import type { BuiltinRef } from "./ref.ts"
 import { unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
@@ -521,13 +522,83 @@ export function declResolver(decls: DeclTable): TypeResolver {
 
 type LibCall = Extract<TsirExpr, { readonly k: "libCall" }>
 
+/** How a row's OWN result relates to the call's types (T-BLT-31, C03.38): `option` for a member whose result is
+ * `U | undefined` for every instantiation (it can itself answer `undefined`), `seed` for a member whose result is the
+ * type of its accumulator (`reduce`/`reduceRight`: an option exactly when the accumulator is one), and absent for every
+ * other row, whose result is never the `undefined` an optional chain adds. Keyed by `owner#member` (instance rows). */
+const OWN_RESULT: ReadonlyMap<string, "option" | "seed"> = new Map<string, "option" | "seed">([
+  ["Array#find", "option"],
+  ["Array#findLast", "option"],
+  ["Array#at", "option"],
+  ["Array#pop", "option"],
+  ["Array#shift", "option"],
+  ["String#at", "option"],
+  ["Map#get", "option"],
+  ["WeakMap#get", "option"],
+  ["Array#reduce", "seed"],
+  ["Array#reduceRight", "seed"],
+])
+
+/** The row's own result relation (see `OWN_RESULT`): `plain` for a row whose result is never an `undefined` of its own. */
+export function ownResultOf(ref: Pick<BuiltinRef, "owner" | "member" | "placement">): "option" | "seed" | "plain" {
+  return ref.placement === "instance" ? (OWN_RESULT.get(`${ref.owner}#${ref.member}`) ?? "plain") : "plain"
+}
+
+/** The member's OWN result type for a call on the payload of an optional chain (`o?.a.f(x)`, `xs?.f(x)`; T-BLT-31,
+ * D-03 §3 "Decide once"): the one place that says whether `undefined` in the chain's type `U | undefined` is the
+ * member's or the chain's. It is NOT "strip `undefined` off the chain type": `o?.a.reduce<number | undefined>(…)`
+ * records `number | undefined` for both, and only the row tells them apart.
+ *
+ * - a row whose result is an option for every instantiation (`find`, `findLast`, `at`, `pop`, `shift`, `Map#get`)
+ *   answers the chain type itself: the member's `undefined` and the chain's are one value (JavaScript has one
+ *   `undefined`), so the translator flattens;
+ * - `reduce`/`reduceRight` answer their accumulator's type: the callback's declared result (an explicit `reduce<U>`
+ *   or the inferred one), else the seed's type;
+ * - every other row answers the chain's payload `U` (the chain wraps it); a chain type that is no option (`void`)
+ *   is the member's own.
+ *
+ * `payloadReceiver` is the receiver with the chain's option removed (`null` for a static call). For a call that is
+ * not part of a chain the caller passes `callType` through unchanged (the row's result IS the call's type). */
+export function memberResultOf(
+  builtin: { readonly ref: Pick<BuiltinRef, "owner" | "member" | "placement">; readonly row?: BuiltinRow },
+  payloadReceiver: TsirType | null,
+  argTypes: readonly TsirType[],
+  callType: TsirType,
+  types?: Pick<TypeResolver, "resolve">,
+): TsirType {
+  void payloadReceiver
+  const resolve = types?.resolve ?? ((t: TsirType) => t)
+  const chain = resolve(callType)
+  switch (ownResultOf(builtin.ref)) {
+    case "option":
+      return callType
+    case "seed": {
+      const callback = argTypes[0] === undefined ? undefined : resolve(argTypes[0])
+      if (callback !== undefined && callback.k === "fn") return callback.result
+      if (argTypes[1] !== undefined) return argTypes[1]
+      break
+    }
+    case "plain":
+      break
+  }
+  return chain.k === "option" ? chain.some : callType
+}
+
 /** The form `selectForm` derives for an ES `libCall` from its TSIR types alone (no checker facts): the
  * ONLY derivation path, used by the `tsir/0.2` migration (`schema.ts`).
  * `undefined` when the model is not an ES built-in (a `pkg:` model has no form). */
 export function deriveLibCallForm(expr: LibCall, types: TypeResolver): ReturnType<typeof selectForm> | undefined {
   const ref = builtinRef(expr.model)
   if (ref === undefined) return undefined
-  const call: FormCall = { receiver: expr.receiver === null ? null : expr.receiver.type, args: expr.args.map((a) => a.type), result: expr.type }
+  // A `libCall` whose receiver is an option is a call on the payload of an optional chain (the front records one only
+  // for a chain, T-BLT-31): the form is selected on the payload, and against the member's own result, as the front does.
+  const receiver = expr.receiver === null ? null : types.resolve(expr.receiver.type)
+  const payload = receiver !== null && receiver.k === "option" ? types.resolve(receiver.some) : null
+  const args = expr.args.map((a) => a.type)
+  const call: FormCall =
+    payload === null
+      ? { receiver: expr.receiver === null ? null : expr.receiver.type, args, result: expr.type }
+      : { receiver: payload, args, result: memberResultOf({ ref }, payload, args, expr.type, types) }
   return selectForm(builtinRow(ref), call, types)
 }
 

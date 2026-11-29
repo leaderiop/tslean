@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { FORM_IDS } from "@ts-lean/tsir/builtins"
+import { FORM_IDS, ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { isMonadic } from "../src/expr.ts"
@@ -78,17 +78,22 @@ describe("FACADE is complete and keyed by form", () => {
   })
 })
 
-describe("rows that return an option (T-BLT-12: the optional-chain call flattens them instead of wrapping)", () => {
-  it("exactly the find and at forms declare optionalResult; every other row's application is wrapped in `some` under a chain", () => {
-    const withOption = FORM_IDS.filter((form) => FACADE[form].optionalResult === true)
-    expect(withOption).toEqual(["Array.find", "Array.find:idx", "Array.at", "String.at"])
+describe("rows that return an option (T-BLT-12: the optional-chain call flattens them instead of wrapping; T-BLT-31: decided by `memberResultOf`)", () => {
+  // A form id is `<Owner>.<member>[:variant]`: the row it belongs to is the instance member of that owner.
+  const ownResult = (form: FormId) => {
+    const [owner, member] = form.split(":")[0]!.split(".") as [string, string]
+    return ownResultOf({ owner, member, placement: "instance" })
+  }
+  it("exactly the find and at forms are option-always rows; reduce reads its accumulator; every other row's application is wrapped in `some` under a chain", () => {
+    expect(FORM_IDS.filter((form) => ownResult(form) === "option")).toEqual(["Array.find", "Array.find:idx", "Array.at", "String.at"])
+    expect(FORM_IDS.filter((form) => ownResult(form) === "seed")).toEqual(["Array.reduce", "Array.reduce:idx"])
   })
 
   it("exactly the rows that read an ELEMENT of the receiver declare elementResult (T-BLT-15: joined over `(W | undefined)[]`); String.at does not", () => {
     const elementReaders = FORM_IDS.filter((form) => FACADE[form].elementResult === true)
     expect(elementReaders).toEqual(["Array.find", "Array.find:idx", "Array.at"])
-    // an element row returns an option, so it is an optionalResult row too
-    for (const form of elementReaders) expect(FACADE[form].optionalResult, form).toBe(true)
+    // an element row returns an option, so it is an option-always row too
+    for (const form of elementReaders) expect(ownResult(form), form).toBe("option")
   })
 
   it("facadeMonadic reads the row on the payload of an optional-chain receiver (a number set is fallible, a string set is not)", () => {

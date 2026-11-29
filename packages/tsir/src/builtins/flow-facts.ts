@@ -2,6 +2,7 @@ import type { TypeTable } from "../decls.ts"
 import type { LibraryFlowFacts } from "../flows.ts"
 import type { TsirExpr, TsirType } from "../schema.ts"
 import { builtinCallOf } from "./catalogue.ts"
+import { memberResultOf } from "./forms.ts"
 
 /** The production `LibraryFlowFacts` (D-02 Decision 4, D-10 §2, T-FLOW-06): the parameter types a built-in call's
  * arguments are called at, read from the call's catalogue row (`callbacks`, `valueArgs`). Exactness
@@ -60,17 +61,30 @@ function flattenedResult(result: TsirType, element: TsirType, types: TypeTable |
   }
 }
 
+/** A type with its alias followed through the declaration table; anything the table does not resolve is itself. */
+function resolvedOf(type: TsirType, types: TypeTable): TsirType {
+  if (type.k !== "ref") return type
+  const resolved = types.resolve(type)
+  return resolved.k === "unresolved" ? type : resolved.ty
+}
+
 function parameterTypes(call: CallExpr, types?: TypeTable): readonly (TsirType | undefined)[] | undefined {
   const builtin = builtinCallOf(call)
   if (builtin === undefined) return undefined
   const receiver = (call as { readonly receiver?: TsirExpr | null }).receiver ?? null
   if (receiver === null) return undefined
-  const self = typeOf(receiver)
-  if (self === undefined) return undefined
+  const recorded = typeOf(receiver)
+  if (recorded === undefined) return undefined
+  // A call on the payload of an optional chain (`o?.a.map(f)`, `xs?.map(f)`; T-BLT-31): its receiver is the chain's
+  // `T | undefined` and the row is called on `T`, the payload, with the member's own result (never the chain's
+  // `U | undefined`: `memberResultOf`). The translator reads an option receiver the same way (`chainPayload`).
+  const chain = recorded.k === "option" ? recorded.some : undefined
+  const self = chain ?? recorded
   const out: (TsirType | undefined)[] = call.args.map(() => undefined)
   const parts = receiverParts(builtin.ref.owner, self)
   if (parts === undefined) return out
-  const result = call.type
+  const argTypes = call.args.map((a) => typeOf(a) ?? ({ k: "void" } as TsirType))
+  const result = chain === undefined ? call.type : memberResultOf(builtin, chain, argTypes, call.type, types === undefined ? undefined : { resolve: (t) => resolvedOf(t, types) })
   const resultElement = result.k === "array" ? result.elem : undefined
   const { callbacks, valueArgs } = builtin.row.facts
   for (const flow of callbacks) {

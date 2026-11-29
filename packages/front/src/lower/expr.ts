@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, selectForm } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, memberResultOf, selectForm } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -450,6 +450,36 @@ export function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): 
  * `libCall` (accepted form), the opaque external (an unmodelled method), `typeTest`
  * (`Array.isArray`) or TSL-E205 (an unmodelled constructor); an external package/library symbol →
  * `extCall`. */
+/** Whether a call is part of an optional chain (what the checker's `NodeFlags.OptionalChain` says, decoded from the
+ * syntax): a `?.` on the left spine of its callee, through member accesses, element accesses, calls and `!`, never
+ * through parentheses (`(o?.a).f()` ends the chain). `o?.a.f(x)`, `o.a?.f(x)` and `xs?.f(x)` are; `o.a.f(x)` is not. */
+function isOptionalChainCall(node: Node): boolean {
+  let link = (node as unknown as { expression: Node }).expression
+  for (;;) {
+    if (link.kind !== SyntaxKind.PropertyAccessExpression && link.kind !== SyntaxKind.ElementAccessExpression && link.kind !== SyntaxKind.CallExpression && link.kind !== SyntaxKind.NonNullExpression) return false
+    if ((link as unknown as { questionDotToken?: unknown }).questionDotToken !== undefined) return true
+    link = (link as unknown as { expression: Node }).expression
+  }
+}
+
+/** The call `selectForm` judges (T-BLT-31, C03.38). A member call that is part of an optional chain on an option-typed
+ * receiver is judged on the PAYLOAD (the row is applied to the value the chain found, D-03 §3), and against the member's
+ * own result (`memberResultOf`, never the chain's `U | undefined`). The recorded node keeps the chain as its receiver and
+ * the chain's type as its type (no schema change, D-10 §5). An option receiver outside an optional chain is judged as it
+ * is, so no form accepts it. */
+function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: TsirExpr | null, args: readonly TsirExpr[], type: TsirType): FormCall {
+  const argTypes = args.map((a) => a.type)
+  if (receiver !== null && isOptionalChainCall(node)) {
+    const types = typeResolverOf(ctx)
+    const resolved = types.resolve(receiver.type)
+    if (resolved.k === "option") {
+      const payload = types.resolve(resolved.some)
+      return { receiver: payload, args: argTypes, result: memberResultOf({ ref }, payload, argTypes, type, types) }
+    }
+  }
+  return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type }
+}
+
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; arguments: readonly Node[] }
   const callee = view.expression
@@ -572,7 +602,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           ? ({ k: "unmodelled", reason: "the call's result type has no TSIR form" } as const)
           : type === undefined
           ? ({ k: "unmodelled", reason: "no facade row models this call" } as const)
-          : selectForm(row, { receiver: receiver === null ? null : receiver.type, args: args.map((a) => a.type), result: type } satisfies FormCall, typeResolverOf(ctx), callShapeFacts(ctx, node, row))
+          : selectForm(row, formCallOf(ctx, node, ref, receiver, args, type), typeResolverOf(ctx), callShapeFacts(ctx, node, row))
       if (selected.k === "form") {
         if (selected.form.id === "Array.isArray") {
           return { k: "typeTest", op: "isArray", arg: args[0]!, value: null, type: type!, span: ctxSpan(ctx, node) }

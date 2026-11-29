@@ -34,15 +34,10 @@ export interface FacadeRow {
   /** Every `TsLean` name `emit` may produce; `facade.test.ts` checks each one exists in real Lean. */
   readonly names: readonly string[]
   readonly emit: (call: FacadeCall) => FacadeEmission | TranslatorRefusal
-  /** The application's Lean result is itself an `Option` (`xs.find(f)`, `xs.at(i)` and `s.at(i)` return `T | undefined`). The call's TSIR type
-   * says the same on a plain receiver, but under an optional chain it is `T | undefined` whether or not the member
-   * returns an option (`undefined` is one value), so the chain lowering (`emitOptionalChainCall`, T-BLT-12) reads it
-   * here: a row that returns an option is flattened into the chain's value, any other is wrapped in `some`. */
-  readonly optionalResult?: true
   /** The Lean result is `Option E` for `E` the receiver's ELEMENT (`xs.find(f)`, `xs.at(i)`: an element of the receiver or
    * absent). When `E` is itself an option (`(W | undefined)[]`) that is `Option (Option W)` while an element `undefined`
-   * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Implies
-   * `optionalResult`; `String.at` is not one (a string's element is a string, never an option). */
+   * and an absent one are one JavaScript value, so the emitter joins it (`flattenOption`, T-BLT-15). Whether the row's
+   * result is an option under an optional chain is `memberResultOf`'s (`@ts-lean/tsir/builtins`, T-BLT-31); `String.at` is not one (a string's element is a string, never an option). */
   readonly elementResult?: true
 }
 
@@ -92,8 +87,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Array.map:idx": receiverLast("TsLean.Array.mapIdxM"),
   "Array.filter": receiverLast("TsLean.Array.filterM"),
   "Array.filter:idx": receiverLast("TsLean.Array.filterIdxM"),
-  "Array.find": { ...receiverLast("TsLean.Array.findM"), optionalResult: true, elementResult: true },
-  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), optionalResult: true, elementResult: true },
+  "Array.find": { ...receiverLast("TsLean.Array.findM"), elementResult: true },
+  "Array.find:idx": { ...receiverLast("TsLean.Array.findIdxM"), elementResult: true },
   "Array.some": receiverLast("TsLean.Array.someM"),
   "Array.some:idx": receiverLast("TsLean.Array.someIdxM"),
   "Array.every": receiverLast("TsLean.Array.everyM"),
@@ -118,7 +113,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // an index out of range is `undefined` (`none`), a fractional index fails `nonIntegral`. The ONLY row that reaches
   // `atIndex`: the bracket read `xs[i]` is `getIndex` (T-BLT-13). Fallible (`JsResult`); the Lean result is already
   // the `T | undefined` option.
-  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), optionalResult: true, elementResult: true },
+  "Array.at": { ...receiverFirst("TsLean.Array.atIndex"), elementResult: true },
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
   "Array.concat": pureFirst("TsLean.Array.concat"),
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
@@ -151,7 +146,7 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   },
   // `s.at(i)` (ECMA-262 §22.1.3.2): the same index rule over UTF-16 code units; one unit, as a one-unit string, or
   // `none`. The only row that reaches `atIdx` (the bracket read `s[i]` is `JsString.get`, T-BLT-13).
-  "String.at": { ...receiverFirst("TsLean.JsString.atIdx"), optionalResult: true },
+  "String.at": { ...receiverFirst("TsLean.JsString.atIdx") },
   // `max`/`min` take the argument LIST (variadic in JS).
   "Math.max": { names: ["TsLean.Math.max"], emit: (call) => ({ fn: "TsLean.Math.max", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },
   "Math.min": { names: ["TsLean.Math.min"], emit: (call) => ({ fn: "TsLean.Math.min", monadic: true, args: [`[${call.bareArgs.join(", ")}]`] }) },

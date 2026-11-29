@@ -17,7 +17,7 @@ import { assignedOuterLocals } from "./loops.ts"
 import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backward-mode.ts"
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
-import { builtinConstant, declResolver } from "@ts-lean/tsir/builtins"
+import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
 import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 
@@ -608,11 +608,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
       // An element-reading row (`find`, `at`) over `(W | undefined)[]` returns `Option (Option W)`: joined (T-BLT-15).
       const elementOption = FACADE[form].elementResult === true && expr.receiver !== null ? elementOptionOf(expr.receiver.type, types, `the library call \`${expr.model}\``) : undefined
-      // The row's result type: on a chain the node's type is `U | undefined`, and a row that does not itself return an
-      // option (every row but the `find` ones, `optionalResult`) has the payload `U` as its own.
+      // The row's result type: on a chain the node's type is `U | undefined`, and the member's own result is decided once,
+      // by `memberResultOf` (T-BLT-31): the chain wraps a member result that is no option and flattens one that is.
       const resultType = types.resolve(expr.type)
-      const wraps = chain !== undefined && FACADE[form].optionalResult !== true
-      const rowResult = wraps && resultType.k === "option" ? types.resolve(resultType.some) : resultType
+      const ref = builtinRef(expr.model)
+      const memberResult = chain === undefined || ref === undefined ? resultType : types.resolve(memberResultOf({ ref }, chain, expr.args.map((a) => a.type), expr.type, types))
+      const wraps = chain !== undefined && memberResult.k !== "option"
+      const rowResult = wraps && resultType.k === "option" ? memberResult : resultType
       const rowCall = (receiverTerm: string | null): FacadeEmission => {
         const emitted = FACADE[form].emit({
           form,
@@ -629,12 +631,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return emitted
       }
       if (chain !== undefined) {
-        if (resultType.k !== "option") {
+        if (resultType.k !== "option" && !isNilType(resultType)) {
           return refuse("TSL-E500", `the library call \`${expr.model}\` on an optional-chain receiver has a \`${resultType.k}\` result: the chain's value is \`T | undefined\`, an option`)
         }
         const payload = ctx.names.fresh("v")
         const plain = rowCall(payload)
-        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, wraps ? "wrap" : "flatten", ctx, elementOption !== undefined)
+        const relation = resultType.k !== "option" ? "unit" : wraps ? "wrap" : "flatten"
+        return emitOptionalChainCall(receiver!, bindings, { fn: plain.fn, monadic: plain.monadic, args: plain.args }, payload, relation, ctx, elementOption !== undefined)
       }
       const { fn: rowFn, monadic, args: all } = rowCall(receiver === null ? null : arg(receiver.doc))
       // C03.25 (T-BLT-25): `JsMap.empty` names no value type, and a receiver position (`new Map<K, V>().size`) or the
