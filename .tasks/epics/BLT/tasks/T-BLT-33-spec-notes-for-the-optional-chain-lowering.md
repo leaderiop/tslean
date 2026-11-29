@@ -3,9 +3,9 @@ id: T-BLT-33
 title: "Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T | null`) are in the spec 008 trigger list"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-BLT-33
+claimed_at: 2026-11-29T14:15:53Z
 size: S
 priority: normal
 depends_on: [T-BLT-12, T-BLT-15, T-BLT-25]
@@ -19,7 +19,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve in the claim commit (normative spec text changes): `grep -rhoE 'CCR-EL-[0-9]+' .tasks .plan spec | sort -u | tail -3`, plus 1
+ccr: CCR-EL-243
 decision: [D-03]
 findings: [C03.40]
 fulfils: []
