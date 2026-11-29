@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
-| [CHK](epics/CHK/README.md) | 14 | 0 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
+| [CHK](epics/CHK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
 | [OUT](epics/OUT/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 63 | 1 | 0 | 0 | 0 | 0 | 174 | 0 | 238 | 81 % |
+| **all** | 62 | 2 | 0 | 0 | 0 | 0 | 174 | 0 | 238 | 81 % |
 
 Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M = 1½, L = 4).
 
@@ -35,7 +35,6 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure |  | S | smt | — |
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped |  | S | process | — |
 | [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does |  | S | smt | — |
-| [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project |  | S | front | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) |  | M | front | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses |  | S | front | — |
@@ -269,7 +268,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C09.23 | Two T-CHK-20 mutation survivors: not walking the children of an unknown node in `scanAnyT… | T-CHK-23 (`done`) | closed |
 | C09.24 | **Capability gap (rest parameters).** TSIR has no rest flag, so after T-CHK-21 every rest… | T-CHK-25 (`done`) | closed |
 | C09.25 | **Soundness (type-level mismatch).** A function TYPE with a rest parameter used only as a… | T-CHK-24 (`done`) | closed |
-| C09.26 | **Invariant (no unsound effect found).** `types.ts` consults `ids` before `refusedEnums`:… | T-CHK-26 (`todo`) | open |
+| C09.26 | **Invariant (no unsound effect found).** `types.ts` consults `ids` before `refusedEnums`:… | T-CHK-26 (`claimed`) | open |
 | C09.27 | **Red main (test pin).** `packages/translate/test/tuples.test.ts` row `callRestTuple` sti… | T-CHK-27 (`done`) | closed |
 | C09.28 | Spec text is stale after T-CHK-11: `spec/components/011-effect-adapter.md` line 393 names… | T-CHK-28 (`todo`) | open |
 | C09.29 | **Soundness-adjacent (dropped signature).** A named interface or object type with a call … | T-CHK-29 (`todo`) | open |
@@ -627,7 +626,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-CHK-23](epics/CHK/tasks/T-CHK-23-trust-scan-survivor-tests.md) | Pin the trust scan's unknown-node behaviour: an any below a panicked node is recorded; the outcome-holder refusal is reached or removed | `done` | impl-T-CHK-23 | S |  | W31 | T-CHK-20, T-CHK-12, T-PIPE-07, T-OUT-05, T-FLOW-11, T-CHK-16 | D-09 | C09.23 | — |
 | [T-CHK-24](epics/CHK/tasks/T-CHK-24-refuse-rest-function-types.md) | A function type with a rest parameter is refused by kind in the type mapper, not mapped to a one-list function type | `done` | impl-T-CHK-24 | S | soundness | W17 | T-CHK-21, T-CHK-06, T-CHK-11 | D-09 | C09.25 | — |
 | [T-CHK-25](epics/CHK/tasks/T-CHK-25-rest-parameter-support.md) | Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted | `done` | impl-chk25 | L |  | W31 | T-FLOW-21, T-CHK-24, T-CHK-21, T-FLOW-22, T-BLT-06, T-BLT-07, T-FLOW-17, T-CHK-13, T-OUT-05, T-FLOW-18, T-BLT-19, T-VAL-06, T-RUN-03, T-RUN-05, T-RUN-06, T-CLAIM-04, T-CHK-14, T-CHK-16, T-OUT-16, T-P3-13 | D-09 | C09.24 | — |
-| [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `todo` | — | S |  | W32 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
+| [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `claimed` | wf-impl-T-CHK-26 | S |  | W32 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
 | [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `done` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
 | [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it | `todo` | — | S |  | W17 | T-CHK-11, T-P5-05 | D-09 | C09.28 | — |
 | [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | `todo` | — | S | soundness | W33 | T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.29 | — |

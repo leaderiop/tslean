@@ -3,9 +3,9 @@ id: T-CHK-26
 title: "A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf-impl-T-CHK-26
+claimed_at: 2026-11-29T10:00:51Z
 size: S
 priority: normal
 depends_on: [T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25]
