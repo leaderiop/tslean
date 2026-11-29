@@ -3,7 +3,7 @@ id: T-BLT-26
 title: "The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test"
 phase: BLT
 lane: process
-status: review
+status: done
 owner: wf3-impl-T-BLT-26
 claimed_at: 2026-11-29T13:46:49Z
 size: S
@@ -90,3 +90,16 @@ No exported decoder accepts a `libCall` whose `form` is missing or not accepted 
 - Deviations: 1. The other exported container codecs (`TsirStmt`, `TsirFunction`, `TsirConst`, `TsirModule`, `TsirProgram`, `Place`) are still structural only: their form rules are version-dependent and applied by `decodeTsirModule`/`decodeTsirProgram`; a direct `Schema.decodeUnknownSync(TsirModule)` skips them, as before. Out of this task's finding (C03.27 names the standalone expression codec); no caller exists (`rg` over packages/ and scripts/). Reviewer may file a follow-up if the Goal's "no exported decoder" is read as covering them.
 - Open: none.
 - Next: a future caller of a standalone expression decodes with `Schema.decodeUnknownSync(TsirExpr, STRICT_PARSE_OPTIONS)` and gets the current-version form rules; a caller holding an older-version expression must go through `decodeTsirModule`.
+
+### 2026-11-29T15:40Z · wf3-rev-T-BLT-26 · review → done
+- Reviewed (§9, independent of the implementer's log): diff is schema.ts, the new test and this task file only (`git diff --stat main...HEAD`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables met (guard option; `rg` finds no value use of `TsirExpr` or any other exported TSIR codec outside `packages/tsir/src/schema.ts` and the new test). Out of scope respected (no schema version or `form` change). Pitfall: `node --experimental-strip-types -e "import('@ts-lean/tsir')"` from packages/front → loads, `TsirExpr` and `decodeTsirProgram` are functions.
+- Acceptance (re-run in the worktree, base 45e7b294 = main, no rebase needed):
+  - `pnpm vitest run packages/tsir/test/expr-codec-forms.test.ts packages/tsir/test/form-migration.test.ts packages/tsir/test/schema.test.ts` → exit 0, 62 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (521 valid, stale-tracker warnings only, by design on a branch)
+  - `node --experimental-strip-types scripts/gen-{corpus-lean,lean-grids,lean-tokens,loop-examples,tsir-goldens}.mjs --check` → each exit 0; `pnpm vitest run packages/tsir` → 25 files, 1786 passed
+- Mutations (reviewer's own, each over the 3 acceptance files; all killed, no survivor): M1 filter detached (exported `TsirExpr` = bare union) → 4 failed; M2 root-only check (no nested walk) → 1 failed; M3 filter swallows the error → 4 failed; M4 validate under `tsir/0.2` → 6 failed; M5 argument bounds dropped → 5 failed; M6 row membership dropped → 3 failed; M7 refusal message without the model → 17 failed; M8 (test) the other-row case given its own form → 1 failed.
+- Probes at the interface (throwaway script, not committed): a libCall with no form inside a block-bodied lambda's `return` → rejected naming `lib:es/Math#floor`; same with a form → accepted; ES model with `form: null` → rejected; non-ES model with a form → rejected; excess key → rejected; a missing form under `spreadMerge` → rejected; `Schema.encodeUnknownSync(TsirExpr)` of a form-less call → rejected.
+- R4: the task lists no regenerated artifact; every generator `--check` exit 0.
+- Full gate (once, worktree, detached): `pnpm check` → exit 1; 89 of 90 steps ok, vitest 5 failed | 10451 passed: the 3 known `evaluate-decision.differential` tests; the known T-TRK-03 timing test in `packages/translate/test/oracle.test.ts` (fixed by T-TRK-36); `packages/cli/test/drt.test.ts` "the right version but `lake build tsl-oracle` fails ..." (the fake lake's stderr came back empty under load, loadavg 30.34 37.10 27.88 during the run). Re-run alone (§11.10): `pnpm vitest run packages/cli/test/drt.test.ts` → 30/30 passed at loadavg 20.53 23.91 24.98. None touches TSIR decoding.
+- Baseline-only: yes (with the one load flake above, passed alone).
+- Deviations judged: 1 (guard the exported `TsirExpr` itself, read under `SCHEMA_VERSION`) accepted: it is the Deliverable's first option and the only sound version for an envelope-less expression. 2 (the exported container codecs `TsirStmt`, `TsirFunction`, `TsirConst`, `TsirModule`, `TsirProgram`, `Place` stay structural) accepted for this task: C03.27 names only the standalone expression codec, the versioned entry points are `decodeTsirProgram`/`decodeTsirModule`, and none of those codecs has a value caller. Recommendation (not filed here): a follow-up that either un-exports those container codecs or documents them as structural-only, if the BLT exit reads the Goal's "no exported decoder" broadly. 3 (untracked `.lake/.lake/`) not committed; harmless.
