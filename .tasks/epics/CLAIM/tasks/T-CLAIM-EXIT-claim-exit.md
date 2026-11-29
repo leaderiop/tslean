@@ -3,7 +3,7 @@ id: T-CLAIM-EXIT
 title: "Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CLAIM
 lane: process
-status: in-progress
+status: review
 owner: wf4-impl-T-CLAIM-EXIT
 claimed_at: 2026-11-29T18:42:16Z
 size: S
@@ -82,10 +82,10 @@ D-01 §6: each epic exit shows with commands that the judgement really has one o
 - **Kept unchanged (regression guards):** everything the CLAIM tasks left.
 
 ## Acceptance criteria
-- [ ] `.tasks/reports/CLAIM-exit.md` exists, with every check of Instructions step 2 recorded as pass (command + output).
-- [ ] `.plan/GLOSSARY.md` has the new and extended rows.
-- [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0, and every C08.* finding shows `closed`.
+- [x] `.tasks/reports/CLAIM-exit.md` exists, with every check of Instructions step 2 recorded as pass (command + output).
+- [x] `.plan/GLOSSARY.md` has the new and extended rows.
+- [x] `pnpm check` exits 0.
+- [x] `node .tasks/tracker.mjs` exits 0, and every C08.* finding shows `closed`.
 
 ## Pitfalls
 - **Fix nothing here.** A failing check reopens the owning task (PROTOCOL §9); record it and set this task `blocked`.
@@ -98,3 +98,24 @@ D-01 §6: each epic exit shows with commands that the judgement really has one o
 
 ### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
 - stale-claim released by claude-orchestrator: no branch `tsl/T-CLAIM-EXIT-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
+
+### 2026-11-29T19:05Z · wf4-impl-T-CLAIM-EXIT · in-progress → review
+- Did: measured the CLAIM exit gate (D-08 §Verification as re-homed by D-10 §8) and wrote `.tasks/reports/CLAIM-exit.md` (sections 0-10, each with its command, its trimmed output and pass/fail). In `.plan/GLOSSARY.md`, added five rows in alphabetical place (Claim level judgement, Combined claims report, Contradiction, `fidelity-refuted`, Stale evidence) and extended two (TESTED(K, seed): K = agreeing cases; ASSUMED: each register entry). No code changed.
+- Acceptance:
+  - [x] report exists, every step-2 check PASS: one `"Quot.sound"` definition (`cli/src/lean/kernel-audit.ts:48`); producers `rg -n -e` exit 1; level words outside claims.ts exit 1; deletion check (see Deviations 1); old formats only in the `verify.ts:543` refusal comment; `pnpm vitest run packages/cli/test/claims.test.ts packages/cli/test/report.test.ts` exit 0, 219 passed; `node scripts/check-report-claims.mjs` exit 0 in 36 s; sorryAx copy exit 1; REFUTED without its replay record exit 1; corpus summary ASSUMED 2015 / BOUNDED 1 / PROVEN 1142 / REFUTED 1 / TESTED 84 / unknown 96 / untested 20; the three T-PS-07 lines hold.
+  - [x] glossary rows: `git diff main...HEAD -- .plan/GLOSSARY.md`: 7 insertions, 2 deletions (5 new rows, 2 extended).
+  - [x] `pnpm check` (branch, detached) exit 0, 950 s, `run-check: all steps passed`; step 90 ok (31977 ms).
+  - [x] `node .tasks/tracker.mjs`: exit 0 on `main` 56449ee2 and in a throwaway detached checkout of this HEAD after `--write` (`244 tasks, 253 findings, 12 decisions valid`). On the branch it exits 1 only on the by-design stale tracker. `.tasks/TRACKER.md` §5 shows C08.1-C08.14 `closed`.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` exit 0 (524 tasks valid, 2 stale-tracker warnings, by design). No generator output can change (no code or fixture touched). `git diff --stat main...HEAD` shows only `.plan/GLOSSARY.md`, `.tasks/reports/CLAIM-exit.md` and this task file. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty.
+- Tree: f2c202623a03bfc86ccc808d6578de23dd522ed2 (before this commit); base 56449ee2.
+- Baseline-only: yes (the 3 `evaluate-decision.differential` KNOWN-FAILUREs only; `oracle.test.ts` passed).
+- Probes: tampered copies of the corpus `tsl-claims/0` (sorryAx in a PROVEN theorem; the REFUTED spec's replay record removed; a TESTED fidelity relabelled REFUTED). Each made the path-mode gate and `checkCorpusClaims` exit 1 with a located violation; the untampered document has 0 corpus-mode violations. This is a verification-only task, so no mutation of the implementation applies.
+- Regenerated artifacts: unchanged (none touched).
+- Flakes: none.
+- Evidence: `.tasks/reports/CLAIM-exit.md`.
+- Deviations:
+  1. Instructions 2, deletion check: the literal `rg -n 'function aggregateVerdict|type Verdict =|…|t\.axioms\.every' packages/*/src` expects nothing and prints 5 lines. None of them is the deleted code: `drt/compare.ts:368` (the DRT bucket `Verdict`, T-P4-05), `translate/model-run.ts:32` (T-OUT-17), `front/lower/call-flows.ts:71` (T-FLOW-11), and `claims.ts:520/623` (string-shape checks in the owner). The scoped forms that T-CLAIM-02 and T-CLAIM-03 used return no match. I recorded this as PASS with the classification (report section 4.1, R1), not as a reopened task. Reviewer: accept or reject.
+  2. `rg -nE` was run as `rg -n -e` (ripgrep 15 reads `-E` as `--encoding`), as earlier exits did.
+  3. "TESTED for every declaration DRT ran": 84 of the 88 are TESTED with K and seed equal to the DRT record. The other 4 (`number-guard-erasure.ts`) had 0 agreeing cases (all 200 outside the model) and are `untested`, which is correct under the K ≥ 1 definition (report section 7).
+- Open: none filed. R1 is a wording note for future exit tasks.
+- Next: the reviewer re-runs the report's commands. The corpus document for the tamper probes is rebuilt with the five gate steps (`verify --gate`, `analyze`, `drt --profile pr`, `report`).
