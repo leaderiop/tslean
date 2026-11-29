@@ -93,7 +93,9 @@ These are D-04's Verification section, as reconciled by D-10.
    - `decode({variant:["a",…]}, U | undefined)` has the tag field `"a"`;
    - an alias-typed record keeps declaration order.
 2. **Deletion check.** Each `rg` returns nothing:
-   - `rg -n 'SENTINEL_SPELLINGS|unambiguous|retype|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE' packages/*/src`
+   - `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|encodingInhabits|tslValueEncoder|ValueTypeContext|stringTyped|sentinelText|UNITS_CACHE' packages/*/src`
+
+     The `retype` alternative is the whole word `\bretype\b` (T-VAL-09, C04.10): it targets DRT's deleted `retype` function, while the front's `retyped` and `acrossRetyping` are the D-09 vocabulary of a value source (Glossary "Value source") and stay. D-04's own wording is not edited (PROTOCOL §10); T-VAL-09 is the reconciliation.
    - `rg -n 'k: "utf16"|k === "utf16"' packages --glob '!packages/tsir/src/value.ts'`
    - `rg -n 'resolveAlias|function numLiteral|function leanStr' packages/translate/src`
    - `rg -n '\.utf16' lean/TsLean`

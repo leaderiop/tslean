@@ -266,7 +266,7 @@ export function resolveShared(v: TslValue): TslValue {
  * bare JSON form with that sentinel (spec 009 §1): canonically `{utf16}`,
  * never the plain string, so no decoder reads it as a number (T-BUG-03,
  * T-P4-12). */
-const SENTINEL_SPELLINGS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
+const NUMBER_SENTINEL_TEXTS: ReadonlySet<string> = new Set(["NaN", "+Inf", "-Inf"])
 
 /** Serialize a `TslValue` to the canonical JSON shape (§1–§5). The wire laws
  * (see the header): `fromJson(toJson(v)) ≡ v`, and `toJson(fromJson(j))` is
@@ -285,7 +285,7 @@ export function toJson(v: TslValue): unknown {
     case "bool": return v.value
     case "undef": return { undef: true }
     case "str":
-      return hasLoneSurrogate(v.value) || SENTINEL_SPELLINGS.has(v.value)
+      return hasLoneSurrogate(v.value) || NUMBER_SENTINEL_TEXTS.has(v.value)
         ? { utf16: utf16Units(v.value) }
         : v.value
     case "arr": return { arr: v.items.map(toJson) }
