@@ -3,7 +3,7 @@ id: T-TRK-36
 title: "The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow"
 phase: TRK
 lane: translate
-status: review
+status: done
 owner: wf3-impl-T-TRK-36
 claimed_at: "2026-11-29T13:27:03Z"
 size: S
@@ -96,3 +96,18 @@ Diagnosis (evidence below):
   - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> `front hygiene: ok`
   - no generator output can change (test file only); `git diff --stat main...HEAD` -> `packages/translate/test/oracle.test.ts` and this task file only; no tracker edits on the branch.
 - Open: none. Note for the reviewer: `cp -a .lake ./.lake` into a fresh worktree that already has a tracked `.lake/` creates `.lake/.lake` (removed here, untracked); copy with `cp -a --reflink=auto <primary>/.lake/. ./.lake/` instead.
+
+### 2026-11-29T15:40Z · wf3-rev-T-TRK-36 · review → done
+- Reviewed (§9) from the task worktree, independently of the implementer's log. Diff vs Deliverables: option (a), `packages/translate/test/oracle.test.ts` only; budgets, fixture and Lean runtime unchanged (Pitfalls respected; `RETRY_BUDGET_MS` still 20000). A late `ok`/`throw` or an unlisted/other-reason `fail` is still rejected (D-01). §7: `git diff --stat main...HEAD` -> the test file and this task file only; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` -> empty. No deviation; the choice of (a) over (b) is justified (no new load-sensitive wait in T-P0-52). Note: an unparseable late line fails via `JSON.parse`'s SyntaxError rather than the disagreement message; still a failure, acceptable.
+- Acceptance re-run:
+  - `pnpm vitest run packages/translate/test/oracle.test.ts` alone, three runs -> exit 0, 13 passed each (loadavg start/end 17.02/14.55, 14.55/16.24, 16.24/17.78). Under this load the probe did not answer within 20 s, so the accepted path was exercised separately (P1/P2 below) and in the full run.
+  - full `pnpm check` on the rebased tree (onto main 45e7b294; detached) -> exit 0, `run-check: all steps passed`; Tests 3 failed / 10447 passed, the 3 = KNOWN-FAILURE `evaluate-decision.differential`; `oracle.test.ts` 13 passed, and the verdict test logged `T-TRK-36 late classified failures (accepted): ...sumUpTo","args":["+Inf"]} -> {"fail":"unsafeNumber"}` (the accepted path ran). **baseline-only: yes.**
+  - `node scripts/check-plan.mjs` -> exit 0 (521 tasks valid; 2 stale-tracker warnings, by design on a branch).
+- Mutations (reviewer's own, each run with `-t 'T-P0-52|T-TRK-03'`, file restored by `git checkout --` after each; P1 base widens `RETRY_BUDGET_MS` to 60000 so the late `unsafeNumber` always lands):
+  - P1 widened window, implementation as is -> exit 0 (late `fail:unsafeNumber` accepted; the fix's purpose on an idle machine).
+  - P2 = P1 + filter replaced by `return false` (main's behaviour) -> exit 1 with `...sumUpTo","args":["+Inf"]} -> {"fail":"unsafeNumber"}`: killed (proves the late answer arrived in P1).
+  - P3 = P1 + `sumUpTo({int:"60000000"})` sent as Node-divergent AND listed in `LATE_FAILS` -> exit 1, `... -> {"ok":{"int":"1799999970000000"}}` rejected while `+Inf` accepted: a late value fails even for a listed request. Killed.
+  - P5 = P1 + `LATE_FAILS` key changed to `["-Inf"]` -> exit 1 (unlisted request's late `fail` rejected). Killed.
+  - Equivalent: dropping `outcome.k === "fail" &&` (a non-`fail` outcome has no `reason`, so the reason comparison already rejects it). Survivors: none.
+- Cheap gates: `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> `front hygiene: ok`; no generator output can change (test file only; R4 n/a, no regenerated artifact listed).
+- Outcome: approved; merged with `--ff-only` by the reviewer from the primary checkout.
