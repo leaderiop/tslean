@@ -3,7 +3,7 @@ id: T-OUT-22
 title: "translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying)"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf4-impl-T-OUT-22
 claimed_at: 2026-11-29T17:47:50Z
 size: M

@@ -242,28 +242,56 @@ export function sourceLeanNames(value: unknown, root: string, out: Set<string> =
   return out
 }
 
-/** The names a declaration of `module` must not invent: its own source names
- * and the module's function, constant and type declaration names. */
-export function declarationNames(declaration: unknown, module: TsirModule | undefined, root: string): ReadonlySet<string> {
-  const out = sourceLeanNames(declaration, root)
+/** The names no declaration of `module` may invent: the module's function,
+ * constant and type declaration names. Computed once per module by
+ * {@link LeanNames.forDeclaration} (T-OUT-22: per declaration it made the
+ * module's translation quadratic in its declarations). */
+export function moduleDeclarationNames(module: TsirModule | undefined, root: string): ReadonlySet<string> {
+  const out = new Set<string>()
   for (const fn of module?.functions ?? []) out.add(declLeanName(fn.name, root))
   for (const c of module?.constants ?? []) out.add(declLeanName(c.name, root))
   for (const t of module?.types ?? []) out.add(declName(t.id, t.k))
   return out
 }
 
+/** The names a declaration of `module` must not invent: its own source names
+ * and the module's function, constant and type declaration names. */
+export function declarationNames(declaration: unknown, module: TsirModule | undefined, root: string): ReadonlySet<string> {
+  const out = sourceLeanNames(declaration, root)
+  for (const name of moduleDeclarationNames(module, root)) out.add(name)
+  return out
+}
+
+/** A set of reserved names with the set of their `_` prefixes (`a_b_c` holds
+ * `a` and `a_b`): what {@link reservingFresh} refuses. Build a module's once
+ * and layer each declaration's own on it ({@link reservedLayer}). */
+export interface Reserved {
+  has(name: string): boolean
+  hasPrefix(name: string): boolean
+}
+
+/** The {@link Reserved} of `names`, over `parent` (the module's, when the
+ * names are a declaration's own). */
+export function reservedLayer(names: ReadonlySet<string>, parent?: Reserved): Reserved {
+  const prefixes = new Set<string>()
+  for (const name of names) {
+    for (let i = name.indexOf("_"); i > 0; i = name.indexOf("_", i + 1)) prefixes.add(name.slice(0, i))
+  }
+  return {
+    has: (name) => names.has(name) || (parent?.has(name) ?? false),
+    hasPrefix: (name) => prefixes.has(name) || (parent?.hasPrefix(name) ?? false),
+  }
+}
+
 /** A `fresh` that never returns a name {@link declarationNames} (or the
  * vocabulary) holds, nor one a held name extends with `_…` (see the module
  * comment). `generated`, when given, records each name handed out. */
-export function reservingFresh(fresh: (base: string) => string, reserved: ReadonlySet<string>, root: string, generated?: Set<string>): (base: string) => string {
-  const prefixes = new Set<string>()
-  for (const name of reserved) {
-    for (let i = name.indexOf("_"); i > 0; i = name.indexOf("_", i + 1)) prefixes.add(name.slice(0, i))
-  }
+export function reservingFresh(fresh: (base: string) => string, reserved: ReadonlySet<string> | Reserved, root: string, generated?: Set<string>): (base: string) => string {
+  const held: Reserved = reserved instanceof Set ? reservedLayer(reserved) : (reserved as Reserved)
   // The vocabulary SET only: the type-name pattern would hold for every
   // candidate of a base like `Record_X` (a function of that name), and the
   // module's own type names are in `reserved` already.
-  const collides = (name: string): boolean => reserved.has(name) || prefixes.has(name) || inVocabulary(name, root)
+  const collides = (name: string): boolean => held.has(name) || held.hasPrefix(name) || inVocabulary(name, root)
   return (base: string): string => {
     let name = fresh(base)
     while (collides(name)) name = fresh(base)
@@ -424,6 +452,17 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
     return order
   }
 
+  // The module's part of every declaration's reserved names, built once per module (T-OUT-22).
+  const moduleLayers = new Map<string, Reserved>()
+  const moduleReserved = (path: string): Reserved => {
+    let layer = moduleLayers.get(path)
+    if (layer === undefined) {
+      layer = reservedLayer(moduleDeclarationNames(modules.get(path), root))
+      moduleLayers.set(path, layer)
+    }
+    return layer
+  }
+
   const forDeclaration = (id: string): DeclarationNames => {
     const declared = index.declaration(id)
     if (declared === undefined || declared.kind === "type") return bug(`forDeclaration(${id}): not a function or constant of the program`)
@@ -433,21 +472,21 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
     if (expected !== id) bug(`forDeclaration(${id}) out of emission order (callee-first over constants and functions): ${expected ?? "nothing"} is next in ${declared.module}`)
     order.next += 1
     handed.add(id)
-    const module = modules.get(declared.module)
     const vocabulary = (name: string): boolean => isEmitterVocabulary(name, root)
     let source: TsirFunction | TsirConst
-    let reserved: ReadonlySet<string>
+    let own: ReadonlySet<string>
     if (declared.kind === "function") {
       const fn = withEmissionNames(declared.node, vocabulary)
       source = fn
-      reserved = declarationNames(fn, module, root)
+      own = sourceLeanNames(fn, root)
     } else {
       const value = exprWithEmissionNames(declared.node.value, vocabulary)
       source = { ...declared.node, value }
-      reserved = declarationNames(value, module, root)
+      own = sourceLeanNames(value, root)
     }
+    // `declarationNames`, as the module's layer (once per module) under the declaration's own names.
     const invented = new Set<string>()
-    const fresh = reservingFresh(moduleFresh(declared.module), reserved, root, invented)
+    const fresh = reservingFresh(moduleFresh(declared.module), reservedLayer(own, moduleReserved(declared.module)), root, invented)
     return { source, local: localName, fresh, invented }
   }
 

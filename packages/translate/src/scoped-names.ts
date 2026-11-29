@@ -40,7 +40,80 @@ import { idName } from "@ts-lean/tsir"
  * binding, so the Lean means what the document means (and a shadowing `let
  * mut` elaborates). */
 
-type Env = ReadonlyMap<string, string>
+/** A point of the walk: the bindings visible there. An `Env` is a handle on
+ * ONE mutable binding table per walk (T-OUT-22): binding a local appends to
+ * an undo log instead of copying the table, and reading through an `Env`
+ * first rolls the table back to the point that `Env` names. The walk is
+ * depth-first, so every `Env` is read only while it is on the current path
+ * (a scope's handle is used again after its sub-scopes are done, never after
+ * a sibling of its own was bound); a handle read off that path is an internal
+ * error, never a silent misreading. Each binding is undone at most once, so
+ * the walk is linear in the bindings of a function where a copy per binding
+ * was quadratic (20,000 locals: 32 s). */
+interface Env {
+  /** The emitted id `id` is bound to here, if any. */
+  get(id: string): string | undefined
+}
+
+/** The binding table of one walk: the visible bindings, how many of them
+ * hold each emitted name (a multiset: the hidden-outer entries repeat a
+ * name), the undo log, and the path of live handles. */
+interface Table {
+  readonly bound: Map<string, string>
+  readonly taken: Map<string, number>
+  readonly log: { readonly key: string; readonly before: string | undefined }[]
+  readonly path: Scope[]
+}
+
+class Scope implements Env {
+  constructor(
+    readonly table: Table,
+    /** The index of this handle in `table.path`. */
+    readonly depth: number,
+    /** The length of the undo log at this point. */
+    readonly mark: number,
+  ) {}
+
+  /** The empty environment of a new walk. */
+  static root(): Scope {
+    const table: Table = { bound: new Map(), taken: new Map(), log: [], path: [] }
+    const scope = new Scope(table, 0, 0)
+    table.path.push(scope)
+    return scope
+  }
+
+  /** Make the table hold exactly the bindings of this point. */
+  enter(): Table {
+    const t = this.table
+    if (t.path[this.depth] !== this) throw new Error("ts-lean internal error: a scoped-name environment was read after the walk left it")
+    while (t.log.length > this.mark) {
+      const { key, before } = t.log.pop()!
+      put(t, key, before)
+    }
+    t.path.length = this.depth + 1
+    return t
+  }
+
+  get(id: string): string | undefined {
+    return this.enter().bound.get(id)
+  }
+}
+
+/** Set (or, with `undefined`, remove) `key` in the table, keeping `taken`. */
+function put(t: Table, key: string, value: string | undefined): void {
+  const old = t.bound.get(key)
+  if (old !== undefined) {
+    const n = t.taken.get(old)! - 1
+    if (n === 0) t.taken.delete(old)
+    else t.taken.set(old, n)
+  }
+  if (value === undefined) {
+    t.bound.delete(key)
+  } else {
+    t.bound.set(key, value)
+    t.taken.set(value, (t.taken.get(value) ?? 0) + 1)
+  }
+}
 
 /** Is a source spelling one the emitted Lean uses unqualified
  * (`LeanNames.isVocabulary`: the root namespace is part of it)? */
@@ -48,7 +121,7 @@ export type IsVocabulary = (name: string) => boolean
 
 /** A function whose local ids are its emitted names. */
 export function withEmissionNames(fn: TsirFunction, isVocabulary: IsVocabulary): TsirFunction {
-  let env: Env = new Map()
+  let env: Env = Scope.root()
   const params: TsirParam[] = []
   for (const p of fn.params) {
     const [next, id] = bind(env, p.id, isVocabulary)
@@ -69,7 +142,7 @@ export function withEmissionNames(fn: TsirFunction, isVocabulary: IsVocabulary):
 
 /** A constant initialiser whose lambda parameters are named for emission. */
 export function exprWithEmissionNames(e: TsirExpr, isVocabulary: IsVocabulary): TsirExpr {
-  return walks(isVocabulary).expr(e, new Map())
+  return walks(isVocabulary).expr(e, Scope.root())
 }
 
 /** The source spelling of an id: `l:x#2` → `x`. */
@@ -78,25 +151,32 @@ const sourceName = (id: string): string => idName(id)
 /** Bind `id` in `env`: its emitted id is the source name when that is free
  * among the visible bindings, else the unique id itself. */
 function bind(env: Env, id: string, isVocabulary: IsVocabulary): [Env, LocalId] {
-  const taken = new Set(env.values())
+  const scope = env as Scope
+  const t = scope.enter()
+  const taken = (name: string): boolean => t.taken.has(name)
   const base = `l:${sourceName(id)}`
   const vocabulary = isVocabulary(sourceName(id))
-  let emitted = !taken.has(base) && !vocabulary ? base : id
+  let emitted = !taken(base) && !vocabulary ? base : id
   // `l:x` itself taken by a binding of another id (`l:x#2`, bound before it in
   // the walk), or the id itself visible (an earlier spelling's repeated id), or
   // a vocabulary spelling's first binding (`l:none`): a spelling the front-end
   // never issues.
-  if (taken.has(emitted) || (vocabulary && emitted === base)) emitted = `${base}#0`
-  while (taken.has(emitted)) emitted = `${emitted}0`
-  const next = new Map(env)
+  if (taken(emitted) || (vocabulary && emitted === base)) emitted = `${base}#0`
+  while (taken(emitted)) emitted = `${emitted}0`
+  const set = (key: string, value: string): void => {
+    t.log.push({ key, before: t.bound.get(key) })
+    put(t, key, value)
+  }
   // A repeated id (earlier spelling) hides its outer binding from TSIR, not
   // from Lean: the outer Lean name stays in scope, so it stays taken (kept
   // under a key no id spells). Otherwise a third binding of the id took the
   // first one's name back, and a `let mut` of it failed to elaborate
   // ("mutable variable cannot be shadowed"; reviewer, T-P0-58).
-  const hidden = env.get(id)
-  if (hidden !== undefined) next.set(`\u0000${hidden}`, hidden)
-  next.set(id, emitted)
+  const hidden = t.bound.get(id)
+  if (hidden !== undefined) set(`\u0000${hidden}`, hidden)
+  set(id, emitted)
+  const next = new Scope(t, scope.depth + 1, t.log.length)
+  t.path.push(next)
   return [next, emitted as LocalId]
 }
 
