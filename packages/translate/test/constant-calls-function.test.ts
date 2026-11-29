@@ -563,6 +563,11 @@ describe("a constant that calls a module function using a modelled, pure library
       ["FRAC", /leaves the verified model when the module loads: `Math\.floor\(<a non-integral number>\)`/],
       ["SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
       ["DIRECT_SORTED", /leaves the verified model when the module loads: `sort\(compare\)` of 3 elements/],
+      // the walk naming the external ends on a cycle (a self-recursive callee, a mutually recursive pair)
+      ["RC", /calls `rec`, which reaches an external library operation that has no model: `es\/Math#random`/],
+      ["PP", /calls `pong`, which reaches an external library operation that has no model: `es\/DateConstructor#now`/],
+      // an impure function passed as a value is reached over the value edge, and named
+      ["VV", /calls `viaValue`, which reaches an external library operation that has no model: `es\/Math#random`/],
     ] as const) {
       expect({ name, status: of(name).status, code: of(name).code }).toEqual({ name, status: "refused", code: "TSL-E502" })
       expect(of(name).detail, name).toMatch(detail)
@@ -580,7 +585,13 @@ describe("a constant that calls a module function using a modelled, pure library
     const o = outcomeOf(formless, "H", dir)
     expect({ status: o.status, code: o.code }).toEqual({ status: "refused", code: "TSL-E502" })
     expect(o.detail).toMatch(/calls `half`, which uses the library call `lib:es\/Math#floor`, which has no facade form/)
+    // Two formless calls (`Math.max(a, Math.abs(b))`): the refusal names the first one the walk meets, the outer `max`.
+    const twoFormless = { ...mod, functions: mod.functions.map((f) => (f.name === "biggest" ? ({ ...f, body: erase(f.body) } as typeof f) : f)) } as TsirModule
+    const b = outcomeOf(twoFormless, "B", dir)
+    expect({ status: b.status, code: b.code }).toEqual({ status: "refused", code: "TSL-E502" })
+    expect(b.detail).toMatch(/calls `biggest`, which uses the library call `lib:es\/Math#max`, which has no facade form/)
     // Control: the same module with the forms is emitted.
     expect(outcomeOf(mod, "H", dir).status).toBe("emitted")
+    expect(outcomeOf(mod, "B", dir).status).toBe("emitted")
   })
 })

@@ -3,7 +3,7 @@ id: T-OUT-19
 title: "A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a \"library effect\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: wf2-impl-T-OUT-19
 claimed_at: 2026-11-29T11:22:35Z
 size: S
@@ -115,3 +115,19 @@ relates: [T-OUT-15, T-OUT-17, T-OUT-18]
   - [ ] **F3 (optional, M10):** `unmodelledLibraryCall` says "the first library call"; no row has two formless calls, so "first" is not pinned. Either add a second formless call to the erased-form row and assert the first is named, or drop "first" from the doc comment.
   - [ ] Update the handoff: the new rows, the mutation re-runs for M6 and M11, the test count.
 - Baseline-only: not evaluated (no full run: changes requested before §9 step 5).
+
+### 2026-11-29T13:50Z · wf2-impl-T-OUT-19 · in-progress → review
+- Did (review findings of wf2-rev-T-OUT-19, test-only, no change to `funs.ts`):
+  - [x] **F1 (M11):** `library-impure` gains `rec` (self-recursive, `Math.random()` at its base) with `RC = rec(2)`, and `ping` (`Date.now()` at its base) / `pong` (calls `ping`) with `PP = pong(1)`; asserted refused TSL-E502 naming `es/Math#random` / `es/DateConstructor#now`. Deviation from the review's wording: the recursive call is written FIRST (`n > 0 ? rec(n - 1) : Math.random()`, same for `ping`). With the review's order (external first), `firstExternal` meets the external before re-entering the cycle, and M11 still SURVIVED (76 passed, measured); with the recursive edge first the walk re-enters the cycle, so without the guard `translate()` recurses without end.
+  - [x] **F2 (M6):** `library-impure` gains `apply(f)` / `viaValue()` (`apply(roll)`) with `VV = viaValue()`; asserted `/calls \`viaValue\`, which reaches an external library operation that has no model: \`es\/Math#random\`/`.
+  - [x] **F3 (M10, optional, done):** the formless-call row also erases the forms of `biggest` (`Math.max(a, Math.abs(b))`, two formless calls) and asserts the detail names the first, `lib:es/Math#max`; control: `B` is emitted with the forms.
+  - [x] Handoff updated (this entry).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts packages/translate/test/constant-initialiser-17.test.ts` → exit 0, 76 passed (65 + 11; the new rows are assertions inside the existing `it`s, so the count is unchanged)
+  - Mutation re-runs (`python3 /tmp/claude-1002/-home-yopu-Project-Perso-tslean/540e1bc2-431b-4713-9ed8-e31893399757/scratchpad/wf2-impl-T-OUT-19-fix/mutate-fix.py`, against the two files above): M6 `value` edge dropped from firstExternal → KILLED (1 failed); M10 unmodelledLibraryCall keeps the last call → KILLED (1 failed); M11 `seen` guard of firstExternal removed → KILLED (1 failed). With the reviewer's 12: 10 killed, 2 survivors, both equivalent (M2, M12).
+  - `pnpm exec vitest run packages/translate` → 938 passed, 1 failed: only the oracle T-TRK-03 test known failing on main (loadavg 17.93 16.85 18.04)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 520 tasks valid (2 warnings: trackers stale, by design on a branch)
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → each exit 0 (byte-identical)
+- Baseline-only: not re-run in full (test and fixture change only; the full run is the reviewer's, §9 step 5)
+- Files: `packages/translate/test/constant-calls-function.test.ts`, `packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts` (both inside touches)
+- Open: none.
