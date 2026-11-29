@@ -3,9 +3,9 @@ id: T-BLT-24
 title: "Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind"
 phase: BLT
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: claude-blt24
+claimed_at: 2026-11-29T09:26:54Z
 size: S
 priority: critical-path
 depends_on: [T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05]
