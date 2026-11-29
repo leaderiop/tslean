@@ -3,7 +3,7 @@ id: T-TRK-14
 title: "Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root)"
 phase: TRK
 lane: process
-status: review
+status: done
 owner: wf2-impl-T-TRK-14
 claimed_at: 2026-11-29T12:09:05Z
 size: S
@@ -151,3 +151,17 @@ A self-test check step would also kill these mutants, but a check step is a regi
 - Deviations: none new (the earlier file rename stays accepted).
 - Open: none.
 - Next: F1 to F4 addressed; rebase onto main before the §9 full run.
+
+### 2026-11-29T14:45Z · wf2-rev-T-TRK-14 · review → done
+- Re-review of F1 to F4 from the task worktree, then rebased onto main 570228b7 (clean, 6 commits replayed). Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff --stat main...HEAD` → the task file, `tests/check-step-10-adapter.test.ts`, `vitest.config.ts` only (inside `touches`). Deviations: none new; the earlier rename stays accepted.
+- F1 (SIGKILL case), F2 (`stale` copy, flag and `env` forwarding), F3 (survivors recorded KILLED) and F4 (box reworded, baseline-only note) verified in the file and by the mutants below. All closed.
+- Acceptance re-run (before rebase): `npx vitest run --project spawning tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts` → exit 0, 11 passed; `npx vitest run --project unit tests/vitest-projects.test.ts` → 7 passed; `node scripts/check-plan.mjs` → exit 0; `git status --short` clean after. After rebase: `npx vitest run tests/check-step-10-adapter.test.ts tests/vitest-projects.test.ts` → 18 passed; `node scripts/check-plan.mjs` → exit 0.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. No generator input in the diff.
+- Independent mutations (private script, perl on the real file, `--project spawning tests/check-step-10-adapter.test.ts`, restored with `git checkout`; tree clean after):
+  - adapter: status `>1` clamped to 1 KILLED (1, `exit(7)` case); `result.signal ? 0 : …` KILLED (1, SIGKILL case); `args.slice(1)` HANGS (a bare `node` waits on the inherited stdin; spawnSync cannot be interrupted by the vitest timeout, so the run never completes: not a silent pass); appends `--check-trackers` KILLED (6); `defaultGit` cwd overridden to `process.cwd()` KILLED (3); stdin `ignore` SURVIVED (equivalent: check-plan reads no stdin).
+  - step: forces `TSL_CHECK_TRACKERS=1` KILLED (1); forces `=0` KILLED (3); `runNode` result zeroed KILLED (3); `git` fixed to `"main\n"` SURVIVED (equivalent on a scratch repo whose branch is main; the implementer's git-root mutant was killed).
+  - test: the `stale` fixture left fresh KILLED (2); the advisory env replaced by strict KILLED (1); SIGKILL replaced by `exit(1)` SURVIVED (expected: a weakening of the probe, not of a check).
+- R4: the task lists no regenerated artifact; nothing to regenerate.
+- Full check on the rebased tree (detached, `.tmp/full-check.log`) → exit 1; 89 of 90 steps ok, `vitest` FAILED: 10432 tests, 5 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, `packages/translate/test/oracle.test.ts` "no request that Node diverged on … (T-TRK-03)" (known failing on main, being diagnosed elsewhere), and `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored …)" with reason `lake env lean --version reports ""` (the toolchain probe starved under load, the same flake the implementer saw). Re-run alone: `npx vitest run --project spawning packages/cli/test/oracle-build.test.ts` → 20 passed; loadavg 4.87 10.52 12.21 before, 4.05 9.97 12.00 after (§11.10). `tests/check-step-10-adapter.test.ts` passed in the run (11 tests, 3409 ms).
+- baseline-only: yes (the known baseline, the known-on-main T-TRK-03 oracle test, and one load flake that passes alone; nothing in the diff touches the oracle or the Lean toolchain).
+- Outcome: approved; merged with `git merge --ff-only` from the primary checkout, both trackers regenerated on main.
