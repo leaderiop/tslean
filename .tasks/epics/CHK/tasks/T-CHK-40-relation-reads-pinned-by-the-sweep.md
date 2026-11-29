@@ -3,9 +3,9 @@ id: T-CHK-40
 title: "The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-CHK-40
+claimed_at: 2026-11-29T14:41:07Z
 size: S
 priority: normal
 depends_on: [T-CHK-13, T-CHK-14, T-FLOW-22, T-CHK-43]
