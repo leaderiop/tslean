@@ -30,6 +30,7 @@ const NUM: TsirType = { k: "num" }
 const lit = (value: number): TsirExpr => ({ k: "lit", value, type: NUM, span: SPAN }) as unknown as TsirExpr
 const variable = (ref: string, type: TsirType = NUM): TsirExpr => ({ k: "var", ref, type, span: SPAN }) as unknown as TsirExpr
 const ret = (value: TsirExpr): TsirStmt => ({ k: "return", value }) as unknown as TsirStmt
+const num = (op: string, args: readonly TsirExpr[], type: TsirType = NUM): TsirExpr => ({ k: "num", op, args, type, span: SPAN }) as unknown as TsirExpr
 
 /* ------------------------------------------------------------------ *
  * The generated cases
@@ -119,4 +120,54 @@ describe("translate() is linear in the declarations of a module (lean-names.ts: 
     const translation = linearIn(topLevel, 5_000)
     expect([...translation.declarations.values()].filter((d) => d.kind === "function" && d.status === "emitted")).toHaveLength(5_000)
   }, 180_000)
+})
+
+describe("the module's reserved names reach every declaration (the per-module layer is shared, not lost)", () => {
+  // `p` counts up in a loop: alone, its supply invents `loop_1` (and `loop_1_st`, `loop_1_…` from it), `lt_2` and
+  // `add_3`. Beside module functions spelled like those candidates, the supply skips them: a function spelled exactly like
+  // a candidate (`lt_2`), and one that extends a candidate with `_…` (`loop_1_st`). The module `a.ts` is emitted first,
+  // so a layer built for the first module and reused for `b.ts` would be seen.
+  const loopUp = (path: string): TsirModule["functions"][number] =>
+    functionOf(path, "p", {
+      params: { a: NUM },
+      result: NUM,
+      body: [
+        { k: "let", id: "l:s", name: "s", type: NUM, mutable: true, init: variable("l:a") } as unknown as TsirStmt,
+        {
+          k: "loop",
+          init: [],
+          cond: num("lt", [variable("l:s"), lit(10)], { k: "bool" } as TsirType),
+          update: [],
+          body: [{ k: "assign", target: { k: "local", local: "l:s" }, value: num("add", [variable("l:s"), lit(1)]) }],
+        } as unknown as TsirStmt,
+        ret(variable("l:s")),
+      ],
+    })
+  const constant = (path: string, name: string): TsirModule["functions"][number] => functionOf(path, name, { result: NUM, body: [ret(lit(0))] })
+  const invented = (translation: Translation, path: string): readonly string[] => {
+    const outcome = translation.declarations.get(`v:${path}#p`)
+    expect(outcome?.status).toBe("emitted")
+    return outcome?.status === "emitted" ? outcome.invented : []
+  }
+
+  it("alone, `p` invents the candidates the namesakes below are spelled like", () => {
+    expect(invented(translate([moduleOf("b.ts", { functions: [loopUp("b.ts")] })]), "b.ts")).toEqual(["loop_1", "lt_2", "add_3"])
+  })
+
+  it("beside its namesakes, `p` invents none of their names, nor a name one of them extends with `_…`", () => {
+    const namesakes = ["loop_1_st", "lt_2", "lt_3", "lt_4", "lt_5", "add_3", "add_4", "add_5", "add_6"]
+    const translation = translate([
+      moduleOf("a.ts", { functions: [loopUp("a.ts"), constant("a.ts", "q")] }),
+      moduleOf("b.ts", { functions: [loopUp("b.ts"), ...namesakes.map((name) => constant("b.ts", name))] }),
+    ])
+    expect(translation.projectRefusals).toEqual([])
+    const names = invented(translation, "b.ts")
+    expect(names).toHaveLength(3)
+    for (const name of names) {
+      expect(namesakes, name).not.toContain(name)
+      expect(namesakes.filter((held) => held.startsWith(`${name}_`)), name).toEqual([])
+    }
+    // `a.ts` has no namesakes: its supply is the one `p` has alone.
+    expect(invented(translation, "a.ts")).toEqual(["loop_1", "lt_2", "add_3"])
+  })
 })
