@@ -59,6 +59,7 @@ When BLT is done, adding a built-in means one catalogue row, one `FACADE` entry,
 | C03.43 | An optional chain over a literal `undefined`/`null` receiver emits an untyped `none` that Lean cannot elaborate (`(undefined as {n: number} \| undefined)?.n`); T-FLOW-16 interaction noted | T-BLT-34 |
 | C03.44 | Loud Lean elaboration gap: an empty array literal bound to a typed local is emitted untyped (`xs.length` does not elaborate) | T-BLT-35 |
 | C03.45 | `Set.new:array` refuses an array of a string-literal subtype with the same Lean carrier (`new Set<string>(Lit[])`), TSL-E205 since T-BLT-24 | T-BLT-36 |
+| C03.46 | `x ?? d` with a never-nullish left operand (`x: number`) and a non-option `d` emits `Logic.nullish` over a `JsNum` (no instance: Lean rejects it) | T-BLT-37 |
 
 ## Decisions
 - **D-03, the catalogue design (Option A′).**
@@ -166,6 +167,7 @@ Grey nodes are other epics or `.plan` tasks. Edges into grey nodes show which la
 - **T-BLT-33 amended, T-BLT-34 filed** (2026-10-08, PROTOCOL §6.5, from the T-BLT-15 reviewer's open items). T-BLT-33 (still `todo`, unclaimed) also names T-BLT-15's two `TSL-E500` refusals (a nested option, an array of `T | null`) in the spec 008 trigger list, same CCR; it now depends on T-BLT-15 as well. T-BLT-34 is the translator task for the three loud, pre-existing option shapes Lean rejects (`xs[i] ?? d` with an option `d`, `reduce` with an option accumulator, `filter` by an inferred type predicate), with Node-vs-Lean rows in `nested-option.test.ts` (already spawning, so no `vitest.config.ts` edge), plus the derived `elementResult` pin in `facade.test.ts` (M13). It follows T-BLT-31 and T-BLT-32 on `translate/src/expr.ts`, `facade.ts` and `facade.test.ts` (V8).
 - **T-BLT-34 amended** (2026-10-08, PROTOCOL §6.5, from the T-CHK-31 reviewer's unfiled probe, finding C03.43). Item 4: `(undefined as {n: number} | undefined)?.n` translates to `Option.map (fun o => o.n) none` and Lean rejects the untyped `none` (loud; `main` fails identically; unrelated to `switch`). It fits T-BLT-34 (loud option shapes Lean rejects; same files `expr.ts` and `nested-option.test.ts`, no new `touches`, no new edge). T-FLOW-16 (`x as T` unwraps) does not change the literal-receiver emission; the task records the interaction and re-runs its rows after T-FLOW-16.
 - **T-BLT-36 filed** (2026-11-29, PROTOCOL §6.5, `[wf2-hygiene]`, finding C03.45). `Set.new:array` accepts an array whose element type is a string-literal subtype with the same Lean carrier; ordered after T-BLT-25 and T-BLT-31 (both touch `packages/tsir/src/builtins/forms.ts`, V8). T-BLT-EXIT depends on it.
+- **T-BLT-37 filed** (2026-11-29, PROTOCOL §6 step 5, `[wf5-impl-T-BLT-34]`, finding C03.46). `x ?? d` over a left operand that is never nullish lowers to the left operand for every right operand (T-BLT-34 does it for an option right operand only, because `expr.test.ts` pins `Logic.nullish` on a hand-built `x ?? 5`). Ordered after T-BLT-34, T-BLT-35, T-FLOW-31, T-FLOW-32, T-VAL-08 and T-OUT-23 (`translate/src/expr.ts`, V8). T-BLT-EXIT depends on it.
 
 ## Expected CCRs
 One CCR per spec-changing task, reserved at claim (PROTOCOL §8):
