@@ -3,7 +3,7 @@ id: T-VAL-09
 title: "The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped"
 phase: VAL
 lane: process
-status: review
+status: done
 owner: wf2-impl-T-VAL-09
 claimed_at: 2026-11-29T11:56:57Z
 size: S
@@ -86,3 +86,15 @@ On `main` it returns two kinds of hit, neither a surviving workaround:
 - Scope: `git diff --stat main...HEAD` → `.tasks/epics/VAL/README.md`, this task file, `packages/tsir/src/value.ts` only; no tracker edits.
 - Mutations: none asked for (a rename, no new test).
 - Open: none.
+
+### 2026-11-29T13:45Z · wf2-rev-T-VAL-09 · review → done
+- Reviewed (§9, a different agent): diff = `packages/tsir/src/value.ts` (2-line rename, no behaviour change), the VAL README Exit gate (`retype` → `\bretype\b` plus the reason), this task file; matches Deliverables; D-04 not edited (Out of scope); front `retyped` untouched (Pitfall). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviation (README gate still omits `encodeValue|decodeValue`) judged acceptable: pre-existing, not a Deliverable, and the acceptance grep with both names prints nothing; T-VAL-EXIT's criterion carries them.
+- Acceptance (re-run on the branch):
+  - `rg -n 'SENTINEL_SPELLINGS|unambiguous|\bretype\b|…|encodeValue|decodeValue' packages/*/src` → no output, exit 1
+  - `rg -n 'retype' packages/drt/src packages/smt/src packages/cli/src packages/translate/src packages/tsir/src` → no output, exit 1 (substring hits only in `packages/front/src/value-sources.ts` 9, `ownership/exact.ts` 2)
+  - `pnpm vitest run packages/tsir/test` → 24 files, 1780 passed; no fixture/golden in the diff
+  - `node scripts/check-plan.mjs` → exit 0 (520 valid, 2 stale-tracker warnings by design)
+- Mutations (4 killed, 0 survivors): M1 drop `|| NUMBER_SENTINEL_TEXTS.has(…)` → 4 tsir tests fail; M2 drop `"-Inf"` from the set → 4 fail; M3 gate probes: an `export function retype` added to `drt/src/compare.ts` is matched by the narrowed gate, and reverting the rename (`SENTINEL_SPELLINGS`) is matched (2 lines) — the narrowing loses no workaround detection; M4 partial rename → `pnpm typecheck:packages` TS2304.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok.
+- Rebased onto `main` 28152b49 (plan-only commits); R4: no regenerated artifact listed, none to regenerate.
+- Full `pnpm check` (once, rebased tree) → exit 1, 89/90 steps ok; vitest 10398 tests, 4 failed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests and `packages/translate/test/oracle.test.ts` "… within the old 20 s window (T-TRK-03)" (known failing on `main`, under diagnosis by another agent). Re-run alone → 1 passed; loadavg 18.89 23.80 20.90 before, 18.26 23.58 20.85 after. baseline-only: yes.
