@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -864,7 +864,7 @@ describe("T-CLAIM-10 (C08.13): the corpus module fixtures/apps/spec-claims.ts en
     project = mkdtempSync(join(tmpdir(), "tsl-spec-claims-"))
     mkdirSync(join(project, "apps"))
     writeFileSync(join(project, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "esnext", moduleResolution: "bundler", noEmit: true }, include: ["./apps/**/*.ts"] }))
-    copyFileSync(join(process.cwd(), "fixtures/apps/spec-claims.ts"), join(project, "apps/spec-claims.ts"))
+    writeFileSync(join(project, "apps/spec-claims.ts"), readFileSync(join(process.cwd(), "fixtures/apps/spec-claims.ts"), "utf8"))
     const tsconfig = join(project, "tsconfig.json")
     expect(cli(["verify", "--project", tsconfig, "--report", join(project, "verify.json")])).toBe(0)
     expect(cli(["analyze", "--project", tsconfig, "--out", join(project, "smt.json")])).toBe(0)
