@@ -359,4 +359,5 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-FLOW-25](../.tasks/epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `claimed` | wf5-impl-T-FLOW-25 | `packages/translate/src/expr.ts`, `packages/translate/test/nullish-non-option-left.test.ts`, `packages/translate/test/fixtures/nullish-non-option-left/**` |
 | [T-BLT-36](../.tasks/epics/BLT/tasks/T-BLT-36-set-from-an-array-of-a-literal-subtype.md) | Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[])) | `claimed` | wf5-impl-T-BLT-36 | `packages/tsir/src/builtins/forms.ts`, `packages/tsir/test/builtins-forms-constructors.test.ts`, `packages/front/test/collection-constructor-refusals.test.ts`, `packages/front/test/fixtures/collection-constructor-refusals/**` |
