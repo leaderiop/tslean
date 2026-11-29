@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
-import { probeNativeReads } from "../src/tsapi.ts"
+import { withProject } from "../src/project.ts"
+import { scanAnyTypedValues } from "../src/trust.ts"
+import { CheckerPanicError, probeNativeReads } from "../src/tsapi.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -123,5 +125,55 @@ describe("empty tuple never loses the program (T-CHK-20)", () => {
     expect(cls?.codes).toEqual(["TSL-E241"])
     expect(faulted.program.diagnostics.find((d) => d.code === "TSL-E241")?.message).toMatch(/so Held(\.get)? is not trusted as free of/)
     expect(faulted.outcomes.find((o) => o.decl === `v:${dir}/input.ts#ok`)?.status).toBe("extracted")
+  })
+
+  /** The scan contains the contained checker panic, never a defect of its own (T-CHK-41, C09.44). The control is the
+   * real panic: the checker cannot type the `[]` node, the scan records it as an unknown (which refuses `emptyLit`
+   * above) and goes on. A `TypeError` out of the adapter's `typeAt` (no native panic, so no `CheckerPanicError`) is a
+   * defect: it is thrown, never recorded as an unknown node and read as the checker panicking. */
+  describe("the scan catches the contained panic, not everything (T-CHK-41)", () => {
+    const tsconfig = `${DIR}/return/tsconfig.json`
+    const inputOf = (sourceFiles: readonly { readonly fileName: string }[]) => sourceFiles.find((candidate) => candidate.fileName.endsWith("/empty-tuple/return/input.ts"))!
+
+    it("control: the [] node the checker panics on is recorded as an unknown", () => {
+      withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ adapter, sourceFiles }) => {
+        const file = inputOf(sourceFiles) as Parameters<typeof scanAnyTypedValues>[0]
+        const text = file.getFullText()
+        const scan = scanAnyTypedValues(file, adapter, repositoryRoot())
+        const at = text.indexOf("return []") + "return ".length
+        expect(scan.unknowns.length).toBeGreaterThan(0)
+        expect(scan.unknowns.some((unknown) => unknown.start === at && unknown.end === at + 2), JSON.stringify(scan.unknowns)).toBe(true)
+      })
+    })
+
+    it("a TypeError out of the scan's typeAt is thrown, not recorded as an unknown", () => {
+      withProject({ repoRoot: repositoryRoot(), tsconfig }, ({ adapter, sourceFiles }) => {
+        const file = inputOf(sourceFiles) as Parameters<typeof scanAnyTypedValues>[0]
+        let thrown = false
+        const broken = new Proxy(adapter, {
+          get(target, property, receiver) {
+            if (property === "typeAt") {
+              return (...args: Parameters<typeof adapter.typeAt>) => {
+                if (!thrown) {
+                  thrown = true
+                  throw new TypeError("a defect of the scan")
+                }
+                return adapter.typeAt(...args)
+              }
+            }
+            return Reflect.get(target, property, receiver)
+          },
+        })
+        let error: unknown
+        try {
+          scanAnyTypedValues(file, broken, repositoryRoot())
+        } catch (caught) {
+          error = caught
+        }
+        expect(thrown).toBe(true)
+        expect(error).toBeInstanceOf(TypeError)
+        expect(error).not.toBeInstanceOf(CheckerPanicError)
+      })
+    })
   })
 })
