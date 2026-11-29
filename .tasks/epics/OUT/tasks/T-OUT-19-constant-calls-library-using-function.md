@@ -3,7 +3,7 @@ id: T-OUT-19
 title: "A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a \"library effect\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: review
+status: in-progress
 owner: wf2-impl-T-OUT-19
 claimed_at: 2026-11-29T11:22:35Z
 size: S
@@ -98,3 +98,20 @@ relates: [T-OUT-15, T-OUT-17, T-OUT-18]
 - Open: none.
 - Next: no `fixtures/README.md` provenance row added: the `packages/translate/test/fixtures/constant-calls-function/*` directories have none and that file is outside touches.
 
+
+### 2026-11-29T13:30Z · wf2-rev-T-OUT-19 · review → in-progress (changes requested)
+- Reviewed: diff `main...tsl/T-OUT-19-pure-lib-callee` (base 44add0ff) against Deliverables / Out of scope / Pitfalls / D-05 and §7. Tracker diff on the branch: empty. Files changed: all inside `touches` (with the §6.3 amendment).
+- Deviations judged: (1) scope amendment for `constant-initialiser-17.test.ts`: accepted (LAST_OF is now emitted and the same test elaborates it with Node's value; no open task touches the file). (2) `sort` of >1 element as a located refusal: accepted (T-OUT-17's model limit; the Goal's "or the refusal says exactly which library call"; SORTED and DIRECT_SORTED give the same detail). (3) external named and checked before "may throw": accepted (IDX regex still matches). (4) no `fixtures/README.md` row: accepted (no constant-calls-function fixture has one; outside touches). (5) rebase: not done (no approval).
+- Re-run (clean branch, HEAD 63c60fb6, no local changes):
+  - `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts` → exit 0, 65 passed
+  - `pnpm exec vitest run packages/translate` → 938 passed, 1 failed: only the oracle T-TRK-03 test known failing on main (loadavg 25.33 20.17 20.27)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 520 tasks valid (2 warnings: trackers stale, by design on a branch)
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → each exit 0
+- Probes (throwaway fixtures, removed): a callee sorting / assigning a module-level capture is not extracted at all (no def, so no wrong value); `lastOf([])` (`at` past the end) and `Math.round/trunc/ceil` in a callee are emitted and agree with Node in real Lean; `apply(roll)` (value edge), recursive `rec` and mutually recursive `ping/pong` reaching `Math.random`/`Date.now`, and `Math.floor(2.5) + Math.random()` are all refused naming the call. The implementation behaves correctly on every probe.
+- Mutations (reviewer's own, `funs.ts`, run against constant-calls-function + constant-initialiser-17, 76 tests): M1 empty allow-list KILLED; M2 `e.form === null ||` dropped SURVIVED (equivalent: `PURE_LIBRARY_FORMS.has(null)` is false); M3 unmodelled check removed KILLED; M4 `x:` kept KILLED; M5 no recursion in firstExternal KILLED; M6 `value` edge dropped from firstExternal SURVIVED; M7 external after throw KILLED; M8 direct detail unnamed KILLED; M9 old libEffects rule restored KILLED; M10 unmodelledLibraryCall keeps the last call, not the first SURVIVED (minor); M11 `seen` guard of firstExternal removed SURVIVED; M12 allow-list membership dropped (form !== null only) SURVIVED (equivalent: the schema forces `form` into FORM_IDS or null, and the set is all of FORM_IDS). 12 run, 7 killed, 5 survived (2 equivalent).
+- Findings (fix, then back to review):
+  - [ ] **F1 (M11, non-equivalent survivor):** the cycle guard of `firstExternal` has no test. Removing `if (seen.has(current)) return null` makes `translate()` recurse without end (stack overflow) on a recursive callee that reaches an external, since `firstExternal` runs before the recursion check. Add to `library-impure` a self-recursive callee (`export function rec(n: number): number { return n <= 0 ? Math.random() : rec(n - 1) }; export const RC: number = rec(2)`) and a mutually recursive pair (`ping` → `Date.now()` / `pong` → `ping`; `export const PP: number = pong(1)`), each asserted refused TSL-E502 with the detail naming `es/Math#random` / `es/DateConstructor#now`. Re-run M11: it must be KILLED.
+  - [ ] **F2 (M6, non-equivalent survivor):** the `value`-edge branch of `firstExternal` has no test. With it dropped, a callee that passes an impure function as a value (`export function apply(f: () => number): number { return f() }; export function viaValue(): number { return apply(roll) }; export const VV: number = viaValue()`) falls through to "may throw" and no longer names the call (the Acceptance's "a detail naming the call"). Add that row to `library-impure`, asserting `/calls \`viaValue\`, which reaches an external library operation that has no model: \`es\/Math#random\`/`. Re-run M6: it must be KILLED.
+  - [ ] **F3 (optional, M10):** `unmodelledLibraryCall` says "the first library call"; no row has two formless calls, so "first" is not pinned. Either add a second formless call to the erased-form row and assert the first is named, or drop "first" from the doc comment.
+  - [ ] Update the handoff: the new rows, the mutation re-runs for M6 and M11, the test count.
+- Baseline-only: not evaluated (no full run: changes requested before §9 step 5).
