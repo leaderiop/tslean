@@ -13,8 +13,8 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
  * Each case is generated here (linearly; nothing is committed in bulk) and translated at a size and at half of it. A
  * linear translator takes about twice as long for twice the input, a quadratic one about four times; the ratio is asserted
  * under 3, next to a generous absolute budget, because the absolute time alone would flake on the loaded gate. Each size
- * is timed as the fastest of a few runs (a GC pause or a scheduler stall only ever adds time), and a run already over the
- * budget stops the measurement. The emitted text is not under test here: the name-capture, name-collision and shadowing
+ * is timed as the fastest of a few alternating runs (a GC pause or a scheduler stall only ever adds time; see
+ * {@link linearIn}). The emitted text is not under test here: the name-capture, name-collision and shadowing
  * tests pin it, and the TSIR goldens, the Lean corpus and the report digest regenerate byte-identical. */
 
 /** The absolute budget of the full size, on a loaded machine. */
@@ -22,7 +22,7 @@ const BUDGET_MS = 10_000
 /** The largest admitted ratio between the full size and half of it (linear: about 2; quadratic: about 4). */
 const MAX_RATIO = 3
 /** Runs per size; the fastest counts. */
-const RUNS = 3
+const RUNS = 5
 
 const PATH = "input.ts"
 const SPAN = { file: PATH, start: 0, end: 0, line: 1, column: 1 }
@@ -61,30 +61,37 @@ function topLevel(n: number): TsirModule {
  * The measurement
  * ------------------------------------------------------------------ */
 
-/** The fastest of {@link RUNS} translations of `mod`, in ms, and the last translation; stops early over the budget. */
-function fastest(mod: TsirModule): { readonly ms: number; readonly translation: Translation } {
-  let best = Infinity
-  let translation: Translation | undefined
-  for (let run = 0; run < RUNS; run++) {
-    const start = performance.now()
-    translation = translate([mod])
-    const ms = performance.now() - start
-    best = Math.min(best, ms)
-    if (ms > BUDGET_MS) break
-  }
-  return { ms: best, translation: translation! }
+/** One translation of `mod`, timed in ms. */
+function timed(mod: TsirModule): { readonly ms: number; readonly translation: Translation } {
+  const start = performance.now()
+  const translation = translate([mod])
+  return { ms: performance.now() - start, translation }
 }
 
-/** Translate the case at `n / 2` and at `n`; assert the budget and the ratio. Returns the full size's translation. */
+/** Translate the case at `n / 2` and at `n`; assert the budget and the ratio. Returns the full size's translation.
+ *
+ * The two sizes are timed alternately, {@link RUNS} times each, and the fastest run of each counts: a load that comes and
+ * goes on a shared machine then weighs on both sizes alike, where timing all runs of one size before the other measured
+ * a load change as a ratio. A full-size run over the budget stops the measurement (a quadratic translator fails at once). */
 function linearIn(generate: (n: number) => TsirModule, n: number): Translation {
-  const half = fastest(generate(n / 2))
-  const full = fastest(generate(n))
-  const ratio = full.ms / Math.max(half.ms, 1)
-  const measured = `${n / 2}: ${half.ms.toFixed(0)} ms, ${n}: ${full.ms.toFixed(0)} ms, ratio ${ratio.toFixed(2)}`
-  expect(full.ms, `under ${BUDGET_MS} ms (${measured})`).toBeLessThan(BUDGET_MS)
+  const halfCase = generate(n / 2)
+  const fullCase = generate(n)
+  let half = Infinity
+  let full = Infinity
+  let translation: Translation | undefined
+  for (let run = 0; run < RUNS; run++) {
+    half = Math.min(half, timed(halfCase).ms)
+    const last = timed(fullCase)
+    full = Math.min(full, last.ms)
+    translation = last.translation
+    if (last.ms > BUDGET_MS) break
+  }
+  const ratio = full / Math.max(half, 1)
+  const measured = `${n / 2}: ${half.toFixed(0)} ms, ${n}: ${full.toFixed(0)} ms, ratio ${ratio.toFixed(2)}`
+  expect(full, `under ${BUDGET_MS} ms (${measured})`).toBeLessThan(BUDGET_MS)
   expect(ratio, `ratio under ${MAX_RATIO} (${measured})`).toBeLessThan(MAX_RATIO)
-  expect(full.translation.projectRefusals).toEqual([])
-  return full.translation
+  expect(translation!.projectRefusals).toEqual([])
+  return translation!
 }
 
 /* ------------------------------------------------------------------ *
