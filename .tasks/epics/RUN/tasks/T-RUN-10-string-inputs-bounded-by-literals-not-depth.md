@@ -3,7 +3,7 @@ id: T-RUN-10
 title: "A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth"
 phase: RUN
 lane: smt
-status: in-progress
+status: review
 owner: wf-impl-T-RUN-10
 claimed_at: 2026-11-29T10:01:03Z
 size: M
@@ -96,13 +96,13 @@ No public interface change. `encodeFunction(tsir, fnName, depth, specs)` keeps i
 - **Deleted:** none. **Kept unchanged (regression guards):** every existing `packages/smt/test/**` and `packages/cli/test/analyze*.test.ts` test.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/smt/test/string-bound.test.ts` exit 0, and case 1 fails when the new test file is run against `main`'s `encode.ts`
-- [ ] Mutation proof, each mutant killed by a named case (report killed/survivors in the handoff): `stringBound` returns `depth` (cases 1-2 fail); drop the `.length` threshold branch (case 2 `s.length > 10` fails); drop the literal-type-parameter branch (case 2 literal-type case fails); apply `S` to array element sorts too (case 5 or an existing array test fails); remove the cap check (case 4 fails); localization uses `d` instead of `max(d, L)` (case 6 fails); apply `S` to a record string field that was unbounded (the per-position test fails)
-- [ ] `pnpm vitest run packages/smt` exit 0; `pnpm vitest run packages/cli/test/analyze.test.ts packages/cli/test/smt-differential.test.ts` exit 0
-- [ ] End to end on the demo project: `analyze` at default depth prints `1 REFUTED` with `input {qty: 11, coupon: "FLASH"}` (state the command and output in the handoff; the project lives under the implementer's scratch dir, not in the repo)
-- [ ] `node spec/scripts/check-ccr.mjs`, `node spec/scripts/check-registries.mjs`, `node spec/scripts/check-links.mjs` exit 0; `rg -n "string inputs have at most" spec/components/010-smt-analyzer.md` finds the new sentence
-- [ ] the corpus report digest and every `scripts/gen-*.mjs --check` exit 0 with no regenerated file in the diff
-- [ ] `node scripts/check-plan.mjs` exit 0
+- [x] `pnpm vitest run packages/smt/test/string-bound.test.ts` exit 0, and case 1 fails when the new test file is run against `main`'s `encode.ts`
+- [x] Mutation proof, each mutant killed by a named case (report killed/survivors in the handoff): `stringBound` returns `depth` (cases 1-2 fail); drop the `.length` threshold branch (case 2 `s.length > 10` fails); drop the literal-type-parameter branch (case 2 literal-type case fails); apply `S` to array element sorts too (case 5 or an existing array test fails); remove the cap check (case 4 fails); localization uses `d` instead of `max(d, L)` (case 6 fails); apply `S` to a record string field that was unbounded (the per-position test fails)
+- [x] `pnpm vitest run packages/smt` exit 0; `pnpm vitest run packages/cli/test/analyze.test.ts packages/cli/test/smt-differential.test.ts` exit 0
+- [x] End to end on the demo project: `analyze` at default depth prints `1 REFUTED` with `input {qty: 11, coupon: "FLASH"}` (state the command and output in the handoff; the project lives under the implementer's scratch dir, not in the repo)
+- [x] `node spec/scripts/check-ccr.mjs`, `node spec/scripts/check-registries.mjs`, `node spec/scripts/check-links.mjs` exit 0; `rg -n "string inputs have at most" spec/components/010-smt-analyzer.md` finds the new sentence
+- [x] the corpus report digest and every `scripts/gen-*.mjs --check` exit 0 with no regenerated file in the diff
+- [x] `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - A bigger bound makes Z3 slower on string equality; measure the demo and the corpus at the new `S` and keep the default 2000 ms query timeout answering (T-TRK-22 is the load-flake precedent: a timeout is `unknown`, never BOUNDED; check that a timed-out string query still is).
@@ -118,3 +118,33 @@ No public interface change. `encodeFunction(tsir, fnName, depth, specs)` keeps i
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T11:55Z · wf-impl-T-RUN-10 · in-progress → review
+- Did: `packages/smt/src/encode.ts`: pure `stringBound(fn, specs, depth, types)` (one walk of the parameter types, body, switch cases and given specs; S = max(N, L), L = longest string literal in UTF-16 units or one more than the integer part of a non-negative number literal a string `.length` is compared with, either order, `num` relations and `eq` nodes); `STRING_BOUND_CAP = 32`; `declareParam` asserts `(<= (seq.len s) S)` for the `STR` sort only (arrays keep N; `wellFormed` untouched, so string array elements and record fields stay unbounded); L above both N and the cap reports `string literal of <n> code units exceeds the string bound cap 32` (or `string length threshold of <n> code units exceeds the string bound cap 32`) as an unsupported form, so every query is `unknown`. `solve.ts` needs no edit: localization calls `planQueries(…, d)` → `encodeFunction(…, d)` → S = max(d, L) (case 6 proves it). New `packages/smt/test/string-bound.test.ts` (19 tests: cases 1-6, replay, cap edge, timeout, per-position, `stringBound` units). Spec 010 rev 1.11 (§3 sentence, §5 line, §6 string bound rule + cap + position table + the BOUNDED sentence, Change History row CCR-EL-241); `spec/README.md` rev 1.241 with the CCR-EL-241 entry, every earlier entry kept.
+- Acceptance:
+  - `pnpm vitest run packages/smt/test/string-bound.test.ts` → exit 0, 19 passed. Against `main`'s `encode.ts` (test commit 15ae18d8, before the implementation commit): 13 failed / 4 passed; case 1 failed with `depth 1: expected { kind: 'bounded' } to match { kind: 'counterexample' }`.
+  - Mutations (scratch script `.tmp/mutate.sh`, each run on the full new test file, encode.ts restored by `git checkout` after each): M1 `stringBound` returns depth → killed (14 fail, incl. cases 1, 2 ×4, 6); M2 drop the `.length` threshold branch → killed (case 2 `s.length > 10` and `=== 6`, case 4 threshold); M3 drop the literal-type-parameter walk → killed (case 2 literal-type); M4 apply S to array sorts → killed (per-position "array parameter keeps depth" and "array element" tests; case 5 cannot see it, since S = N there); M5 remove the cap check → killed (case 4); M6 localization uses d (S = d below depth 3) → killed (case 6, case 1); M7 apply S to a string record field → killed (per-position record test). 7 run, 7 killed, 0 survivors.
+  - `pnpm vitest run packages/smt` → exit 0, 17 files, 269 passed
+  - `pnpm vitest run packages/cli/test/analyze.test.ts packages/cli/test/smt-differential.test.ts` → exit 0, 151 passed; also `analyze-bigint`, `analyze-type-valid`, `analyze-lean-replay` (the other `rg -ln string` hits) → exit 0, 38 passed
+  - End to end (scratch project `<scratchpad>/demo/one`, `src/index.ts` = the task's `price`): `node --experimental-strip-types packages/cli/src/main.ts analyze --project <p>/tsconfig.json --out <p>/r.json --root <worktree>` (default depth 3) → `analyze: 1 functions — 1 REFUTED, 0 BOUNDED, 0 unconfirmed, 0 unknown` / `src/index.ts price  REFUTED [spec]  input {qty: 11, coupon: "FLASH"}  returned -1`
+  - `node spec/scripts/check-ccr.mjs` exit 0; `node spec/scripts/check-registries.mjs` exit 0; `node spec/scripts/check-links.mjs` exit 0; `rg -n "string inputs have at most" spec/components/010-smt-analyzer.md` → line 246
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (48 byte-identical); `gen-corpus-lean.mjs --check` exit 0 (129 byte-identical); `gen-lean-tokens.mjs --check` exit 0; `gen-loop-examples.mjs --check` exit 0; `gen-lean-grids.mjs --check` exit 0; corpus digest gate `pnpm vitest run packages/cli/test/verify.test.ts` exit 0, 21 passed (the verify pipeline does not import `@ts-lean/smt`); no regenerated file in the diff
+  - `node scripts/check-plan.mjs` → exit 0 (518 tasks valid; stale-tracker warnings only, by design on a branch)
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (`front hygiene: ok`)
+  - `git diff --stat main...HEAD` → the task file, `packages/smt/src/encode.ts`, `packages/smt/test/string-bound.test.ts`, `spec/README.md`, `spec/components/010-smt-analyzer.md` (inside touches; no tracker)
+- Tree: 86f5dfb0's tree cd5019ed (before this handoff commit); base caa941ed (the claim commit on main)
+- Baseline-only: not run (full `pnpm check` not required: the diff touches none of the §7 paths)
+- Probes: cap measurement (Z3 4.16, load ~20, `solveQueries` total of the spec + no-fail queries, 10 s timeout): satisfiable `s === <k units>` 0.32/0.22/0.46/0.87/1.49/2.52/5.58 s and `s.length > k-1` 0.09/0.18/0.38/0.81/1.32/2.29/5.08 s at k = 8/16/24/32/40/48/64; unsat (fixed) 64-unit queries ~0.09 s. With the 2000 ms default timeout and cap 64, the buggy 64-unit equality came back `unknown` (timeout), so the cap is 32 (about 2x headroom), not the suggested 64. A timed-out string query is `unknown`, never BOUNDED (test "a timed-out string query is unknown").
+- Regenerated artifacts: unchanged (no generator output changes; the digest claims part cannot change, verify does not run the SMT analyzer)
+- Flakes: none. Load average was 20-160 during the runs (other agents); every run passed the first time.
+- Evidence: branch tsl/T-RUN-10-string-bound; commits 15ae18d8 (failing tests), the implementation and spec commits after it
+- Deviations:
+  1. Case 2's `s + "x" === "abcdef"` from the task text cannot be satisfied (the right side ends in "f", so no `s` works; the encoder correctly answers unsat). The test uses `"abcdex"`, which keeps the point (the input `"abcde"` is 5 long, above depth 3). A comment in the test says so.
+  2. `STRING_BOUND_CAP` is 32, not the suggested starting point 64, from the measurement above (the task asks for the value to be chosen from a measured Z3 time).
+  3. `stringBound` takes a fourth argument `types: TypeTable`, so it can tell a string's `.length` from an array's through aliases (rule (ii) applies to strings only). It is still pure and walks once.
+  4. The cap refuses only when L exceeds both N and the cap: a `--depth` that already covers L is never lowered or refused (needed for the byte-identity promise "functions that use no string longer than --depth are unchanged"). Above both, the encoding uses max(N, cap).
+  5. There are two reason texts: the task's `string literal of <n> code units exceeds the string bound cap <cap>` for literals, and `string length threshold of <n> code units exceeds the string bound cap <cap>` for a `.length` threshold, so the reason never calls a number threshold a literal.
+  6. Rule (ii) counts one more than the integer part of any finite non-negative number literal (equal to the task's "one more than the integer literal" on integers). This is a conservative generalisation: a wider bound is still sound. `eq` nodes are read as well as `num` relations.
+  7. The task asked for spec 010 Change History row "1.9". That revision is taken (T-RUN-09; 1.10 is T-CLAIM-09), so the row is 1.11.
+- Open: none filed. `docs/cli.md:197` and spec 013 `:301` define BOUNDED(N) only by reference (to `project.claimLevels`, `claims.ts` and spec 010), so neither became false and neither was edited. Risk: under very high load (the load average reached 150 during this run) a satisfiable string query near the cap can still time out. That gives `unknown`, never BOUNDED.
+- Next: the reviewer re-runs `pnpm vitest run packages/smt/test/string-bound.test.ts` and the mutation script idea above; CCR-EL-241 is reserved in the claim commit.
