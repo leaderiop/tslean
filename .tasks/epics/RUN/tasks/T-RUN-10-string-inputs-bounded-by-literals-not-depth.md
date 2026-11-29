@@ -3,7 +3,7 @@ id: T-RUN-10
 title: "A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth"
 phase: RUN
 lane: smt
-status: claimed
+status: in-progress
 owner: wf-impl-T-RUN-10
 claimed_at: 2026-11-29T10:01:03Z
 size: M
