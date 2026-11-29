@@ -10,8 +10,9 @@ import { defaultGit, defaultRunNode } from "../scripts/lib/plan-lint-spawn.mjs"
 
 /**
  * T-TRK-14. The REAL process adapter of check-step 10 (scripts/lib/plan-lint-spawn.mjs) and the REAL step wrapper
- * (scripts/check-steps/10-plan-lint.mjs), driven against two scratch repositories under os.tmpdir(): `good`, where
- * `node scripts/check-plan.mjs` passes, and `broken`, a copy that differs by one task whose status the loader rejects.
+ * (scripts/check-steps/10-plan-lint.mjs), driven against three scratch repositories under os.tmpdir(): `good`, where
+ * `node scripts/check-plan.mjs` passes, `broken`, a copy that differs by one task whose status the loader rejects, and
+ * `stale`, a copy whose plan is valid but whose .tasks/TRACKER.md is stale, so only the tracker flag decides the outcome.
  * Nothing is written inside the repository tree. tests/check-step-10-plan-lint.test.ts covers the process-free logic.
  */
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -21,6 +22,7 @@ const ADAPTER_URL = pathToFileURL(path.join(repoRoot, "scripts", "lib", "plan-li
 let parent = ""
 let good = ""
 let broken = ""
+let stale = ""
 
 /** A child env that inherits nothing that steers git or the tracker form: TSL_CHECK_TRACKERS is set explicitly. */
 function childEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
@@ -80,6 +82,9 @@ beforeAll(() => {
   expect(silently(() => checkPlanMain(["--write"], good))).toBe(0)
   broken = scratchRepo("broken", good)
   breakOneTask(broken)
+  stale = scratchRepo("stale", good)
+  const tracker = path.join(stale, ".tasks", "TRACKER.md")
+  writeFileSync(tracker, `${readFileSync(tracker, "utf8")}\nt-trk-14: a line the generator does not write\n`)
 })
 
 afterAll(() => {
@@ -102,6 +107,15 @@ describe("defaultRunNode (the real adapter)", () => {
 
   it("returns the child's status unchanged, not a fallback", () => {
     expect(defaultRunNode(["-e", "process.exit(7)"], good)).toBe(7)
+  })
+
+  it("returns 1, not 0, for a child killed by a signal (status null)", () => {
+    expect(defaultRunNode(["-e", "process.kill(process.pid, 'SIGKILL')"], good)).toBe(1)
+  })
+
+  it("passes its arguments through: a stale tracker is a warning without --check-trackers and an error with it", () => {
+    expect(defaultRunNode(["scripts/check-plan.mjs"], stale)).toBe(0)
+    expect(defaultRunNode(["scripts/check-plan.mjs", "--check-trackers"], stale)).toBe(1)
   })
 
   it("runs the child in root", () => {
@@ -130,11 +144,11 @@ describe("defaultGit (the real adapter)", () => {
 })
 
 describe("the real step 10 wrapper", () => {
-  const runLogged = (root: string) => {
+  const runLogged = (root: string, env: Record<string, string> = { TSL_CHECK_TRACKERS: "1" }) => {
     const logs: string[] = []
     const spy = vi.spyOn(console, "log").mockImplementation((line: string) => void logs.push(line))
     try {
-      return { status: run({ root, env: { TSL_CHECK_TRACKERS: "1" } }), logs }
+      return { status: run({ root, env }), logs }
     } finally {
       spy.mockRestore()
     }
@@ -147,6 +161,16 @@ describe("the real step 10 wrapper", () => {
     const fail = runLogged(broken)
     expect(fail.status).not.toBe(0)
     expect(fail.logs).toEqual(["plan-lint: trackers must be fresh (branch main)"])
+  })
+
+  it("forwards the tracker flag and its env argument: on main a stale tracker fails strict (=1) and passes advisory (=0)", () => {
+    const strict = runLogged(stale, { TSL_CHECK_TRACKERS: "1" })
+    expect(strict.status).not.toBe(0)
+    expect(strict.logs).toEqual(["plan-lint: trackers must be fresh (branch main)"])
+    // The scratch branch is main, so only a forwarded env can turn the strict form off here.
+    const advisory = runLogged(stale, { TSL_CHECK_TRACKERS: "0" })
+    expect(advisory.status).toBe(0)
+    expect(advisory.logs).toEqual(["plan-lint: trackers advisory (branch main)"])
   })
 
   it("uses the root it is given, not the process cwd or a fixed path", () => {
