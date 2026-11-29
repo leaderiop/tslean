@@ -3,7 +3,7 @@ id: T-OUT-19
 title: "A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a \"library effect\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: wf2-impl-T-OUT-19
 claimed_at: 2026-11-29T11:22:35Z
 size: S
@@ -130,4 +130,18 @@ relates: [T-OUT-15, T-OUT-17, T-OUT-18]
   - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → each exit 0 (byte-identical)
 - Baseline-only: not re-run in full (test and fixture change only; the full run is the reviewer's, §9 step 5)
 - Files: `packages/translate/test/constant-calls-function.test.ts`, `packages/translate/test/fixtures/constant-calls-function/library-impure/input.ts` (both inside touches)
+- Open: none.
+
+### 2026-11-29T14:20Z · wf2-rev-T-OUT-19 · review → done (approved)
+- Reviewed (second round): fix commit (now 1388c474 before the final rebase) against F1–F3 of the change request; test and fixture only, `funs.ts` unchanged since the first review. Tracker diff on the branch: empty. Files changed: all inside `touches`.
+- Deviation judged: F1 fixture order (recursive call before the external). Accepted, reproduced: with the review's order (`n <= 0 ? Math.random() : rec(n - 1)`, same for `ping`) and the `seen` guard removed, `constant-calls-function.test.ts` → 65 passed (M11 SURVIVED); with the implementer's order the same mutant is KILLED. The review's text was wrong, the fixture is right.
+- Re-run (clean branch):
+  - `pnpm exec vitest run packages/translate/test/constant-calls-function.test.ts packages/translate/test/constant-initialiser-17.test.ts` → exit 0, 76 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (2 warnings: trackers stale, by design on a branch)
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → each exit 0 (byte-identical)
+- Mutations (reviewer, round 2, against the two files above): R6 `value` edge dropped from firstExternal KILLED; R11 `seen` guard removed KILLED; R10 unmodelledLibraryCall keeps the last call KILLED; R13 external check moved after the throw check KILLED; T1 (test mutation) F1 fixture with the external first SURVIVED as a fixture, and with R11 applied too → 65 passed (confirms the deviation). Combined with round 1: of the 12 implementation mutants, 10 killed, 2 survivors both equivalent (M2, M12).
+- Rebase: onto main ddac64c3, then again onto 0c0025c0 (main moved during the full run: T-VAL-09 and a T-RUN-14 filing; the only code change is `packages/tsir/src/value.ts`, a rename not referenced by translate). R4: the task lists no regenerated artifact; all generators `--check` byte-identical after each rebase.
+- Full gate (once, on the tree rebased onto ddac64c3, detached in the worktree): `pnpm check` → exit 1; ratchet "10403 tests, 1 unexpected failure(s), 3 known failure(s)". The 3 known are `evaluate-decision.differential`. The unexpected one is `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored: the adapter escalates to SIGKILL)": under load the toolchain probe saw an empty `lake env lean --version` (timing; cli package, not touched by this task). Re-run alone (§11.10): `pnpm exec vitest run packages/cli/test/oracle-build.test.ts` → 20 passed, loadavg 9.97 17.24 19.08. The oracle T-TRK-03 test passed in this run. All check-steps other than vitest passed.
+- After main moved (re-run of what the new commits can affect): `pnpm typecheck:packages` → exit 0; the five generators `--check` → exit 0; `pnpm exec vitest run packages/tsir packages/translate/test/constant-calls-function.test.ts packages/translate/test/constant-initialiser-17.test.ts` → 26 files, 1856 passed; `node scripts/check-plan.mjs` → exit 0.
+- Baseline-only: yes (the 3 known `evaluate-decision.differential` failures; one load flake in `oracle-build.test.ts` outside this task's packages, which passed alone, loadavg recorded above)
 - Open: none.
