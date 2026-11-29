@@ -552,8 +552,8 @@ export function ownResultOf(ref: Pick<BuiltinRef, "owner" | "member" | "placemen
  * - a row whose result is an option for every instantiation (`find`, `findLast`, `at`, `pop`, `shift`, `Map#get`)
  *   answers the chain type itself: the member's `undefined` and the chain's are one value (JavaScript has one
  *   `undefined`), so the translator flattens;
- * - `reduce`/`reduceRight` answer their accumulator's type: the callback's declared result (an explicit `reduce<U>`
- *   or the inferred one), else the seed's type;
+ * - `reduce`/`reduceRight` answer their accumulator's type: the callback's accumulator parameter (an explicit
+ *   `reduce<U>` or the inferred one), else the seed's type;
  * - every other row answers the chain's payload `U` (the chain wraps it); a chain type that is no option (`void`)
  *   is the member's own.
  *
@@ -573,8 +573,10 @@ export function memberResultOf(
     case "option":
       return callType
     case "seed": {
+      // The accumulator is the callback's first parameter (an explicit `reduce<U>` or the inferred `U`), never its
+      // result: `(acc, x) => (acc === undefined ? x : acc + x)` returns `number` and accumulates `number | undefined`.
       const callback = argTypes[0] === undefined ? undefined : resolve(argTypes[0])
-      if (callback !== undefined && callback.k === "fn") return callback.result
+      if (callback !== undefined && callback.k === "fn" && callback.params[0] !== undefined) return callback.params[0]
       if (argTypes[1] !== undefined) return argTypes[1]
       break
     }

@@ -14,14 +14,15 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * `none`. Each row runs the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the
  * emitted Lean, through the real compiler.
  *
- * The front end records these calls as `extCall`s (no form accepts an `Option` receiver), so the first run is the
- * extractor's own module, with the externals the calls read implemented on the library's own functions (the members'
- * models, as `collection-constructors.test.ts` does for `Map#get`). The second run turns the calls that have a form
- * into the `libCall`s a form-selecting front end would record, so the `FACADE` rows themselves (their argument layouts,
- * `slice`'s absent end, a set's key) run on the payload. */
+ * The front end selects the call form on the payload of the option receiver (T-BLT-31), so a member that has a form is
+ * a `libCall` the `FACADE` row runs on (its argument layout, `slice`'s absent end, a set's key kind); a member no form
+ * accepts (`toUpperCase`, `Map#get`, `repeat`, `forEach`) stays an external, implemented here on the library's own
+ * functions (the members' models, as `collection-constructors.test.ts` does for `Map#get`). Both run on the extractor's
+ * own module: nothing is re-typed. `broad.ts` holds the T-BLT-12 reviewer's probes and the chain-versus-member rows. */
 
 const DIR = "packages/translate/test/fixtures/optional-chain-calls"
 const REL = `${DIR}/input.ts`
+const BROAD = `${DIR}/broad.ts`
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
 interface Row {
@@ -105,10 +106,10 @@ const ROWS: readonly Row[] = [
   { fn: "plain", args: [{ a: [1, 2] }] },
 ]
 
-async function fixture(): Promise<TsirModule> {
+async function fixture(rel: string = REL): Promise<TsirModule> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`) && o.status !== "extracted")).toEqual([])
-  return program.modules.find((m) => m.path === REL) as TsirModule
+  expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
+  return program.modules.find((m) => m.path === rel) as TsirModule
 }
 
 /** The Lean term of a JavaScript value at a TSIR type. */
@@ -120,10 +121,13 @@ function term(v: unknown, type: TsirType, mod: TsirModule): string {
       return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
     case "bool":
       return v ? "true" : "false"
+    case "void":
+    case "undef":
+      return "()"
     case "array":
       return `[${(v as unknown[]).map((x) => term(x, type.elem, mod)).join(", ")}]`
     case "option":
-      return v === undefined ? "none" : `(some ${term(v, type.some, mod)})`
+      return v === undefined || v === null ? "none" : `(some ${term(v, type.some, mod)})`
     case "map":
       return [...(v as Map<string, unknown>)].reduce((m, [k, x]) => `(TsLean.JsMap.set ${m} (TsLean.JsKey.str ${term(k, { k: "str" }, mod)}) ${term(x, type.value, mod)})`, "TsLean.JsMap.empty")
     case "set": {
@@ -167,10 +171,10 @@ function genericFunctions(mod: TsirModule): ReadonlySet<string> {
   }).map((f) => f.name))
 }
 
-async function guardsOf(mod: TsirModule, only: (row: Row) => boolean): Promise<string[]> {
-  const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
+async function guardsOf(mod: TsirModule, rows: readonly Row[] = ROWS, rel: string = REL): Promise<string[]> {
+  const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, (...xs: unknown[]) => unknown>
   const generic = genericFunctions(mod)
-  return ROWS.filter(only).map((row) => {
+  return rows.map((row) => {
     try {
       return guardFor(row, { value: exports[row.fn]!(...row.args), threw: false }, mod, generic)
     } catch {
@@ -189,6 +193,8 @@ function standIn(sig: { readonly name: string; readonly decl: string }): string 
   const body = (() => {
     if (sig.name.startsWith("ext_es_Array_prototype_map_")) return some("TsLean.Array.mapM p1 p0")
     if (sig.name.startsWith("ext_es_String_prototype_toUpperCase_")) return some("TsLean.JsString.toUpperCase p0")
+    if (sig.name.startsWith("ext_es_String_prototype_toLowerCase_")) return some("TsLean.JsString.toLowerCase p0")
+    if (sig.name.startsWith("ext_es_Array_prototype_forEach_")) return `do let _ ← TsLean.Array.mapM p1 p0; pure ${chain ? "none" : "()"}` // \`forEach\` returns \`undefined\`
     if (sig.name.startsWith("ext_es_Set_prototype_has_")) {
       if (sig.decl.includes("(p1 : TsLean.JsNum)")) return some("TsLean.JsSet.hasM p0 (TsLean.JsKey.num p1)")
       return chain ? "pure (some (p0.has (.str p1)))" : "pure (p0.has (.str p1))"
@@ -198,9 +204,10 @@ function standIn(sig: { readonly name: string; readonly decl: string }): string 
     if (sig.name.startsWith("ext_es_Array_prototype_indexOf_")) return some("TsLean.Array.indexOfM TsLean.Array.strictNumM p0 p1")
     if (sig.name.startsWith("ext_es_Array_prototype_find_")) return "TsLean.Array.findM p1 p0"
     if (sig.name.startsWith("ext_es_Array_prototype_at_")) return "TsLean.Array.atIndex p0 p1"
-    if (sig.name.startsWith("ext_es_Map_prototype_get_")) return "pure (p0.get (.str p1))"
+    // A map whose values are options (`Map<K, V | undefined>`): a missing key and an `undefined` value are one `none`.
+    if (sig.name.startsWith("ext_es_Map_prototype_get_")) return sig.decl.includes("(TsLean.JsMap (Option ") ? "pure (_root_.Option.join (p0.get (.str p1)))" : "pure (p0.get (.str p1))"
     // `s.repeat(n)`: a negative count is a RangeError (the model's external fails; `repeatStr` needs the error value).
-    if (sig.name.startsWith("ext_es_String_prototype_repeat_")) return "match p1 with | .int n => if n < 0 then TsLean.failModel .unsupported else pure ⟨(List.replicate n.toNat p0.units.toList).flatten.toArray⟩ | _ => TsLean.failModel .unsupported"
+    if (sig.name.startsWith("ext_es_String_prototype_repeat_")) return `match p1 with | .int n => if n < 0 then TsLean.failModel .unsupported else pure ${chain ? "(some " : "("}(⟨(List.replicate n.toNat p0.units.toList).flatten.toArray⟩ : TsLean.JsString)) | _ => TsLean.failModel .unsupported`
     throw new Error(`no stand-in for the external ${sig.name}`)
   })()
   return `${sig.decl.replace(/^opaque /, "def ")} := ${body}`
@@ -209,41 +216,10 @@ function standIn(sig: { readonly name: string; readonly decl: string }): string 
 /** The header with the corpus externals' `opaque`s removed (the probe declares the ones the module calls itself). */
 const withoutOpaques = (mod: TsirModule): string => HEADER([mod]).split("\n").filter((l) => !l.startsWith("opaque ") && !l.startsWith("/-- `x:")).join("\n")
 
-/** The members that have a call form, with the library model and form a form-selecting front end records. */
-const FORMS: Readonly<Record<string, readonly [string, string]>> = {
-  "x:es/Array#prototype.map": ["lib:es/Array#prototype.map", "Array.map"],
-  "x:es/Array#prototype.find": ["lib:es/Array#prototype.find", "Array.find"],
-  "x:es/Array#prototype.slice": ["lib:es/Array#prototype.slice", "Array.slice"],
-  "x:es/Array#prototype.includes": ["lib:es/Array#prototype.includes", "Array.includes:num"],
-  "x:es/Array#prototype.indexOf": ["lib:es/Array#prototype.indexOf", "Array.indexOf:num"],
-  "x:es/Set#prototype.has": ["lib:es/Set#prototype.has", "Set.has"],
-}
-
-/** The module with every `extCall` of a member that has a form turned into the `libCall` of that form: the node a front
- * end that selects the form on the chain's payload would record (receiver, arguments and type untouched). */
-function withForms(mod: TsirModule): TsirModule {
-  const walk = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map(walk)
-    if (typeof node !== "object" || node === null) return node
-    const entries = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]))
-    const e = entries as { k?: string; ext?: string }
-    if (e.k === "extCall" && e.ext !== undefined && FORMS[e.ext] !== undefined) {
-      const { ext, ...rest } = entries as Record<string, unknown>
-      const [model, form] = FORMS[ext as string]!
-      return { ...rest, k: "libCall", model, form }
-    }
-    return entries
-  }
-  return walk(mod) as TsirModule
-}
-
-/** The functions whose calls all have a form, run against the `FACADE` rows. */
-const FORMED = new Set(["mapped", "has", "hasNum", "slice", "sliceAll", "includes", "indexOf", "found", "guarded", "lazyArg", "deep", "single", "viaAlias", "plain"])
-
 describe("method calls on an optional chain, in the real Lean compiler against fresh Node runs (T-BLT-12)", () => {
   it("every extractor-recorded call agrees with Node (extCall rows, the members' models as externals)", { timeout: 900000 }, async () => {
     const mod = await fixture()
-    const guards = await guardsOf(mod, () => true)
+    const guards = await guardsOf(mod)
     const externals = collectExternalSignatures([mod]).map(standIn)
     const emitted = moduleText(mod).join("\n")
     const text = [
@@ -260,23 +236,20 @@ describe("method calls on an optional chain, in the real Lean compiler against f
     expect(result.status).toBe(0)
     expect(guards.length).toBe(ROWS.length)
     // The call is inside the `some` branch, with the receiver unwrapped; nothing applies an external to the `Option`.
-    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Array_prototype_map_[0-9a-f]{8} v_\d+/)
+    expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let res_\d+ ← TsLeanCorpus\.External\.ext_es_Map_prototype_get_[0-9a-f]{8} v_\d+/)
     // The argument's own binding (`repeat`) is inside the `some` branch too, after the unwrapping.
     expect(emitted).toMatch(/\| some v_\d+ => do\n\s+let es_String_prototype_repeat_\d+ ← TsLeanCorpus\.External\.ext_es_String_prototype_repeat_[0-9a-f]{8} /)
     expect(emitted).not.toMatch(/External\.ext_\w+ \(_root_\.Option/)
   })
 
-  it("every call that has a form agrees with Node through the FACADE rows on the payload (libCall rows)", { timeout: 900000 }, async () => {
-    const mod = withForms(await fixture())
-    expect(JSON.stringify(mod)).toContain('"k":"libCall"')
-    const guards = await guardsOf(mod, (row) => FORMED.has(row.fn))
+  it("every call that has a form is the extractor's own libCall, and its FACADE row runs on the payload (T-BLT-31)", { timeout: 900000 }, async () => {
+    const mod = await fixture()
+    const text = JSON.stringify(mod)
+    // The front selected the forms; no member that has one is an external any more.
+    for (const ext of ["map", "find", "slice", "includes", "indexOf"]) expect(text).not.toContain(`"ext":"x:es/Array#prototype.${ext}"`)
+    expect(text).not.toContain(`"ext":"x:es/Set#prototype.has"`)
+    expect(text).toContain('"form":"Array.map"')
     const emitted = moduleText(mod).join("\n")
-    // The calls without a form (`toUpperCase`, `get`, `at`, `repeat`) are still externals: the same stand-ins.
-    const externals = collectExternalSignatures([mod]).map(standIn)
-    const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, emitted, `open ${namespacePrefix(REL)}`, ...guards].join("\n")
-    const result = await lean(text)
-    expect(result.output).not.toContain("error")
-    expect(result.status).toBe(0)
     expect(translate([mod]).projectRefusals).toEqual([])
     // The rows run on the payload `v`, never on the `Option`: `slice`'s absent end reads the payload's length.
     expect(emitted).toMatch(/TsLean\.Array\.slice v_\d+ \(TsLean\.JsNum\.int 0\) \(TsLean\.Array\.length v_\d+\)/)
@@ -417,5 +390,175 @@ describe("review pins: the pure Option.map form and the unit result", () => {
     const text = t.files[t.modules.get("t.ts")!.file]!
     expect(text).toMatch(/\| none => pure \(\)\n\s+\| some v_(\d+) => do\n\s+let _ ← TsLeanCorpus\.External\.ext_es_Array_prototype_forEach_[0-9a-f]{8} v_\1 [^\n]*\n(?:[^\n]*\n)*?\s+pure \(\)\n/)
     expect(text).not.toMatch(/pure \(some \(\)\)/)
+  })
+})
+
+/** T-BLT-31: the T-BLT-12 reviewer's probes (`broad.ts`), every one on the extractor's own module, with fresh Node values.
+ * `lean: "error"` rows are model failures where Node answers (a fractional search value, a fractional callback result,
+ * the `!` of a miss, a negative `repeat` count). */
+const A1 = { a: [1, 2, 3] }
+const BROAD_ROWS: readonly Row[] = [
+  { fn: "argFault", args: [undefined, 1] },
+  { fn: "argFault", args: [A1, 1], lean: "error" },
+  { fn: "argIdx", args: [undefined, [1], 5] },
+  { fn: "argIdx", args: [A1, [1, 2], 1] },
+  { fn: "argIdx", args: [A1, [1, 2], 5], lean: "error" },
+  { fn: "three", args: [undefined, 1] },
+  { fn: "three", args: [{}, 1] },
+  { fn: "three", args: [{ a: {} }, 1] },
+  { fn: "three", args: [{ a: { b: { c: [1] } } }, 1] },
+  { fn: "three", args: [{ a: { b: { c: [1] } } }, 2] },
+  { fn: "mixed", args: [undefined] },
+  { fn: "mixed", args: [{ a: {} }] },
+  { fn: "mixed", args: [{ a: { b: { c: "x" } } }] },
+  { fn: "nullRecv", args: [null, 1] },
+  { fn: "nullRecv", args: [A1, 1] },
+  { fn: "nullRecv", args: [A1, 9] },
+  { fn: "capture", args: [undefined, 1] },
+  { fn: "capture", args: [A1, 10] },
+  { fn: "cbFault", args: [undefined] },
+  { fn: "cbFault", args: [{ a: [] }] },
+  { fn: "cbFault", args: [A1], lean: "error" },
+  { fn: "eachUnit", args: [undefined, 1] },
+  { fn: "eachUnit", args: [A1, 1] },
+  { fn: "eachVal", args: [undefined] },
+  { fn: "eachVal", args: [A1] },
+  { fn: "lookupOpt", args: [undefined, "k"] },
+  { fn: "lookupOpt", args: [{ m: new Map() }, "k"] },
+  { fn: "lookupOpt", args: [{ m: new Map([["k", undefined]]) }, "k"] },
+  { fn: "lookupOpt", args: [{ m: new Map([["k", 3]]) }, "k"] },
+  { fn: "lookupOpt", args: [{ m: new Map([["k", 3]]) }, "z"] },
+  { fn: "findNonPred", args: [undefined] },
+  { fn: "findNonPred", args: [{ a: [undefined, 1, 5, 9] }] },
+  { fn: "findNonPred", args: [{ a: [undefined] }] },
+  { fn: "coalesce", args: [undefined, 1] },
+  { fn: "coalesce", args: [A1, 2] },
+  { fn: "coalesce", args: [A1, 9] },
+  { fn: "cond", args: [undefined, 1] },
+  { fn: "cond", args: [A1, 1] },
+  { fn: "cond", args: [A1, 9] },
+  { fn: "tern", args: [undefined, true, 1] },
+  { fn: "tern", args: [A1, false, 1] },
+  { fn: "tern", args: [A1, true, 1], lean: "error" },
+  { fn: "andShort", args: [undefined, true, 1] },
+  { fn: "andShort", args: [A1, false, 1] },
+  { fn: "andShort", args: [A1, true, 1], lean: "error" },
+  { fn: "orShort", args: [undefined, true, 1] },
+  { fn: "orShort", args: [A1, true, 1] },
+  { fn: "orShort", args: [undefined, false, 1] },
+  { fn: "orShort", args: [A1, false, 1], lean: "error" },
+  { fn: "inLambda", args: [[undefined, A1, { a: [] }], 2] },
+  { fn: "inLambdaFault", args: [[undefined, undefined], 2] },
+  { fn: "inLambdaFault", args: [[undefined, A1], 2], lean: "error" },
+  { fn: "viaIdx", args: [[A1], 0] },
+  { fn: "viaIdx", args: [[A1], 3] },
+  { fn: "viaFn", args: [undefined, 1] },
+  { fn: "viaFn", args: [A1, 1] },
+  { fn: "stmt", args: [undefined, 1] },
+  { fn: "stmt", args: [A1, 2] },
+  { fn: "stmt", args: [A1, 9] },
+  { fn: "chain2", args: [undefined] },
+  { fn: "chain2", args: [{ a: [1, 2] }] },
+  { fn: "chain2", args: [{ a: [1] }] },
+  { fn: "bang", args: [A1, 2] },
+  { fn: "bang", args: [A1, 9] },
+  { fn: "bang", args: [undefined, 1], lean: "error" },
+  { fn: "two", args: [undefined, undefined, 1, 1] },
+  { fn: "two", args: [A1, undefined, 1, 1] },
+  { fn: "two", args: [undefined, A1, 1, 1], lean: "error" },
+  { fn: "nestedArg", args: [undefined, undefined, 1] },
+  { fn: "nestedArg", args: [undefined, A1, 1] },
+  { fn: "nestedArg", args: [A1, undefined, 1] },
+  { fn: "nestedArg", args: [A1, A1, 1], lean: "error" },
+  { fn: "lenOf", args: [undefined, -1] },
+  { fn: "lenOf", args: [{ s: "ab" }, 2] },
+  { fn: "lenOf", args: [{ s: "ab" }, -1], lean: "error" },
+  { fn: "collide", args: [undefined, 1, 2, 3] },
+  { fn: "collide", args: [{ a: [6] }, 1, 2, 3] },
+  { fn: "loopy", args: [[undefined, A1, A1, { a: [] }], 2] },
+  { fn: "strs", args: [undefined] },
+  { fn: "strs", args: [{ s: "aBc" }] },
+  { fn: "reduceOpt", args: [undefined] },
+  { fn: "reduceOpt", args: [{ a: [] }] },
+  { fn: "reduceOpt", args: [A1] },
+  { fn: "reduceNum", args: [undefined] },
+  { fn: "reduceNum", args: [{ a: [] }] },
+  { fn: "reduceNum", args: [A1] },
+  { fn: "findOpt", args: [undefined] },
+  { fn: "findOpt", args: [{ a: [1] }] },
+  { fn: "findOpt", args: [{ a: [undefined] }] },
+  { fn: "viaMember", args: [{}, 1] },
+  { fn: "viaMember", args: [{ a: [1] }, 1] },
+  { fn: "viaMember", args: [{ a: [1] }, 2] },
+  { fn: "viaParam", args: [undefined, 1] },
+  { fn: "viaParam", args: [[1, 2], 10] },
+  { fn: "setHas", args: [undefined, "a"] },
+  { fn: "setHas", args: [{ st: new Set(["a"]) }, "a"] },
+  { fn: "setHas", args: [{ st: new Set(["a"]) }, "b"] },
+  { fn: "splitIt", args: [undefined] },
+  { fn: "splitIt", args: [{ s: "a,b" }] },
+]
+
+/** The forms the front records for `broad.ts`, by function (T-BLT-31): every call that has a form is a `libCall`. */
+function callsOf(mod: TsirModule): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>()
+  for (const f of mod.functions) {
+    const calls: string[] = []
+    const walk = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(walk)
+      if (typeof n !== "object" || n === null) return
+      const e = n as { k?: string; form?: string | null; ext?: string }
+      if (e.k === "libCall") calls.push(`lib ${e.form}`)
+      if (e.k === "extCall") calls.push(`ext ${e.ext}`)
+      Object.values(n).forEach(walk)
+    }
+    walk(f.body)
+    out.set(f.name, calls)
+  }
+  return out
+}
+
+describe("calls on an optional chain's payload are libCalls with rows, in the real Lean compiler against Node (T-BLT-31)", () => {
+  it("the extractor records the row's form for every call that has one; the rest stay externals", async () => {
+    const calls = callsOf(await fixture(BROAD))
+    expect(calls.get("viaMember")).toEqual(["lib Array.includes:num"])
+    expect(calls.get("viaParam")).toEqual(["lib Array.map"])
+    expect(calls.get("setHas")).toEqual(["lib Set.has"])
+    expect(calls.get("splitIt")).toEqual(["lib String.split"])
+    expect(calls.get("findOpt")).toEqual(["lib Array.find"])
+    expect(calls.get("reduceOpt")).toEqual(["lib Array.reduce"])
+    expect(calls.get("three")).toEqual(["lib Array.includes:num"])
+    expect(calls.get("nullRecv")).toEqual(["lib Array.includes:num"])
+    // no form for these members on any receiver: the opaque external stays
+    expect(calls.get("lookupOpt")).toEqual(["ext x:es/Map#prototype.get"])
+    expect(calls.get("eachUnit")).toEqual(["ext x:es/Array#prototype.forEach"])
+  })
+
+  it("every row agrees with Node, the `lean: error` rows included; no nested option is emitted", { timeout: 900000 }, async () => {
+    const mod = await fixture(BROAD)
+    const guards = await guardsOf(mod, BROAD_ROWS, BROAD)
+    const externals = collectExternalSignatures([mod]).map(standIn)
+    const emitted = moduleText(mod).join("\n")
+    const translation = translate([mod])
+    expect(translation.projectRefusals).toEqual([])
+    expect(mod.functions.filter((f) => translation.declarations.get(f.id as string)?.status !== "emitted").map((f) => f.name)).toEqual([])
+    const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, emitted, `open ${namespacePrefix(BROAD)}`, ...guards].join("\n")
+    const result = await lean(text)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    expect(guards.length).toBe(BROAD_ROWS.length)
+    // `reduce` with an option accumulator and `find` over `(T | undefined)[]` flatten into the chain's one `Option`.
+    expect(emitted).not.toMatch(/Option \(Option/)
+  })
+
+  it("control: a guard that contradicts Node on a libCall row is rejected by the same probe", { timeout: 900000 }, async () => {
+    const mod = await fixture(BROAD)
+    const externals = collectExternalSignatures([mod]).map(standIn)
+    const fn = mod.functions.find((f) => f.name === "reduceOpt")!
+    // `reduceOpt({a: [1, 2, 3]})` is `some 6`, not `none`.
+    const wrong = `#guard (match (reduceOpt ${term(A1, fn.params[0]!.type, mod)}).run with | some (.ok v) => decide (v = none) | _ => false)`
+    const text = [withoutOpaques(mod), `namespace TsLeanCorpus.External`, ...externals, `end TsLeanCorpus.External`, moduleText(mod).join("\n"), `open ${namespacePrefix(BROAD)}`, wrong].join("\n")
+    const result = await lean(text)
+    expect(result.status).not.toBe(0)
   })
 })
