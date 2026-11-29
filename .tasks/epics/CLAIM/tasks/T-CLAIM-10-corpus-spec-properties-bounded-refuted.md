@@ -3,7 +3,7 @@ id: T-CLAIM-10
 title: "Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end"
 phase: CLAIM
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf2-impl-T-CLAIM-10
 claimed_at: 2026-11-29T11:14:40Z
 size: M
