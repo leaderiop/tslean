@@ -435,13 +435,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // Operands of `||` / `&&` over values that are not booleans must be values of the result's type, or the
       // expression has no single Lean carrier (`0 || ""`): that refusal is `TSL-E500`, not a missing conversion.
       const valueOperands = expr.op !== "nullish" && !(isBoolType(expr.l.type) && isBoolType(expr.r.type))
-      // A `boolean` left operand of an optional result (`c || p`, `c && p` for `p: boolean | undefined`) is tested as
-      // the Bool it is: it is taken at its own type, and the result's constant is converted instead (`boolLogic`).
-      const boolLeft = expr.op !== "nullish" && isBoolType(expr.l.type) && expr.type.k === "option"
       let l: Emission
       let r: Emission
       try {
-        l = emitExpr(expr.l, ctx, consumesOption ? { to: { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } } : boolLeft ? { to: expr.l.type } : {})
+        l = emitExpr(expr.l, ctx, consumesOption ? { to: { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } } : {})
         r = emitExpr(expr.r, ctx)
       } catch (error) {
         if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
@@ -466,7 +463,6 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           doc: ident(bound.name),
         }
       }
-      if (boolLeft) return boolLogic(expr, l, r, ctx)
       if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, ctx)
       if (r.bindings.length === 0) {
         return { bindings: l.bindings, doc: paren(binop(expr.op === "and" ? "&&" : "||", l.doc, r.doc)) }
@@ -1042,7 +1038,12 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
   const left = ctx.names.fresh(`${expr.op}_l`)
-  const test = truthiness(left, expr.l.type, ctx)
+  // T-BLT-32: `c || p` with a `boolean` `c` and an optional result: `c` landed at its flow site as the result's
+  // `Option Bool` (`some c`), so the binding is tested as that value (`some v => v`, i.e. `c` itself) and is the
+  // result exactly when `c` is `true` (ECMA-262 §13.13: a truthy Bool is `true`). Testing it at `c`'s own `bool` type
+  // would put an `Option Bool` in an `if` (C03.39). The `&&` analogue has no flow site for `c` (refused above).
+  const boolLeftOr = expr.op === "or" && isBoolType(expr.l.type) && expr.type.k === "option"
+  const test = truthiness(left, boolLeftOr ? expr.type : expr.l.type, ctx)
   if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
   const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
   if (!optionL && r.bindings.length === 0) {
@@ -1054,31 +1055,6 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
   const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
   const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]
   return { bindings: [...bindings, ...conditionalBinding(bound, test, thenLines, elseLines)], doc: ident(bound.name) }
-}
-
-/** `c || p` / `c && p` with a `boolean` left operand `c` and an optional result (ECMA-262 §13.13, T-BLT-32): a
- * truthy Bool is `true` and a falsy one `false`, so `c || p` is `if c then <true> else p` and `c && p` is
- * `if c then p else <false>`, the constant converted to the result's type at the conversion point (`convert.ts`), and
- * `p` evaluated only in the arm that reaches it. The test is `c` itself, never the `Option` it would be converted to:
- * no emitted condition has type `Option Bool`. `l` is `c` at its own type (`emitExpr` with `to: c`'s type). */
-function boolLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, ctx: DeclarationScope): Emission {
-  const site = siteOf(ctx.flows, expr.r)
-  const at: ConversionSite = { rule: site?.rule ?? "self", path: site?.path ?? `${expr.op}.l` }
-  const converted = conversion({ k: "bool" }, expr.type, at, ctx)
-  if (converted instanceof TranslatorRefusal) {
-    return refuse("TSL-E500", `\`${expr.op === "and" ? "&&" : "||"}\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
-  }
-  const constant = applyConversion(pure(ident(expr.op === "or" ? "true" : "false")), converted, ctx).doc
-  const test = render(l.doc)
-  if (r.bindings.length === 0) {
-    const doc = expr.op === "or" ? `(if ${test} then ${arg(constant)} else ${arg(r.doc)})` : `(if ${test} then ${arg(r.doc)} else ${arg(constant)})`
-    return { bindings: l.bindings, doc: raw(doc) }
-  }
-  const bound = bindMonadic(expr.op, "", ctx)
-  const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
-  const constLines = [`pure ${arg(constant)}`]
-  const [thenLines, elseLines] = expr.op === "or" ? [constLines, rLines] : [rLines, constLines]
-  return { bindings: [...l.bindings, ...conditionalBinding(bound, test, thenLines, elseLines)], doc: ident(bound.name) }
 }
 
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17

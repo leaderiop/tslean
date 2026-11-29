@@ -67,11 +67,9 @@ const grid = (fn: string, slots: "bp" | "pb" | "pp", result: Slot): readonly Row
       : OPTS.flatMap((p) => OPTS.map((q): Row => ({ fn, args: [p, q], slots, result })))
 const OPTION_BOOL_ROWS: readonly Row[] = [
   ...grid("orIf", "bp", "n"), ...grid("orVal", "bp", "p"), ...grid("orCoal", "bp", "b"),
-  ...grid("andIf", "bp", "n"), ...grid("andVal", "bp", "p"), ...grid("andCoal", "bp", "b"),
   ...grid("optOrBool", "pb", "b"), ...grid("optOrOpt", "pp", "p"), ...grid("optAndBool", "pb", "p"), ...grid("optAndOpt", "pp", "p"),
   // Evaluation order: the right operand faults the model (`x + 0.5` is the value-erased `frac`) only where it runs.
   { fn: "shortOr", args: [true, 1], slots: "bn", result: "p" }, { fn: "shortOr", args: [false, 1], slots: "bn", result: "p", leanError: true },
-  { fn: "shortAnd", args: [false, 1], slots: "bn", result: "p" }, { fn: "shortAnd", args: [true, 1], slots: "bn", result: "p", leanError: true },
 ]
 
 const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b], slots: "nn", result: "n" })
@@ -174,10 +172,10 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
 })
 
 describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (T-BLT-32)", () => {
-  it("emits every shape (no refusal), and the option-on-the-left controls exactly as on main", async () => {
+  it("emits every `||` shape, and the option-on-the-left controls exactly as on main", async () => {
     const { mod } = await fixture()
     const translation = translate([mod])
-    for (const fn of ["orIf", "orVal", "orCoal", "andIf", "andVal", "andCoal", "shortOr", "shortAnd"]) {
+    for (const fn of ["orIf", "orVal", "orCoal", "shortOr"]) {
       const o = translation.declarations.get(`v:${REL}#${fn}`)
       expect(o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`).toBe(`${fn}: emitted`)
     }
@@ -187,16 +185,28 @@ describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` 
     expect(declText(lines, ["optAndBool", "optAndOpt", "optOrBool", "optOrOpt"]).replaceAll(/_[0-9]+\b/g, "_N")).toBe(CONTROLS_ON_MAIN)
   })
 
+  it("`c && p` is refused TSL-E500 by kind until its left operand has a flow site (T-FLOW-32), never emitted", async () => {
+    const rel = `${DIR}/bool-and-option.ts`
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
+    const mod = program.modules.find((m) => m.path === rel) as TsirModule
+    const translation = translate([mod])
+    const verdicts = ["andIf", "andVal", "andCoal", "shortAnd"].map((fn) => {
+      const o = translation.declarations.get(`v:${rel}#${fn}`)
+      return o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`
+    })
+    const refusal = "TSL-E500 `&&` over a `bool` and a `option` value with a `option` result has no single Lean carrier"
+    expect(verdicts).toEqual(["andIf", "andVal", "andCoal", "shortAnd"].map((fn) => `${fn}: ${refusal}`))
+  })
+
   it("a guard that contradicts Node is rejected by Lean (the rows are not vacuous)", { timeout: 600000 }, async () => {
     const { mod, generic } = await fixture()
-    const g = (fn: string): string => (generic.has(fn) ? `${fn} (ε := Empty)` : fn)
-    // Node: `true || undefined` is `true`, `false && undefined` is `false`.
-    for (const wrong of [`(${g("orVal")} true (none : Option Bool))`, `(${g("andVal")} false (none : Option Bool))`]) {
-      const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n#guard (match ${wrong}.run with | some (.ok v) => decide (v = (none : Option Bool)) | _ => false)\n`)
-      expect(result.status, wrong).not.toBe(0)
-      // Rejected by the guard itself, in a module that elaborates.
-      expect(result.output).toMatch(/did not evaluate to `true`/)
-      expect(result.output.match(/error:/g)?.length, result.output).toBe(1)
-    }
+    const fn = generic.has("orVal") ? "orVal (ε := Empty)" : "orVal"
+    // Node: `true || undefined` is `true`; the guard claims `undefined`.
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n#guard (match (${fn} true (none : Option Bool)).run with | some (.ok v) => decide (v = (none : Option Bool)) | _ => false)\n`)
+    expect(result.status).not.toBe(0)
+    // Rejected by the guard itself, in a module that elaborates.
+    expect(result.output).toMatch(/did not evaluate to `true`/)
+    expect(result.output.match(/error:/g)?.length, result.output).toBe(1)
   })
 })
