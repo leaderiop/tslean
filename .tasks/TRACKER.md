@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 29 | 0 | 37 | 74 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 33 | 83 % |
+| [FLOW](epics/FLOW/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 33 | 84 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 32 | 0 | 38 | 93 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 39 | 0 | 47 | 80 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 26 | 85 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 39 | 2 | 0 | 0 | 0 | 0 | 205 | 0 | 246 | 87 % |
+| **all** | 39 | 1 | 0 | 0 | 0 | 0 | 206 | 0 | 246 | 87 % |
 
-Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 36 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 35.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -122,7 +122,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 36 agent-days (S = ½, M 
 | C01.16 | **Relation gap (soundness, package callees only).** A parameter `<T extends Iterable<Len>… | T-FLOW-22 (`done`) | closed |
 | C01.17 | **Spec/code disagreement (refusal, sound).** `TypeAssertionExpression` (`<number>x`) is `… | T-FLOW-23 (`done`) | closed |
 | C01.18 | **Common idiom refused (sound).** The union-arm projection `u as Circle` (variant narrowi… | T-FLOW-24 (`todo`) | open |
-| C01.19 | **Ill-typed Lean, no refusal (loud).** `a ?? b` whose left operand is not an `Option` and… | T-FLOW-25 (`claimed`) | open |
+| C01.19 | **Ill-typed Lean, no refusal (loud).** `a ?? b` whose left operand is not an `Option` and… | T-FLOW-25 (`done`) | closed |
 | C01.20 | **Ill-typed Lean, no refusal (loud); breaks D-02 Decision 6.** In `emitSpreadMerge`, the … | T-FLOW-26 (`todo`) | open |
 | C01.21 | **Ill-typed Lean, no refusal (loud).** A call that omits a trailing optional parameter (`… | T-FLOW-27 (`todo`) | open |
 | C01.22 | **Completeness (sound refusal at translate).** A function declared `void` whose body retu… | T-FLOW-28 (`todo`) | open |
@@ -361,7 +361,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 36 agent-days (S = ½, M 
 - **W34** — T-TRK-14 ✓, T-BLT-31 ✓, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41 ✓, T-OUT-22 ✓, T-OUT-25 ✓
 - **W35** — T-FLOW-23 ✓, T-BLT-32 ✓, T-BLT-36, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-34 ✓, T-CHK-39, T-CHK-42
-- **W37** — T-FLOW-25, T-FLOW-29, T-CHK-45
+- **W37** — T-FLOW-25 ✓, T-FLOW-29, T-CHK-45
 - **W38** — T-TRK-16, T-FLOW-26, T-CHK-46, T-CHK-47
 - **W39** — T-FLOW-27, T-FLOW-28, T-BLT-21, T-CHK-EXIT
 - **W40** — T-TRK-29, T-OUT-14
@@ -469,7 +469,7 @@ T-FLOW-24 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 → T-BLT-35 → T-OUT-23 →
 | [T-FLOW-22](epics/FLOW/tasks/T-FLOW-22-relation-through-generic-constraints.md) | The opaque-site relation relates a generic parameter through its constraint, not through the instantiated type | `done` | impl-flow22 | M | soundness | W30 | T-FLOW-11, T-FLOW-18, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-24 | D-02, D-09 | C01.16 | — |
 | [T-FLOW-23](epics/FLOW/tasks/T-FLOW-23-type-assertion-expression.md) | Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214) | `done` | wf5-impl-T-FLOW-23 | S |  | W35 | T-FLOW-16, T-FLOW-17, T-BLT-24, T-BLT-31, T-CHK-13, T-CHK-25, T-PIPE-07 | D-02 | C01.17 | — |
 | [T-FLOW-24](epics/FLOW/tasks/T-FLOW-24-variant-narrowing-cast.md) ★ | Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512 | `todo` | — | M |  | W36 | T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33 | D-02 | C01.18 | — |
-| [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `claimed` | wf5-impl-T-FLOW-25 | S |  | W37 | T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25 | D-02 | C01.19 | — |
+| [T-FLOW-25](epics/FLOW/tasks/T-FLOW-25-nullish-non-option-left.md) | `n ?? e` with a non-option left operand and a fallible right operand emits `match n with \| some v` on a non-option (ill-typed Lean, 0 refused) | `done` | wf5-impl-T-FLOW-25 | S |  | W37 | T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25 | D-02 | C01.19 | — |
 | [T-FLOW-26](epics/FLOW/tasks/T-FLOW-26-optional-spread-source-converts-at-slot.md) ★ | An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused) | `todo` | — | S |  | W38 | T-FLOW-20, T-FLOW-24, T-FLOW-25 | D-02 | C01.20 | — |
 | [T-FLOW-27](epics/FLOW/tasks/T-FLOW-27-omitted-trailing-optional-argument.md) ★ | A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.21 | — |
 | [T-FLOW-28](epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.22 | — |
