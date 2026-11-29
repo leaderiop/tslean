@@ -3,7 +3,7 @@ id: T-OUT-22
 title: "translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying)"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: wf4-impl-T-OUT-22
 claimed_at: 2026-11-29T17:47:50Z
 size: M
@@ -115,3 +115,42 @@ Real programs are far below the cost (qadi, read-only census of `packages/`: 395
   3. Deliverable 4 (a locals-per-function bound) not taken: the persistent environment is linear (measured above).
 - Open: none.
 - Next: the reviewer re-runs the scale test and the M1/M2 mutations; the 20,000-locals function is refused TSL-E500 after renaming (T-OUT-21), which the test asserts so a reorder that skips the renaming is seen.
+
+### 2026-11-29T19:34Z · wf4-rev-T-OUT-22 · review → done
+- Did: reviewed (PROTOCOL §9, a different agent from the implementer). Diff against Deliverables 1 to 3, Out of scope, Pitfalls and D-05: `bind` no longer copies the environment (one table per walk, multiset `taken`, undo log, handles rolled back on read; the renaming rule, the `\u0000` hidden-outer entries, `#0` and the trailing `0`s are the old lines); `forDeclaration` layers the declaration's own `sourceLeanNames` over a per-module reserved layer (names and `_` prefixes) built once per path, which equals the old union because the prefix set of a union is the union of the prefix sets. Read-order audit of every walk (`let`, `if`, `switch`, `forOf`, `loop`, `try`, lambda, `withEmissionNames`'s `effects` after the body): each handle is read only while on the path, so the off-path check cannot fire on a well-formed walk. Files changed: the task file plus the 3 `touches`; tracker diff vs main empty. No spec, no regenerated artifact listed or changed.
+- Acceptance (re-run from the branch, reviewer's own runs):
+  - `pnpm vitest run packages/translate/test/scale-translate.test.ts` → exit 0, 5 passed (4.6 s, loadavg 11.7)
+  - `pnpm vitest run packages/translate/test/` → exit 0, 85 files, 982 passed (before rebase); after the final rebase on 73cbd072: translate tests + `front/test/sibling-declarators.test.ts` + `cli/test/verify.test.ts` → exit 0, 88 files, 1154 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 49 goldens byte-identical (before and after each rebase)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 132 corpus files byte-identical (before and after each rebase)
+  - `pnpm vitest run packages/cli/test/verify.test.ts` (digest gate) → exit 0, 33 passed: digest unchanged, no claims-part change
+  - M1/M2 equivalents (R1, R2 below) → KILLED by the scale test
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` exit 0 (524 tasks valid; stale-tracker warning by design on a branch)
+  - full `pnpm check`, detached, on the branch rebased onto 47a5e119 (tree cf66ad57): exit 0, "run-check: all steps passed"; vitest 3 failed | 10634 passed (313 files), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests; scale-translate passed in the loaded gate (9.3 s). An earlier full run on 56449ee2 was the same (3 known | 10604 passed).
+  - main then moved to 73cbd072 (T-CHK-37 front lowering, T-OUT-25 a new translate test and spec text; no `packages/translate/src` change): rebased and re-ran what those commits can affect (typecheck, goldens and corpus `--check`, all translate tests, sibling-declarators, verify digest), all green, per §9 "If main moved".
+- Tree: 9752d4a1 (before this entry); base 73cbd072
+- Baseline-only: yes
+- Probes:
+  - Independent probe through the real front (`extractTypeValid`, throwaway, `.tmp/`): `export class C { readonly x!: number; mI(): number { return I } }`, 2,500 and 5,000 methods. translate() on the branch 157 ms / 294 ms (ratio 1.87); with main's two source files swapped in, 2,842 ms / 11,572 ms (ratio 4.07). In v0 a real class type is refused TSL-E107 so its methods are refused TSL-E507 at translate; the implementer's synthetic record-plus-`C.mI` shape is the emitted (more demanding) path. Deviation 1 accepted on this evidence.
+  - Mutations (reviewer's own script, vitest over scale-translate, shadowing, name-capture, name-collision, lean-names, lean-reserved-names): 15 run, 12 KILLED, 3 SURVIVED.
+    - R1 snapshot of the bound values per bind (O(n) per local): KILLED (scale locals, ratio)
+    - R2 module layer rebuilt per declaration (cache bypassed): KILLED (scale class and top-level)
+    - R3 `taken` never decremented: KILLED (shadowing sibling scope)
+    - R4 rollback stops one entry short: KILLED (shadowing sibling scope)
+    - R5 hidden-outer entry skipped: KILLED (shadowing third binding)
+    - R6 parent layer's prefixes ignored: KILLED (new per-module layer test)
+    - R7 parent layer's names ignored: KILLED (new per-module layer test)
+    - R8 the layer's own names ignored: KILLED (name-capture, 8 tests)
+    - R9 one layer for all modules: KILLED (new per-module layer test)
+    - R10 trailing-`0` `while` made an `if`: SURVIVED. Needs four bindings of one repeated id; the rule is unchanged from main and no existing test has that shape (pre-existing gap, not introduced here).
+    - R11 `Scope.get` reads the table without rolling back: KILLED (shadowing repeated id)
+    - R12 a function's own source names dropped: KILLED (name-capture, name-collision)
+    - R13 a constant's own source names dropped: SURVIVED. The same mutation on main's source (`declarationNames(null, …)` for constants) also survives the same tests (42 passed): a pre-existing gap, not introduced here.
+    - R14 path not truncated on enter: KILLED (10 tests)
+    - T1 test mutation: MAX_RATIO 3 → 30 with R1 applied: SURVIVED. The 10 s budget alone does not catch a cheap quadratic at this load; the ratio is the load-bearing assertion, as the test comment says. Informational.
+- Regenerated artifacts: unchanged (goldens, corpus, digest byte-identical after the rebase; none listed in touches, R4 nothing to regenerate).
+- Flakes: none in the reviewer's runs (loadavg 11 to 30).
+- Evidence: reviewer logs in the worktree `.tmp/` (full-check-1.log, full-check.log, rev-mut.log, rerun.log), commit bdaa4cce
+- Deviations: 1 accepted (real-front probe above); 2 accepted (the layer tests kill R6, R7, R9, which no other test kills); 3 accepted (Deliverable 4 not needed: measured linear); 4 (implementer's `.lake` copy and development flakes) noted, not reproduced.
+- Open: two pre-existing test gaps seen by mutation (R10 four-fold repeated id, R13 a constant's own source names in its fresh supply); neither is a regression of this task, no task filed.
+- Next: merge.
