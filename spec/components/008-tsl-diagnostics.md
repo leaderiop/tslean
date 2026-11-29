@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.48 |
+> | Revision | 1.49 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.49 (2026-11-29): CCR-EL-245 — T-FLOW-24 (C01.18; D-02 Decision 6) makes the union-arm cast `s as V` convert: the third assertion-only conversion of `TSL-E512`. An `assumeCast` whose operand is a tagged union (through aliases) and whose target is one of its arms (the arm record, a separately declared record whose discriminant names the arm, or the arm written inline) binds the union's projection `tsAs_<V>` through `getDM`, so another variant is a model failure (`TsLean.failModel TsLean.ModelError.unsupported`), then converts the arm record to the target by the record rule; the cast keeps its recorded `cast` assumption (ASSUMED). Over `U \| undefined` it follows the option unwrap (two bindings, two model failures in sequence). A union cast to a non-member record, to another union, a projection whose record rebuild would fill a field with `none`, and the same union-to-arm flow with no assertion stay refused. `packages/translate/test/variant-cast.test.ts` pins it against Node and Lean. |
 > | Change History | 1.48 (2026-11-29): CCR-EL-244 — T-OUT-25 (C10.22; D-05) adds to the `TSL-E500` trigger list the function-body depth refusal T-OUT-21 (C10.18) introduced with no new code: a function whose emitted `do` block is estimated deeper than `ELABORATION_BUDGET` (400 elaboration steps, against Lean's `maxRecDepth` of 512; `elaborationDepth` in `packages/translate/src/funs.ts`) is refused at the function, its callers are `TSL-E507`, and the rest of the module elaborates where the whole module used to fail with `maximum recursion depth has been reached`. The row quotes the refusal's detail and states that the estimate is calibrated on real Lean, not exact: a function it admits that Lean still rejects is a loud elaboration error, never a silent value. The row text is edited in place. `packages/translate/test/elaboration-depth-spec.test.ts` pins the wording against `funs.ts`. |
 > | Change History | 1.47 (2026-11-29): CCR-EL-243 — T-BLT-33 (C03.40; D-03) completes the `TSL-E500` trigger list with the four refusals T-BLT-12 and T-BLT-15 added, no new code: an array method called through an optional chain whose receiver is a tuple (the existing tuple-receiver trigger, now stated for the chain spelling), an optional-chain call whose recorded type is neither an option nor `undefined`/`void`/`null` (hand-built TSIR only), an expression or array element typed `Option (Option _)` (one absent value per type; hand-built TSIR only), and an element read (`xs[i]`, `xs.at(i)`, `xs.find(f)`) over an array whose elements are `T | null` (`null` is not the missing index). The `TSL-E512` conversion paragraph adds that a non-null assertion inside an optional chain is not unwrapped: the chain's `Option` absorbs it, Lean yields `undefined` where Node throws a `TypeError` (EL-COMP-016 revision 1.7). `packages/translate/test/nonnull-in-chain.test.ts` pins the wording against `expr.ts`. |
 > | Change History | 1.46 (2026-10-12): CCR-EL-239 — T-CHK-25 (C09.24; D-09) lifts the `TSL-E230` refusal of an ARRAY-typed rest parameter (`...xs: T[]`, `readonly T[]`, `Array<T>`) of a declaration, a lambda and a function type, and of a call of a rest signature, now that TSIR carries the rest flag (`tsir/0.6`, EL-COMP-005 revision 1.22). The tuple-typed rest stays `TSL-E230` (a call passes its members as separate arguments of their own types), as does a rest parameter that is neither an array nor a tuple. A spread argument at a fixed parameter, or of a value that is not a list, is `TSL-E214`. `bind`, `call` and `apply` of a rest function stay `TSL-E313`. No new code. |
@@ -433,7 +434,16 @@ adapted over the parameters it declares (parameters contravariant, the result
 covariant), and the unwrap of an `assumeCast` over an option, `Option T` → `T`,
 whatever its assumption: the non-null assertion `x!` (`nonNull`) and the cast
 `x as T` (`cast`) are one construct in the model and take the same total unwrap
-(a model failure on `none`, CCR-EL-225). Inside an optional chain the
+(a model failure on `none`, CCR-EL-225), and the projection of an
+`assumeCast` from a tagged union to one of its arms, `s as V` (the arm record,
+a separately declared record whose discriminant names the arm, or the arm
+written inline): the union's `tsAs_<V>` bound through `getDM`, a model failure
+where the value is another variant, then the arm record converted to the target
+by the record rule (CCR-EL-245). The cast keeps its ASSUMED `cast` assumption;
+over `U | undefined` the option unwrap comes first, each a model failure of its
+own. A union cast to a non-member record or to another union, and a projection
+whose rebuild would fill a field with `none` (`missingOnWidening` reads no path
+through a union-to-record cast), stay refused. Inside an optional chain the
 assertion's type is the chain's own option, so there is no unwrap: the chain's
 `Option` absorbs it, and a present chain whose member returns `undefined` is
 `undefined` in Lean where Node throws a `TypeError`, the `nonNull` assumption
@@ -446,12 +456,13 @@ declaration lacks an optional field of the target) exists only where the
 front-end's `missingOnWidening` reports the same first path; R-Exact (`TSL-E305`)
 refuses those unless the value is exact. Producers: `packages/translate/src/convert.ts`
 (`conversion`), applied by `emitExpr` in `packages/translate/src/expr.ts`.
-Negative tests: `packages/translate/test/convert.test.ts` and
-`packages/translate/test/flow-conversions.test.ts`.
+Negative tests: `packages/translate/test/convert.test.ts`,
+`packages/translate/test/flow-conversions.test.ts` and
+`packages/translate/test/variant-cast.test.ts`.
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, function value, the unwrap of `x!` or `x as T`) can turn into it. | `const x: Tuple = pair` with `pair` and `Tuple` tuples of different record types | Give the value the declared type (build it where it is declared), or change the declared type. |
+| `TSL-E512` | translate | A value flows into a declared type the translation cannot convert to: its type is neither the site's target type nor one the conversion catalogue (record, variant injection, option, array, function value, the unwrap of `x!` or `x as T`, the union-arm projection of `s as V`) can turn into it. | `const x: Tuple = pair` with `pair` and `Tuple` tuples of different record types | Give the value the declared type (build it where it is declared), or change the declared type. |
 
 `TSL-E513`–`TSL-E599` are reserved for the translator lane and MUST NOT be
 emitted until registered here.
