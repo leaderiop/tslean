@@ -62,8 +62,10 @@ function corpusModules(): TsirModule[] {
 
 /** T-TRK-03: a request that outlived `FIRST_BUDGET_MS` where Node diverged too. The expected outcome is "no answer",
  * but the old fixed wait gave the oracle `RETRY_BUDGET_MS` to answer (a translation that bounds a loop by fuel answers
- * after seconds, not never), so its process is kept running, off to the side, until that deadline; an answer on it
- * is a disagreement, reported by `settleDivergent`. */
+ * after seconds, not never), so its process is kept running, off to the side, until that deadline; a value answer
+ * (`ok`/`throw`) on it is a disagreement, reported by `settleDivergent`. A `fail` answer is the model's own classified
+ * failure (the `outside:fail:*` verdict, never a value), which a CPU-bound model run reaches after a time that depends
+ * on the machine, not on correctness (T-TRK-36): it is accepted only when listed in `LATE_FAILS` with that reason. */
 interface Watched {
   readonly child: OracleChild
   readonly request: string
@@ -72,13 +74,28 @@ interface Watched {
 }
 const watched: Watched[] = []
 
-/** Wait out the deadlines of every watched process, kill them, and fail on a late answer. */
+/** T-TRK-36: the Node-divergent requests whose model run terminates in a classified failure, and that failure's reason.
+ * `sumUpTo(+Inf)`: JavaScript's `i++` stops changing at 2^53 (Node diverges), while the model stops with `unsafeNumber`
+ * once the sum leaves the safe integers (about 1.34e8 iterations, about 16 s of CPU for the native probe). Whether that
+ * answer lands before `RETRY_BUDGET_MS` depends on the machine's load, so both "no answer" and this answer pass. */
+const LATE_FAILS: ReadonlyMap<string, string> = new Map([
+  [JSON.stringify({ fn: "v:packages/translate/test/fixtures/oracle/input.ts#sumUpTo", args: ["+Inf"] }), "unsafeNumber"],
+])
+
+/** Wait out the deadlines of every watched process, kill them, and fail on a late answer that is not a listed
+ * classified failure (T-TRK-36): a late `ok`/`throw`, an unlisted request's `fail`, or a listed one's other reason. */
 async function settleDivergent(): Promise<void> {
   await Promise.all(watched.map((w) => w.deadline))
   const all = watched.splice(0)
   const late = all.filter((w) => w.answer !== null)
-  if (late.length > 0) {
-    throw new Error(`the oracle answered a request that Node diverged on, after the first ${FIRST_BUDGET_MS} ms: ${late.map((w) => `${w.request} -> ${w.answer}`).join("; ")}`)
+  const accepted = late.filter((w) => {
+    const outcome = leanOutcome(w.answer)
+    return outcome.k === "fail" && LATE_FAILS.get(w.request) === outcome.reason
+  })
+  if (accepted.length > 0) console.log(`T-TRK-36 late classified failures (accepted): ${accepted.map((w) => `${w.request} -> ${w.answer}`).join("; ")}`)
+  const rejected = late.filter((w) => !accepted.includes(w))
+  if (rejected.length > 0) {
+    throw new Error(`the oracle answered a request that Node diverged on, after the first ${FIRST_BUDGET_MS} ms: ${rejected.map((w) => `${w.request} -> ${w.answer}`).join("; ")}`)
   }
 }
 

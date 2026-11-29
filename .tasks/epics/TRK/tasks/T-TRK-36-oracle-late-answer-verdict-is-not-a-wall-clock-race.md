@@ -3,7 +3,7 @@ id: T-TRK-36
 title: "The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow"
 phase: TRK
 lane: translate
-status: claimed
+status: in-progress
 owner: wf3-impl-T-TRK-36
 claimed_at: "2026-11-29T13:27:03Z"
 size: S
