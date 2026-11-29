@@ -97,6 +97,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/name-collision.test.ts",
   "packages/translate/test/nested-option.test.ts",
   "packages/translate/test/null-undef.test.ts",
+  "packages/translate/test/nullish-non-option-left.test.ts",
   "packages/translate/test/option-eq.test.ts",
   "packages/translate/test/optional-chain-calls.test.ts",
   "packages/translate/test/optional-length.test.ts",
