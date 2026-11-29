@@ -3,12 +3,8 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import type { ModuleSourceMap } from "../src/index.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { translate } from "../src/translation.ts"
-import { leanCorpusTranslation } from "../../cli/src/corpus.ts"
-import { assembleReport, validateReport } from "../../cli/src/commands/verify.ts"
-import type { ReportStep } from "../../cli/src/commands/verify.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -209,49 +205,5 @@ describe("`s as Circle` projects a union arm with the total unwrap of `x!` (T-FL
     expect(result.status).not.toBe(0)
   })
 })
-
-describe("the union-arm cast is an ASSUMED register entry, never a proven one (T-FLOW-24)", () => {
-  it("the report lists the cast ASSUMED with its span; a theorem about the function rests on it; the validator rejects it above ASSUMED", async () => {
-    const { mod } = await extracted()
-    const { files, translation } = leanCorpusTranslation({ refused: [], typeSpans: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
-    const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
-    const leanName = (name: string): string => maps[0]!.entries.find((e) => e.tsirId === id(name))!.lean
-    const ctx = {
-      root: REPO, lakeRoot: REPO, proofs: "TsLeanProofs",
-      manifest: { goldenVersion: "tsir-goldens/1", schemaVersion: "tsir/0.1", source: "", scope: "", modules: [REL], refused: [], typeSpans: [], errorDiagnostics: [], realmReliances: [] },
-      modules: [mod],
-      leanModules: new Map([...translation.modules].map(([path, m]) => [path, m.lean])),
-      maps,
-      intro: {
-        kernel: { ok: true, checked: 1, error: null },
-        decls: [{ lean: leanName("radius"), present: true, deps: [], fault: false, opaques: [] }],
-        hypotheses: [],
-        theorems: [{ name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [leanName("radius")], statement: "radius = radius", hypotheses: [] }],
-      },
-    } as unknown as Parameters<typeof assembleReport>[0]
-    const steps: ReportStep[] = (["extract", "translate", "build", "audit", "theorems"] as const).map((s) => ({ step: s, status: "pass", detail: "", failures: [] }))
-    type Report = {
-      declarations: { id: string; assumptions: string[]; translation: { status: string } }[]
-      assumptions: { id: string; kind: string; level: string; decls: string[]; source: { line: number } | null; statement: string }[]
-      theorems: { name: string; assumptions: string[] }[]
-    }
-    const report = assembleReport(ctx, steps) as unknown as Report
-    expect(validateReport(report as never)).toEqual([])
-    const radius = report.declarations.find((d) => d.id === id("radius"))!
-    expect(radius.translation.status).toBe("translated")
-    const castIds = radius.assumptions.filter((a) => a.startsWith("a:cast."))
-    expect(castIds).toHaveLength(1)
-    const entry = report.assumptions.find((a) => a.id === castIds[0])!
-    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: [id("radius")] })
-    // The span is the `s as Circle` expression of `radius`.
-    const line = 1 + (await import("node:fs")).readFileSync(join(REPO, REL), "utf8").split("\n").findIndex((l) => l.startsWith("export const radius"))
-    expect(entry.source).toMatchObject({ line })
-    expect(entry.statement).toMatch(/`as` cast/)
-    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.radius_total")!.assumptions).toContain(castIds[0])
-    for (const level of ["PROVEN", "TESTED"]) {
-      const overstated = JSON.parse(JSON.stringify(report)) as Report
-      overstated.assumptions.find((a) => a.id === castIds[0])!.level = level
-      expect(validateReport(overstated as never).join("\n"), level).toMatch(/level is not ASSUMED/)
-    }
-  })
-})
+// The report side (the cast listed ASSUMED, a theorem resting on it) is `packages/cli/test/cast-assumption-report.test.ts`
+// (`radius`): a test outside packages/cli does not import packages/cli/src (check-lean-seam rule (c)).

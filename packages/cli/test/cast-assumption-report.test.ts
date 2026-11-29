@@ -26,6 +26,13 @@ const SOURCE = [
   "export function angle(xs: number[], i: number): number {",
   "  return <number>xs[i]",
   "}",
+  // T-FLOW-24: a union-arm cast (variant narrowing by assertion) is the same `cast` assumption, the projection's.
+  "export interface Circle { readonly _tag: \"Circle\"; readonly r: number }",
+  "export interface Square { readonly _tag: \"Square\"; readonly s: number }",
+  "export type Shape = Circle | Square",
+  "export function radius(s: Shape): number {",
+  "  return (s as Circle).r",
+  "}",
   "",
 ].join("\n")
 
@@ -63,12 +70,13 @@ beforeAll(async () => {
     maps,
     intro: {
       kernel: { ok: true, checked: 2, error: null },
-      decls: ["okAt", "plain", "angle"].map((n) => ({ lean: lean(n), present: true, deps: [], fault: false, opaques: [] })),
+      decls: ["okAt", "plain", "angle", "radius"].map((n) => ({ lean: lean(n), present: true, deps: [], fault: false, opaques: [] })),
       hypotheses: [],
       theorems: [
         { name: "TsLeanProofs.Probe.okAt_total", module: "TsLeanProofs.Probe", line: 1, axioms: ["propext"], about: [lean("okAt")], statement: "okAt = okAt", hypotheses: [] },
         { name: "TsLeanProofs.Probe.plain_total", module: "TsLeanProofs.Probe", line: 5, axioms: ["propext"], about: [lean("plain")], statement: "plain = plain", hypotheses: [] },
         { name: "TsLeanProofs.Probe.angle_total", module: "TsLeanProofs.Probe", line: 9, axioms: ["propext"], about: [lean("angle")], statement: "angle = angle", hypotheses: [] },
+        { name: "TsLeanProofs.Probe.radius_total", module: "TsLeanProofs.Probe", line: 13, axioms: ["propext"], about: [lean("radius")], statement: "radius = radius", hypotheses: [] },
       ],
     },
   } as unknown as Parameters<typeof assembleReport>[0]
@@ -116,6 +124,24 @@ describe("the cast over an option is an ASSUMED register entry, never a proven o
     expect(entry.statement).toMatch(/`as` cast/)
     expect(report.declarations.find((d) => d.id === "v:src/probe.ts#okAt")!.assumptions).not.toContain(castIds[0])
     expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.angle_total")!.assumptions).toContain(castIds[0])
+  })
+
+  it("`(s as Circle).r` (a union-arm projection, T-FLOW-24) is translated and lists its own cast ASSUMED, at the assertion's span, and its theorem rests on it", () => {
+    const radius = report.declarations.find((d) => d.id === "v:src/probe.ts#radius")!
+    expect(radius.translation.status).toBe("translated")
+    const castIds = radius.assumptions.filter((a) => a.startsWith("a:cast."))
+    expect(castIds).toHaveLength(1)
+    const entry = report.assumptions.find((a) => a.id === castIds[0])!
+    expect(entry).toMatchObject({ kind: "cast", level: "ASSUMED", decls: ["v:src/probe.ts#radius"] })
+    // The span is the `s as Circle` expression on line 14.
+    expect(entry.source).toMatchObject({ line: 14 })
+    expect(entry.statement).toMatch(/`as` cast/)
+    expect(report.theorems.find((t) => t.name === "TsLeanProofs.Probe.radius_total")!.assumptions).toContain(castIds[0])
+    for (const level of ["PROVEN", "TESTED"]) {
+      const overstated = JSON.parse(JSON.stringify(report)) as Report
+      overstated.assumptions.find((a) => a.id === castIds[0])!.level = level
+      expect(validateReport(overstated).join("\n"), level).toMatch(/level is not ASSUMED/)
+    }
   })
 
   it("the validator rejects the cast's entry at any level above ASSUMED, and a theorem naming a cast that is not in the register", () => {
