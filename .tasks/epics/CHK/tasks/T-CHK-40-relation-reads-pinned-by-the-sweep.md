@@ -3,7 +3,7 @@ id: T-CHK-40
 title: "The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf3-impl-T-CHK-40
 claimed_at: 2026-11-29T14:41:07Z
 size: S
@@ -98,3 +98,14 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
 - Deviations: (1) the proofs are a new `RELATION_WALK` table, not `SURVIVORS` entries: `SURVIVORS` is pinned to exactly the 17 T-CHK-04 keys (its first test), and the walk's two-wrap lines need an entry per wrap, which the mono-style table checks. (2) The R2 split wrap (239) is argued, not proven for every mapped shape: the case where no parameter member accepts the whole union is the stricter all-members rule; the case where one does keeps the whole only where every constituent is assignable too, but that the whole's mapped type relates wherever each constituent's did is argued from the rules, not exhaustively; the census on two inputs found no violation and the wrap stays `certain` (pinned by the source scan). (3) `git diff --stat main...HEAD`: only the four `touches` paths and this task file; `panic-survivors.test.ts` needed no change.
 - Open: the broad census killed 89 wraps by fault injection alone; the default sweep's samples are not shown to kill each of them (only the source scan pins them), which is the same standing as before this task; no task filed (the task asked for the census to be recorded).
 - Next: the reviewer can re-run any row with the census command in (6) (unwrap the n-th `certain(() => X)` of the line to `(X)`).
+
+### 2026-11-29T18:40Z · wf3-rev-T-CHK-40 · review → in-progress (changes requested)
+- Reviewed 12649603 (base 6a266c88) from the task worktree. Diff: only the four `touches` paths and the task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty.
+- Acceptance re-run: `pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0, 171 passed (144.4 s); `node scripts/check-plan.mjs` → exit 0. Cheap gates: `pnpm typecheck:packages` 0, `node scripts/check-front-hygiene.mjs` 0 (ok), `pnpm vitest run packages/front/test/panic-survivors.test.ts` 0 (32).
+- Mutations (implementation; `PANIC_STATIC=0 PANIC_FIXTURES=panic-packages`): unwrapping call-flows.ts:148 #1, :149, :150 #1 each fails exactly its own named kill (`-t "named kills"`: 1 failed, 5 passed). Unwrapping :145, :148 #2, :150 #2, :239 with `PANIC_SITE=<line> PANIC_SITE_ALL=1 PANIC_SAMPLES=100000`: all pass, as argued. Forcing `[]` at :145 makes `callTakesUnionHolder` `extracted:` (expected `refused:TSL-E305`), so the input discriminates, as claimed. Proofs of 103, 145, 148 #2, 150 #2 re-derived from `tsapi.ts` (`decodeTypeFacts` adds `tuple`/`array` only under `object`; `unionParts` falls back to `[type]`; `typeOfSymbol` and `returnType` fall back to `undefined`): sound. Deviations 1, 2 and 4 accepted.
+- Mutations (tests): dropping the indexInfos `NAMED_KILLS` entry fails the `RELATION_WALK` pin ("no named kill"); weakening `takesIndexHolder`'s index value to `number` fails "147 indexInfos: ... lowers as stated" (extracted). 0 survivors.
+- Spot check of the census: call-flows.ts:221 and :363 unwrapped, every read faulted over `panic,panic-packages,effect-adapter`: both survive, as the table says. Load 2.9 to 4.6.
+- Findings:
+  - [ ] F1 (Goal and PROTOCOL §6.5). The Goal covers "every `certain` wrap of the call-flow relation that the all-reads panic sweep does not kill", and this branch's own census found 12 more surviving relation wraps in `call-flows.ts` that have no fixture, no proof entry and no filed task: 168 (`residualOf` typeText), 221 (`unionRule` parts), 308, 339, 363, 364, 375, 406, 469, 471, 612, 613. The handoff says "no task filed". The census also leaves survivors in expr.ts, module.ts and types.ts that no `SURVIVORS`/`RELATION_WALK`/mono/`UNREACHED`/`BARE` entry covers. Either give the 12 call-flows.ts wraps a fixture or a proof entry here, or file a follow-up task under §6.5 (a plan commit on main) that lists every census survivor without an entry, with its census row. Then cite the task id in the handoff and drop "no task filed".
+  - [ ] F2 (nit, evidence). The per-wrap census counts in the `RELATION_WALK` texts ("30 violations at 9 of its 12 faulted positions") do not match the handoff table rows for the same wraps ("148 C K5/31", "149 A K5/84", "150 A K7/126"). They are different runs (mode and fixture set). Name the run that each number comes from, so a reviewer can reproduce it.
+- Baseline-only: n/a (no full run: changes requested before §9 step 5).
