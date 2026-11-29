@@ -118,7 +118,7 @@ export type Place =
 export const Place: Schema.Codec<Place> = Schema.suspend((): Schema.Codec<Place> => Schema.Union([
   Schema.Struct({ k: Schema.Literal("local"), local: LocalId }),
   Schema.Struct({ k: Schema.Literal("field"), base: Place, name: Schema.String }),
-  Schema.Struct({ k: Schema.Literal("index"), base: Place, index: TsirExpr }),
+  Schema.Struct({ k: Schema.Literal("index"), base: Place, index: TsirExprNode }),
 ]))
 
 interface ExprMeta { readonly type: TsirType; readonly span: SourceSpan }
@@ -156,42 +156,46 @@ export type TsirExpr =
 
 const FormIdSchema: Schema.Codec<FormId> = Schema.Literals(FORM_IDS)
 const ExprMetaFields = { type: TsirType, span: SourceSpan } as const
-const ExprField: Schema.Codec<ExprField> = Schema.Struct({ name: Schema.String, value: Schema.suspend(() => TsirExpr) })
+const ExprField: Schema.Codec<ExprField> = Schema.Struct({ name: Schema.String, value: Schema.suspend(() => TsirExprNode) })
 const ArrayItem: Schema.Codec<ArrayItem> = Schema.Union([
-  Schema.Struct({ k: Schema.Literal("item"), value: Schema.suspend(() => TsirExpr) }),
-  Schema.Struct({ k: Schema.Literal("spread"), value: Schema.suspend(() => TsirExpr) }),
+  Schema.Struct({ k: Schema.Literal("item"), value: Schema.suspend(() => TsirExprNode) }),
+  Schema.Struct({ k: Schema.Literal("spread"), value: Schema.suspend(() => TsirExprNode) }),
 ])
 const ObjectSource: Schema.Codec<ObjectSource> = Schema.suspend((): Schema.Codec<ObjectSource> => Schema.Union([
   Schema.Struct({ k: Schema.Literal("props"), fields: Schema.Array(ExprField) }),
-  Schema.Struct({ k: Schema.Literal("spread"), value: TsirExpr }),
-  Schema.Struct({ k: Schema.Literal("when"), test: TsirExpr, then: Schema.Array(ObjectSource), else: Schema.Array(ObjectSource) }),
+  Schema.Struct({ k: Schema.Literal("spread"), value: TsirExprNode }),
+  Schema.Struct({ k: Schema.Literal("when"), test: TsirExprNode, then: Schema.Array(ObjectSource), else: Schema.Array(ObjectSource) }),
 ]))
-export const TsirExpr: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<TsirExpr> => Schema.Union([
+/** The structural expression codec, version-free: every container (statements, functions, modules, programs) embeds it,
+ * and the document decoders apply the form rules of their version after the decode (`validateForms`). It is not exported;
+ * the exported standalone codec is `TsirExpr` below, which applies the current version's form rules (T-BLT-26). */
+const TsirExprNode: Schema.Codec<TsirExpr> = Schema.suspend((): Schema.Codec<TsirExpr> => TsirExprUnion)
+const TsirExprUnion: Schema.Codec<TsirExpr> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("lit"), value: Schema.Union([JsonLiteral, Schema.Struct({ bigint: Schema.String })]), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("libConst"), model: LibModelId, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("var"), ref: Schema.Union([LocalId, DeclId]), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("field"), obj: TsirExpr, name: Schema.String, optionalChain: Schema.Boolean, ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("index"), arr: TsirExpr, index: TsirExpr, ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("call"), callee: Schema.Union([DeclId, LocalId]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("field"), obj: TsirExprNode, name: Schema.String, optionalChain: Schema.Boolean, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("index"), arr: TsirExprNode, index: TsirExprNode, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("call"), callee: Schema.Union([DeclId, LocalId]), args: Schema.Array(TsirExprNode), ...ExprMetaFields }),
   // The TS member `form` is required; the Schema key stays optional (hence the cast closing this union) because a `tsir/0.2`-or-older document has no `form` key:
   // `validateForms` (run by every decode) sets it, so a decoded tree always carries it (EL-COMP-005 §8.2).
-  Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, form: Schema.optionalKey(Schema.NullOr(FormIdSchema)), receiver: Nullable(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, receiver: Schema.optionalKey(TsirExpr), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExpr), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("strConcat"), parts: Schema.Array(TsirExpr), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("eq"), strict: Schema.Literal(true), negate: Schema.Boolean, l: TsirExpr, r: TsirExpr, ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("logic"), op: Schema.Literals(["and", "or", "nullish"]), l: TsirExpr, r: TsirExpr, ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("not"), arg: TsirExpr, ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("cond"), test: TsirExpr, then: TsirExpr, else: TsirExpr, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("libCall"), model: LibModelId, form: Schema.optionalKey(Schema.NullOr(FormIdSchema)), receiver: Nullable(TsirExprNode), args: Schema.Array(TsirExprNode), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("extCall"), ext: ExternalId, receiver: Schema.optionalKey(TsirExprNode), args: Schema.Array(TsirExprNode), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("num"), op: Schema.Literals(["add", "sub", "mul", "div", "mod", "neg", "lt", "le", "gt", "ge", "eq", "ne", "floorDiv"]), args: Schema.Array(TsirExprNode), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("strConcat"), parts: Schema.Array(TsirExprNode), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("eq"), strict: Schema.Literal(true), negate: Schema.Boolean, l: TsirExprNode, r: TsirExprNode, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("logic"), op: Schema.Literals(["and", "or", "nullish"]), l: TsirExprNode, r: TsirExprNode, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("not"), arg: TsirExprNode, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("cond"), test: TsirExprNode, then: TsirExprNode, else: TsirExprNode, ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("object"), decl: TypeId, fields: Schema.Array(ExprField), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("spreadUpdate"), base: TsirExpr, fields: Schema.Array(ExprField), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("spreadUpdate"), base: TsirExprNode, fields: Schema.Array(ExprField), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("spreadMerge"), sources: Schema.Array(ObjectSource), ...ExprMetaFields }),
   Schema.Struct({ k: Schema.Literal("array"), items: Schema.Array(ArrayItem), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("lambda"), params: Schema.Array(TsirParam), body: Schema.Union([Schema.Array(TsirStmt), TsirExpr]), captures: Schema.Array(LocalId), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull"]), arg: TsirExpr, value: Nullable(Schema.String), ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("assumeCast"), arg: TsirExpr, to: TsirType, assumption: AssumptionId, ...ExprMetaFields }),
-  Schema.Struct({ k: Schema.Literal("yieldStar"), arg: TsirExpr, ...ExprMetaFields }),
-]) as unknown as Schema.Codec<TsirExpr>)
+  Schema.Struct({ k: Schema.Literal("lambda"), params: Schema.Array(TsirParam), body: Schema.Union([Schema.Array(Schema.suspend((): Schema.Codec<TsirStmt> => TsirStmt)), TsirExprNode]), captures: Schema.Array(LocalId), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("typeTest"), op: Schema.Literals(["typeof", "isArray", "tagEq", "isUndef", "isNull"]), arg: TsirExprNode, value: Nullable(Schema.String), ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("assumeCast"), arg: TsirExprNode, to: TsirType, assumption: AssumptionId, ...ExprMetaFields }),
+  Schema.Struct({ k: Schema.Literal("yieldStar"), arg: TsirExprNode, ...ExprMetaFields }),
+]) as unknown as Schema.Codec<TsirExpr>
 
 export type CaseMatch = { readonly k: "literal"; readonly values: ReadonlyArray<string | number | boolean | null> }
 const CaseMatch: Schema.Codec<CaseMatch> = Schema.Struct({ k: Schema.Literal("literal"), values: Schema.Array(JsonLiteral) })
@@ -211,15 +215,15 @@ export type TsirStmt =
   | { readonly k: "try"; readonly body: ReadonlyArray<TsirStmt>; readonly catchBinding: LocalId | null; readonly handler: ReadonlyArray<TsirStmt> | null; readonly finalizer: ReadonlyArray<TsirStmt> | null }
   | { readonly k: "genBlock"; readonly lib: LibModelId; readonly body: ReadonlyArray<TsirStmt> }
 export const TsirStmt: Schema.Codec<TsirStmt> = Schema.suspend((): Schema.Codec<TsirStmt> => Schema.Union([
-  Schema.Struct({ k: Schema.Literal("let"), id: LocalId, name: Schema.String, type: TsirType, mutable: Schema.Boolean, init: Nullable(TsirExpr) }),
-  Schema.Struct({ k: Schema.Literal("assign"), target: Place, value: TsirExpr }),
-  Schema.Struct({ k: Schema.Literal("expr"), expr: TsirExpr }),
-  Schema.Struct({ k: Schema.Literal("if"), cond: TsirExpr, then: Schema.Array(TsirStmt), else: Schema.Array(TsirStmt) }),
-  Schema.Struct({ k: Schema.Literal("switch"), scrutinee: TsirExpr, cases: Schema.Array(SwitchCase), default: Nullable(Schema.Array(TsirStmt)) }),
-  Schema.Struct({ k: Schema.Literal("forOf"), binding: LocalId, iterable: TsirExpr, body: Schema.Array(TsirStmt), label: Nullable(Schema.String) }),
-  Schema.Struct({ k: Schema.Literal("loop"), kind: Schema.Literals(["while", "doWhile", "for"]), init: Schema.Array(TsirStmt), cond: Nullable(TsirExpr), update: Schema.Array(TsirStmt), body: Schema.Array(TsirStmt), label: Nullable(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("let"), id: LocalId, name: Schema.String, type: TsirType, mutable: Schema.Boolean, init: Nullable(TsirExprNode) }),
+  Schema.Struct({ k: Schema.Literal("assign"), target: Place, value: TsirExprNode }),
+  Schema.Struct({ k: Schema.Literal("expr"), expr: TsirExprNode }),
+  Schema.Struct({ k: Schema.Literal("if"), cond: TsirExprNode, then: Schema.Array(TsirStmt), else: Schema.Array(TsirStmt) }),
+  Schema.Struct({ k: Schema.Literal("switch"), scrutinee: TsirExprNode, cases: Schema.Array(SwitchCase), default: Nullable(Schema.Array(TsirStmt)) }),
+  Schema.Struct({ k: Schema.Literal("forOf"), binding: LocalId, iterable: TsirExprNode, body: Schema.Array(TsirStmt), label: Nullable(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("loop"), kind: Schema.Literals(["while", "doWhile", "for"]), init: Schema.Array(TsirStmt), cond: Nullable(TsirExprNode), update: Schema.Array(TsirStmt), body: Schema.Array(TsirStmt), label: Nullable(Schema.String) }),
   Schema.Struct({ k: Schema.Literal("break"), label: Nullable(Schema.String) }), Schema.Struct({ k: Schema.Literal("continue"), label: Nullable(Schema.String) }),
-  Schema.Struct({ k: Schema.Literal("return"), value: Nullable(TsirExpr) }), Schema.Struct({ k: Schema.Literal("throw"), value: TsirExpr }),
+  Schema.Struct({ k: Schema.Literal("return"), value: Nullable(TsirExprNode) }), Schema.Struct({ k: Schema.Literal("throw"), value: TsirExprNode }),
   Schema.Struct({ k: Schema.Literal("try"), body: Schema.Array(TsirStmt), catchBinding: Nullable(LocalId), handler: Nullable(Schema.Array(TsirStmt)), finalizer: Nullable(Schema.Array(TsirStmt)) }),
   Schema.Struct({ k: Schema.Literal("genBlock"), lib: LibModelId, body: Schema.Array(TsirStmt) }),
 ]))
@@ -240,11 +244,11 @@ export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("alias"), id: TypeId, name: Schema.String, target: TsirType }),
 ])
 export interface TsirSpecs { readonly requires: ReadonlyArray<TsirExpr>; readonly ensures: ReadonlyArray<TsirExpr> }
-const TsirSpecs: Schema.Codec<TsirSpecs> = Schema.Struct({ requires: Schema.Array(TsirExpr), ensures: Schema.Array(TsirExpr) })
+const TsirSpecs: Schema.Codec<TsirSpecs> = Schema.Struct({ requires: Schema.Array(TsirExprNode), ensures: Schema.Array(TsirExprNode) })
 export interface TsirFunction { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly typeParams: readonly []; readonly params: ReadonlyArray<TsirParam>; readonly result: TsirType; readonly throws: TsirType | null; readonly effects: EffectSummary; readonly ownership: OwnershipFacts | null; readonly body: ReadonlyArray<TsirStmt>; readonly span: SourceSpan; readonly specs: TsirSpecs | null; readonly hoisted?: true }
 export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs), hoisted: Schema.optionalKey(Schema.Literal(true)) })
 export interface TsirConst { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly type: TsirType; readonly value: TsirExpr; readonly span: SourceSpan }
-export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExpr, span: SourceSpan })
+export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExprNode, span: SourceSpan })
 export interface TsirExternal { readonly id: ExternalId; readonly origin: Origin; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null }
 export const TsirExternal: Schema.Codec<TsirExternal> = Schema.Struct({ id: ExternalId, origin: Origin, params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType) })
 export interface TsirModule { readonly path: RelPath; readonly types: ReadonlyArray<TsirTypeDecl>; readonly functions: ReadonlyArray<TsirFunction>; readonly constants: ReadonlyArray<TsirConst>; readonly externals: ReadonlyArray<TsirExternal>; readonly assumptions: ReadonlyArray<Assumption> }
@@ -387,6 +391,21 @@ function validateForms(modules: ReadonlyArray<TsirModule>, version: AcceptedSche
   const lazy = () => (resolver ??= declResolver(new Map([...modules.flatMap((m) => m.types), ...extraTypes].map((decl) => [decl.id, decl] as const))))
   for (const module of modules) forEachLibCall(module, (call) => validateLibCall(call, version, lazy))
 }
+
+/** The exported standalone expression codec (T-BLT-26, C03.27): the structural decode, then the form rules of
+ * `validateForms` over every `libCall` of the expression, nested ones included. A standalone expression carries no
+ * envelope, so it is read under the current spelling (`SCHEMA_VERSION`): `form` is required, an ES model's form belongs
+ * to its row with the argument count inside the form's bounds, every other model's form is `null`. A refusal names the
+ * call's model. */
+export const TsirExpr: Schema.Codec<TsirExpr> = TsirExprUnion.check(Schema.makeFilter((expr: TsirExpr) => {
+  const noTypes = (): ReturnType<typeof declResolver> => declResolver(new Map())
+  try {
+    walkExpr(expr, { expr: (node) => { if (node.k === "libCall") validateLibCall(node, SCHEMA_VERSION, noTypes) } })
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+  return undefined
+}, { title: "TSIR expression with valid libCall forms" }))
 
 /** Decode a TSIR program (EL-COMP-005 §8): a version outside
  * `ACCEPTED_SCHEMA_VERSIONS` and a key the schema does not declare, at any
