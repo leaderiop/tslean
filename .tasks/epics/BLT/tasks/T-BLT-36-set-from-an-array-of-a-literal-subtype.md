@@ -3,7 +3,7 @@ id: T-BLT-36
 title: "Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[]))"
 phase: BLT
 lane: front
-status: review
+status: done
 owner: wf5-impl-T-BLT-36
 claimed_at: "2026-11-29T19:59:56Z"
 size: S
@@ -137,3 +137,48 @@ T-BLT-24 (C03.23) made `Set.new:array` require `sameType(source.elem, result.ele
 - **Scope:** `git diff --stat main...HEAD` lists only `touches` paths and this task file. No tracker changed.
 - **Full check:** not run. The diff touches none of the §7 full-run paths; the reviewer runs it (§9).
 - **Open:** number and boolean literal subtypes are unchanged (see the previous entry).
+
+### 2026-11-29T23:59Z · wf6-rev-T-BLT-36 (reviewer) · review → done
+- **Diff (§9.1):** `git diff --stat main...HEAD` lists only `touches` paths plus this task file. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty.
+  - The Deliverables are met. `stringCarried` follows the carrier, not assignability: an `enum` decl's members are strings by schema (`schema.ts:238`) and it is emitted `abbrev … := TsLean.JsString` (`translate/src/type-decls.ts:84`, `convert.ts:124`).
+  - The `Set.new:copy` decision (same rule) is sound: `JsSet` holds `JsKey`s, and the emitted code is `JsSet.copy s`.
+  - Out of scope respected (no Map form). The Pitfalls are met: numeric enums are TSL-E114, `Option` is refused, and records and unions are refused.
+- **Acceptance (re-run on a clean checkout of the branch):**
+  - `pnpm vitest run packages/front/test/collection-constructor-refusals.test.ts packages/tsir/test/builtins-forms-constructors.test.ts` → exit 0, 2 files, 45 passed.
+  - Independent probe `.tmp/rev36` (my own source: the three task programs, `Dir[]`→`Set<string>` with `.has(k)`, a `ReadonlySet<alias of Lit>` copy, `'a'[]`→`Set<string>`, `Lit[]`→`Set<Lit3>` with `.has("c")`):
+    - `ts-lean extract`: 7 extracted. `Set<number|undefined>(number[])` and `Set<string|undefined>(Lit[])` are refused TSL-E205 with the same reason.
+    - `ts-lean translate --namespace Rev36`: 10 translated, 0 refused by the translator.
+    - `lean -o` of Shapes, External and Src/Input against the worktree `.lake` → exit 0 each.
+  - `node scripts/check-plan.mjs` → exit 0, 526 tasks valid (2 stale-tracker warnings, expected on a branch).
+- **Mutations (reviewer, independent; 2 test files):**
+  - **Killed:**
+    - `str` not carried: 7 failed
+    - any `lit` carried: 1 failed
+    - drop the result check: 2 failed
+    - drop the source check: 9 failed
+    - `&&`→`||`: 11 failed
+    - `declResolver.enumerates` = any declared: 3 failed
+    - `declResolver.enumerates` without unaliasing: 1 failed
+    - `stringCarried` ignores `enumerates`: 4 failed
+    - `Set.new:array` back to `sameType`: 13 failed
+    - `Set.new:copy` back to `sameType`: 10 failed
+    - expr.ts `enumerates` → false: 5 failed
+  - **Survivors:**
+    - expr.ts `enumerates` without unaliasing: equivalent. `stringCarried` resolves aliases first.
+    - expr.ts `enumerates` = any declared non-alias ref: survives, but is **not** equivalent at the front.
+      - This corrects the previous entry. Probe `.tmp/rev36m`: with the mutation, `new Set<R2>(R1[])`, `new Set<U2>(U1[])` and `new Set<R2>(ReadonlySet<R1>)` go from TSL-E205 (form selection) to TSL-E304 (a later check). So E304 is not checked before form selection.
+      - They stay refused, so no translation changes. Only the code and reason do.
+      - The same predicate is killed in `declResolver` by the tsir table. A front fixture case (`new Set<R2>(R1[])` refused E205) would kill it at the front.
+      - Not a merge blocker: no translation outcome depends on it and no T-BLT-24 refusal changes. Recorded as a known test gap.
+- **Cheap gates (§7):**
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → ok
+  - `gen-tsir-goldens --check` → 49 byte-identical
+  - `gen-corpus-lean --check` → 132 byte-identical
+  - `pnpm vitest run packages/front/test packages/tsir/test` → 114 files, 7734 passed (load 11.57)
+- **Rebase and R4:** rebased onto main 0c428f34, a plan-only commit, with no conflict. The task lists no regenerated artifact, so there was nothing to regenerate. The goldens and corpus `--check` are byte-identical.
+- **Full check (once, on the rebased tree):** `pnpm check` → exit 1. 89 of 90 steps ok. vitest: 10823 tests, 4 failed.
+  - The 3 known `evaluate-decision.differential` tests (baseline).
+  - `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored …)": the fake lake reported an empty `lean --version` under load (a known load flake). Re-run alone (`pnpm vitest run packages/cli/test/oracle-build.test.ts`) → 22/22 passed, loadavg 10.22 14.47 12.64.
+  - **baseline-only: yes.**
+- **Open:** number and boolean literal subtypes, as noted by the implementer (not filed).
