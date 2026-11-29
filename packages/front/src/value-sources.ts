@@ -1,5 +1,5 @@
 import { pushAll } from "@ts-lean/tsir"
-import { exprParts, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr } from "@ts-lean/tsir"
+import { exprParts, idName, isPrimitiveType, type ArrayItem, type LocalId, type ObjectSource, type TsirExpr } from "@ts-lean/tsir"
 import { builtinCallOf, type BuiltinRef } from "@ts-lean/tsir/builtins"
 
 /** Value sources (D-09 "SRC: value sources", T-SRC-03).
@@ -335,7 +335,7 @@ function describeValue(expr: TsirExpr, params: ReadonlySet<string>): string {
   switch (expr.k) {
     case "var": {
       const ref = String(expr.ref)
-      const name = ref.slice(ref.indexOf(":") + 1).replace(/^.*#/, "")
+      const name = idName(ref)
       if (ref.startsWith("v:")) return `the module constant \`${name}\``
       return params.has(ref) ? `the parameter \`${name}\`` : `the local \`${name}\``
     }
