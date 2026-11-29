@@ -1464,10 +1464,13 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
   it.each([
     ["lrMapSpread", "a spread of the parameter into a wider record", WIDENS_ELEMENT],
     ["lrMapBlockMixed", "a block body whose LAST return is the parameter", WIDENS_ELEMENT],
+    ["lrMapBlockMixedFirst", "a block body whose FIRST return is the parameter", WIDENS_ELEMENT],
+    ["lrMapParamWiden", "exact returns, but a parameter that widens (`Rule` supplied into `NotedRule`): the caller's value", "reads `(param 1).note`"],
     ["lrMapChoiceMixed", "a conditional with one inexact arm", WIDENS_ELEMENT],
     ["lrMapCaptured", "a value read from a captured array", WIDENS_ELEMENT],
     ["lrMapLibrary", "a library call returning its operand", WIDENS_ELEMENT],
     ["lrFlatMixed", "flatMap: an array literal with one inexact item", WIDENS_ARRAY],
+    ["lrMapNarrowed", "an exact NotedRule local returned through the lambda's own `Rule` result (judged there, not at the calling type's)", WIDENS_ELEMENT],
   ])("%s (%s) stays refused with TSL-E305 at the callback (T-FLOW-30)", async (name, _shape, why) => {
     const result = await enforcedResult()
     expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E305"] })

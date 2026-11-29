@@ -311,6 +311,31 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
   }
 }
 
+/** Whether a lambda landing at a function type `to` whose result is wider than its own (a `map<NotedRule>` /
+ * `flatMap<NotedRule>` callback) holds no excess own key the conversion of its result could read (D-02 Decision 6,
+ * R-Exact; T-FLOW-30, C01.24). The values that reach the callback's result are its returns (an expression body, each
+ * `return` of a block body; a nested lambda's returns are its own), and each is judged by `flowExact` at the lambda's
+ * own result type, the place the conversion to the calling type's result reads from (for a `flatMap` array arm, that
+ * array: every item is read for the element's missing fields). The lambda expression itself
+ * is no allocation, so this is the only way it is exact. A parameter needing a widening is never vouched for here: its
+ * value comes from the caller. */
+function lambdaReturnsExact(value: TsirExpr, to: TsirType, shallow: Exactness, deep: Exactness): boolean {
+  if (value.k !== "lambda") return false
+  const src = unaliased(value.type, shallow.decls)
+  const dst = unaliased(to, shallow.decls)
+  if (src.k !== "fn" || dst.k !== "fn") return false
+  if (alignFunctionParams(src, dst).some((pair) => missingOnWidening(pair.dst, pair.src, shallow.decls) !== undefined)) return false
+  const returns: TsirExpr[] = []
+  if (Array.isArray(value.body)) returnValues(value.body as readonly TsirStmt[], returns)
+  else returns.push(value.body as TsirExpr)
+  // The conversion reads the result's missing fields off the value AFTER it landed at the lambda's own result type, so
+  // each return is judged there (a `NotedRule` local returned through `(r): Rule => n` keeps its `note`, which the
+  // translation drops and refills with `none`), at the depth of the result's gap (`[].note` reads inside the items).
+  const gap = missingOnWidening(src.result, dst.result, shallow.decls)
+  if (gap === undefined) return false
+  return returns.length > 0 && returns.every((ret) => flowExact(ret, src.result, gap.nested ? deep : shallow))
+}
+
 /** Whether the pass-through positions of `expr` reach a library or external call that returns one of its operands.
  * A cast on the way counts too: the cast is refused as a leaf either way, so the answer for it is the same. */
 function followsOperandCall(expr: TsirExpr): boolean {
@@ -870,6 +895,7 @@ export function analyzeExactness(
       }
       const missing = missingOnWidening(site.value.type, site.to, decls)
       if (missing === undefined || flowExact(site.value, undefined, missing.nested ? deepCtx : shallowCtx)) continue
+      if (lambdaReturnsExact(site.value, site.to, shallowCtx, deepCtx)) continue
       const target = describeType(site.to, decls)
       report(`widening of ${describeValue(site.value)} to ${target} reads \`${missing.path}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
     }
