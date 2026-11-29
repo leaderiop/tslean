@@ -450,9 +450,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         // `a ?? b` with a left operand that is never `null`/`undefined` (`(a, x) => x ?? a` over `number` elements, whose
         // type the checker records as the left's, or a local narrowed by `a !== undefined`, whose Lean value is still an
         // `Option` and is read at its payload): `b` is unreachable (ECMA-262 §13.13.2), so the value is `a`, and `b`, an
-        // option with no conversion to the left's type, is never emitted (T-BLT-34). A right operand at the left's type
-        // keeps today's emission.
-        if (optionRight && neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
+        // option with no conversion to the left's type, is never emitted (T-BLT-34). The same holds for a right operand
+        // at the left's type (`n ?? xs[i]!`, `(a as number) ?? d` for `n: number`, T-FLOW-25): `b` is dead, so it is
+        // never emitted and its model failure (an out-of-range index) cannot surface. Neither `match a with | some v`
+        // nor `Logic.nullish a (fun () => b)` elaborates over a non-option `a` (no `Nullish` instance for `JsNum`).
+        if (neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)
         // `a ?? b` with an option right operand and an option result: `a` when present, else `b`, ONE option level
         // (`Logic.nullish` returns the payload, so it has no instance for an option `b`). `b` runs only in the `none` arm.
         if (optionRight && expr.l.type.k === "option" && expr.type.k === "option") return optionNullish(expr, ctx)

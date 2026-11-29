@@ -104,10 +104,12 @@ describe("evaluation order (ANF)", () => {
     expect(doBody).not.toMatch(/^let f_1 ←/m)
   })
 
-  it("emits ?? via TsLean.Logic.nullish with a thunk", () => {
-    const e = expr({ k: "logic", op: "nullish", l: X, r: lit(5) })
+  it("emits ?? over an option left via TsLean.Logic.nullish with a thunk", () => {
+    // The left operand is an `Option` (a `number` left is never nullish and lowers to itself, T-FLOW-25).
+    const e = expr({ k: "logic", op: "nullish", l: expr({ k: "var", ref: "l:x", type: { k: "option", some: NUM, none: "undef" } }), r: lit(5) })
     const t = text(e)
     expect(t).toContain("Logic.nullish")
+    expect(t).toContain("fun () =>")
   })
 })
 
