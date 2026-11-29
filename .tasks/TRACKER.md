@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
-| [CHK](epics/CHK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 36 | 0 | 47 | 77 % |
+| [CHK](epics/CHK/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 36 | 0 | 47 | 77 % |
 | [OUT](epics/OUT/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 48 | 2 | 0 | 0 | 0 | 0 | 194 | 0 | 244 | 84 % |
+| **all** | 47 | 3 | 0 | 0 | 0 | 0 | 194 | 0 | 244 | 84 % |
 
 Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -32,7 +32,6 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, 
 | [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | soundness | S | front | — |
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom |  | S | evidence | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
-| [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) |  | S | front | — |
 | [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 |  | S | translate | — |
 
 ## 3. External waits
@@ -278,7 +277,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43.5 agent-days (S = ½, 
 | C09.35 | **Completeness (sound refusal, wrong cause).** A numeric literal past the double range (`… | T-CHK-35 (`done`) | closed |
 | C09.36 | **Completeness (translation that does not compile).** `emitTry` writes the result type of… | T-CHK-36 (`done`) | closed |
 | C09.37 | **Crash (whole project, latent).** `collectTypeDecls` contains only the native infinite-l… | T-CHK-13 (`done`) | closed |
-| C09.38 | **Completeness (sound refusal, wrong declaration, silent omission).** A multi-declarator … | T-CHK-37 (`todo`) | open |
+| C09.38 | **Completeness (sound refusal, wrong declaration, silent omission).** A multi-declarator … | T-CHK-37 (`claimed`) | open |
 | C09.39 | **Crash (whole project).** A service port typed by an infinite literal (`Context.Service<… | T-CHK-38 (`todo`) | open |
 | C09.40 | **Completeness (spurious refusal).** T-CHK-35's `TSL-E218` guard (`firstNonFiniteLiteral`… | T-CHK-39 (`todo`) | open |
 | C09.41 | **Diagnostic masking (verdict unchanged).** Declarations refused by an older syntactic ca… | T-CHK-39 (`todo`) | open |
@@ -641,7 +640,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-CHK-34](epics/CHK/tasks/T-CHK-34-clause-that-cannot-complete-is-not-a-fallthrough.md) | A switch clause whose every path leaves (a `try` that returns in both arms, a nested `switch` whose clauses all jump) is not refused as a fall-through | `done` | claude-chk34-implementer | S |  | W25 | T-CHK-33 | D-05 | C09.34 | — |
 | [T-CHK-35](epics/CHK/tasks/T-CHK-35-numeric-literal-past-double-range.md) | A numeric literal past the double range (`1e999`) is lowered or refused by name, not a checker panic (TSL-E241) | `done` | claude-chk35-implementer | S |  | W0 | — | D-09 | C09.35 | — |
 | [T-CHK-36](epics/CHK/tasks/T-CHK-36-try-leaving-only-by-loop-jump-does-not-elaborate.md) | A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (`Loop.Ctl` metavariable) | `done` | impl-chk36 | S |  | W26 | T-CHK-34 | D-05 | C09.36 | — |
-| [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `todo` | — | S |  | W33 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
+| [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `claimed` | wf4-impl-T-CHK-37 | S |  | W33 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
 | [T-CHK-38](epics/CHK/tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project | `todo` | — | S |  | W35 | T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35 | D-09 | C09.39 | — |
 | [T-CHK-39](epics/CHK/tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause | `todo` | — | M |  | W36 | T-CHK-35, T-CHK-38, T-CHK-37, T-CHK-13, T-CHK-26, T-CHK-29, T-CHK-30 | D-09 | C09.40, C09.41, C09.42 | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `done` | wf3-impl-T-CHK-40 | S |  | W33 | T-CHK-13, T-CHK-14, T-FLOW-22, T-CHK-43 | D-09 | C09.43 | — |

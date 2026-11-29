@@ -3,9 +3,9 @@ id: T-CHK-37
 title: "A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan)"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf4-impl-T-CHK-37
+claimed_at: 2026-11-29T17:47:54Z
 size: S
 priority: normal
 depends_on: [T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09]
