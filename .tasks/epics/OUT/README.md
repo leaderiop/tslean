@@ -35,6 +35,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | C10.19 | `translate()` is quadratic in the locals of a function (`bind` copies the environment) and the declarations of a module (`declarationNames`) | T-OUT-22 |
 | C10.20 | An `else if` ladder of 68+ branches or a `\|\|` chain of 250+ operands is a Lean recursion-depth error | T-OUT-23 |
 | C10.21 | A dozen sequential `while` loops time out Lean's heartbeats at the function | T-OUT-24 |
+| C10.22 | Spec 008's `TSL-E500` trigger list does not name the function-body depth refusal | T-OUT-25 |
 | C02.5 | Each declaration is emitted up to three times | T-REF-01 + T-OUT-01 |
 | C05.3 | Hand re-spellings (scripts, census, verify half) | T-NAME-01 + T-OUT-02 |
 | C05.6 | Dormant `backward.ts` with a third naming scheme | T-OUT-03 |
@@ -66,6 +67,7 @@ Consumers read outcomes instead of re-parsing Lean or deep-importing translator 
 | [T-OUT-22](tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | M | normal | `translate()` is linear in the locals of a function and the declarations of a module: name binding and reserved-name sets stop copying (found by the T-CHK-16 review) |
 | [T-OUT-23](tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | M | normal | A long `else if` ladder or `\|\|` chain is restructured or refused located, not a Lean recursion-depth error (found by the T-CHK-16 review) |
 | [T-OUT-24](tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | M | normal | A dozen sequential `while` loops elaborate or are refused located, not a Lean heartbeat timeout (found by T-OUT-21) |
+| [T-OUT-25](tasks/T-OUT-25-spec-note-function-depth-refusal.md) | S | normal | Spec 008's `TSL-E500` trigger list names the function-body depth refusal of T-OUT-21 (found by the T-OUT-21 review) |
 
 ```mermaid
 flowchart LR
