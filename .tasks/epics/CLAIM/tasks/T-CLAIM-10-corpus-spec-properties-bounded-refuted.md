@@ -3,8 +3,8 @@ id: T-CLAIM-10
 title: "Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end"
 phase: CLAIM
 lane: evidence
-status: blocked
-owner: wf2-impl-T-CLAIM-10
+status: in-progress
+owner: wf3-impl-T-CLAIM-10
 claimed_at: 2026-11-29T11:14:40Z
 size: M
 priority: critical-path
@@ -116,3 +116,6 @@ The epic's headline claim (BOUNDED and REFUTED, TSL-S8) is exercised only by han
   - full `pnpm check` (worktree, final tree before this entry) → exit 1; failures: the 3 KNOWN-FAILURE evaluate-decision.differential (baseline), `packages/translate/test/oracle.test.ts` T-TRK-03 20 s window (known failing on main, being diagnosed elsewhere), `verify.test.ts` 47-modules regex (the blocker above), `oracle-build.test.ts` "stdout then stderr" (timing: passed alone on re-run, 20/20, loadavg 13.95 18.11 19.53). Step 90-report-claims ok. baseline-only: no (the verify.test.ts count, pending T-RUN-13)
   - `git diff --stat main...HEAD`: 20 files, all inside the amended touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty
 - Open: verify.test.ts count after T-RUN-13 (above). Next: T-TRK-35 / T-CLAIM-EXIT can count on a corpus BOUNDED and REFUTED.
+
+### 2026-11-29T15:40Z · wf3-impl-T-CLAIM-10 · blocked → in-progress
+- Unblocked: T-RUN-13 is `done` on main (e3fe2a9e). Rebasing onto main, then the deferred `verify.test.ts` corpus-count change. Owner field moves to this session's id (same task, continued by the workflow's next implementer session).
