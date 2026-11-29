@@ -3,7 +3,7 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: review
+status: done
 owner: wf2-impl-T-RUN-13
 claimed_at: 2026-11-29T11:41:02Z
 size: S
@@ -163,3 +163,13 @@ C06.9 closed `analyze` only. A CI gate (`drt`, `verify --gate`) that hangs on a 
   - Full `pnpm check`: not required by §7 and not run. baseline-only: not measured (the reviewer's run).
 - Deviations: none new.
 - Note: the branch is not rebased onto main; the reviewer rebases per §9 step 5.
+
+### 2026-11-29T13:20Z · wf2-rev-T-RUN-13 · review → done (approved)
+- Review (PROTOCOL §9 steps 1-5; steps 1-4 on the branch tip 7e94254c, step 5 on the tree rebased onto main c492c045, tip b7636a8d before this entry):
+  - Diff vs Deliverables / Out of scope / Pitfalls: the F4 round is test-only (`packages/cli/test/verify.test.ts`: `slowAuditLake(seconds)` and the SIGINT/SIGTERM "finishes on its own" tests) plus this task file. The whole branch: the same 8 files, all in touches (with the §6.3 amendment accepted in the first review). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No deviation new; the not-added "introspection returns normally" variant is accepted (it shares the post-introspection yield that R7 kills).
+  - Acceptance: `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/verify.test.ts` → exit 0, 2 files, 63 passed (load 4.2). `node scripts/check-plan.mjs` → exit 0, 520 tasks valid (2 stale-tracker warnings, expected on a branch).
+  - Reviewer mutations (`pnpm vitest run packages/cli/test/verify.test.ts -t "finishes on its own"`): R5 (delete the `await yieldForSignal(signal)` after a successful `auditLibrary`) → 2 failed (`expected null to be 'SIGINT'` / `'SIGTERM'`): killed. R5 plus the new tests' signal/code assertions removed → 2 failed (`expected true to be false`, the report exists): killed, so the no-report check alone also catches it. Source and test restored (`git status` clean).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok").
+  - Rebase onto main c492c045: clean, no conflicts. Reviewer duty R4: the task lists no regenerated artifact, nothing to regenerate.
+  - Full `pnpm check` once on the rebased tree (started detached, load 3.8 at start): exit 1; 89 of 90 steps ok (every check-step from 49 up included), vitest 10439 tests, 4 failed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests and `packages/translate/test/oracle.test.ts` "no request that Node diverged on was answered by the oracle within the old 20 s window (T-TRK-03)", which fails on main alone at low load (known, under diagnosis by another agent; not touched by this diff, which changes only packages/cli and docs). baseline-only: yes.
+- Outcome: approved; status done; merged by ff-only from the primary checkout under the lock, then both trackers regenerated on main.
