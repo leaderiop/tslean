@@ -17,11 +17,11 @@
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 38 | 0 | 47 | 79 % |
-| [OUT](epics/OUT/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
+| [OUT](epics/OUT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 21 | 0 | 26 | 80 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 43 | 3 | 0 | 0 | 0 | 0 | 199 | 0 | 245 | 86 % |
+| **all** | 43 | 2 | 0 | 0 | 0 | 0 | 200 | 0 | 245 | 86 % |
 
-Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 40.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 40 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -311,7 +311,7 @@ Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 40.5 agent-days (S = ½, 
 | C10.19 | **Performance.** `translate()` is quadratic in two places: `bind` (`scoped-names.ts`) cop… | T-OUT-22 (`claimed`) | open |
 | C10.20 | **Coverage (loud).** An `else if` ladder of 68 or more branches, or a ` | T-OUT-23 (`todo`) | open |
 | C10.21 | **Coverage (loud).** A function with 12 or more sequential `while` loops (`while (s < k) … | T-OUT-24 (`todo`) | open |
-| C10.22 | **Documentation.** Spec 008's `TSL-E500` trigger list does not name the function-body dep… | T-OUT-25 (`claimed`) | open |
+| C10.22 | **Documentation.** Spec 008's `TSL-E500` trigger list does not name the function-body dep… | T-OUT-25 (`done`) | closed |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -358,7 +358,7 @@ Sizes: S = 144, M = 78, L = 23 · remaining effort ≈ 40.5 agent-days (S = ½, 
 - **W31** — T-TRK-26 ✓, T-VAL-07 ✓, T-RUN-14 ✓, T-CLAIM-10 ✓, T-CHK-23 ✓, T-CHK-25 ✓, T-OUT-20 ✓
 - **W32** — T-TRK-35 ✓, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT ✓, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09 ✓, T-OUT-19 ✓
 - **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37 ✓, T-CHK-40 ✓, T-OUT-21 ✓
-- **W34** — T-TRK-14 ✓, T-BLT-31 ✓, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41, T-OUT-22, T-OUT-25
+- **W34** — T-TRK-14 ✓, T-BLT-31 ✓, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41, T-OUT-22, T-OUT-25 ✓
 - **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-21, T-BLT-34, T-CHK-39, T-CHK-42
 - **W37** — T-TRK-29, T-FLOW-25, T-FLOW-29, T-CHK-45
@@ -682,7 +682,7 @@ T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 → T-OUT-14 →
 | [T-OUT-22](epics/OUT/tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying) | `claimed` | wf4-impl-T-OUT-22 | M |  | W34 | T-OUT-21 | D-05 | C10.19 | — |
 | [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) ★ | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `todo` | — | M |  | W42 | T-OUT-21, T-OUT-22, T-OUT-14, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.20 | — |
 | [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | A function with a dozen sequential while loops times out Lean's heartbeats at its def | `todo` | — | M |  | W43 | T-OUT-21, T-OUT-23 | D-05 | C10.21 | — |
-| [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 | `claimed` | wf4-impl-T-OUT-25 | S |  | W34 | T-OUT-21 | D-05 | C10.22 | — |
+| [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 | `done` | wf4-impl-T-OUT-25 | S |  | W34 | T-OUT-21 | D-05 | C10.22 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W44 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-22, T-OUT-23, T-OUT-24, T-OUT-25 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
