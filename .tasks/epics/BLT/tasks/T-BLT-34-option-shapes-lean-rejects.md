@@ -3,7 +3,7 @@ id: T-BLT-34
 title: "Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number | undefined`, `reduce<number | undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} | undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult`"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf5-impl-T-BLT-34
 claimed_at: "2026-11-29T19:59:50Z"
 size: M
