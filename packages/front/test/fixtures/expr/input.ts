@@ -132,9 +132,10 @@ export const mathPowSpread = (xs: ReadonlyArray<number>) => Math.pow(...(xs as u
 export const mathMaxSpread = (xs: ReadonlyArray<number>) => Math.max(...xs)
 
 // T-CHK-04: an optional key typed by an enum holds no `undefined`; a computed key is a program constant only when it is a `const`.
+// T-CHK-26: a string enum, since a numeric one is refused (TSL-E114) and now refuses the record that holds it.
 export enum Level {
-  Low = 0,
-  High = 1,
+  Low = "low",
+  High = "high",
 }
 export interface EnumKeyed {
   readonly a?: Level

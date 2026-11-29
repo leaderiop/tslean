@@ -1204,7 +1204,7 @@ function mapUnion(
     const partSymbol = certain(() => ctx.adapter.typeSymbol(part))
     const partName = partSymbol === undefined ? undefined : ctx.adapter.symbolName(partSymbol)
     if (partName !== undefined && caches(ctx).refusedEnums.has(partName)) {
-      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${ctx.adapter.typeText(part)}`)
+      return typeDiagnostic(ctx, "TSL-E114", at, `enum member ${certain(() => ctx.adapter.typeText(part)) ?? partName}`)
     }
   }
 

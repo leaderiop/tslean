@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/types.test.ts"
   - "packages/front/test/types-detached.test.ts"
   - "packages/front/test/fixtures/types/**"
+  - "packages/front/test/fixtures/expr/input.ts"
 kpis: []
 adrs: []
 evidence: []
