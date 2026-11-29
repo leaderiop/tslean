@@ -588,16 +588,16 @@ const SURVIVORS: readonly Survivor[] = [
   {
     key: "expr.ts:282/:280", how: "proof",
     sites: ["src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(node))", "src/lower/expr.ts|const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))"],
-    text: "`declaredTypeOf` is asked only when `typeAt(node)` of a local reference is unmappable, and a miss keeps that unmappable (diagnostic-shaped) type; `lowerFunctionLike` refuses any function that still carries one (the function-level guard that the comment at the call names), and a local binding exists only inside a function body, so there is no accepting path around the guard. Attempts: `hardening` and `mono` reach the line; faulted at every read, one-shot and recurring: no violation",
+    text: "`declaredTypeOf` is asked only when `typeAt(node)` of a local reference is unmappable, and a miss keeps that unmappable (diagnostic-shaped) type; `lowerFunctionLike` refuses any function that still carries one (the function-level guard that the comment at the call names), and a local binding exists only inside a function body, so there is no accepting path around the guard. Attempts: `hardening` and `mono` reach the line; faulted at every read, one-shot and recurring: no violation. T-CHK-40 counter-fixtures (`panic-survivors`: `usePickOr` and `useFirstSet`, instances whose narrowed `T & {}` has no TSIR shape where the declared `T` does; `narrowedNull`, `narrowedOpt`, `narrowedLet`, narrowings whose type does map), each wrap removed in turn and every read faulted one-shot and recurring: no violation",
   },
   {
     key: "expr.ts:849", how: "proof",
     sites: ["src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(target))", "src/lower/expr.ts|const symbol = certain(() => ctx.adapter.symbolAt(target))#2"],
-    text: "(a) `esConstructorOrigin`: a miss gives no ES constructor origin, so `new Map(...)` is taken for a user class, whose lowering refuses an unknown class (the library constructor has no class declaration of the program). (b) `extCallReceiverNode`: a miss reads the qualifier as a value and returns it as the receiver node; lowering the qualifier (a namespace, class, enum or function identifier) as a value refuses it (TSL-E213), the refusal the same call gets when the qualifier is lowered for the receiver. Attempts: `panic` and `expr` (a), `panic-packages` and `panic-packages/rest` (b), every read: no violation",
+    text: "(a) `esConstructorOrigin`: a miss gives no ES constructor origin, so `new Map(...)` is taken for a user class, whose lowering refuses an unknown class (the library constructor has no class declaration of the program). (b) `extCallReceiverNode`: a miss reads the qualifier as a value and returns it as the receiver node; lowering the qualifier (a namespace, class, enum or function identifier) as a value refuses it (TSL-E213), the refusal the same call gets when the qualifier is lowered for the receiver. Attempts: `panic` and `expr` (a), `panic-packages` and `panic-packages/rest` (b), every read: no violation. T-CHK-40 counter-fixtures, each wrap removed in turn and every read faulted one-shot and recurring: (a) `panic-survivors` `mkMap` (`new Map<string, Opt>()`) and `mkSet` (`new Set(xs)`); (b) `panic-packages/rest` `nsCall` (`s.NS.twice(n)`, an ambient namespace member), `nsInnerCall` (`s.NS.Inner.thrice(n)`, a nested namespace) and `classCall` (`s.Maker.make(n)`, a class qualifier): no violation",
   },
   {
     key: "expr.ts:1262", how: "proof", sites: ["src/lower/expr.ts|const contextual = certain(() => ctx.adapter.contextualType(node))"],
-    text: "all four callers (the conditional, the spread merge, the array literal, `contextualRecordFor` of an object literal) ask for the contextual type only after `typeAt(node)` was unmappable, and every one of them refuses (the embedded diagnostic, or TSL-E214 \"object literal without a mapped record type\") when it answers undefined: a miss can only refuse. Attempts (`panic-survivors`: `mkOpt`, `mkOpt2`, `arrOpt`, `callOpt`, `spreadOpt`, `holdOpt`; `partialLit` of `panic`): no violation",
+    text: "all four callers (the conditional, the spread merge, the array literal, `contextualRecordFor` of an object literal) ask for the contextual type only after `typeAt(node)` was unmappable, and every one of them refuses (the embedded diagnostic, or TSL-E214 \"object literal without a mapped record type\") when it answers undefined: a miss can only refuse. Attempts (`panic-survivors`: `mkOpt`, `mkOpt2`, `arrOpt`, `callOpt`, `spreadOpt`, `holdOpt`; `partialLit` of `panic`): no violation. T-CHK-40 counter-fixtures (`panic-survivors`: the conditionals `condUndef` and `condPair`, the spreads `spreadSpread` and `spreadB`, the nested array literals `nestedArr` and `nestedEmpty`), wrap removed and every read faulted one-shot and recurring: no violation",
   },
   {
     key: "expr.ts:1431", how: "fixture",
@@ -629,15 +629,15 @@ const SURVIVORS: readonly Survivor[] = [
   },
   {
     key: "types.ts:1319", how: "proof", sites: ["src/types.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))#2"],
-    text: "the intersection merge: a miss returns TSL-E116 \"no type found for property\" for the whole intersection, a refusal; no accepting path reads the property type otherwise. Attempts (`panic-survivors` intersections, `types`), every read: no violation",
+    text: "the intersection merge: a miss returns TSL-E116 \"no type found for property\" for the whole intersection, a refusal; no accepting path reads the property type otherwise. Attempts (`panic-survivors` intersections, `types`), every read: no violation. T-CHK-40 counter-fixtures (`panic-survivors`: `InterIdx`, an intersection with an index signature; `InterNested`, a nested record member; `InterTwice`, a record member repeated), wrap removed and every read faulted one-shot and recurring: no violation",
   },
   {
     key: "types.ts:1288", how: "proof", sites: ["src/types.ts|const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {"],
-    text: "the read only chooses the wording of a TSL-E103 raised either way: it runs in the statement that returns `typeDiagnostic(ctx, \"TSL-E103\", ...)` whichever `inexactTag` is; a miss changes the message, not the outcome",
+    text: "the read only chooses the wording of a TSL-E103 raised either way: it runs in the statement that returns `typeDiagnostic(ctx, \"TSL-E103\", ...)` whichever `inexactTag` is; a miss changes the message, not the outcome. T-CHK-40 counter-fixtures (`panic-survivors`: `NoTag`, no tag candidate at all; `WideTag`, a `kind` that is `string` in one member; `SurrogateTag`, a `_tag` spelled `\"\\uD800\"`), wrap removed and every read faulted one-shot and recurring: no violation (each is TSL-E103 either way)",
   },
   {
     key: "types.ts:1291", how: "proof", sites: ["src/types.ts|const t = certain(() => ctx.adapter.typeOfSymbol(p))"],
-    text: "same statement as types.ts:1288: the type read is used only by `inexactStringLiteral` to choose the wording of the TSL-E103 that is returned either way",
+    text: "same statement as types.ts:1288: the type read is used only by `inexactStringLiteral` to choose the wording of the TSL-E103 that is returned either way. T-CHK-40 counter-fixtures: the three unions of types.ts:1288, wrap removed and every read faulted one-shot and recurring: no violation",
   },
 ]
 

@@ -31,3 +31,14 @@ export declare function takesHolder(h: { readonly inner: { readonly length: numb
 export declare function takesUnionHolder(h: { readonly u: { readonly length: number } | symbol }): void
 export declare function takesIndexHolder(h: { readonly inner: { readonly [k: string]: { readonly length: number }; readonly tag?: any } }): void
 export declare function takesCallHolder(h: { readonly inner: { (): { readonly length: number }; readonly tag?: any } }): void
+// T-CHK-40, counter-fixtures to the expr.ts:849 proof (`extCallReceiverNode`): a call whose object is an ambient namespace member, or a
+// class, of the package (a qualifier, not a value: a lost symbol read lowers it as a receiver value).
+export declare namespace NS {
+  function twice(n: number): number
+  namespace Inner {
+    function thrice(n: number): number
+  }
+}
+export declare class Maker {
+  static make(n: number): number
+}

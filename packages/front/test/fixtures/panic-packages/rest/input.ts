@@ -95,3 +95,8 @@ export function callTakesIndexHolder(h: IndexHolder): void {
 export function callTakesCallHolder(h: CallHolder): void {
   s.takesCallHolder(h)
 }
+
+// T-CHK-40: package qualifiers that are not values (the expr.ts:849 proof): a namespace, a nested namespace, a class.
+export const nsCall = (n: number): number => s.NS.twice(n)
+export const nsInnerCall = (n: number): number => s.NS.Inner.thrice(n)
+export const classCall = (n: number): number => s.Maker.make(n)

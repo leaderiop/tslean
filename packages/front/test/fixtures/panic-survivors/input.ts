@@ -47,3 +47,47 @@ export const holdOpt = (): number => {
   const o: Opt = { a: 1 }
   return o.a
 }
+
+// T-CHK-40: counter-fixtures to the SURVIVORS proofs T-CHK-13 left unchallenged (each block names the proof's key).
+// expr.ts:282/:280 (`declaredTypeOf`): a local whose narrowed type has no TSIR shape, read where the declared type is mappable.
+export const narrowedNull = (x: Opt | null): number => (x === null ? 0 : x.a)
+export const narrowedOpt = (x: Opt | undefined, d: Opt): number => (x !== undefined ? x.a : d.a)
+// A generic: an instance's narrowed `T & {}` has no TSIR shape, the declared `T` does.
+export const pickOr = <T>(value: T | undefined, fallback: T): T => (value === undefined ? fallback : value)
+export const usePickOr = (o: Opt | undefined): number => pickOr(o, { a: 0 }).a
+export function firstSet<T>(xs: readonly (T | undefined)[], d: T): T {
+  for (const x of xs) {
+    if (x !== undefined) return x
+  }
+  return d
+}
+export const useFirstSet = (xs: readonly (number | undefined)[]): number => firstSet(xs, 0)
+export function narrowedLet(n: number): number {
+  let x: Opt | undefined = n > 0 ? { a: n } : undefined
+  if (x === undefined) x = { a: 0 }
+  return x.a
+}
+// expr.ts:1262 (`contextualType`): a conditional of two different literals, a spread of a spread, nested array literals (with an empty one).
+export const condUndef = (n: number): Opt | undefined => (n > 0 ? { a: n } : undefined)
+export const condPair = (n: number): readonly Opt[] => (n > 0 ? [{ a: n }] : [])
+export const spreadSpread = (o: Opt): Opt => ({ ...o, ...{ a: 3 } })
+export const spreadB = (o: Opt): Opt => ({ ...o, b: 4 })
+export const nestedArr = (): readonly (readonly Opt[])[] => [[{ a: 1 }], [{ a: 2, b: 3 }]]
+export const nestedEmpty = (): readonly (readonly Opt[])[] => [[], [{ a: 1 }]]
+// types.ts:1288 / :1291 (the TSL-E103 wording): a union with no common tag, and one whose tag candidate is not a literal.
+export type NoTag = { readonly a: number } | { readonly b: string }
+export const useNoTag = (u: NoTag): number => ("a" in u ? u.a : 0)
+export type WideTag = { readonly kind: string; readonly a: number } | { readonly kind: "b"; readonly c: number }
+export const useWideTag = (u: WideTag): string => u.kind
+export type SurrogateTag = { readonly _tag: "\uD800"; readonly a: number } | { readonly _tag: "\uD800"; readonly c: number }
+export const useSurrogateTag = (u: SurrogateTag): string => u._tag
+// types.ts:1319 (the intersection merge's property type): an intersection with an index signature, and one with a nested record member.
+export type InterIdx = { readonly a: number } & { readonly [k: string]: number }
+export const useInterIdx = (i: InterIdx): number => i.a
+export type InterNested = { readonly a: { readonly b: number } } & { readonly c: number }
+export const useInterNested = (i: InterNested): number => i.a.b + i.c
+export type InterTwice = { readonly a: Opt } & { readonly a: Opt; readonly d: boolean }
+export const useInterTwice = (i: InterTwice): number => i.a.a
+// expr.ts:849 (`esConstructorOrigin`): ES constructors called with type arguments and with an iterable argument.
+export const mkMap = (): ReadonlyMap<string, Opt> => new Map<string, Opt>()
+export const mkSet = (xs: readonly number[]): ReadonlySet<number> => new Set(xs)
