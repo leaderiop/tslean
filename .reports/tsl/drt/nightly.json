@@ -179,7 +179,7 @@
     },
     {
       "path": "apps/spec-claims.ts",
-      "tsirHash": "865bab02134edca7738662bf8bfad05b6b1d6517e357528caeff047d95c825bd"
+      "tsirHash": "9772610fa23be5d1bdb9604f036f2057b99ce3b57b2c926ab78c149f6a25ccc8"
     },
     {
       "path": "apps/tagged-data-union.ts",
