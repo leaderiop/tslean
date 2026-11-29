@@ -98,7 +98,7 @@ async function specOf(tsir: TsirModule, fnName: string, depth: number, localize 
 
 function scriptHash(tsir: TsirModule, fnName: string, depth: number): string {
   const fn = tsir.functions.find((f) => f.name === fnName)!
-  return createHash("sha256").update(encodeFunction(tsir, fnName, depth, fn.specs).script).digest("hex")
+  return createHash("sha256").update(encodeFunction(tsir, fnName, depth, fn.specs ?? undefined).script).digest("hex")
 }
 
 const tempDirs: string[] = []
@@ -211,7 +211,7 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
     const over = guarded("over", eq(v("s", STR), s("y".repeat(STRING_BOUND_CAP + 1))))
     // At a depth that already covers the literal nothing is widened, so nothing is refused.
     expect(stringBound(over.functions[0]!, undefined, STRING_BOUND_CAP + 1, types)).toEqual({ bound: STRING_BOUND_CAP + 1, reasons: [] })
-    expect(encodeFunction(over, "over", STRING_BOUND_CAP + 1, over.functions[0]!.specs).unsupported).toEqual([])
+    expect(encodeFunction(over, "over", STRING_BOUND_CAP + 1, over.functions[0]!.specs ?? undefined).unsupported).toEqual([])
   })
 
   it("a timed-out string query is unknown, never BOUNDED (T-TRK-22 precedent)", async () => {
@@ -257,7 +257,7 @@ describe("which positions the string bound applies to (spec 010 section 6, T-RUN
       [iff(and(eq(v("s", STR), s("FLASH")), op("gt", len(v("xs", ARR_NUM)), n(3))), [ret(n(-1))]), ret(n(0))],
       [ge0],
     )
-    const { script } = encodeFunction(tsir, "mixed", 3, tsir.functions[0]!.specs)
+    const { script } = encodeFunction(tsir, "mixed", 3, tsir.functions[0]!.specs ?? undefined)
     expect(script).toContain(`(assert (<= (seq.len ${smtName("l:xs")}) 3))`)
     expect(script).toContain(`(assert (<= (seq.len ${smtName("l:s")}) 5))`)
     // Array inputs have at most N elements: the branch needs four, so BOUNDED(3) is the true answer.
@@ -269,7 +269,7 @@ describe("which positions the string bound applies to (spec 010 section 6, T-RUN
     const rs = field(v("r", REC), "s", STR)
     const rn = field(v("r", REC), "n", NUM)
     const tsir = moduleOf("rec", [{ name: "r", type: REC }], [iff(and(op("ge", rn, n(5)), op("gt", len(rs), rn)), [ret(n(-1))]), ret(n(0))], [ge0])
-    const { script } = encodeFunction(tsir, "rec", 3, tsir.functions[0]!.specs)
+    const { script } = encodeFunction(tsir, "rec", 3, tsir.functions[0]!.specs ?? undefined)
     expect(script).not.toMatch(/\(assert \(<= \(seq\.len \(/)
     expect(await specOf(tsir, "rec", 3)).toMatchObject({ kind: "counterexample" })
   }, 60_000)
@@ -278,7 +278,7 @@ describe("which positions the string bound applies to (spec 010 section 6, T-RUN
     // f(xs: string[]) { if (xs.length > 0 && xs[0].length > 5) return -1; return 0 }
     const xs = v("xs", ARR_STR)
     const tsir = moduleOf("elems", [{ name: "xs", type: ARR_STR }], [iff(and(op("gt", len(xs), n(0)), op("gt", len(at(xs, n(0), STR)), n(5))), [ret(n(-1))]), ret(n(0))], [ge0])
-    const { script } = encodeFunction(tsir, "elems", 3, tsir.functions[0]!.specs)
+    const { script } = encodeFunction(tsir, "elems", 3, tsir.functions[0]!.specs ?? undefined)
     expect(script).toContain(`(assert (<= (seq.len ${smtName("l:xs")}) 3))`)
     expect(script).not.toMatch(/\(assert \(<= \(seq\.len \(seq\.nth/)
     expect(await specOf(tsir, "elems", 3)).toMatchObject({ kind: "counterexample" })
