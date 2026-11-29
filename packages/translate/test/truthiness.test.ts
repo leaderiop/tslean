@@ -194,7 +194,9 @@ describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` 
     for (const wrong of [`(${g("orVal")} true (none : Option Bool))`, `(${g("andVal")} false (none : Option Bool))`]) {
       const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${translate([mod]).modules.get(mod.path)!.lean}\n#guard (match ${wrong}.run with | some (.ok v) => decide (v = (none : Option Bool)) | _ => false)\n`)
       expect(result.status, wrong).not.toBe(0)
-      expect(result.output).toMatch(/guard/i)
+      // Rejected by the guard itself, in a module that elaborates.
+      expect(result.output).toMatch(/did not evaluate to `true`/)
+      expect(result.output.match(/error:/g)?.length, result.output).toBe(1)
     }
   })
 })
