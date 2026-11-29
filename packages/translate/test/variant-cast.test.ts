@@ -51,8 +51,9 @@ interface Row {
   readonly arg: Record<string, unknown> | undefined
   /** `"error"`: Lean must NOT produce `.ok` (the ASSUMED cast is violated, a model failure). */
   readonly lean?: "error"
-  /** Node's outcome where the cast is violated: a throw, `undefined`, `NaN`, or the wrong variant's value itself. */
-  readonly node?: "throws" | "undefined" | "NaN" | "wrong"
+  /** Node's outcome where the cast is violated: a throw, `undefined`, `NaN`, the wrong variant's value itself, or the
+   * number the wrong variant's field of the same name holds. */
+  readonly node?: "throws" | "undefined" | "NaN" | "wrong" | number
 }
 
 const C = { _tag: "Circle", r: 2 }
@@ -80,6 +81,9 @@ const ROWS: readonly Row[] = [
   // asCircle: the projected record is the result
   { fn: "asCircle", arg: C },
   { fn: "asCircle", arg: S, lean: "error", node: "wrong" },
+  // left: two arms of one payload shape (the wrong arm's projection would type-check): only `L` projects
+  { fn: "left", arg: { _tag: "L", v: 5 } },
+  { fn: "left", arg: { _tag: "R", v: 5 }, lean: "error", node: 5 },
   // optCast: `Shape | undefined` cast to an arm, the option unwrap then the projection
   { fn: "optCast", arg: C },
   { fn: "optCast", arg: S, lean: "error", node: "undefined" },
@@ -104,6 +108,7 @@ function guardFor(row: Row, f: Fn): string {
     if (row.node === "throws") expect(outcome, `${row.fn}(${shown})`).toEqual({ threw: true })
     else if (row.node === "undefined") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: undefined })
     else if (row.node === "wrong") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.arg })
+    else if (typeof row.node === "number") expect(outcome, `${row.fn}(${shown})`).toEqual({ value: row.node })
     else expect(Number.isNaN((outcome as { value: number }).value), `${row.fn}(${shown})`).toBe(true)
     return `-- ${row.fn}(${shown}) — Node: ${row.node} (the ASSUMED cast is violated)\n#guard (match ${call}.run with | some (.ok _) => false | _ => true)`
   }
@@ -125,7 +130,7 @@ const program = (mod: TsirModule, guards: readonly string[]): string => [HEADER(
 const id = (name: string): string => `v:${REL}#${name}`
 
 /** The functions whose union-arm cast converts (each was refused TSL-E512 on `main`; the control is in the handoff). */
-const CONVERTING = ["radius", "area", "inline", "tri", "round", "asCircle", "optCast"]
+const CONVERTING = ["radius", "area", "inline", "tri", "round", "asCircle", "left", "optCast"]
 
 const body = (emitted: string, name: string): string => {
   const start = emitted.indexOf(`def ${name} `)

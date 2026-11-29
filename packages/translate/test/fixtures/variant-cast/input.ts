@@ -22,6 +22,8 @@ export interface Round {
   readonly _tag: "Circle"
   readonly r: number
 }
+/** Two arms of one payload shape: a projection to the wrong arm would still type-check in Lean. */
+export type Side = { readonly _tag: "L"; readonly v: number } | { readonly _tag: "R"; readonly v: number }
 /** Another union that shares the `Circle` arm. */
 export type Curvy = Circle | Tri
 
@@ -39,6 +41,8 @@ export const tri = (s: Shape3): number => ((s as Tri).b * (s as Tri).h) / 2
 export const round = (s: Shape): number => (s as Round).r
 /** The projected record is the result. */
 export const asCircle = (s: Shape): Circle => s as Circle
+/** Two arms of one shape: only the `L` arm projects; an `R` value is a model failure (Node reads its `v`). */
+export const left = (p: Side): number => (p as { readonly _tag: "L"; readonly v: number }).v
 /** An optional union cast to an arm: the option unwrap, then the projection (two failures in sequence). */
 export const optCast = (u: Shape | undefined): number => (u as Circle).r
 
