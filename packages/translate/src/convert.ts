@@ -9,7 +9,7 @@ import { shapeOfRecord } from "./shapes.ts"
 import { isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
-import { ctorName, unionOf, variantOf } from "./unions.ts"
+import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
 
 /** The one place a conversion is emitted (D-02 Decision 6, T-FLOW-05).
  *
@@ -31,7 +31,11 @@ import { ctorName, unionOf, variantOf } from "./unions.ts"
  *  - `fn` → `fn`: parameters converted contravariantly, the result covariantly, over the parameters the VALUE
  *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
  *  - the unwrap at an `assumeCast`, `Option T` → `T`, under its ASSUMED id: the non-null assertion `x!` (`a:nonNull.N`) and
- *    the cast `x as T` (`a:cast.N`) are one construct in the model and take the same total unwrap (T-FLOW-16).
+ *    the cast `x as T` (`a:cast.N`) are one construct in the model and take the same total unwrap (T-FLOW-16);
+ *  - the projection at an `assumeCast` `x as V`, a union → one of its arms (the arm record, a separately declared
+ *    record of the arm's shape, the arm written inline), under its ASSUMED id: the union's `tsAs_<V>` bound through
+ *    `getDM` (a model failure where the value is another variant), the same total unwrap (T-FLOW-24). Over an
+ *    `Option` of a union it follows the option unwrap: two bindings, two model failures in sequence.
  *
  * The same module owns the optional-slot wrap (an optional slot's flow site has the target `Option T`, so a value
  * lands in it by the `some` rule above) and the one named case that is NOT a conversion: a `let` initialised from an
@@ -47,6 +51,9 @@ export type Conversion =
   | { readonly k: "term"; readonly apply: (term: string) => string; readonly absent: readonly string[] }
   /** The unwrap of an `assumeCast` (`x!`, `x as T`): the value is `Option T`; it is bound through `getDM` (a model failure on `none`), then `then` converts the payload. */
   | { readonly k: "unwrap"; readonly then: Conversion; readonly absent: readonly string[] }
+  /** The union-arm projection of an `assumeCast` (`s as Circle`, T-FLOW-24): the value is a union; it is bound through
+   * `(<asFn> value).getDM` (a model failure where it is another variant), then `then` converts the arm record. */
+  | { readonly k: "project"; readonly asFn: string; readonly then: Conversion; readonly absent: readonly string[] }
 
 /** What a flow site is, for the conversion and its refusal. */
 export interface ConversionSite {
@@ -462,8 +469,40 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
     const payload = plan(src.some, to, scope, 0, calling)
     if (payload === "identity") return { k: "unwrap", then: { k: "identity" }, absent: [] }
     if (payload !== undefined) return { k: "unwrap", then: { k: "term", apply: payload.apply, absent: payload.absent }, absent: payload.absent }
+    // `Shape | undefined` cast to an arm: the option unwrap, then the projection (two failures in sequence).
+    const projected = projection(src.some, to, scope, calling)
+    if (projected !== undefined) return { k: "unwrap", then: projected, absent: [] }
+  }
+  if (site.assumed !== undefined) {
+    const projected = projection(from, to, scope, calling)
+    if (projected !== undefined) return projected
   }
   return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${describe(from, scope)} → ${describe(to, scope)} has no conversion`)
+}
+
+/** The union-arm projection of an `assumeCast` (T-FLOW-24): `from` is a union (through aliases), `to` a record that
+ * is one of its arms, by its own variant (the arm record of this union) or by the discriminant it holds (a separately
+ * declared record of the arm's shape). The arm record then converts to `to` by the catalogue (identity for the arm
+ * record, the record rebuild otherwise). `undefined` for a non-member target, a union target, or a rebuild that would
+ * fill a field with `none`: front `missingOnWidening` reads no path through a union-to-record cast, so a projection
+ * that reads an absent field would have no exactness check behind it (the parity invariant of `conversion`). */
+function projection(from: TsirType, to: TsirType, scope: DeclarationScope, calling: boolean): Extract<Conversion, { readonly k: "project" }> | undefined {
+  const decls = scope.program.facts.types
+  const union = unionOf(unaliased(from, decls), decls)
+  const dst = unaliased(to, decls)
+  if (union === undefined || dst.k !== "ref") return undefined
+  const target = decls.get(dst.decl)
+  if (target === undefined || target.k !== "record") return undefined
+  const own = variantOf(dst, decls)
+  const tag = own !== undefined && own.union.id === union.id ? own.tag : tagOfRecord(target, union.tagField, decls)
+  const variant = tag === undefined ? undefined : union.variants.find((v) => v.tag === tag)
+  if (variant === undefined) return undefined
+  const payload = plan({ k: "ref", decl: variant.record } as TsirType, to, scope, 0, calling)
+  if (payload === undefined) return undefined
+  const asFn = asFnName(scope.lean, union, variant.tag)
+  if (payload === "identity") return { k: "project", asFn, then: { k: "identity" }, absent: [] }
+  if (payload.absent.length > 0) return undefined
+  return { k: "project", asFn, then: { k: "term", apply: payload.apply, absent: [] }, absent: [] }
 }
 
 /** Apply a conversion to an emitted value. An unwrap binds the payload through `getDM` (a model failure on `none`). */
@@ -476,6 +515,11 @@ export function applyConversion(e: Emission, c: Conversion, scope: DeclarationSc
     case "unwrap": {
       const name = scope.names.fresh("nonNull")
       const bound: Emission = { bindings: [...e.bindings, `let ${name} ← ${print(paren(e.doc))}.getDM (${NARROW_FAIL})`], doc: ident(name) }
+      return applyConversion(bound, c.then, scope)
+    }
+    case "project": {
+      const name = scope.names.fresh("nonNull")
+      const bound: Emission = { bindings: [...e.bindings, `let ${name} ← (${c.asFn} ${print(paren(e.doc))}).getDM (${NARROW_FAIL})`], doc: ident(name) }
       return applyConversion(bound, c.then, scope)
     }
   }

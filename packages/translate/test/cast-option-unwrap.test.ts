@@ -215,7 +215,9 @@ const SWEEP: readonly { readonly fn: string; readonly shape: string; readonly ex
   { fn: "thrown", shape: "a cast value thrown as an `Error` (the thrown-value rule's refusal)", extraction: "TSL-E116", translation: "not-reached" },
   { fn: "viaUnknown", shape: "`as unknown as T`: refused at the front", extraction: "TSL-E101", translation: "not-reached" },
   { fn: "toAny", shape: "`as any`: refused at the front", extraction: "TSL-E100", translation: "not-reached" },
-  { fn: "variant", shape: "variant narrowing `u as Circle` projects a union arm: not an option unwrap, still no conversion", extraction: "extracted", translation: "TSL-E512", detail: "self at body[0].value.obj.arg: Shape → ShapeCircle has no conversion" },
+  // T-FLOW-24 (CCR-EL-245): was refused TSL-E512 (`self at body[0].value.obj.arg: Shape → ShapeCircle has no conversion`);
+  // the union-arm projection now converts it (its Node-vs-Lean rows are `variant-cast.test.ts`).
+  { fn: "variant", shape: "variant narrowing `u as Circle` projects a union arm: not an option unwrap, the projection through `tsAs_Circle` (T-FLOW-24)", extraction: "extracted", translation: "emitted" },
   { fn: "literal", shape: "`as const`: erased with its array literal", extraction: "extracted", translation: "emitted" },
   { fn: "arrSame", shape: "an array cast to its own type (`xs as number[]`)", extraction: "extracted", translation: "emitted" },
 ]

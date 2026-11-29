@@ -107,7 +107,7 @@ export const keep = (x: number | undefined): number | undefined => x as number |
 export const same = (x: number): number => x as number
 /** through `unknown`. */
 export const viaUnknown = (x: string): number => x as unknown as number
-/** variant narrowing is not an option unwrap. */
+/** variant narrowing is not an option unwrap: the union-arm projection (T-FLOW-24). */
 export const variant = (s: Shape): number => (s as { readonly _tag: "Circle"; readonly r: number }).r
 /** `as const`. */
 export const literal = (): number => {

@@ -55,6 +55,9 @@ const TYPES: readonly TsirTypeDecl[] = [
   rec("RWithTag", [["_tag", lit("A")], ["note", STR, true]]),
   rec("OtherVarA", [["note", STR]]),
   { k: "union", id: id("OtherTag"), name: "OtherTag", tagField: "_tag", variants: [{ tag: "A", record: id("OtherVarA") }] },
+  // T-FLOW-24: a record of the `A` arm's shape with an optional field the arm lacks (a projection would fill it with none).
+  rec("RAExtra", [["_tag", lit("A")], ["extra", STR, true]]),
+  { k: "alias", id: id("TagAlias"), name: "TagAlias", target: R("Tag") },
 ] as unknown as TsirTypeDecl[]
 const DECLS = new Map<string, TsirTypeDecl>(TYPES.map((d) => [d.id as string, d]))
 
@@ -266,6 +269,54 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
       expect(refusal).toBeInstanceOf(TranslatorRefusal)
       expect((refusal as TranslatorRefusal).code).toBe("TSL-E512")
     }
+  })
+
+  // T-FLOW-24 (CCR-EL-245): `s as V` from a union to one of its arms is the projection through `tsAs_<V>`, the same
+  // total unwrap as `x!` (a model failure where the value is another variant), only at an `assumeCast`.
+  describe("the union-arm projection at an assumeCast `s as V` (C01.18)", () => {
+    const CAST: ConversionSite = { rule: "self", path: "body[0].value.arg", assumed: "a:cast.1" }
+    const GETDM = ".getDM (TsLean.failModel TsLean.ModelError.unsupported)"
+
+    it("union → its own arm record: the projection, then the identity", () => {
+      const s = scope()
+      const c = conversion(R("Tag"), R("VarB"), CAST, s)
+      expect(c).toMatchObject({ k: "project", absent: [] })
+      expect(applied(c as Conversion, s)).toBe(`let nonNull_1 ← (TsLeanCorpus.Input.Union_Tag.tsAs_B v)${GETDM}\nnonNull_1`)
+    })
+
+    it("union (through an alias) → a separately declared record of the arm's shape: the projection, then the record rebuild with the arm's tag", () => {
+      const s = scope()
+      const c = conversion(R("TagAlias"), R("RWithTag"), CAST, s)
+      expect(c).toMatchObject({ k: "project", absent: [] })
+      expect(applied(c as Conversion, s)).toBe(`let nonNull_1 ← (TsLeanCorpus.Input.Union_Tag.tsAs_A v)${GETDM}\n(let x := nonNull_1; ({ _tag := (TsLean.JsString.ofUtf16 "A"), note := x.note } : TsLeanCorpus.Input.Record_RWithTag))`)
+      expect(missingOnWidening(R("Tag"), R("RWithTag"), DECLS)).toBeUndefined()
+    })
+
+    it("an optional union → an arm: the option unwrap, then the projection (two bindings, two model failures)", () => {
+      const s = scope()
+      const c = conversion(option(R("Tag")), R("VarA"), CAST, s)
+      expect(c).toMatchObject({ k: "unwrap", then: { k: "project" } })
+      expect(applied(c as Conversion, s)).toBe(`let nonNull_1 ← v${GETDM}\nlet nonNull_2 ← (TsLeanCorpus.Input.Union_Tag.tsAs_A nonNull_1)${GETDM}\nnonNull_2`)
+    })
+
+    const STAYS: readonly (Row & { readonly detail: RegExp })[] = [
+      { name: "the arm without an assertion (a bare union-to-arm flow)", from: R("Tag"), to: R("VarA"), site: { rule: "self", path: "body[0].value.arg" }, detail: /Tag → VarA has no conversion$/ },
+      { name: "a separately declared arm record without an assertion", from: R("Tag"), to: R("RA"), site: { rule: "declared", path: "body[0].init" }, detail: /Tag → RA has no conversion$/ },
+      { name: "an optional union without an assertion", from: option(R("Tag")), to: R("VarA"), site: { rule: "self", path: "body[0].value.arg" }, detail: /Tag \| undefined → VarA has no conversion$/ },
+      { name: "a non-member record", from: R("Tag"), to: R("RC"), site: CAST, detail: /Tag → RC has no conversion$/ },
+      { name: "a record with no discriminant", from: R("Tag"), to: R("Src"), site: CAST, detail: /Tag → Src has no conversion$/ },
+      { name: "the arm record of ANOTHER union of the same tag whose field the arm holds as optional", from: R("Tag"), to: R("OtherVarA"), site: CAST, detail: /Tag → OtherVarA has no conversion$/ },
+      { name: "a union cast to another union", from: R("Tag"), to: R("OtherTag"), site: CAST, detail: /Tag → OtherTag has no conversion$/ },
+      { name: "an arm record whose required field the arm lacks", from: R("Tag"), to: R("RB"), site: CAST, detail: /Tag → RB has no conversion$/ },
+      { name: "an arm record that would fill an optional field with none (no exactness check reads a union-to-record path)", from: R("Tag"), to: R("RAExtra"), site: CAST, detail: /Tag → RAExtra has no conversion$/ },
+    ]
+
+    it.each(STAYS)("refuses: $name (TSL-E512)", (row) => {
+      const refusal = convert(row, scope())
+      expect(refusal).toBeInstanceOf(TranslatorRefusal)
+      expect((refusal as TranslatorRefusal).code).toBe("TSL-E512")
+      expect((refusal as TranslatorRefusal).detail).toMatch(row.detail)
+    })
   })
 
   describe("a required field of a spread source read into the merged record's slot (spreadReadAt)", () => {
