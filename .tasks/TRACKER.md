@@ -29,7 +29,6 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) |  | S | process | — |
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) |  | M | front | — |
 | [T-BLT-26](epics/BLT/tasks/T-BLT-26-standalone-tsirexpr-codec-validates-forms.md) | The exported standalone TsirExpr codec runs validateForms (or is not exported), with a test |  | S | process | — |
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped |  | S | process | — |
@@ -355,12 +354,12 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 50 agent-days (S = ½, M 
 - **W29** — T-CLAIM-09 ✓, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13, T-PIPE-07 ✓, T-CLAIM-10, T-OUT-16 ✓
 - **W31** — T-TRK-26 ✓, T-TRK-35, T-VAL-07 ✓, T-CLAIM-EXIT, T-CHK-23 ✓, T-CHK-25 ✓, T-CHK-40, T-OUT-20 ✓
-- **W32** — T-TRK-14, T-BLT-24 ✓, T-VAL-09, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
-- **W33** — T-TRK-16, T-FLOW-30, T-BLT-25, T-BLT-26, T-CHK-29, T-CHK-37, T-OUT-21
-- **W34** — T-BLT-21, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
-- **W35** — T-TRK-29, T-FLOW-23, T-BLT-32, T-CHK-38
-- **W36** — T-FLOW-24, T-BLT-34, T-CHK-39, T-CHK-42
-- **W37** — T-FLOW-25, T-FLOW-29, T-CHK-45
+- **W32** — T-BLT-24 ✓, T-VAL-09, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
+- **W33** — T-FLOW-30, T-BLT-25, T-BLT-26, T-CHK-29, T-CHK-37, T-OUT-21
+- **W34** — T-TRK-14, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
+- **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-CHK-38
+- **W36** — T-FLOW-24, T-BLT-21, T-BLT-34, T-CHK-39, T-CHK-42
+- **W37** — T-TRK-29, T-FLOW-25, T-FLOW-29, T-CHK-45
 - **W38** — T-FLOW-26, T-CHK-46
 - **W39** — T-FLOW-27, T-FLOW-28, T-CHK-EXIT
 - **W40** — T-OUT-14
@@ -401,9 +400,9 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-TRK-11](epics/TRK/tasks/T-TRK-11-step10-checks-trackers-on-main.md) | Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true | `done` | claude-impl-TRK11 | S |  | W0 | — | D-01 | T12 | — |
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
-| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `todo` | — | S |  | W32 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T15 | — |
+| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `todo` | — | S |  | W34 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25, T-BLT-25 | D-01 | T15 | — |
 | [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W48 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23 | D-01 | T16 | — |
-| [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W33 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T17 | — |
+| [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W35 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
 | [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `done` | impl-T-TRK-19 | S |  | W28 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05, T-CLAIM-07, T-CHK-16 | D-01, D-11 | T19 | — |
@@ -416,7 +415,7 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `done` | wf-impl-T-TRK-26 | S |  | W31 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
 | [T-TRK-27](epics/TRK/tasks/T-TRK-27-protocol-primary-checkout-rule-merge-guard-branch-trackers.md) | PROTOCOL §11 rule 9 allows the §5 plan commits, the §9 merge snippet guards a failed ff-only merge, and a branch-side tracker edit is a reviewer bounce | `done` | impl-T-TRK-27 | S |  | W20 | T-TRK-12 | D-01 | T27 | — |
 | [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted | `done` | impl-T-TRK-28 | S |  | W21 | T-TRK-12, T-TRK-27 | D-01 | T28 | — |
-| [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W35 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14, T-CHK-25 | D-01 | T29 | — |
+| [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W37 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14, T-CHK-25 | D-01 | T29 | — |
 | [T-TRK-30](epics/TRK/tasks/T-TRK-30-check-plan-lints-protocol-and-readme-sh-snippets.md) | check-plan lints every sh fence of PROTOCOL and .tasks/README: no unsafe comment character, no trailing comment, every git switch main guarded; the README claim guard prints a message | `done` | impl-T-TRK-30 | S |  | W22 | T-TRK-28 | D-01 | T30 | — |
 | [T-TRK-31](epics/TRK/tasks/T-TRK-31-dod-table-resolves-step-imports.md) | check-dod-table direction A counts what a step runs, not what its comments say: comments are dropped from the executed surface and each step's import closure is added to it | `done` | impl-T-TRK-31 | S |  | W20 | T-BLT-27 | D-01 | T31 | — |
 | [T-TRK-32](epics/TRK/tasks/T-TRK-32-snippet-lint-parses-quoting-and-heredocs.md) | The snippet lint parses shell quoting and heredocs, matches git switch main in every spelling, lints every fence spelling, is total on any input and linear on a long guard line | `done` | impl-T-TRK-32 | S |  | W23 | T-TRK-30 | D-01 | T32 | — |
@@ -505,7 +504,7 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `done` | T-BLT-18-impl | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
 | [T-BLT-19](epics/BLT/tasks/T-BLT-19-tsir-0-3-doc-fixes.md) | Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means | `done` | impl-T-BLT-19 | S |  | W16 | T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06 | D-03 | C03.6 | — |
 | [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `done` | impl-T-BLT-20 | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
-| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W34 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16, T-CHK-25 | D-03 | C03.19 | — |
+| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W36 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16, T-CHK-25 | D-03 | C03.19 | — |
 | [T-BLT-22](epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests | `todo` | — | S |  | W19 | T-BLT-08, T-BLT-18, T-CHK-11, T-P5-03b, T-RUN-05, T-P3-13 | D-03 | C03.20 | — |
 | [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `done` | impl-blt-23 | S | soundness | W28 | T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16 | D-03 | C03.21 | — |
 | [T-BLT-24](epics/BLT/tasks/T-BLT-24-constructor-forms-refusals-by-kind.md) | Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind | `done` | claude-blt24 | S | soundness | W32 | T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05 | D-03 | C03.22, C03.23, C03.26 | — |
