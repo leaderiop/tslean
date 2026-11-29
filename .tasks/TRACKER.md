@@ -16,10 +16,10 @@
 | [RUN](epics/RUN/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 14 | 94 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
-| [CHK](epics/CHK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
+| [CHK](epics/CHK/README.md) | 12 | 2 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
 | [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 59 | 4 | 0 | 0 | 0 | 0 | 177 | 0 | 240 | 82 % |
+| **all** | 58 | 5 | 0 | 0 | 0 | 0 | 177 | 0 | 240 | 82 % |
 
 Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 49.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -35,7 +35,6 @@ Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 49.5 agent-days (S = ½, 
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped |  | S | process | — |
 | [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does |  | S | smt | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
-| [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) |  | M | front | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses |  | S | front | — |
 
 ## 3. External waits
@@ -288,7 +287,7 @@ Sizes: S = 141, M = 77, L = 22 · remaining effort ≈ 49.5 agent-days (S = ½, 
 | C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`todo`) | open |
 | C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`todo`) | open |
 | C09.45 | **Coverage (located refusal, misleading code).** A call whose callee reads a function-typ… | T-CHK-42 (`todo`) | open |
-| C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`todo`) | open |
+| C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`claimed`) | open |
 | C09.47 | **Crash (whole project, latent).** Nine `push(...list)` call spreads of `packages/front/s… | T-CHK-16 (`done`) | closed |
 | C09.48 | **Performance (quadratic in the declarations of a module).** `containFailure` takes a who… | T-CHK-45 (`todo`) | open |
 | C09.49 | **Crash (whole project, verify).** An overloaded function declaration (`export function f… | T-CHK-46 (`todo`) | open |
@@ -645,7 +644,7 @@ T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → 
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `todo` | — | S |  | W31 | T-CHK-13, T-CHK-14, T-FLOW-22 | D-09 | C09.43 | — |
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `todo` | — | S |  | W34 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `todo` | — | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31 | D-09 | C09.45 | — |
-| [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `todo` | — | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
+| [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `claimed` | wf2-impl-T-CHK-43 | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
 | [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal | `todo` | — | M |  | W37 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-26, T-CHK-29, T-CHK-30, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-42, T-OUT-16, T-BLT-24, T-BLT-31, T-FLOW-23 | D-09 | C09.48 | — |
 | [T-CHK-46](epics/CHK/tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | `todo` | — | M |  | W38 | T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45 | D-09 | C09.49 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45, T-CHK-46 | D-09, D-10 | — | — |
