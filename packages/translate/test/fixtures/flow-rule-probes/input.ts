@@ -157,3 +157,58 @@ export interface OptNotedHolder {
 export function spreadAbsent(c: boolean, a: RuleHolder): OptNotedHolder {
   return { ...(c ? a : { k: 1 }) }
 }
+
+// --- T-FLOW-26: an OPTIONAL spread source's field converts at the merged slot, under the `match`'s `some v` arm --------
+// TypeScript types `{ ...a, ...o }` at the reduced field type (`Rule | NotedRule` is `Rule`), so each merge below lands at
+// a `Rule` slot, and an optional `NotedRule` payload is rebuilt there (the note is dropped).
+
+/** The C01.20 repro: the later optional `o.rule` (a `NotedRule`) refines the required base `a.rule`. The merge is typed
+ * `RuleHolder` (a required slot, `some v => <rebuild v>`) and converts to `Holder` at the return. */
+//@ exact a
+//@ exact o
+export function spreadOptRebuild(a: RuleHolder, o: OptNotedHolder): Holder {
+  return { ...a, ...o }
+}
+
+/** The same merge at its own type: a required `Rule` slot. */
+//@ exact a
+//@ exact o
+export function spreadOptRebuildReq(a: RuleHolder, o: OptNotedHolder): RuleHolder {
+  return { ...a, ...o }
+}
+
+/** The optional-slot twin: the earlier value is the optional `a.rule`, and `o.rule` refines it under `some`. */
+//@ exact a
+//@ exact o
+export function spreadOptRebuildOpt(a: Holder, o: OptNotedHolder): Holder {
+  return { ...a, ...o }
+}
+
+/** An optional slot whose FIRST source is an optional `NotedRule` (nothing earlier: `none => none`), refined by `o.rule`. */
+//@ exact a
+//@ exact o
+export function spreadOptFirst(a: OptNotedHolder, o: Holder): Holder {
+  return { ...a, ...o }
+}
+
+/** The optional-slot twin under a conditional spread: the branch that spreads `o` rebuilds its payload. */
+//@ exact a
+//@ exact o
+export function spreadOptWhen(c: boolean, a: Holder, o: OptNotedHolder): Holder {
+  return { ...a, ...(c ? o : { k: 1 }) }
+}
+
+/** Identity control: an optional source of the slot's own type is the payload itself (`some v => v`). */
+//@ exact a
+//@ exact o
+export function spreadOptSame(a: RuleHolder, o: Holder): RuleHolder {
+  return { ...a, ...o }
+}
+
+/** Tripwire: a `Rule` payload of an optional source cannot reach a `NotedRule` slot from real TypeScript. The merge is
+ * typed at the reduced `Rule` slot, and its widening to `OptNotedHolder` is refused by the front (TSL-E305, R-Exact). */
+//@ exact a
+//@ exact o
+export function spreadOptAbsent(a: OptNotedHolder, o: Holder): OptNotedHolder {
+  return { ...a, ...o }
+}

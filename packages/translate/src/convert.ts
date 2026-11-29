@@ -534,16 +534,33 @@ export function keptIndexConversion(kept: Emission, element: TsirType, declared:
   return applyConversion(kept, c, scope)
 }
 
-/** A required field of a spread source, read (`spread.f`) into the merged record's slot: the one value of a merge
- * that is not an expression of the TSIR (so it has no flow site), converted by the same catalogue. It lands in an
- * optional slot as `some …`; a read that would rebuild a record with a field filled by `none` is refused, because the
- * spread's key set is checked at the spread, not at the field, and nothing observes the excess key there. */
-export function spreadReadAt(read: string, source: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, slot: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, scope: DeclarationScope): string {
-  const c = conversion(fieldValueType({ type: source.type, optional: false }), fieldValueType(slot), { rule: "slot", path: `sources.spread.${slot.name}` }, scope)
+/** A field of a spread source, read (`spread.f`) into the merged record's slot: the one value of a merge that is not an
+ * expression of the TSIR (so it has no flow site), converted by the same catalogue. A REQUIRED key's read is the value:
+ * it lands in an optional slot as `some …`. An OPTIONAL key's read is an option whose payload converts under the
+ * `match`'s `some v` arm (`some v => <v at the slot>`, under `some` for an optional slot), and whose `none` keeps
+ * `earlier`, the value the sources before it decided (`none` when there is none, T-FLOW-26). A read that would rebuild a
+ * record with a field filled by `none` is refused, because the spread's key set is checked at the spread, not at the
+ * field, and nothing observes the excess key there. */
+export function spreadReadAt(read: string, source: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, slot: { readonly name: string; readonly type: TsirType; readonly optional: boolean }, scope: DeclarationScope, earlier?: string): string {
+  // An optional key's `none` never reaches the conversion: only its payload converts, to the slot's payload type
+  // (`some` is added below for an optional slot). A required key's value converts to the slot's value type.
+  const payloadOf = (field: typeof slot): TsirType => {
+    const value = fieldValueType(field)
+    return value.k === "option" ? value.some : value
+  }
+  const from = source.optional ? payloadOf(source) : fieldValueType({ type: source.type, optional: false })
+  const to = source.optional && slot.optional ? payloadOf(slot) : fieldValueType(slot)
+  const c = conversion(from, to, { rule: "slot", path: `sources.spread.${slot.name}` }, scope)
   if (c instanceof TranslatorRefusal) throw c
-  if (c.k === "identity") return read
-  if (c.k !== "term" || c.absent.length > 0) {
+  if (c.k !== "identity" && (c.k !== "term" || c.absent.length > 0)) {
     throw new TranslatorRefusal("TSL-E512", `slot at sources.spread.${slot.name}: the spread's field converts through a position nothing checks for an excess key (${c.k === "term" ? c.absent.join(", ") : c.k})`)
   }
-  return c.apply(read)
+  const at = (term: string): string => (c.k === "identity" ? term : c.apply(term))
+  if (!source.optional) return at(read)
+  if (!slot.optional && earlier === undefined) {
+    throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
+  }
+  // Nothing earlier and nothing to convert: the source's option is the slot's value.
+  if (earlier === undefined && c.k === "identity") return read
+  return `(match ${read} with | some v => ${slot.optional ? `some ${at("v")}` : at("v")} | none => ${earlier ?? "none"})`
 }

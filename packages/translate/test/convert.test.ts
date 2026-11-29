@@ -347,6 +347,57 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     })
   })
 
+  describe("an OPTIONAL field of a spread source read into the merged record's slot: its payload converts under `some v` (spreadReadAt, T-FLOW-26)", () => {
+    // An optional field's type is held either bare or as the `option` itself (`fieldValueType` accepts both): each row reads both.
+    const optional = (name: string, type: TsirType) => [{ name, type, optional: true }, { name, type: option(type), optional: true }] as const
+    const required = (name: string, type: TsirType) => ({ name, type, optional: false })
+    const REBUILD = "(let x := v; ({ a := x.a } : TsLeanCorpus.Input.Record_Src))"
+
+    it("the same type is the payload itself: `some v => v` at a required slot, `some v => some v` at an optional one, the read with nothing earlier", () => {
+      const s = scope()
+      for (const src of optional("n", NUM)) {
+        expect(spreadReadAt("o.n", src, required("n", NUM), s, "a.n")).toBe("(match o.n with | some v => v | none => a.n)")
+        for (const slot of optional("n", NUM)) {
+          expect(spreadReadAt("o.n", src, slot, s, "a.n")).toBe("(match o.n with | some v => some v | none => a.n)")
+          expect(spreadReadAt("o.n", src, slot, s)).toBe("o.n")
+        }
+      }
+    })
+
+    it("a payload of another record declaration is rebuilt at the slot: under `some` at an optional slot, and `none => none` with nothing earlier", () => {
+      const s = scope()
+      for (const src of optional("inner", R("Dst"))) {
+        expect(spreadReadAt("o.inner", src, required("inner", R("Src")), s, "a.inner")).toBe(`(match o.inner with | some v => ${REBUILD} | none => a.inner)`)
+        for (const slot of optional("inner", R("Src"))) {
+          expect(spreadReadAt("o.inner", src, slot, s, "a.inner")).toBe(`(match o.inner with | some v => some ${REBUILD} | none => a.inner)`)
+          expect(spreadReadAt("o.inner", src, slot, s)).toBe(`(match o.inner with | some v => some ${REBUILD} | none => none)`)
+        }
+      }
+    })
+
+    it("a required slot whose type is an option takes the payload under `some`", () => {
+      for (const src of optional("n", NUM)) expect(spreadReadAt("o.n", src, required("n", option(NUM)), scope(), "a.n")).toBe("(match o.n with | some v => (some v) | none => a.n)")
+    })
+
+    it("a payload rebuilt with a field filled by none is refused, as for a required source: the spread's key set is checked at the spread", () => {
+      for (const src of optional("inner", R("Src"))) {
+        expect(() => spreadReadAt("o.inner", src, required("inner", R("Dst")), scope(), "a.inner")).toThrow(/TSL-E512: slot at sources\.spread\.inner: the spread's field converts through a position nothing checks for an excess key \(note\)/)
+        for (const slot of optional("inner", R("Dst"))) {
+          expect(() => spreadReadAt("o.inner", src, slot, scope(), "a.inner")).toThrow(/TSL-E512: slot at sources\.spread\.inner: the spread's field converts through a position nothing checks for an excess key \(note\)/)
+          expect(() => spreadReadAt("o.inner", src, slot, scope())).toThrow(/TSL-E512/)
+        }
+      }
+    })
+
+    it("a payload with no conversion is refused", () => {
+      for (const src of optional("n", STR)) expect(() => spreadReadAt("o.n", src, required("n", NUM), scope(), "a.n")).toThrow(/TSL-E512: slot at sources\.spread\.n: str → num has no conversion/)
+    })
+
+    it("a required slot with nothing earlier is an internal error (the checker rejects a required slot no source always supplies)", () => {
+      for (const src of optional("n", NUM)) expect(() => spreadReadAt("o.n", src, required("n", NUM), scope())).toThrow(/internal error: spreadMerge required field n has only optional sources/)
+    })
+  })
+
   describe("siteOf: the site that converts a value (T-FLOW-20)", () => {
     const value = { k: "lit", value: 0, type: NUM } as unknown as TsirExpr
     const span = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }

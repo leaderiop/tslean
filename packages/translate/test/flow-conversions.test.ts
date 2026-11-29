@@ -618,4 +618,129 @@ describe("castTo, spreadReadAt and the thrown equivalence (T-FLOW-20)", () => {
     expect(translate([mod]).declarations.get(idOf("spreadAbsent"))).toMatchObject({ status: "refused", code: "TSL-E512" })
     expect(JSON.stringify(translate([mod]).declarations.get(idOf("spreadAbsent")))).toContain("slot at sources.spread.rule: the spread's field converts through a position nothing checks for an excess key (note)")
   })
+
+  // T-FLOW-26 (C01.20): the payload of an OPTIONAL source key converts at the slot by the same catalogue, under the
+  // `match`'s `some v` arm. Before it, `some v => v` / `some v => some v` (and, with nothing earlier, the raw read) left a
+  // `NotedRule` payload where a `Rule` is expected, and Lean rejected the module (`Type mismatch`).
+  const REBUILT = String.raw`\(let x := v; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)`
+  type R = { condition: string; effect: string }
+  type N = { condition: string; effect: string; note?: string }
+  const optNoted = (v: N | undefined): string => (v === undefined ? "none" : `(some ${notedTerm(v)})`)
+  const optRule = (v: R | undefined): string => (v === undefined ? "none" : `(some ${ruleTerm(v)})`)
+  const isRuleHolder = (v: { rule: R; k: number }): string => `(decide (v.k = ${num(v.k)}) && decide (v.rule.condition = ${str(v.rule.condition)} ∧ v.rule.effect = ${str(v.rule.effect)}))`
+  const strip = (r: R | undefined): R | undefined => (r === undefined ? undefined : { condition: r.condition, effect: r.effect })
+  const holder = (rule: R | undefined, k: number): { rule?: R; k: number } => (rule === undefined ? { k } : { rule, k })
+  const BASE: R = { condition: "c", effect: "e" }
+  const OPT_NOTED: readonly (N | undefined)[] = [undefined, noted("r", "f", "n"), noted("r", "f")]
+  const OPT_RULE: readonly (R | undefined)[] = [undefined, { condition: "s", effect: "g" }]
+
+  it("an optional NotedRule source refines a required Rule base, rebuilt under `some v` (the C01.20 repro)", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptRebuild")
+    const text = declOf(emitted, "spreadOptRebuild")
+    expect(text).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => ${REBUILT} \| none => spread_\d+\.rule\)`))
+    expect(text).toMatch(/\(\{ rule := \(some x\.rule\), k := x\.k \} : \S+\.Record_Holder\)/)
+    const guards: string[] = []
+    for (const o of OPT_NOTED) {
+      const v = (exports.spreadOptRebuild as Fn)({ rule: BASE, k: 1 }, holder(o, 2)) as { rule?: N; k: number }
+      expect(v.rule, "Node keeps the optional source's own object when present (its note included)").toBe(o ?? BASE)
+      guards.push(`-- spreadOptRebuild(${JSON.stringify({ rule: BASE, k: 1 })}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}; Lean: the rule without its note\n${OK(`(spreadOptRebuild (ε := Empty) { rule := ${ruleTerm(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+    }
+    await compile(guards)
+  })
+
+  it("the same merge at a required Rule slot: `some v => <rebuild v>`", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptRebuildReq")
+    expect(declOf(emitted, "spreadOptRebuildReq")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => ${REBUILT} \| none => spread_\d+\.rule\)`))
+    const guards: string[] = []
+    for (const o of OPT_NOTED) {
+      const v = (exports.spreadOptRebuildReq as Fn)({ rule: BASE, k: 1 }, holder(o, 2)) as { rule: N; k: number }
+      guards.push(`-- spreadOptRebuildReq(${JSON.stringify({ rule: BASE, k: 1 })}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptRebuildReq (ε := Empty) { rule := ${ruleTerm(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isRuleHolder({ rule: strip(v.rule)!, k: v.k }))}`)
+    }
+    await compile(guards)
+  })
+
+  it("the optional-slot twin: an optional NotedRule source refines an optional Rule slot, `some v => some <rebuild v>`", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptRebuildOpt")
+    expect(declOf(emitted, "spreadOptRebuildOpt")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => some ${REBUILT} \| none => spread_\d+\.rule\)`))
+    const guards: string[] = []
+    for (const o of OPT_NOTED) {
+      for (const r of OPT_RULE) {
+        const v = (exports.spreadOptRebuildOpt as Fn)(holder(r, 1), holder(o, 2)) as { rule?: N; k: number }
+        guards.push(`-- spreadOptRebuildOpt(${JSON.stringify(holder(r, 1))}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptRebuildOpt (ε := Empty) { rule := ${optRule(r)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+      }
+    }
+    await compile(guards)
+  })
+
+  it("an optional slot whose first source is an optional NotedRule: nothing earlier, `none => none`", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptFirst")
+    expect(declOf(emitted, "spreadOptFirst")).toMatch(new RegExp(String.raw`rule := \(match spread_\d+\.rule with \| some v => some v \| none => \(match spread_\d+\.rule with \| some v => some ${REBUILT} \| none => none\)\)`))
+    const guards: string[] = []
+    for (const a of OPT_NOTED) {
+      for (const r of OPT_RULE) {
+        const v = (exports.spreadOptFirst as Fn)(holder(a, 1), holder(r, 2)) as { rule?: N; k: number }
+        guards.push(`-- spreadOptFirst(${JSON.stringify(holder(a, 1))}, ${JSON.stringify(holder(r, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptFirst (ε := Empty) { rule := ${optNoted(a)}, k := ${num(1)} } { rule := ${optRule(r)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+      }
+    }
+    await compile(guards)
+  })
+
+  it("the optional-slot twin under a conditional spread: the branch that spreads the optional NotedRule source rebuilds it", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptWhen")
+    expect(declOf(emitted, "spreadOptWhen")).toMatch(new RegExp(String.raw`if c then \(let spread_\d+ := a; let spread_\d+ := o; \(\{ rule := \(match spread_\d+\.rule with \| some v => some ${REBUILT} \| none => spread_\d+\.rule\)`))
+    const guards: string[] = []
+    for (const c of [true, false]) {
+      for (const o of OPT_NOTED) {
+        const v = (exports.spreadOptWhen as Fn)(c, holder(BASE, 1), holder(o, 2)) as { rule?: N; k: number }
+        guards.push(`-- spreadOptWhen(${c}, ${JSON.stringify(holder(BASE, 1))}, ${JSON.stringify(holder(o, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptWhen (ε := Empty) ${c} { rule := ${optRule(BASE)}, k := ${num(1)} } { rule := ${optNoted(o)}, k := ${num(2)} })`, isHolder({ rule: strip(v.rule), k: v.k }))}`)
+      }
+    }
+    await compile(guards)
+  })
+
+  it("identity control: an optional source of the slot's own type is the payload itself (`some v => v`; `some v => some v` unchanged)", { timeout: 900000 }, async () => {
+    const { mod } = await extracted(RULES_DIR)
+    const exports = (await import(pathToFileURL(join(REPO, RULES_REL)).href)) as Record<string, Fn>
+    const { emitted, compile } = isolate(mod, "spreadOptSame")
+    expect(declOf(emitted, "spreadOptSame")).toMatch(/rule := \(match spread_\d+\.rule with \| some v => v \| none => spread_\d+\.rule\)/)
+    expect(declOf(isolate(mod, "spreadOptRefine").emitted, "spreadOptRefine")).toMatch(/n := \(match spread_\d+\.n with \| some v => some v \| none => spread_\d+\.n\)/)
+    const guards: string[] = []
+    for (const r of OPT_RULE) {
+      const v = (exports.spreadOptSame as Fn)({ rule: BASE, k: 1 }, holder(r, 2)) as { rule: R; k: number }
+      guards.push(`-- spreadOptSame(${JSON.stringify({ rule: BASE, k: 1 })}, ${JSON.stringify(holder(r, 2))}) — Node: ${JSON.stringify(v)}\n${OK(`(spreadOptSame (ε := Empty) { rule := ${ruleTerm(BASE)}, k := ${num(1)} } { rule := ${optRule(r)}, k := ${num(2)} })`, isRuleHolder(v))}`)
+    }
+    await compile(guards)
+  })
+
+  it("an optional source's Rule payload into a NotedRule slot is refused TSL-E512 at the spread (the `absent` rule)", async () => {
+    // Real TypeScript cannot type such a merge at the `NotedRule` slot (tripwire: the front refuses `spreadOptAbsent` TSL-E305), so
+    // the probe retargets the `spreadOptFirst` merge (`a.rule: NotedRule?`, then `o.rule: Rule?`) to `OptNotedHolder`: the payload
+    // of `o.rule` would rebuild a `NotedRule` with `note := none`, where Node keeps an excess own key nothing checks.
+    const { mod, outcomes } = await extracted(RULES_DIR)
+    const absent = outcomes.find((o) => o.decl === idOf("spreadOptAbsent"))
+    expect(absent?.status === "refused" && absent.codes?.includes("TSL-E305") === true, `spreadOptAbsent is now extracted (${absent?.status}): replace the TSIR retarget below with it (T-FLOW-26)`).toBe(true)
+    const retype = <T,>(value: T): T => {
+      if (Array.isArray(value)) return value.map(retype) as T
+      if (typeof value !== "object" || value === null) return value
+      const copy = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, retype(v)] as const)) as Record<string, unknown>
+      if (copy.k === "spreadMerge") copy.type = ruleType("OptNotedHolder")
+      return copy as T
+    }
+    const retargeted = { ...mod, functions: mod.functions.filter((f) => f.name === "spreadOptFirst").map(retype) } as TsirModule
+    const outcome = translate([retargeted]).declarations.get(idOf("spreadOptFirst"))
+    expect(outcome).toMatchObject({ status: "refused", code: "TSL-E512" })
+    expect(JSON.stringify(outcome)).toContain("slot at sources.spread.rule: the spread's field converts through a position nothing checks for an excess key (note)")
+    // the same function, not retargeted, is emitted (the refusal is the slot's, not the module's)
+    expect(translate([{ ...mod, functions: mod.functions.filter((f) => f.name === "spreadOptFirst") } as TsirModule]).declarations.get(idOf("spreadOptFirst"))).toMatchObject({ status: "emitted" })
+  })
 })

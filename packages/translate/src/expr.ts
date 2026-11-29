@@ -930,17 +930,10 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         acc = s.k === "props" ? arg(s.doc) : spreadReadAt(s.read, s.source, slot, ctx)
       }
       for (const s of suppliers.slice(base + 1)) {
-        // Only optional spread keys remain after the base.
+        // Only optional spread keys remain after the base: each payload converts at the slot, and its `none` keeps
+        // the value decided so far (T-FLOW-26).
         if (s.k === "props") continue
-        if (slot.optional) {
-          // Both sides are options of the same type: nothing earlier means the source's option is the value.
-          acc = acc === undefined ? s.read : `(match ${s.read} with | some v => some v | none => ${acc})`
-        } else if (acc === undefined) {
-          // A required slot whose every source is optional: `{ ...opt }` assigned to `{ p: T }` is a type error.
-          throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has only optional sources (the checker rejects a required slot no source always supplies)`)
-        } else {
-          acc = `(match ${s.read} with | some v => v | none => ${acc})`
-        }
+        acc = spreadReadAt(s.read, s.source, slot, ctx, acc)
       }
       if (acc === undefined) {
         if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
