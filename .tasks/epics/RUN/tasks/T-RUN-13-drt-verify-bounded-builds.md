@@ -3,9 +3,9 @@ id: T-RUN-13
 title: "The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does"
 phase: RUN
 lane: smt
-status: claimed
-owner: impl-run13
-claimed_at: 2026-10-11T08:16:23Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-RUN-09, T-CLAIM-09]
@@ -60,3 +60,6 @@ C06.9 closed `analyze` only. A CI gate (`drt`, `verify --gate`) that hangs on a 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-RUN-13-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

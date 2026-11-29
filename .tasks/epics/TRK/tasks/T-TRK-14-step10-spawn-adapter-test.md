@@ -3,9 +3,9 @@ id: T-TRK-14
 title: "Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root)"
 phase: TRK
 lane: process
-status: claimed
-owner: implementer-T-TRK-14
-claimed_at: 2026-10-11T06:32Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25]
@@ -94,3 +94,6 @@ A self-test check step would also kill these mutants, but a check step is a regi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-TRK-14-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

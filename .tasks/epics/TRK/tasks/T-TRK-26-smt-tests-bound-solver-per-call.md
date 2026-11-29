@@ -3,9 +3,9 @@ id: T-TRK-26
 title: "The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure"
 phase: TRK
 lane: smt
-status: claimed
-owner: impl-trk26
-claimed_at: 2026-10-11T05:48Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-TRK-22, T-PIPE-07]
@@ -101,3 +101,6 @@ Test-only; one new file under `packages/smt/test/support/`. No `packages/smt/src
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-TRK-26-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

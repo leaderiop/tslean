@@ -3,9 +3,9 @@ id: T-VAL-09
 title: "The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped"
 phase: VAL
 lane: process
-status: claimed
-owner: impl-T-VAL-09
-claimed_at: 2026-10-11T07:55:04Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-VAL-05, T-VAL-07]
@@ -70,3 +70,6 @@ On `main` it returns two kinds of hit, neither a surviving workaround:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-VAL-09-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

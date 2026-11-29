@@ -6,20 +6,20 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 9 | 2 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
+| [TRK](epics/TRK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 68 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 22 | 0 | 32 | 78 % |
+| [FLOW](epics/FLOW/README.md) | 10 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 32 | 78 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 10 | 1 | 0 | 0 | 0 | 0 | 25 | 0 | 36 | 82 % |
-| [VAL](epics/VAL/README.md) | 1 | 2 | 0 | 0 | 0 | 0 | 7 | 0 | 10 | 84 % |
+| [VAL](epics/VAL/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 10 | 84 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
+| [RUN](epics/RUN/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 14 | 88 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
-| [CLAIM](epics/CLAIM/README.md) | 0 | 2 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
-| [CHK](epics/CHK/README.md) | 13 | 1 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
-| [OUT](epics/OUT/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
+| [CLAIM](epics/CLAIM/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 11 | 83 % |
+| [CHK](epics/CHK/README.md) | 14 | 0 | 0 | 0 | 0 | 0 | 32 | 0 | 46 | 77 % |
+| [OUT](epics/OUT/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 17 | 0 | 24 | 74 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 53 | 11 | 0 | 0 | 0 | 0 | 174 | 0 | 238 | 81 % |
+| **all** | 63 | 1 | 0 | 0 | 0 | 0 | 174 | 0 | 238 | 81 % |
 
 Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,9 +30,16 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | soundness | M | smt | — |
+| [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | soundness | M | evidence | — |
+| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) |  | S | process | — |
+| [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure |  | S | smt | — |
+| [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped |  | S | process | — |
+| [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does |  | S | smt | — |
 | [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project |  | S | front | — |
+| [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) |  | M | front | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses |  | S | front | — |
+| [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure |  | S | translate | — |
 
 ## 3. External waits
 
@@ -80,7 +87,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | T12 | Check-step 10 (`scripts/check-steps/10-plan-lint.mjs`) runs `check-plan.mjs` without `--c… | T-TRK-11 (`done`) | closed |
 | T13 | The PROTOCOL §9 merge step ("regenerate TRACKER"), the §6.5 filing step ("add it to TRACK… | T-TRK-12 (`done`) | closed |
 | T14 | The step-10 tracker guard added by T-TRK-11 is pinned only by source-text assertions, bec… | T-TRK-13 (`done`) | closed |
-| T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`claimed`) | open |
+| T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`todo`) | open |
 | T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`todo`) | open |
 | T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`todo`) | open |
 | T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`todo`) | open |
@@ -91,7 +98,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | T23 | Test stability. `packages/drt/test/probe.test.ts` "an oracle line with no request pending… | T-TRK-23 (`done`) | closed |
 | T24 | Test stability. `packages/drt/test/tsrunner.test.ts` settle and timer-chain tests (the "a… | T-TRK-24 (`done`) | closed |
 | T25 | Test stability. `packages/cli/test/report.test.ts` F6 asserts absolute wall-clock bounds:… | T-TRK-25 (`done`) | closed |
-| T26 | Test stability. The smt and cli tests that run a real Z3 solve or re-solve and were not c… | T-TRK-26 (`claimed`) | open |
+| T26 | Test stability. The smt and cli tests that run a real Z3 solve or re-solve and were not c… | T-TRK-26 (`todo`) | open |
 | T27 | Three PROTOCOL text gaps found by the T-TRK-12 review: (a) §11 rule 9 ('Never edit a file… | T-TRK-27 (`done`) | closed |
 | T28 | Four snippet gaps found by the T-TRK-27 review (G1 to G3) and its filer (G4): (G1) `git s… | T-TRK-28 (`done`) | closed |
 | T29 | The census and check-step 14-determinism read the live `../qadi` working tree, which anot… | T-TRK-29 (`todo`) | open |
@@ -128,7 +135,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C01.21 | **Ill-typed Lean, no refusal (loud).** A call that omits a trailing optional parameter (`… | T-FLOW-27 (`todo`) | open |
 | C01.22 | **Completeness (sound refusal at translate).** A function declared `void` whose body retu… | T-FLOW-28 (`todo`) | open |
 | C01.23 | **Relation gap (soundness, package callees; also the catalogue's constrained callees).** … | T-FLOW-29 (`todo`) | open |
-| C01.24 | **Completeness (sound refusal).** A callback that returns an exact fresh value and lands … | T-FLOW-30 (`claimed`) | open |
+| C01.24 | **Completeness (sound refusal).** A callback that returns an exact fresh value and lands … | T-FLOW-30 (`todo`) | open |
 | C01.25 | **Loud failure (ill-typed Lean).** `libraryArgTypes` reads a library callback's calling t… | T-FLOW-31 (`todo`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
@@ -188,7 +195,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C04.8 | The T-VAL-05 throw-values fixture and test still state that tuples are refused until T-CH… | T-VAL-07 (`done`) | closed |
 | C04.9 | Gap against the T-VAL-EXIT alias criterion and D-10's "one alias resolver" (behaviour-pre… | T-VAL-08 (`todo`) | open |
-| C04.10 | Gate wording and one name. D-04's deletion grep (`SENTINEL_SPELLINGS\ | T-VAL-09 (`claimed`) | open |
+| C04.10 | Gate wording and one name. D-04's deletion grep (`SENTINEL_SPELLINGS\ | T-VAL-09 (`todo`) | open |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
 | C05.3 | Callers re-spell qualified names by hand (`oracle.ts:448,470`; `sourcemap.ts:145,154`). `… | T-NAME-01 (`done`), T-OUT-02 (`done`), T-OUT-05 (`done`), T-OUT-09 (`todo`), T-OUT-10 (`done`) | open |
@@ -207,7 +214,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C06.10 | **Soundness (silent wrong BOUNDED).** A `string` parameter is a `(Seq (_ BitVec 16))` ass… | T-RUN-10 (`todo`) | open |
 | C06.11 | Test-evidence gap (T-RUN-06 follow-up). `scripts/drt-mutation.mjs` (the harness mutation … | T-RUN-11 (`done`) | closed |
 | C06.12 | Test-evidence gaps in the post-state mutant class (T-RUN-11 reviewer's Open 1 and 2, impl… | T-RUN-12 (`done`) | closed |
-| C06.13 | The `drt` and `verify` commands still run `lake` synchronously with no bound (`commands/d… | T-RUN-13 (`claimed`) | open |
+| C06.13 | The `drt` and `verify` commands still run `lake` synchronously with no bound (`commands/d… | T-RUN-13 (`todo`) | open |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`done`) | closed |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
@@ -235,7 +242,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C08.10 | **Test gap (pin missing).** No default-stack child test sends a 300,000-element `declarat… | T-CLAIM-08 (`done`) | closed |
 | C08.11 | **Format gap (anonymous bench entries).** `smt-analyze/3` `bench.entries[i]` carry no `mo… | T-CLAIM-09 (`done`) | closed |
 | C08.12 | **Soundness-adjacent (dead evidence field).** `QueryEvidence.exact` is declared (`claims.… | T-CLAIM-07 (`done`) | closed |
-| C08.13 | **Coverage gap (headline claim untested end to end).** The fixtures corpus has no `//@ re… | T-CLAIM-10 (`claimed`) | open |
+| C08.13 | **Coverage gap (headline claim untested end to end).** The fixtures corpus has no `//@ re… | T-CLAIM-10 (`todo`) | open |
 | C08.14 | **Test gap (wide VALID rows unexercised; copy-walk invisible).** The F6 sweep of `package… | T-CLAIM-09 (`done`) | closed |
 | C09.1 | `tsapi.ts` only re-exports. About 113 checker calls are spread over 11 front files: `type… | T-CHK-01 (`done`), T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-05 (`done`), T-CHK-07 (`done`) | closed |
 | C09.2 | Checker API shapes are adapted outside the adapter: `as unknown as` casts (`call-flows.ts… | T-CHK-03 (`done`), T-CHK-04 (`done`), T-CHK-06 (`done`) | closed |
@@ -279,7 +286,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C09.40 | **Completeness (spurious refusal).** T-CHK-35's `TSL-E218` guard (`firstNonFiniteLiteral`… | T-CHK-39 (`todo`) | open |
 | C09.41 | **Diagnostic masking (verdict unchanged).** Declarations refused by an older syntactic ca… | T-CHK-39 (`todo`) | open |
 | C09.42 | **Wording.** (a) A dependent `TSL-E218` (`export const o = { 1e999: 1 }; export type K = … | T-CHK-39 (`todo`) | open |
-| C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`claimed`) | open |
+| C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`todo`) | open |
 | C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`todo`) | open |
 | C09.45 | **Coverage (located refusal, misleading code).** A call whose callee reads a function-typ… | T-CHK-42 (`todo`) | open |
 | C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`todo`) | open |
@@ -301,7 +308,7 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 | C10.13 | **Coverage (located refusal).** A module constant whose initialiser calls a hoisted `func… | T-OUT-16 (`done`) | closed |
 | C10.14 | **Loud failure (elaboration error, no value invented).** A constant that calls a callee w… | T-OUT-17 (`done`) | closed |
 | C10.15 | **Soundness (silent).** A module constant that reads a constant declared after it (`expor… | T-OUT-18 (`done`) | closed |
-| C10.16 | **Coverage (located refusal).** A module constant that calls a module function containing… | T-OUT-19 (`claimed`) | open |
+| C10.16 | **Coverage (located refusal).** A module constant that calls a module function containing… | T-OUT-19 (`todo`) | open |
 | C10.17 | **Soundness (silent).** A module constant that READS an arrow `const` function declared a… | T-OUT-20 (`done`) | closed |
 | C10.18 | **Coverage (loud).** A function whose body holds about a hundred sequential statements (`… | T-OUT-21 (`todo`) | open |
 | C10.19 | **Performance.** `translate()` is quadratic in two places: `bind` (`scoped-names.ts`) cop… | T-OUT-22 (`todo`) | open |
@@ -350,8 +357,8 @@ Sizes: S = 139, M = 77, L = 22 · remaining effort ≈ 51 agent-days (S = ½, M 
 - **W29** — T-CLAIM-09 ✓, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13, T-PIPE-07 ✓, T-CLAIM-10, T-OUT-16 ✓
 - **W31** — T-TRK-26, T-TRK-35, T-VAL-07 ✓, T-CLAIM-EXIT, T-CHK-23 ✓, T-CHK-25 ✓, T-CHK-40, T-OUT-20 ✓
-- **W32** — T-TRK-14, T-FLOW-30, T-BLT-24, T-VAL-09, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
-- **W33** — T-TRK-16, T-BLT-25, T-BLT-26, T-CHK-29, T-CHK-37, T-OUT-21
+- **W32** — T-TRK-14, T-BLT-24, T-VAL-09, T-RUN-10, T-CHK-26, T-CHK-43, T-OUT-09, T-OUT-19
+- **W33** — T-TRK-16, T-FLOW-30, T-BLT-25, T-BLT-26, T-CHK-29, T-CHK-37, T-OUT-21
 - **W34** — T-BLT-21, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
 - **W35** — T-TRK-29, T-FLOW-23, T-BLT-32, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-34, T-CHK-39, T-CHK-42
@@ -396,7 +403,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-TRK-11](epics/TRK/tasks/T-TRK-11-step10-checks-trackers-on-main.md) | Check-step 10 passes --check-trackers on main, so PROTOCOL's 'gate: check-step 10' for stale trackers is true | `done` | claude-impl-TRK11 | S |  | W0 | — | D-01 | T12 | — |
 | [T-TRK-12](epics/TRK/tasks/T-TRK-12-federated-tracker-snippets.md) | Update claim/merge snippets for federated trackers (PROTOCOL §5/§9 and .tasks/README.md) | `done` | claude-impl-TRK12 | S |  | W19 | T-TRK-17, T-BLT-09, T-TRK-11 | D-01 | T13 | — |
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
-| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `claimed` | implementer-T-TRK-14 | S |  | W32 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T15 | — |
+| [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `todo` | — | S |  | W32 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T15 | — |
 | [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W48 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23 | D-01 | T16 | — |
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `todo` | — | S |  | W33 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
@@ -408,7 +415,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-TRK-23](epics/TRK/tasks/T-TRK-23-probe-unsolicited-line-assertion-deterministic.md) | The probe test for an unsolicited oracle line awaits an explicit event instead of a time window, and a real regression still fails it | `done` | impl-T-TRK-23 | S |  | W13 | T-RUN-03 | D-01 | T23 | — |
 | [T-TRK-24](epics/TRK/tasks/T-TRK-24-tsrunner-settle-tests-load-tolerant.md) | The drt tsrunner settle and timer-chain tests have load-tolerant bounds that still fail on a real regression | `done` | impl-T-TRK-24 | S |  | W2 | T-TRK-06 | D-01 | T24 | — |
 | [T-TRK-25](epics/TRK/tasks/T-TRK-25-report-wide-input-bounds-not-wall-clock.md) | The report wide-input tests (F6 seeded sweep and recorded()) prove boundedness by operation count or a same-process ratio, not by absolute wall-clock bounds, and still fail on a quadratic or unbounded walk | `done` | impl-T-TRK-25 | S |  | W19 | T-TRK-06, T-RUN-05 | D-01 | T25 | — |
-| [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `claimed` | impl-trk26 | S |  | W31 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
+| [T-TRK-26](epics/TRK/tasks/T-TRK-26-smt-tests-bound-solver-per-call.md) | The remaining smt and cli tests that run a real Z3 solve or re-solve pass an explicit solver bound from one shared test constant, so Z3 `unknown` at high load cannot flake them and a real `unknown` is still a failure | `todo` | — | S |  | W31 | T-TRK-22, T-PIPE-07 | D-01 | T26 | — |
 | [T-TRK-27](epics/TRK/tasks/T-TRK-27-protocol-primary-checkout-rule-merge-guard-branch-trackers.md) | PROTOCOL §11 rule 9 allows the §5 plan commits, the §9 merge snippet guards a failed ff-only merge, and a branch-side tracker edit is a reviewer bounce | `done` | impl-T-TRK-27 | S |  | W20 | T-TRK-12 | D-01 | T27 | — |
 | [T-TRK-28](epics/TRK/tasks/T-TRK-28-protocol-snippets-guard-switch-main-run-as-script.md) | The PROTOCOL and .tasks/README claim, filing and merge snippets guard `git switch main`, carry no executable or unparseable comments, and are stated to be run as a script, never pasted | `done` | impl-T-TRK-28 | S |  | W21 | T-TRK-12, T-TRK-27 | D-01 | T28 | — |
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure | `todo` | — | M |  | W35 | T-TRK-16, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14, T-CHK-25 | D-01 | T29 | — |
@@ -465,7 +472,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-FLOW-27](epics/FLOW/tasks/T-FLOW-27-omitted-trailing-optional-argument.md) ★ | A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.21 | — |
 | [T-FLOW-28](epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `todo` | — | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.22 | — |
 | [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | `todo` | — | M | soundness | W37 | T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40 | D-02, D-09 | C01.23 | — |
-| [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `claimed` | impl-flow30 | M |  | W32 | T-FLOW-21, T-CHK-25 | D-02 | C01.24 | — |
+| [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `todo` | — | M |  | W33 | T-FLOW-21, T-CHK-25, T-BLT-24 | D-02 | C01.24 | — |
 | [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) ★ | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `todo` | — | S |  | W44 | T-FLOW-30, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-OUT-14, T-OUT-23, T-VAL-08 | D-02 | C01.25 | — |
 | [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) ★ | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W45 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30, T-FLOW-31 | D-02, D-03, D-09, D-10 | — | — |
 
@@ -529,8 +536,8 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `done` | impl-T-VAL-06 | M |  | W14 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
 | [T-VAL-07](epics/VAL/tasks/T-VAL-07-throw-values-admit-tuples.md) | throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06) | `done` | impl-T-VAL-07 | S |  | W31 | T-VAL-05, T-CHK-06, T-PIPE-07 | D-04 | C04.8 | — |
 | [T-VAL-08](epics/VAL/tasks/T-VAL-08-translator-alias-walks-through-lens.md) ★ | The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist | `todo` | — | M |  | W43 | T-VAL-05, T-VAL-07, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-OUT-14, T-OUT-23 | D-04, D-10 | C04.9 | — |
-| [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped | `claimed` | impl-T-VAL-09 | S |  | W32 | T-VAL-05, T-VAL-07 | D-04, D-09 | C04.10 | — |
-| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-val-exit | S |  | W44 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07, T-VAL-08, T-VAL-09 | D-04, D-09, D-10 | — | — |
+| [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped | `todo` | — | S |  | W32 | T-VAL-05, T-VAL-07 | D-04, D-09 | C04.10 | — |
+| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W44 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07, T-VAL-08, T-VAL-09 | D-04, D-09, D-10 | — | — |
 
 ### [NAME — Lean spelling of a reference](epics/NAME/README.md)
 
@@ -555,7 +562,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | `todo` | — | M | soundness | W32 | T-CHK-25, T-CLAIM-09, T-RUN-09 | D-06, D-08 | C06.10 | — |
 | [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program | `done` | claude-impl-T-RUN-11 | M |  | W22 | T-RUN-06, T-BLT-15 | D-06 | C06.11 | — |
 | [T-RUN-12](epics/RUN/tasks/T-RUN-12-post-state-mutant-class-gaps.md) | Close the T-RUN-11 gaps in the post-state mutant class: a `post-long` mutant, a spawn test for `main()`'s `0 targets` exit (also under `--list`) and the `error` status of a non-compiling post mutant, the corpus path run for real, and the per-class synthetic fallback decided | `done` | claude-run12-implementer | M |  | W23 | T-RUN-11 | D-06 | C06.12 | — |
-| [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does | `claimed` | impl-run13 | S |  | W30 | T-RUN-09, T-CLAIM-09 | D-07 | C06.13 | — |
+| [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does | `todo` | — | S |  | W30 | T-RUN-09, T-CLAIM-09 | D-07 | C06.13 | — |
 | [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W47 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-RUN-13, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
@@ -588,8 +595,8 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-CLAIM-07](epics/CLAIM/tasks/T-CLAIM-07-exact-evidence-read-or-deleted.md) | Give QueryEvidence.exact a meaning in judgeSpec, or delete the dead field with a rationale | `done` | claude-claim07-implementer | S | soundness | W17 | T-CLAIM-06, T-BLT-19 | D-08, D-11 | C08.12 | — |
 | [T-CLAIM-08](epics/CLAIM/tasks/T-CLAIM-08-wide-deps-default-stack-test.md) | Pin theoremBoundaries against a spread of a 300,000-element deps list with a default-stack child test | `done` | impl-T-CLAIM-08 | S |  | W14 | T-CLAIM-06 | D-08, D-11 | C08.10 | — |
 | [T-CLAIM-09](epics/CLAIM/tasks/T-CLAIM-09-bench-entries-carry-module-and-fn.md) | Name every analyze bench entry (module and function) so the combined report and claimInvariants can address it, or record that bench stays outside the report | `done` | impl-claim09 | M |  | W29 | T-CLAIM-07, T-CLAIM-08, T-RUN-05, T-RUN-09, T-TRK-19, T-TRK-25, T-TRK-34, T-CHK-16, T-P3-13 | D-08, D-11 | C08.11, C08.14 | — |
-| [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `claimed` | impl-claim10 | M | soundness | W30 | T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-CHK-14, T-TRK-34 | D-08, D-11 | C08.13 | — |
-| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | impl-T-CLAIM-EXIT | S |  | W31 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
+| [T-CLAIM-10](epics/CLAIM/tasks/T-CLAIM-10-corpus-spec-properties-bounded-refuted.md) | Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end | `todo` | — | M | soundness | W30 | T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-CHK-14, T-TRK-34 | D-08, D-11 | C08.13 | — |
+| [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W31 | T-CLAIM-01, T-CLAIM-02, T-CLAIM-03, T-CLAIM-04, T-CLAIM-05, T-CLAIM-06, T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-CLAIM-10 | D-08, D-10 | — | — |
 
 ### [CHK — The checker adapter](epics/CHK/README.md)
 
@@ -634,7 +641,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `todo` | — | S |  | W33 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
 | [T-CHK-38](epics/CHK/tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project | `todo` | — | S |  | W35 | T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35 | D-09 | C09.39 | — |
 | [T-CHK-39](epics/CHK/tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause | `todo` | — | M |  | W36 | T-CHK-35, T-CHK-38, T-CHK-37, T-CHK-13, T-CHK-26, T-CHK-29, T-CHK-30 | D-09 | C09.40, C09.41, C09.42 | — |
-| [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `claimed` | impl-chk40 | S |  | W31 | T-CHK-13, T-CHK-14, T-FLOW-22 | D-09 | C09.43 | — |
+| [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `todo` | — | S |  | W31 | T-CHK-13, T-CHK-14, T-FLOW-22 | D-09 | C09.43 | — |
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `todo` | — | S |  | W34 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `todo` | — | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31 | D-09 | C09.45 | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `todo` | — | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
@@ -664,7 +671,7 @@ T-BLT-24 → T-BLT-25 → T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T
 | [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `done` | impl-out16 | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
 | [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `done` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
 | [T-OUT-18](epics/OUT/tasks/T-OUT-18-constant-reads-later-constant.md) | A module constant that reads a constant declared after it (`export const C = LATER; export const LATER = 5`) is emitted although Node throws a ReferenceError at module load | `done` | impl-out18 | S | soundness | W28 | T-OUT-15 | D-05 | C10.15 | — |
-| [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure | `claimed` | impl-T-OUT-19 | S |  | W32 | T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20 | D-05 | C10.16 | — |
+| [T-OUT-19](epics/OUT/tasks/T-OUT-19-constant-calls-library-using-function.md) | A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a "library effect" although the call is total and pure | `todo` | — | S |  | W32 | T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20 | D-05 | C10.16 | — |
 | [T-OUT-20](epics/OUT/tasks/T-OUT-20-constant-reads-later-const-function.md) | A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load | `done` | impl-T-OUT-20 | S | soundness | W31 | T-OUT-16, T-OUT-18, T-PIPE-07 | D-05 | C10.17 | — |
 | [T-OUT-21](epics/OUT/tasks/T-OUT-21-long-function-body-recursion-depth.md) | A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def) | `todo` | — | M |  | W33 | T-OUT-17, T-OUT-16, T-OUT-19, T-OUT-20 | D-05 | C10.18 | — |
 | [T-OUT-22](epics/OUT/tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying) | `todo` | — | M |  | W34 | T-OUT-21 | D-05 | C10.19 | — |

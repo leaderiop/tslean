@@ -3,9 +3,9 @@ id: T-OUT-19
 title: "A constant that calls a module function using a library call (`Math.floor`, `reduce`, `filter`, `some`, `sort`) is refused as a \"library effect\" although the call is total and pure"
 phase: OUT
 lane: translate
-status: claimed
-owner: impl-T-OUT-19
-claimed_at: 2026-10-11T07:54:54Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-20]
@@ -69,3 +69,6 @@ relates: [T-OUT-15, T-OUT-17, T-OUT-18]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-OUT-19-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

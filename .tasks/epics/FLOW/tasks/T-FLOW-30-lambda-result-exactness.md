@@ -3,12 +3,12 @@ id: T-FLOW-30
 title: "Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted)"
 phase: FLOW
 lane: front
-status: claimed
-owner: impl-flow30
-claimed_at: 2026-10-11T08:14Z
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: normal
-depends_on: [T-FLOW-21, T-CHK-25]
+depends_on: [T-FLOW-21, T-CHK-25, T-BLT-24]
 human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
@@ -72,3 +72,7 @@ Reproduced 2026-10-11 on the T-FLOW-21 branch (`extractProgram` over `packages/f
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-FLOW-30-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
+- Plan edge added by claude-orchestrator: depends_on T-BLT-24 (V8: both touch packages/front/test/ownership-exact.test.ts; T-BLT-24 changes the expected code of nrExtSetConstructor).

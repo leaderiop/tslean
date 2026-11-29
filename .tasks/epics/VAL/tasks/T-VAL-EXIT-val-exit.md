@@ -3,9 +3,9 @@ id: T-VAL-EXIT
 title: "Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: VAL
 lane: process
-status: claimed
-owner: impl-val-exit
-claimed_at: 2026-10-11T07:26Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07, T-VAL-08, T-VAL-09]
@@ -109,3 +109,6 @@ None directly. The exit verifies that C04.1–C04.7 are closed. The tracker's §
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-VAL-EXIT-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

@@ -3,9 +3,9 @@ id: T-CHK-40
 title: "The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: claimed
-owner: impl-chk40
-claimed_at: 2026-10-11T05:48Z
+status: todo
+owner: null
+claimed_at: null
 size: S
 priority: normal
 depends_on: [T-CHK-13, T-CHK-14, T-FLOW-22]
@@ -70,3 +70,6 @@ T-CHK-13 re-ran the mutation census over the wraps of `packages/front/src/lower/
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-CHK-40-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.

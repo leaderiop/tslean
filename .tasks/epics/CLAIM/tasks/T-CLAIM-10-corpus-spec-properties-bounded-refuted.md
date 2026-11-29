@@ -3,9 +3,9 @@ id: T-CLAIM-10
 title: "Add a corpus module with real //@ requires/ensures (one BOUNDED, one REFUTED by a real counterexample) so the combined report, analyze, DRT and gate 90 exercise both end to end"
 phase: CLAIM
 lane: evidence
-status: claimed
-owner: impl-claim10
-claimed_at: 2026-10-11T08:15Z
+status: todo
+owner: null
+claimed_at: null
 size: M
 priority: critical-path
 depends_on: [T-CLAIM-07, T-CLAIM-08, T-CLAIM-09, T-RUN-05, T-RUN-06, T-RUN-09, T-SRC-04, T-CHK-14, T-TRK-34]
@@ -87,3 +87,6 @@ The epic's headline claim (BOUNDED and REFUTED, TSL-S8) is exercised only by han
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
+- stale-claim released by claude-orchestrator: no branch `tsl/T-CLAIM-10-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
