@@ -186,7 +186,7 @@ describe("positionOf", () => {
 // The whole-corpus round trip. The maps are built from the outcomes of the translated goldens and compared with the
 // committed ones; the second half of the account is an oracle that does not use the builder: the TSIR goldens and the
 // manifest.
-describe("corpus source maps (47 modules)", () => {
+describe("corpus source maps (48 modules)", () => {
   const golden = readTsirGoldens(GOLDEN)
   const modules = golden.modules.filter((m) => m.path.startsWith("apps/"))
   const corpus = translate(modules, { root: "TsLeanCorpus" })
@@ -197,7 +197,7 @@ describe("corpus source maps (47 modules)", () => {
     return { identity, leanText: readFileSync(join(REPO, "lean", identity.file), "utf8"), committed: readFileSync(join(REPO, "lean", identity.file.replace(/\.lean$/, ".sourcemap.json")), "utf8") }
   }
 
-  it("covers all 47 modules", () => expect(modules).toHaveLength(47))
+  it("covers all 48 modules", () => expect(modules).toHaveLength(48))
 
   it("every module's map verifies against the committed Lean text and the TS source", () => {
     const readSource = (f: string) => readFileSync(resolve(REPO, "fixtures", f), "utf8")
@@ -237,7 +237,7 @@ describe("corpus source maps (47 modules)", () => {
   // T-P0-32 (H-11 option A): permission-provenance#visit compares `seen` by
   // `name`, so visit (was TSL-E303) and permissionProvenance (was TSL-E217)
   // extract: +2 functions, 2 fewer front refusals.
-  it("totals: 96 functions, 6 constants, 150 types (68 spanned), 75 front refusals, no translator refusals", () => {
-    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 96, constants: 6, types: 150, typesWithSpan: 68, typesWithoutSpan: 82, refusedFront: 75, refusedTranslator: 0 })
+  it("totals: 98 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10), 6 constants, 150 types (68 spanned), 75 front refusals, no translator refusals", () => {
+    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 98, constants: 6, types: 150, typesWithSpan: 68, typesWithoutSpan: 82, refusedFront: 75, refusedTranslator: 0 })
   })
 })

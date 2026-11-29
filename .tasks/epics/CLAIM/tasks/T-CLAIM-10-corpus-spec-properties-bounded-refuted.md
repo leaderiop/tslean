@@ -23,6 +23,8 @@ touches:
   - ".reports/tsl/census/qadi.json"
   - "scripts/check-report-claims.mjs"
   - "scripts/run-check.mjs"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/cli/test/analyze-lean-replay.test.ts"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
 kpis: [TSL-S8]

@@ -263,7 +263,7 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
     }
   })
 
-  it("corpus mode builds nothing when no counterexample reaches replay, and resolves the oracle lazily through the environment it gives the target", async () => {
+  it("corpus mode resolves the oracle lazily through the environment it gives the target, once, for the corpus's one counterexample (T-CLAIM-10)", async () => {
     let oracleCalls = 0
     const args: AnalyzeArgs = { bench: false, depth: 3, timeoutMs: 2000, leanReplay: "auto", help: false }
     const seen: Array<{ functionsOf: (id: string) => unknown }> = []
@@ -272,11 +272,12 @@ describe("--lean-replay off, an unavailable toolchain, and a project: every skip
       seen.push({ functionsOf: (id) => env.functions!(id, { module: { path: "apps/x.ts" } as never, fn: { id } as never, modulePath: "/x", args: [] }) })
       return target
     })
-    // The corpus has no REFUTED row: no replay, so nothing is built.
-    expect(oracleCalls).toBe(0)
-    expect(run.timings).not.toHaveProperty("oracleBuildMs")
+    // The corpus's one counterexample (fixtures/apps/spec-claims.ts, a spec false on purpose) is the only replay: the
+    // oracle is resolved once, when it reaches replay, and no other row asks for it.
+    expect(oracleCalls).toBe(1)
+    expect(run.timings).toHaveProperty("oracleBuildMs")
     expect(run.report["reportVersion"]).toBe("smt-analyze/4")
-    expect((run.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed")).toEqual([])
+    expect((run.report["functions"] as Row[]).filter((r) => r.verdict === "REFUTED" || r.verdict === "unconfirmed").map((r) => `${r.module}#${r.fn}`)).toEqual(["apps/spec-claims.ts#grantIgnoringRevocation"])
     // `modules`: every analyzed corpus module, with the hash of the committed golden TSIR it was analyzed from.
     const goldens = readTsirGoldens(join(REPO, CORPUS.goldens)).modules.filter((m) => m.path.startsWith(CORPUS.scopePrefix))
     const modules = run.report["modules"] as Array<{ path: string; tsirHash: string }>
@@ -432,8 +433,11 @@ describe("the corpus oracle is built in the repository, not in the project direc
       // The build does not block the event loop (T-RUN-09): the oracle seam is a promise.
       built = await built
       expect(built).toMatchObject({ unavailable: expect.stringMatching(/^oracle unavailable: lake build tsl-oracle failed/) })
-      // The one build ran in the repository, and so did nothing else of the oracle's.
-      expect(readFileSync(log, "utf8").trim().split("\n")).toEqual([REPO])
+      // Every build ran in the repository, and so did nothing else of the oracle's (the explicit one above, and the
+      // corpus's one counterexample reaching replay, T-CLAIM-10).
+      const cwds = readFileSync(log, "utf8").trim().split("\n")
+      expect(cwds.length).toBeGreaterThanOrEqual(1)
+      for (const cwd of cwds) expect(cwd).toBe(REPO)
     } finally {
       if (saved === undefined) delete ENV["TSL_LAKE"]
       else ENV["TSL_LAKE"] = saved

@@ -6,11 +6,11 @@
       "leanLine": 14,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 1259,
+        "column": 40,
+        "end": 1323,
         "file": "apps/spec-claims.ts",
-        "line": 24,
-        "start": 1142
+        "line": 23,
+        "start": 1255
       },
       "tsirId": "v:apps/spec-claims.ts#grantIgnoringRevocation"
     },
@@ -20,11 +20,11 @@
       "leanLine": 17,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 1107,
+        "column": 33,
+        "end": 1181,
         "file": "apps/spec-claims.ts",
-        "line": 19,
-        "start": 990
+        "line": 20,
+        "start": 1104
       },
       "tsirId": "v:apps/spec-claims.ts#grantWhenAllowed"
     }

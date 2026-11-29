@@ -12,15 +12,12 @@
  *   refuted spec is a claim about the program (the spec is wrong, on purpose),
  *   not a tool failure: the claims verdict stays `pass`.
  *
- * Not a qadi port; no clock, no randomness, booleans only (inside the subset).
+ * Not a qadi port; no clock, no randomness, booleans only, arrow constants like
+ * the rest of the corpus (inside the subset; no hoisted declaration, tsir/0.5).
  */
 
 //@ ensures __result === (allowed && !revoked)
-export function grantWhenAllowed(allowed: boolean, revoked: boolean): boolean {
-  return allowed ? !revoked : false
-}
+export const grantWhenAllowed = (allowed: boolean, revoked: boolean): boolean => (allowed ? !revoked : false)
 
 //@ ensures __result === allowed
-export function grantIgnoringRevocation(allowed: boolean, revoked: boolean): boolean {
-  return allowed && !revoked
-}
+export const grantIgnoringRevocation = (allowed: boolean, revoked: boolean): boolean => allowed && !revoked
