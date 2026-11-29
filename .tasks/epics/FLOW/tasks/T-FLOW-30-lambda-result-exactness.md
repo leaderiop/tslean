@@ -3,7 +3,7 @@ id: T-FLOW-30
 title: "Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted)"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf3-impl-T-FLOW-30
 claimed_at: "2026-11-29T13:27:04Z"
 size: M
@@ -58,10 +58,10 @@ Reproduced 2026-10-11 on the T-FLOW-21 branch (`extractProgram` over `packages/f
 - **Deleted:** none. **Kept unchanged:** T-FLOW-21's refusals `fmArray`, `fmOthers`, `fmElement`, `fmMapWiden`.
 
 ## Acceptance criteria
-- [ ] `fmMapExact` and `fmExactNoted` are extracted and translated; Node and real Lean agree on records with and without `note`.
-- [ ] The stay-refused controls are still TSL-E305.
-- [ ] Mutations as in step 2 each fail a named test.
-- [ ] Cheap gate and generators `--check` exit 0; census `cmp` identical or every change justified per declaration.
+- [x] `fmMapExact` and `fmExactNoted` are extracted and translated; Node and real Lean agree on records with and without `note`.
+- [x] The stay-refused controls are still TSL-E305.
+- [x] Mutations as in step 2 each fail a named test.
+- [x] Cheap gate and generators `--check` exit 0; census `cmp` identical or every change justified per declaration.
 
 ## Pitfalls
 - A lambda parameter is an unknown origin: `(r) => r` is never exact. A callback that returns a value it read from a captured array is refused for the same reason.
@@ -76,3 +76,16 @@ Reproduced 2026-10-11 on the T-FLOW-21 branch (`extractProgram` over `packages/f
 ### 2026-11-29T09:58Z · claude-orchestrator · claimed → todo
 - stale-claim released by claude-orchestrator: no branch `tsl/T-FLOW-30-*` and none 48 h after claimed_at (PROTOCOL §5); no worktree, no commits to recover.
 - Plan edge added by claude-orchestrator: depends_on T-BLT-24 (V8: both touch packages/front/test/ownership-exact.test.ts; T-BLT-24 changes the expected code of nrExtSetConstructor).
+
+### 2026-11-29T15:30Z · wf3-impl-T-FLOW-30 · in-progress → review
+- Did: `lambdaReturnsExact` in `packages/front/src/ownership/exact.ts`, called from the site loop after the existing `flowExact(site.value, ...)` (D-02 Decision 6, R-Exact; C01.24). A lambda at a widening `fn` site is exact when (a) no parameter needs a widening (a parameter's value is the caller's: `(r: NotedRule) => ...` over `Rule[]` stays refused at `(param 1).note`), and (b) every returned value (an expression body; every `return` of a block body via `returnValues`, nested lambdas excluded) is `flowExact` at the lambda's OWN result type, in the deep reading when the result's gap is nested (`[].note` for a flatMap array arm). Red first (commit a6b226b0), then the implementation.
+- Deviation 1 (keeps the Goal and D-02 Decision 6; for the reviewer): each return is judged at the lambda's own result type, not at "the result target" the Decision paragraph names. The conversion reads the missing field off the value after it landed at the lambda's own result, so that is the place whose key set matters: judged at the calling type's result, `rs.map<NotedRule>((r): Rule => { const n: NotedRule = { ..., note: "x" }; return n })` would be accepted while the translation drops and refills `note` with `none` and Node keeps "x" (fixture `lrMapNarrowed`, refused; mutation `judge-at-calling-result` fails it). For a fresh literal both readings agree. Which ctx (shallow/deep) follows the gap of `own result -> calling result`.
+- Deviation 2 (a refusal kept, not a scope change): a `flatMap` callback whose own result is a declared reference (top level or under an option), `rs.flatMap<NotedRule>((r) => ({ ... }))` (`lrFlatElement`), stays TSL-E305: the translator classifies the arm without the type table (T-FLOW-31, which depends on this task, describes exactly this) and the emitted Lean does not elaborate (reproduced in the probe below: "Type mismatch ... Shape_condition_effect_note ... expected Record_Rule"). `unclassifiedSpreadArms` (keyed by the catalogue's `spread` callback fact via `builtinCallOf`, not by callee text) collects them; T-FLOW-31 should remove it and move `lrFlatElement` to the accepted rows.
+- Acceptance:
+  - [x] accepted: `pnpm vitest run packages/front/test/ownership-exact.test.ts` -> 559 passed; rows `fmMapExact`, `fmExactNoted`, `lrMapBlock`, `lrMapChoice`, `lrFlatBlock` extracted with no exactness finding. Node vs real Lean: a throwaway probe (not committed; `packages/translate/**` is out of touches) built from `packages/translate/test/flatmap-result.test.ts` with a fixture holding those five plus `lrMapWithNote` (a literal WITH `note`): 24 `#guard` rows over 0, 1 and 3 rules (and both `c` values) against fresh Node runs, `lean` exit 0 with no error; the emitted callbacks fill `note := none` (5 sites), the `lrMapWithNote` rows carry the note; the non-flattening stand-in control is rejected (2 passed). Probe files: /tmp/claude-1002/-home-yopu-Project-Perso-tslean/540e1bc2-431b-4713-9ed8-e31893399757/scratchpad/wf3-impl-T-FLOW-30/probe/ (the test needs `(... : TsLean.JsResult TsLean.TslValue _)` on the guard because `map` callbacks are total and generic in `ε`).
+  - [x] stay refused (TSL-E305, "widening of a lambda expression to"): `fmMapWiden` (`(r) => r`), `lrMapSpread` (`({ ...r })`), `lrMapBlockMixed` / `lrMapBlockMixedFirst` (block, one inexact return last / first), `lrMapChoiceMixed` (conditional, one inexact arm), `lrMapCaptured` (read from a captured array), `lrMapLibrary` (`Object.assign(lit, r)`), `lrFlatMixed` (array literal with one inexact item), `lrMapNarrowed`, `lrMapParamWiden`, `lrFlatElement`; T-FLOW-21's `fmArray`, `fmOthers`, `fmElement`, `fmMapWiden` unchanged.
+  - [x] mutations (script /tmp/claude-1002/-home-yopu-Project-Perso-tslean/540e1bc2-431b-4713-9ed8-e31893399757/scratchpad/wf3-impl-T-FLOW-30/mutate-T-FLOW-30.py, final tree): judge only the first return -> `lrMapBlockMixed` fails; only the last -> `lrMapBlockMixedFirst`; judge the body (the lambda) not the returns -> 5 accepted rows; accept any lambda -> 19 rows (`fmArray`, `fmMapWiden`, ...); drop the array path -> `fmExactNoted`, `lrFlatBlock`; always shallow -> `fmArray`, `lrFlatMixed` and 4 more; judge at the calling type's result -> `lrMapNarrowed`; skip the parameter check -> `lrMapParamWiden`; drop the flatMap-reference guard -> `lrFlatElement`. 9 run, 0 survivors.
+  - [x] cheap gate: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (521 tasks valid, 2 warnings: stale trackers on a branch by design); `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` all exit 0; `pnpm vitest run packages/translate/test/flow-conversions.test.ts packages/translate/test/library-callback-flows.test.ts packages/translate/test/flatmap-result.test.ts packages/front/test` -> 86 files, 5690 passed (load 18.3). Census: `node scripts/tsl-census.mjs` on this branch and on a clean detached worktree of the base 3862791a (`../tsl-T-FLOW-30-base`), both exit 0; `cmp` of the two `qadi.json` -> identical (committed `.reports/tsl/census/qadi.json` restored with `git checkout` in both).
+- Full `pnpm check`: not run (§7: the diff touches no scripts/**, config, lockfile or schema.ts).
+- Scope: `git diff --stat main...HEAD` lists only `packages/front/src/ownership/exact.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/fixtures/ownership-exact/input.ts` and this task file; no tracker edit.
+- Open: T-FLOW-31 removes `unclassifiedSpreadArms` once the translator classifies with the type table.
