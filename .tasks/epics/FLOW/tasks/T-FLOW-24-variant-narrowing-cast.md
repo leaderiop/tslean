@@ -3,9 +3,9 @@ id: T-FLOW-24
 title: "Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf6-impl-T-FLOW-24
+claimed_at: 2026-11-29T22:09:37Z
 size: M
 priority: normal
 depends_on: [T-FLOW-16, T-FLOW-17, T-FLOW-23, T-FLOW-20, T-BLT-25, T-BLT-33]
@@ -23,7 +23,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null                     # reserve the next free CCR-EL-NNN in the claim commit (normative text changes: spec 008 TSL-E512 paragraph)
+ccr: CCR-EL-245
 decision: [D-02]
 findings: [C01.18]
 fulfils: []
