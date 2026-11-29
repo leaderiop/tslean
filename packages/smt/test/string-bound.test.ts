@@ -204,6 +204,23 @@ describe("the string bound reaches the function's own literals (T-RUN-10)", () =
     if (spec.kind === "unknown") expect(spec.reason).toContain(`string length threshold of 1001 code units exceeds the string bound cap ${STRING_BOUND_CAP}`)
   }, 120_000)
 
+  it("case 4: a literal of exactly the cap is reached; the cap never lowers a --depth the user chose", () => {
+    const types = programTypeTable([])
+    const atCap = guarded("atCap", eq(v("s", STR), s("y".repeat(STRING_BOUND_CAP))))
+    expect(stringBound(atCap.functions[0]!, undefined, 3, types)).toEqual({ bound: STRING_BOUND_CAP, reasons: [] })
+    const over = guarded("over", eq(v("s", STR), s("y".repeat(STRING_BOUND_CAP + 1))))
+    // At a depth that already covers the literal nothing is widened, so nothing is refused.
+    expect(stringBound(over.functions[0]!, undefined, STRING_BOUND_CAP + 1, types)).toEqual({ bound: STRING_BOUND_CAP + 1, reasons: [] })
+    expect(encodeFunction(over, "over", STRING_BOUND_CAP + 1, over.functions[0]!.specs).unsupported).toEqual([])
+  })
+
+  it("a timed-out string query is unknown, never BOUNDED (T-TRK-22 precedent)", async () => {
+    const tsir = guarded("slow", eq(v("s", STR), s("z".repeat(STRING_BOUND_CAP))))
+    const results = await solveQueries(tsir, "slow", 3, { timeoutMs: 1, localize: false })
+    const spec = results.find((r) => r.name === "spec")
+    expect(spec?.kind).not.toBe("bounded")
+  }, 60_000)
+
   it("case 5: a function whose strings fit in depth encodes byte-identically to main", () => {
     // Golden sha256 of each script, captured from main's encode.ts (caa941ed) before the change.
     const shortLit = guarded("shortLit", eq(v("s", STR), s("ab")))

@@ -73,10 +73,13 @@ export const JS_NUM = "JsNum"
 const STR = "(Seq (_ BitVec 16))"
 
 /** The widest string-length bound the encoder widens to (T-RUN-10, spec 010
- * section 6). See the measurement in the task's handoff: Z3 answers the
- * `===` and `.length` queries of a 64-code-unit literal at S = 64 far below
- * the 2000 ms default query timeout, with headroom for a loaded machine. */
-export const STRING_BOUND_CAP = 64
+ * section 6). Measured with Z3 4.16 at load ~20 (T-RUN-10 handoff): the
+ * satisfiable `s === <k units>` and `s.length > k - 1` queries take about
+ * 0.85 s at k = 32, 2.5 s at 48 and 5.6 s at 64, growing about
+ * quadratically. 32 keeps such a query answering under the 2000 ms
+ * default of `ts-lean analyze --timeout` with twofold headroom; at 64 the
+ * real counterexample timed out (`unknown`). */
+export const STRING_BOUND_CAP = 32
 
 /** The string-length bound of one function and why it could not be reached. */
 export interface StringBound {
