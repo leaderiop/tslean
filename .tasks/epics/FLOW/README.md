@@ -50,6 +50,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.23 | A constrained type parameter NESTED in a parameter type (`xs: ReadonlyArray<T>`, `T extends Len`) is related as the instantiated type (R1), not through the constraint; T-FLOW-22 covers the bare parameter; found by the T-FLOW-22 implementer | T-FLOW-29 |
 | C01.24 | A callback that returns an exact fresh value and lands in a wider function result (`rs.map<NotedRule>((r) => ({ ... }))`) is refused TSL-E305 because the lambda expression is never exact; found by the T-FLOW-21 implementer | T-FLOW-30 |
 | C01.25 | `libraryArgTypes` reads a library callback's calling type without the declaration table: a `flatMap` callback returning a declared reference is declared at its own result while the emitted callback is converted to the element (ill-typed Lean, 0 refused); found by the T-FLOW-30 implementer | T-FLOW-31 |
+| C01.26 | `c && p` (`c: boolean`, `p: boolean \| undefined`) is refused TSL-E500 because the `&&` left operand is no flow site (its falsy Bool cannot reach the one conversion point), and `n \|\| p` tests the converted `(some n)` at `n`'s own type (ill-typed Lean, 0 refused); found by the T-BLT-32 implementer | T-FLOW-32 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -130,6 +131,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-30** (finding C01.24; filed 2026-10-11, `[impl-flow21]`, from the T-FLOW-21 implementation): judges a lambda by the values it returns, so an exact fresh literal returned by a `map`/`flatMap` callback into a wider element is accepted (sound refusal today). Ordered after T-FLOW-21 (same files, V8).
 
 **T-FLOW-31** (finding C01.25; filed 2026-10-11, `[impl-flow30]`, from the T-FLOW-30 implementation): the translator reads a library callback's calling type with the declaration table, so a `flatMap` callback returning a declared reference is declared at the element; then T-FLOW-30's front-end guard is dropped. Ordered after T-FLOW-30 (same files, V8).
+
+**T-FLOW-32** (finding C01.26; filed 2026-11-29, `[wf4-impl-T-BLT-32]`, from the T-BLT-32 implementation under its Decision's §10 clause): the `&&` left operand is a flow site when it is a `boolean` and the result is optional, so `c && p` lowers through the one conversion point; the value-logic truthiness test reads the type a left operand landed at (`n \|\| p`). Ordered after every open task that touches `expr.ts` (V8).
 
 ## Known limits
 
