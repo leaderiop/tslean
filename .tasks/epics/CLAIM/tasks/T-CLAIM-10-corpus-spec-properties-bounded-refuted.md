@@ -14,6 +14,7 @@ touches:
   - "fixtures/apps/spec-claims.ts"
   - "fixtures/README.md"
   - "packages/cli/test/report.test.ts"
+  - "packages/cli/test/verify.test.ts"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
