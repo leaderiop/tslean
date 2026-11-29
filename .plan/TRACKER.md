@@ -359,4 +359,5 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
+| [T-FLOW-26](../.tasks/epics/FLOW/tasks/T-FLOW-26-optional-spread-source-converts-at-slot.md) | An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused) | `claimed` | wf6-impl-T-FLOW-26 | `packages/translate/src/expr.ts`, `packages/translate/src/convert.ts`, `packages/translate/test/convert.test.ts`, `packages/translate/test/flow-conversions.test.ts`, `packages/translate/test/fixtures/flow-rule-probes/**` |
 | [T-CHK-42](../.tasks/epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `claimed` | wf6-impl-T-CHK-42 | `packages/front/src/lower/expr.ts`, `packages/front/test/field-callee.test.ts`, `packages/front/test/fixtures/field-callee/**` |
