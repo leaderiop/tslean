@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 28 | 0 | 37 | 72 % |
+| [TRK](epics/TRK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 29 | 0 | 37 | 74 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 9 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 32 | 82 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 37 | 0 | 47 | 78 % |
 | [OUT](epics/OUT/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 20 | 0 | 26 | 78 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 44 | 5 | 0 | 0 | 0 | 0 | 195 | 0 | 244 | 85 % |
+| **all** | 44 | 4 | 0 | 0 | 0 | 0 | 196 | 0 | 244 | 85 % |
 
-Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 42.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -97,7 +97,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43 agent-days (S = ½, M 
 | T32 | Known limits of the snippet lint (`scripts/lib/plan-lint-snippets.mjs`, merged by T-TRK-3… | T-TRK-32 (`done`) | closed |
 | T33 | Test stability, residue of T24. (a) `packages/drt/test/tsrunner.fixtures.ts` keeps fixed … | T-TRK-33 (`done`) | closed |
 | T34 | Test stability, residue of T25. The 18 default-stack child cases of `packages/cli/test/re… | T-TRK-34 (`done`) | closed |
-| T35 | Test gap, residue of T34. The 4 default-stack child cases `claims.theorems`, `claims.decl… | T-TRK-35 (`claimed`) | open |
+| T35 | Test gap, residue of T34. The 4 default-stack child cases `claims.theorems`, `claims.decl… | T-TRK-35 (`done`) | closed |
 | T36 | Test stability: the T-TRK-03 late-answer verdict of `packages/translate/test/oracle.test.… | T-TRK-36 (`done`) | closed |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
@@ -353,7 +353,7 @@ Sizes: S = 143, M = 78, L = 23 · remaining effort ≈ 43 agent-days (S = ½, M 
 - **W29** — T-CLAIM-09 ✓, T-CHK-15 ✓, T-OUT-17 ✓
 - **W30** — T-FLOW-22 ✓, T-RUN-13 ✓, T-PIPE-07 ✓, T-OUT-16 ✓
 - **W31** — T-TRK-26 ✓, T-VAL-07 ✓, T-RUN-14 ✓, T-CLAIM-10 ✓, T-CHK-23 ✓, T-CHK-25 ✓, T-OUT-20 ✓
-- **W32** — T-TRK-35, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09 ✓, T-OUT-19 ✓
+- **W32** — T-TRK-35 ✓, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09 ✓, T-OUT-19 ✓
 - **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37, T-CHK-40 ✓, T-OUT-21 ✓
 - **W34** — T-TRK-14 ✓, T-BLT-31, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41, T-OUT-22, T-OUT-25
 - **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
@@ -420,7 +420,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-TRK-32](epics/TRK/tasks/T-TRK-32-snippet-lint-parses-quoting-and-heredocs.md) | The snippet lint parses shell quoting and heredocs, matches git switch main in every spelling, lints every fence spelling, is total on any input and linear on a long guard line | `done` | impl-T-TRK-32 | S |  | W23 | T-TRK-30 | D-01 | T32 | — |
 | [T-TRK-33](epics/TRK/tasks/T-TRK-33-tsrunner-fixtures-scaled-and-negative-proofs-event-driven.md) | The tsrunner test fixtures take a scale factor or wait for events, and the negative-proof sleeps become event-based or ratio proofs that cannot pass vacuously under load | `done` | impl-T-TRK-33 | S |  | W3 | T-TRK-24 | D-01 | T33 | — |
 | [T-TRK-34](epics/TRK/tasks/T-TRK-34-report-default-stack-children-load-tolerant.md) | The report F6 default-stack child cases carry a hang detector (spawn timeout, no assertion carries time) instead of 120 s per-test timeouts, and still fail on a naive recursive implementation | `done` | impl-T-TRK-34 | S |  | W20 | T-TRK-25 | D-01 | T34 | — |
-| [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom | `claimed` | wf4-impl-T-TRK-35 | S |  | W32 | T-TRK-34, T-CLAIM-09, T-CLAIM-10 | D-01 | T35 | — |
+| [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom | `done` | wf4-impl-T-TRK-35 | S |  | W32 | T-TRK-34, T-CLAIM-09, T-CLAIM-10 | D-01 | T35 | — |
 | [T-TRK-36](epics/TRK/tasks/T-TRK-36-oracle-late-answer-verdict-is-not-a-wall-clock-race.md) | The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow | `done` | wf3-impl-T-TRK-36 | S |  | W0 | — | D-01 | T36 | — |
 | [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W51 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36 | D-01, D-10, D-11, D-12 | — | — |
 
