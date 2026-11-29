@@ -3,7 +3,7 @@ id: T-FLOW-24
 title: "Convert a union-arm projection `u as Circle` (variant narrowing by assertion) with the total unwrap of `x!` instead of refusing it TSL-E512"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: wf6-impl-T-FLOW-24
 claimed_at: 2026-11-29T22:09:37Z
 size: M
