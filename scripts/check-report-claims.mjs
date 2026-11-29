@@ -13,7 +13,9 @@
  * argument it runs verify, analyze and drt on the corpus in a temporary directory (nothing tracked is written),
  * extracts the corpus afresh and requires `modules[].tsirHash` to equal the hash of each freshly extracted
  * module and every declaration row to equal the verify report's row. A failing sub-command fails the gate with
- * its exit code and output; nothing is skipped. */
+ * its exit code and output; nothing is skipped. The corpus mode alone accepts a failing verdict whose every reason
+ * is an intended refutation of `CORPUS_INTENDED_REFUTATIONS` (T-CLAIM-10), each REFUTED and confirmed by both
+ * replays; a forged REFUTED without its replay record still fails (claimInvariants). */
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -38,6 +40,61 @@ export function checkClaims(doc) {
   else if (doc.verdict !== "pass") {
     violations.push(`verdict is ${recorded(doc.verdict)}, not pass`)
     for (const r of Array.isArray(doc.verdictReasons) ? doc.verdictReasons : []) violations.push(`  because: ${txt(r)}`)
+  }
+  return violations
+}
+
+/** The corpus's intended refutations (T-CLAIM-10, C08.13, EL-COMP-013 section 7): declaration id -> why its spec
+ * is false on purpose. A refuted spec is a claim about the program, not a tool failure, so the combined report
+ * records it as it is (headline REFUTED, `verdict` fail, reason `<id>: spec is REFUTED`); only the corpus mode of
+ * this gate accepts that one reason, and only for a REFUTED whose counterexample the TypeScript replay confirmed
+ * and the Lean oracle agreed with. An intended refutation that is no longer REFUTED and confirmed by both fails,
+ * so the exhibit cannot rot silently. The path mode never applies this list (another project's declaration of
+ * the same id is not the corpus's exhibit). */
+export const CORPUS_INTENDED_REFUTATIONS = Object.freeze(
+  new Map([["v:apps/spec-claims.ts#grantIgnoringRevocation", "fixtures/apps/spec-claims.ts: the ensures is false on purpose; {allowed: true, revoked: true} returns false"]]),
+)
+
+/** A spec property whose recorded evidence holds a counterexample the TypeScript replay confirmed and the Lean
+ * oracle agreed with (`replay.confirmed` true, `replay.lean.k` = agree). */
+function confirmedByBoth(spec) {
+  const sources = Array.isArray(spec?.evidence) ? spec.evidence : []
+  for (const source of sources) {
+    for (const ev of Array.isArray(source) ? source : []) {
+      if (isObj(ev) && ev.tier === "counterexample" && isObj(ev.replay) && ev.replay.confirmed === true && isObj(ev.replay.lean) && ev.replay.lean.k === "agree") return true
+    }
+  }
+  return false
+}
+
+/** The corpus mode's judgement of a combined-report document: `checkClaims`, except that a failing verdict whose
+ * every reason is an intended refutation of `intended` (each REFUTED and confirmed by both replays) passes. Every
+ * intended refutation must be present and so confirmed, whatever the verdict. */
+export function checkCorpusClaims(doc, intended = CORPUS_INTENDED_REFUTATIONS) {
+  const violations = []
+  pushAll(violations, claimInvariants(doc))
+  if (doc === null || typeof doc !== "object" || doc.format !== "tsl-claims/0") {
+    violations.push("not a tsl-claims/0 document")
+    return violations
+  }
+  const byId = new Map()
+  for (const d of Array.isArray(doc.declarations) ? doc.declarations : []) if (isObj(d) && typeof d.id === "string" && !byId.has(d.id)) byId.set(d.id, d)
+  const excused = new Set()
+  for (const id of intended.keys()) {
+    const d = byId.get(id)
+    const level = isObj(d?.spec) && isObj(d.spec.headline) ? d.spec.headline.level : undefined
+    if (d === undefined) violations.push(`intended refutation ${id}: no such declaration`)
+    else if (level !== "REFUTED") violations.push(`intended refutation ${id}: spec is ${level === undefined ? "absent" : txt(level)}, not REFUTED`)
+    else if (!confirmedByBoth(d.spec)) violations.push(`intended refutation ${id}: no counterexample confirmed by the TypeScript replay with the Lean oracle agreeing`)
+    else excused.add(`${id}: spec is REFUTED`)
+  }
+  if (doc.verdict !== "pass") {
+    const reasons = Array.isArray(doc.verdictReasons) ? doc.verdictReasons : []
+    const rest = reasons.filter((r) => !excused.has(r))
+    if (doc.verdict !== "fail" || reasons.length === 0 || rest.length > 0) {
+      violations.push(`verdict is ${recorded(doc.verdict)}, not pass`)
+      for (const r of rest) violations.push(`  because: ${txt(r)}`)
+    }
   }
   return violations
 }
@@ -165,13 +222,13 @@ function gateCorpus() {
     }
     const doc = readDoc(`${tmp}/claims.json`)
     if (doc === undefined) return 1
-    const violations = checkClaims(doc)
+    const violations = checkCorpusClaims(doc)
     const fresh = readTsirGoldens(`${tmp}/tsir`).modules.map((m) => ({ path: m.path, tsirHash: moduleHash(m) }))
     pushAll(violations, freshHashViolations(doc, fresh))
     pushAll(violations, rowViolations(doc, readDoc(`${tmp}/verify.json`)))
     const recorded = Array.isArray(doc.modules) ? doc.modules : []
     const code = finish(violations)
-    if (code === 0) console.log(`check-report-claims: ok (${doc.declarations.length} declarations, ${recorded.length} module hashes re-derived from a fresh extraction)`)
+    if (code === 0) console.log(`check-report-claims: ok (${doc.declarations.length} declarations, ${recorded.length} module hashes re-derived from a fresh extraction, ${CORPUS_INTENDED_REFUTATIONS.size} intended refutation(s) REFUTED and confirmed: ${[...CORPUS_INTENDED_REFUTATIONS.keys()].join(", ")})`)
     return code
   } finally {
     rmSync(tmp, { recursive: true, force: true })
