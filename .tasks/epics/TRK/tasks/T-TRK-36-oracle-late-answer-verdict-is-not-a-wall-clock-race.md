@@ -3,7 +3,7 @@ id: T-TRK-36
 title: "The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow"
 phase: TRK
 lane: translate
-status: in-progress
+status: review
 owner: wf3-impl-T-TRK-36
 claimed_at: "2026-11-29T13:27:03Z"
 size: S
@@ -68,10 +68,10 @@ Diagnosis (evidence below):
 - **Kept unchanged (regression guards):** every other case of `oracle.test.ts`.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/translate/test/oracle.test.ts` alone → exit 0, three runs, load average recorded.
-- [ ] The same file inside a full `pnpm check` → no failure of this file.
-- [ ] A late `ok`/`throw` answer to a Node-divergent request still fails the verdict test (mutation recorded in the handoff).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `pnpm vitest run packages/translate/test/oracle.test.ts` alone → exit 0, three runs, load average recorded.
+- [x] The same file inside a full `pnpm check` → no failure of this file.
+- [x] A late `ok`/`throw` answer to a Node-divergent request still fails the verdict test (mutation recorded in the handoff).
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - Raising `RETRY_BUDGET_MS` above the probe's 16 s makes the test slower and still fails on a fast machine for the same reason; it is not a fix.
@@ -83,3 +83,16 @@ Diagnosis (evidence below):
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T14:05Z · wf3-impl-T-TRK-36 · in-progress → review
+- Did: option (a) of Deliverable 1, in `packages/translate/test/oracle.test.ts` only. `settleDivergent` parses each late line with the file's own `leanOutcome`; a late line is accepted only when it is a `fail` AND the request is listed in the new `LATE_FAILS` map with that exact reason (today one row: `sumUpTo(+Inf)` -> `unsafeNumber`). Accepted lines are logged (`T-TRK-36 late classified failures (accepted): ...`); everything else (a late `ok`, a late `throw`, an unlisted request's `fail`, a listed request's other reason, an unparseable line, which makes `JSON.parse` throw) still fails the verdict test. Budgets (`FIRST_BUDGET_MS`/`RETRY_BUDGET_MS`), the fixture and the Lean runtime are unchanged; the test title is kept (other task files cite it).
+- Why (a) over (b): (b) would make the T-P0-52 loop wait ~16 s+ (load-dependent) for `sumUpTo(+Inf)` on the main oracle, adding wall time and a new load-sensitive budget to that case; (a) keeps the request watched in parallel and makes both outcomes ("no answer by 20 s" under load, "`unsafeNumber`" on an idle machine) pass, while the explicit reason list makes a different late failure visible (the optional assertion of the Deliverable).
+- Reproduce on main (Instructions 1), worktree at c3c096a7 before the change: `pnpm vitest run packages/translate/test/oracle.test.ts` alone, twice -> exit 1 both, 1 failed / 12 passed, `... sumUpTo","args":["+Inf"]} -> {"fail":"unsafeNumber"}` (verdict test 14.3 s; loadavg 3.96 -> 7.30, then 7.07). Direct probe timing (binary copied from the test's build): `echo '{"fn":"...#sumUpTo","args":["+Inf"]}' | probe` -> `{"fail":"unsafeNumber"}`, 16.53 s wall, 16.41 s user (loadavg 12.88).
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/oracle.test.ts` alone, three runs -> exit 0, 13 passed each (loadavg at start/end: 7.41/12.88, 14.88/12.33, 14.80/19.14)
+  - full `pnpm check` in the worktree (detached; loadavg 18-22) -> oracle.test.ts: all passed, and the verdict test logged `T-TRK-36 late classified failures (accepted): {"fn":"v:packages/translate/test/fixtures/oracle/input.ts#sumUpTo","args":["+Inf"]} -> {"fail":"unsafeNumber"}` (the accepted path ran). Totals: 4 failed / 10446 passed; 3 = the KNOWN-FAILURE `evaluate-decision.differential` tests, 1 = `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored: the adapter escalates to SIGKILL)" (timing; not in this diff) -> re-run alone: `pnpm vitest run packages/cli/test/oracle-build.test.ts` -> exit 0, 20 passed (loadavg 17.95 -> 16.92). baseline-only: yes (after the §11.10 re-run of the one load flake); the reviewer's §9 run decides.
+  - mutation (Instructions 3), one run, then `git checkout --` of the file: (i) in the verdict test, `askBudgeted({ fn: key("sumUpTo"), args: [{ int: "60000000" }] }, true)` (a request that answers a VALUE after ~7 s, sent as Node-divergent), (ii) `LATE_FAILS` reason `unsafeNumber` -> `nonIntegral` -> exit 1, verdict test fails with `... sumUpTo","args":["+Inf"]} -> {"fail":"unsafeNumber"}; ... sumUpTo","args":[{"int":"60000000"}]} -> {"ok":{"int":"1799999970000000"}}`: both mutants killed. A late `throw` takes the same rejecting branch as `ok` (anything not a listed `fail`).
+  - `node scripts/check-plan.mjs` -> exit 0 (`521 tasks valid`; 2 warnings: the trackers are stale on the branch by design)
+  - `pnpm typecheck:packages` -> exit 0; `node scripts/check-front-hygiene.mjs` -> `front hygiene: ok`
+  - no generator output can change (test file only); `git diff --stat main...HEAD` -> `packages/translate/test/oracle.test.ts` and this task file only; no tracker edits on the branch.
+- Open: none. Note for the reviewer: `cp -a .lake ./.lake` into a fresh worktree that already has a tracked `.lake/` creates `.lake/.lake` (removed here, untracked); copy with `cp -a --reflink=auto <primary>/.lake/. ./.lake/` instead.
