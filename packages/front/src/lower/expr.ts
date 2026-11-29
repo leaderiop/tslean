@@ -450,7 +450,7 @@ export function callShapeFacts(ctx: LowerContext, node: Node, row: BuiltinRow): 
  * `libCall` (accepted form), the opaque external (an unmodelled method), `typeTest`
  * (`Array.isArray`) or TSL-E205 (an unmodelled constructor); an external package/library symbol →
  * `extCall`. */
-/** Whether a call is part of an optional chain (what the checker's `NodeFlags.OptionalChain` says, decoded from the
+/** Whether a call is part of an optional chain (what the parser's optional-chain node flag says, decoded from the
  * syntax): a `?.` on the left spine of its callee, through member accesses, element accesses, calls and `!`, never
  * through parentheses (`(o?.a).f()` ends the chain). `o?.a.f(x)`, `o.a?.f(x)` and `xs?.f(x)` are; `o.a.f(x)` is not. */
 function isOptionalChainCall(node: Node): boolean {

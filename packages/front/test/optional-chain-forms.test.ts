@@ -35,8 +35,8 @@ async function callsOf(fn: string): Promise<Call[]> {
   return out
 }
 
-const opt = (some: TsirType) => ({ k: "option", some, none: "undef" })
-const NUM_ARR = { k: "array", elem: { k: "num" }, readonly: false }
+const opt = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+const NUM_ARR: TsirType = { k: "array", elem: { k: "num" }, readonly: false }
 
 describe("the front selects the call form on an optional chain's payload (T-BLT-31)", () => {
   it.each([
