@@ -3,7 +3,7 @@ id: T-CHK-26
 title: "A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf-impl-T-CHK-26
 claimed_at: 2026-11-29T10:00:51Z
 size: S
@@ -85,3 +85,13 @@ In the checker-type mapping path (`types.ts` `mapCheckerType`, ~line 915) consul
 - Open: behaviour change to note: a record (and anything holding it) whose field is a multi-member or heterogeneous numeric or `const` enum is now refused at collection (`TSL-E114 interface X is refused, field f: … enum E`) instead of being registered with a dangling field ref. No corpus golden moved. A pre-existing name-key hazard remains out of scope: a bare member-literal type `Many.C` maps through `ids.get("C")` if an interface `C` exists (name-keyed caches, not this task's ordering).
 - Next: reviewer re-runs the two acceptance files and `packages/front/test`; no regenerated artifact to re-run beyond the `--check` forms.
 
+
+### 2026-11-29T11:50Z · wf-rev-T-CHK-26 · review → in-progress (changes requested)
+- Re-ran: `pnpm vitest run packages/front/test/types.test.ts packages/front/test/types-detached.test.ts` → exit 0, 49 passed. With main's `types.ts` and the branch tests → 5 failed | 44 passed (the new rows fail on main). §9.1 tracker diff: empty. Diff within `touches`.
+- Deviations: 1 (drop the name from `ids`) accepted; M1 killed. 3 (expr fixture `Level` → string enum) accepted: with main's `fixtures/expr/input.ts` on the branch, `lower-expr.test.ts` "an optional key typed by an enum is not an explicit undefined…" fails (1 failed | 46 passed), as claimed. 2 (the `mapUnion` member-literal check) is NOT accepted as written, see finding 1.
+- Mutations: M1 keep the refused name in `ids` → killed (4 tests); M2 disable the union check → killed (2); M3 drop the literal guard → killed (controls row); M4 drop the `ids.get(entry.name) === entry.id` guard (always delete) → SURVIVED (no fixture has an enum sharing its name with a declaration in another file).
+- Probe (throwaway fixture, removed): `enum N { A = 1, B = 2 }`, `enum S { A = "a", B = "b" }`. On the branch, `takesSU(e: S | undefined)` → `TSL-E114 … enum member S.A`, and `interface Holder { readonly t: S | null }` is refused at collection (`TSL-E114 interface Holder is refused, field t: … enum member S.A`). On main the first maps to `{k:"option", some:{k:"ref", decl:"…#EnumAB"}, none:"undef"}` and `Holder` registers. A supported string enum is now refused because an unrelated refused enum has a member with the same name. (Bare `S.A` / `S.A | null` were already refused on main as `enum A`; that pre-existing name-key hazard stays out of scope, as the handoff says.)
+- Cheap gate set / full run: not run (bounced at §9 step 3).
+- Findings:
+  - [ ] 1. `packages/front/src/types.ts` `mapUnion` (the T-CHK-26 block): the test `refusedEnums.has(partName)` matches the member's bare name, so any union that contains a member literal of an *accepted* enum (string enum) whose member name equals a member of any refused enum is now refused TSL-E114. On main it mapped. Key the check on the owning enum, not the member name: for example, resolve the part's enum (the member symbol's parent, or the `Enum.Member` qualified text) and test it against a set holding only refused enum *names*, or record qualified `Enum.Member` keys at collection. Add a control row to `types.test.ts` (fixture: a string enum and a refused enum that share a member name; `S | undefined` maps to an option, and a record field `S | null` stays registered). Then re-run M2 and M3.
+  - [ ] 2. (minor) Add a row that kills M4: a refused non-string enum and an interface or string enum of the same name in another fixture file, where the other declaration's `ids` entry must survive. Alternatively, justify in the handoff why the guard is needed but untestable.
