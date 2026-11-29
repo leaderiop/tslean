@@ -120,6 +120,7 @@ const EARLY_FIXTURES = new Set(
 const SKIP = new Map([
   ["identity-schema.ts", "no proof/Proof pairing wired yet (pre-existing gap, not in the prior check script either)"],
   ["permission-support.ts", "no proof/Proof pairing wired yet (pre-existing gap, not in the prior check script either)"],
+  ["spec-claims.ts", "T-CLAIM-10: a claim-level exhibit whose levels are its //@ specs (BOUNDED(N), and a REFUTED on purpose), judged by analyze and check step 90; a legacy proof pairing would prove a false ensures"],
 ])
 
 // The one TAIL fixture whose proof basename doesn't match its own PascalCase.

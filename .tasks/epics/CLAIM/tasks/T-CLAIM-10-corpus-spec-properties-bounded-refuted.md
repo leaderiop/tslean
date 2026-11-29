@@ -22,6 +22,7 @@ touches:
   - ".reports/tsl/drt/nightly.json"
   - ".reports/tsl/census/qadi.json"
   - "scripts/check-report-claims.mjs"
+  - "scripts/run-check.mjs"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
 kpis: [TSL-S8]
