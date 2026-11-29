@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 15 | 94 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
-| [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 34 | 0 | 46 | 81 % |
+| [CHK](epics/CHK/README.md) | 11 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 46 | 82 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 24 | 76 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 49 | 6 | 0 | 0 | 0 | 0 | 186 | 0 | 241 | 84 % |
+| **all** | 49 | 5 | 0 | 0 | 0 | 0 | 187 | 0 | 241 | 84 % |
 
-Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | soundness | S | front | — |
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom |  | S | evidence | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
@@ -269,7 +270,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, 
 | C09.26 | **Invariant (no unsound effect found).** `types.ts` consults `ids` before `refusedEnums`:… | T-CHK-26 (`done`) | closed |
 | C09.27 | **Red main (test pin).** `packages/translate/test/tuples.test.ts` row `callRestTuple` sti… | T-CHK-27 (`done`) | closed |
 | C09.28 | Spec text is stale after T-CHK-11: `spec/components/011-effect-adapter.md` line 393 names… | T-CHK-28 (`todo`) | open |
-| C09.29 | **Soundness-adjacent (dropped signature).** A named interface or object type with a call … | T-CHK-29 (`claimed`) | open |
+| C09.29 | **Soundness-adjacent (dropped signature).** A named interface or object type with a call … | T-CHK-29 (`done`) | closed |
 | C09.30 | **Soundness-adjacent (hidden overload).** `mapType` maps only `callSignatures[0]`, so an … | T-CHK-30 (`todo`) | open |
 | C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`done`) | closed |
 | C09.32 | **Silent wrong value.** `lowerSwitchCases` checks `completesNormally` for every case but … | T-CHK-32 (`done`) | closed |
@@ -355,7 +356,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, 
 - **W30** — T-FLOW-22 ✓, T-RUN-13 ✓, T-PIPE-07 ✓, T-OUT-16 ✓
 - **W31** — T-TRK-26 ✓, T-VAL-07 ✓, T-RUN-14, T-CLAIM-10 ✓, T-CHK-23 ✓, T-CHK-25 ✓, T-OUT-20 ✓
 - **W32** — T-TRK-35, T-BLT-24 ✓, T-VAL-09 ✓, T-RUN-10 ✓, T-CLAIM-EXIT, T-CHK-26 ✓, T-CHK-43 ✓, T-OUT-09, T-OUT-19 ✓
-- **W33** — T-FLOW-30, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29, T-CHK-37, T-CHK-40, T-OUT-21
+- **W33** — T-FLOW-30, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37, T-CHK-40, T-OUT-21
 - **W34** — T-TRK-14 ✓, T-BLT-31, T-BLT-33, T-CHK-30, T-CHK-41, T-OUT-22
 - **W35** — T-TRK-16, T-FLOW-23, T-BLT-32, T-BLT-36, T-CHK-38
 - **W36** — T-FLOW-24, T-BLT-21, T-BLT-34, T-CHK-39, T-CHK-42
@@ -630,7 +631,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `done` | wf-impl-T-CHK-26 | S |  | W32 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
 | [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `done` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
 | [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it | `todo` | — | S |  | W17 | T-CHK-11, T-P5-05 | D-09 | C09.28 | — |
-| [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | `claimed` | wf3-impl-T-CHK-29 | S | soundness | W33 | T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.29 | — |
+| [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | `done` | wf3-impl-T-CHK-29 | S | soundness | W33 | T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.29 | — |
 | [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | `todo` | — | S | soundness | W34 | T-CHK-29, T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.30 | — |
 | [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `done` | claude-chk31-implementer | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
 | [T-CHK-32](epics/CHK/tasks/T-CHK-32-default-in-the-middle-falls-through.md) | A `default` that is not the last clause and can fall through into the next case is refused (TSL-E235), never silently cut off | `done` | claude-chk32-implementer | S | soundness | W23 | T-CHK-22 | D-05 | C09.32 | — |
