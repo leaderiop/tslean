@@ -3,9 +3,9 @@ id: T-RUN-14
 title: "A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill"
 phase: RUN
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf3-impl-T-RUN-14
+claimed_at: 2026-11-29T14:31:53Z
 size: S
 priority: normal
 depends_on: [T-RUN-13]

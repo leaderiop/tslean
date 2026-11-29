@@ -13,13 +13,13 @@
 | [BLT](epics/BLT/README.md) | 7 | 2 | 0 | 0 | 0 | 0 | 28 | 0 | 37 | 85 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [RUN](epics/RUN/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 12 | 0 | 15 | 94 % |
+| [RUN](epics/RUN/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 12 | 0 | 15 | 94 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 11 | 96 % |
 | [CHK](epics/CHK/README.md) | 11 | 1 | 0 | 0 | 0 | 0 | 34 | 0 | 46 | 81 % |
 | [OUT](epics/OUT/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 18 | 0 | 24 | 76 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 50 | 5 | 0 | 0 | 0 | 0 | 186 | 0 | 241 | 84 % |
+| **all** | 49 | 6 | 0 | 0 | 0 | 0 | 186 | 0 | 241 | 84 % |
 
 Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -30,7 +30,6 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom |  | S | evidence | — |
-| [T-RUN-14](epics/RUN/tasks/T-RUN-14-lake-bound-over-settimeout-max.md) | A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill |  | S | smt | — |
 | [T-CLAIM-EXIT](epics/CLAIM/tasks/T-CLAIM-EXIT-claim-exit.md) | Close CLAIM: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each |  | S | front | — |
 | [T-OUT-09](epics/OUT/tasks/T-OUT-09-receiver-mutation-reads-idname.md) | receiver-mutation.ts names a local through idName (the numbered-local message defect), and the T-OUT exit greps cover .indexOf(":") parses |  | S | front | — |
@@ -212,7 +211,7 @@ Sizes: S = 142, M = 77, L = 22 · remaining effort ≈ 43.5 agent-days (S = ½, 
 | C06.11 | Test-evidence gap (T-RUN-06 follow-up). `scripts/drt-mutation.mjs` (the harness mutation … | T-RUN-11 (`done`) | closed |
 | C06.12 | Test-evidence gaps in the post-state mutant class (T-RUN-11 reviewer's Open 1 and 2, impl… | T-RUN-12 (`done`) | closed |
 | C06.13 | The `drt` and `verify` commands still run `lake` synchronously with no bound (`commands/d… | T-RUN-13 (`done`) | closed |
-| C06.14 | A lake bound above `setTimeout`'s maximum (2^31 - 1 ms, about 24.8 days) is accepted by `… | T-RUN-14 (`todo`) | open |
+| C06.14 | A lake bound above `setTimeout`'s maximum (2^31 - 1 ms, about 24.8 days) is accepted by `… | T-RUN-14 (`claimed`) | open |
 | C07.1 | Pipeline steps (extract, translate, build, audit) are wired separately in each command. N… | T-PIPE-04 (`done`) | closed |
 | C07.2 | The Lean toolchain path is hard-coded: 24 `…/.elan/bin/lake` spellings in 24 files, plus … | T-PIPE-01 (`done`), T-PIPE-03 (`done`), T-PIPE-06 (`done`) | closed |
 | C07.3 | `verify` spawns `node scripts/check-lean-axioms.mjs` and regex-parses its stdout, althoug… | T-PIPE-02 (`done`) | closed |
@@ -563,7 +562,7 @@ T-BLT-31 → T-BLT-32 → T-BLT-34 → T-FLOW-25 → T-FLOW-26 → T-FLOW-27 →
 | [T-RUN-11](epics/RUN/tasks/T-RUN-11-post-state-mutant-class.md) | The DRT harness mutation check seeds post-state bugs: a mutant class for a dropped write-back, a stale throw-path post-state, swapped post-states and a short post list, over the backward functions of the corpus or, until it has any, a synthetic backward program | `done` | claude-impl-T-RUN-11 | M |  | W22 | T-RUN-06, T-BLT-15 | D-06 | C06.11 | — |
 | [T-RUN-12](epics/RUN/tasks/T-RUN-12-post-state-mutant-class-gaps.md) | Close the T-RUN-11 gaps in the post-state mutant class: a `post-long` mutant, a spawn test for `main()`'s `0 targets` exit (also under `--list`) and the `error` status of a non-compiling post mutant, the corpus path run for real, and the per-class synthetic fallback decided | `done` | claude-run12-implementer | M |  | W23 | T-RUN-11 | D-06 | C06.12 | — |
 | [T-RUN-13](epics/RUN/tasks/T-RUN-13-drt-verify-bounded-builds.md) | The drt and verify commands bound their lake builds and clean up on SIGINT/SIGTERM like analyze does | `done` | wf2-impl-T-RUN-13 | S |  | W30 | T-RUN-09, T-CLAIM-09 | D-07 | C06.13 | — |
-| [T-RUN-14](epics/RUN/tasks/T-RUN-14-lake-bound-over-settimeout-max.md) | A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill | `todo` | — | S |  | W31 | T-RUN-13 | D-07 | C06.14 | — |
+| [T-RUN-14](epics/RUN/tasks/T-RUN-14-lake-bound-over-settimeout-max.md) | A lake bound above setTimeout's maximum is refused or clamped, not turned into a 1 ms kill | `claimed` | wf3-impl-T-RUN-14 | S |  | W31 | T-RUN-13 | D-07 | C06.14 | — |
 | [T-RUN-EXIT](epics/RUN/tasks/T-RUN-EXIT-run-exit.md) | Close RUN: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W47 | T-RUN-01, T-RUN-02, T-RUN-03, T-RUN-04, T-RUN-05, T-RUN-06, T-RUN-07, T-RUN-08, T-RUN-09, T-RUN-10, T-RUN-11, T-RUN-12, T-RUN-13, T-RUN-14, T-P4-07 | D-06, D-07, D-08, D-10 | — | — |
 
 ### [PIPE — CLI pipeline and Lean toolchain seam](epics/PIPE/README.md)
