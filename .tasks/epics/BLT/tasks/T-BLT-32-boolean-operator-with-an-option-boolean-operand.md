@@ -3,7 +3,7 @@ id: T-BLT-32
 title: "`c || p` with `c: boolean` and `p: boolean | undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: wf4-impl-T-BLT-32
 claimed_at: 2026-11-29T19:01:26Z
 size: S
@@ -84,12 +84,12 @@ export function andCoal(c: boolean, p: boolean | undefined): boolean { return (c
 - **Kept unchanged (regression guards):** T-P2-41's non-boolean logic tests, `optional-chain-calls.test.ts` (`two`, `andShort`, `orShort`), the Node-vs-Lean suites, goldens, corpus.
 
 ## Acceptance criteria
-- [ ] `pnpm exec vitest run packages/translate/test/truthiness.test.ts` exits 0; on `main` the new rows fail (the three `||` shapes with a Lean type mismatch on `Option Bool` and the three `&&` shapes with `TSL-E500`); control output recorded in the handoff.
-- [ ] Mutation probes, each recorded KILLED or SURVIVED with the killing test: (M1) revert to the unconverted-type test (`if or_l_N` over the option) → KILLED by `orIf`/`orVal` elaboration; (M2) swap the two arms → KILLED by every cell; (M3) the `||` constant is `some false` → KILLED by `(true, u)`; (M4) the `&&` constant is `some true` → KILLED by `(false, *)`; (M5) the right operand's bindings placed before the test → KILLED by `shortOr`/`shortAnd`; (M6) restore the `&&` refusal → KILLED by `andVal`; (M7) apply the new shape when the left operand is a `number` → KILLED by the unchanged T-P2-41 rows (`0 || p` still refuses or behaves as before).
-- [ ] `rg -n "if or_l_[0-9]+ then or_l_" packages/translate/test` → no match in any expected-output snapshot (the ill-typed form is gone).
-- [ ] The five `gen-*.mjs --check` generators exit 0 (byte-identical), or each change is justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `pnpm exec vitest run packages/translate/test/truthiness.test.ts` exits 0; on `main` the new rows fail (the three `||` shapes with a Lean type mismatch on `Option Bool` and the three `&&` shapes with `TSL-E500`); control output recorded in the handoff.
+- [x] Mutation probes, each recorded KILLED or SURVIVED with the killing test: (M1) revert to the unconverted-type test (`if or_l_N` over the option) → KILLED by `orIf`/`orVal` elaboration; (M2) swap the two arms → KILLED by every cell; (M3) the `||` constant is `some false` → KILLED by `(true, u)`; (M4) the `&&` constant is `some true` → KILLED by `(false, *)`; (M5) the right operand's bindings placed before the test → KILLED by `shortOr`/`shortAnd`; (M6) restore the `&&` refusal → KILLED by `andVal`; (M7) apply the new shape when the left operand is a `number` → KILLED by the unchanged T-P2-41 rows (`0 || p` still refuses or behaves as before).
+- [x] `rg -n "if or_l_[0-9]+ then or_l_" packages/translate/test` → no match in any expected-output snapshot (the ill-typed form is gone).
+- [x] The five `gen-*.mjs --check` generators exit 0 (byte-identical), or each change is justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **A truthy `bool` is `true`, and only that.** Do not reuse the generic "left value" binding (`some c`) as the `||` result without testing the Bool; that is the bug.
@@ -103,3 +103,28 @@ export function andCoal(c: boolean, p: boolean | undefined): boolean { return (c
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-29T21:00Z · wf4-impl-T-BLT-32 · in-progress → review
+- Did: `c || p` (`c: boolean`, `p: boolean | undefined`) now elaborates and agrees with Node. `valueLogic` tests the left binding at the type it actually landed at (the result's `Option Bool`, `some v => v`, which is `c`), not at `c`'s TSIR `bool`. The ill-typed `if or_l_N then` is gone. `c && p` stays refused TSL-E500 by kind, pinned by a test. The `&&` half is filed as **T-FLOW-32** (finding C01.26, plan commit `eaa12bbc` on main), following this task's Decision clause "stop under §10 and file it, and refuse `c && p` by kind in the meantime with a test". Diff: `packages/translate/src/expr.ts` (+6/-1); `truthiness.test.ts`; `fixtures/truthiness/{input.ts, bool-and-option.ts, tsconfig.json}`.
+- **Deviation (reviewer, please judge): the plan conflicts with D-02 Decision 8c.** Deliverable 1 and the Decision say to convert the constants (`some true` / `some false`) "at the conversion point (`convert.ts`)". My first cut (commit `2d49693c`, kept in history) did that: `boolLogic` called `conversion(`/`applyConversion(`/`siteOf(` from `expr.ts`. It passed every Node-vs-Lean row and M1–M7. It then failed `packages/translate/test/conversion-point-guard.test.ts` (T-FLOW-07, D-02 8c): R2 and R3 allow those calls only inside `expr.ts#emitExpr` (plus `stmt.ts#emitKeptIndex` for `siteOf`). Changing that guard's allow-list would weaken a gate and override D-02 (§11.4, §15), so I withdrew it (`1731b089`). What remains:
+  - `||`: the left operand already HAS a flow site (`self` → result), so it is converted once in `emitExpr` (`let or_l := (some c)`). The binding is tested as that option, and it is the result exactly when `c` is `true`. That meets the Goal (no `if` over `Option Bool`, Node agreement, `p` only in the else arm) without a second conversion point. The emitted shape is `let or_l := (some c); if (match or_l with | some v => v | none => false) then or_l else p`, not the literal `if c then some true else p` of the Interface.
+  - `&&`: `flows.ts` declines `logic.l` under `and`, so the falsy `c` has no site to be converted at. This is exactly the Decision's "needs a flow site in `programFlows`" branch, which T-FLOW-32 now owns. Finding C03.39 is therefore closed for `||` only, and T-FLOW-32/C01.26 carries the `&&` remainder.
+  - Same bug class, found by probe and filed in T-FLOW-32 (out of scope here per Decision/Pitfalls): `(n: number, p: number | undefined) => n || p` is emitted ill-typed on main and on this branch alike (`match (some n) with | TsLean.JsNum.int 0 …`). `0 || p` emits `if false then …` (well-typed, unchanged). `"" && p` stays TSL-E500 (unchanged).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts` → exit 0, 13 passed. On main's `expr.ts` (mutant M0 = `git show main:packages/translate/src/expr.ts`) the new `||` rows fail: 8× `Application type mismatch` (`Option Bool` in an `if`). The `&&` shapes are TSL-E500 on main, which is what the kept refusal pin asserts (before the deviation, `.../scratchpad/wf4-impl-T-BLT-32/red-on-main.log` recorded `andIf: TSL-E500 … no single Lean carrier`). Controls (`optOrBool`, `optOrOpt`, `optAndBool`, `optAndOpt` over the grid): Node-vs-Lean rows pass, and their declaration text equals the snapshot recorded on main @ 47a5e119 (`CONTROLS_ON_MAIN`). Fresh-name suffixes are normalised to `_N` because the module-wide counter shifts when other declarations change.
+  - Mutations (`scratchpad/.../run-mutations-T-BLT-32.sh`, `mutate2-T-BLT-32.py`, final design):
+    - M1 test at `c`'s `bool` type → KILLED (8× Lean type mismatch; `orIf`/`orVal`/`orCoal`/`shortOr`).
+    - M2 arms swapped for the bool-left `||` → KILLED (`orIf`/`orCoal`/`orVal` cells, e.g. `(false, some true)`, `(true, none)`).
+    - M3 truthy arm `(some false)` → KILLED (`orVal true none`, `orIf true *`, `orCoal true *`).
+    - M4 (`&&` constant `some true`): N/A, `&&` is not lowered (T-FLOW-32).
+    - M5 right-operand bindings before the test → KILLED by `shortOr(true, 1)`.
+    - M6 drop the `&&` refusal for a bool left operand → KILLED by the refusal pin (`andIf`/`andVal`/`andCoal`/`shortAnd`).
+    - M7 apply the landed-type test when the left operand is a `number` → **SURVIVED**. It is equivalent on every T-P2-41 row, since for a non-option result the landed type is the TSIR type. Its only effect is to make the ill-typed `n || p` well-typed (T-FLOW-32), never to widen a refusal.
+    - First cut (converted constants), M1–M7 all KILLED.
+  - `rg -n "if or_l_[0-9]+ then or_l_" packages/translate/test` → exit 1, no match.
+  - `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` `--check` → all exit 0, byte-identical (49 goldens, 132 corpus files). DRT `pr`: `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out .tmp/drt-pr` → exit 0, `drt: PASS (seed 1592606800)`, 88 functions, 17003 cases, divergences 0, flaky 0, harness 0; `pr.json` cmp-identical to `.reports/tsl/drt/pr.json`.
+  - `pnpm check` (detached, rebased on main @ eaa12bbc, load ~24): exit 1. Vitest 313 files, 10766 tests, 4 failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, and `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored …)". That test's fake lake reported `lake env lean --version` as `""`: it failed because I had exported `PATH=$HOME/.elan/bin:$PATH` into the check's shell (it also fails alone with that export). Re-run alone with the default environment (load 6.43): `pnpm exec vitest run packages/cli/test/oracle-build.test.ts` → 22 passed. Every other step ok, including 10-plan-lint, 14-determinism, 53-loop-examples, 72-tsir-goldens, 74-corpus-lean, 77-regeneration, 80-lake-oracle, 80-drt-pr, 83-builtin-ids and 90-report-claims. baseline-only: yes (plus the environment-induced oracle-build failure, passing alone).
+  - `node scripts/check-plan.mjs` → exit 0 (525 tasks valid; stale-tracker warnings only, by design on a branch).
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. `pnpm exec vitest run packages/translate` → 84 files, 983 passed. `git diff --stat main...HEAD` → only `touches` paths and this task file; no tracker edits.
+- Tests replaced: none deleted. `rg -n "no single Lean carrier" packages/translate/test` found no existing pin to rewrite. The T-P2-41 rows, `optional-chain-calls.test.ts` and `conversion-point-guard.test.ts` are unchanged and green.
+- Open: T-FLOW-32 (C01.26) lowers `c && p` and fixes `n || p`. If the reviewer or owner prefers a D-02 amendment that sanctions converting a constant outside a site, the first cut `2d49693c` is a ready reference.
