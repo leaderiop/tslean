@@ -146,14 +146,15 @@ function undefinedDoc(type: TsirType): LeanDoc {
 /** The literal `undefined` / `null` cast to an option type (`undefined as {n: number} | undefined`): the bare `none`
  * names no payload type, so where it is a receiver (`(undefined as R | undefined)?.n` maps a projection over it, and a
  * `const` bound to it is read the same way) Lean cannot elaborate the field or the implicit argument (C03.43). It is
- * ascribed with the CAST's type, the receiver's own (never the chain's result type). Any other value, a payload Lean has
- * no type for (`unknown`, `never`) and every typed receiver (a parameter, a call result) are unchanged (T-BLT-34). */
+ * ascribed with the CAST's type, the receiver's own (never the chain's result type). Any other value, an `opaque` payload
+ * and every typed receiver (a parameter, a call result) are unchanged (T-BLT-34). */
 function typedNone(doc: LeanDoc, type: TsirType, ctx: DeclarationScope): LeanDoc {
   if (render(doc) !== "none") return doc
   const resolved = declResolver(declsOf(ctx)).resolve(type)
   if (resolved.k !== "option") return doc
   const payload = declResolver(declsOf(ctx)).resolve(resolved.some)
-  if (payload.k === "unknown" || payload.k === "never") return doc
+  // TSIR has no `unknown` / `never` type: a payload the front could not type is `opaque`, and stays unascribed
+  if (payload.k === "opaque") return doc
   return raw(`(none : ${tyOf(resolved, ctx)})`)
 }
 

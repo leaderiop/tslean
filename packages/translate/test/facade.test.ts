@@ -4,7 +4,7 @@ import type { FormId } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { isMonadic } from "../src/expr.ts"
 import { elementResultViolations, FACADE, facadeMonadic, facadeNames, optionResultForm } from "../src/facade.ts"
-import type { FacadeCall, FacadeEmission } from "../src/facade.ts"
+import type { FacadeCall, FacadeEmission, FacadeRow } from "../src/facade.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
@@ -117,7 +117,8 @@ describe("rows that return an option (T-BLT-12: the optional-chain call flattens
   it("the checker rejects an option-result row that forgets elementResult, a dead allow entry and an entry with no reason (scratch tables, T-BLT-34)", () => {
     const optionRows = (form: string): boolean => form === "Array.find" || form === "Array.atPure" || form === "String.at"
     // T-BLT-15's mutant M13: a PURE element reader added without `elementResult`
-    const forgot = { ...FACADE, "Array.atPure": { names: ["TsLean.Array.atPure"], emit: () => ({ fn: "TsLean.Array.atPure", monadic: false, args: [] }) } }
+    const atPure: FacadeRow = { names: ["TsLean.Array.atPure"], emit: () => ({ fn: "TsLean.Array.atPure", monadic: false, args: [] }) }
+    const forgot: Record<string, FacadeRow> = { ...FACADE, "Array.atPure": atPure }
     expect(elementResultViolations(forgot, NOT_ELEMENT_READERS, optionRows)).toEqual(["Array.atPure: an option-result row decides neither elementResult nor an allow-list entry"])
     expect(elementResultViolations({ ...forgot, "Array.atPure": { elementResult: true } }, NOT_ELEMENT_READERS, optionRows)).toEqual([])
     // a row that is not an option result needs no decision
