@@ -1877,7 +1877,8 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
 function callableObjectRefusal(ctx: TypeMapContext, shape: CallableShape, at: Node, label: string): Diagnostic | undefined {
   if (shape.plainCall !== undefined) return undefined
   // More than one call signature (an overload set, `typeof` an overloaded declaration included) is never plain either: TSIR has
-  // one signature per function type. Refused here with its count; T-CHK-30 owns the overload rule and its tests.
+  // one signature per function type. Refused here with its count (T-CHK-30, C09.30: `overloaded-function-types.test.ts`); only
+  // the call-visible list counts, so the implementation signature of an overloaded declaration is never an overload.
   if (shape.calls > 1) {
     return typeDiagnostic(ctx, "TSL-E230", at, `${label} with ${shape.calls} call signatures: an overload set is outside v0 (one signature per function type)`)
   }
