@@ -3,7 +3,7 @@ id: T-FLOW-23
 title: "Lower the angle-bracket type assertion `<T>x` through the same `assumeCast` as `x as T` (spec 016 lists `TypeAssertionExpression` as modelled; `lowerExpr` refuses it TSL-E214)"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: wf5-impl-T-FLOW-23
 claimed_at: "2026-11-29T19:59:54Z"
 size: S
