@@ -5,6 +5,12 @@
     "a:realm.2": "realm",
     "a:realm.3": "realm",
     "a:realm.4": "realm",
+    "a:realm.4.basePrice": "realm",
+    "a:realm.4.bulkTotal": "realm",
+    "a:realm.4.handlingFee": "realm",
+    "a:realm.4.quote": "realm",
+    "a:realm.4.total": "realm",
+    "a:realm.4.totalOrZero": "realm",
     "a:realm.5": "realm",
     "a:realm.6": "realm",
     "a:realm.6.simplify.1": "realm-reliance",
@@ -27,7 +33,13 @@
     "a:trust-23": "numberInput",
     "a:trust-24": "numberInput",
     "a:trust-25": "numberInput",
+    "a:trust-26": "numberInput",
+    "a:trust-27": "numberInput",
+    "a:trust-28": "numberInput",
+    "a:trust-29": "numberInput",
     "a:trust-3": "any",
+    "a:trust-30": "numberInput",
+    "a:trust-31": "numberInput",
     "a:trust-4": "any",
     "a:trust-5": "any",
     "a:trust-6": "any",
@@ -39,9 +51,9 @@
     "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1103603,
+    "bytes": 1116812,
     "format": "tsl-report/1",
-    "sha256": "3c7f4d85d96f880ad4a9025727734b584ef3372d5cf99fc391c508c41450b2f3"
+    "sha256": "0ad17a68d11056c6d5153c42b7593bd8b42ecccf7357713643fa78e5d9ff8756"
   },
   "steps": {
     "audit": "pass",
@@ -51,16 +63,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 254,
-    "declarations": 329,
+    "built": 261,
+    "declarations": 336,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 254,
+    "extracted": 261,
     "extractionRefused": 75,
     "proven": 586,
     "theorems": 586,
     "theoremsAboutNoDeclaration": 116,
     "theoremsWithExternalHypotheses": 20,
-    "translated": 254,
+    "translated": 261,
     "translationRefused": 0,
     "unproven": 0
   },

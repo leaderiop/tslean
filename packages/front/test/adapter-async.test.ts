@@ -112,9 +112,11 @@ describe("a Promise outside await is refused (TSL-E406)", () => {
     ["returnsPromise", "is not awaited"],
     ["syncReturnsPromise", "is not awaited"],
     ["awaitPlain", "only a call of an async function"],
+    ["awaitSync", "this call does not return the promise of one"],
     ["allOfAwaiting", "chain awaits"],
     ["allNotAwaited", "Promise.all is not awaited"],
     ["allOfPlain", "element of Promise.all is not a call"],
+    ["allOfAlias", "not a call of a declared async function of the program (chainAlias)"],
     ["pending", "is not awaited"],
     ["asyncLambda", "async lambda"],
     ["forAwait", "for await"],
@@ -165,7 +167,7 @@ describe("shared mutable state across an await is refused (TSL-E308)", () => {
   it("no refused body is left in the program", async () => {
     const result = await extracted()
     const names = new Set(result.program.modules.flatMap((m) => m.functions.map((f) => f.name)))
-    for (const refused of ["floating", "stored", "returnsPromise", "syncReturnsPromise", "awaitPlain", "allOfAwaiting", "allNotAwaited", "asyncLambda", "forAwait", "raced", "thenChain", "constructed", "resolved", "timer", "microtask", "readsAcrossAwait", "writesAcrossAwait", "allOfPlain"]) {
+    for (const refused of ["floating", "stored", "returnsPromise", "syncReturnsPromise", "awaitPlain", "allOfAwaiting", "allNotAwaited", "asyncLambda", "forAwait", "raced", "thenChain", "constructed", "resolved", "timer", "microtask", "readsAcrossAwait", "writesAcrossAwait", "allOfPlain", "allOfAlias", "awaitSync"]) {
       expect(names.has(refused), refused).toBe(false)
     }
   })

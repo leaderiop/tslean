@@ -198,8 +198,8 @@ function isModuleMutableBinding(ctx: LowerContext, identifier: Node): boolean {
   const statement = list?.parent
   if (list === undefined || statement === undefined || statement.kind !== SyntaxKind.VariableStatement) return false
   if (statement.parent?.kind !== SyntaxKind.SourceFile) return false
-  const kind = bindingKind(list)
-  return kind === "let" || kind === "var"
+  const declared = bindingKind(list)
+  return declared === "let" || declared === "var"
 }
 
 // --- functions --------------------------------------------------------------
@@ -330,13 +330,15 @@ function lowerAwaitedCall(ctx: LowerContext, call: Node, type: TsirType): Lowere
  * mapped. */
 export function awaitedCallType(ctx: LowerContext, call: Node, mapped: boolean): TsirType | Diagnostic | undefined {
   const top = awaitedOperands.get(ctx)?.at(-1)
-  if (top !== undefined && !top.consumed && sameNode(top.node, call)) {
+  const awaited = top !== undefined && !top.consumed && sameNode(top.node, call)
+  if (mapped && !awaited) return undefined
+  const type = certain(() => ctx.adapter.typeAt(call))
+  if (type === undefined || !isEsPromise(ctx, type)) return undefined
+  if (awaited) {
+    // Only a call that returns the ES Promise is an awaited operand (`await plusTwo(a)` of a number is not).
     top.consumed = true
     return top.type
   }
-  if (mapped) return undefined
-  const type = certain(() => ctx.adapter.typeAt(call))
-  if (type === undefined || !isEsPromise(ctx, type)) return undefined
   const callee = (call as unknown as { expression: Node }).expression
   return refuseExpr(ctx, "TSL-E406", call, `the promise of ${nameOf(callee)}(…) is not awaited where it is created: write \`await ${nameOf(callee)}(…)\` (a promise kept as a value runs its callee concurrently with what follows)`)
 }
@@ -369,8 +371,13 @@ function lowerPromiseAll(ctx: LowerContext, awaitNode: Node, call: Node, type: T
       return refuseExpr(ctx, "TSL-E406", raw, "an element of Promise.all is not a call of an async function of the program")
     }
     const callee = (element as unknown as { expression: Node }).expression
+    // The callee must be declared as an async function (a `function`, or the arrow or function expression a `const`
+    // binds) whose body has no `await`: an alias of one is not followed, so it is refused rather than trusted.
     const target = calleeFunction(ctx, callee)
-    if (target !== undefined && isAsyncFunction(target) && containsAwait(target)) {
+    if (target === undefined || !isAsyncFunction(target)) {
+      return refuseExpr(ctx, "TSL-E406", raw, `an element of Promise.all is not a call of a declared async function of the program (${nameOf(callee)})`)
+    }
+    if (containsAwait(target)) {
       return refuseExpr(ctx, "TSL-E406", raw, `an element of Promise.all must not await: ${nameOf(callee)} awaits, so the elements interleave and the first rejection in time need not be the first in order`)
     }
     const lowered = lowerAwaitedCall(ctx, element, type.elems[index]!)

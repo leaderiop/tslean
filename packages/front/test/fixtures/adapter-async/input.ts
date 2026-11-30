@@ -81,6 +81,14 @@ export async function awaitPlain(a: number): Promise<number> {
   return await a
 }
 
+export function plusTwo(a: number): number {
+  return a + 2
+}
+
+export async function awaitSync(a: number): Promise<number> {
+  return await plusTwo(a)
+}
+
 export async function allOfAwaiting(a: number): Promise<number> {
   const r = await Promise.all([chain(a), addOne(a)])
   return r[0] + r[1]
@@ -97,6 +105,13 @@ export async function allOfPlain(a: number): Promise<number> {
 }
 
 export const pending = addOne(1)
+
+const chainAlias = chain
+
+export async function allOfAlias(a: number): Promise<number> {
+  const r = await Promise.all([chainAlias(a), addOne(a)])
+  return r[0] + r[1]
+}
 
 export function asyncLambda(xs: readonly number[]): number {
   const fs = xs.map(async (x) => x + 1)
