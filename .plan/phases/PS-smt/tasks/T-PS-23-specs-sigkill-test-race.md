@@ -3,7 +3,7 @@ id: T-PS-23
 title: "specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory"
 phase: PS
 lane: smt
-status: claimed
+status: in-progress
 owner: wf9-impl-T-PS-23
 claimed_at: 2026-11-30T04:35:07Z
 size: S
@@ -20,7 +20,7 @@ ccr: null
 
 # T-PS-23 — SIGKILL spec-directory test race
 
-> **Status:** `todo` · **Size:** S · **Lane:** smt · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** smt · **Priority:** normal
 > **Found by:** the T-P2-56 reviewer (2026-09-30), `pnpm check` at load average ≈ 95–140.
 
 ## Goal
