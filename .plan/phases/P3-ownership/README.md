@@ -25,4 +25,5 @@ T-P0-10 (effect summary), T-P2-06 (function emission), ADR-EL-012 authored.
 | [T-P3-07](tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M | normal | T-P3-08 |
 | [T-P3-08](tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M | normal | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02 |
 | [T-P3-09](tasks/T-P3-09-p309-normative.md) | Normative layer for ADR-EL-012 | front | S | normal | T-P3-07 |
+| [T-P3-16](tasks/T-P3-16-param-reassigned-to-allocation.md) | A parameter reassigned to an allocation and then written: TSL-E300 | front | S | normal | — |
 | [T-P3-EXIT](tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S | normal | T-P3-07, T-P3-09, T-P2-EXIT |

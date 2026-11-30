@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 75 |
+| `todo` | 76 |
 | `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 216 |
 | `dropped` | 3 |
-| **total** | **296** |
+| **total** | **297** |
 
-Sizes: S = 109, M = 143, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 110, M = 143, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -252,7 +252,8 @@ Sizes: S = 109, M = 143, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P3-13](phases/P3-ownership/tasks/T-P3-13-exact-assumption-kind.md) | A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast` | front | S |  | T-P3-11, T-P0-59, T-CLAIM-07 |  | `done` | impl-p3-13 |
 | [T-P3-14](phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md) | Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites) | front | S |  | T-P3-11 |  | `done` | claude-impl-p314 |
 | [T-P3-15](phases/P3-ownership/tasks/T-P3-15-non-record-structural-flow.md) | Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type | front | S |  | T-P3-11 |  | `done` | claude-impl-p315 |
-| [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT, T-FLOW-EXIT |  | `todo` | — |
+| [T-P3-16](phases/P3-ownership/tasks/T-P3-16-param-reassigned-to-allocation.md) | A parameter reassigned to an allocation and then written: refuse it (TSL-E300), never a pending parameter of a backward function | front | S |  | — |  | `todo` | — |
+| [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT, T-FLOW-EXIT, T-P3-16 |  | `todo` | — |
 
 ## P4 — Differential random testing (translation validation)
 

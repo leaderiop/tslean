@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P3-07, T-P3-09, T-P2-EXIT, T-FLOW-EXIT]
+depends_on: [T-P3-07, T-P3-09, T-P2-EXIT, T-FLOW-EXIT, T-P3-16]
 human_gate: null
 touches:
   - ".plan/reports/P3-exit.md"
