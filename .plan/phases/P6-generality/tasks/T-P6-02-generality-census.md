@@ -3,7 +3,7 @@ id: T-P6-02
 title: "Generality census and construct-gap ranking"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf9-impl-T-P6-02
 claimed_at: 2026-11-30T04:55:35Z
 size: M
@@ -129,3 +129,19 @@ Data-driven prioritization replaces guesswork. The ranking shows which language 
   - `main` moved since the branch base f6e18fd7 (68 files, now 58b1d274). None of them is a path of this diff; the only related ones are the T-TRK-29 and T-P0-64 task files.
   - A front-end change on `main` can move census counts. After the rebase, re-run `node scripts/tsl-census.mjs --corpus generality --check`, and regenerate if stale. No check-step covers it yet; the follow-up from the first handoff, item (c), stands.
 - Open: items (a)–(c) of the first handoff stand: luxon `checkJs: false` (carried by T-P6-04), the strict flags ADR-EL-006 names, and the missing census check-step.
+
+### 2026-11-30T07:55Z · wf9-rev-T-P6-02 · review → done (approved)
+- Reviewed (second round): `git diff main...HEAD` (18 files, all inside touches; tracker diff empty), PROTOCOL §7, ADR-EL-001, the F1–F3 fixes and every deviation against reproduced evidence.
+  - [x] F1: `CONSTRUCT_MIN_LIBRARIES` gone; `projectNamesIn` reads code slots only; the library count is a column and the rank tie-break. Reproduced top 10 = E100 162, E122 87, E107 66, E121 heritage 50, E103 no common tag 28, E208 25, E105 20, E103 primitive 17, E121 members 13, E111 10 (equals my first-round probe). T-P6-04…09 re-ranked, T-P6-13…16 filed with full template and sound dependencies (T-P6-13 → T-P0-31, which introduces instantiation-keyed generic interfaces; T-P6-15/16 → T-P6-13), T-P6-EXIT `depends_on` = the 3 proof tasks + exactly the ten. RegExp split explained in T-P6-07.
+  - [x] F2, [x] F3: the requested tests exist; `censusCheck` is pure and unit-tested.
+- Deviations judged: (1) T-P6-10…12 deleted, new ids T-P6-13…16: accepted (never on `main`; fresh ids avoid ambiguity with this log's earlier references; the gap is explained in T-P6-EXIT). (2) T-P6-13 edge to T-P0-31: accepted. (3) No touches amendment needed: confirmed. (4) Not rebased by the implementer: I rebased (below).
+- Re-ran (clean branch, `TMPDIR=$PWD/.tmp`, load 29.0 / 37.1 / 41.2):
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (TSL-C3 19/617 = 3.08 %)
+  - write mode twice → identical sha256 (census.json a77e5ca9…, report.md 5b40656e…), `git status` clean; one byte appended to report.md → exit 1 naming it; census.json removed → exit 1
+  - `node scripts/check-plan.mjs` → exit 0, 541 tasks valid (2 stale-tracker warnings, by design)
+  - `pnpm vitest run tests/census-generality.test.ts` → 23 passed
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-extract-callers.mjs` → ok; `pnpm vitest run tests/census-generality.test.ts tests/vitest-projects.test.ts` → 30 passed.
+- Mutations (18, mine, script outside the repo, each restored, `git status` clean): killed 13 (re-exports kept in `programNames`; member path in names; placeholder strip dropped; `new` slot not read; ambient TSL-E213 as consequence; every gap ranked; `topConstructGaps` n ignored; rate rounding; `valueRate` denominator; translator refusals missing from the code ranking; unattributed count; `projectNames` omitted; problem library counted as measured). Survived 5, non-blocking: N3 idiom names read from the first library of a group only and N4 idiom checked before consequence (no effect on this corpus: the idiom class is empty, and neither class is a task candidate); N10 `censusCheck` stale list unsorted (print order only); N12 example chosen by last instead of least and N17 TSL-E244 not a consequence (both caught by the real `--check`, exit 1, but no check-step runs it: open item (c)). Worth a test when a check-step lands.
+- Rebased onto `main` 58b1d274 (9 commits, no conflict). `main` changed `packages/front/src/types.ts` and `lower/module.ts` since the base; `node scripts/tsl-census.mjs --corpus generality --check` on the rebased tree → exit 0 (counts unchanged). R4: the task lists no regenerated artifact. `node scripts/check-plan.mjs` → exit 0 (544 tasks; warnings: stale trackers, and an unrelated T-P2-33/T-P4-14 spec/README.md overlap).
+- Full `pnpm check` on the rebased tree (detached, this worktree) → **exit 0**, "run-check: all steps passed", 90 steps; vitest 3 failed / 11900 passed, the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests. Load 35.4 / 34.0 / 36.7 mid-run, 18.8 / 25.6 / 32.1 at the end. **baseline-only: yes**.
+- Open (carried): handoff items (a)–(c) stand; (c) a generality-census check-step would also kill N12/N17.
