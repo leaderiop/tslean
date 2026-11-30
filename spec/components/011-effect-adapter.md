@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.4 |
+> | Revision | 1.5 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.5 (2026-11-30): CCR-EL-248 — T-P5-06 adds §12, the JSON adapter (ADR-EL-016): `JSON.stringify(v)` with one argument is the catalogue form `JSON.stringify` when `v`'s type is built from numbers, strings, booleans, their literals, `null`, arrays, tuples and `T | null` (and, as an element, `undefined` / `T | undefined`), after R-Exact; it is emitted as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`: EL-COMP-006 §5 numbers, ES2019 well-formed `QuoteJSONString` with lone surrogates as lowercase `\uXXXX`, `null` for an `undefined` element). Records stay the opaque external (their JSON follows a runtime key order the model does not carry), as do a replacer, an indent, a top-level value that may be `undefined`, `bigint`, `Map`/`Set` and named types. `JSON.parse` stays a refused boundary (`TSL-E100`/`TSL-E101`); the guarded-`unknown` and the ASSUMED-cast forms are follow-up work. No diagnostic code is added. Corpus: `fixtures/apps/json-keys.ts` (DRT). |
 > | Change History | 1.4 (2026-11-30): CCR-EL-247 — T-CHK-28 (C09.28; D-09) brings §10's `R` row in line with T-CHK-11: the synthesized services record is named `Services<Keys>-<12 hex>` (the row gave the bare name without the digest). The digest is the first 12 hex digits of the SHA-256 of the record's structural key (port key, mapped operations type, optionality, exactness), so two ports under one key with different shapes get two records and the id never depends on traversal order (`packages/front/src/adapters/effect.ts#servicesRecord`, through `registerAnonymousRecord`). Documentation only: no behaviour, code or diagnostic changes. |
 > | Change History | 1.3 (2026-11-30): CCR-EL-246 — T-P5-05 adds §11, the Promise/async adapter (ADR-EL-016, ADR-EL-012): an `async` function is extracted with sequential semantics — `await` is bind, the awaited call lowers to the call itself typed by the awaited type, the function's result is the awaited type of its `Promise<T>` and its `effects.async` is set (the DRT runner awaits it and captures the rejection as the throw); `await Promise.all([…])` over calls of async functions that do not await, whose elements after the first take only locals, parameters and literals as arguments, lowers to the tuple of the calls in order. A Promise anywhere but the operand of `await` is `TSL-E406`, a scheduling operation (`Promise.race` and every other static but `all`, `new Promise`, `then`/`catch`/`finally`, timers, `queueMicrotask`, event listeners) `TSL-E407`, a module-level `let`/`var` used by a function that awaits `TSL-E308`. Every async function carries the located assumption `a:realm.4.<name>`, "no concurrent interleaving is modelled". No Lean or translator piece is added: the `JsResult` bind is the sequential semantics. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-156 — T-P5-02 implements the front-end half: §10 (new) fixes the TSIR encoding of every admitted form — the `lib` types (`pkg:effect/Effect#Effect [A, E, R]` with `never` as `lib:ts/never#type`, the services record as a record with one field per port key, `Result`/`Option`/`Layer`), the `Effect.gen` `libCall` around a `genBlock` lambda, `yield*` typed by the success channel, the data-first row `libCall`s, the port read `pkg:effect/Context#Service`, the port operation `pkg:effect/Context#Service.op`, class-form static accessors as functions and `Tag.use`/`Tag.useSync` as `flatMap`/`map` of the read, tagged data classes as records — and the gate: until the translator emits `TsLean.Lib.Effect` (T-P5-03b) an Effect computation is withheld with `TSL-E400`. §9 replaces "no new codes" by the adapter block `TSL-E400`–`TSL-E405` registered in EL-COMP-008. |
@@ -490,3 +491,56 @@ one, and the translator's `JsResult` bind is `await`. A module constant whose
 initializer calls an async function is refused by the front end (`TSL-E406`:
 the promise is not awaited), and the translator keeps its own guard
 (`TSL-E502`, "it calls …, which is asynchronous").
+
+## 12. JSON (`JSON.stringify` modelled, `JSON.parse` a refused boundary)
+
+The JSON adapter (T-P5-06) is the third library adapter of ADR-EL-016. Its
+library is the ES `JSON` object, keyed on the resolved origin of the ES
+library's declarations (ADR-EL-005). Because `JSON.stringify` is an ES
+built-in, its admission is a call form of the built-in catalogue
+(`packages/tsir/src/builtins`, D-03: one row per built-in, read by the
+lowering, the ownership passes and the translator), not a front-end adapter
+module: the form `JSON.stringify` (`forms.ts#jsonStringifyRejection`), the
+translator's facade row (`packages/translate/src/adapters/json.ts`) and the
+Lean meaning `TsLean.Json` (`lean/TsLean/Lib/Json.lean`).
+
+**Admission.** `JSON.stringify(v)` with one argument (no replacer, no indent)
+is the modelled form when the static type of `v` is built from `number`,
+`string`, `boolean`, their literals, `null`, arrays, tuples and `T | null`;
+inside an array or tuple an element may also be `undefined` or
+`T | undefined`. R-Exact (EL-COMP-007 §6) is checked first and refuses a value
+that is not exact (`TSL-E305`, deep). Every other call stays the opaque
+external `x:es/JSON#stringify` (never a different program): a replacer or an
+indent, a top-level value that may be `undefined` (`JSON.stringify(undefined)`
+is `undefined`, not a string), a `bigint` (a `TypeError`), a `Map` or `Set`,
+and every named type. A record is not modelled: its JSON follows the runtime
+key ORDER of the object (insertion order), which neither the TSIR record nor
+its Lean structure carries (`{ y: 1, x: 2 }` typed `{ x, y }` prints `y`
+first). An alias or enum type is not modelled either: the facade rows receive
+the call's types without the declaration table. The admitted values serialize
+without user code (no `toJSON`, no getter) and without a JavaScript throw, so
+the form has no thrown error.
+
+**Semantics** (ECMA-262 §25.5.2, `TsLean.Json`, each row checked against
+Node by the module's `#guard`s and the DRT gate on `fixtures/apps/json-keys.ts`):
+
+| Value | JSON text |
+| --- | --- |
+| number | EL-COMP-006 §5: a safe integer is its base-10 digits, either zero sign `0`; NaN and the infinities `null`; an unsafe integer fails `unsafeNumber`, `frac` fails `nonIntegral` (their digits are not the model's) |
+| string | `QuoteJSONString` (§25.5.2.3, well-formed since ES2019): `"` … `"`, the short escapes `\b \t \n \f \r \" \\`, every other code unit below `0x20` and every lone surrogate as `\u` plus four lowercase hex digits, a surrogate pair copied unchanged |
+| boolean | `true` / `false` |
+| `null`; an `undefined` array or tuple element | `null` (§25.5.2.6 step 8.b) |
+| array, tuple | `[` the elements in order joined by `,` `]` |
+
+The translator emits `TsLean.Json.stringify <encoder> v`, fallible (a number
+can leave the model), where the encoder is spelled from the argument's type
+(`num`, `str`, `bool`, `nil`, `nullable e`, `array e`, and a tuple as
+`tuple (tupleCons e₁ (… (tupleLast eₙ)))` over Lean's right-nested `×`).
+
+**`JSON.parse`.** Its result is typed `any`, which v0 refuses (`TSL-E100`); a
+value annotated `unknown` is refused too (`TSL-E101`). The boundary therefore
+stays refused: a `JSON.parse` result narrowed by verified guards needs an
+`unknown` TSIR type and its Lean carrier, and a cast `JSON.parse(s) as T`
+(ASSUMED) needs a cast-typed external; both are follow-up work (the T-P5-06
+handoff), and no `JSON.parse` call is ever modelled silently. A reviver is out
+of scope.

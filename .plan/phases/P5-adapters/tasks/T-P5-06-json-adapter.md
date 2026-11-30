@@ -3,7 +3,7 @@ id: T-P5-06
 title: "JSON adapter"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf9-impl-T-P5-06
 claimed_at: "2026-11-30T02:52:59Z"
 size: M
@@ -17,6 +17,28 @@ touches:
   - "packages/front/test/adapter-json.test.ts"
   - "packages/front/src/registry/json.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  # §6.3 amendment (T-P5-06 handoff): JSON.stringify is an ES built-in, so its admission is a catalogue form (D-03), its
+  # emission a facade row, its constant reference run a model-run row; the Lean module joins the TsLean import block
+  - "lean/TsLean.lean"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/object.ts"
+  - "packages/translate/src/facade.ts"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/test/adapter-json.test.ts"
+  - "packages/front/test/fixtures/adapter-json/**"
+  # the normative text (EL-COMP-011 §12) and its CCR
+  - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
+  # the DRT acceptance ("DRT green on JSON-using corpus functions"): a corpus module and its regenerated artifacts (D-11, R1/R3)
+  - "fixtures/apps/json-keys.ts"
+  - "fixtures/README.md"
+  - "scripts/run-check.mjs"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "lean/TsLeanCorpus.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/verify.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
 kpis: [TSL-C1]
 adrs: [ADR-EL-016]
 evidence: []
@@ -25,7 +47,7 @@ ccr: CCR-EL-248
 
 # T-P5-06 — JSON adapter
 
-> **Status:** `todo` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P1-08](../../P1-lean-core/tasks/T-P1-08-map-set-math-object.md), [T-P3-04](../../P3-ownership/tasks/T-P3-04-exactness.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
