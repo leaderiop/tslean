@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
@@ -7,8 +8,6 @@ import { Schema } from "effect"
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { arbitraryFor } from "../src/arbitrary.ts"
-import { makeCase } from "../src/run.ts"
-import type { DrtFunction } from "../src/run.ts"
 import {
   MAX_SCHEMA_SEED,
   PINNED_EFFECT_VERSION,
@@ -39,7 +38,7 @@ const FIXTURES = join(REPO, "fixtures")
 /** The corpus (`fixtures/tsconfig.json`, the verify layout: ids `v:apps/…`). */
 let corpusDomains: SchemaInputDomain[] | undefined
 const domains = (): SchemaInputDomain[] =>
-  (corpusDomains ??= withProject({ tsconfig: "tsconfig.json", repoRoot: FIXTURES }, (p) => schemaInputDomains(p.adapter, p.sourceFiles, FIXTURES)))
+  (corpusDomains ??= withProject({ tsconfig: "tsconfig.json", repoRoot: FIXTURES }, (p) => schemaInputDomains(p.sourceFiles, FIXTURES)))
 
 /** The schema value of a recorded domain, when it is exported. */
 const paramOf = async (d: SchemaInputDomain): Promise<SchemaParam> => ({
@@ -78,6 +77,42 @@ describe("schemaInputDomains (front end, Effect adapter)", () => {
     expect(role.map((d) => d.paramName)).toEqual(["role"])
     expect(role[0]!.param).toBe(0)
     expect(role[0]!.span).toMatchObject({ file: "apps/schema-alias-widening.ts", line: 43 })
+  })
+})
+
+describe("schemaInputDomains is narrow: a missed domain is the conservative answer", () => {
+  it("follows same-module non-generic aliases only, and never a name a parameter or type parameter shadows", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-schema-domains-"))
+    try {
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["m.ts"] }))
+      writeFileSync(join(dir, "m.ts"), [
+        "export const S = { Type: \"\" as string }",
+        "const Hidden = { Type: 0 as number }",
+        "type A = typeof S.Type",
+        "type B = A",
+        "type G<T> = typeof S.Type | T",
+        "export const direct = (x: typeof S.Type): string => x",
+        "export const twice = (x: B, y: typeof Hidden.Type): string => x + y",
+        "export function generic<A>(x: A): A { return x }",
+        "export const shadowed = (S: string, x: typeof S.Type): string => S + x",
+        "export const applied = (x: G<number>): string | number => x",
+        "",
+      ].join("\n"))
+      const found = withProject({ tsconfig: "tsconfig.json", repoRoot: dir }, (p) => schemaInputDomains(p.sourceFiles, dir))
+      expect(found.map((d) => `${d.fn}#${d.param} ${d.schema.name}${d.schema.exported ? " exported" : ""}`)).toEqual([
+        "direct#0 S exported",
+        "twice#0 S exported",
+        "twice#1 Hidden",
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("a candidate whose const is not an Effect Schema is rejected by origin where its value exists (loadSchema)", async () => {
+    expect(await loadSchema(join(FIXTURES, "apps/schema-alias-widening.ts"), "describeRole")).toBeUndefined()
+    expect(await loadSchema(join(FIXTURES, "apps/schema-alias-widening.ts"), "missing")).toBeUndefined()
+    expect(await loadSchema(join(FIXTURES, "apps/schema-alias-widening.ts"), "RoleName")).toBeDefined()
   })
 })
 
@@ -126,11 +161,14 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
   const role = (): SchemaInputDomain => domains().find((d) => d.decl === decl)!
   // `describeRole(role: RoleName, subject: SubjectId)`: both parameters are `str` in TSIR (the widening of
   // EL-COMP-011 §6); only `role` has a schema.
-  const fn: DrtFunction = {
-    key: decl, module: "apps/schema-alias-widening.ts", name: "describeRole", kind: "function", exported: true,
-    params: [STR, STR], result: STR, throws: null, refused: null, modulePath: join(FIXTURES, "apps/schema-alias-widening.ts"),
-    mutatesParams: [], mutatesCaptures: false, async: false,
-  }
+  const fn = { params: [STR, STR], modulePath: join(FIXTURES, "apps/schema-alias-widening.ts") }
+  /** What the harness's `makeCase` asks of every argument (it is not imported: `run.ts` reaches a child-process API,
+   * which would make this a spawning test): it encodes at its TSIR type and the oracle's decoders accept it. */
+  const encodes = (raw: readonly unknown[]): boolean =>
+    fn.params.every((t, i) => {
+      const e = codec.encodeAt(raw[i], t)
+      return e.ok && codec.inhabits(e.value, t) === null
+    })
 
   it("the type-derived generator leaves the domain ASSUMED: it draws strings RoleName rejects", async () => {
     const p = await paramOf(role())
@@ -145,8 +183,7 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     const p = await paramOf(role())
     expect(p.schema).toBeDefined()
     const tuples = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS })
-    const cases = tuples.map((raw, i) => makeCase(fn, raw, i, codec))
-    expect(cases.filter((c) => c.illTyped)).toEqual([])
+    expect(tuples.filter((raw) => !encodes(raw))).toEqual([])
     const mod = (await import(fn.modulePath)) as { describeRole: (role: string, subject: string) => string }
     for (const [r, s] of tuples) expect(mod.describeRole(r as string, s as string)).toBe(`${String(s)} has role ${String(r)}`)
     const d = dischargeInputDomain(decl, p, tuples)

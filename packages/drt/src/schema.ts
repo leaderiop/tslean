@@ -127,7 +127,8 @@ export function schemaArgumentsArbitrary(
     const schema = domains.find((d) => d.param === i)?.schema
     return schema === undefined ? arbitraryFor(p, codec, options) : (schemaArbitrary(schema) as fc.Arbitrary<unknown>)
   })
-  return fc.tuple(...each) as fc.Arbitrary<unknown[]>
+  // A left fold, not `fc.tuple(...each)`: no array is spread into a call in a package source (T-CHK-16).
+  return each.reduce<fc.Arbitrary<unknown[]>>((tuple, arb) => fc.tuple(tuple, arb).map(([xs, x]) => xs.concat([x])), fc.constant([]))
 }
 
 /** The input-domain assumption of one parameter, before and after the run. */

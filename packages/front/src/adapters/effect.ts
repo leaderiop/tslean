@@ -1032,27 +1032,37 @@ export function refuseDataClassMember(ctx: LowerContext, node: Node, obj: TsirEx
 
 // --- schema input domains (T-P5-07, EL-COMP-011 §6) -------------------------
 
-/** The Effect Schema a parameter's declared type is the decoded `Type` of. */
+/** The Effect Schema const a parameter's declared type is the decoded `Type` of. */
 export interface SchemaRef {
-  /** The repository-relative path of the module that declares the schema const. */
+  /** The repository-relative path of the module that declares the const. */
   readonly module: string
-  /** The const's name (the export name when `exported`). */
+  /** The const's name (its export name when `exported`). */
   readonly name: string
-  /** Declared with `export`: a harness can import it by name. A schema that is
+  /** Declared with `export`: a harness can import it by name. A const that is
    * not exported has no runtime value outside its module, so DRT cannot draw
    * from it and the domain stays ASSUMED. */
   readonly exported: boolean
 }
 
-/** A verified function parameter whose input domain is an Effect Schema: the
- * parameter is declared with the schema's decoded type, `typeof S.Type`,
- * directly or through type aliases (`type RoleName = typeof RoleName.Type`).
- * Such a value is what `Schema.decodeUnknown…(S)` hands its caller: the
- * schema's checks (`Schema.isPattern`, `Schema.brand`, bounds…) hold of it,
- * while the TSIR type the mapper gives it (EL-COMP-011 §6: a type-level
- * definition) keeps only its shape. The boundary itself, the decode of an
- * `unknown`, is refused in verified code (TSL-E101: an `unknown` input), so
- * the declared type is the only place the schema is visible to the verifier. */
+/** A top-level function parameter declared with a schema's decoded type,
+ * `typeof S.Type`, directly or through same-module type aliases
+ * (`type RoleName = typeof RoleName.Type`). Such a value is what
+ * `Schema.decodeUnknown…(S)` hands its caller: the schema's checks
+ * (`Schema.isPattern`, `Schema.brand`, bounds…) hold of it, while the TSIR type
+ * the mapper gives it (§6: a type-level definition) keeps only its shape. The
+ * decode itself, of an `unknown`, is refused in verified code (TSL-E101), so
+ * the declared type is where the schema is visible.
+ *
+ * This is a CANDIDATE domain, read from syntax only (no checker query: it runs
+ * outside the lowering, beside it): `S` is the const of that name declared at
+ * the top level of the same module. Whether `S` is an Effect Schema is decided
+ * by ORIGIN where its value exists: the DRT harness imports it and accepts it
+ * only when `Schema.isSchema` holds of it under the pinned `effect`
+ * (`packages/drt/src/schema.ts`, `loadSchema`); anything else stays ASSUMED.
+ * Missing a domain is the conservative answer (the parameter keeps its
+ * type-derived inputs and its assumption), so the recognizer stays narrow: an
+ * imported alias or schema, a generic alias, and a name a type parameter or a
+ * parameter of the function shadows are not followed. */
 export interface SchemaInputDomain {
   /** The function's TSIR id, `v:<module>#<name>`. */
   readonly decl: string
@@ -1064,76 +1074,86 @@ export interface SchemaInputDomain {
   readonly span: SourceSpan
 }
 
-/** The const a `typeof X.Type` query names, when X's declared type is an
- * Effect Schema (origin: `node_modules/effect/dist/Schema.d.ts`, §1; never the
- * spelling). */
-function schemaConstOfQuery(adapter: CheckerAdapter, query: Node, repoRoot: string): SchemaRef | undefined {
-  const exprName = n(query)["exprName"] as Node | undefined
-  if (exprName === undefined || exprName.kind !== SyntaxKind.QualifiedName) return undefined
-  if (textOf(n(exprName)["right"] as Node | undefined) !== "Type") return undefined
-  const left = n(exprName)["left"] as Node
-  if (left.kind !== SyntaxKind.Identifier) return undefined
-  const symbol = certain(() => adapter.symbolAt(left))
-  if (symbol === undefined) return undefined
-  const canonical = certain(() => adapter.canonicalSymbol(symbol))
-  const type = certain(() => adapter.typeOfSymbol(canonical))
-  if (type === undefined || effectTypeName(adapter, type)?.module !== "schema") return undefined
-  const declaration = certain(() => adapter.primaryDeclaration(canonical))
-  if (declaration === undefined || declaration.kind !== SyntaxKind.VariableDeclaration) return undefined
-  const sf = certain(() => adapter.sourceFileOf(declaration))
-  if (sf === undefined || sf.isDeclarationFile) return undefined
-  const list = certain(() => adapter.parentOf(declaration))
-  const statement = list === undefined ? undefined : certain(() => adapter.parentOf(list))
-  const exported = statement !== undefined && statement.kind === SyntaxKind.VariableStatement && hasModifier(statement, SyntaxKind.ExportKeyword)
-  return { module: spanOf(declaration, sf, repoRoot).file, name: adapter.symbolName(canonical), exported }
+/** The module's top-level type aliases (non-generic) and consts, by name. */
+interface ModuleNames {
+  readonly aliases: ReadonlyMap<string, Node>
+  readonly consts: ReadonlyMap<string, { readonly exported: boolean }>
 }
 
-/** The schema a declared type node is the decoded type of: `typeof X.Type`,
- * or a reference (no type arguments) to an alias whose target is one, followed
- * through aliases and imports. */
-function schemaOfTypeNode(adapter: CheckerAdapter, node: Node | undefined, repoRoot: string, seen: Set<Node>): SchemaRef | undefined {
-  if (node === undefined || seen.has(node)) return undefined
-  seen.add(node)
-  if (node.kind === SyntaxKind.TypeQuery) return schemaConstOfQuery(adapter, node, repoRoot)
+function moduleNames(sf: SourceFile): ModuleNames {
+  const aliases = new Map<string, Node>()
+  const consts = new Map<string, { readonly exported: boolean }>()
+  for (const statement of sf.statements ?? []) {
+    if (statement.kind === SyntaxKind.TypeAliasDeclaration) {
+      const name = textOf(n(statement)["name"] as Node | undefined)
+      const generic = ((n(statement)["typeParameters"] as readonly Node[] | undefined) ?? []).length > 0
+      if (name !== undefined && !generic && n(statement)["type"] !== undefined) aliases.set(name, n(statement)["type"] as Node)
+    } else if (statement.kind === SyntaxKind.VariableStatement) {
+      const exported = hasModifier(statement, SyntaxKind.ExportKeyword)
+      const list = n(statement)["declarationList"] as { declarations?: readonly Node[] } | undefined
+      for (const declaration of list?.declarations ?? []) {
+        const nameNode = n(declaration)["name"] as Node | undefined
+        if (nameNode?.kind === SyntaxKind.Identifier && n(declaration)["initializer"] !== undefined) consts.set(textOf(nameNode) ?? "", { exported })
+      }
+    }
+  }
+  return { aliases, consts }
+}
+
+/** The schema const a declared type node is the decoded type of, or undefined. */
+function schemaOfTypeNode(names: ModuleNames, module: string, node: Node | undefined, shadowed: ReadonlySet<string>, seen: Set<string>): SchemaRef | undefined {
+  if (node === undefined) return undefined
+  if (node.kind === SyntaxKind.TypeQuery) {
+    const exprName = n(node)["exprName"] as Node | undefined
+    if (exprName === undefined || exprName.kind !== SyntaxKind.QualifiedName) return undefined
+    const left = n(exprName)["left"] as Node
+    if (left.kind !== SyntaxKind.Identifier || textOf(n(exprName)["right"] as Node | undefined) !== "Type") return undefined
+    const name = textOf(left) ?? ""
+    const declared = shadowed.has(name) ? undefined : names.consts.get(name)
+    return declared === undefined ? undefined : { module, name, exported: declared.exported }
+  }
   if (node.kind !== SyntaxKind.TypeReference) return undefined
   if (((n(node)["typeArguments"] as readonly Node[] | undefined) ?? []).length > 0) return undefined
   const typeName = n(node)["typeName"] as Node | undefined
-  const symbol = typeName === undefined ? undefined : certain(() => adapter.symbolAt(typeName))
-  if (symbol === undefined) return undefined
-  const alias = certain(() => adapter.declarationsOf(certain(() => adapter.canonicalSymbol(symbol))))?.find((d) => d.kind === SyntaxKind.TypeAliasDeclaration)
-  return alias === undefined ? undefined : schemaOfTypeNode(adapter, n(alias)["type"] as Node | undefined, repoRoot, seen)
+  if (typeName?.kind !== SyntaxKind.Identifier) return undefined
+  const name = textOf(typeName) ?? ""
+  if (shadowed.has(name) || seen.has(name)) return undefined
+  seen.add(name)
+  return schemaOfTypeNode(names, module, names.aliases.get(name), shadowed, seen)
 }
 
-/** The schema input domains of the project's top-level functions (`function f`,
- * `const f = (…) => …`, `const f = function (…) {…}`), in source order. A
- * parameter whose declared type is not a schema's decoded type has none. */
-export function schemaInputDomains(adapter: CheckerAdapter, sourceFiles: readonly SourceFile[], repoRoot: string): SchemaInputDomain[] {
+/** The candidate schema input domains of the project's top-level functions
+ * (`function f`, `const f = (…) => …`, `const f = function (…) {…}`), in
+ * source order (see `SchemaInputDomain`). */
+export function schemaInputDomains(sourceFiles: readonly SourceFile[], repoRoot: string): SchemaInputDomain[] {
   const out: SchemaInputDomain[] = []
-  const visit = (sf: SourceFile, name: string, fn: Node): void => {
-    const params = (n(fn)["parameters"] as readonly Node[] | undefined) ?? []
-    params.forEach((param, index) => {
-      const nameNode = n(param)["name"] as Node | undefined
-      if (nameNode === undefined || nameNode.kind !== SyntaxKind.Identifier) return
-      const schema = schemaOfTypeNode(adapter, n(param)["type"] as Node | undefined, repoRoot, new Set())
-      if (schema === undefined) return
-      const span = spanOf(param, sf, repoRoot)
-      out.push({ decl: `v:${spanOf(fn, sf, repoRoot).file}#${name}`, fn: name, param: index, paramName: textOf(nameNode) ?? `#${index}`, schema, span })
-    })
-  }
   for (const sf of sourceFiles) {
     if (sf.isDeclarationFile) continue
+    const names = moduleNames(sf)
+    const module = spanOf(sf, sf, repoRoot).file
+    const visit = (name: string, fn: Node): void => {
+      const params = (n(fn)["parameters"] as readonly Node[] | undefined) ?? []
+      const typeParams = (n(fn)["typeParameters"] as readonly Node[] | undefined) ?? []
+      const shadowed = new Set([...params, ...typeParams].map((p) => textOf(n(p)["name"] as Node | undefined)).filter((x): x is string => x !== undefined))
+      params.forEach((param, index) => {
+        const nameNode = n(param)["name"] as Node | undefined
+        if (nameNode?.kind !== SyntaxKind.Identifier) return
+        const schema = schemaOfTypeNode(names, module, n(param)["type"] as Node | undefined, shadowed, new Set())
+        if (schema === undefined) return
+        out.push({ decl: `v:${module}#${name}`, fn: name, param: index, paramName: textOf(nameNode) ?? `#${index}`, schema, span: spanOf(param, sf, repoRoot) })
+      })
+    }
     for (const statement of sf.statements ?? []) {
       if (statement.kind === SyntaxKind.FunctionDeclaration) {
         const name = textOf(n(statement)["name"] as Node | undefined)
-        if (name !== undefined) visit(sf, name, statement)
+        if (name !== undefined) visit(name, statement)
       } else if (statement.kind === SyntaxKind.VariableStatement) {
         const list = n(statement)["declarationList"] as { declarations?: readonly Node[] } | undefined
         for (const declaration of list?.declarations ?? []) {
           const nameNode = n(declaration)["name"] as Node | undefined
           const init = n(declaration)["initializer"] as Node | undefined
-          if (nameNode === undefined || nameNode.kind !== SyntaxKind.Identifier || init === undefined) continue
-          if (init.kind !== SyntaxKind.ArrowFunction && init.kind !== SyntaxKind.FunctionExpression) continue
-          visit(sf, textOf(nameNode) ?? "", init)
+          if (nameNode?.kind !== SyntaxKind.Identifier || init === undefined) continue
+          if (init.kind === SyntaxKind.ArrowFunction || init.kind === SyntaxKind.FunctionExpression) visit(textOf(nameNode) ?? "", init)
         }
       }
     }
