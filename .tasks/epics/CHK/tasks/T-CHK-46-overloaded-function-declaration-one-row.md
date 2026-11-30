@@ -3,7 +3,7 @@ id: T-CHK-46
 title: "An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf14-impl-T-CHK-46
 claimed_at: 2026-11-30T09:42:46Z
 size: M
@@ -64,7 +64,7 @@ Reproduced on `main` `f83f54bd` with a three-line project: `extract` reports `3 
 - [x] `ts-lean verify --project <three-line project>` exits with a verdict and one report row for `pick`; the test fails on `main` before the change.
 - [x] `node scripts/tsl-census.mjs --translate` completes on the current `../qadi` (or the handoff names the next blocker with its row).
 - [x] The five `scripts/gen-*.mjs --check` exit 0, or every changed golden is justified.
-- [ ] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
+- [x] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - A report validator that throws on a duplicate id is right; do not relax `claims.ts`.
@@ -135,3 +135,12 @@ Reproduced on `main` `f83f54bd` with a three-line project: `extract` reports `3 
     (a) add `"packages/front/test/overloaded-declaration.test.ts"` to `SPAWNING_TESTS` in `vitest.config.ts` (keep its sort order). This is a §6.3 scope amendment (`touches += vitest.config.ts`). T-TRK-16, which held that file, is now done on main (552cbf5b), but the open tasks that touch `vitest.config.ts` (at least T-BLT-21 and T-TRK-29, both todo) need a V8 order: add the edges with a plan commit on main under the lock, as for F2, until `node scripts/check-plan.mjs` exits 0. Under §7 a diff that touches `vitest.config.*` needs the implementer's own full `pnpm check`.
     (b) or drive the verify-level case in process, with no child-process API reachable through relative imports. Do not hide a spawn from the detector (for example behind a package-alias import): that weakens the gate (§11.4).
   - [ ] F5: rebase onto the current main (1a3273af or later). It now includes T-TRK-16 (`scripts/tsl-census.mjs`, `vitest.config.ts`) and T-P2-42. After the rebase, re-run check-step 71 alone and `npx vitest run tests/vitest-projects.test.ts tests/tsl-census-readonly.test.ts packages/front/test/overloaded-declaration.test.ts`. If the census replay moved, regenerate `qadi.json` and explain the change.
+
+### 2026-11-30T11:45Z · wf14-impl-T-CHK-46 · in-progress → review
+- Findings of wf14-rev-T-CHK-46 (round 2):
+  - [x] F4: option (a). `vitest.config.ts`: `"packages/front/test/overloaded-declaration.test.ts"` added to `SPAWNING_TESTS` (sorted, after `ownership-realm`, before `specs-wiring`); no other edit to the file. The verify-level case spawns the CLI on purpose (the deliverable is the three-line project through `verify`'s own report validation), so classifying it is the honest fix; nothing is hidden from the detector. §6.3 scope amendment: `touches += vitest.config.ts`, reason: rule (d) of `tests/vitest-projects.test.ts` requires a spawning test to be listed. V8: `node scripts/check-plan.mjs` on the branch named one overlap (`T-BLT-21 and T-CHK-46 both touch vitest.config.ts`); T-TRK-29 already depends on T-CHK-46 (721318be). Plan commit `a18ea798` on `main` under the lock: `plan(order): T-BLT-21 depends on T-CHK-46` (`--write`, both trackers by path, `--check-trackers` exit 0, lock released by trap). No in-flight task touches `vitest.config.ts` (T-CHK-47's touches do not include it; T-TRK-37 is done).
+  - [x] F5: rebased onto `main` `a18ea798` (includes 1a3273af: T-TRK-16 and T-P2-42), no conflict. Check-step 71 alone (`wf14chk46fix-step71.mjs`, private scratch dir, imports the step and calls `run()`): `71-census-freshness` → 0, "qadi.json is fresh (47/986 extracted across 73 modules, qadi @ a3ac039a)" (load 14.23). The census replay did not move after T-TRK-16's `tsl-census.mjs` changes: `qadi.json` is not regenerated again. `npx vitest run tests/vitest-projects.test.ts tests/tsl-census-readonly.test.ts packages/front/test/overloaded-declaration.test.ts` → exit 0, 3 files, 21 passed (load 29.94).
+- Cheap gates (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0 (549 tasks valid, 2 stale-tracker warnings, by design on a branch); the five `scripts/gen-*.mjs --check` → 0 each.
+- Full `pnpm check` (implementer's own, required by §7 because the diff touches `vitest.config.ts`), worktree at 4146895c on `main` a18ea798, 11:26Z–11:43Z, load 24.75 → 14.51 → **exit 0**: `ratchet: 12111 tests, 0 unexpected failure(s), 3 known failure(s) still failing` (the 3 `evaluate-decision.differential` KNOWN-FAILUREs), `run-check: all steps passed`; `tests/vitest-projects.test.ts` 7 passed; `|spawning| packages/front/test/overloaded-declaration.test.ts` 10 passed; step 71 "fresh, 47/986". baseline-only: yes.
+- `git diff --stat main...HEAD`: `module.ts`, `overloaded-declaration.test.ts`, `.reports/tsl/census/qadi.json`, `vitest.config.ts`, this task file: all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. `.reports/tsl/verify/workspace/` (untracked, pre-existing in the worktree) left alone.
+- Open: none.
