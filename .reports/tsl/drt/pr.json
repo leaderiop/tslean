@@ -66,6 +66,10 @@
       "tsirHash": "68309b6483fe59c973d3aef99927ce09e62bd0e6554e977a308331c23f7e62cd"
     },
     {
+      "path": "apps/json-keys.ts",
+      "tsirHash": "fcd90f33f4d033391b01d3474d43dc67306c34819d5daa370fff813dbb189eaa"
+    },
+    {
       "path": "apps/json-predicates.ts",
       "tsirHash": "5bc67440a993be684b6a2827c9990a22690945dad5699b07f44e4643cc2a395c"
     },
@@ -75,7 +79,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "31d9f40fc8cc33dbdef644bce62f258e9670df05af6987be483124f9368e547a"
+      "tsirHash": "fe6a355e7a5ab76d4410481e0ddd4860b403d83d83508f698a7e716aa10b4221"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -91,7 +95,7 @@
     },
     {
       "path": "apps/number-guard-erasure.ts",
-      "tsirHash": "ca5382455d4c42753285c3d02531db28c07303ea480a7e1b407fd6a5a30b1308"
+      "tsirHash": "e849c5ebaaf1460c64f59cfba29049182a5ec924dacfe8613b13e7a5e777d5eb"
     },
     {
       "path": "apps/payment-port.ts",
@@ -99,7 +103,7 @@
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "7805800fbc2c80449398437624238f535c937c32121b35612a5b0f2f84fbaf4e"
+      "tsirHash": "04c66f889d060daccbbe707e0565a042916e07ef0455013da1414b77289332c8"
     },
     {
       "path": "apps/permission-key.ts",
@@ -127,15 +131,15 @@
     },
     {
       "path": "apps/policy-trees.ts",
-      "tsirHash": "5dfed4321bb38be0d2ab1adf33afd27a2cf82e20a3718bc0f48d39fa514083a9"
+      "tsirHash": "fdcccf14690c7e25337ea6ac7e2e16c06fafc570046c22dd0b11dce708340cce"
     },
     {
       "path": "apps/predicate-agreement.ts",
-      "tsirHash": "5890814290209b1bb3a467302116371b4a5beb89a2df1df844fd42ea5ba721c8"
+      "tsirHash": "3005f5a17eb1e7ef95c0b1e8fb4f54290275ecfdec7920d9146732098b5f8745"
     },
     {
       "path": "apps/predicate-tree.ts",
-      "tsirHash": "18f8f7291f901c1aa4afa480edbe555bb93ed8a79d7edd857f8a7d68e88def39"
+      "tsirHash": "c607eb5d5cb89033a06b825f7c4cbfd70795c116df75aead52fa23afab40e27b"
     },
     {
       "path": "apps/record-unknown-widening.ts",
@@ -195,7 +199,7 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "2c0ae837635c686451c34c607d10b2d262526914ab434312f17bb32893537fab"
+      "tsirHash": "41209f2aca93c0cd9954091db00ab0ae24ddd97fb68d48176a4a8d6d5f70eb3b"
     }
   ],
   "profile": "pr",
@@ -204,15 +208,15 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 94,
-    "cases": 18203,
-    "agree": 15918,
-    "ok": 15732,
+    "functions": 103,
+    "cases": 20003,
+    "agree": 17418,
+    "ok": 17232,
     "throw": 186,
-    "outOfModel": 2285,
+    "outOfModel": 2585,
     "outside": {
-      "fail:nonIntegral": 1185,
-      "fail:unsafeNumber": 300,
+      "fail:nonIntegral": 1358,
+      "fail:unsafeNumber": 427,
       "none:external": 800
     },
     "divergences": 0,
@@ -489,6 +493,135 @@
       "seed": 252850135,
       "cases": 200,
       "distinctInputs": 114,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#amountField",
+      "seed": 850641759,
+      "cases": 200,
+      "distinctInputs": 102,
+      "ok": 112,
+      "throw": 0,
+      "outOfModel": 88,
+      "outside": {
+        "fail:nonIntegral": 56,
+        "fail:unsafeNumber": 32
+      },
+      "outOfModelRatio": 0.44,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#countOrNull",
+      "seed": 655049163,
+      "cases": 200,
+      "distinctInputs": 75,
+      "ok": 143,
+      "throw": 0,
+      "outOfModel": 57,
+      "outside": {
+        "fail:nonIntegral": 30,
+        "fail:unsafeNumber": 27
+      },
+      "outOfModelRatio": 0.285,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#groupingKey",
+      "seed": 500439558,
+      "cases": 200,
+      "distinctInputs": 182,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#namePairs",
+      "seed": 127770567,
+      "cases": 200,
+      "distinctInputs": 181,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#noteLine",
+      "seed": 253058069,
+      "cases": 200,
+      "distinctInputs": 116,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#quotedLabel",
+      "seed": 34668867,
+      "cases": 200,
+      "distinctInputs": 163,
+      "ok": 200,
+      "throw": 0,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#scoresLine",
+      "seed": 365162644,
+      "cases": 200,
+      "distinctInputs": 141,
+      "ok": 114,
+      "throw": 0,
+      "outOfModel": 86,
+      "outside": {
+        "fail:nonIntegral": 40,
+        "fail:unsafeNumber": 46
+      },
+      "outOfModelRatio": 0.43,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#settingsLine",
+      "seed": 69880529,
+      "cases": 200,
+      "distinctInputs": 116,
+      "ok": 131,
+      "throw": 0,
+      "outOfModel": 69,
+      "outside": {
+        "fail:nonIntegral": 47,
+        "fail:unsafeNumber": 22
+      },
+      "outOfModelRatio": 0.345,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/json-keys.ts#tabbedLabel",
+      "seed": 968683138,
+      "cases": 200,
+      "distinctInputs": 175,
       "ok": 200,
       "throw": 0,
       "outOfModel": 0,
