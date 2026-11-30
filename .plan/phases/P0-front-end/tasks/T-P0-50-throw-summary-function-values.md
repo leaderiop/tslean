@@ -3,7 +3,7 @@ id: T-P0-50
 title: "The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf9-impl-T-P0-50
 claimed_at: 2026-11-30T02:52:51Z
 size: S
@@ -24,7 +24,7 @@ ccr: null
 
 # T-P0-50 — Throw summaries through function values
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-41 (found there)
 
 ## Goal
@@ -76,3 +76,14 @@ The first deliverable was probed (extract → `translateProgram` → `lake env l
   - `git diff --stat main...HEAD` → only `packages/front/src/{effects,throws}.ts`, `packages/front/test/{effects-trust,throws}.test.ts` and this task file; no tracker change
   - full `pnpm check`: not run (not required by §7: no scripts/**, config, lockfile or schema change); `baseline-only`: n/a for the implementer
 - Open: (1) the throw-path rule in `ownership/params.ts` (T-P0-41) still treats every local-callee call as throwing on its own; it now also reads the refined summaries, so it is at least as strict; aligning it with the parametric rule is not needed for soundness. (2) The catch consumer over a parametric call should be re-probed against Node when T-P0-36 makes a catch elaborate.
+
+### 2026-11-30T04:10Z · wf9-rev-T-P0-50 · review → done
+- Reviewed (§9 order) branch `tsl/T-P0-50-throw-summary-function-values`, rebased onto `main` 3256a8c6 (full run) and then onto b7575aec (T-OUT-14 merged after the full run; see below).
+- Step 1 (diff): only `packages/front/src/{effects,throws}.ts`, `packages/front/test/{effects-trust,throws}.test.ts` and this file; all in `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No `spec/` change, no CCR needed.
+- **Deviation judged: accepted.** Reproduced the evidence independently: mutant R1 (a call through an `l:` local counted `unknown`, i.e. the Deliverables' literal rule) makes `pnpm vitest run packages/translate packages/front/test/optional-call-lowering.test.ts` fail 24 tests in 14 files (callee-option-unwrap, constant-calls-function, constant-initialiser-17, cross-module-ref, flow-conversions, record-fn-field-error-type, rest-params, void-discards-option-void, zero-arg-call, call-callee-guard, optional-call-lowering, plus capture-read / name-capture / switch-default-only under load). The translator types a function-typed local under the caller's own `ε`, so counting the throw where the value is named is the matching contract. Independent soundness probes (extract, `.tmp/rv50`, not committed): a function value through an aliased function type (`const aliased: H`), a `function` declaration, a function of another module (`apply(remoteCheck, x)`), a function returned by a function (`mk()` then call), a `H | undefined` constant, an array constant `[check]`, `let f = …; f = check`, a `for … of [check]` binding, `[check].map((f) => f(x))`, a lambda calling a thrower: every one is throwing with the exact type. Shapes that could escape are already refused upstream: a parameter default (`f: H = check`, TSL-E230), a record-field callee (TSL-E214), a conditional callee expression (TSL-E213). Constants as nodes: accepted (a §6.3 widening inside `touches`, same Goal).
+- Step 2 (acceptance, re-run): `pnpm vitest run packages/front/test/throws.test.ts packages/front/test/effects-trust.test.ts packages/front/test/tsir-walk.test.ts packages/front/test/optional-call-lowering.test.ts` → 4 files, 1074 passed. Census re-done with my own script (`.tmp/rv50/thr.ts`, 248 tsconfig projects, 2549 rows; main's `effects.ts`/`throws.ts` vs the branch's) → exactly the 5 functions the implementer listed change (`callee-option-unwrap#throwPresent`/`#tryPresent`/`#voidArgPresent`, `record-fn-field-error-type#fieldThrows`, `constant-calls-function/library-impure#viaValue`), all null → throwing; no TSL-E239/E240 diagnostic changed. Deliverable 1 (no silent wrong meaning on main) not re-probed in Lean; it matches the T-P0-41 reviewer probe, and the full run covers the 5 changed functions' real-Lean vs Node tests.
+- Step 3 (mutations, killed count over the two test files, 854 tests): R1 local callee → unknown: 260 fail; R2 function value not an edge: 633; R3 constant read never counted: 192; R4 primitive constant read counted: 1; R5 unknown `v:` function value silent: 1; R6 no constant nodes in `effects.ts`: 61; R8 constant callee → unknown: 132; R9 no constant nodes in `throws.ts`: 258; R10 `throws.ts` drops the unknown site: 2. **Survivor R7**: dropping the `expr.type.k === "fn"` guard on a `var` naming a same-program function (effects.ts `functionValueThrows`) changes nothing; a census of every such `var` over all 248 fixture projects found none that is not `fn`-typed, so it is equivalent on every program the repository holds (nit, not blocking: the guard can only drop an edge, never add a false one).
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 0; `gen-tsir-goldens.mjs --check` → 50 byte-identical; `gen-corpus-lean.mjs --check` → 135 byte-identical.
+- Step 5: R4: the only listed regenerated artifact (`fixtures/golden/tsir/*.tsir.json`) is byte-identical after the rebase (generator `--check`); the digest is not listed and its inputs are unchanged. Full `pnpm check` once on the rebased tree 1df9f635 (main 3256a8c6): exit 0, `run-check: all steps passed`; vitest 3 failed | 11659 passed, the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests. **baseline-only: yes.** Load ~20-35 during the run.
+- Main moved after the full run (T-OUT-14: `packages/translate/src/expr.ts`, a translate test, `vitest.config.ts` SPAWNING_TESTS line; not the front package). Rebased onto b7575aec and re-ran what those commits can affect: both generators `--check` byte-identical, `pnpm typecheck:packages` → 0, `pnpm vitest run packages/translate packages/front/test/throws.test.ts packages/front/test/effects-trust.test.ts` → 93 files, 1913 passed (load ~25).
+- Open (carried): the implementer's two open points stand (params.ts throw-path alignment, not needed for soundness; re-probe the catch over a parametric call against Node once T-P0-36 lands).
