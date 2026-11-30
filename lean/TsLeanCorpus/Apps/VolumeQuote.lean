@@ -75,13 +75,18 @@ def bulkTotal (units : TsLean.JsNum) (orders : TsLean.JsNum) : TsLean.JsResult T
         let mut sum := loop_11.1
         let mut i := loop_11.2
         let lt_12 ← TsLean.JsNum.lt i orders
-        if !lt_12 then
+        let and_14 ← if lt_12 then do
+            let lt_13 ← TsLean.JsNum.lt i (TsLean.JsNum.int 3)
+            pure lt_13
+          else do
+            pure false
+        if !and_14 then
           return (TsLean.Loop.Step.done .normal (sum, i))
-        let totalOrZero_13 ← TsLeanCorpus.Apps.VolumeQuote.totalOrZero units
-        let add_14 ← TsLean.JsNum.add sum totalOrZero_13
-        sum := add_14
-        let add_15 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
-        i := add_15
+        let totalOrZero_15 ← TsLeanCorpus.Apps.VolumeQuote.totalOrZero units
+        let add_16 ← TsLean.JsNum.add sum totalOrZero_15
+        sum := add_16
+        let add_17 ← TsLean.JsNum.add i (TsLean.JsNum.int 1)
+        i := add_17
         pure (TsLean.Loop.Step.next (sum, i))
       ) loop_11_s0
     sum := loop_11_st.1

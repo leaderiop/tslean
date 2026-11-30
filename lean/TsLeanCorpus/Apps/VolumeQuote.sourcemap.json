@@ -35,10 +35,10 @@
       "spanSource": "tsir",
       "ts": {
         "column": 26,
-        "end": 1307,
+        "end": 1384,
         "file": "apps/volume-quote.ts",
-        "line": 35,
-        "start": 1129
+        "line": 36,
+        "start": 1197
       },
       "tsirId": "v:apps/volume-quote.ts#bulkTotal"
     },

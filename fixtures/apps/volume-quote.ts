@@ -32,9 +32,10 @@ export const totalOrZero = async (units: number): Promise<number> => {
   }
 }
 
+// At most three orders are priced: an await inside a bounded loop.
 export const bulkTotal = async (units: number, orders: number): Promise<number> => {
   let sum = 0
-  for (let i = 0; i < orders; i = i + 1) {
+  for (let i = 0; i < orders && i < 3; i = i + 1) {
     sum = sum + (await totalOrZero(units))
   }
   return sum

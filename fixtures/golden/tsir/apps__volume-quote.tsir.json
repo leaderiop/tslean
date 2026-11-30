@@ -18,10 +18,10 @@
       "note": "bulkTotal: numeric inputs range over all JS numbers",
       "span": {
         "column": 26,
-        "end": 1307,
+        "end": 1384,
         "file": "apps/volume-quote.ts",
-        "line": 35,
-        "start": 1129
+        "line": 36,
+        "start": 1197
       }
     },
     {
@@ -162,10 +162,10 @@
       "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
       "span": {
         "column": 26,
-        "end": 1307,
+        "end": 1384,
         "file": "apps/volume-quote.ts",
-        "line": 35,
-        "start": 1129
+        "line": 36,
+        "start": 1197
       }
     },
     {
@@ -391,10 +391,10 @@
             "k": "lit",
             "span": {
               "column": 13,
-              "end": 1202,
+              "end": 1270,
               "file": "apps/volume-quote.ts",
-              "line": 36,
-              "start": 1201
+              "line": 37,
+              "start": 1269
             },
             "type": {
               "k": "lit",
@@ -424,10 +424,10 @@
                     "ref": "l:sum",
                     "span": {
                       "column": 11,
-                      "end": 1259,
+                      "end": 1336,
                       "file": "apps/volume-quote.ts",
-                      "line": 38,
-                      "start": 1256
+                      "line": 39,
+                      "start": 1333
                     },
                     "type": {
                       "k": "num"
@@ -440,10 +440,10 @@
                         "ref": "l:units",
                         "span": {
                           "column": 36,
-                          "end": 1286,
+                          "end": 1363,
                           "file": "apps/volume-quote.ts",
-                          "line": 38,
-                          "start": 1281
+                          "line": 39,
+                          "start": 1358
                         },
                         "type": {
                           "k": "num"
@@ -454,10 +454,10 @@
                     "k": "call",
                     "span": {
                       "column": 24,
-                      "end": 1287,
+                      "end": 1364,
                       "file": "apps/volume-quote.ts",
-                      "line": 38,
-                      "start": 1269
+                      "line": 39,
+                      "start": 1346
                     },
                     "type": {
                       "k": "num"
@@ -468,10 +468,10 @@
                 "op": "add",
                 "span": {
                   "column": 11,
-                  "end": 1288,
+                  "end": 1365,
                   "file": "apps/volume-quote.ts",
-                  "line": 38,
-                  "start": 1256
+                  "line": 39,
+                  "start": 1333
                 },
                 "type": {
                   "k": "num"
@@ -480,44 +480,103 @@
             }
           ],
           "cond": {
-            "args": [
-              {
-                "k": "var",
-                "ref": "l:i",
-                "span": {
-                  "column": 19,
-                  "end": 1222,
-                  "file": "apps/volume-quote.ts",
-                  "line": 37,
-                  "start": 1221
+            "k": "logic",
+            "l": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:i",
+                  "span": {
+                    "column": 19,
+                    "end": 1290,
+                    "file": "apps/volume-quote.ts",
+                    "line": 38,
+                    "start": 1289
+                  },
+                  "type": {
+                    "k": "num"
+                  }
                 },
-                "type": {
-                  "k": "num"
+                {
+                  "k": "var",
+                  "ref": "l:orders",
+                  "span": {
+                    "column": 23,
+                    "end": 1299,
+                    "file": "apps/volume-quote.ts",
+                    "line": 38,
+                    "start": 1293
+                  },
+                  "type": {
+                    "k": "num"
+                  }
                 }
+              ],
+              "k": "num",
+              "op": "lt",
+              "span": {
+                "column": 19,
+                "end": 1299,
+                "file": "apps/volume-quote.ts",
+                "line": 38,
+                "start": 1289
               },
-              {
-                "k": "var",
-                "ref": "l:orders",
-                "span": {
-                  "column": 23,
-                  "end": 1231,
-                  "file": "apps/volume-quote.ts",
-                  "line": 37,
-                  "start": 1225
-                },
-                "type": {
-                  "k": "num"
-                }
+              "type": {
+                "k": "bool"
               }
-            ],
-            "k": "num",
-            "op": "lt",
+            },
+            "op": "and",
+            "r": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:i",
+                  "span": {
+                    "column": 33,
+                    "end": 1304,
+                    "file": "apps/volume-quote.ts",
+                    "line": 38,
+                    "start": 1303
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 37,
+                    "end": 1308,
+                    "file": "apps/volume-quote.ts",
+                    "line": 38,
+                    "start": 1307
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 3
+                  },
+                  "value": 3
+                }
+              ],
+              "k": "num",
+              "op": "lt",
+              "span": {
+                "column": 33,
+                "end": 1308,
+                "file": "apps/volume-quote.ts",
+                "line": 38,
+                "start": 1303
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
             "span": {
               "column": 19,
-              "end": 1231,
+              "end": 1308,
               "file": "apps/volume-quote.ts",
-              "line": 37,
-              "start": 1221
+              "line": 38,
+              "start": 1289
             },
             "type": {
               "k": "bool"
@@ -530,10 +589,10 @@
                 "k": "lit",
                 "span": {
                   "column": 16,
-                  "end": 1219,
+                  "end": 1287,
                   "file": "apps/volume-quote.ts",
-                  "line": 37,
-                  "start": 1218
+                  "line": 38,
+                  "start": 1286
                 },
                 "type": {
                   "k": "lit",
@@ -565,11 +624,11 @@
                     "k": "var",
                     "ref": "l:i",
                     "span": {
-                      "column": 35,
-                      "end": 1238,
+                      "column": 44,
+                      "end": 1315,
                       "file": "apps/volume-quote.ts",
-                      "line": 37,
-                      "start": 1237
+                      "line": 38,
+                      "start": 1314
                     },
                     "type": {
                       "k": "num"
@@ -578,11 +637,11 @@
                   {
                     "k": "lit",
                     "span": {
-                      "column": 39,
-                      "end": 1242,
+                      "column": 48,
+                      "end": 1319,
                       "file": "apps/volume-quote.ts",
-                      "line": 37,
-                      "start": 1241
+                      "line": 38,
+                      "start": 1318
                     },
                     "type": {
                       "k": "lit",
@@ -594,11 +653,11 @@
                 "k": "num",
                 "op": "add",
                 "span": {
-                  "column": 35,
-                  "end": 1242,
+                  "column": 44,
+                  "end": 1319,
                   "file": "apps/volume-quote.ts",
-                  "line": 37,
-                  "start": 1237
+                  "line": 38,
+                  "start": 1314
                 },
                 "type": {
                   "k": "num"
@@ -614,10 +673,10 @@
             "ref": "l:sum",
             "span": {
               "column": 10,
-              "end": 1305,
+              "end": 1382,
               "file": "apps/volume-quote.ts",
-              "line": 40,
-              "start": 1302
+              "line": 41,
+              "start": 1379
             },
             "type": {
               "k": "num"
@@ -664,10 +723,10 @@
       },
       "span": {
         "column": 26,
-        "end": 1307,
+        "end": 1384,
         "file": "apps/volume-quote.ts",
-        "line": 35,
-        "start": 1129
+        "line": 36,
+        "start": 1197
       },
       "specs": null,
       "throws": {
