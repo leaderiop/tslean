@@ -3,7 +3,7 @@ id: T-P0-64
 title: "The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf10-impl-T-P0-64
 claimed_at: "2026-11-30T06:09:54Z"
 size: S
@@ -23,7 +23,7 @@ ccr: CCR-EL-253
 
 # T-P0-64 — Front census freshness
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** the T-P2-12 reviewer (claude-reviewer-p212, 2026-09-30), explaining why the end-to-end census counts 564 declaration outcomes and the committed front census 558.
 
 ## Goal
@@ -116,3 +116,18 @@ The committed `qadi.json` was last written by T-P1-16 (`a92ecb98`, 2026-09-28): 
   - `check-ccr` (249 registered, 249 cited), `check-dod-table` (43 rows, 30 modules agree), `check-links` and `check-registries` → exit 0.
   - `git diff --name-only main...HEAD` → the same 5 files, no tracker.
 - The implementer's full `pnpm check` ran on the pre-rebase tree `9756d2a6` (baseline-only, first entry). The reviewer's full run on the final rebased tree is still due (§9).
+
+### 2026-11-30T09:10Z · wf10-rev-T-P0-64 · review → done
+- Reviewed independently (not from the implementer's log) on `28dec92c`, whose merge-base is `main` `6cf9c2b1` (no rebase needed; main had not moved).
+- §9.1 diff: 5 files (task file, `qadi.json`, `scripts/check-steps/71-census-freshness.mjs`, `spec/process/definitions-of-done.md` row 49 + rev 1.109, `spec/README.md` rev 1.253 / CCR-EL-253), all in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Out of scope respected (no front-end code change).
+- Acceptance re-run:
+  - `node --experimental-strip-types scripts/tsl-census.mjs` twice (qadi `a3ac039a`, `packages/core` clean) → exit 0, `47/989 declarations extract across 73 modules`; both outputs `cmp`-identical to each other and to `git show HEAD:.reports/tsl/census/qadi.json`.
+  - Delta explanation verified by my own replays: current code on a `git archive` export of qadi `dd4d2479` → 31/564; per-module diff against `a92ecb98`'s file (41/558) is exactly the Leg 1 list (AttributeResolver, CustomPredicate, Decision, DecisionCache, DecisionHistory, Errors, Evaluate 4→0, EvaluationId, FieldPath, Permission, Policy 3→5, PortMetrics, RelationshipResolver, SecurityLabel 3→5, SignatureHistory, TraceDiff); dd4d2479 → main's c75220e8 file: only Policy 5/92→5/88 (Leg 2); main's file → branch file: 34 new modules 14/298, 3 removed, 23 changed, 4 code-only, exactly the Leg 3 list. Spot-checked codes: Decision `TRACE_TAGS` E401, Permission `isValidSegment` E313, TraceDiff `sameFields` E303, Errors `errorCode` E214, DecisionCache `CACHE_OUTCOMES_BY_OUTCOME` E244. Commit-level attributions inside Leg 1 not re-bisected.
+  - `node scripts/check-steps/71-census-freshness.mjs` → exit 0, fresh (61 s); with `main`'s old file → exit 0, `fresh (31/560 …, qadi @ c75220e8)`. `find ../qadi -newer <marker>` after the step → nothing (read-only on qadi; scratch removed).
+  - `pnpm check` (full, once, detached, on `28dec92c`) → exit 1, vitest only: 11948 tests, 3 KNOWN-FAILURE `evaluate-decision.differential`, 3 unexpected: `packages/cli/test/drt.test.ts` "the right version but `lake build tsl-oracle` fails" (fake lake, "toolchain is not the pinned", known load flake) and `packages/translate/test/scale-translate.test.ts` "5,000 methods of one class" / "5,000 top-level functions" (ratio 3.06 vs < 3, timing). Re-run alone: scale-translate 5/5 passed (loadavg 11.67 16.97 21.74), drt.test.ts 30/30 passed (loadavg 12.09 16.97 21.71). Neither file is touched by this diff. All 91 other steps ok, incl. `71-census-freshness 73109` ms (`fresh (47/989 …, qadi @ a3ac039a)`), 14-determinism, 10, 11.
+- Mutation probes (mine, each reverted): R1 `module-init.ts:1081` `TSL-E244`→`TSL-E243` (codes only, counts unchanged) → step exit 1, names Decision, DecisionCache, JsonHazard, Lifecycle, RenderablePredicate (killed). R2 `tsl-census.mjs:386` `toFixed(4)`→`toFixed(3)` → exit 1 "module rows equal; difference in the summary" (killed). R3 a `git clone --shared` stand-in of qadi at a3ac039a with an uncommitted edit to `Policy.ts`, via `QADI_SRC` → exit 0 fresh (dirty tree ignored, as intended). Survivors: none.
+- Cheap gates: `pnpm typecheck:packages` 0; `check-front-hygiene` ok; `check-plan` 0; `check-registries`, `check-links`, `check-ccr`, `check-dod-table` 0; vitest `test-tree-purity`, `check-dod-table`, `check-plan`, `vitest-projects`, `tsl-census-readonly`/`e2e` → 240 passed.
+- R4: no D-11 artifact listed or changed; `qadi.json` checked fresh by step 71 on the final tree.
+- Deviations judged: (1) the two append-only spec files and the post-claim CCR plan commit `f1cee3a0` are required by meta-gate 17 and §8; accepted (note: `f1cee3a0` committed only the task file, trackers were unaffected). (2) T-TRK-29 `depends_on` edit in the claim commit: required by V10, precedent T-P0-53/T-P2-33; accepted. (3) `qadi.sha` as the pin: accepted; T-TRK-29's Decision text (c75220e8 vs HEAD of the day) now resolves to "pin the commit the committed file records (a3ac039a)", which this task proved reproducible; its implementer should re-read it on claim and also adapt step 71. (4) gate instead of documented rule: accepted (~60–75 s). (5) one retry on extra `extraction-failed` rows: not a weakening (a persistent difference fails). (6) rebase conflict resolution checked (1.252 T-P4-14 kept, 1.253 this task).
+- Observation (non-blocking): step 71 has no unit test of its own (skip/fail branches are covered only by these manual probes), like most check-steps.
+- Baseline-only: yes (3 KNOWN-FAILURE + 3 load/timing flakes that pass alone, files not touched by the diff).
