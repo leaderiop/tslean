@@ -3,9 +3,9 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf10-impl-T-P5-07
+claimed_at: "2026-11-30T05:03:35Z"
 size: M
 priority: normal
 depends_on: [T-P5-02, T-P4-03, T-P4-05]
