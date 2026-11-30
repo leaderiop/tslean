@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.8 |
+> | Revision | 1.9 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.9 (2026-11-30): CCR-EL-256 — T-CHK-EXIT (D-09; the CHK exit amendment of 2026-10-05) states the tuple limits in the `TupleType` row. A tuple is a product, not a list: an array method or external on a tuple receiver (`map`, `filter`, `flatMap`) is `TSL-E500` and a mutating one (`reverse`, `sort`) is the front's `TSL-E313`; a tuple widened member by member into another tuple type (`[number, Circle]` into `[number, Shape]`) or into an array type is `TSL-E512`, since no tuple-to-tuple conversion exists. Measured on `main` with throwaway probes through `extractTypeValid` and `translate`; EL-COMP-008 revision 1.34 already lists both refusals. No behaviour, key or code changes. |
 > | Change History | 1.8 (2026-11-29): CCR-EL-245 — T-FLOW-24 (C01.18): the `AsExpression` row states the semantics of a union-arm cast. `s as Circle` with `s` a tagged union and `Circle` one of its arms is a projection with the total semantics of `x!`: the arm's record where the value is that variant, a model failure (`ModelError.unsupported`) where it is another, the cast's recorded `cast` assumption (ASSUMED) being violated. Node continues with the other variant's value there (`.r` of a `Square` reads `undefined`); the divergence is the documented class "assumed cast violated", never a proven claim. A union cast to another union stays refused (`TSL-E512`). |
 > | Change History | 1.7 (2026-11-29): CCR-EL-243 — T-BLT-33 (C03.40): the `NonNullExpression` row and a note below the expressions table state what `x!` does in each position. On a plain operand it is the assumed unwrap (`getDM`, a model failure on `undefined`); inside an optional chain the same `nonNull` assumption is absorbed by the chain's single `Option`, so a present chain whose member returns `undefined` is `undefined` in Lean where Node throws a `TypeError`: the assumption being false, recorded, not a model failure. Making it a model failure is rejected (the absent chain would fail too). No code change; `packages/translate/test/nonnull-in-chain.test.ts` pins both emissions. |
 > | Change History | 1.6 (2026-11-29): CCR-EL-242 — T-BLT-25 (C03.25, C03.24): the `NewExpression` row states that `new Map()` carries the Lean type of its result (`JsMap.empty` names no value type; a receiver position or the copy constructor gave Lean none to synthesize), and records enum and literal-union Map keys as a deliberate limit refused by kind (TSL-E113 for the Map type, TSL-E205 for the entries constructor whose result is one); a Set of a literal union stays modelled. |
@@ -135,7 +136,7 @@ per type).
 | `FunctionType` | modelled | `fn` type |
 | `ConstructorType` | refused (TSL-E107) | TSL-E107 — constructor types |
 | `ArrayType` | modelled | `array` |
-| `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115 |
+| `TupleType` | modelled | `tuple`; rest/optional members refuse TSL-E115. **Deliberate limits** (EL-COMP-008 revision 1.34, `TSL-E500` and `TSL-E512`): a tuple is a product, not a list, so an array method or external called on a tuple receiver (`t.map(f)`, `t.filter(p)`, `t.flatMap(f)`) is refused `TSL-E500`, and a mutating one (`t.reverse()`, `t.sort()`) is refused `TSL-E313` by the front; there is no tuple-to-tuple conversion, so a tuple flowing into a tuple type of other member types (widened member by member: `[number, Circle]` into `[number, Shape]`, `[number, string]` into `[number, string \| undefined]`) is refused `TSL-E512`, as is a tuple flowing into an array type |
 | `OptionalType` | modelled | option wrapping |
 | `RestType` | refused (TSL-E115) | TSL-E115 — rest members in tuples |
 | `UnionType` | modelled | string-literal unions → enum; one-sided undefined/null → option; both null and undefined with another member → TSL-E123; discriminated unions; otherwise TSL-E103 |
