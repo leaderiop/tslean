@@ -122,7 +122,7 @@ Data-driven prioritization replaces guesswork. The ranking shows which language 
   - `pnpm typecheck:packages` → exit 0
   - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"
   - `node scripts/check-extract-callers.mjs` → ok
-  - `pnpm vitest run tests/census-generality.test.ts tests/vitest-projects.test.ts` → 24 + 7 passed (30 at the gate run, then 1 case added for I3)
+  - `pnpm vitest run tests/census-generality.test.ts tests/vitest-projects.test.ts` → 23 + 7 = 30 passed (the I3 case is assertions added to an existing test, before this run)
   - no `packages/**` edit, so no TSIR/Lean/digest `--check` applies
 - Scope: `git diff --name-only main...HEAD` → 20 paths, all inside touches (`.plan/phases/P6-generality/tasks/*` covers the new and removed task files). Tracker diff is empty. No spec/ change, no CCR.
 - For the reviewer:
