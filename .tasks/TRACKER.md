@@ -31,6 +31,7 @@ Sizes: S = 147, M = 80, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run |  | S | process | — |
 | [T-CHK-46](epics/CHK/tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id |  | M | front | — |
+| [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused |  | M | translate | — |
 
 ## 3. External waits
 
@@ -38,7 +39,6 @@ Sizes: S = 147, M = 80, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P2-33 | `claimed` | wf10-impl-T-P2-33 | T-OUT-23, T-OUT-24 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger
