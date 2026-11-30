@@ -3,7 +3,7 @@ id: T-P3-07
 title: "Ownership corpus: positive and negative fixtures"
 phase: P3
 lane: front
-status: review
+status: done
 owner: wf9-impl-T-P3-07
 claimed_at: 2026-11-30T04:33:54Z
 size: M
@@ -84,3 +84,23 @@ The corpus is the P3 gate (KPI-GATES row 1) and later the regression net when P8
   3. E300/E301/E306/E307 negatives are refused in production by E313/E314 (the lowering runs first); the file name carries the pass code, asserted with `keepReceiverMutation`, and the production code is asserted too.
 - Open: (a) spec 007 §2 and §10 say a borrowed-local write MUST be TSL-E312 and a `this` write TSL-E311, which no pass emits; sound (refused by other codes) but the spec text overstates. For T-P3-09/T-P3-EXIT to decide whether to reword the spec or file a producer. (b) T-P3-10 (touches `packages/front/test/**`) will turn `E243-uncontracted-external.ts`'s rule into a produced code; it should then add an E309 negative and drop the `NO_PRODUCER` row. (c) T-P0-63 (in flight) only removes TSL-E300 over-refusals; the corpus' E300 shapes are true escapes and the R-Escape positive's local builder already extracts under `keepReceiverMutation`, so no conflict is expected, but its reviewer should run this file.
 - Next: the reviewer re-runs `pnpm vitest run packages/front/test/ownership-corpus.test.ts` and the cheap gates; T-P3-09 may cite `fixtures/ownership/` as the enforcing corpus for ADR-EL-012 invariants.
+
+### 2026-11-30T05:35Z · wf9-rev-T-P3-07 · review → done
+- Reviewed (PROTOCOL §9, order 1-5) from `../tsl-T-P3-07`; the implementer's log was not trusted.
+- Diff: 34 files, all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No `spec/` change (no CCR needed), no new diagnostic code, provenance row present (`planned` is the README's birth category, line 21). Every counterexample of spec 007 (§2, §3, §4, §4a, §5, §6, §7, §8, §9 R-Capture and R-External, §10 accessor, reflected realm operation, `await`, `this`) has a negative fixture, and every §11 code has a positive one.
+- Deviations, judged against evidence:
+  1. Own `fixtures/ownership/tsconfig.json` instead of extending `fixtures/tsconfig.json`: accepted. `packages/cli/src/pipeline/layout.ts:31` makes `fixtures/tsconfig.json` the verified corpus project, and `scripts/check-fixture-types.mjs` checks it, so extending its include would pull 30 refusing modules into the corpus report. Type validity of the ownership corpus is enforced by `assertTypeValid` (probe M7 of the implementer) and by `npx tsc -p fixtures/ownership/tsconfig.json --noEmit` → exit 0.
+  2. `NO_PRODUCER` for TSL-E309/E311/E312: accepted. `grep -rnE '"TSL-E31[12]"|E31[12]\b' packages/*/src scripts` → no hit; TSL-E309 appears only in comments (`effects.ts:235`, `lower/module-init.ts:46`). The test is a tripwire: a future producer fails "a code with no producer is not emitted anywhere".
+  3. Production codes E313/E314 ahead of the pass codes: accepted; both modes are asserted per declaration.
+- Acceptance (re-run):
+  - `pnpm vitest run packages/front/test/ownership-corpus.test.ts` → exit 0, 112 passed (before and after the rebase)
+  - every rule has ≥ 1 negative and ≥ 1 positive: the "every rule of spec 007 §11" block, 15 codes read from the spec, green; checked by hand against the §11 table
+  - `pnpm check` (rebased tree 79120dda, onto main 6d7ebfa4) → exit 0, `run-check: all steps passed`, 90 steps ok (72-tsir-goldens, 74/75/77, 90-report-claims included); vitest 11838 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, ratchet OK; no other failure, no flake. Load during the run up to 81.9.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (531 valid, stale-tracker warning expected on a branch); `node scripts/check-fixture-types.mjs` → 0; `node scripts/check-extract-callers.mjs` → ok; `pnpm vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts packages/front/test/front-hygiene.test.ts packages/front/test/ownership-integration.test.ts` → 702 passed.
+- Mutations (independent of the implementer's; each restored, tree clean after): A R-LiveIteration off (`ownership/local.ts`) → 1 failed; B collection R-Identity off (`ownership/integrate.ts`) → 2 failed; C E308 recoded to E302 (`adapters/async.ts`) → 2 failed; D a refused `===` added to a positive fixture → 2 failed; E a negative made safe (`a.n === b.n`) → 3 failed; F the E311 `NO_PRODUCER` row dropped → 2 failed; G a TSL-E315 row added to the spec's §11 table → 2 failed; H the test ignores the `kept` expectations → 9 failed; I the method removed from `E214-this-mutation.ts` → 3 failed; K the JS of `E306-live-iteration.ts` changed → 1 failed; L a positive's `kept: []` dropped → 1 failed. Survivors: none.
+- Rebase: onto main 6d7ebfa4; one conflict in the append-only `fixtures/README.md` provenance rows (T-P5-06's `apps/json-keys.ts` row), both rows kept, main's first.
+- R4: the task lists no regenerated artifact; steps 72/74/77 and the digest test green on the rebased tree, nothing regenerated.
+- Baseline-only: yes
+- Nits (non-blocking): (a) the Node test of `E307-throw-after-mutation.ts` checks the throw and the normal return but not the comment's stated partial mutation (`cell.n === -1` after the catch), because `setThenCheck` is module-private; (b) `readsAcrossAwait(0) === 43` depends on the preceding `writesAcrossAwait(41)` in the same file (module state across tests); (c) vite prints a `dynamic-import-vars` warning for the template-literal `import()` in the test (harmless).
+- Open (carried over, recommended for filing): spec 007 §2 and §10 say TSL-E312/TSL-E311 MUST be emitted, and no pass emits them. The implementer recorded this for T-P3-09/T-P3-EXIT but filed no task; T-P3-09's Goal does not name it, so the P3 exit should check it.
+- Protocol conflict reported: the workflow ran up to 10 agents at once, while PROTOCOL §14 caps concurrent agents at 5.
