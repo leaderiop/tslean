@@ -3,7 +3,7 @@ id: T-OUT-14
 title: "A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: wf8-impl-T-OUT-14
 claimed_at: 2026-11-30T02:45:10Z
 size: S
@@ -80,12 +80,12 @@ A record literal with a lambda field that needs a `do` block, followed by anothe
 - **New at the interface:** `constant-record-lambda-field.test.ts`. **Deleted:** none. **Kept:** every emitted-text row that matches a lambda inside a record literal in a local initialiser, `return` or spread source.
 
 ## Acceptance criteria
-- [ ] Every failing position of the Why table (module constant, call argument, nested-call argument, method-call argument, array element, nested record field, conditional arm, assignment, two lambda fields) elaborates and agrees with Node (or is refused, located) — `pnpm exec vitest run packages/translate/test/constant-record-lambda-field.test.ts`.
-- [ ] The positions that parsed before (local initialiser, `return`, spread source, tuple element, lambda last) are unchanged or each change is justified.
-- [ ] Mutation proof, KILLED/SURVIVED: the separator layout is dropped -> KILLED by the Lean rows; a fix that covers only the module-constant position (not the call-argument position) -> KILLED by the call-argument row; a record literal in a local initialiser or `return` changes text -> KILLED by the control rows.
-- [ ] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] Every failing position of the Why table (module constant, call argument, nested-call argument, method-call argument, array element, nested record field, conditional arm, assignment, two lambda fields) elaborates and agrees with Node (or is refused, located) — `pnpm exec vitest run packages/translate/test/constant-record-lambda-field.test.ts`.
+- [x] The positions that parsed before (local initialiser, `return`, spread source, tuple element, lambda last) are unchanged or each change is justified.
+- [x] Mutation proof, KILLED/SURVIVED: the separator layout is dropped -> KILLED by the Lean rows; a fix that covers only the module-constant position (not the call-argument position) -> KILLED by the call-argument row; a record literal in a local initialiser or `return` changes text -> KILLED by the control rows.
+- [x] Corpus and TSIR goldens byte-identical or each change justified; DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - **The layout rule is Lean's, not the translator's:** probe the printed text with the compiler, never a regex alone.
@@ -96,3 +96,21 @@ A record literal with a lambda field that needs a `do` block, followed by anothe
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T03:31Z · wf8-impl-T-OUT-14 · in-progress → review
+- Did: root cause (probed with `lake env lean`): Lean reads structure-instance fields with `sepByIndent`, so every field after the first must start at a column >= the first field's; a multi-line field value (a lambda's `do` block) ends on a line indented by its position, so the next `, k :=` sat left of `g` whenever the literal's prefix was long. The "parsing" positions (local initialiser, `return`, tuple element) parsed only by prefix width: the same local initialiser under a long name failed (new row `localInitLongName`). Fix, option (a) of D-05, at the one printer: `recordTerm` in `packages/translate/src/expr.ts`, now used by the `object`, `spreadUpdate` and `spreadMerge` cases. When a field other than the last is multi-line, the record prints as the constructor applied to named arguments, `(.mk (g := …) (k := …) : T)` (arguments inside parentheses carry no column rule; `.mk` resolves through the expected type, an abbrev included); a structure update applies one field per `with` layer, `({ ({ t with g := … } : T) with z := … } : T)`. Every other record keeps its exact text. New `packages/translate/test/constant-record-lambda-field.test.ts` + `fixtures/constant-record-lambda-field/` (one row per position of the Why table, 3 arguments each, Node vs Lean `#guard`; text controls; a wrong-value control).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/constant-record-lambda-field.test.ts` exit 0, 5/5 (17 previously failing entry points + 8 controls, 75 guards, elaborate and agree with Node; before the fix 2 failed with `unexpected identifier; expected '}'`, commit 75cd25ef)
+  - controls: `LAST`, `makeLambdaLast` (a `return`), `plainRecord` (a local) keep their exact text (asserted). Changed and justified: `localInit`, `makeLiteral` (a `return`), `spreadSource`, `tupleElement` now print `.mk`: each holds a multi-line field before another field and parsed only by column luck (the long-name row proves the local initialiser fails under the old layout); a position-independent rule at one place cannot keep them, and Lean elaborates them under the new layout with the same Node results.
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0 (135 files byte-identical); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (50 byte-identical); the digest is unchanged (the corpus is unchanged)
+  - `pnpm check` (full, detached, final code tree) exit 0, `run-check: all steps passed`; vitest 3 failed | 10950 passed, the 3 being the KNOWN-FAILURE `evaluate-decision.differential` tests; check-step 80-drt-pr: 94 functions, 18203 cases, divergences 0
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (526 tasks valid)
+- Tree: 89eac841c26b9bc97a291a0be14ae2662a68d53b (before this handoff commit); base main dcd3867f
+- Baseline-only: yes
+- Probes: M1 layout dropped (`layout = false`) -> KILLED (Lean row + layout row); M2 fix only at the module-constant position (the old layout when `ctx.locals.size > 0`) -> KILLED (the Lean rows of callArg and the other in-function positions); M3 every record re-laid (`layout = true`, the local initialiser / `return` controls change text) -> KILLED (control-text row; Lean still elaborates, so `.mk` is valid everywhere). Survivors: none.
+- Regenerated artifacts: unchanged (corpus, TSIR goldens, digest)
+- Flakes: none. The first full run failed only on `tests/vitest-projects.test.ts` (d) (the new Lean-probing test was not in `SPAWNING_TESTS`) plus the 3 baseline tests; fixed by Deviation 1, the second run is green. Load average at the end: 16.67 28.16 27.32.
+- Evidence: commits 75cd25ef (failing test), 9d33303b (fix), 87da1a11 (vitest.config.ts); the full-check log is the worktree's `.tmp/full-check.log`
+- Deviations: 1. `vitest.config.ts` (outside `touches`): one line, `packages/translate/test/constant-record-lambda-field.test.ts` added to `SPAWNING_TESTS`, required by `tests/vitest-projects.test.ts` (d) for any test that reaches `lean-probe.ts` (T-OUT-11 listed the same file for the same reason). No open task touches `vitest.config.ts` (T-TRK-37 only mentions it; its touches exclude it). PROTOCOL §7 then requires the full run: done, green. Accept or reject. 2. The `spreadMerge` printer also goes through `recordTerm` (same file, same defect class: its fields are `sepByIndent` too); its text is unchanged unless a non-last field is multi-line.
+- Open: none
+- Next: the reviewer re-runs the new test file and the full check; the corpus holds no literal with a multi-line non-last field, so no corpus text changes.
