@@ -3,7 +3,7 @@ id: T-P5-03c
 title: "DRT support for Effect functions"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf9-impl-T-P5-03c
 claimed_at: 2026-11-30T04:07:56Z
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-03c — DRT support for Effect functions
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -121,3 +121,23 @@ The DRT gate must cover the Effect corpus (review I8).
   - [ ] F4 — three runner verdicts are implemented but untested: a Layer builder that throws → `runner: not-effect` with the builder's name (R19); a module whose `effect` cannot be resolved → `runner: effect-runtime` (R20; a module written outside the repository, e.g. under `os.tmpdir()`, with no `effect` import reproduces it); a call-stack overflow in the call itself, before any Effect exists → `{ k: "stack" }` (R21).
 - Baseline-only: n/a (no full run on a bounce)
 - Next: implementer adds the tests (effect.test.ts only, within touches), re-runs its 14 + these 10 mutations, sets `status: review`.
+
+### 2026-11-30T06:00Z · wf9-impl-T-P5-03c · in-progress → review
+- Did: review findings F1-F4 fixed, tests only (`packages/drt/test/effect.test.ts`, within touches; `effect.ts` / `tsrunner.ts` unchanged). 10 new tests (27 → 37) and new edge exports (`Sink` port, `putsTagged`, `putsPlain`, `leavesTagged`, `leavesPlain`, `diesTagged`, `throwsAfterPlain`, `overflowsBefore`, `throwingLayer`):
+  - [x] F1: replies [1, 2] and `count(3)` returns the 3rd call's reply: 2 (repeat-last), 1 under cycling.
+  - [x] F2: a `Data.TaggedError` as a stub op argument (`portCalls[0].args`), left in an argument (`argsAfter`), and inside a die value (`Effect.die({ e })`) each come back as `{ id, _tag: "NotFound" }` with prototype `Object.prototype`, not an `Error`.
+  - [x] F3: exact erased paths `$arg1.p` (class instance left in the 2nd argument), `$port1.arg0` (class instance passed on the 2nd recorded port call; the 1st call's number argument is not erased), and `$arg0.p` on the `threw` path (`throwsAfterPlain`).
+  - [x] F4: a throwing Layer builder → `runner: not-effect`, message names `throwingLayer` and its error; a module under `os.tmpdir()` with no `effect` import → `runner: effect-runtime` for a constant and a function run (a shadowing `node_modules/effect` that throws on load is written next to it, so the case is deterministic even when `TMPDIR` points inside the repository, as in these worktrees); a call-stack overflow while computing the call's argument (`Effect.succeed(deep(n))`) → `{ k: "stack" }`, and the worker serves the next run.
+- Acceptance:
+  - `pnpm vitest run packages/drt/test/effect.test.ts` → exit 0, 37 passed
+  - `pnpm vitest run packages/drt/test` → exit 0, 10 files, 339 passed (loadavg 32.46)
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`)
+  - `node scripts/check-plan.mjs` → exit 0 (530 tasks valid; stale-tracker warning by design on a branch)
+  - full `pnpm check` not re-run: the diff since the last full run (c546adef, baseline-only) is test-only in `packages/drt/test/effect.test.ts` (§7 does not require it; the reviewer's §9 step 5 run covers the final tree)
+  - `git diff --stat main...HEAD` → only the 3 touches and this task file; no tracker change
+- Mutations (scripted, effect.test.ts as the killer, source restored after each): the reviewer's 10 survivors R1, R3, R4, R5, R6, R7, R19, R20, R21, R22 → all KILLED (each by exactly 1 test); the 14 earlier mutations (layers not provided, failure as defect, no record copy, walk ignoring data, no stack verdict in a defect, reply index unbounded, no fiber interrupt, others = 0, sync throw as defect, port calls not recorded, data reading in ordinary calls, symbol-key facts dropped, interrupt as empty, not-an-Effect check removed) → all KILLED. Survivors: none.
+- Tree: 4f4100328878fc1aacedbf931604b77d4fdc2b7a (HEAD b0ea38d7, before this entry)
+- Baseline-only: n/a (no full run; see above)
+- Deviations: none new (1-3 accepted by the reviewer).
+- Open / Next: as in the 05:45Z entry (T-P5-11 after T-P5-03b).
