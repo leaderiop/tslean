@@ -8,7 +8,7 @@ owner: wf7-impl-T-FLOW-28
 claimed_at: "2026-11-30T00:10:11Z"
 size: S
 priority: normal
-depends_on: [T-FLOW-26, T-FLOW-17]
+depends_on: [T-FLOW-26, T-FLOW-17, T-FLOW-27]
 human_gate: null
 touches:
   - "packages/translate/src/convert.ts"
