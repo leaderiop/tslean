@@ -29,6 +29,7 @@ const array = (elem: TsirType, readonly = false): TsirType => ({ k: "array", ele
 const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
 const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null })
 const NIL: TsirType = { k: "undef" }
+const VOID: TsirType = { k: "void" }
 
 const id = (name: string): string => `t:input.ts#${name}`
 const rec = (name: string, fields: ReadonlyArray<readonly [string, TsirType, boolean?]>): TsirTypeDecl =>
@@ -112,6 +113,9 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a record into an option of another declaration is some of the rebuilt record", from: R("Src"), to: option(R("Dst")), lean: `(some (let x := v; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst)))`, absent: ["note"] },
     { name: "option → option of another declaration maps the payload", from: option(R("Src")), to: option(R("Dst")), lean: `(_root_.Option.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) v)`, absent: ["note"] },
     { name: "an optional slot (target Option T) takes some", from: STR, to: option(STR), lean: "(some v)", absent: [] },
+    // T-FLOW-28: the value of an optional void call (`void | undefined`) at a `void` target is discarded
+    { name: "void | undefined into void is discarded", from: option(VOID), to: VOID, lean: "(_root_.Function.const _ () v)", absent: [] },
+    { name: "fn: a result void | undefined at a void calling result is discarded", from: fn([], option(VOID)), to: fn([], VOID), lean: "(fun () => v () >>= fun r_1 => pure (_root_.Function.const _ () r_1))", absent: [] },
     // arrays
     { name: "array → array element-wise", from: array(R("Src")), to: array(R("Dst")), lean: `(_root_.List.map (fun x => (let x := x; ({ a := x.a, ${NOTE_NONE} } : TsLeanCorpus.Input.Record_Dst))) v)`, absent: ["[].note"] },
     { name: "array of variants into an array of the union", from: array(R("VarA")), to: array(R("Tag")), lean: "(_root_.List.map (fun x => (TsLeanCorpus.Input.Union_Tag.A x)) v)", absent: [] },
@@ -198,6 +202,13 @@ describe("the conversion catalogue (convert.ts#conversion)", () => {
     { name: "a function value that declares more parameters than its calling type", from: fn([NUM, NUM], NUM), to: fn([NUM], NUM), detail: /\(num, num\) => num → \(num\) => num has no conversion/ },
     { name: "an option into its payload where no assertion unwraps it", from: option(R("Src")), to: R("Src"), detail: /Src \| undefined → Src has no conversion/ },
     { name: "a boolean into a number", from: BOOL, to: NUM, detail: /bool → num has no conversion/ },
+    // T-FLOW-28: `void | undefined` → `void` is for a `void` target only
+    { name: "void | undefined into a number", from: option(VOID), to: NUM, detail: /void \| undefined → num has no conversion/ },
+    { name: "void | undefined into a string", from: option(VOID), to: STR, detail: /void \| undefined → str has no conversion/ },
+    { name: "void | undefined into an option of a number", from: option(VOID), to: option(NUM), detail: /void \| undefined → num \| undefined has no conversion/ },
+    { name: "number | undefined into void (only a void payload is discarded)", from: option(NUM), to: VOID, detail: /num \| undefined → void has no conversion/ },
+    { name: "void | null into void (only the undefined option of a void call)", from: { k: "option", some: VOID, none: "null" }, to: VOID, detail: /void \| null → void has no conversion/ },
+    { name: "fn: a result void | undefined at a number calling result", from: fn([], option(VOID)), to: fn([], NUM), detail: /\(\) => void \| undefined → \(\) => num has no conversion/ },
   ]
 
   it.each(REFUSALS)("refuses: $name (TSL-E512)", (row) => {

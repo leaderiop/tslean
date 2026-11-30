@@ -27,6 +27,7 @@ import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
  *  - record → union: the variant constructor, when the source is the variant's own record; or, for a separately
  *    declared record, the variant its discriminant names, rebuilt into the variant's record, then injected;
  *  - option → option (`Option.map`), a value → option (`some`), `undefined` / `null` → option (`none`);
+ *  - `void | undefined` → `void`: the value is discarded (no caller reads a `void` value, T-FLOW-28);
  *  - array → array, element-wise (`List.map`);
  *  - `fn` → `fn`: parameters converted contravariantly, the result covariantly, over the parameters the VALUE
  *    declares (a 1-parameter callback at a 3-parameter calling type is never expanded to 3);
@@ -205,6 +206,13 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   // with a packed list at each call site, while the other takes its arguments one for one (`tsir/0.6`, T-CHK-25). A
   // rest function and a one-list-parameter function have the same Lean type and are different calling conventions.
   if (sameLean !== undefined && sameLean === leanKey(dst, scope) && restMarks(src, scope) === restMarks(dst, scope)) return "identity"
+
+  // `void | undefined` → `void` (T-FLOW-28): the value of an optional void call (`cb?.()`) returned where the target is
+  // `void` (a declared result, a callback's result). No caller reads a `void` value, so it is discarded; the effect of
+  // the call is in the bindings, which stay. A `void` target only: into anything else the option is refused below.
+  if (dst.k === "void" && src.k === "option" && src.none === "undef" && unaliased(src.some, decls).k === "void") {
+    return { apply: (term) => `(_root_.Function.const _ () ${term})`, absent: [] }
+  }
 
   if (dst.k === "option") {
     if (isNilType(src)) return { apply: () => "none", absent: [] }
