@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 67 |
-| `claimed` | 8 |
+| `todo` | 66 |
+| `claimed` | 9 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -202,7 +202,7 @@ Sizes: S = 108, M = 136, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-30](phases/P2-translator/tasks/T-P2-30-array-index-callbacks-slice-interpreted.md) | Interpret ReadonlyArray#every/some with an index callback and ReadonlyArray#slice through the facade, and drop the FieldPathShape hypotheses ExtEvery/ExtSlice | translate | M |  | T-P2-11i, T-P2-22 |  | `done` | claude-impl-p230 |
 | [T-P2-31](phases/P2-translator/tasks/T-P2-31-local-builder-rebinding.md) | Accept local builders: emit `push`/`unshift`/`pop`/`shift`/`splice`, `Map#set/delete/clear`, `Set#add/delete/clear` on an owned, non-escaping local as a rebinding, narrowing TSL-E313, and re-port the groupByHead theorems | translate | M |  | T-P0-47, T-P3-02, T-P2-11k, T-P2-11m |  | `todo` | — |
 | [T-P2-32](phases/P2-translator/tasks/T-P2-32-while-loop-emission.md) | Emit TSIR `loop` statements (while / for(;;) / do-while): stmt.ts drops them silently today | translate | M | ★ | — |  | `done` | omp-translate-32 |
-| [T-P2-33](phases/P2-translator/tasks/T-P2-33-try-state-threading.md) | Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state | translate | M |  | T-P2-32 |  | `todo` | — |
+| [T-P2-33](phases/P2-translator/tasks/T-P2-33-try-state-threading.md) | Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state | translate | M |  | T-P2-32 |  | `claimed` | wf10-impl-T-P2-33 |
 | [T-P2-34](phases/P2-translator/tasks/T-P2-34-cross-module-refusals.md) | Close translator refusals across modules (TSL-E507 for a user in another module) and count them in the census | translate | S |  | T-P2-32 |  | `done` | claude-impl-ref01 |
 | [T-P2-35](phases/P2-translator/tasks/T-P2-35-loop-run-reasoning.md) | Reasoning principles for `TsLean.Loop.run`: measure termination, value, and a port of the while-loop example to the emitted shape | lean | M |  | T-P2-32 |  | `done` | omp-lean-235 |
 | [T-P2-36](phases/P2-translator/tasks/T-P2-36-narrow-translator-refusals.md) | Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let` | translate | M |  | T-P2-32 |  | `todo` | — |

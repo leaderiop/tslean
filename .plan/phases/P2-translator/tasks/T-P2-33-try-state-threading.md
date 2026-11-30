@@ -3,22 +3,26 @@ id: T-P2-33
 title: "Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf10-impl-T-P2-33
+claimed_at: 2026-11-30T05:06:54Z
 size: M
 priority: normal
 depends_on: [T-P2-32]
 human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/test/loops.test.ts"
+  - "packages/translate/test/stmt.test.ts"
+  - "packages/translate/test/switch-default-only.test.ts"
   - "lean/TsLean/Loop.lean"
   - "lean/TsLean/Tests/Loop.lean"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: [TSL-C1]
 adrs: [ADR-EL-010]
 evidence: []
+ccr: CCR-EL-252
 ---
 
 # T-P2-33 — `try` blocks that assign enclosing locals
