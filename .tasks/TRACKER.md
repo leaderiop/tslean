@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 31 | 0 | 39 | 75 % |
+| [TRK](epics/TRK/README.md) | 7 | 0 | 0 | 0 | 0 | 0 | 32 | 0 | 39 | 77 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 30 | 0 | 36 | 88 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 1 | 2 | 0 | 0 | 0 | 0 | 44 | 0 | 47 | 88 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 27 | 3 | 0 | 0 | 0 | 0 | 221 | 0 | 251 | 90 % |
+| **all** | 27 | 2 | 0 | 0 | 0 | 0 | 222 | 0 | 251 | 90 % |
 
-Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -31,6 +31,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | soundness | M | front | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` |  | S | front | — |
+| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration |  | S | translate | — |
 
 ## 3. External waits
 
@@ -78,7 +79,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28.5 agent-days (S = ½, 
 | T14 | The step-10 tracker guard added by T-TRK-11 is pinned only by source-text assertions, bec… | T-TRK-13 (`done`) | closed |
 | T15 | The real spawn adapter (`scripts/lib/plan-lint-spawn.mjs`) and step wrapper (`scripts/che… | T-TRK-14 (`done`) | closed |
 | T16 | The accepted exception of T-TRK-08 (`.ts-lean-specs-*` created in the project ROOT by `pa… | T-TRK-15 (`todo`) | open |
-| T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`claimed`) | open |
+| T17 | `scripts/tsl-census.mjs` writes `../qadi/node_modules/.cache/tsl-census` (the per-file ts… | T-TRK-16 (`done`) | closed |
 | T18 | check-plan rejects a CCR reservation at or below the register high-water mark (`CCR-EL-19… | T-TRK-17 (`done`), T-TRK-18 (`done`), T-TRK-21 (`todo`) | open |
 | T19 | The corpus report cites the `fixtures/README.md` fixture-deviation row by line number (`s… | T-TRK-19 (`done`) | closed |
 | T20 | PROTOCOL §7 says the cheap gate runs "the `--check` form of every generator whose output … | T-TRK-20 (`todo`) | open |
@@ -369,7 +370,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28.5 agent-days (S = ½, 
 - **W39** — T-FLOW-27 ✓, T-FLOW-34, T-CHK-EXIT
 - **W40** — T-FLOW-28 ✓, T-OUT-14 ✓
 - **W41** — T-BLT-35 ✓
-- **W42** — T-TRK-16, T-FLOW-35, T-OUT-23
+- **W42** — T-TRK-16 ✓, T-FLOW-35, T-OUT-23
 - **W43** — T-BLT-21, T-VAL-08, T-OUT-24
 - **W44** — T-TRK-29, T-FLOW-31, T-VAL-EXIT, T-OUT-EXIT
 - **W45** — T-FLOW-32
@@ -409,7 +410,7 @@ T-OUT-23 → T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT �
 | [T-TRK-13](epics/TRK/tasks/T-TRK-13-step10-spawn-adapter.md) | Move the child-process import out of check-step 10 behind a thin spawn adapter, so a behavioural test drives run() with injected git and runNode (kills the P1/P2 survivors of the source-text pin) | `done` | claude-impl-TRK13 | S |  | W1 | T-TRK-11 | D-01 | T14 | — |
 | [T-TRK-14](epics/TRK/tasks/T-TRK-14-step10-spawn-adapter-test.md) | Test the real check-step 10 spawn adapter and step wrapper in a SPAWNING_TESTS test (exit-status propagation, cwd, stderr, root) | `done` | wf2-impl-T-TRK-14 | S |  | W34 | T-TRK-13, T-FLOW-05, T-PIPE-07, T-FLOW-19, T-OUT-16, T-CHK-25, T-BLT-25 | D-01 | T15 | — |
 | [T-TRK-15](epics/TRK/tasks/T-TRK-15-spec-scratch-under-tmpdir.md) | The spec-bench scratch directories live under os.tmpdir(), not the project root; the purity guard stays strict | `todo` | — | S |  | W50 | T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23 | D-01 | T16 | — |
-| [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `claimed` | wf14-impl-T-TRK-16 | S |  | W42 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-BLT-35 | D-01 | T17 | — |
+| [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run | `done` | wf14-impl-T-TRK-16 | S |  | W42 | T-PIPE-07, T-P0-64, T-P6-02, T-TRK-14, T-FLOW-19, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-BLT-35 | D-01 | T17 | — |
 | [T-TRK-17](epics/TRK/tasks/T-TRK-17-ccr-reservation-order-free.md) | CCR reservations are unique but order-free: check-plan no longer forces independent tasks to merge in CCR order | `done` | impl-T-TRK-17 | S | soundness | W0 | — | D-01 | T18 | — |
 | [T-TRK-18](epics/TRK/tasks/T-TRK-18-ccr-check-survivor-tests.md) | Pin checkCcr: a 4-digit CCR is rejected and a duplicate register row is rejected | `done` | impl-T-TRK-18 | S |  | W1 | T-TRK-17 | D-01 | T18 | — |
 | [T-TRK-19](epics/TRK/tasks/T-TRK-19-report-cites-deviation-row-by-id.md) | The corpus report cites a fixture-deviation row by its module id, not by its line in fixtures/README.md | `done` | impl-T-TRK-19 | S |  | W28 | T-BLT-19, T-TRK-03, T-CLAIM-02, T-CLAIM-05, T-CLAIM-07, T-CHK-16 | D-01, D-11 | T19 | — |
