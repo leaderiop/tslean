@@ -23,14 +23,16 @@ export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracl
 /** The committed PR report the run is held to (the outside pin). */
 export const PIN = ".reports/tsl/drt/pr.json"
 
-export function run() {
+/** The `ts-lean drt` argv of the gate, reports written to `out`. */
+export function drtArgv(out) {
+  return ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr", "--pin", PIN, "--out", out]
+}
+
+/** `spawn` is injectable for tests/check-step-80-pin.test.ts (the default is the real `spawnSync`). */
+export function run({ spawn = spawnSync } = {}) {
   const out = mkdtempSync(path.join(tmpdir(), "tsl-drt-pr-"))
   try {
-    const result = spawnSync(
-      process.execPath,
-      ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr", "--pin", PIN, "--out", out],
-      { stdio: ["ignore", "inherit", "inherit"] },
-    )
+    const result = spawn(process.execPath, drtArgv(out), { stdio: ["ignore", "inherit", "inherit"] })
     if (result.error !== undefined) throw result.error
     return result.status ?? 1
   } finally {

@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { dirname, join, resolve } from "node:path"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { argsFromJson, classify, compareValues, makeCase, mergeReports, openDifferentialProbe, runDrt } from "@ts-lean/drt"
 import type { DrtFunction, DrtOptions, DrtReport } from "@ts-lean/drt"
 import { moduleHash, typeTable, valueCodec } from "@ts-lean/tsir"
@@ -10,7 +11,7 @@ import { claimInvariants } from "../src/claims.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { processToolchain, resolveLake } from "../src/lean/index.ts"
 import { CORPUS } from "../src/pipeline/layout.ts"
-import { runDrtCommand, summaryLine } from "../src/commands/drt.ts"
+import { parseDrtArgs, pinLines, runDrtCommand, summaryLine } from "../src/commands/drt.ts"
 import { buildOracle, corpusFunctions, isOracleCommand } from "../src/pipeline/drt-corpus.ts"
 
 /* T-P4-05, moved here by T-PIPE-05 (C07.7): the DRT gate's own soundness
@@ -489,4 +490,164 @@ describe("a runner fault fails the gate as a `fault` divergence (D-06 A1)", () =
     expect(a.warnings.filter((w) => w.startsWith("runner fault"))).toEqual([])
     expect(JSON.stringify(b)).toBe(JSON.stringify(a))
   }, 120000)
+})
+
+/* T-P4-13 (EL-COMP-009 §8.6): the outside pin. `ts-lean drt --pin` against a fake oracle that leaves the model
+ * (no real oracle is needed), and check-step 80's wiring: the REAL step wrapper driven with an injected spawn that
+ * records the argv, so dropping `--pin` from the step fails here. They live in this file, not in drt.test.ts (in the
+ * touches of T-TRK-37) and not in a new file (a new spawning file must be listed in vitest.config.ts, which open
+ * .tasks tasks touch, D-01 V10). */
+describe("ts-lean drt --pin arguments", () => {
+  it("--pin names the report the run is held to (T-P4-13); no pin by default, and --pin needs a file", () => {
+    expect(parseDrtArgs([])).toMatchObject({ pin: null })
+    expect(parseDrtArgs(["--pin", ".reports/tsl/drt/pr.json"])).toMatchObject({ pin: ".reports/tsl/drt/pr.json" })
+    expect(typeof parseDrtArgs(["--pin"])).toBe("string")
+    expect(typeof parseDrtArgs(["--pin", ""])).toBe("string")
+  })
+})
+
+describe("runDrtCommand --pin: the outside pin is a gate (T-P4-13, EL-COMP-009 §8.6)", { timeout: 120000 }, () => {
+  const scratch: string[] = []
+  afterEach(() => {
+    vi.restoreAllMocks()
+    for (const d of scratch.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const temp = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-pin-"))
+    scratch.push(dir)
+    return dir
+  }
+  /** An oracle that leaves the model on every call (`fail: unsupported`), as a translated narrowing that falls
+   * through to `failModel unsupported` does, and answers the runner's sync probes. */
+  const failingOracle = (dir: string): string => {
+    const js = join(dir, "oracle.mjs")
+    writeFileSync(js, `let buf = ""
+process.stdin.setEncoding("utf8")
+process.stdin.on("data", (chunk) => {
+  buf += chunk
+  let nl
+  while ((nl = buf.indexOf("\\n")) >= 0) {
+    const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
+    process.stdout.write(JSON.stringify(req.fn.startsWith("v:tsl-drt-sync#") ? { error: "unknown declaration " + req.fn } : { fail: "unsupported" }) + "\\n")
+  }
+})
+`)
+    const exe = join(dir, "oracle")
+    writeFileSync(exe, `#!/bin/sh\nexec '${(globalThis as unknown as { process: { execPath: string } }).process.execPath}' '${js}'\n`)
+    execFileSync("chmod", ["755", exe])
+    return exe
+  }
+  const KEY = "v:apps/field-path-shape.ts#shapeOf"
+  const run = async (dir: string, extra: string[]): Promise<{ code: number; stdout: string; stderr: string; out: string }> => {
+    const out = join(dir, `out-${scratch.length}-${Math.random().toString(36).slice(2)}`)
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    try {
+      const code = await runDrtCommand(["--root", REPO, "--oracle", failingOracle(dir), "--only", KEY, "--cases", "4", "--out", out, ...extra])
+      return { code, stdout: log.mock.calls.map((c) => c.join(" ")).join("\n"), stderr: err.mock.calls.map((c) => c.join(" ")).join("\n"), out }
+    } finally {
+      err.mockRestore()
+      log.mockRestore()
+    }
+  }
+
+  it("a run whose outside count rises above the pin fails (exit 1, OUTSIDE DRIFT named), the same run against its own report passes", async () => {
+    const dir = temp()
+    const first = await run(dir, [])
+    // Every case is outside the model: §8.1 counts them, so without a pin the gate passes, which is the hole.
+    expect(first.code).toBe(0)
+    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "fail:unsupported": 4 } })
+    const same = join(dir, "same.json")
+    writeFileSync(same, JSON.stringify(report))
+    const held = await run(dir, ["--pin", same])
+    expect(held.code).toBe(0)
+    expect(held.stdout).toContain(`drt: outside pin ${same}: 1 declaration(s) held to their pinned outside counts, 0 rise(s), 0 unpinned`)
+    expect(held.stdout).toMatch(/drt: PASS/)
+    // The pinned run answered every case: the translator change under test turned the answers into model failures.
+    const answered = join(dir, "answered.json")
+    writeFileSync(answered, JSON.stringify({ ...report, functions: report.functions.map((f: { cases: number }) => ({ ...f, ok: f.cases, outOfModel: 0, outside: {}, outOfModelRatio: 0 })) }))
+    const drifted = await run(dir, ["--pin", answered])
+    expect(drifted.code).toBe(1)
+    expect(drifted.stdout).toContain(`drt: OUTSIDE DRIFT ${KEY}: fail:unsupported pinned 0, now 4`)
+    expect(drifted.stdout).toMatch(/drt: FAIL/)
+  })
+
+  it("a pin of other run parameters, an unreadable pin, and a pin the run would overwrite are refused (exit 2)", async () => {
+    const dir = temp()
+    const first = await run(dir, [])
+    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    const other = join(dir, "other.json")
+    writeFileSync(other, JSON.stringify({ ...report, seed: report.seed + 1 }))
+    const r = await run(dir, ["--pin", other])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain(`drt: --pin ${other}: the pin is of another run: seed ${report.seed + 1}, this run ${report.seed}`)
+    const missing = await run(dir, ["--pin", join(dir, "no-such.json")])
+    expect(missing.code).toBe(2)
+    expect(missing.stderr).toContain("drt: --pin ")
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    const out = join(dir, "self")
+    const self = await runDrtCommand(["--root", REPO, "--oracle", failingOracle(dir), "--only", KEY, "--out", out, "--pin", join(out, "pr.json")])
+    expect(self).toBe(2)
+    expect(err.mock.calls.map((c) => c.join(" ")).join("\n")).toContain("is the report this run writes")
+  })
+
+  it("pinLines: the summary, each rise, and why a declaration is unpinned", () => {
+    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }] })).toEqual([
+      "drt: outside pin p.json: 2 declaration(s) held to their pinned outside counts, 1 rise(s), 1 unpinned",
+      "drt: OUTSIDE DRIFT v:apps/a.ts#f: fail:unsupported pinned 1, now 3 (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate p.json)",
+      "drt: unpinned: v:apps/b.ts#g: not in the pin",
+    ])
+  })
+})
+
+type Step80 = { PIN: string; run: (options?: { spawn?: (command: string, args: string[]) => { status: number | null; error?: Error } }) => number }
+const step80 = (await import(new URL("../../../scripts/check-steps/80-drt-pr.mjs", import.meta.url).href)) as Step80
+const { PIN } = step80
+const runStep80 = step80.run
+const pathExists = (p: string): boolean => {
+  try {
+    lstatSync(p)
+    return true
+  } catch {
+    return false
+  }
+}
+
+type SpawnCall = { command: string; args: string[] }
+function recording(status: number | null, error?: Error): { calls: SpawnCall[]; spawn: (command: string, args: string[]) => { status: number | null; error?: Error } } {
+  const calls: SpawnCall[] = []
+  return { calls, spawn: (command, args) => (calls.push({ command, args: [...args] }), error === undefined ? { status } : { status, error }) }
+}
+
+describe("check-step 80 holds the PR run to the committed outside pin", () => {
+  it("the pin is the committed PR report", () => {
+    expect(PIN).toBe(".reports/tsl/drt/pr.json")
+    const pin = JSON.parse(readFileSync(join(REPO, PIN), "utf8"))
+    expect(pin).toMatchObject({ profile: "pr" })
+    expect(Array.isArray(pin.functions)).toBe(true)
+  })
+
+  it("runs `ts-lean drt --profile pr --pin <PIN> --out <temp dir>` once, and the temp dir is removed afterwards", () => {
+    const r = recording(0)
+    expect(runStep80({ spawn: r.spawn })).toBe(0)
+    expect(r.calls).toHaveLength(1)
+    const { command, args } = r.calls[0] as SpawnCall
+    expect(command).toBe(process.execPath)
+    expect(args.slice(0, 5)).toEqual(["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr"])
+    const pin = args.indexOf("--pin")
+    expect(pin, "check-step 80 no longer passes --pin: the outside pin is not gated").toBeGreaterThan(0)
+    expect(args[pin + 1]).toBe(PIN)
+    expect(args.filter((a: string) => a === "--pin")).toHaveLength(1)
+    const out = args[args.indexOf("--out") + 1] as string
+    expect(out).not.toBe(dirname(PIN))
+    expect(pathExists(out)).toBe(false)
+  })
+
+  it("the drt exit code is the step's: an outside drift (exit 1) or a refused pin (exit 2) fails the step", () => {
+    for (const status of [1, 2]) expect(runStep80({ spawn: recording(status).spawn })).toBe(status)
+    expect(runStep80({ spawn: recording(null).spawn })).toBe(1)
+    expect(() => runStep80({ spawn: recording(null, new Error("spawn failed")).spawn })).toThrow("spawn failed")
+  })
 })

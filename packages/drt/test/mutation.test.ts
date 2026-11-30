@@ -133,4 +133,12 @@ describe("drt-mutation: judging a corpus mutant's run (T-P4-13)", () => {
     const external = report([fr("v:apps/s.ts#simplify", { "none:external": 10 })])
     expect(judgeCorpusRun(external, external, M)).toMatchObject({ status: "uncompared" })
   })
+
+  it("a flaky or harness record is an error before outside drift can kill: the run is not a judgement of the mutant", () => {
+    const risen = report([fr("v:apps/s.ts#simplify", { "fail:unsupported": 46 }), fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })])
+    const flaky = { ...risen, totals: { ...risen.totals, flaky: 1 }, divergences: [{ key: "v:apps/s.ts#simplify", kind: "value", status: "flaky", caseIndex: 0, occurrences: 1, input: [], minimal: null } as unknown as DrtReport["divergences"][number]] }
+    expect(judgeCorpusRun(flaky, baseline, M)).toMatchObject({ status: "error", detail: expect.stringContaining("flaky/harness records only") })
+    const harness = { ...risen, totals: { ...risen.totals, harness: 1 }, harness: [{ key: "v:apps/s.ts#simplify", detail: "oracle request error" } as unknown as DrtReport["harness"][number]] }
+    expect(judgeCorpusRun(harness, baseline, M)).toMatchObject({ status: "error", detail: expect.stringContaining("oracle request error") })
+  })
 })
