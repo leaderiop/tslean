@@ -3,7 +3,7 @@ id: T-FLOW-35
 title: "An empty array literal under an optional or nullable contextual type (`const xs: number[] | undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]`"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf16-impl-T-FLOW-35
 claimed_at: 2026-11-30T22:09:21Z
 size: S
@@ -73,13 +73,13 @@ relates: [T-BLT-35, T-FLOW-05, T-FLOW-07]
 - **Kept unchanged (regression guards):** T-BLT-35's existing rows, `conversion-point-guard.test.ts`, the TSIR goldens and the corpus (byte-identical unless a `[]` into an optional slot exists there; then R1/R3 apply).
 
 ## Acceptance criteria
-- [ ] Red first: with `packages/front/src/lower/expr.ts` as on `main`, the new rows of `pnpm exec vitest run packages/translate/test/empty-array-local.test.ts` fail (the Lean error recorded in the handoff); with the fix they pass.
-- [ ] Real-Lean elaboration: the `| undefined`, `| null` and conditional-arm rows type-check through `lean()` (status 0, no error) and their `#guard`s evaluate to what Node computes for the same fixture; the text pin shows `(some (TsLean.List.ofArray [] : (List TsLean.JsNum)))` (or the equivalent `some` at the flow site), never an `Option`-typed list literal.
-- [ ] An ambiguous context (e.g. `const xs: number[] | string[] | undefined = []`, if the mapper does not already refuse the union) is refused located `TSL-E116` at the literal, pinned by a row; never silently typed.
-- [ ] Mutation: the stripping removed → the new rows fail; stripping applied to a non-empty literal's checker type as well → no change (a row shows `[n]` keeps `some`).
-- [ ] `packages/translate/test/conversion-point-guard.test.ts` unchanged and green; the five `gen-*.mjs --check` generators exit 0 (or the corpus/digest change is justified under R1/R3, with a touches amendment); DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0 (baseline-only per the known list)
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] Red first: with `packages/front/src/lower/expr.ts` as on `main`, the new rows of `pnpm exec vitest run packages/translate/test/empty-array-local.test.ts` fail (the Lean error recorded in the handoff); with the fix they pass.
+- [x] Real-Lean elaboration: the `| undefined`, `| null` and conditional-arm rows type-check through `lean()` (status 0, no error) and their `#guard`s evaluate to what Node computes for the same fixture; the text pin shows `(some (TsLean.List.ofArray [] : (List TsLean.JsNum)))` (or the equivalent `some` at the flow site), never an `Option`-typed list literal.
+- [x] An ambiguous context (e.g. `const xs: number[] | string[] | undefined = []`, if the mapper does not already refuse the union) is refused located `TSL-E116` at the literal, pinned by a row; never silently typed.
+- [x] Mutation: the stripping removed → the new rows fail; stripping applied to a non-empty literal's checker type as well → no change (a row shows `[n]` keeps `some`).
+- [x] `packages/translate/test/conversion-point-guard.test.ts` unchanged and green; the five `gen-*.mjs --check` generators exit 0 (or the corpus/digest change is justified under R1/R3, with a touches amendment); DRT `pr` 0 divergences.
+- [x] `pnpm check` exits 0 (baseline-only per the known list)
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - `undefined` vs `null`: both nullish constituents are stripped; the slot's own `none` kind is the conversion's business, not the literal's.
@@ -92,3 +92,29 @@ relates: [T-BLT-35, T-FLOW-05, T-FLOW-07]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T23:30Z · wf16-impl-T-FLOW-35 · in-progress → review
+- Did: `packages/front/src/lower/expr.ts`: new `literalListContext` (strips `option` constituents of an array literal's mapped contextual type, through nested options; a stripped non-array gives no type, so the caller keeps the located TSL-E116 refusal; a non-option context is returned unchanged), called only on the no-checker-type path of `lowerArrayLiteral`. `lowerConditional` needed no change: deliverable 1 fixes the `[]` arm, the conditional is checker-typed `number[]` and is converted once at the declaration (`let ys := (some (if gt_8 then (TsLean.List.ofArray [] : (List TsLean.JsNum)) else (TsLean.List.ofArray [n])))`). Translator untouched. Rows in `packages/translate/test/fixtures/empty-array-local/input.ts` + a new `describe` in `empty-array-local.test.ts`: `| undefined` local, `| null` local, the `[n]` control, the conditional arm, optional return (`(_n): number[] | undefined => []`), optional parameter argument (`countOpt(n, [])`), optional record field (regression guard), and the ambiguous `number[] | string[] | undefined` refusal. No new test file (the file is already in SPAWNING_TESTS; `vitest.config.ts` untouched).
+- Acceptance:
+  - Red first (commit 44e0e708, front as on `main`): `pnpm exec vitest run packages/translate/test/empty-array-local.test.ts` exit 1, 4 failed / 5 passed. Lean errors: `Probe.lean:95:14: error: Type mismatch` (and 106:11, 109:14, 167:101: the `(TsLean.List.ofArray [] : (Option (List TsLean.JsNum)))` ascriptions of the `| undefined`/`| null` locals, the optional return and the optional argument), then `cannot evaluate code because '…optUndefEmpty._redArg' uses 'sorry'`; the conditional arm was emitted as `-- TSL-E512: function optCondEmpty: self at body[0].init.then: num[] | undefined → num[] has no conversion`. (T-BLT-35's own real-Lean row also failed then, because it shares the module.) The ambiguous row and the field guard passed already.
+  - With the fix: same command exit 0, 9 passed. Text pins: `let xs := (some (TsLean.List.ofArray [] : (List TsLean.JsNum)))`, `return (some …)`, `countOpt n (some …)`, `{ xs := (some …) }`, `[n]` keeps `(some (TsLean.List.ofArray [n]))`, never `ofArray [] : (Option`.
+  - Real Lean: the `#guard` rows for optUndefEmpty, optNullEmpty, optUndefOne, optCondEmpty, useOptReturn, useOptParam, useOptField at n ∈ {0, 3, 41} elaborate (status 0, no `error`) and equal Node's values (pinned `[3,3,4,4,3,3,3]` at n=3, `optCondEmpty(41) = 41`); control guard (`optUndefEmpty 3 = -1`) fails.
+  - Ambiguous context: `optAmbiguousEmpty` outcome `refused`, codes `["TSL-E116"]`, the only TSL-E116 of the file is located exactly at the `[]` (span start/end pinned). The mapper already refuses `number[] | string[] | undefined`, so this row passes on `main` too (it pins the behaviour; see Deviations 2).
+  - Mutations: M1 stripping removed (`literalListContext(...)` → bare `contextualType(...)`) → 4 failed / 5 passed (killed); M2 stripping also applied to the checker type (`"type" in typed ? (literalListContext(typed.type) ?? typed.type) : …`) → 9 passed, no change, as required (the `[n]` row keeps `some`).
+  - `git diff --quiet main -- packages/translate/test/conversion-point-guard.test.ts` → unchanged; `pnpm exec vitest run packages/translate/test/empty-array-local.test.ts packages/translate/test/conversion-point-guard.test.ts` exit 0, 17 passed.
+  - Generators `--check`: gen-tsir-goldens 0, gen-corpus-lean 0, gen-lean-grids 0, gen-lean-tokens 0, gen-loop-examples 0 (byte-identical; no `[]` into an optional slot in the corpus).
+  - `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out .tmp/drt` exit 0: 107 functions, 20803 cases, divergences 0, flaky 0, harness 0.
+  - `pnpm exec vitest run packages/front packages/translate` exit 0: 189 files, 8169 passed.
+  - `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (549 tasks valid; 2 stale-tracker warnings, by design on a branch).
+  - Full `pnpm check` (detached, on ed8e13c8, tree 984fc1ac, code-identical to the final tree) exit 0, `run-check: all steps passed`; 335 files, 12191 passed + 3 failed = exactly the 3 KNOWN-FAILURE evaluate-decision.differential lines; ratchet `12194 tests, 0 unexpected failure(s), 3 known failure(s)`; step 80 drt-pr divergences 0.
+  - `git diff --stat main...HEAD`: the task file, `packages/front/src/lower/expr.ts`, `packages/translate/test/empty-array-local.test.ts`, `packages/translate/test/fixtures/empty-array-local/input.ts`: all inside touches; no tracker edits.
+- Tree: see the commit carrying this entry; base 6732cf00 (claim commit on main).
+- Baseline-only: yes
+- Probes: M1 killed, M2 no change (required). Not pinned by a row: the `inner.k === "array"` check for a stripped non-list context (e.g. a tuple or record under `| undefined`); no mappable TS context reaches it with `[]` in the fixture, since the ambiguous union is refused by the mapper first.
+- Regenerated artifacts: unchanged (all five `--check` exit 0; digest inputs untouched).
+- Flakes: none (load 20 to 56 during the runs; the first in-tool `vitest run packages/front packages/translate` hit my 590 s tool timeout under load 56 and was rerun detached: exit 0).
+- Evidence: commits 44e0e708 (red), d7589e02 (fix), ed8e13c8 (test typing).
+- Deviations: 1. The task's `number[] | null | undefined` ("repeatedly") row is not added: that type is refused upstream by TSL-E123 ("A type that admits both null and undefined is outside the verified subset"), so it can never be a contextual type of an extracted literal; the nested-option loop is kept as the decision says. 2. The ambiguous-context row passes on `main` as well (the mapper refuses `number[] | string[] | undefined` before the literal sees it; the acceptance allows this: "if the mapper does not already refuse the union"); it stays as a regression pin.
+- Open: none.
+- Next: reviewer: the reviewer's single full run per §9; the conditional fix is via deliverable 1 only.
+
