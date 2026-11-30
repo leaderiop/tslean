@@ -3,7 +3,7 @@ id: T-CHK-45
 title: "Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf12-impl-T-CHK-45
 claimed_at: 2026-11-30T06:40:45Z
 size: M
@@ -112,3 +112,20 @@ relates: [T-CHK-16, T-CHK-14, T-CHK-02]
   - [ ] F2 (optional): a test that kills the `#namedCount` mutation (a record that stays in `decls` while its last name is removed by `ids.delete` or a rollback is no longer matched by `namedRecordOf`), or a note in the handoff why it cannot occur.
 - Observation (no change required): marks are never released after a successful `containFailure`, so the journal keeps every write since the first checkpoint for the life of the context (memory linear in writes, two closures per `mapObject` for `expanding`). Fine at the sweep sizes.
 - Baseline-only: n/a (no full run).
+
+### 2026-11-30T10:25Z · wf12-impl-T-CHK-45 · in-progress → review
+- Did (review findings of wf12-rev-T-CHK-45; only `packages/front/test/type-map-checkpoint.test.ts` changed, inside `touches`; `fixture` takes an optional source):
+  - [x] F1: new test "an object of a variant shape two collected unions share is the variant of the union declared first, whatever order the index holds". Source: `type U = {kind:"a";x:number}|{kind:"b";y:number}`, `type V = {kind:"a";x:number}|{kind:"c";z:string}`, `declare const o: {kind:"a";x:number}` and a parameter `p` of that type. After collection both map to `ref …#UA`. Then U is overwritten after V is registered (it keeps its place before V in `decls`, while `#unions` now holds it after V), and both still map to `#UA`. The same holds after a checkpoint, a further overwrite of U and a rollback, which re-index U.
+  - [x] F2: new test "a record that stays in the table after a rollback removed its last name is no longer a named record". The record `Plain` is registered unnamed before a checkpoint. The collection names it (and overwrites it with the same record), so the anonymous `{ readonly n: number }` maps to `ref …#Plain`. After the rollback the record is still in `decls` without its name, and the same object no longer maps to `#Plain`.
+- Mutations (all reverted; `git diff -- packages/front/src/types.ts` empty afterwards), run on `npx vitest run packages/front/test/type-map-checkpoint.test.ts`:
+  - A (the reviewer's): `if (found !== undefined && found.rank < rank) continue` removed (the last claimant wins) → F1 test FAILS (1 failed / 5 passed): killed.
+  - B: the rank check replaced by `if (found !== undefined) continue` (the first claimant in `#unions` order wins) → F1 test FAILS (it passes before the overwrite and fails after it: the index-order case): killed.
+  - C: `#namedCount` never drops a name (`if (count === 0) delete` disabled, so the count stays 0) → F2 test FAILS: killed.
+- Acceptance / cheap gates (load 12.6 17.4 22.0):
+  - `npx vitest run packages/front/test/type-map-checkpoint.test.ts packages/front/test/types-detached.test.ts packages/front/test/scale-sweep.test.ts` → exit 0, 3 files, 52 passed.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0 (534 tasks valid, 2 stale-tracker warnings, expected on a branch).
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 goldens byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 corpus files byte-identical. The digest is unchanged because no source changed.
+  - Full `pnpm check` not re-run: only a test file changed since the earlier full run, and §7 does not require one here. The reviewer runs it once on the final tree.
+- Observation (journal marks never released after a successful `containFailure`, memory linear in writes): acknowledged and left as is, as the reviewer allowed. The sweep sizes stay within budget.
+- Regenerated artifacts: unchanged. Flakes: none. Baseline-only: n/a (no full run).
+- Open: none.

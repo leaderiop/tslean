@@ -43,11 +43,11 @@ interface Fixture {
   readonly declared: (name: string) => { readonly type: NonNullable<ReturnType<TypeMapContext["adapter"]["typeAt"]>>; readonly at: Node }
 }
 
-function fixture<A>(use: (f: Fixture) => A): A {
+function fixture<A>(use: (f: Fixture) => A, source: string = SOURCE): A {
   const dir = mkdtempSync(join(tmpdir(), "tslean-type-map-checkpoint-"))
   dirs.push(dir)
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, files: ["input.ts"] }))
-  writeFileSync(join(dir, "input.ts"), SOURCE)
+  writeFileSync(join(dir, "input.ts"), source)
   return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ adapter, sourceFiles }) => {
     const sourceFile = sourceFiles.find((file: SourceFile) => file.fileName.endsWith("/input.ts"))
     if (sourceFile === undefined) throw new Error("fixture input.ts not found")
@@ -191,5 +191,62 @@ describe("the type mapper's checkpoint is a journal position (T-CHK-45)", () => 
       expect(mapType(ctx, type, at, 0)).toEqual(uncollected)
       expect(uncollected).not.toEqual({ k: "ref", decl: expect.stringMatching(/#Plain$/) })
     })
+  })
+  it("a record that stays in the table after a rollback removed its last name is no longer a named record", () => {
+    fixture((f) => {
+      const { type, at } = f.declared("anon")
+      const collected = f.context(true)
+      const plainId = [...declarations(collected).keys()].find((id) => id.endsWith("#Plain"))! as TypeId
+      const plain = declarations(collected).get(plainId)!
+      expect(plain.k).toBe("record")
+      // The record `Plain` is in the table BEFORE the checkpoint, unnamed; the collection names it (and overwrites it with
+      // the same record); the rollback removes the name but keeps the record. An unnamed record is not a match for a
+      // same-shape anonymous object (`namedRecordOf` matches named interfaces only), so the name count must drop to zero.
+      const ctx = f.context(false)
+      registerDeclaration(ctx, plain)
+      const checkpoint = checkpointTypeMap(ctx)
+      collectTypeDecls(ctx, [f.sourceFile])
+      expect(mapType(ctx, type, at, 0)).toEqual({ k: "ref", decl: plainId })
+      rollbackTypeMap(ctx, checkpoint)
+      expect(declarations(ctx).get(plainId)).toEqual(plain)
+      expect(mapType(ctx, type, at, 0)).not.toEqual({ k: "ref", decl: plainId })
+    })
+  })
+
+  it("an object of a variant shape two collected unions share is the variant of the union declared first, whatever order the index holds", () => {
+    const shared = `export type U = { kind: "a"; x: number } | { kind: "b"; y: number }
+export type V = { kind: "a"; x: number } | { kind: "c"; z: string }
+export declare const o: { kind: "a"; x: number }
+export function take(p: { kind: "a"; x: number }): number { return p.x }
+`
+    fixture((f) => {
+      const variantOf = (ctx: TypeMapContext, name: string) => {
+        const { type, at } = f.declared(name)
+        return mapType(ctx, type, at, 0)
+      }
+      const ctx = f.context(true)
+      const ids = [...declarations(ctx).keys()]
+      const uId = ids.find((id) => id.endsWith("#U"))! as TypeId
+      const vId = ids.find((id) => id.endsWith("#V"))! as TypeId
+      expect(ids.indexOf(uId)).toBeLessThan(ids.indexOf(vId))
+      const uA = { k: "ref", decl: expect.stringMatching(/#UA$/) }
+      // Both unions claim `{ kind: "a"; x: number }`: the first in declaration order (U) wins, for a declared object and a
+      // parameter alike, never the later one (V).
+      expect(variantOf(ctx, "o")).toEqual(uA)
+      expect(variantOf(ctx, "p")).toEqual(uA)
+      // U overwritten after V was registered: U keeps its place in the table (before V), but the union index now holds it
+      // after V. The answer follows the table's order, not the index's.
+      const u = declarations(ctx).get(uId)!
+      registerDeclaration(ctx, u)
+      expect([...declarations(ctx).keys()].indexOf(uId)).toBeLessThan([...declarations(ctx).keys()].indexOf(vId))
+      expect(variantOf(ctx, "o")).toEqual(uA)
+      expect(variantOf(ctx, "p")).toEqual(uA)
+      // And the same after a checkpoint and a rollback that re-index U.
+      const checkpoint = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, { ...u, name: "U" })
+      rollbackTypeMap(ctx, checkpoint)
+      expect(variantOf(ctx, "o")).toEqual(uA)
+      expect(variantOf(ctx, "p")).toEqual(uA)
+    }, shared)
   })
 })
