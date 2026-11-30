@@ -625,3 +625,21 @@ export const pushFieldThenWriteViaBinding = (p: Boxed): Fields => {
   for (const it of w.b) it.a.n = 1;
   return w;
 };
+
+/** T-P0-63 review F3, refused: a store through a nested binding (two chain steps) fills an element of `g` (Node: the caller's `p.n` is 1). */
+export const storeThenWriteViaNestedBinding = (p: Item): Boxed[][] => {
+  const g: Boxed[][] = [[{ a: { n: 0 } }]];
+  for (const row of g) for (const c of row) c.a = p;
+  for (const row of g) for (const c of row) c.a.n = 1;
+  return g;
+};
+
+const firstOr = (ps: Item[]): Item => ps[0] ?? { n: 0 };
+
+/** T-P0-63 review F4, refused: a call result (unknown contents) stored through a binding (Node: the caller's `ps[0].n` is 1). */
+export const storeCallThenWriteViaBinding = (ps: Item[]): Boxed[] => {
+  const xs: Boxed[] = [{ a: { n: 0 } }];
+  for (const it of xs) it.a = firstOr(ps);
+  for (const it of xs) it.a.n = 1;
+  return xs;
+};

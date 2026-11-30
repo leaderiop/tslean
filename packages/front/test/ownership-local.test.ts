@@ -1059,6 +1059,9 @@ describe("ownership escape precision II (T-P0-63)", () => {
     ["storeDeepViaBinding", ["TSL-E300"]],
     // Review F2: an element of `w.b` is below the field `b`, not below the binding's field.
     ["pushFieldThenWriteViaBinding", ["TSL-E300"]],
+    // Review F3: the chain of a nested binding is walked to its end; F4: a call result stored through a binding.
+    ["storeThenWriteViaNestedBinding", ["TSL-E300"]],
+    ["storeCallThenWriteViaBinding", ["TSL-E300"]],
   ] as const)("fixture %s, extracted from TypeScript: %j", async (name, codes) => {
     const { program, analysis } = await analyzed()
     expect(fnResult(program, analysis, name).violations.map((x) => x.code)).toEqual(codes)
@@ -1138,7 +1141,8 @@ describe("ownership escape precision II (T-P0-63)", () => {
     expect(codesOf([letXs, letFirst, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), v("l:f_first"))]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
     const writeK = forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a", "k", "n"), lit(1))])
     expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a", "k"), v(P))]), writeK, ret(XS, ARR)])).toEqual(["TSL-E300"])
-    // A binding store of a part of the array itself puts one value in two slots.
+    // A binding store of a part of the array itself puts one value in two slots. Refused here by the read
+    // `xs[0].a`, an escape of `xs` that precedes every binding write (review round 2: it does not pin `selfStored`).
     expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), field(at(v(XS, ARR)), "a"))]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
     // F2: a store under `w.b`, then a write through a binding over `w.b` that names a field of the element.
     const letW = letOf(W, obj([{ name: "a", value: arr([obj()]) }, { name: "b", value: arr([obj([{ name: "a", value: obj() }])]) }]))
@@ -1151,8 +1155,18 @@ describe("ownership escape precision II (T-P0-63)", () => {
     const pushQ = ext("x:es/Array#prototype.push", field(v(W), "a"), [v("l:f_q")])
     const writeB = assign(placeOf(W, "b", 0, "a", "n"), lit(1))
     expect(codesOf([letW, letOf("l:f_q", obj()), pushQ, storeViaB, writeB, ret(W)])).toEqual(["TSL-E300", "TSL-E300"])
-    // The accepted neighbours: a fresh value stored through the binding; nothing stored.
+    // F3: a store through a nested binding (two chain steps), then a write through the same chain (Node: `p.n` is 1).
+    const letBoxGrid = letOf("l:f_g", arr([arr([obj([{ name: "a", value: obj() }])])], GRID), GRID)
+    const nested = (stmt: TsirStmt): TsirStmt => forOf("l:f_row", v("l:f_g", GRID), [forOf("l:f_c", v("l:f_row", ARR), [stmt])])
+    const storeC = nested(assign(placeOf("l:f_c", "a"), v(P)))
+    const writeC = nested(assign(placeOf("l:f_c", "a", "n"), lit(1)))
+    expect(codesOf([letBoxGrid, storeC, writeC, ret("l:f_g", GRID)])).toEqual(["TSL-E300"])
+    // F4: a call result (unknown contents) stored through a binding, then a deep write (Node: the caller's `ps[0].n` is 1).
+    const pickBag: TsirExpr = { k: "call", callee: "v:input.ts#firstOr" as never, args: [v(BAG, ARR)], type: REF, span }
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), pickBag)]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // The accepted neighbours: a fresh value stored through the binding (one step and two); nothing stored.
     expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), obj())]), writeA, ret(XS, ARR)])).toEqual([])
+    expect(codesOf([letBoxGrid, nested(assign(placeOf("l:f_c", "a"), obj())), writeC, ret("l:f_g", GRID)])).toEqual([])
     expect(codesOf([letXs, writeA, ret(XS, ARR)])).toEqual([])
     expect(codesOf([letW, writeViaB, ret(W)])).toEqual([])
   })

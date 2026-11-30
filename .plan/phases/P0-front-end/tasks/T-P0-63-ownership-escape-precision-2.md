@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -143,3 +143,22 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
   - [ ] **F4, test gap.** Add a control for a store of a non-local (`unknown`) value through a binding (`it.a = pick(ps)`, a call result), then a deep write through a binding, expected TSL-E300, so the `!value.unknown` mutation fails.
   - [ ] Re-run the two mutations above and record them killed.
 - baseline-only: n/a (no full run).
+
+### 2026-11-30T04:22Z · wf9-impl-T-P0-63 · in-progress → review
+- Did (review round 2, F3, F4 and the nit). Tests only. `local.ts` is unchanged.
+  - **F3.** Fixture `storeThenWriteViaNestedBinding` in `fixtures/ownership-local/input.ts`, extracted from TS: `for (const row of g) for (const c of row) c.a = p`, then `c.a.n = 1` through the same nested chain → TSL-E300. The synthetic form is in the "D2 controls (review F1, F2)" `it`, plus an accepted neighbour: a fresh `{}` stored through the nested chain, then the same write → no violation.
+  - **F4.** Fixture `storeCallThenWriteViaBinding` (helper `firstOr = (ps) => ps[0] ?? { n: 0 }`): `it.a = firstOr(ps)` (a call result with unknown contents) through a binding, then `it.a.n = 1` through a binding → TSL-E300. The synthetic form is in the same `it` (a call to `v:input.ts#firstOr`).
+  - **Nit.** I was wrong in my previous entry: the `it.a = xs[0].a` control does not pin `selfStored`. The read `xs[0].a` is an escape of `xs`, and it precedes every binding write, so that escape is what refuses the control. I fixed the test comment to say so. The mutation "target filtered out of `value.locals` for the binding record" still survives (1501 passed). I found no shape that tells it apart. A part read of `xs` is always an escape that comes before the binding write, so I treat the mutation as equivalent.
+- Mutations of `local.ts` against `ownership-local.test.ts` (1501 tests). Each was applied alone, by the script `mutate-p063.sh` in my private scratch dir, and the file was restored afterwards:
+  - F3: `break` after `target = element.root; seen.add(target)` in `store()` → 2 failed (killed: the F3 fixture and the D2-controls `it`);
+  - F4: `if (target !== root && !value.unknown) record(...)` → 2 failed (killed: the F4 fixture and the D2-controls `it`);
+  - nit: target filtered out of `value.locals` → 0 failed (survivor, equivalent as above).
+  - Load average during the runs: about 15–17.
+- Acceptance:
+  - [x] `pnpm vitest run packages/front/test/ownership-local.test.ts` → 1501 passed.
+  - [x] `pnpm vitest run packages/front` → 6002 passed (load average about 14).
+  - [x] `gen-tsir-goldens.mjs --check` → 50 goldens byte-identical. `gen-corpus-lean.mjs --check` → 135 corpus files byte-identical.
+  - [ ] full `pnpm check`: not re-run. Only test files changed, and none of them is a path for which §7 requires a full run. The full run is left to the reviewer (§9). The last full run, on f12ba959, was baseline-only: yes.
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 527 valid, 1 warning (the tracker is stale on the branch, as expected). No tracker edits. The diff touches only `touches` and this task file.
+- Protocol conflict (reported, not resolved): the task text for this run says up to 10 agents share the machine, but PROTOCOL §14 caps concurrent task agents at 5. The protocol wins. This agent ran one heavy command at a time.
+- Open: unchanged. The parameter reassigned to an allocation should be filed for T-P3-05.
