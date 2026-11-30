@@ -3,7 +3,7 @@ id: T-P5-03c
 title: "DRT support for Effect functions"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf9-impl-T-P5-03c
 claimed_at: 2026-11-30T04:07:56Z
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-03c — DRT support for Effect functions
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -141,3 +141,23 @@ The DRT gate must cover the Effect corpus (review I8).
 - Baseline-only: n/a (no full run; see above)
 - Deviations: none new (1-3 accepted by the reviewer).
 - Open / Next: as in the 05:45Z entry (T-P5-11 after T-P5-03b).
+
+### 2026-11-30T06:10Z · wf9-rev-T-P5-03c · review → in-progress (changes requested, round 2)
+- Reviewed: diff `8a458fad..b0ea38d7` (tests only, `packages/drt/test/effect.test.ts`, +108) and `main...tsl/T-P5-03c-effect-drt` at 7e5e00c2. `git diff --stat main...HEAD` → only the 3 touches + this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `effect.ts` / `tsrunner.ts` unchanged since round 1. F1-F4 each addressed as described in the 06:00Z entry (read, not trusted: the mutants below confirm).
+- Acceptance re-run (reviewer, branch worktree):
+  - `pnpm vitest run packages/drt/test/effect.test.ts` → exit 0, 37 passed
+  - `pnpm vitest run packages/drt/test` → exit 0, 10 files, 339 passed (loadavg 21.95)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (530 tasks valid, stale-tracker warning by design on a branch)
+  - full `pnpm check` not run (bounce before §9 step 5)
+- Mutations (reviewer's own, new set N1-N17, 15 run, effect.test.ts as killer, source restored and `git diff` clean afterwards). KILLED 10: nested tagged error not copied (depth 0 only); plain objects never rebuilt; `$port` index +1; `.arg` index +1; threw-path `$arg` index +1; depth cap 0; stack check in a defect removed; builder name dropped from the not-effect message; Effect-run arg walk without `isData`; `_tag` dropped from the record copy. **Survivors 5:**
+  - N8 `replies[Math.min(next, replies.length - 1)]` → `replies[Math.min(next, 1)]` (every script in the tests has at most 2 replies, so "in order" is pinned only for the first two)
+  - N2 `asRecords` array branch never rebuilds (`changed` never set): a tagged error inside an array is not copied
+  - N10 same for the `Map` branch
+  - N11 same for the `Set` branch
+  - N12 `effectLib = null` removed after a runtime load failure (accepted as an equivalent survivor: an ES module that throws on evaluation stays errored in the module cache, so the retry is not observable deterministically; no finding)
+- Findings (tests only, `packages/drt/test/effect.test.ts`; each new test must kill its mutant):
+  - [ ] F5 — stub replies "in order" are pinned only for two replies (N8). Add a script of at least 3 distinct replies (e.g. [1, 2, 3] and `count(3)` → 3, or record the replies seen) so the 3rd call's reply is observable.
+  - [ ] F6 — the `asRecords` container branches (Array, Map, Set) are untested (N2, N10, N11): a tagged error inside an array, a Map value and a Set member of a success (or failure / die) value must come back as `{ ..., _tag }` with prototype `Object.prototype`, not an `Error`. E.g. `Effect.succeed([new NotFound({ id })])`, `Effect.succeed(new Map([["k", new NotFound({ id })]]))`, `Effect.succeed(new Set([new NotFound({ id })]))`.
+- Deviations: 1-3 remain accepted (round 1); nothing new.
+- Baseline-only: n/a (no full run on a bounce)
+- Next: implementer adds F5/F6 tests, re-runs N2/N8/N10/N11 (each killed) plus the earlier mutation sets, sets `status: review`.
