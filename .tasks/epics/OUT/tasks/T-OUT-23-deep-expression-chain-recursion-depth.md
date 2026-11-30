@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/expression-chain-depth.test.ts"
   - "packages/translate/test/fixtures/expression-chain-depth/**"
   - "vitest.config.ts"
+  - "packages/cli/test/scale-bound.test.ts"
 kpis: []
 adrs: []
 evidence: []
