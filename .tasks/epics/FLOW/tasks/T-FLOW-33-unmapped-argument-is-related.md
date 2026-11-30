@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/fixtures/call-flows/**"
   - "packages/front/test/fixtures/generic-constraint/package/**"
+  - ".reports/tsl/census/qadi.json"
 kpis: []
 adrs: []
 evidence: []
