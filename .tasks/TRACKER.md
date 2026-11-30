@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
-| [CHK](epics/CHK/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 42 | 0 | 47 | 83 % |
+| [CHK](epics/CHK/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 43 | 0 | 47 | 85 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 30 | 2 | 0 | 0 | 0 | 0 | 215 | 0 | 247 | 89 % |
+| **all** | 30 | 1 | 0 | 0 | 0 | 0 | 216 | 0 | 247 | 90 % |
 
-Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,7 +29,9 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | soundness | M | front | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
+| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal |  | M | front | — |
 
 ## 3. External waits
 
@@ -278,9 +280,9 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 | C09.37 | **Crash (whole project, latent).** `collectTypeDecls` contains only the native infinite-l… | T-CHK-13 (`done`) | closed |
 | C09.38 | **Completeness (sound refusal, wrong declaration, silent omission).** A multi-declarator … | T-CHK-37 (`done`) | closed |
 | C09.39 | **Crash (whole project).** A service port typed by an infinite literal (`Context.Service<… | T-CHK-38 (`done`) | closed |
-| C09.40 | **Completeness (spurious refusal).** T-CHK-35's `TSL-E218` guard (`firstNonFiniteLiteral`… | T-CHK-39 (`claimed`) | open |
-| C09.41 | **Diagnostic masking (verdict unchanged).** Declarations refused by an older syntactic ca… | T-CHK-39 (`claimed`) | open |
-| C09.42 | **Wording.** (a) A dependent `TSL-E218` (`export const o = { 1e999: 1 }; export type K = … | T-CHK-39 (`claimed`) | open |
+| C09.40 | **Completeness (spurious refusal).** T-CHK-35's `TSL-E218` guard (`firstNonFiniteLiteral`… | T-CHK-39 (`done`) | closed |
+| C09.41 | **Diagnostic masking (verdict unchanged).** Declarations refused by an older syntactic ca… | T-CHK-39 (`done`) | closed |
+| C09.42 | **Wording.** (a) A dependent `TSL-E218` (`export const o = { 1e999: 1 }; export type K = … | T-CHK-39 (`done`) | closed |
 | C09.43 | **Test evidence (latent).** The `certain` wraps of the call-flow relation (`call-flows.ts… | T-CHK-40 (`done`) | closed |
 | C09.44 | **Hygiene (verdict unchanged).** `scanAnyTypedValues` catches every error from its type q… | T-CHK-41 (`done`) | closed |
 | C09.45 | **Coverage (located refusal, misleading code).** A call whose callee reads a function-typ… | T-CHK-42 (`done`) | closed |
@@ -359,7 +361,7 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 - **W33** — T-FLOW-30 ✓, T-BLT-25 ✓, T-BLT-26 ✓, T-CHK-29 ✓, T-CHK-37 ✓, T-CHK-40 ✓, T-OUT-21 ✓
 - **W34** — T-TRK-14 ✓, T-BLT-31 ✓, T-BLT-33 ✓, T-CHK-30 ✓, T-CHK-41 ✓, T-OUT-22 ✓, T-OUT-25 ✓
 - **W35** — T-FLOW-23 ✓, T-BLT-32 ✓, T-BLT-36 ✓, T-CHK-38 ✓
-- **W36** — T-FLOW-24 ✓, T-BLT-34 ✓, T-CHK-39, T-CHK-42 ✓
+- **W36** — T-FLOW-24 ✓, T-BLT-34 ✓, T-CHK-39 ✓, T-CHK-42 ✓
 - **W37** — T-FLOW-25 ✓, T-FLOW-29, T-CHK-45
 - **W38** — T-FLOW-26 ✓, T-CHK-46, T-CHK-47
 - **W39** — T-FLOW-27 ✓, T-CHK-EXIT
@@ -380,9 +382,9 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **13.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **12 agent-days** (★ in the tables).
 
-T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -646,7 +648,7 @@ T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 �
 | [T-CHK-36](epics/CHK/tasks/T-CHK-36-try-leaving-only-by-loop-jump-does-not-elaborate.md) | A `try` that leaves only by `break`/`continue` of a loop is emitted as Lean that does not elaborate (`Loop.Ctl` metavariable) | `done` | impl-chk36 | S |  | W26 | T-CHK-34 | D-05 | C09.36 | — |
 | [T-CHK-37](epics/CHK/tasks/T-CHK-37-sibling-declarator-is-not-collateral.md) | A refused or panicked declarator never takes its sibling declarators of the same statement with it (lowering and trust scan) | `done` | wf4-impl-T-CHK-37 | S |  | W33 | T-CHK-35, T-CHK-25, T-CHK-23, T-OUT-09 | D-09 | C09.38 | — |
 | [T-CHK-38](epics/CHK/tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project | `done` | wf8-impl-T-CHK-38 | S |  | W35 | T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35 | D-09 | C09.39 | — |
-| [T-CHK-39](epics/CHK/tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) ★ | TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause | `claimed` | wf8-impl-T-CHK-39 | M |  | W36 | T-CHK-35, T-CHK-38, T-CHK-37, T-CHK-13, T-CHK-26, T-CHK-29, T-CHK-30, T-P5-05 | D-09 | C09.40, C09.41, C09.42 | — |
+| [T-CHK-39](epics/CHK/tasks/T-CHK-39-e218-guard-is-exact-ordered-and-worded.md) | TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause | `done` | wf8-impl-T-CHK-39 | M |  | W36 | T-CHK-35, T-CHK-38, T-CHK-37, T-CHK-13, T-CHK-26, T-CHK-29, T-CHK-30, T-P5-05 | D-09 | C09.40, C09.41, C09.42 | — |
 | [T-CHK-40](epics/CHK/tasks/T-CHK-40-relation-reads-pinned-by-the-sweep.md) | The relation walk's own contained reads (call-flows.ts holdsNoRecord, the argument split) survive the all-reads panic sweep: a fixture or a proof for each | `done` | wf3-impl-T-CHK-40 | S |  | W33 | T-CHK-13, T-CHK-14, T-FLOW-22, T-CHK-43 | D-09 | C09.43 | — |
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `done` | wf5-impl-T-CHK-41 | S |  | W34 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `done` | wf6-impl-T-CHK-42 | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31, T-BLT-36 | D-09 | C09.45 | — |
