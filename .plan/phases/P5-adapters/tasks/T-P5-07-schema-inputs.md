@@ -3,7 +3,7 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf10-impl-T-P5-07
 claimed_at: "2026-11-30T05:03:35Z"
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-07 — Effect Schema as input domains (DRT arbitraries and assumption discharge)
 
-> **Status:** `todo` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-03](../../P4-drt/tasks/T-P4-03-arbitraries.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -48,8 +48,8 @@ This turns the most common Effect boundary into checked evidence rather than tru
 
 ## Acceptance criteria
 
-- [ ] tests pass; a schema-validated corpus function shows `ASSUMED → validated` in the report
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] tests pass; a schema-validated corpus function shows `ASSUMED → validated` in the report (met in the DRT discharge record for the corpus function `describeRole`; the verify-report half is deviation 1, filed as T-P5-12)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -62,3 +62,28 @@ This turns the most common Effect boundary into checked evidence rather than tru
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-11-30T06:13Z · wf10-impl-T-P5-07 · in-progress → review
+- Did:
+  - `packages/front/src/adapters/effect.ts` (appended, nothing existing changed): `schemaInputDomains(sourceFiles, repoRoot)` → `SchemaInputDomain[]` (`decl`, `fn`, `param`, `paramName`, `schema: { module, name, exported }`, `span`): every top-level function parameter declared `typeof S.Type`, directly or through same-module non-generic aliases. Syntax only (no checker query); a type parameter or parameter that shadows the name, an imported alias/schema, a generic alias (also with a default) and an applied alias are not followed (a missed domain is the conservative answer). Not called by the extraction: TSIR, goldens, Lean corpus and digest are unchanged.
+  - `packages/drt/src/schema.ts` (new; not re-exported from `index.ts`, outside touches): the only import of `effect/unstable/arbitrary`, pinned (`PINNED_EFFECT_VERSION = "4.0.0-rc.117"`, a test checks the installed version). The adapter (review I13): `sampleSchema(schema, { seed, count, size? })` = K values per seed (`Arbitrary.sampleEffect` under `Effect.runSyncExit`; deterministic and prefix-stable in the seed), and `schemaArbitrary(schema)` = a fast-check arbitrary drawing a 31-bit seed from fast-check's own stream and taking Effect's first sample for it, `fc.noShrink` (a shrunk seed is an unrelated value); Effect's `SampleError` becomes `SchemaSampleError`, never an unchecked value. Plus `inSchemaDomain` (`Schema.is`), `loadSchema(modulePath, name)` (dynamic import; accepted only if `Schema.isSchema`: the ORIGIN check of a front candidate), `schemaArgumentsArbitrary(params, codec, domains)` (schema-drawn where a schema is loaded, `arbitraryFor` elsewhere), `dischargeInputDomain` → `InputDomainDischarge { before: "ASSUMED", after: "validated" | "ASSUMED", cases, outside, reason }` and `describeDischarge` (`<decl> #<param>: ASSUMED → validated (...)`).
+  - `packages/drt/test/schema.test.ts` (new, 14 tests): the corpus recognition (8 domains: `describeRole.role` → exported `RoleName`; `describeObligation`, `describeSignature`, `eq`/`neq`/`valueRefKind`, `refText`/`isPathRef` → non-exported consts; `describeRole.subject: SubjectId` (a `Brand.Brand`, not a schema) is not one); the narrowness cases on a temp project; the adapter (determinism, domain, no shrink, sampler give-up); and the corpus function `describeRole`: the type-derived `str` generator leaves the domain `ASSUMED → ASSUMED (k of 200 arguments are outside the schema's domain)`; drawing `role` from `RoleName` makes every case encode at its TSIR type and pass the oracle decoders' `inhabits`, the real function runs on each, and the record is `ASSUMED → validated (200 cases drawn from apps/schema-alias-widening.ts#RoleName, every one accepted by Schema.is)`; a non-exported schema stays ASSUMED; no case is no evidence.
+- Acceptance:
+  - `pnpm vitest run packages/drt/test/schema.test.ts` → exit 0, 14 passed
+  - `pnpm check` (detached, tree 6fb4857b4711d97381f6443e9f9b4c6aaf0c76af = HEAD 34c476ec on base 9044b497) → exit 0, `run-check: all steps passed`; vitest 11893 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, `ratchet: 0 unexpected failure(s)`
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0, `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0 (533 tasks valid after the filing; warnings: an unrelated T-P2-33/T-P4-14 overlap, the stale tracker expected on a branch)
+  - generators: the diff changes no generator input (the recognizer is not called by extraction); check-steps 72 (TSIR goldens), 74/77 (Lean corpus, regeneration) and `packages/cli/test/verify.test.ts` (digest) passed inside the full run
+  - `git diff --stat main...HEAD` → only the task file, `packages/drt/src/schema.ts`, `packages/drt/test/schema.test.ts`, `packages/front/src/adapters/effect.ts` (all in touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty
+- Baseline-only: yes (an earlier full run, before the fixes below, failed 3 non-baseline tests, all mine: `tests/vitest-projects.test.ts` (d) (the test imported `run.ts`, which reaches a child-process API), `packages/tsir/test/spread-calls.test.ts` (`fc.tuple(...each)`), `packages/front/test/lower-panic.test.ts` "every contained read and certain wrap ... is reached" (the first recognizer asked the checker through 9 new `certain` sites the panic sweep cannot reach, and `lower-panic.test.ts` belongs to the claimed T-FLOW-29, so no UNREACHED entry could be added). Fixed by: `makeCase`'s two codec checks inlined in the test, a left fold of `fc.tuple`, and a syntax-only recognizer whose origin check moved to `loadSchema` (deviation 2).)
+- Probes: 9 mutants, 9 killed (after one test was added): outside-count ignored, schema ignored by the argument arbitrary, shadowing check dropped, `Schema.isSchema` dropped, shrinking restored, every const taken as exported, generic aliases followed (survived first; killed by the `type D<T = number>` case), the no-case guard dropped, an unexported schema treated as reachable. Script: the private scratchpad `wf10-p507-mutate.sh`.
+- Regenerated artifacts: unchanged (none listed; none changed).
+- Flakes: none. Load average during the final full run about 44 (`43.81 43.94 43.92`).
+- Evidence: branch `tsl/T-P5-07-schema-inputs` (HEAD 34c476ec before this entry); the full-check log `.tmp/full-check.log` of the worktree.
+- Deviations:
+  1. "in the report" is met only in the DRT discharge record (`InputDomainDischarge`/`describeDischarge`), not in `runDrt`'s report or the `tsl-report/1` verify report. Evidence: (a) no corpus function with a schema-typed parameter is extracted today: the eight the recognizer finds are refused by the type mapper (`describeRole`/`describeSignature` TSL-E108, `describeObligation` TSL-E106, the `ValueRef` ones TSL-E103/E101; `.reports/tsl/verify/report.json`; their TSIR goldens hold no functions), so no verified corpus function has a schema domain; (b) the case generator `caseArbitrary` is in `packages/drt/src/run.ts` (outside touches, owned next by T-P5-11); (c) the register and its claim level are `packages/cli/src/claims.ts` / `verify.ts` (outside touches; `judgeAssumption` is ASSUMED for every entry, D-08 report invariants). Filed as **T-P5-12** (plan commit 3787697b on main: a corpus fixture whose schema maps, `caseArbitrary` drawing from loaded schemas, the DRT record and the verify-report discharge; T-P5-EXIT now depends on it). Proposed: accept (the Goal's two halves and the decision are kept; the wiring is the filed task).
+  2. The front recognizer is syntax-only (same-module names), and "is it an Effect Schema" is decided by origin at the value (`loadSchema`: `Schema.isSchema` under the pinned effect), not by a checker query in the front. Reason: every checker read in `packages/front/src` must be reached by the panic sweep or listed in `lower-panic.test.ts` UNREACHED (in T-FLOW-29's touches, claimed), and the recognizer is not part of the lowering. Soundness: a missed domain keeps the type-derived inputs and the ASSUMED assumption; a false candidate is rejected unless its value is a real Effect Schema, and `validated` additionally needs every drawn argument to pass `Schema.is`. Proposed: accept.
+  3. `effect` is resolved from the root `node_modules` (the root `package.json` pins `effect@4.0.0-rc.117`); `packages/drt/package.json` does not list it (outside touches). Proposed: accept, or add the dependency line in T-P5-12.
+- Open: T-P5-12 (filed). `packages/drt/src/index.ts` does not re-export `schema.ts` (outside touches); T-P5-12 imports it by path or adds the export line.
+- Next: the reviewer re-runs `pnpm vitest run packages/drt/test/schema.test.ts` and the cheap gates; main moved after the full run (T-P0-53: `packages/front/test/types.test.ts` and plan files only; T-P0-64 claim), nothing in the packages this diff touches.
