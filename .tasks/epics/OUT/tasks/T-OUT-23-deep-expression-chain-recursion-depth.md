@@ -16,6 +16,7 @@ touches:
   - "packages/translate/src/funs.ts"
   - "packages/translate/test/expression-chain-depth.test.ts"
   - "packages/translate/test/fixtures/expression-chain-depth/**"
+  - "vitest.config.ts"
 kpis: []
 adrs: []
 evidence: []
