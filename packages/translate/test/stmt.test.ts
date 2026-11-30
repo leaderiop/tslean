@@ -148,7 +148,7 @@ describe("statement emission", () => {
       "        total := (TsLean.JsNum.int 1)",
       // the call after the assignment throws with `total` = 1
       `        ${tag}`,
-      expect.stringMatching(/^ {8}let f_\d+ ← TsLeanCorpus\.Input\.f$/),
+      "        let _ ← TsLeanCorpus.Input.f",
       "        pure ((), total)",
       "      )",
       // the handler starts from the state at the throw
@@ -293,7 +293,7 @@ describe("statement emission", () => {
     // `case 1: if (x) break; f(); break` → `if x then pure () else f()`.
     const early = lines([sw([stmt({ k: "if", cond: XB, then: [stmt({ k: "break", label: null })], else: [] }), stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) }), stmt({ k: "break", label: null })])])
     expect(early.some((l) => l.trim() === "break")).toBe(false)
-    expect(early.join("\n")).toMatch(/if x then\n\s+pure \(\)\n\s+else\n\s+let f_\d+ ← TsLeanCorpus\.Input\.f/)
+    expect(early.join("\n")).toMatch(/if x then\n\s+pure \(\)\n\s+else\n\s+let _ ← TsLeanCorpus\.Input\.f/)
     // One inside a `try` cannot be moved.
     const inTry = stmt({ k: "try", body: [stmt({ k: "break", label: null })], catchBinding: null, handler: [], finalizer: null })
     expect(refusal([sw([inTry, stmt({ k: "break", label: null })])])).toMatch(/^TSL-E506/)

@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/discarded-expression-statement.test.ts"
+  - "packages/translate/test/stmt.test.ts"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLean/Examples/EmittedLoops.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
