@@ -3,7 +3,7 @@ id: T-OUT-14
 title: "A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf8-impl-T-OUT-14
 claimed_at: 2026-11-30T02:45:10Z
 size: S
