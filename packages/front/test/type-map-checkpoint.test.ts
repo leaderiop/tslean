@@ -1,0 +1,195 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterAll, describe, expect, it } from "vitest"
+
+import type { TsirTypeDecl } from "@ts-lean/tsir"
+import type { Node, SourceFile } from "../src/tsapi.ts"
+import {
+  checkpointTypeMap,
+  collectTypeDecls,
+  createTypeMapContext,
+  declarationDiagnostics,
+  declarations,
+  mapType,
+  registerDeclaration,
+  rollbackTypeMap,
+  variantTagFields,
+  type TypeMapContext,
+} from "../src/types.ts"
+import { withProject } from "../src/project.ts"
+
+/** T-CHK-45 (C09.48): the type mapper's checkpoint is a position in an undo journal, not a copy of every cache. These
+ * tests pin that it restores exactly what the copy restored, including the iteration order of the declarations (which
+ * reaches the program), across nested and interleaved checkpoints, and that the indexes the mapper keeps over its tables
+ * (union tag fields by variant record, named records by shape) follow every rollback. The rollback semantics pinned in
+ * `types-detached.test.ts` (T-CHK-02) stay as they are. */
+
+const dirs: string[] = []
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+})
+
+const SOURCE = `export interface Plain { readonly n: number }
+export interface MapTree { readonly kids: ReadonlyMap<string, MapTree> }
+export interface After { readonly x: number }
+export declare const anon: { readonly n: number }
+`
+
+interface Fixture {
+  readonly context: (collected: boolean) => TypeMapContext
+  readonly sourceFile: SourceFile
+  /** The checker type and node of the declared constant `name`. */
+  readonly declared: (name: string) => { readonly type: NonNullable<ReturnType<TypeMapContext["adapter"]["typeAt"]>>; readonly at: Node }
+}
+
+function fixture<A>(use: (f: Fixture) => A): A {
+  const dir = mkdtempSync(join(tmpdir(), "tslean-type-map-checkpoint-"))
+  dirs.push(dir)
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "esnext", strict: true, module: "nodenext", moduleResolution: "nodenext", noEmit: true, types: [] }, files: ["input.ts"] }))
+  writeFileSync(join(dir, "input.ts"), SOURCE)
+  return withProject({ repoRoot: dir, tsconfig: "tsconfig.json" }, ({ adapter, sourceFiles }) => {
+    const sourceFile = sourceFiles.find((file: SourceFile) => file.fileName.endsWith("/input.ts"))
+    if (sourceFile === undefined) throw new Error("fixture input.ts not found")
+    return use({
+      sourceFile,
+      context: (collected) => {
+        const ctx = createTypeMapContext({ adapter, sourceFile, sourceFiles, repoRoot: dir })
+        if (collected) collectTypeDecls(ctx, [sourceFile])
+        return ctx
+      },
+      declared: (name) => {
+        let hit: Node | undefined
+        sourceFile.forEachChild(function visit(node: Node) {
+          if (hit !== undefined) return
+          const id = (node as unknown as { name?: Node }).name
+          if (id !== undefined && adapter.nodeText(id) === name) hit = id
+          else node.forEachChild(visit)
+        })
+        if (hit === undefined) throw new Error(`fixture declaration ${name} not found`)
+        const type = adapter.typeAt(hit)
+        if (type === undefined) throw new Error(`no type at ${name}`)
+        return { type, at: hit }
+      },
+    })
+  })
+}
+
+/** The declarations in iteration order, and the declaration diagnostics: what the copy restored. */
+const snapshot = (ctx: TypeMapContext): string =>
+  JSON.stringify({ declarations: [...declarations(ctx)], diagnostics: declarationDiagnostics(ctx).map((d) => `${d.code}: ${d.message}`) })
+
+const enumDecl = (name: string, members: readonly string[] = ["a"]): TsirTypeDecl => ({ k: "enum", id: `t:x#${name}`, name, members: [...members] })
+
+describe("the type mapper's checkpoint is a journal position (T-CHK-45)", () => {
+  it("nested and interleaved checkpoints restore exactly the state (and order) each one saw", () => {
+    fixture((f) => {
+      const ctx = f.context(true)
+      const live = declarations(ctx)
+      const plainId = [...live.keys()].find((id) => id.endsWith("#Plain"))!
+      const atA = snapshot(ctx)
+      const a = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, enumDecl("X1"))
+      // Overwriting a declaration that predates the checkpoint keeps its place in the table.
+      registerDeclaration(ctx, { k: "enum", id: plainId, name: "Plain", members: ["overwritten"] })
+      registerDeclaration(ctx, enumDecl("X2"))
+      const atB = snapshot(ctx)
+      const b = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, enumDecl("X3"))
+      registerDeclaration(ctx, enumDecl("X1", ["changed"]))
+      const atC = snapshot(ctx)
+      const c = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, enumDecl("X4"))
+      expect(snapshot(ctx)).not.toBe(atC)
+
+      rollbackTypeMap(ctx, c)
+      expect(snapshot(ctx)).toBe(atC)
+      // A checkpoint can be rolled back to again after more writes.
+      registerDeclaration(ctx, enumDecl("X5"))
+      rollbackTypeMap(ctx, c)
+      expect(snapshot(ctx)).toBe(atC)
+
+      // A rollback past a later checkpoint: the earlier one's state, and the later one is gone.
+      registerDeclaration(ctx, enumDecl("X6"))
+      rollbackTypeMap(ctx, b)
+      expect(snapshot(ctx)).toBe(atB)
+      expect(() => rollbackTypeMap(ctx, c)).toThrow(/undone by a rollback to an earlier checkpoint/)
+      expect(snapshot(ctx)).toBe(atB)
+
+      // Two checkpoints with no write between them stand for the same state.
+      const d1 = checkpointTypeMap(ctx)
+      const d2 = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, enumDecl("X7"))
+      rollbackTypeMap(ctx, d1)
+      registerDeclaration(ctx, enumDecl("X8"))
+      rollbackTypeMap(ctx, d2)
+      expect(snapshot(ctx)).toBe(atB)
+
+      const e = checkpointTypeMap(ctx)
+      rollbackTypeMap(ctx, a)
+      expect(snapshot(ctx)).toBe(atA)
+      expect(declarations(ctx).get(plainId)?.k).toBe("record")
+      expect(() => rollbackTypeMap(ctx, e)).toThrow(/undone/)
+      // Rolling back to the same checkpoint twice is the same state, and the live table is the one handed out.
+      rollbackTypeMap(ctx, a)
+      expect(snapshot(ctx)).toBe(atA)
+      expect(declarations(ctx)).toBe(live)
+    })
+  })
+
+  it("a declaration the collection deletes (a positivity refusal) comes back at its own place in the table", () => {
+    fixture((f) => {
+      const ctx = f.context(false)
+      const plainId = [...declarations(f.context(true)).keys()].find((id) => id.endsWith("#Plain"))!
+      const mapTreeId = plainId.replace(/#Plain$/, "#MapTree")
+      // Registered before the checkpoint, in this order: the collection overwrites MapTree, then refuses it (TSL-E109) and
+      // deletes it; the rollback must put it back BEFORE `Late`, where the copy put it, not after.
+      registerDeclaration(ctx, enumDecl("Early"))
+      registerDeclaration(ctx, { k: "enum", id: mapTreeId, name: "MapTree", members: ["placeholder"] })
+      registerDeclaration(ctx, enumDecl("Late"))
+      const before = snapshot(ctx)
+      const checkpoint = checkpointTypeMap(ctx)
+      collectTypeDecls(ctx, [f.sourceFile])
+      expect(declarations(ctx).has(mapTreeId)).toBe(false)
+      expect(declarationDiagnostics(ctx).map((d) => d.code)).toContain("TSL-E109")
+      rollbackTypeMap(ctx, checkpoint)
+      expect(snapshot(ctx)).toBe(before)
+      expect([...declarations(ctx).keys()]).toEqual(["t:x#Early", mapTreeId, "t:x#Late"])
+    })
+  })
+
+  it("the union tag index follows registrations, overwrites and rollbacks", () => {
+    fixture((f) => {
+      const ctx = f.context(true)
+      const plainId = [...declarations(ctx).keys()].find((id) => id.endsWith("#Plain"))!
+      expect([...variantTagFields(ctx, plainId)]).toEqual([])
+      const outer = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, { k: "union", id: "t:x#U", name: "U", tagField: "kind", variants: [{ tag: "p", record: plainId }] })
+      expect([...variantTagFields(ctx, plainId)]).toEqual(["kind"])
+      const inner = checkpointTypeMap(ctx)
+      registerDeclaration(ctx, { k: "union", id: "t:x#U", name: "U", tagField: "_tag", variants: [{ tag: "p", record: plainId }] })
+      registerDeclaration(ctx, { k: "union", id: "t:x#V", name: "V", tagField: "type", variants: [{ tag: "q", record: plainId }] })
+      expect([...variantTagFields(ctx, plainId)].sort()).toEqual(["_tag", "type"])
+      rollbackTypeMap(ctx, inner)
+      expect([...variantTagFields(ctx, plainId)]).toEqual(["kind"])
+      rollbackTypeMap(ctx, outer)
+      expect([...variantTagFields(ctx, plainId)]).toEqual([])
+    })
+  })
+
+  it("a rolled-back collection leaves no named record behind for an anonymous object of the same shape", () => {
+    fixture((f) => {
+      const { type, at } = f.declared("anon")
+      const uncollected = mapType(f.context(false), type, at, 0)
+      const ctx = f.context(false)
+      const checkpoint = checkpointTypeMap(ctx)
+      collectTypeDecls(ctx, [f.sourceFile])
+      // Collected: the anonymous `{ readonly n: number }` is the interface `Plain` (the one named record of that shape).
+      expect(mapType(ctx, type, at, 0)).toEqual({ k: "ref", decl: expect.stringMatching(/#Plain$/) })
+      rollbackTypeMap(ctx, checkpoint)
+      // Rolled back, the shape index and the names are empty again: it maps as in a context that never collected.
+      expect(mapType(ctx, type, at, 0)).toEqual(uncollected)
+      expect(uncollected).not.toEqual({ k: "ref", decl: expect.stringMatching(/#Plain$/) })
+    })
+  })
+})
