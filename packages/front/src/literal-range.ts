@@ -1,5 +1,5 @@
 import type { CheckerAdapter, Node, SymbolRef } from "./tsapi.ts"
-import { SyntaxKind } from "./tsapi.ts"
+import { CheckerPanicError, SyntaxKind, certain } from "./tsapi.ts"
 
 /** A numeric literal whose value is not a finite double (T-CHK-35, C09.35): `1e999`, `2e308`, `0.1e1000`, a hex or
  * binary literal past 2^1024. JavaScript reads it as `Infinity`, but the native checker cannot hand out the type
@@ -58,8 +58,9 @@ export function nonFiniteLiteralMessage(literal: Node, declared: string): string
 
 /** A declaration the refused one names (directly, or through declarations it names) that spells a non-finite literal, in any
  * position, keys included (T-CHK-39, C09.42): the declaration that carries the literal a dependent refusal is about. Found by
- * walking the identifiers of `root` and resolving each to its declarations; `undefined` when none is found. Used for the
- * message only: the refusal itself was decided by the checker's panic. */
+ * walking the identifiers of `root` and resolving each to its declarations; `undefined` when none is found, or when a query of
+ * the search panics (its reads are `certain`, and a panic gives up the search: the message falls back to the fixed text). Used
+ * for the message only: the refusal itself was decided by the checker's panic. */
 export function nonFiniteCarrier(adapter: CheckerAdapter, root: Node): { readonly name: string; readonly literal: string } | undefined {
   const seen = new Set<number>()
   const search = (node: Node, depth: number): { readonly name: string; readonly literal: string } | undefined => {
@@ -76,24 +77,30 @@ export function nonFiniteCarrier(adapter: CheckerAdapter, root: Node): { readonl
     return found
   }
   const carrierOf = (identifier: Node, depth: number): { readonly name: string; readonly literal: string } | undefined => {
-    const symbol: SymbolRef | undefined = adapter.symbolAt(identifier)
+    const symbol: SymbolRef | undefined = certain(() => adapter.symbolAt(identifier))
     if (symbol === undefined) return undefined
-    const target = adapter.canonicalSymbol(symbol)
+    const target = certain(() => adapter.canonicalSymbol(symbol))
     const id = adapter.symbolId(target)
     if (seen.has(id)) return undefined
     seen.add(id)
-    for (const declaration of adapter.declarationsOf(target)) {
+    const declarations = certain(() => adapter.declarationsOf(target))
+    for (const declaration of declarations) {
       const literal = firstNonFiniteLiteral(declaration, true)
       if (literal !== undefined) return { name: adapter.symbolName(target), literal: literal.getText() }
     }
     if (depth >= 8) return undefined
-    for (const declaration of adapter.declarationsOf(target)) {
+    for (const declaration of declarations) {
       const deeper = search(declaration, depth + 1)
       if (deeper !== undefined) return deeper
     }
     return undefined
   }
-  return search(root, 0)
+  try {
+    return search(root, 0)
+  } catch (error) {
+    if (error instanceof CheckerPanicError) return undefined
+    throw error
+  }
 }
 
 /** The message of a declaration refused `TSL-E218` because a query about it could not be answered, though it spells no
