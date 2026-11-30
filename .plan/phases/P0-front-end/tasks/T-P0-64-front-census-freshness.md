@@ -16,7 +16,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-253
 ---
 
 # T-P0-64 — Front census freshness
