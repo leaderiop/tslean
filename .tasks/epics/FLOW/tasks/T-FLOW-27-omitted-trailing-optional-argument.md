@@ -3,7 +3,7 @@ id: T-FLOW-27
 title: "A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: review
+status: in-progress
 owner: wf7-impl-T-FLOW-27
 claimed_at: 2026-11-30T00:10:24Z
 size: S
@@ -122,3 +122,19 @@ export const callOmit = (n: number): number => optParam(n)
 - Flakes: none. Load: 10.93 11.24 8.69 at start, 14.24 12.05 9.37 after the translate suite.
 - Deviations: none.
 - Open: none. Next: reviewer: re-run the test file and R4.
+
+### 2026-11-30T02:40Z · wf7-rev-T-FLOW-27 · review → in-progress (changes requested)
+- Reviewed: tip 6b0e0b26, rebased onto main 6763ae20 (only plan commits since 4794cb5f; new tip 5559d7e8), from the task worktree. Tracker diff on the branch is empty. F1 diff (fixture `optG`/`callOptG`/`callOptGOmit`, 6 rows, the `optG` shape assertion) matches the request; `expr.ts` unchanged since the last review.
+- Re-run (reviewer, rebased tree):
+  - `pnpm vitest run packages/translate/test/omitted-optional-argument.test.ts` -> exit 0, 5 passed.
+  - `pnpm typecheck:packages` -> 0; `node scripts/check-front-hygiene.mjs` -> 0 (ok); `node scripts/check-plan.mjs` -> 0 (526 valid, 2 branch-stale warnings).
+  - `--check` of `gen-tsir-goldens` (49 byte-identical), `gen-corpus-lean` (132 byte-identical), `gen-loop-examples`, `gen-lean-grids`, `gen-lean-tokens` -> each 0. R4 duty: no regenerated artifact listed; goldens and corpus byte-identical, so no-op.
+- Reviewer mutations (private scratch scripts, files restored, `git status` clean): R4 (`const fn = resolved`) -> killed (rows + shape). X1 padding before the given arguments -> killed (rows + shape). X2 `none` for a non-optional (`if (false)`) -> killed (refusal test). Test-side: R4 + the `optG` shape line removed -> killed (rows); R4 + the `callOptG*` rows removed -> killed (rows + shape); R4 + both removed -> still killed (rows: the `optG` def itself fails to elaborate in the guarded module). 0 survivors.
+- Full `pnpm check` (rebased tree 5559d7e8) -> exit 1, 5 failed / 10865 passed:
+  - 3 KNOWN `evaluate-decision.differential` (baseline).
+  - `packages/translate/test/scale-translate.test.ts` "20,000 locals in one function" (ratio 3.18 > 3): load flake; re-run alone -> 5 passed (load 11.77 13.68 11.73).
+  - **`tests/vitest-projects.test.ts` "(d) a test file outside the list must not reach a child-process API (classify it as spawning)"**: fails, and fails again alone: `"packages/translate/test/omitted-optional-argument.test.ts (reaches a child-process API via packages/translate/test/support/lean-probe.ts): add it to SPAWNING_TESTS in vitest.config.ts"`. Caused by this task's new test file; not baseline.
+- Baseline-only: no.
+- Findings:
+  - [ ] F2. Add `"packages/translate/test/omitted-optional-argument.test.ts"` to `SPAWNING_TESTS` in `vitest.config.ts` (next to `callee-option-unwrap.test.ts`). `vitest.config.ts` is not in `touches`: amend `touches` per §6.3. T-FLOW-28 (in-progress) also lists `vitest.config.ts` for its own Lean test, so V8/V9 needs an ordering edge between T-FLOW-27 and T-FLOW-28 by a plan commit on `main` under the lock (e.g. T-FLOW-28 `depends_on` T-FLOW-27, since this task is further along), and `node scripts/check-plan.mjs` must exit 0. Because the diff will then touch `vitest.config.*`, §7 requires the full run. Done when `pnpm vitest run tests/vitest-projects.test.ts` exits 0 on the branch and the test file runs in the `spawning` project.
+- Load: 8.81 9.97 8.91 at full-check start; 11.77 13.68 11.73 after.
