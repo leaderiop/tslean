@@ -38,7 +38,6 @@ _None._
 | T-P0-64 | `claimed` | wf10-impl-T-P0-64 | T-TRK-16, T-TRK-29 |
 | T-P2-33 | `claimed` | wf10-impl-T-P2-33 | T-OUT-23, T-OUT-24 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
-| T-P6-02 | `claimed` | wf9-impl-T-P6-02 | T-TRK-16, T-TRK-29 |
 
 ## 4. Fulfils ledger
 

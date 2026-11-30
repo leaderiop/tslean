@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 65 |
-| `claimed` | 6 |
+| `todo` | 75 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 212 |
+| `done` | 213 |
 | `dropped` | 3 |
-| **total** | **286** |
+| **total** | **296** |
 
-Sizes: S = 108, M = 138, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 109, M = 143, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -333,11 +333,21 @@ Sizes: S = 108, M = 138, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
 | [T-P6-01](phases/P6-generality/tasks/T-P6-01-generality-select.md) | Select and vendor the generality corpus | process | M |  | T-M0-03 | H-4 | `done` | omp-proc-m0-06 |
-| [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `claimed` | wf9-impl-T-P6-02 |
+| [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `done` | wf9-impl-T-P6-02 |
 | [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
 | [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
 | [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c |  | `todo` | — |
+| [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-05](phases/P6-generality/tasks/T-P6-05-class-type-positions.md) | A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today) | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-06](phases/P6-generality/tasks/T-P6-06-class-heritage.md) | Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members | front | L |  | T-P6-02 |  | `todo` | — |
+| [T-P6-07](phases/P6-generality/tasks/T-P6-07-regex-literal.md) | Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue | front | L |  | T-P6-02 |  | `todo` | — |
+| [T-P6-08](phases/P6-generality/tasks/T-P6-08-primitive-unions.md) | Unions of primitive types (`string \| number`, `string \| boolean`) map to a Lean sum discriminated by `typeof` | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-09](phases/P6-generality/tasks/T-P6-09-class-member-kinds.md) | Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model | front | L |  | T-P6-02 |  | `todo` | — |
+| [T-P6-13](phases/P6-generality/tasks/T-P6-13-generic-type-declarations.md) | Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration | front | L |  | T-P6-02, T-P0-31 |  | `todo` | — |
+| [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `todo` | — |
+| [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 
