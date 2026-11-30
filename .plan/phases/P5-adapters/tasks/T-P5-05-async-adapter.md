@@ -3,7 +3,7 @@ id: T-P5-05
 title: "Promise/async adapter (sequential semantics)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf7-impl-T-P5-05
 claimed_at: "2026-11-30T00:10:18Z"
 size: M
@@ -49,7 +49,7 @@ ccr: CCR-EL-246
 
 # T-P5-05 — Promise/async adapter (sequential semantics)
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P3-06](../../P3-ownership/tasks/T-P3-06-callbacks-realm.md), [T-P2-06](../../P2-translator/tasks/T-P2-06-emit-functions.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md), [T-P5-01](T-P5-01-effect-adapter-spec.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
@@ -115,3 +115,18 @@ Most non-Effect TS business code is `async`. Sequential semantics are sound exac
 - Open: none filed. Risk: the E407 host-global names are by name (no ES library declares them); a project global of the same name that is a program declaration is not affected.
 - Next: the reviewer rebases and re-runs the generators (TSIR goldens → Lean corpus → digest); any translator change that lands first may change `VolumeQuote.lean`. The async corpus module is the DRT gate's only async coverage.
 
+
+### 2026-11-30T03:30Z · wf7-rev-T-P5-05 · review → in-progress (changes requested)
+- Reviewed: `tsl/T-P5-05-async-adapter` at `82f96047` (base `main` `a3900918`, no rebase needed). The diff is inside `touches` (32 files); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty.
+- Acceptance re-run (§9.2):
+  - `pnpm vitest run packages/front/test/adapter-async.test.ts` → exit 0, 40 passed.
+  - `pnpm ts-lean drt --profile pr --only v:apps/volume-quote.ts --out .tmp/drt-rev` → exit 0, PASS: 6 functions, 1200 cases, agree 927 (ok 741, throw 186), outside the model 273, divergences 0, flaky 0, harness 0.
+  - `pnpm vitest run packages/cli/test/verify.test.ts packages/front/test/ownership-exact.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 777 passed.
+- Cheap gates (§9.4), all green: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (526 valid, 2 stale-tracker warnings by design); spec `check-registries && check-links && check-ccr` → 0; `gen-tsir-goldens --check` → 50 byte-identical; `gen-corpus-lean --check` → 135 byte-identical; `check-lean-axioms TsLeanCorpus` → clean.
+- Mutations of `adapters/async.ts` / `lower/module.ts` (15), each run against `adapter-async.test.ts`: killed MC (no assumption), MD (`for await` admitted), ME (timers), MG (`effects.async` false), MH (contextual return type), MM (`new Promise`), MO (async lambda); MK (top-level await admitted) survives here but is killed by `packages/translate/test/module-statements.test.ts`. Survivors: MA (drop `sameNode`) and MB (no function-boundary stop in `containsAwait`), equivalent because a later guard refuses with the same code; ML (non-async function returning a Promise), masked because every Promise a sync function can produce is already refused; **MI** (async method admitted: `class Svc { async get(x) { return await tick(x) } }` is then *extracted*); MJ (async generator), MF (event members), MN (non-literal `Promise.all`), each masked by an unrelated refusal (E238 / E213 / tuple check) and untested. Fixture mutations (the `Promise.all` order swapped, `rejecting` not throwing, the E308 read moved before the await) are all killed.
+- Deviations: 1 (TSL-E308 per CCR-EL-132) accepted; 2 (no Lean/translator/registry file: the `JsResult` bind is the semantics) accepted, the emitted `do` block confirms it; 3 accepted, but see F1: "the element does not await" is not enough; 4 and 5 accepted (pinned by `ownership-exact` and `module-statements`); 6 moot (the reviewer's full run comes after the fixes).
+- Findings:
+  - [ ] **F1 (soundness, blocking): `await Promise.all([...])` mistranslates the thrown value when a later element's arguments throw or await.** In JS every element is called before `Promise.all` runs, so an earlier element's rejection is deferred, while a synchronous throw or a rejected `await` in a LATER element's argument escapes first. The model is the sequential tuple, so it throws the earlier element's error. Reproduction (one thrown type, both functions *extracted*, 0 diagnostics): `async function boomA(x: number): Promise<number> { if (x < 0) throw x - 100; return x }`, `function check(x: number): number { if (x < 0) throw x - 200; return x }`, `async function boomB(x: number): Promise<number> { if (x < 0) throw x - 300; return x }`, `async function tick(x: number): Promise<number> { return x }`; `allSyncThrow = await Promise.all([boomA(x), tick(check(x))])` and `allArgAwaitThrow = await Promise.all([boomA(x), tick(await boomB(x))])`. The emitted Lean is `let boomA_11 ← boomA x; let check_12 ← check x; …`, which throws -101 at x = -1. Node throws -201 and -301 and also reports an `unhandledRejection` of -101. DRT cannot see this: the corpus has no such shape. Fix: admit an element only when the arguments of every element after the first can neither throw nor await (for example, only locals, parameters and literals), or refuse any `Promise.all` whose element arguments contain a call, an `await` or a JsResult-bound operator. Correct the EL-COMP-011 §11 "Semantics" bullet and its admission row to state the rule. Add both shapes above to `adapter-async` as TSL-E406 regression cases.
+  - [ ] **F2 (test coverage): each refusal row of EL-COMP-011 §11 needs a case in `adapter-async.test.ts` that fails if it regresses.** Missing: an async method (mutation MI makes `Svc.get` *extracted* with every test still green), an async generator (MJ), `addEventListener`/`removeEventListener`/`dispatchEvent` (MF), and a `Promise.all` whose argument is not an array literal (MN). Assert TSL-E406/TSL-E407 with the adapter's message, as the existing tables do.
+- Baseline-only: n/a (no full run: changes requested before §9.5).
+- Next: the implementer fixes F1 and F2. The re-review repeats §9.1–4 for the new diff, runs the finding-specific tests and mutations, then does the rebase, R4 and one full run.
