@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/panic-survivors.test.ts"
   - "packages/front/test/fixtures/panic-survivors/**"
   - "packages/front/test/fixtures/panic-packages/**"
+  - "packages/front/src/types.ts"
 kpis: []
 adrs: []
 evidence: []
