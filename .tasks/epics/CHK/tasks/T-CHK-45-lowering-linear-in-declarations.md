@@ -3,7 +3,7 @@ id: T-CHK-45
 title: "Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf12-impl-T-CHK-45
 claimed_at: 2026-11-30T06:40:45Z
 size: M
@@ -90,3 +90,25 @@ relates: [T-CHK-16, T-CHK-14, T-CHK-02]
   4. The sweep's "20,000 interfaces" case uses distinct shapes (`a<i>`), since 20,000 same-shape interfaces are all candidates of one signature (handled by the early "ambiguous" exit).
 - Open: none.
 - Next: a reviewer may want a front-suite run under M4 to see whether anything pins the "two same-shape interfaces are ambiguous" rule.
+
+### 2026-11-30T09:40Z · wf12-rev-T-CHK-45 · review → in-progress (changes requested)
+- Reviewed head 02dd6f8e (base 5ab8c417), from the task worktree, clean tree; `pnpm install --offline --frozen-lockfile` exit 0. Load during the runs: 9-28 (`/proc/loadavg`).
+- Diff vs Deliverables / Out of scope / §7: every changed path is inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. The journal, the in-place rollback, the insertion-rank restore of an undone delete and the indexes read correct. Deviations 1-5 accepted: every caller of `checkpointTypeMap` (`containFailure`, `olderCauseOrNonFinite`, `withDetachedMapper`, the union `preRegistration` transactions, the `collectTypeDecls` retry loop) rolls back LIFO, so the dead-mark throw (1) is unreachable from them; 2-5 are within `touches` and justified.
+- Acceptance re-run (reviewer):
+  - `npx vitest run packages/front/test/scale-sweep.test.ts packages/front/test/type-map-checkpoint.test.ts packages/front/test/types-detached.test.ts` → exit 0, 50 passed; the two new sweep cases 5,211 ms and 7,641 ms.
+  - `npx vitest run packages/front` → exit 0, 94 files, 6,862 passed.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 goldens byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (534 tasks valid, 2 stale-tracker warnings, expected on a branch).
+  - Full `pnpm check` not run (not approving).
+- Mutations (reviewer, all reverted):
+  - copy the 4 maps and 3 sets in `checkpoint()` → both sweep cases FAIL (43,646 ms, 37,410 ms): killed.
+  - dead marks stay alive → killed (interleaving test); undone delete not re-ordered → killed (deletion-order test); shape index not undone → killed; union tag index not undone → killed.
+  - `namedRecordOf` second match returns the first (M4) → survives the front suite, killed by `gen-tsir-goldens --check` (apps__payment-service stale).
+  - `variantRecordOf` without the rank tie-break (`if (found !== undefined && found.rank < rank) continue` removed: the last claimant wins) → SURVIVES the front suite (94 files), the goldens and the corpus. Throwaway probe (deleted): `type U = {kind:"a";x:number}|{kind:"b";y:number}`, `type V = {kind:"a";x:number}|{kind:"c";z:string}`, `const o: {kind:"a";x:number}` and a parameter of that type: on the branch both ref `t:index.ts#UA`; under the mutation both ref `t:index.ts#VA`. A silent change of the TSIR type, unpinned.
+  - `#namedCount` never drops a name (count 0 kept) → SURVIVES the front suite (decl named, then unnamed while it stays in `decls`: reachable only in contrived orders).
+  - `unreadable` as a plain `Set` (not journaled) → SURVIVES the front suite (same gap as the copy on main: nothing rolls back past a set-aside).
+- Findings (to fix):
+  - [ ] F1 (required): pin the first-claimant rule of `variantRecordOf` that the rank tie-break preserves. Add a test (e.g. in `type-map-checkpoint.test.ts` or a front lowering test) where two collected unions have a variant of the same tag and fields and an anonymous object / parameter of that shape maps to the variant record of the union declared FIRST (`...#UA`, not `...#VA`); ideally also the order case the index can get wrong, a union overwritten after a later one is registered (its `#unions` insertion order then differs from `decls` order). It must fail under the mutation "remove `if (found !== undefined && found.rank < rank) continue`".
+  - [ ] F2 (optional): a test that kills the `#namedCount` mutation (a record that stays in `decls` while its last name is removed by `ids.delete` or a rollback is no longer matched by `namedRecordOf`), or a note in the handoff why it cannot occur.
+- Observation (no change required): marks are never released after a successful `containFailure`, so the journal keeps every write since the first checkpoint for the life of the context (memory linear in writes, two closures per `mapObject` for `expanding`). Fine at the sweep sizes.
+- Baseline-only: n/a (no full run).
