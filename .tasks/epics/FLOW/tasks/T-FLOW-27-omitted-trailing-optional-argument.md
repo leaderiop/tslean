@@ -163,3 +163,4 @@ export const callOmit = (n: number): number => optParam(n)
 - Full `pnpm check` (tree d4731d6d = main 3234a6d9 + branch) -> exit 1; every step `ok` except `vitest`: 4 failed / 10866 passed (320 files): the 3 KNOWN `evaluate-decision.differential` (baseline) and `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored ...)" (fake lake `--version` came back empty: the known load flake) -> re-run alone `pnpm vitest run packages/cli/test/oracle-build.test.ts` -> 0, 22 passed (load 4.66 7.62 9.26). `tests/vitest-projects.test.ts` passed in the full run.
 - Baseline-only: yes (after the documented single re-run of the oracle-build load flake).
 - Load: 11.85 10.14 10.39 at full-check start; 4.78 7.75 9.32 at end.
+- Main moved after the full run (b2789611: plan-only, one `.plan` task file, T-P5-05). Rebased onto it; re-ran what it can affect: `node scripts/check-plan.mjs` -> 0 (526 valid). No code, test or generator input changed.
