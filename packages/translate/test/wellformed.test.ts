@@ -187,7 +187,8 @@ describe("declarations and ordering", () => {
 
   it("closes the throw effect over the call graph so error types unify", () => {
     const m = mod([
-      fn("outer", [{ k: "return", value: e({ k: "call", callee: "v:input.ts#inner", args: [] }) }]),
+      // `inner` takes `x: number`: the call passes it (a call that omits a non-optional parameter is refused, T-FLOW-27).
+      fn("outer", [{ k: "return", value: e({ k: "call", callee: "v:input.ts#inner", args: [e({ k: "var", ref: "l:x" })] }) }]),
       fn("inner", [{ k: "return", value: e({ k: "lit", value: 1 }) }], { throws: { k: "opaque", origin: { k: "lib", name: "es/Error" } } }),
     ])
     const text = translateOne({ module: m }).text

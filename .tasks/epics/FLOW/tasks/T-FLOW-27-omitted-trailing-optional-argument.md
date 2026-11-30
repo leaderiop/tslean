@@ -14,6 +14,7 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/omitted-optional-argument.test.ts"
   - "packages/translate/test/fixtures/omitted-optional-argument/**"
+  - "packages/translate/test/wellformed.test.ts"
 kpis: []
 adrs: []
 evidence: []
