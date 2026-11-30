@@ -12,6 +12,7 @@ import TsLean.Value
 import TsLean.List
 import TsLean.Logic
 import TsLean.Lib.Effect
+import TsLean.Lib.Json
 import TsLean.Oracle
 import TsLean.Loop
 import TsLean.Backward
