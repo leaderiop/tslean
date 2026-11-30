@@ -176,18 +176,37 @@ describe("statement emission", () => {
     // M20, M17, M18): an `if`'s `then` branch, its `else` branch, a `switch` case, the `switch` default
     const N = expr({ k: "var", ref: "l:n" })
     const caseOf = (body: readonly TsirStmt[]) => ({ match: { k: "literal", values: [1] }, body, fallsThrough: false })
+    // review round 3 (F8 to F10, mutants M21, M22, M23): every other `loopWrites` branch, i.e. the body of an
+    // unlabelled `for…of` (a Lean `for`), the handler and the finalizer of a `try` nested in the carrying body
+    const ys = expr({ k: "var", ref: "l:ys", type: { k: "array", elem: NUM, readonly: true } })
+    const innerTry = (handler: readonly TsirStmt[] | null, finalizer: readonly TsirStmt[] | null) =>
+      stmt({ k: "try", body: [call], catchBinding: null, handler, finalizer })
     const nested: Readonly<Record<string, TsirStmt>> = {
       then: stmt({ k: "if", cond: XB, then: [loop], else: [call] }),
       else: stmt({ k: "if", cond: XB, then: [call], else: [loop] }),
       case: stmt({ k: "switch", scrutinee: N, cases: [caseOf([loop])], default: [call] }),
       default: stmt({ k: "switch", scrutinee: N, cases: [caseOf([call])], default: [loop] }),
+      forOf: stmt({ k: "forOf", binding: "l:y", iterable: ys, label: null, body: [call, loop] }),
+      "nested try handler": innerTry([loop], null),
+      "nested try finally": innerTry([call], [loop]),
     }
-    const nestedFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, n: NUM } }
+    const nestedFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, n: NUM, ys: { k: "array", elem: NUM, readonly: true } as TsirType } }
+    const withoutLoop = (s: TsirStmt): TsirStmt => JSON.parse(JSON.stringify(s).replaceAll(JSON.stringify(loop), JSON.stringify(setTotal))) as TsirStmt
     for (const [arm, compound] of Object.entries(nested)) {
-      expect(refusal([tryOf([compound])], nestedFrame), arm).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
+      expect.soft(refusal([tryOf([compound])], nestedFrame), arm).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
       // control: the arm without the loop (a direct assignment) is carried
-      const direct = JSON.parse(JSON.stringify(compound).replaceAll(JSON.stringify(loop), JSON.stringify(setTotal))) as TsirStmt
-      expect(refusal([tryOf([direct])], nestedFrame), `${arm} without the loop`).toBe("emitted")
+      expect(refusal([tryOf([withoutLoop(compound)])], nestedFrame), `${arm} without the loop`).toBe("emitted")
+    }
+    // the carrying try's own handler and finalizer (`loopWrites` is called on the try itself): the body writes `total`
+    // directly, so the try carries it, and the loop sits in the handler or the finally
+    const own: Readonly<Record<string, TsirStmt>> = {
+      "own handler": stmt({ k: "try", body: [setTotal, call], catchBinding: null, handler: [loop], finalizer: null }),
+      "own finally": stmt({ k: "try", body: [setTotal, call], catchBinding: null, handler: [call], finalizer: [loop] }),
+      "own finally, no handler": stmt({ k: "try", body: [setTotal, call], catchBinding: null, handler: null, finalizer: [loop] }),
+    }
+    for (const [arm, whole] of Object.entries(own)) {
+      expect.soft(refusal([whole], nestedFrame), arm).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
+      expect(refusal([withoutLoop(whole)], nestedFrame), `${arm} without the loop`).toBe("emitted")
     }
     // a labelled `for…of` whose label a nested loop jumps to is a `Loop.run` too (review F2); the same `for…of` without
     // the labelled jump is a Lean `for`, which the carrying block keeps

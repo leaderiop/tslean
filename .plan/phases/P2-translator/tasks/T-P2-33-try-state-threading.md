@@ -3,7 +3,7 @@ id: T-P2-33
 title: "Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf10-impl-T-P2-33
 claimed_at: 2026-11-30T05:06:54Z
 size: M
@@ -140,3 +140,21 @@ T-P2-32 emits `try` as `TsLean.tryCatch (do …) (fun e => do …)` (and `tryFin
   - [ ] F9 (test gap, soundness): refusal (1) for the `while` in the handler of the carrying `try`, and in the handler of a `try` nested in its body. Must kill M22 (in both positions: the carrying `try`'s own handler and a nested one).
   - [ ] F10 (test gap, soundness): refusal (1) for the `while` in the `finally` of the carrying `try` (and/or of a nested `try`). Must kill M23.
 
+
+### 2026-11-30T09:55Z · wf10-impl-T-P2-33 (continued by wf13-impl-T-P2-33, same claim) · in-progress → review
+- Did (review round 3 findings F8 to F10; test-only, no `src/` change: unmutated `loopWrites` already refuses every shape, the findings are missing tests):
+  - [x] F8: the `nested` table in `stmt.test.ts` ("refuses what a carried try cannot carry") gains arm `forOf`: the `while` that assigns the carried `total` inside an unlabelled `for…of` (a Lean `for`) in the carrying `try` → `TSL-E505: a loop inside the \`try\` statement assigns \`total\``; control: the same `for…of` with the direct assignment → emitted.
+  - [x] F9: arm `nested try handler` (the `while` in the handler of a `try` nested in the carrying body) and a new table `own` with arm `own handler` (the carrying `try`'s body writes `total` directly, the `while` is its own handler) → `TSL-E505`; each with the direct-assignment control → emitted.
+  - [x] F10: arm `nested try finally` and `own` arms `own finally` (with a handler) and `own finally, no handler` (try/finally) → `TSL-E505`; each with its control → emitted.
+  - The refusal assertions in both loops now use `expect.soft`, so a mutant reports every arm it breaks, not only the first.
+- Mutants (script applies each to `stmt.ts` from a copy, runs `stmt.test.ts`, restores; `git diff -- packages/translate/src/stmt.ts` empty afterwards):
+  - M21 (`forOf`: `} else visit(s.body)` → `}`) → killed: 1 failed, arm `forOf`.
+  - M22 (`try`: `visit(s.handler)` dropped) → killed: 1 failed, arms `nested try handler` AND `own handler` (both positions).
+  - M23 (`try`: `visit(s.finalizer)` dropped) → killed: 1 failed, arms `nested try finally`, `own finally`, `own finally, no handler`.
+  - Every `loopWrites` branch now has a killing arm (`if` then/else, `switch` case/default, `try` body/handler/finalizer, labelled and unlabelled `forOf`, `loop`).
+- Tests:
+  - `pnpm vitest run packages/translate/test/stmt.test.ts` → 20 passed
+  - `pnpm vitest run packages/translate/test/loops.test.ts packages/translate/test/stmt.test.ts packages/translate/test/backward-mode.test.ts packages/translate/test/switch-default-only.test.ts packages/translate/test/name-capture.test.ts` → 5 files, 88 passed (includes the T-P2-33 Node-vs-Lean rows)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 531 tasks valid (3 warnings: both trackers stale on the branch by design, T-P4-14 `spec/README.md` append-only overlap); `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `node scripts/check-lean-axioms.mjs TsLean` → clean; `check-registries && check-links && check-ccr` → 248 registered, 248 cited. Full `pnpm check` not re-run (implementer not required, §7: test-only diff, no `scripts/**` or config); the earlier full run was green, baseline-only: yes. Load average 8.06 8.73 11.93.
+- Scope: changed `packages/translate/test/stmt.test.ts` (plus this task file): inside touches; no tracker change on the branch.
+- Open: none (follow-ups in T-P2-61).
