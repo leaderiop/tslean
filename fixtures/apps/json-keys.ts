@@ -32,3 +32,24 @@ export const countOrNull = (count: number | undefined): string => JSON.stringify
 
 /** A label with a tab and a line break: control characters are escaped. */
 export const tabbedLabel = (label: string): string => JSON.stringify(`${label}\t${label}\n`)
+
+// T-P5-10: records. A record's JSON follows the RUNTIME key order of the object (insertion order, array index keys first
+// in ascending order), which the model reads from the object literal that built it: never the declaration's order.
+
+/** A point as JSON, x first. */
+export const pointLine = (x: number, y: number): string => JSON.stringify({ x, y })
+
+/** The same point with its keys spelled y first: the same record type, the other key order. */
+export const pointLineYFirst = (x: number, y: number): string => JSON.stringify({ y, x })
+
+/** An audit entry: a nested record, an optional note (absent when `undefined`), a nullable reviewer (DRT draws no `null`: `?? null`), and index-like keys,
+ * which serialize first and in ascending numeric order. */
+export const auditEntry = (actor: string, count: number, note: string | undefined, reviewer: string | undefined): string =>
+  JSON.stringify({ actor, at: { y: count, x: count + 1 }, note, reviewer: reviewer ?? null, 10: count, 2: actor })
+
+/** Labelled scores: an array of records whose literals list their keys in one order. */
+export const labelledScores = (label: string, score: number): string =>
+  JSON.stringify([
+    { score, label },
+    { score: score * 2, label: `${label}!` },
+  ])

@@ -18,6 +18,16 @@ touches:
   - "packages/front/test/adapter-json.test.ts"
   - "packages/translate/test/adapter-json.test.ts"
   - "spec/components/011-effect-adapter.md"
+  - "spec/README.md"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/expr.ts"
+  - "packages/front/test/fixtures/adapter-json/**"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "fixtures/apps/json-keys.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-C1]
 adrs: [ADR-EL-016]
 evidence: []

@@ -15,6 +15,54 @@
     {
       "id": "a:trust-10",
       "k": "numberInput",
+      "note": "auditEntry: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 27,
+        "end": 2966,
+        "file": "apps/json-keys.ts",
+        "line": 47,
+        "start": 2754
+      }
+    },
+    {
+      "id": "a:trust-11",
+      "k": "numberInput",
+      "note": "labelledScores: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 31,
+        "end": 3220,
+        "file": "apps/json-keys.ts",
+        "line": 51,
+        "start": 3087
+      }
+    },
+    {
+      "id": "a:trust-12",
+      "k": "numberInput",
+      "note": "pointLine: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 26,
+        "end": 2323,
+        "file": "apps/json-keys.ts",
+        "line": 40,
+        "start": 2265
+      }
+    },
+    {
+      "id": "a:trust-13",
+      "k": "numberInput",
+      "note": "pointLineYFirst: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 32,
+        "end": 2510,
+        "file": "apps/json-keys.ts",
+        "line": 43,
+        "start": 2452
+      }
+    },
+    {
+      "id": "a:trust-14",
+      "k": "numberInput",
       "note": "scoresLine: numeric inputs range over all JS numbers",
       "span": {
         "column": 27,
@@ -25,7 +73,7 @@
       }
     },
     {
-      "id": "a:trust-11",
+      "id": "a:trust-15",
       "k": "numberInput",
       "note": "settingsLine: numeric inputs range over all JS numbers",
       "span": {
@@ -216,6 +264,331 @@
         "file": "apps/json-keys.ts",
         "line": 13,
         "start": 918
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "decl": "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f",
+                "fields": [
+                  {
+                    "name": "actor",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:actor",
+                      "span": {
+                        "column": 20,
+                        "end": 2876,
+                        "file": "apps/json-keys.ts",
+                        "line": 48,
+                        "start": 2871
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  },
+                  {
+                    "name": "at",
+                    "value": {
+                      "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+                      "fields": [
+                        {
+                          "name": "y",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:count",
+                            "span": {
+                              "column": 36,
+                              "end": 2892,
+                              "file": "apps/json-keys.ts",
+                              "line": 48,
+                              "start": 2887
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        },
+                        {
+                          "name": "x",
+                          "value": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:count",
+                                "span": {
+                                  "column": 46,
+                                  "end": 2902,
+                                  "file": "apps/json-keys.ts",
+                                  "line": 48,
+                                  "start": 2897
+                                },
+                                "type": {
+                                  "k": "num"
+                                }
+                              },
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 54,
+                                  "end": 2906,
+                                  "file": "apps/json-keys.ts",
+                                  "line": 48,
+                                  "start": 2905
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": 1
+                                },
+                                "value": 1
+                              }
+                            ],
+                            "k": "num",
+                            "op": "add",
+                            "span": {
+                              "column": 46,
+                              "end": 2906,
+                              "file": "apps/json-keys.ts",
+                              "line": 48,
+                              "start": 2897
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 31,
+                        "end": 2908,
+                        "file": "apps/json-keys.ts",
+                        "line": 48,
+                        "start": 2882
+                      },
+                      "type": {
+                        "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+                        "k": "ref"
+                      }
+                    }
+                  },
+                  {
+                    "name": "note",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:note",
+                      "span": {
+                        "column": 59,
+                        "end": 2914,
+                        "file": "apps/json-keys.ts",
+                        "line": 48,
+                        "start": 2910
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "str"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "reviewer",
+                    "value": {
+                      "k": "logic",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:reviewer",
+                        "span": {
+                          "column": 75,
+                          "end": 2934,
+                          "file": "apps/json-keys.ts",
+                          "line": 48,
+                          "start": 2926
+                        },
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      "op": "nullish",
+                      "r": {
+                        "k": "lit",
+                        "span": {
+                          "column": 87,
+                          "end": 2942,
+                          "file": "apps/json-keys.ts",
+                          "line": 48,
+                          "start": 2938
+                        },
+                        "type": {
+                          "k": "null"
+                        },
+                        "value": null
+                      },
+                      "span": {
+                        "column": 75,
+                        "end": 2942,
+                        "file": "apps/json-keys.ts",
+                        "line": 48,
+                        "start": 2926
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "null",
+                        "some": {
+                          "k": "str"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "10",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:count",
+                      "span": {
+                        "column": 97,
+                        "end": 2953,
+                        "file": "apps/json-keys.ts",
+                        "line": 48,
+                        "start": 2948
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  },
+                  {
+                    "name": "2",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:actor",
+                      "span": {
+                        "column": 107,
+                        "end": 2963,
+                        "file": "apps/json-keys.ts",
+                        "line": 48,
+                        "start": 2958
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 18,
+                  "end": 2965,
+                  "file": "apps/json-keys.ts",
+                  "line": 48,
+                  "start": 2869
+                },
+                "type": {
+                  "decl": "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f",
+                  "k": "ref"
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 2966,
+              "file": "apps/json-keys.ts",
+              "line": 48,
+              "start": 2854
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#auditEntry",
+      "name": "auditEntry",
+      "ownership": {
+        "borrowedLocals": [
+          "l:actor",
+          "l:count",
+          "l:note",
+          "l:reviewer"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:actor",
+          "name": "actor",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:count",
+          "name": "count",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:note",
+          "name": "note",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        },
+        {
+          "id": "l:reviewer",
+          "name": "reviewer",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 27,
+        "end": 2966,
+        "file": "apps/json-keys.ts",
+        "line": 47,
+        "start": 2754
       },
       "specs": null,
       "throws": null,
@@ -523,6 +896,268 @@
                   {
                     "k": "item",
                     "value": {
+                      "decl": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+                      "fields": [
+                        {
+                          "name": "score",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:score",
+                            "span": {
+                              "column": 7,
+                              "end": 3159,
+                              "file": "apps/json-keys.ts",
+                              "line": 53,
+                              "start": 3154
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        },
+                        {
+                          "name": "label",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:label",
+                            "span": {
+                              "column": 14,
+                              "end": 3166,
+                              "file": "apps/json-keys.ts",
+                              "line": 53,
+                              "start": 3161
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 5,
+                        "end": 3168,
+                        "file": "apps/json-keys.ts",
+                        "line": 53,
+                        "start": 3152
+                      },
+                      "type": {
+                        "decl": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+                        "k": "ref"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "decl": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+                      "fields": [
+                        {
+                          "name": "score",
+                          "value": {
+                            "args": [
+                              {
+                                "k": "var",
+                                "ref": "l:score",
+                                "span": {
+                                  "column": 14,
+                                  "end": 3188,
+                                  "file": "apps/json-keys.ts",
+                                  "line": 54,
+                                  "start": 3183
+                                },
+                                "type": {
+                                  "k": "num"
+                                }
+                              },
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 22,
+                                  "end": 3192,
+                                  "file": "apps/json-keys.ts",
+                                  "line": 54,
+                                  "start": 3191
+                                },
+                                "type": {
+                                  "k": "lit",
+                                  "value": 2
+                                },
+                                "value": 2
+                              }
+                            ],
+                            "k": "num",
+                            "op": "mul",
+                            "span": {
+                              "column": 14,
+                              "end": 3192,
+                              "file": "apps/json-keys.ts",
+                              "line": 54,
+                              "start": 3183
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          }
+                        },
+                        {
+                          "name": "label",
+                          "value": {
+                            "k": "strConcat",
+                            "parts": [
+                              {
+                                "k": "var",
+                                "ref": "l:label",
+                                "span": {
+                                  "column": 35,
+                                  "end": 3209,
+                                  "file": "apps/json-keys.ts",
+                                  "line": 54,
+                                  "start": 3204
+                                },
+                                "type": {
+                                  "k": "str"
+                                }
+                              },
+                              {
+                                "k": "lit",
+                                "span": {
+                                  "column": 32,
+                                  "end": 3212,
+                                  "file": "apps/json-keys.ts",
+                                  "line": 54,
+                                  "start": 3201
+                                },
+                                "type": {
+                                  "k": "str"
+                                },
+                                "value": "!"
+                              }
+                            ],
+                            "span": {
+                              "column": 32,
+                              "end": 3212,
+                              "file": "apps/json-keys.ts",
+                              "line": 54,
+                              "start": 3201
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "object",
+                      "span": {
+                        "column": 5,
+                        "end": 3214,
+                        "file": "apps/json-keys.ts",
+                        "line": 54,
+                        "start": 3174
+                      },
+                      "type": {
+                        "decl": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+                        "k": "ref"
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 18,
+                  "end": 3219,
+                  "file": "apps/json-keys.ts",
+                  "line": 52,
+                  "start": 3146
+                },
+                "type": {
+                  "elem": {
+                    "decl": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+                    "k": "ref"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 3,
+              "end": 3220,
+              "file": "apps/json-keys.ts",
+              "line": 52,
+              "start": 3131
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#labelledScores",
+      "name": "labelledScores",
+      "ownership": {
+        "borrowedLocals": [
+          "l:label",
+          "l:score"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:label",
+          "name": "label",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:score",
+          "name": "score",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 31,
+        "end": 3220,
+        "file": "apps/json-keys.ts",
+        "line": 51,
+        "start": 3087
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
                       "items": [
                         {
                           "k": "item",
@@ -813,6 +1448,256 @@
         "file": "apps/json-keys.ts",
         "line": 25,
         "start": 1428
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+                "fields": [
+                  {
+                    "name": "x",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:x",
+                      "span": {
+                        "column": 77,
+                        "end": 2317,
+                        "file": "apps/json-keys.ts",
+                        "line": 40,
+                        "start": 2316
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  },
+                  {
+                    "name": "y",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:y",
+                      "span": {
+                        "column": 80,
+                        "end": 2320,
+                        "file": "apps/json-keys.ts",
+                        "line": 40,
+                        "start": 2319
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 75,
+                  "end": 2322,
+                  "file": "apps/json-keys.ts",
+                  "line": 40,
+                  "start": 2314
+                },
+                "type": {
+                  "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+                  "k": "ref"
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 60,
+              "end": 2323,
+              "file": "apps/json-keys.ts",
+              "line": 40,
+              "start": 2299
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#pointLine",
+      "name": "pointLine",
+      "ownership": {
+        "borrowedLocals": [
+          "l:x",
+          "l:y"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:x",
+          "name": "x",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:y",
+          "name": "y",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 26,
+        "end": 2323,
+        "file": "apps/json-keys.ts",
+        "line": 40,
+        "start": 2265
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+                "fields": [
+                  {
+                    "name": "y",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:y",
+                      "span": {
+                        "column": 83,
+                        "end": 2504,
+                        "file": "apps/json-keys.ts",
+                        "line": 43,
+                        "start": 2503
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  },
+                  {
+                    "name": "x",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:x",
+                      "span": {
+                        "column": 86,
+                        "end": 2507,
+                        "file": "apps/json-keys.ts",
+                        "line": 43,
+                        "start": 2506
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  }
+                ],
+                "k": "object",
+                "span": {
+                  "column": 81,
+                  "end": 2509,
+                  "file": "apps/json-keys.ts",
+                  "line": 43,
+                  "start": 2501
+                },
+                "type": {
+                  "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+                  "k": "ref"
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 66,
+              "end": 2510,
+              "file": "apps/json-keys.ts",
+              "line": 43,
+              "start": 2486
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#pointLineYFirst",
+      "name": "pointLineYFirst",
+      "ownership": {
+        "borrowedLocals": [
+          "l:x",
+          "l:y"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:x",
+          "name": "x",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:y",
+          "name": "y",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 32,
+        "end": 2510,
+        "file": "apps/json-keys.ts",
+        "line": 43,
+        "start": 2452
       },
       "specs": null,
       "throws": null,
@@ -1386,6 +2271,110 @@
     }
   ],
   "path": "apps/json-keys.ts",
-  "types": []
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "x",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "y",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+      "k": "record",
+      "name": "RecordXY-5b5a22a736cd"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "actor",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "at",
+          "optional": false,
+          "type": {
+            "decl": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+            "k": "ref"
+          }
+        },
+        {
+          "name": "note",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        },
+        {
+          "name": "reviewer",
+          "optional": false,
+          "type": {
+            "k": "option",
+            "none": "null",
+            "some": {
+              "k": "str"
+            }
+          }
+        },
+        {
+          "name": "10",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "2",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f",
+      "k": "record",
+      "name": "Record102ActorAtNoteReviewer-365621ec807f"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "score",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "id": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+      "k": "record",
+      "name": "RecordLabelScore-167c032cb223"
+    }
+  ]
 }
 

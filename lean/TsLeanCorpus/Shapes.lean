@@ -16,6 +16,20 @@ open TsLean
 
 namespace TsLeanCorpus.Shapes
 
+structure Shape_x_y_780a9a7d where
+  x : TsLean.JsNum
+  y : TsLean.JsNum
+  deriving Repr, BEq
+
+structure Shape_10_2_actor_at_note_reviewer_fd61f944 where
+  «10» : TsLean.JsNum
+  «2» : TsLean.JsString
+  actor : TsLean.JsString
+  «at» : TsLeanCorpus.Shapes.Shape_x_y_780a9a7d
+  note : (Option TsLean.JsString)
+  reviewer : (Option TsLean.JsString)
+  deriving Repr, BEq
+
 structure Shape_findUser_bfa2ca86 where
   findUser : (TsLean.JsString → TsLean.JsResult TsLean.TslValue TsLean.TslValue)
 
@@ -187,6 +201,11 @@ structure Shape_label_4db6d42f where
 structure Shape_label_policyTag_24041c45 where
   label : TsLean.JsString
   policyTag : TsLean.JsString
+  deriving Repr, BEq
+
+structure Shape_label_score_b5bef1c6 where
+  label : TsLean.JsString
+  score : TsLean.JsNum
   deriving Repr, BEq
 
 structure Shape_meaning_resourceId_subjectId_5bf6a62e where

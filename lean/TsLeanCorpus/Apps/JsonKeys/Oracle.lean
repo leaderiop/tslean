@@ -12,54 +12,84 @@ def entry_0 : TsLean.Oracle.Entry
       let x0 ← TsLean.Oracle.decNum a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.amountField (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
-/-- `v:apps/json-keys.ts#countOrNull`. -/
+/-- `v:apps/json-keys.ts#auditEntry`. -/
 def entry_1 : TsLean.Oracle.Entry
+  | [a0, a1, a2, a3] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← TsLean.Oracle.decNum a1
+      let x2 ← (TsLean.Oracle.decOption TsLean.Oracle.decStr) a2
+      let x3 ← (TsLean.Oracle.decOption TsLean.Oracle.decStr) a3
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.auditEntry (ε := Empty) x0 x1 x2 x3))
+  | args => TsLean.Oracle.arity 4 args
+/-- `v:apps/json-keys.ts#countOrNull`. -/
+def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption TsLean.Oracle.decNum) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.countOrNull (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/json-keys.ts#groupingKey`. -/
-def entry_2 : TsLean.Oracle.Entry
+def entry_3 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       let x1 ← (TsLean.Oracle.decOption TsLean.Oracle.decStr) a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.groupingKey (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/json-keys.ts#labelledScores`. -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← TsLean.Oracle.decNum a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.labelledScores (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/json-keys.ts#namePairs`. -/
-def entry_3 : TsLean.Oracle.Entry
+def entry_5 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       let x1 ← TsLean.Oracle.decStr a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.namePairs (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/json-keys.ts#noteLine`. -/
-def entry_4 : TsLean.Oracle.Entry
+def entry_6 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decOption TsLean.Oracle.decStr) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.noteLine (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/json-keys.ts#pointLine`. -/
+def entry_7 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let x1 ← TsLean.Oracle.decNum a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.pointLine (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/json-keys.ts#pointLineYFirst`. -/
+def entry_8 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decNum a0
+      let x1 ← TsLean.Oracle.decNum a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.pointLineYFirst (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/json-keys.ts#quotedLabel`. -/
-def entry_5 : TsLean.Oracle.Entry
+def entry_9 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.quotedLabel (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/json-keys.ts#scoresLine`. -/
-def entry_6 : TsLean.Oracle.Entry
+def entry_10 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decNum a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.scoresLine (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/json-keys.ts#settingsLine`. -/
-def entry_7 : TsLean.Oracle.Entry
+def entry_11 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decBool a0
       let x1 ← TsLean.Oracle.decNum a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.settingsLine (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/json-keys.ts#tabbedLabel`. -/
-def entry_8 : TsLean.Oracle.Entry
+def entry_12 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.JsonKeys.tabbedLabel (ε := Empty) x0))
@@ -68,14 +98,18 @@ def entry_8 : TsLean.Oracle.Entry
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
   ("v:apps/json-keys.ts#amountField", entry_0),
-  ("v:apps/json-keys.ts#countOrNull", entry_1),
-  ("v:apps/json-keys.ts#groupingKey", entry_2),
-  ("v:apps/json-keys.ts#namePairs", entry_3),
-  ("v:apps/json-keys.ts#noteLine", entry_4),
-  ("v:apps/json-keys.ts#quotedLabel", entry_5),
-  ("v:apps/json-keys.ts#scoresLine", entry_6),
-  ("v:apps/json-keys.ts#settingsLine", entry_7),
-  ("v:apps/json-keys.ts#tabbedLabel", entry_8)
+  ("v:apps/json-keys.ts#auditEntry", entry_1),
+  ("v:apps/json-keys.ts#countOrNull", entry_2),
+  ("v:apps/json-keys.ts#groupingKey", entry_3),
+  ("v:apps/json-keys.ts#labelledScores", entry_4),
+  ("v:apps/json-keys.ts#namePairs", entry_5),
+  ("v:apps/json-keys.ts#noteLine", entry_6),
+  ("v:apps/json-keys.ts#pointLine", entry_7),
+  ("v:apps/json-keys.ts#pointLineYFirst", entry_8),
+  ("v:apps/json-keys.ts#quotedLabel", entry_9),
+  ("v:apps/json-keys.ts#scoresLine", entry_10),
+  ("v:apps/json-keys.ts#settingsLine", entry_11),
+  ("v:apps/json-keys.ts#tabbedLabel", entry_12)
 ]
 
 end TsLeanCorpus.Oracle.Apps.JsonKeys

@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-17",
+      "id": "a:trust-21",
       "k": "numberInput",
       "note": "makeReceipt: numeric inputs range over all JS numbers",
       "span": {

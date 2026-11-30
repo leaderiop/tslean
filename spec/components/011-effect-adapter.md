@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.5 |
+> | Revision | 1.6 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.6 (2026-11-30): CCR-EL-254 — T-P5-10 extends §12 to records: `JSON.stringify(v)` of an exact record is the `JSON.stringify` form where the record's RUNTIME key order is known, i.e. the value is an object literal at every nesting level (an array of records: an array literal whose item literals list their keys in one order; a `null`/`undefined` value of a record type, or an empty array literal, is never serialized and takes the declaration order); its members serialize in spelling order, array index keys first in ascending numeric order (`OrdinaryOwnPropertyKeys`), an optional or `T \| undefined` field omitting its absent value, a `T \| null` one printing `null`. A record read from anywhere else (a parameter, a local, a field, a call result), an optional `T \| null` field, a key named twice and a union stay the opaque external. Aliases are followed and a string enum serializes as a string. The catalogue judgement reads the argument expressions (`FormCall.argExprs`) and the record fields (`TypeResolver.fields`); the facade row receives the resolver, the expressions and the Lean names (`FacadeCall.types`/`argExprs`/`lean`) and emits `TsLean.Json.object [TsLean.Json.member … | TsLean.Json.optMember …]`. Corpus: four record exports in `fixtures/apps/json-keys.ts` (DRT). |
 > | Change History | 1.5 (2026-11-30): CCR-EL-248 — T-P5-06 adds §12, the JSON adapter (ADR-EL-016): `JSON.stringify(v)` with one argument is the catalogue form `JSON.stringify` when `v`'s type is built from numbers, strings, booleans, their literals, `null`, arrays, tuples and `T | null` (and, as an element, `undefined` / `T | undefined`), after R-Exact; it is emitted as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`: EL-COMP-006 §5 numbers, ES2019 well-formed `QuoteJSONString` with lone surrogates as lowercase `\uXXXX`, `null` for an `undefined` element). Records stay the opaque external (their JSON follows a runtime key order the model does not carry), as do a replacer, an indent, a top-level value that may be `undefined`, `bigint`, `Map`/`Set` and named types. `JSON.parse` stays a refused boundary (`TSL-E100`/`TSL-E101`); the guarded-`unknown` and the ASSUMED-cast forms are follow-up work. No diagnostic code is added. Corpus: `fixtures/apps/json-keys.ts` (DRT). |
 > | Change History | 1.4 (2026-11-30): CCR-EL-247 — T-CHK-28 (C09.28; D-09) brings §10's `R` row in line with T-CHK-11: the synthesized services record is named `Services<Keys>-<12 hex>` (the row gave the bare name without the digest). The digest is the first 12 hex digits of the SHA-256 of the record's structural key (port key, mapped operations type, optionality, exactness), so two ports under one key with different shapes get two records and the id never depends on traversal order (`packages/front/src/adapters/effect.ts#servicesRecord`, through `registerAnonymousRecord`). Documentation only: no behaviour, code or diagnostic changes. |
 > | Change History | 1.3 (2026-11-30): CCR-EL-246 — T-P5-05 adds §11, the Promise/async adapter (ADR-EL-016, ADR-EL-012): an `async` function is extracted with sequential semantics — `await` is bind, the awaited call lowers to the call itself typed by the awaited type, the function's result is the awaited type of its `Promise<T>` and its `effects.async` is set (the DRT runner awaits it and captures the rejection as the throw); `await Promise.all([…])` over calls of async functions that do not await, whose elements after the first take only locals, parameters and literals as arguments, lowers to the tuple of the calls in order. A Promise anywhere but the operand of `await` is `TSL-E406`, a scheduling operation (`Promise.race` and every other static but `all`, `new Promise`, `then`/`catch`/`finally`, timers, `queueMicrotask`, event listeners) `TSL-E407`, a module-level `let`/`var` used by a function that awaits `TSL-E308`. Every async function carries the located assumption `a:realm.4.<name>`, "no concurrent interleaving is modelled". No Lean or translator piece is added: the `JsResult` bind is the sequential semantics. |
@@ -506,20 +507,53 @@ Lean meaning `TsLean.Json` (`lean/TsLean/Lib/Json.lean`).
 
 **Admission.** `JSON.stringify(v)` with one argument (no replacer, no indent)
 is the modelled form when the static type of `v` is built from `number`,
-`string`, `boolean`, their literals, `null`, arrays, tuples and `T | null`;
+`string`, `boolean`, their literals, string enums, `null`, arrays, tuples,
+`T | null` and records built by object literals (below);
 inside an array or tuple an element may also be `undefined` or
 `T | undefined`. R-Exact (EL-COMP-007 §6) is checked first and refuses a value
 that is not exact (`TSL-E305`, deep). Every other call stays the opaque
 external `x:es/JSON#stringify` (never a different program): a replacer or an
 indent, a top-level value that may be `undefined` (`JSON.stringify(undefined)`
 is `undefined`, not a string), a `bigint` (a `TypeError`), a `Map` or `Set`,
-and every named type. A record is not modelled: its JSON follows the runtime
-key ORDER of the object (insertion order), which neither the TSIR record nor
-its Lean structure carries (`{ y: 1, x: 2 }` typed `{ x, y }` prints `y`
-first). An alias or enum type is not modelled either: the facade rows receive
-the call's types without the declaration table. The admitted values serialize
-without user code (no `toJSON`, no getter) and without a JavaScript throw, so
-the form has no thrown error.
+and a union. Aliases are followed, and a string enum (a string-literal union or
+a string `enum`, carried as `JsString`) serializes as a string.
+
+**Records (T-P5-10).** A record's JSON follows the RUNTIME key ORDER of the
+object (`OrdinaryOwnPropertyKeys`: the array index keys in ascending numeric
+order, then the other keys in insertion order), which neither the TSIR record
+type nor its Lean structure carries: R-Exact fixes the key SET, not the order
+(`{ y: 1, x: 2 }` typed `{ x, y }` prints `y` first). A record is therefore
+modelled only where its order is known, from the expression that built the
+value (the catalogue judgement `jsonStringifyShape` reads the argument
+expressions, `FormCall.argExprs`, and the declared fields,
+`TypeResolver.fields`):
+
+- the value is an **object literal** (`object` in TSIR: no spread), at every
+  nesting level where a record sits: its members are its keys in spelling
+  order, array index keys moved first in ascending numeric order; a key spelled
+  twice, a key the record does not declare, or a key holding a lone surrogate
+  is not modelled;
+- an array of records is an array literal whose items are object literals that
+  list their keys in one order (one encoder serializes every element); a tuple
+  literal is judged member by member;
+- a value that is `null` or `undefined` at a record type, and an empty array
+  literal of records, is never serialized, so its encoder takes the
+  declaration order (a recursive record is not modelled there);
+- a field that is optional, or of type `T | undefined`, omits its member when
+  the value is absent or `undefined` (`SerializeJSONObject` step 8.b; the Lean
+  value is `none` for both); a `T | null` field prints `null`; an optional
+  `T | null` field (one Lean `Option` for two different JSON texts), a field
+  that may be both `null` and `undefined`, and a field always `undefined` are
+  not modelled.
+
+A record read from anywhere else (a parameter, a local even one bound to a
+literal, a field, a call result, a conditional) stays the opaque external. The
+translator re-derives the same shape from the same inputs (`FacadeCall.types`,
+`argExprs`, and the declaration's Lean names, `lean`) and refuses
+(`TSL-E500`) a shape the front would not have admitted; it never guesses an
+order. The admitted values serialize without user code (no `toJSON`, no getter:
+an object literal defines data properties only) and without a JavaScript throw,
+so the form has no thrown error.
 
 **Semantics** (ECMA-262 §25.5.2, `TsLean.Json`, each row checked against
 Node by the module's `#guard`s and the DRT gate on `fixtures/apps/json-keys.ts`):
@@ -531,11 +565,15 @@ Node by the module's `#guard`s and the DRT gate on `fixtures/apps/json-keys.ts`)
 | boolean | `true` / `false` |
 | `null`; an `undefined` array or tuple element | `null` (§25.5.2.6 step 8.b) |
 | array, tuple | `[` the elements in order joined by `,` `]` |
+| record (an object literal) | `{` the members `QuoteJSONString(key):value` in the runtime key order joined by `,` `}`; an absent or `undefined` value of an optional or `T \| undefined` field is skipped |
 
 The translator emits `TsLean.Json.stringify <encoder> v`, fallible (a number
 can leave the model), where the encoder is spelled from the argument's type
-(`num`, `str`, `bool`, `nil`, `nullable e`, `array e`, and a tuple as
-`tuple (tupleCons e₁ (… (tupleLast eₙ)))` over Lean's right-nested `×`).
+(`num`, `str`, `bool`, `nil`, `nullable e`, `array e`, a tuple as
+`tuple (tupleCons e₁ (… (tupleLast eₙ)))` over Lean's right-nested `×`, and a
+record as `object [m₁, …, mₙ]` with one `member key e get` or
+`optMember key e get` per key in the runtime order, `get` the field's
+projection).
 
 **`JSON.parse`.** Its result is typed `any`, which v0 refuses (`TSL-E100`); a
 value annotated `unknown` is refused too (`TSL-E101`). The boundary therefore

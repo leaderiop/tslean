@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-18",
+      "id": "a:trust-22",
       "k": "numberInput",
       "note": "evalChain: numeric inputs range over all JS numbers",
       "span": {

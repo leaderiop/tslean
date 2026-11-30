@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-13",
+      "id": "a:trust-17",
       "k": "numberInput",
       "note": "clampDepth: numeric inputs range over all JS numbers",
       "span": {
@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-14",
+      "id": "a:trust-18",
       "k": "numberInput",
       "note": "isBoundedValue: numeric inputs range over all JS numbers",
       "span": {
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "a:trust-15",
+      "id": "a:trust-19",
       "k": "numberInput",
       "note": "isInvalidPermits: numeric inputs range over all JS numbers",
       "span": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "a:trust-16",
+      "id": "a:trust-20",
       "k": "numberInput",
       "note": "isValidPermits: numeric inputs range over all JS numbers",
       "span": {
