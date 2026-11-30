@@ -131,3 +131,4 @@ A record literal with a lambda field that needs a `do` block, followed by anothe
 - Probes (throwaway fixture, removed): `.mk` with an omitted optional field converted to the parameter type, a Lean-keyword field (`«end» := …`), a generic interface `Box<number>`, a type-alias record, a spread merge `{ ...a, g: …, ...b }` and `{ ...c, g: …, ...b }`, a multi-statement lambda body: all extracted, emitted, elaborate and agree with Node (8 entry points × 3 arguments).
 - Regenerated artifacts: none listed; corpus, TSIR goldens and digest unchanged (R4 nothing to regenerate).
 - Open: none.
+- Main moved before the merge (3426f0eb, 3256a8c6: plan-only, filing T-P4-14 and its touches; no code, no generator input): rebased again; re-ran `node scripts/check-plan.mjs` → exit 0 (530 tasks valid). Nothing else those commits can affect (§9).
