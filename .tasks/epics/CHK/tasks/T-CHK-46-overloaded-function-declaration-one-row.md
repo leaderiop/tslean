@@ -3,7 +3,7 @@ id: T-CHK-46
 title: "An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf14-impl-T-CHK-46
 claimed_at: 2026-11-30T09:42:46Z
 size: M
