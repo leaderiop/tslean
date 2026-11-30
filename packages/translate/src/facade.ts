@@ -2,6 +2,7 @@ import { ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
+import { JSON_STRINGIFY_ROW } from "./adapters/json.ts"
 
 /** The translator's whole library knowledge: which Lean term a call FORM emits (D-03 §8, T-BLT-07).
  *
@@ -191,6 +192,8 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Set.new:array": setConstructor(true),
   // `new Set(s)` (ECMA-262 §24.2.1.1): the same value under value semantics, the identity `JsSet.copy`. Pure.
   "Set.new:copy": { names: ["TsLean.JsSet.copy"], emit: (call) => ({ fn: "TsLean.JsSet.copy", monadic: false, args: [...call.args] }) },
+  // `JSON.stringify(v)`: the JSON adapter's row (`adapters/json.ts`, T-P5-06), the encoder spelled from `v`'s type.
+  "JSON.stringify": JSON_STRINGIFY_ROW,
 }
 
 function setConstructor(withArray: boolean): FacadeRow {

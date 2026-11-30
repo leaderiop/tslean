@@ -47,6 +47,7 @@ export const FORM_IDS = [
   "Set.new",
   "Set.new:array",
   "Set.new:copy",
+  "JSON.stringify",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -292,6 +293,44 @@ export function constructorRefusalReason(owner: "Map" | "Set", args: readonly Ts
   return `${constructorArgKind(source)}: \`new Set\` is modelled for no argument, an array, or a Set of the same element type`
 }
 
+/** Why `JSON.stringify(v)` of a value of this type is not the modelled form (T-P5-06, `TsLean.Json`), `undefined` when it
+ * is. Modelled: numbers, strings, booleans and their literals, `null`, arrays and tuples of modelled values, `T | null`
+ * and, as an array or tuple ELEMENT (`element`), `undefined` and `T | undefined` (an `undefined` element serializes as
+ * `null`, ECMA-262 §25.5.2.6 step 8.b). Such a value serializes without user code and without a JavaScript throw. A
+ * top-level value that may be `undefined` is not (`JSON.stringify(undefined)` is `undefined`, not a string), nor a named
+ * type: a record's JSON follows its runtime key ORDER, which neither the TSIR nor the Lean structure carries, and an alias
+ * or enum would need the declaration table the translator's facade rows do not receive. A `bigint` throws a TypeError, a
+ * Map or Set serializes as `{}` (not modelled). The call stays the opaque external then. */
+export function jsonStringifyRejection(type: TsirType, element: boolean): string | undefined {
+  if (!isTypeShaped(type)) return "a value whose type has no TSIR mapping"
+  switch (type.k) {
+    case "num":
+    case "str":
+    case "bool":
+    case "null":
+    case "lit":
+      return undefined
+    case "undef":
+      return element ? undefined : "an `undefined` value (`JSON.stringify(undefined)` is `undefined`, not a string)"
+    case "option":
+      if (type.none === "both") return "a value that may be both `null` and `undefined`"
+      if (!element && type.none !== "null") return "a value that may be `undefined` (`JSON.stringify(undefined)` is `undefined`, not a string)"
+      return jsonStringifyRejection(type.some, element)
+    case "array":
+      return jsonStringifyRejection(type.elem, true)
+    case "tuple":
+      for (const elem of type.elems) {
+        const reason = jsonStringifyRejection(elem, true)
+        if (reason !== undefined) return reason
+      }
+      return undefined
+    case "ref":
+      return "a value of a named type (a record's JSON follows its runtime key order, which the model does not carry; an alias or enum is not resolved by the JSON rows)"
+    default:
+      return `a \`${type.k}\` value (only numbers, strings, booleans, null, arrays and tuples of them are modelled)`
+  }
+}
+
 const FORMS: Record<FormId, CallForm> = {
   "Array.map": elementCallbackForm("Array.map", "map", false, false),
   "Array.map:idx": elementCallbackForm("Array.map:idx", "map", true, false),
@@ -479,6 +518,13 @@ const FORMS: Record<FormId, CallForm> = {
       // C03.45: the same carrier argument as `Set.new:array`; a `JsSet` holds `JsKey`s, so the copy is the same value.
       return source.k === "set" && sameSetElement(source.elem, result.elem, types) ? undefined : setConstructorRejection(arg, result, types)
     },
+  },
+  // `JSON.stringify(v)` (ECMA-262 §25.5.2.1): one argument, no replacer and no indent (both stay the opaque external), of a
+  // value `jsonStringifyRejection` admits; such a value never makes it throw, so the form has no `throws` (T-P5-06).
+  "JSON.stringify": {
+    id: "JSON.stringify",
+    args: { min: 1, max: 1 },
+    accepts: (call) => (call.args[0] === undefined ? "no value to serialize" : jsonStringifyRejection(call.args[0], false)),
   },
 }
 

@@ -3,7 +3,8 @@ import type { RowSeed } from "../catalogue.ts"
 import { classified, GROUP_BY_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 
 // `Object`, `Reflect`, `JSON`, `Function`: no member of these owners has a
-// translator facade row today, so no `FormId` applies to any of them. Every
+// translator facade row but `JSON.stringify` (T-P5-06, the `JSON.stringify`
+// form: one argument whose type `jsonStringifyRejection` admits). Every
 // fact that matters — the mutating `Object`/`Reflect` statics, the reflective
 // reads (`Object.keys`/`hasOwn`/…, `Reflect.get`/`has`/…, `JSON.stringify`),
 // the realm-refused operations (`Object.defineProperty`, `Reflect.get`, …),
@@ -12,7 +13,9 @@ import { classified, GROUP_BY_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 // fact belongs to, since several of them name BOTH an `Object` static and a
 // `Reflect` function side by side). Each lib member is nevertheless listed
 // here, so adding one to the lib fails `builtins-lib.test.ts` until classified.
-const rows: RowSeed[] = []
+const rows: RowSeed[] = [
+  { owner: "JSON", member: "stringify", placement: "static", facts: {}, forms: ["JSON.stringify"], spec: "ECMA-262 §25.5.2 JSON.stringify" },
+]
 
 registerArea(
   classified(rows, [
@@ -46,7 +49,7 @@ registerArea(
       names: "apply construct defineProperty deleteProperty get getOwnPropertyDescriptor getPrototypeOf has isExtensible ownKeys preventExtensions setPrototypeOf",
     },
     { owner: "Reflect", placement: "static", spec: "ECMA-262 §28.1.12 Reflect.set (stores the value, index 2)", names: "set", facts: { valueArgs: [{ arg: 2, rest: false, into: "value" }] } },
-    { owner: "JSON", placement: "static", spec: "ECMA-262 §25.5 The JSON Object", names: "parse stringify" },
+    { owner: "JSON", placement: "static", spec: "ECMA-262 §25.5 The JSON Object", names: "parse" },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.3 Properties of the Function Prototype Object", names: "apply bind call toString" },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §20.2.4 Properties of Function Instances", names: "length name prototype" },
     { owner: "Function", placement: "instance", spec: "ECMA-262 §10.2.4 AddRestrictedFunctionProperties (Function.prototype.caller / arguments)", names: "arguments caller" },

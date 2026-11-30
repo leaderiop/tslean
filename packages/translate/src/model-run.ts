@@ -1173,6 +1173,26 @@ class Run {
         }
         return { k: "map", e: entries }
       }
+      // `TsLean.Json.stringify` (T-P5-06): a number is `toJsString`'s digits (NaN and the infinities `null`), a string
+      // `QuoteJSONString` (the host's well-formed `JSON.stringify` of a string, ES2019), an absent value `null`, an array
+      // or tuple its elements in order. The form admits no other value (`jsonStringifyRejection`).
+      case "JSON.stringify": {
+        const encode = (v: Value, depth: number): string => {
+          if (v === null || v === undefined) return "null"
+          if (typeof v === "string") return JSON.stringify(v)
+          if (typeof v === "boolean") return v ? "true" : "false"
+          if (isNum(v)) return v.k === "nan" || v.k === "pinf" || v.k === "ninf" ? "null" : toJsString(v, `\`JSON.stringify\` at ${where}`)
+          if (isArr(v)) {
+            const parts = v.a.map((x, i) => {
+              this.note(depth + reference.elementCost * (i + 1))
+              return encode(x, depth + reference.elementCost * (i + 1))
+            })
+            return `[${parts.join(",")}]`
+          }
+          throw new Undecided("`JSON.stringify` of a value that is not a number, string, boolean, null, array or tuple")
+        }
+        return encode(args[0], fr.depth)
+      }
       case "String.at": {
         const s = receiver
         if (typeof s !== "string") throw new Undecided("`at` on a value that is not a string")
