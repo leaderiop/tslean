@@ -529,7 +529,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
     const out = Object.values(outside).reduce((a, b) => a + b, 0)
     return { key, seed: 1, cases, distinctInputs: cases, ok: cases - out, throw: 0, outOfModel: out, outside, outOfModelRatio: out / cases, divergences: 0, harness: 0 }
   }
-  const report = (functions: FunctionReport[], over: Partial<DrtReport> = {}): DrtReport => ({
+  const report = (functions: readonly FunctionReport[], over: Partial<DrtReport> = {}): DrtReport => ({
     format: "tsl-drt-report/1", modules: [{ path: "apps/a.ts", tsirHash: H("a") }, { path: "apps/b.ts", tsirHash: H("b") }],
     profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
     totals: { functions: functions.length, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
