@@ -1214,12 +1214,22 @@ export interface OutsideRise {
   readonly now: number
 }
 
+/** A module whose TSIR the pin does not hold (T-P4-14): its `tsirHash` changed (both set), the run has a module the
+ * pin lacks (`pinned: null`) or the pin a module the run lacks (`now: null`). */
+export interface StaleModule {
+  readonly path: string
+  readonly pinned: string | null
+  readonly now: string | null
+}
+
 /** A run's outside counts against its pin: `compared` declarations were held to their pinned counts, `rises` are the
- * counts above them (in report order, then by reason), `unpinned` the declarations of the run the pin cannot speak for. */
+ * counts above them (in report order, then by reason), `unpinned` the declarations of the run the pin cannot speak for,
+ * `stale` the modules whose TSIR the pin does not hold (sorted by path). A rise and a stale module each fail the gate. */
 export interface OutsideDrift {
   readonly compared: number
   readonly rises: readonly OutsideRise[]
   readonly unpinned: readonly { readonly key: string; readonly why: string }[]
+  readonly stale: readonly StaleModule[]
 }
 
 /** The module path of a declaration key (`v:<path>#<name>`). */
@@ -1230,9 +1240,12 @@ const moduleOfKey = (key: string): string => key.slice(key.indexOf(":") + 1, key
  * which §8.1 does not compare. The report is deterministic for a seed and corpus, so the committed report of the same
  * run parameters (`pin`) is a baseline: a declaration whose outside count of a reason RISES above it is drift, and the
  * gate fails on it. A declaration is held to the pin only when the pin has it, at the same case count, and its module's
- * TSIR hash is the pinned one (a changed module draws other inputs, so its counts are not comparable: it is unpinned
- * until the report is regenerated). The {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A pin of other run parameters
- * is refused (the string says why). */
+ * TSIR hash is the pinned one (a changed module draws other inputs, so its counts are not comparable: it is unpinned).
+ * The pin is FRESH only when its `modules` are the run's, path for path and hash for hash (T-P4-14): a module whose TSIR
+ * changed, a new module and a removed one are each `stale`, and the gate fails on them, so a change that changes the
+ * corpus TSIR re-pins in the same change instead of leaving its declarations unpinned for every later change. (The
+ * `modules` are the corpus scope whatever `--only` selects, §8.6, so `--only` never makes a pin stale.) The
+ * {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A pin of other run parameters is refused (the string says why). */
 export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | string {
   if (pin.format !== "tsl-drt-report/1") return "the pin is not a tsl-drt-report/1 report"
   for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
@@ -1259,7 +1272,13 @@ export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | 
       }
     }
   }
-  return { compared, rises, unpinned }
+  const stale: StaleModule[] = []
+  for (const path of [...new Set([...pinnedHash.keys(), ...hash.keys()])].sort()) {
+    const before = pinnedHash.get(path) ?? null
+    const now = hash.get(path) ?? null
+    if (before !== now) stale.push({ path, pinned: before, now })
+  }
+  return { compared, rises, unpinned, stale }
 }
 
 /** The one-line label of a verdict (re-exported for the CLI table). */

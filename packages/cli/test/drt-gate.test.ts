@@ -562,7 +562,7 @@ process.stdin.on("data", (chunk) => {
     writeFileSync(same, JSON.stringify(report))
     const held = await run(dir, ["--pin", same])
     expect(held.code).toBe(0)
-    expect(held.stdout).toContain(`drt: outside pin ${same}: 1 declaration(s) held to their pinned outside counts, 0 rise(s), 0 unpinned`)
+    expect(held.stdout).toContain(`drt: outside pin ${same}: 1 declaration(s) held to their pinned outside counts, 0 rise(s), 0 stale module(s), 0 unpinned`)
     expect(held.stdout).toMatch(/drt: PASS/)
     // The pinned run answered every case: the translator change under test turned the answers into model failures.
     const answered = join(dir, "answered.json")
@@ -571,6 +571,38 @@ process.stdin.on("data", (chunk) => {
     expect(drifted.code).toBe(1)
     expect(drifted.stdout).toContain(`drt: OUTSIDE DRIFT ${KEY}: fail:unsupported pinned 0, now 4`)
     expect(drifted.stdout).toMatch(/drt: FAIL/)
+  })
+
+  it("a stale pin fails (T-P4-14): a module whose TSIR changed, a new module and a removed one each exit 1, named (STALE PIN)", async () => {
+    const dir = temp()
+    const first = await run(dir, [])
+    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8")) as DrtReport
+    const module = "apps/field-path-shape.ts"
+    const at = report.modules.findIndex((m) => m.path === module)
+    expect(at).toBeGreaterThanOrEqual(0)
+    const changed = join(dir, "changed.json")
+    writeFileSync(changed, JSON.stringify({ ...report, modules: report.modules.map((m) => (m.path === module ? { ...m, tsirHash: "0".repeat(64) } : m)) }))
+    const c = await run(dir, ["--pin", changed])
+    expect(c.code).toBe(1)
+    expect(c.stdout).toContain(`drt: STALE PIN ${module}: its TSIR changed since the pin (pinned 000000000000, now ${report.modules[at]!.tsirHash.slice(0, 12)})`)
+    // The declaration of the changed module is unpinned and listed, as before; the run fails on the module itself.
+    expect(c.stdout).toContain(`drt: unpinned: ${KEY}: its module's TSIR changed since the pin`)
+    expect(c.stdout).toContain(`, 0 rise(s), 1 stale module(s), 1 unpinned`)
+    expect(c.stdout).toMatch(/drt: FAIL/)
+    const added = join(dir, "added.json")
+    writeFileSync(added, JSON.stringify({ ...report, modules: report.modules.filter((m) => m.path !== module) }))
+    const a = await run(dir, ["--pin", added])
+    expect(a.code).toBe(1)
+    expect(a.stdout).toContain(`drt: STALE PIN ${module}: a module the pin does not have;`)
+    const removed = join(dir, "removed.json")
+    writeFileSync(removed, JSON.stringify({ ...report, modules: [...report.modules, { path: "apps/zz-removed.ts", tsirHash: "1".repeat(64) }] }))
+    const g = await run(dir, ["--pin", removed])
+    expect(g.code).toBe(1)
+    expect(g.stdout).toContain("drt: STALE PIN apps/zz-removed.ts: the pin has it, the run does not;")
+    // `--only` never makes a pin stale: the report's modules are the corpus scope (§8.6), so the own report holds.
+    const same = join(dir, "same.json")
+    writeFileSync(same, JSON.stringify(report))
+    expect((await run(dir, ["--pin", same])).code).toBe(0)
   })
 
   it("a pin of other run parameters, an unreadable pin, and a pin the run would overwrite are refused (exit 2)", async () => {
@@ -594,9 +626,13 @@ process.stdin.on("data", (chunk) => {
   })
 
   it("pinLines: the summary, each rise, and why a declaration is unpinned", () => {
-    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }] })).toEqual([
-      "drt: outside pin p.json: 2 declaration(s) held to their pinned outside counts, 1 rise(s), 1 unpinned",
+    const stale = [{ path: "apps/a.ts", pinned: "a".repeat(64), now: "b".repeat(64) }, { path: "apps/b.ts", pinned: null, now: "c".repeat(64) }, { path: "apps/c.ts", pinned: "d".repeat(64), now: null }]
+    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }], stale })).toEqual([
+      "drt: outside pin p.json: 2 declaration(s) held to their pinned outside counts, 1 rise(s), 3 stale module(s), 1 unpinned",
       "drt: OUTSIDE DRIFT v:apps/a.ts#f: fail:unsupported pinned 1, now 3 (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate p.json)",
+      "drt: STALE PIN apps/a.ts: its TSIR changed since the pin (pinned aaaaaaaaaaaa, now bbbbbbbbbbbb); its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
+      "drt: STALE PIN apps/b.ts: a module the pin does not have; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
+      "drt: STALE PIN apps/c.ts: the pin has it, the run does not; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit p.json)",
       "drt: unpinned: v:apps/b.ts#g: not in the pin",
     ])
   })
@@ -627,6 +663,11 @@ describe("check-step 80 holds the PR run to the committed outside pin", () => {
     const pin = JSON.parse(readFileSync(join(REPO, PIN), "utf8"))
     expect(pin).toMatchObject({ profile: "pr" })
     expect(Array.isArray(pin.functions)).toBe(true)
+  })
+
+  it("the committed pin is fresh (T-P4-14): its modules are the corpus TSIR now, so a TSIR change that did not re-pin fails here", () => {
+    const pin = JSON.parse(readFileSync(join(REPO, PIN), "utf8")) as DrtReport
+    expect(pin.modules, `${PIN} is stale: a change moved the corpus TSIR without re-pinning; run \`pnpm ts-lean drt --profile pr\` and commit ${PIN} (EL-COMP-009 §8.6)`).toEqual(MODULES)
   })
 
   it("runs `ts-lean drt --profile pr --pin <PIN> --out <temp dir>` once, and the temp dir is removed afterwards", () => {

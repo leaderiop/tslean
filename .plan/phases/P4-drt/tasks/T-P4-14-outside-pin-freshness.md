@@ -3,7 +3,7 @@ id: T-P4-14
 title: "DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate)"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: wf10-impl-T-P4-14
 claimed_at: 2026-11-30T05:03:33Z
 size: S

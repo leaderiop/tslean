@@ -29,11 +29,14 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
  * translation defect whose only effect is a model failure is not "outside the
  * model" silently. The check step pins `.reports/tsl/drt/pr.json`; a change
  * that legitimately raises an outside count re-pins by regenerating that
- * report (`ts-lean drt --profile pr`) and says why in its handoff.
+ * report (`ts-lean drt --profile pr`) and says why in its handoff. The pin
+ * must be fresh (T-P4-14): its `modules` must be the run's, so a module whose
+ * TSIR changed, a new module or a removed one fails the gate (`STALE PIN`)
+ * until the change that made it re-pins; there is no flag that waives it.
  *
  * Exit codes: 0 the gate passes (no divergence, no flaky divergence, no
- * harness error, no outside count above the pin, and the nightly case floor
- * is met); 1 it fails; 2 usage error, unreadable TSIR or pin, a pin of other
+ * harness error, no outside count above the pin, a fresh pin, and the nightly
+ * case floor is met); 1 it fails; 2 usage error, unreadable TSIR or pin, a pin of other
  * run parameters, or the oracle does not build (or its build outlived the
  * bound: `oracle build timed out after <N>s`).
  *
@@ -173,13 +176,14 @@ Options:
                         this committed report of the same run parameters (the outside
                         pin, EL-COMP-009 §8.6; the check step pins .reports/tsl/drt/pr.json;
                         re-pin by regenerating it); timeouts, crashes and Node stack
-                        overflows are not held
+                        overflows are not held; a pin whose modules' TSIR is not the
+                        run's (a changed, new or removed module) fails: re-pin
   --bench               also measure throughput (cases/s per lane, TSL-P4) into <out>/bench.json
   --help, -h            Show this help
 
 Exit codes:
   0  pass: 0 divergences, 0 flaky, 0 harness errors, no outside count above
-     the --pin (nightly: the case floor met)
+     the --pin and the --pin's TSIR is the run's (nightly: the case floor met)
   1  fail
   2  usage error, unreadable TSIR or --pin, a --pin of other run parameters,
      or the oracle does not build (or timed out)
@@ -338,7 +342,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     writeFileSync(join(out, "bench.json"), `${JSON.stringify(bench, null, 2)}\n`)
     console.log(`drt bench: ${bench.casesPerSecondPerProcess} cases/s per process (${bench.processes} process(es))`)
   }
-  return report.verdict === "pass" && floorMet && (drift === null || drift.rises.length === 0) ? 0 : 1
+  return report.verdict === "pass" && floorMet && (drift === null || pinHolds(drift)) ? 0 : 1
 }
 
 /** `--jobs N`: N child processes of this command, one shard of the modules
@@ -397,10 +401,18 @@ export function summaryLine(report: DrtReport): string {
   return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}`
 }
 
-/** The outside pin's lines (EL-COMP-009 §8.6): what it held, each rise, and the declarations it could not hold. */
+/** The pin holds: no outside count rose and the pin is fresh (its modules' TSIR is the run's, T-P4-14). */
+export const pinHolds = (drift: OutsideDrift): boolean => drift.rises.length === 0 && drift.stale.length === 0
+
+/** The outside pin's lines (EL-COMP-009 §8.6): what it held, each rise, each stale module, and the declarations it
+ * could not hold. */
 export function pinLines(file: string, drift: OutsideDrift): string[] {
-  const lines = [`drt: outside pin ${file}: ${drift.compared} declaration(s) held to their pinned outside counts, ${drift.rises.length} rise(s), ${drift.unpinned.length} unpinned`]
+  const lines = [`drt: outside pin ${file}: ${drift.compared} declaration(s) held to their pinned outside counts, ${drift.rises.length} rise(s), ${drift.stale.length} stale module(s), ${drift.unpinned.length} unpinned`]
   for (const r of drift.rises) lines.push(`drt: OUTSIDE DRIFT ${r.key}: ${r.reason} pinned ${r.pinned}, now ${r.now} (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate ${file})`)
+  for (const m of drift.stale) {
+    const what = m.pinned === null ? "a module the pin does not have" : m.now === null ? "the pin has it, the run does not" : `its TSIR changed since the pin (pinned ${m.pinned.slice(0, 12)}, now ${m.now.slice(0, 12)})`
+    lines.push(`drt: STALE PIN ${m.path}: ${what}; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit ${file})`)
+  }
   for (const u of drift.unpinned) lines.push(`drt: unpinned: ${u.key}: ${u.why}`)
   return lines
 }
@@ -422,7 +434,7 @@ function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly f
   for (const h of report.harness.slice(0, 20)) console.log(`drt: HARNESS ${h.key} #${h.caseIndex}: ${h.detail}`)
   if (!floorMet) console.log(`drt: FAIL: the nightly profile needs at least ${NIGHTLY_MIN_TOTAL} cases, ran ${t.cases}`)
   if (pinned !== null) for (const line of pinLines(pinned.file, pinned.drift)) console.log(line)
-  const drifted = pinned !== null && pinned.drift.rises.length > 0
+  const drifted = pinned !== null && !pinHolds(pinned.drift)
   console.log(`drt: ${report.verdict === "pass" && floorMet && !drifted ? "PASS" : "FAIL"} (seed ${report.seed})`)
 }
 

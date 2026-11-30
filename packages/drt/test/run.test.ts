@@ -539,7 +539,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
 
   it("the unmodified run against its own pin: no rise, every declaration compared", () => {
     const d = outsideDrift(pin, pin)
-    expect(d).toEqual({ compared: 3, rises: [], unpinned: [] })
+    expect(d).toEqual({ compared: 3, rises: [], unpinned: [], stale: [] })
   })
 
   it("a model failure where the pinned run answered is a rise, named by declaration and reason", () => {
@@ -551,6 +551,7 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
         { key: "v:apps/a.ts#g", reason: "fail:unsupported", pinned: 0, now: 1 },
       ],
       unpinned: [],
+      stale: [],
     })
   })
 
@@ -581,7 +582,24 @@ describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
         { key: "v:apps/b.ts#h", why: "10 cases in the pin, 1 now" },
         { key: "v:apps/b.ts#k", why: "not in the pin" },
       ],
+      stale: [{ path: "apps/a.ts", pinned: H("a"), now: H("c") }],
     })
+  })
+
+  it("the pin is stale (T-P4-14): a module whose TSIR changed, a module the pin lacks and a module the run lacks are each named", () => {
+    const changed = report(pin.functions, { modules: [{ path: "apps/a.ts", tsirHash: H("a") }, { path: "apps/b.ts", tsirHash: H("d") }] })
+    expect(outsideDrift(pin, changed)).toMatchObject({ stale: [{ path: "apps/b.ts", pinned: H("b"), now: H("d") }] })
+    const added = report(pin.functions, { modules: [{ path: "apps/0.ts", tsirHash: H("e") }, ...pin.modules] })
+    expect(outsideDrift(pin, added)).toMatchObject({ compared: 3, rises: [], stale: [{ path: "apps/0.ts", pinned: null, now: H("e") }] })
+    const removed = report(pin.functions.slice(0, 2), { modules: [pin.modules[0]!] })
+    expect(outsideDrift(pin, removed)).toMatchObject({ compared: 2, stale: [{ path: "apps/b.ts", pinned: H("b"), now: null }] })
+    // Sorted by path, whatever order the lists are in.
+    const all = report(pin.functions, { modules: [{ path: "apps/c.ts", tsirHash: H("f") }, { path: "apps/a.ts", tsirHash: H("9") }] })
+    expect(outsideDrift(pin, all)).toMatchObject({ stale: [
+      { path: "apps/a.ts", pinned: H("a"), now: H("9") },
+      { path: "apps/b.ts", pinned: H("b"), now: null },
+      { path: "apps/c.ts", pinned: null, now: H("f") },
+    ] })
   })
 
   it("a pin of another run (profile, seed, cases per function, timeout, report format) is refused with the difference", () => {
