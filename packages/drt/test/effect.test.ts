@@ -52,6 +52,7 @@ export const sum = (...xs: number[]) => Effect.succeed(xs.reduce((a, b) => a + b
 export const pushes = (xs: number[]) => Effect.sync(() => { xs.push(9); return xs.length })
 export const CounterTen = Layer.succeed(Counter, { next: (by: number) => Effect.succeed(10 + by) })
 export const notALayer = 3
+export const symbolKeyed = Effect.sync(() => ({ [Symbol("s")]: 1, a: 2 }))
 `,
 )
 
@@ -184,6 +185,11 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
     expect(q).toMatchObject({ k: "exit", exit: { k: "success" }, erased: [{ path: "$", what: "instance", detail: "Plain" }] })
   })
 
+  it("an Effect run still reports the facts the clone erases outside data classes (symbol keys)", async () => {
+    const [o] = await runner.runEffect([constant("symbolKeyed")])
+    expect(o).toMatchObject({ k: "exit", exit: { k: "success", value: { a: 2 } }, erased: [{ path: "$", what: "symbol-keys" }] })
+  })
+
   it("the data-class reading belongs to Effect runs only: an ordinary call returning a data instance keeps its instance fact", async () => {
     const [o] = await runner.run([{ exportName: "plainValue", kind: "function", async: false, args: [1] }])
     expect(o).toMatchObject({ k: "returned", erased: [{ path: "$", what: "instance", detail: "Point" }] })
@@ -209,12 +215,12 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
   })
 
   it("an effect that needs an asynchronous boundary is a runner verdict, its fiber is interrupted, and the worker serves the next run", async () => {
-    const started = Date.now()
     const [sleeps, next] = await runner.runEffect([constant("sleeps"), constant("constant")])
     expect(sleeps).toMatchObject({ k: "runner", cause: "async-effect" })
     expect(next).toMatchObject({ k: "exit", exit: { k: "success", value: 42 } })
+    // The sleeping fiber's timer is gone: the settle ends with nothing pending.
     await runner.settle()
-    expect(Date.now() - started).toBeLessThan(4000)
+    expect(runner.pendingAtBound()).toBe(0)
   })
 
   it("interruption and an empty cause are their own encodings, never one of the three channels", async () => {
