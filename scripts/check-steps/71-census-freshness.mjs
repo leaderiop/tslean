@@ -119,28 +119,39 @@ export function run() {
     const repo = path.join(scratch, "repo")
     exportCommit(qadi, sha, exportRoot)
     scratchRepo(repo)
-    const census = spawnSync(process.execPath, ["--experimental-strip-types", path.join(repo, "scripts", "tsl-census.mjs")], {
-      cwd: repo,
-      encoding: "utf8",
-      maxBuffer: 1 << 28,
-      // The export has no .git; the ceiling keeps git from finding this repository above the scratch directory.
-      env: { ...process.env, QADI_SRC: path.join(exportRoot, "packages", "core", "src"), GIT_CEILING_DIRECTORIES: scratch },
-    })
-    if (census.status !== 0) {
-      process.stdout.write(census.stdout ?? "")
-      process.stderr.write(census.stderr ?? "")
-      console.error(`census freshness: the replay of tsl-census.mjs exited ${census.status}`)
-      return 1
+    const replayOnce = () => {
+      const census = spawnSync(process.execPath, ["--experimental-strip-types", path.join(repo, "scripts", "tsl-census.mjs")], {
+        cwd: repo,
+        encoding: "utf8",
+        maxBuffer: 1 << 28,
+        // The export has no .git; the ceiling keeps git from finding this repository above the scratch directory.
+        env: { ...process.env, QADI_SRC: path.join(exportRoot, "packages", "core", "src"), GIT_CEILING_DIRECTORIES: scratch },
+      })
+      const replayPath = path.join(repo, ".reports", "tsl", "census", "qadi.json")
+      if (census.status !== 0 || !fs.existsSync(replayPath)) {
+        process.stdout.write(census.stdout ?? "")
+        process.stderr.write(census.stderr ?? "")
+        console.error(`census freshness: the replay of tsl-census.mjs ${census.status !== 0 ? `exited ${census.status}` : "wrote no qadi.json"}`)
+        return undefined
+      }
+      const replay = JSON.parse(fs.readFileSync(replayPath, "utf8"))
+      fs.rmSync(replayPath)
+      replay.qadi = { ...replay.qadi, sha }
+      const degraded = (census.stdout ?? "").split("\n").filter((line) => line.includes(" degraded ("))
+      return { replay, replayText: JSON.stringify(replay, null, 2) + "\n", degraded }
     }
-    const replayPath = path.join(repo, ".reports", "tsl", "census", "qadi.json")
-    if (!fs.existsSync(replayPath)) {
-      process.stdout.write(census.stdout ?? "")
-      console.error("census freshness: the replay wrote no qadi.json")
-      return 1
+    let result = replayOnce()
+    if (result === undefined) return 1
+    // A census worker that fails (a checker panic or the 120 s worker timeout, seen under heavy machine load)
+    // degrades its module to an `extraction-failed` row. When the replay differs from the committed file and
+    // has more such rows, it is replayed once more (PROTOCOL §11.10); a difference that persists fails.
+    if (result.replayText !== committedText && (result.replay.summary?.panicTotal ?? 0) > (committed.summary?.panicTotal ?? 0)) {
+      console.log(`census freshness: the replay has ${result.replay.summary.panicTotal} extraction-failed module(s); replaying once more`)
+      for (const line of result.degraded) console.log(`  ${line}`)
+      result = replayOnce()
+      if (result === undefined) return 1
     }
-    const replay = JSON.parse(fs.readFileSync(replayPath, "utf8"))
-    replay.qadi = { ...replay.qadi, sha }
-    const replayText = JSON.stringify(replay, null, 2) + "\n"
+    const { replay, replayText, degraded } = result
     if (replayText === committedText) {
       const s = committed.summary
       console.log(`census freshness: ${COMMITTED} is fresh (${s.extractedTotal}/${s.declaredTotal} extracted across ${s.modules} modules, qadi @ ${sha.slice(0, 8)})`)
@@ -151,6 +162,7 @@ export function run() {
     console.error(`census freshness: ${COMMITTED} is stale at qadi ${sha.slice(0, 8)}: committed ${s.extractedTotal}/${s.declaredTotal} extracted, ${s.refusedTotal} refused; replay ${r.extractedTotal}/${r.declaredTotal} extracted, ${r.refusedTotal} refused`)
     const lines = moduleDelta(committed, replay)
     for (const line of lines.length > 0 ? lines : ["  (module rows equal; the difference is in the summary, ranking or legacy comparison)"]) console.error(line)
+    for (const line of degraded) console.error(`  ${line}`)
     console.error("census freshness: regenerate it in the change that moved it: node --experimental-strip-types scripts/tsl-census.mjs (from a qadi checkout whose packages/core is clean), and explain the delta in the handoff")
     return 1
   } finally {
