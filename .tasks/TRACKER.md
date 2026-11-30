@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
-| [CHK](epics/CHK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 40 | 0 | 47 | 81 % |
+| [CHK](epics/CHK/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 41 | 0 | 47 | 82 % |
 | [OUT](epics/OUT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 22 | 0 | 26 | 85 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 33 | 1 | 0 | 0 | 0 | 0 | 212 | 0 | 246 | 89 % |
+| **all** | 33 | 0 | 0 | 0 | 0 | 0 | 213 | 0 | 246 | 89 % |
 
-Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-CHK-38](epics/CHK/tasks/T-CHK-38-service-port-infinite-literal-is-refused-by-name.md) | A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project |  | S | adapters | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused |  | S | translate | — |
 
 ## 3. External waits
@@ -265,7 +266,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, 
 | C09.25 | **Soundness (type-level mismatch).** A function TYPE with a rest parameter used only as a… | T-CHK-24 (`done`) | closed |
 | C09.26 | **Invariant (no unsound effect found).** `types.ts` consults `ids` before `refusedEnums`:… | T-CHK-26 (`done`) | closed |
 | C09.27 | **Red main (test pin).** `packages/translate/test/tuples.test.ts` row `callRestTuple` sti… | T-CHK-27 (`done`) | closed |
-| C09.28 | Spec text is stale after T-CHK-11: `spec/components/011-effect-adapter.md` line 393 names… | T-CHK-28 (`claimed`) | open |
+| C09.28 | Spec text is stale after T-CHK-11: `spec/components/011-effect-adapter.md` line 393 names… | T-CHK-28 (`done`) | closed |
 | C09.29 | **Soundness-adjacent (dropped signature).** A named interface or object type with a call … | T-CHK-29 (`done`) | closed |
 | C09.30 | **Soundness-adjacent (hidden overload).** `mapType` maps only `callSignatures[0]`, so an … | T-CHK-30 (`done`) | closed |
 | C09.31 | **Soundness-adjacent (scrutinee evaluated N+1 times; latent).** `emitSwitch` binds the sc… | T-CHK-31 (`done`) | closed |
@@ -339,7 +340,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, 
 - **W14** — T-FLOW-06 ✓, T-VAL-06 ✓, T-CLAIM-03 ✓, T-CLAIM-08 ✓, T-CHK-19 ✓, T-CHK-20 ✓, T-CHK-21 ✓
 - **W15** — T-FLOW-11 ✓, T-BLT-07 ✓, T-CLAIM-05 ✓, T-CHK-27 ✓
 - **W16** — T-FLOW-13 ✓, T-BLT-18 ✓, T-BLT-19 ✓, T-CHK-11 ✓, T-OUT-05 ✓
-- **W17** — T-BLT-08 ✓, T-CLAIM-07 ✓, T-CHK-24 ✓, T-CHK-28, T-OUT-06 ✓
+- **W17** — T-BLT-08 ✓, T-CLAIM-07 ✓, T-CHK-24 ✓, T-CHK-28 ✓, T-OUT-06 ✓
 - **W18** — T-BLT-09 ✓, T-RUN-05 ✓, T-OUT-03 ✓, T-SRC-04 ✓
 - **W19** — T-TRK-12 ✓, T-TRK-22 ✓, T-TRK-25 ✓, T-FLOW-21 ✓, T-BLT-11 ✓, T-BLT-12 ✓, T-BLT-22, T-BLT-27 ✓, T-RUN-06 ✓, T-CHK-12 ✓, T-OUT-10 ✓, T-SRC-05 ✓
 - **W20** — T-TRK-27 ✓, T-TRK-31 ✓, T-TRK-34 ✓, T-BLT-14 ✓, T-BLT-28 ✓, T-OUT-07 ✓, T-SRC-EXIT ✓
@@ -379,9 +380,9 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, 
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **14.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **14 agent-days** (★ in the tables).
 
-T-CHK-28 → T-CHK-38 → T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-CHK-38 → T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -633,7 +634,7 @@ T-CHK-28 → T-CHK-38 → T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT →
 | [T-CHK-25](epics/CHK/tasks/T-CHK-25-rest-parameter-support.md) | Real rest-parameter support: a TSIR rest flag, packing at call sites, spreading in the DRT call, Lean emission, and the TSL-E230 refusals lifted | `done` | impl-chk25 | L |  | W31 | T-FLOW-21, T-CHK-24, T-CHK-21, T-FLOW-22, T-BLT-06, T-BLT-07, T-FLOW-17, T-CHK-13, T-OUT-05, T-FLOW-18, T-BLT-19, T-VAL-06, T-RUN-03, T-RUN-05, T-RUN-06, T-CLAIM-04, T-CHK-14, T-CHK-16, T-OUT-16, T-P3-13 | D-09 | C09.24 | — |
 | [T-CHK-26](epics/CHK/tasks/T-CHK-26-refused-enum-refuses-by-kind.md) | A refused non-string enum refuses by kind in the type mapper, even when the enum is declared in the project | `done` | wf-impl-T-CHK-26 | S |  | W32 | T-CHK-11, T-CHK-13, T-CHK-24, T-CHK-25 | D-09 | C09.26 | — |
 | [T-CHK-27](epics/CHK/tasks/T-CHK-27-tuples-test-pins-rest-call-code.md) | Repair the translate tuples test that still pins TSL-E217 for a call of a rest signature (main is red) | `done` | impl-T-CHK-27 | S | soundness | W15 | T-CHK-21 | D-09 | C09.27 | — |
-| [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) ★ | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it | `claimed` | wf7-impl-T-CHK-28 | S |  | W17 | T-CHK-11, T-P5-05 | D-09 | C09.28 | — |
+| [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it | `done` | wf7-impl-T-CHK-28 | S |  | W17 | T-CHK-11, T-P5-05 | D-09 | C09.28 | — |
 | [T-CHK-29](epics/CHK/tasks/T-CHK-29-refuse-callable-object-types.md) | A named interface or object type with a call or construct signature is refused by kind, never mapped to an empty record that drops the signature | `done` | wf3-impl-T-CHK-29 | S | soundness | W33 | T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.29 | — |
 | [T-CHK-30](epics/CHK/tasks/T-CHK-30-refuse-overloaded-function-types.md) | A type with more than one call signature (an overload set) is refused by kind in the type mapper, so a later rest overload is never hidden | `done` | wf4-impl-T-CHK-30 | S | soundness | W34 | T-CHK-29, T-CHK-24, T-CHK-13, T-CHK-25, T-CHK-26 | D-09 | C09.30 | — |
 | [T-CHK-31](epics/CHK/tasks/T-CHK-31-switch-scrutinee-evaluated-once.md) | A `switch` with case arms evaluates its scrutinee once, exactly as JavaScript does, and compares the bound value | `done` | claude-chk31-implementer | S |  | W23 | T-CHK-22 | D-05 | C09.31 | — |
