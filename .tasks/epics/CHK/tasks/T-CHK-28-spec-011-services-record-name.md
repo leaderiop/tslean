@@ -3,9 +3,9 @@ id: T-CHK-28
 title: "Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it"
 phase: CHK
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf7-impl-T-CHK-28
+claimed_at: 2026-11-30T02:23:18Z
 size: S
 priority: normal
 depends_on: [T-CHK-11, T-P5-05]
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-003]
 evidence: []
-ccr: null                     # reserve in the claim commit (spec text changes)
+ccr: CCR-EL-247
 decision: [D-09]
 findings: [C09.28]
 fulfils: []
