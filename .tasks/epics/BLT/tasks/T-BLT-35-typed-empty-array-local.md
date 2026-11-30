@@ -3,7 +3,7 @@ id: T-BLT-35
 title: "An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: wf12-impl-T-BLT-35
 claimed_at: "2026-11-30T06:40:43Z"
 size: S
@@ -69,3 +69,15 @@ The translation is `let xs := []` followed by `TsLean.Array.length xs` (`xs : Li
 - Note for the reviewer: plan commit ac7cd803 (wf12-impl-T-P5-10) amends T-P5-10's touches with `packages/translate/src/expr.ts`, so the two in-flight tasks share expr.ts (V9-type overlap, made after my claim). My change is 3 lines in the array-literal case; whichever merges second rebases.
 - Open: none.
 
+
+### 2026-11-30T07:40Z · wf12-rev-T-BLT-35 · review → done
+- Review (§9.1): diff matches the goal (3-line ascription in the array-literal case of `packages/translate/src/expr.ts`, new test + fixture); `git diff --stat main...HEAD` 11 files, all inside the amended touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Deviation (§6.3, every empty literal ascribed) accepted: reproduced with a throwaway probe (return position, conditional arm, record field, optional record field, readonly parameter argument, `let` reassigned with a spread): every site gets the literal's own contextual type and elaborates; the downstream changes (rest-params expectation, EmittedLoops line, corpus PaymentService/PermissionProvenance, digest bytes/sha) are generator outputs of that rule. Plan commit 1eca3be3 (T-TRK-16 depends_on += T-BLT-35) confirmed: `node scripts/check-plan.mjs` exit 0 (V8 clean).
+- Observation (pre-existing, not a regression, not blocking): `const xs: number[] | undefined = []` (and `| null`) fails to elaborate on main AND on the branch. The front types an empty literal with its whole contextual type (`packages/front/src/lower/expr.ts` ~1057, `common ?? contextualType`), so the literal is typed `Option (List JsNum)` and no `some` conversion is emitted; on main Lean reports `List.isNone` missing, on the branch `Type mismatch` on the ascription. The non-empty `= [n]` is wrapped in `some` and elaborates. Loud, never silent; worth filing as its own C03/FLOW finding.
+- Acceptance re-run (clean branch): `pnpm vitest run packages/translate/test/empty-array-local.test.ts packages/translate/test/rest-params.test.ts tests/vitest-projects.test.ts` → 3 files, 16 passed; `node scripts/check-plan.mjs` → exit 0 (546 tasks valid, 2 tracker-stale warnings, by design on a branch).
+- Mutations (implementation, against empty-array-local.test.ts): M1 fix removed → 2/4 fail; M2 ascription `(List Bool)` → 2/4 fail; M3 guard `<= 1` → 2/4 fail; M4 fixed `(List TsLean.JsNum)` → 1/4 fail (text pin; Lean rows alone survive since `length` ignores the element type); M5 `List _` → 2/4 fail; M6 ascription without parentheses → 2/4 fail. Tests: T1 control made to agree with Node → fails; T2 plainEmpty expected +1 → fails; T3 spreadEmpty expected +1 → fails. No survivors.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `gen-loop-examples.mjs --check` → exit 0; `pnpm vitest run packages/translate/test/expr.test.ts` → 18 passed.
+- Rebased onto 4c8950a0 (T-P5-07 merge). R4: TSIR goldens and Lean corpus `--check` byte-identical; digest regenerated (`pnpm ts-lean verify --gate --report … --digest …`, verdict pass, 586/586 PROVEN) → byte-identical to the branch's committed digest, claims part `jq -S '{verdict, steps, summary, register, theorems}'` identical to main; `.reports/tsl/verify/report.json` restored.
+- Full `pnpm check` (once, detached, on the tree rebased onto 4c8950a0) → exit 1: 89/90 steps ok; vitest 4 failed / 11944 passed: the 3 KNOWN-FAILURE evaluate-decision.differential tests and `packages/translate/test/scale-translate.test.ts > 5,000 top-level functions` (ratio 3.24 vs < 3, a timing assertion under load). Re-run alone: `pnpm vitest run packages/translate/test/scale-translate.test.ts` → 5 passed (loadavg 34.43 before / 33.04 after). baseline-only: yes (plus one timing flake that passes alone, §11.10).
+- main then moved to c82bdbbe (plan-only filing of T-FLOW-33/34, no code): rebased, `node scripts/check-plan.mjs` exit 0; nothing else affected.
+- Note: T-P5-10 (in flight) also lists expr.ts; it rebases over this 3-line change.
+- Verdict: approved; status done.
