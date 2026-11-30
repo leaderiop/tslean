@@ -17,17 +17,19 @@
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 42 | 0 | 47 | 83 % |
-| [OUT](epics/OUT/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 22 | 0 | 26 | 85 % |
+| [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 30 | 3 | 0 | 0 | 0 | 0 | 214 | 0 | 247 | 89 % |
+| **all** | 30 | 2 | 0 | 0 | 0 | 0 | 215 | 0 | 247 | 89 % |
 
-Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 31 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
 
 ## 3. External waits
 
@@ -298,7 +300,7 @@ _None._
 | C10.8 | **Ill-typed Lean, no refusal (loud).** A function that applies a function value read from… | T-OUT-11 (`done`) | closed |
 | C10.9 | **Wrong source-map line (no wrong value).** `assembleFunctions#place` records `sites.set(… | T-OUT-12 (`done`) | closed |
 | C10.10 | **Ill-typed Lean, no refusal (loud).** A module constant whose initialiser names a module… | T-OUT-13 (`done`) | closed |
-| C10.11 | **Ill-typed Lean, no refusal (loud).** A record literal with a block-bodied lambda field … | T-OUT-14 (`claimed`) | open |
+| C10.11 | **Ill-typed Lean, no refusal (loud).** A record literal with a block-bodied lambda field … | T-OUT-14 (`done`) | closed |
 | C10.12 | **Coverage (located refusal).** A module constant whose initialiser calls a module functi… | T-OUT-15 (`done`) | closed |
 | C10.13 | **Coverage (located refusal).** A module constant whose initialiser calls a hoisted `func… | T-OUT-16 (`done`) | closed |
 | C10.14 | **Loud failure (elaboration error, no value invented).** A constant that calls a callee w… | T-OUT-17 (`done`) | closed |
@@ -362,7 +364,7 @@ _None._
 - **W37** — T-FLOW-25 ✓, T-FLOW-29, T-CHK-45
 - **W38** — T-FLOW-26 ✓, T-CHK-46, T-CHK-47
 - **W39** — T-FLOW-27 ✓, T-CHK-EXIT
-- **W40** — T-FLOW-28 ✓, T-OUT-14
+- **W40** — T-FLOW-28 ✓, T-OUT-14 ✓
 - **W41** — T-TRK-16, T-BLT-35
 - **W42** — T-BLT-21, T-OUT-23
 - **W43** — T-TRK-29, T-VAL-08, T-OUT-24
@@ -672,7 +674,7 @@ T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 �
 | [T-OUT-11](epics/OUT/tasks/T-OUT-11-record-fn-field-error-type.md) | A function that calls a record field of function type is emitted generic in `ε` while the field's Lean type is `JsResult TslValue _`: Lean rejects it (`Type mismatch`), translation reports 0 refused | `done` | impl-T-OUT-11 | S |  | W25 | T-FLOW-17 | D-05 | C10.8 | — |
 | [T-OUT-12](epics/OUT/tasks/T-OUT-12-multi-line-constant-line-sites.md) | A module constant whose initialiser needs a `do` block shifts the `leanLine` of every later declaration: the outcomes and the source map point into the constant's body | `done` | claude-out12-implementer | S |  | W25 | T-FLOW-17 | D-05 | C10.9 | — |
 | [T-OUT-13](epics/OUT/tasks/T-OUT-13-constant-before-function-value.md) | A module constant that names a module function as a value (`const HANDLER = ENABLED ? dbl : undefined`) is emitted before the function: Lean `Unknown identifier`, translation reports 0 refused | `done` | impl-out13 | S |  | W26 | T-FLOW-17, T-OUT-11, T-OUT-12 | D-05 | C10.10 | — |
-| [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `claimed` | wf8-impl-T-OUT-14 | S |  | W40 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
+| [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused | `done` | wf8-impl-T-OUT-14 | S |  | W40 | T-OUT-11, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27 | D-05 | C10.11 | — |
 | [T-OUT-15](epics/OUT/tasks/T-OUT-15-constant-calls-function.md) | A module constant whose initialiser calls a module function (`export const CALLED: number = dbl(21)`) is refused TSL-E502 as "fallible" although the call is total and pure | `done` | impl-out15 | S |  | W27 | T-OUT-13, T-FLOW-18 | D-05 | C10.12 | — |
 | [T-OUT-16](epics/OUT/tasks/T-OUT-16-hoisted-function-below-constant.md) | A constant that calls a hoisted `function` declared below it is refused although JavaScript runs it | `done` | impl-out16 | M |  | W30 | T-OUT-15, T-OUT-17, T-OUT-18, T-CHK-14, T-CHK-16, T-CHK-15, T-P3-13 | D-05, D-11 | C10.13 | — |
 | [T-OUT-17](epics/OUT/tasks/T-OUT-17-constant-model-failure-located.md) | A total-looking callee that fails in the model (unsafe integer, non-integral) is a Lean elaboration error at the constant, not a located refusal | `done` | impl-out17 | S |  | W29 | T-OUT-15, T-OUT-18 | D-05 | C10.14 | — |
