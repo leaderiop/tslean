@@ -3,7 +3,7 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf10-impl-T-P5-07
 claimed_at: "2026-11-30T05:03:35Z"
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-07 — Effect Schema as input domains (DRT arbitraries and assumption discharge)
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-03](../../P4-drt/tasks/T-P4-03-arbitraries.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -87,3 +87,19 @@ This turns the most common Effect boundary into checked evidence rather than tru
   3. `effect` is resolved from the root `node_modules` (the root `package.json` pins `effect@4.0.0-rc.117`); `packages/drt/package.json` does not list it (outside touches). Proposed: accept, or add the dependency line in T-P5-12.
 - Open: T-P5-12 (filed). `packages/drt/src/index.ts` does not re-export `schema.ts` (outside touches); T-P5-12 imports it by path or adds the export line.
 - Next: the reviewer re-runs `pnpm vitest run packages/drt/test/schema.test.ts` and the cheap gates; main moved after the full run (T-P0-53: `packages/front/test/types.test.ts` and plan files only; T-P0-64 claim), nothing in the packages this diff touches.
+
+### 2026-11-30T07:30Z · wf10-rev-T-P5-07 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P5-07-schema-inputs` at 9f1739ff (base 9044b497), PROTOCOL §9 steps 1–4; the full gate was not run (outcome is not approve).
+- Step 1: diff = the task file, `packages/drt/src/schema.ts`, `packages/drt/test/schema.test.ts`, `packages/front/src/adapters/effect.ts` (all in touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `effect/unstable/arbitrary` imported only by `schema.ts`, root `package.json` pins `effect@4.0.0-rc.117`.
+- Deviations: 1 accepted (the touches/Deliverables of this task cannot reach run.ts, claims.ts, verify.ts or a new corpus fixture; T-P5-12 on main carries the verify-report acceptance verbatim, depends on this task and T-P5-11, and T-P5-EXIT depends on it). 2 accepted (syntax-only candidates, origin checked by `loadSchema`/`Schema.isSchema`; a missed domain is conservative). 3 accepted (note for T-P5-12). Nit: T-P5-12's Why says the recognizer is "keyed by the Schema origin"; it is keyed by same-module syntax, origin is checked at load.
+- Step 2: `pnpm vitest run packages/drt/test/schema.test.ts` → exit 0, 14 passed.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (531 tasks valid, 2 warnings: T-P2-33/T-P4-14 overlap, stale tracker expected on a branch); `pnpm vitest run tests/vitest-projects.test.ts packages/front/test/lower-panic.test.ts packages/tsir/test/spread-calls.test.ts` → 3 files, 201 passed.
+- Step 3 (independent mutations, 12 run against `schema.test.ts`, 7 killed, 5 survived): killed: arrow functions not visited, alias chain not followed, every const exported, SampleError swallowed, domain param index off by one, `inSchemaDomain` always true, generic-alias check dropped. Survivors below.
+- Findings (fix, then re-request review):
+  - [ ] **F1 (soundness of the record): a single out-of-domain argument is not tested.** Mutant `if (outside > 0)` → `if (outside > 1)` in `dischargeInputDomain` survives: a run with exactly one argument outside the schema would be recorded `ASSUMED → validated`. Add a test with tuples where exactly one argument at `param` fails `Schema.is` (e.g. 199 schema-drawn + one `"ABC"`) and assert `after: "ASSUMED"`, `outside: 1`.
+  - [ ] **F2 (wrong domain recorded as validated): `typeof S.Encoded` (any `typeof S.<member>` other than `Type`) is not tested as a non-domain.** Mutant dropping the `right === "Type"` check in `schemaOfTypeNode` survives. A parameter typed with the schema's ENCODED type would then be drawn from the decoded side and pass `Schema.is`, i.e. "validated" for a domain the function does not take. Add `typeof S.Encoded` (directly and through an alias) to the narrowness fixture in `schema.test.ts` and expect it absent.
+  - [ ] **F3 (degenerate evidence): `schemaArbitrary` ignoring its fast-check seed is not tested.** Mutant `{ seed: 7, count: 1 }` (a constant seed) survives: every one of the 200 "cases" is the same value and the record still reads `ASSUMED → validated (200 cases …)`. Add an assertion that the draws vary (e.g. `new Set(values.map(JSON.stringify)).size > 1` in the `schemaArbitrary` test, and/or on the `role` column of the `describeRole` tuples).
+  - [ ] **F4 (documented behaviour untested): `function f(x: …)` declarations.** Mutant disabling the `FunctionDeclaration` visit in `schemaInputDomains` survives (the corpus hits and the temp fixture are all `const f = (…) =>`). Add a `function` declaration (and a `const f = function (…) {…}`) to the narrowness fixture.
+  - [ ] **F5 (nit): `.d.ts` skip untested** (mutant removing `if (sf.isDeclarationFile) continue` survives). Optional: add a `.d.ts` with a `declare function g(x: typeof S.Type): string` to the temp project and expect no domain, or drop the claim from the doc.
+- Mutation script: the reviewer's private scratchpad `rev-p507-mutate.mjs` (12 mutants, each restored after the run).
+- Load average during review: `36.68 41.50 43.04`.
