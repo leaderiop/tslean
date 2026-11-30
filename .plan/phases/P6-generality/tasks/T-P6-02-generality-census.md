@@ -12,6 +12,9 @@ depends_on: [T-P6-01, T-P2-12]
 human_gate: null
 touches:
   - "scripts/tsl-census.mjs"
+  - "scripts/tsl-census-generality.mjs"
+  - "scripts/lib/census-generality.mjs"
+  - "tests/census-generality.test.ts"
   - ".reports/tsl/census/generality/**"
   - ".plan/phases/P6-generality/tasks/*"
 kpis: [TSL-C3]

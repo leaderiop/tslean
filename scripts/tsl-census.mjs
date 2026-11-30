@@ -22,6 +22,7 @@
  *
  * Usage:
  *   node scripts/tsl-census.mjs [--corpus <name>] [--qadi-src <dir>]
+ *   node scripts/tsl-census.mjs --corpus generality [--check]              (T-P6-02: tsl-census-generality.mjs)
  *   node scripts/tsl-census.mjs --worker <tsconfig> <repoRoot> <relFile>   (internal)
  *   node scripts/tsl-census.mjs --bench                                    (delegates to bench-front.mjs)
  */
@@ -150,10 +151,11 @@ if (args[0] === "--bench") {
 }
 
 if (corpus === "generality") {
-  // T-P6-01 vendors the generality corpus; until then the corpus mode
-  // skips gracefully so the command stays green in CI.
-  console.log("tsl-census: generality corpus is not vendored yet (T-P6-01); skipping gracefully")
-  process.exit(0)
+  // T-P6-02: the vendored generality corpus (fixtures/generality/<lib>@<sha>,
+  // T-P6-01), each library through the real CLI and translator; writes (or,
+  // with --check, compares) .reports/tsl/census/generality/.
+  const { runGeneralityCensus } = await import(`file://${path.join(SCRIPT_DIR, "tsl-census-generality.mjs")}`)
+  process.exit(await runGeneralityCensus({ repoRoot: REPO_ROOT, check: args.includes("--check") }))
 }
 
 // --- locate qadi ------------------------------------------------------------
