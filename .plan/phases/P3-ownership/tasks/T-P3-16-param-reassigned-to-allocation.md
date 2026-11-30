@@ -3,9 +3,9 @@ id: T-P3-16
 title: "A parameter reassigned to an allocation and then written: refuse it (TSL-E300), never a pending parameter of a backward function"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf14-impl-T-P3-16
+claimed_at: "2026-11-30T10:36:38Z"
 size: S
 priority: normal
 depends_on: []
