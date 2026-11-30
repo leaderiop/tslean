@@ -175,8 +175,8 @@ describe("JSON.stringify of a record built by an object literal", () => {
     expect(keysOf(shape)).toEqual(keys)
   })
 
-  const P = "t:a.ts#P"
-  const Q = "t:a.ts#Q"
+  const P = "t:a.ts#P" as const
+  const Q = "t:a.ts#Q" as const
   const NUM_T: TsirType = { k: "num" }
   const decls = new Map([
     [P, { k: "record" as const, id: P, name: "P", exact: true, fields: [{ name: "x", type: NUM_T, optional: false }, { name: "y", type: NUM_T, optional: false }] }],
@@ -185,7 +185,7 @@ describe("JSON.stringify of a record built by an object literal", () => {
   const types = declResolver(decls)
   const span = { file: "a.ts", start: 0, end: 0, line: 1, column: 1 }
   const num: TsirExpr = { k: "lit", value: 1, type: NUM_T, span }
-  const obj = (decl: string, ...names: string[]): TsirExpr => ({ k: "object", decl, fields: names.map((name) => ({ name, value: num })), type: { k: "ref", decl }, span })
+  const obj = (decl: typeof P | typeof Q, ...names: string[]): TsirExpr => ({ k: "object", decl, fields: names.map((name) => ({ name, value: num })), type: { k: "ref", decl }, span })
   const arrayOf = (elem: TsirType, ...items: TsirExpr[]): TsirExpr => ({ k: "array", items: items.map((value) => ({ k: "item", value })), type: { k: "array", elem, readonly: false }, span })
   const PT: TsirType = { k: "ref", decl: P }
   const QT: TsirType = { k: "ref", decl: Q }
