@@ -3,9 +3,9 @@ id: T-BLT-21
 title: "A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf16-impl-T-BLT-21
+claimed_at: 2026-11-30T22:09:25Z
 size: S
 priority: normal
 depends_on: [T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-CHK-46]

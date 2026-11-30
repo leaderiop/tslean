@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 4 | 2 | 0 | 0 | 0 | 0 | 30 | 0 | 36 | 88 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 34 | 0 | 38 | 95 % |
+| [BLT](epics/BLT/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 34 | 0 | 38 | 95 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 46 | 0 | 47 | 99 % |
 | [OUT](epics/OUT/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 24 | 3 | 0 | 0 | 0 | 0 | 224 | 0 | 251 | 92 % |
+| **all** | 23 | 4 | 0 | 0 | 0 | 0 | 224 | 0 | 251 | 92 % |
 
 Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration |  | S | translate | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 
 ## 3. External waits
@@ -155,7 +154,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, 
 | C03.16 | Nested option. For `xs: (W \ | T-BLT-15 (`done`) | closed |
 | C03.17 | Test gap (soundness-adjacent). Nothing pins the evaluation order of the two operands of a… | T-BLT-16 (`done`) | closed |
 | C03.18 | Stale names after T-BLT-05: the `reflective-reads` fixture comment says "The `REFLECTIVE_… | T-BLT-20 (`done`) | closed |
-| C03.19 | Test gap. T-BLT-07 deleted `libcall-rows.test.ts` and with it the pins that specific regi… | T-BLT-21 (`todo`) | open |
+| C03.19 | Test gap. T-BLT-07 deleted `libcall-rows.test.ts` and with it the pins that specific regi… | T-BLT-21 (`claimed`) | open |
 | C03.20 | Evidence gap. The `pkg:` libCall `form: null` goldens (T-BLT-18) live in `packages/tsir/t… | T-BLT-22 (`todo`) | open |
 | C03.21 | Soundness-adjacent latent fragility. `findCallRefusal` does not reject `libCall` nodes in… | T-BLT-23 (`done`) | closed |
 | C03.22 | Latent type confusion. `lower/expr.ts#typeAt` casts a lowering `Diagnostic` to `TsirType`… | T-BLT-24 (`done`) | closed |
@@ -517,7 +516,7 @@ T-OUT-23 → T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT �
 | [T-BLT-18](epics/BLT/tasks/T-BLT-18-pkg-libcall-corpus-fixture.md) | A corpus module that builds a `pkg:` libCall expression, so `form: null` over `pkg:` is covered by a golden | `done` | T-BLT-18-impl | S |  | W16 | T-BLT-06, T-BLT-07 | D-03 | C03.6 | — |
 | [T-BLT-19](epics/BLT/tasks/T-BLT-19-tsir-0-3-doc-fixes.md) | Fix the stale tsir/0.3 text: spec 005 §8.2 last sentence, the spec 013 report example, and state what a migrated document's contentHash means | `done` | impl-T-BLT-19 | S |  | W16 | T-BLT-06, T-CLAIM-02, T-CLAIM-05, T-CHK-06 | D-03 | C03.6 | — |
 | [T-BLT-20](epics/BLT/tasks/T-BLT-20-stale-realm-and-reflective-names.md) | Reword the stale REFLECTIVE_READERS comment in the reflective-reads fixture and the local REALM_REFUSED_IDS name in builtins-lib.test.ts | `done` | impl-T-BLT-20 | S |  | W13 | T-BLT-17, T-P0-67 | D-03 | C03.18 | — |
-| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `todo` | — | S |  | W43 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-CHK-46 | D-03 | C03.19 | — |
+| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration | `claimed` | wf16-impl-T-BLT-21 | S |  | W43 | T-BLT-07, T-BLT-09, T-TRK-14, T-TRK-16, T-PIPE-07, T-OUT-16, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-CHK-46 | D-03 | C03.19 | — |
 | [T-BLT-22](epics/BLT/tasks/T-BLT-22-pkg-goldens-follow-the-e400-gate.md) | When T-P5-03b lifts the TSL-E400 gate, move or supersede the pkg: libCall adapter goldens into the corpus and re-point their tests | `todo` | — | S |  | W19 | T-BLT-08, T-BLT-18, T-CHK-11, T-P5-03b, T-RUN-05, T-P3-13 | D-03 | C03.20 | — |
 | [T-BLT-23](epics/BLT/tasks/T-BLT-23-spec-libcall-guard.md) | Guard libCall nodes in spec expressions: findCallRefusal refuses them by kind (or accepts them deliberately), with a test | `done` | impl-blt-23 | S | soundness | W28 | T-BLT-18, T-RUN-05, T-P3-13, T-SRC-05, T-CHK-16 | D-03 | C03.21 | — |
 | [T-BLT-24](epics/BLT/tasks/T-BLT-24-constructor-forms-refusals-by-kind.md) | Constructor forms refuse by kind: typeAt returns an explicit refusal, Set.new:array compares element types, and TSL-E205 names the argument kind | `done` | claude-blt24 | S | soundness | W32 | T-BLT-08, T-FLOW-17, T-CHK-13, T-CHK-25, T-RUN-05 | D-03 | C03.22, C03.23, C03.26 | — |
