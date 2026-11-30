@@ -84,6 +84,8 @@ interface LakeChild {
   readonly stderr: { setEncoding(encoding: "utf8"): void; on(event: "data", listener: (chunk: string) => void): void; destroy(): void }
   on(event: "error", listener: (error: Error) => void): void
   on(event: "exit", listener: (code: number | null, signal: string | null) => void): void
+  /** After `exit` and once both pipes have ended: only then is everything lake wrote read (T-TRK-37). */
+  on(event: "close", listener: (code: number | null, signal: string | null) => void): void
 }
 const spawn = nodeSpawn as unknown as (command: string, args: readonly string[], options: { readonly cwd: string; readonly detached: true; readonly stdio: readonly ["ignore", "pipe", "pipe"] }) => LakeChild
 
@@ -130,7 +132,12 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
     return { exit: r.status, output: `${r.stdout ?? ""}${r.stderr ?? ""}` }
   }
   /** {@link run} without blocking: `lake` leads its own process group; on `timeoutMs` it gets SIGTERM and, after
-   * {@link KILL_GRACE_MS}, SIGKILL; on `signal` it is killed with SIGKILL at once (the caller is exiting). */
+   * {@link KILL_GRACE_MS}, SIGKILL; on `signal` it is killed with SIGKILL at once (the caller is exiting).
+   * A run that was not killed settles on `close` (lake exited **and** both pipes ended), never on `exit`: Node may emit
+   * `exit` before the last chunk lake wrote has been read, and settling there would lose it (an empty version line, a
+   * build error missing from the output; T-TRK-37). A killed run settles once lake exited, its pipes destroyed: a child
+   * left in the group may hold them open, and the bound must still settle the call. The timer stays armed until the
+   * call settles, so a child that keeps the pipes open after lake exited is bounded too. */
   const runAsync = (args: readonly string[], cwd: string, signal: AbortSignal | undefined): Promise<{ readonly exit: number; readonly output: string }> =>
     new Promise((resolvePromise, reject) => {
       const command = [lake.path, ...args]
@@ -145,6 +152,12 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
       let size = 0
       let failure: Error | null = null
       let settled = false
+      /** The code and signal lake exited with, once it has (the pipes may still hold output). */
+      let exited: { readonly code: number | null; readonly signal: string | null } | null = null
+      /** A killed run does not wait for its pipes: settle as soon as lake has exited. */
+      const settleIfKilled = (): void => {
+        if (failure !== null && exited !== null) finish(exited.code, exited.signal, null)
+      }
       let grace: ReturnType<typeof setTimeout> | undefined
       const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
         failure ??= new LeanToolchainTimeout(timeoutMs, command)
@@ -152,10 +165,12 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
         grace = setTimeout(() => {
           if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
         }, KILL_GRACE_MS)
+        settleIfKilled()
       }, timeoutMs)
       const onAbort = (): void => {
         failure ??= new LeanToolchainError("lake was interrupted", command)
         if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+        settleIfKilled()
       }
       signal?.addEventListener("abort", onAbort, { once: true })
       child.stdout.setEncoding("utf8")
@@ -165,6 +180,7 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
         if (size > maxBuffer) {
           failure ??= new LeanToolchainError(`lake wrote more than ${maxBuffer} bytes`, command)
           if (child.pid !== undefined) killGroup(child.pid, "SIGKILL")
+          settleIfKilled()
           return
         }
         into.push(chunk)
@@ -187,7 +203,11 @@ export function processToolchain(lake: LakeBinary, options: { readonly timeoutMs
         else resolvePromise({ exit: code, output: [...out, ...err].join("") })
       }
       child.on("error", (error) => finish(null, null, error))
-      child.on("exit", (code, exitSignal) => finish(code, exitSignal, null))
+      child.on("exit", (code, exitSignal) => {
+        exited = { code, signal: exitSignal }
+        settleIfKilled()
+      })
+      child.on("close", (code, exitSignal) => finish(code, exitSignal, null))
     })
   const toRun = (exit: number, output: string, workspace: string): LeanRun => ({ exit, ...parseLeanDiagnostics(output, workspace) })
   return {
