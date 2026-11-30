@@ -1066,7 +1066,10 @@ describe("an argument the mapper does not map is related by its checker type, no
     ["visitsArraysOrNone", "visitsArrayRecordOrNone", "(r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1)", "((r: Readonly<Record<string, Len>> | undefined) => 0 | 1) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
     ["visitsArrayPair", "visitsArrayRecordPair", "(p: readonly [Readonly<Record<string, Len>>, number]) => p[1]", "((p: readonly [Readonly<Record<string, Len>>, number]) => number) into its parameter type Len at `(param 1).[].(value)`: the value there is an array", xss],
     ["visitsArrayList", "visitsArrayRecordList", "(rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length", "((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number) into its parameter type Len at `(param 1).(type argument 1).(value)`: the value there is an array", xss],
+    // A type argument the callee writes: the array it hands `accept` lands at the caller's `Len` (the reverse direction of the type argument).
+    ["sinkOfLens", "feedsArrays", "sink", "(Sink<Len>) into its parameter type Len at `(type argument 1)`: the value there is an array", xss],
     // The controls: the same callees with `Len` values (and keys), accepted.
+    ["sinkOfArrays", "feedsArrays", "", undefined, lens],
     ["lenRecordLens", "takesLenRecord", "r", undefined, lens],
     ["nestedRecordLens", "takesNestedRecord", "r", undefined, lens],
     ["lenKeyMapLens", "takesLenKeyMap", "m", undefined, lens],
@@ -1092,6 +1095,16 @@ describe("an argument the mapper does not map is related by its checker type, no
       expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
       expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
       expect(lost(value), `Node: ${name} loses length`).toBe(true)
+    })
+  })
+
+  it("an index signature beside a property is not read by its index values alone: a residual (R9b), and Node loses `length` at the property", async () => {
+    await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+      expect(relationOf("lenIndexWithArrayField")).toEqual({ k: "residual", kind: "type an argument the mapper does not map cannot be related to", typeText: "Readonly<Record<string, Len>>" })
+      const found = libraryCallFlowRefusal(ctx, callOf("lenIndexWithArrayField"), "takesLenRecord")
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message).toContain("the parameter type `Readonly<Record<string, Len>>` of takesLenRecord (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1")
+      expect(lost(Object.values({ a: { length: 1 }, extra: [1, 2] })), "Node: the callee reads `extra` as a Len").toBe(true)
     })
   })
 

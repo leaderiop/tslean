@@ -710,3 +710,13 @@ declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record
 declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number): void
 export const visitsArrayList = (): void => visitsArrayRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
 export const visitsLenList = (): void => visitsLenRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
+// A type argument the callee writes (a method parameter): the callee hands `accept` an array, which the caller's `Sink<Len>` reads as a `Len`.
+// Two references to one generic declaration are related type argument by type argument in BOTH directions (T-FLOW-33); `tags` (a mapped
+// type) keeps the mapper from taking `Sink` as a record.
+export interface Sink<T> { accept(t: T): void; readonly tags: Readonly<Record<string, number>> }
+declare function feedsArrays(sink: Sink<ReadonlyArray<number>>): void
+export const sinkOfLens = (sink: Sink<Len>): void => feedsArrays(sink)
+export const sinkOfArrays = (sink: Sink<ReadonlyArray<number>>): void => feedsArrays(sink)
+// An index signature beside a property (the mapper refuses it): the property holds a value the index signature does not name, so the
+// argument is not read by its index values alone (`extra` lands at the parameter's `Len` as an array): a residual (R9b).
+export const lenIndexWithArrayField = (r: { readonly [k: string]: Len; readonly extra: ReadonlyArray<number> }): void => takesLenRecord(r)
