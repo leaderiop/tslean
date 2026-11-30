@@ -32,13 +32,14 @@
  *
  * The qadi checkout is read-only (T-TRK-16, D-01): no mode of this script
  * creates, modifies or deletes a file under it. The per-file tsconfigs live in
- * a `run-*` scratch directory under the repository's `.tmp/tsl-census/`
- * (removed when the run ends; a killed run's directory is swept by the next
- * run once its owner process is gone), and the `--translate` cache in
- * `.tmp/tsl-census/e2e`. Each tsconfig points back at the qadi tree with
- * absolute `extends`/`files` paths.
+ * a `tsl-census-run-*` scratch directory under the OS temp root (removed when
+ * the run ends; a killed run's directory is swept by the next run once its
+ * owner process is gone), and the `--translate` cache in the repository's
+ * gitignored `.tmp/tsl-census-e2e`. Each tsconfig points back at the qadi tree
+ * with absolute `extends`/`files` paths.
  */
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
@@ -57,7 +58,7 @@ function argValue(flag) {
 
 // --- scratch directories (T-TRK-16, D-01: the qadi checkout is read-only) ---
 
-const SCRATCH_BASE = path.join(REPO_ROOT, ".tmp", "tsl-census")
+const RUN_PREFIX = "tsl-census-run-"
 const OWNER_FILE = "owner.pid"
 /** A run directory without an owner file is left alone this long (its run may be between mkdtemp and the owner write). */
 const OWNERLESS_GRACE_MS = 60_000
@@ -71,17 +72,17 @@ function processAlive(pid) {
   }
 }
 
-/** Remove the `run-*` directories whose owner process is gone (a run killed before its `finally`). */
+/** Remove the run directories whose owner process is gone (a run killed before its `finally`). */
 function sweepAbandonedRuns() {
   let entries = []
   try {
-    entries = fs.readdirSync(SCRATCH_BASE)
+    entries = fs.readdirSync(os.tmpdir())
   } catch {
     return
   }
   for (const entry of entries) {
-    if (!entry.startsWith("run-")) continue
-    const dir = path.join(SCRATCH_BASE, entry)
+    if (!entry.startsWith(RUN_PREFIX)) continue
+    const dir = path.join(os.tmpdir(), entry)
     let owner = null
     try {
       owner = Number(fs.readFileSync(path.join(dir, OWNER_FILE), "utf8").trim())
@@ -97,7 +98,9 @@ function sweepAbandonedRuns() {
     } else if (Number.isInteger(owner) && owner > 0 && processAlive(owner)) {
       continue
     }
-    fs.rmSync(dir, { recursive: true, force: true })
+    try {
+      fs.rmSync(dir, { recursive: true, force: true })
+    } catch {}
   }
 }
 
@@ -115,9 +118,8 @@ const TSCONFIG_DIR = ".tsl-census"
  * inside qadi gave, and nothing is written there.
  */
 function createRun(qadiRoot) {
-  fs.mkdirSync(SCRATCH_BASE, { recursive: true })
   sweepAbandonedRuns()
-  const dir = fs.mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), RUN_PREFIX))
   fs.writeFileSync(path.join(dir, OWNER_FILE), `${process.pid}\n`)
   const root = path.join(dir, "root")
   fs.mkdirSync(root)
@@ -313,7 +315,7 @@ if (args.includes("--translate")) {
     // T-TRK-16) and kept between runs: the generated Lake workspace keeps its
     // `.lake`, and Lake's content-hash traces are the build cache (an
     // unchanged TSIR module translates to the same Lean text, not rebuilt).
-    cacheDir: path.join(SCRATCH_BASE, "e2e"),
+    cacheDir: path.join(REPO_ROOT, ".tmp", "tsl-census-e2e"),
     namespace,
     header: {
       corpus: "qadi",

@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it } from "vitest"
  * T-TRK-16 (D-01, finding T17). The qadi checkout is read-only: `scripts/tsl-census.mjs` (the main run, its
  * `--worker` children and the timing-only `measureQadiTimings` that bench-front.mjs imports) never creates,
  * modifies or deletes a file under it. The per-file tsconfigs the census needs live in a scratch directory
- * under the repository's `.tmp/`, removed when the run ends.
+ * under the OS temp root, removed when the run ends.
  *
  * A fixture copy stands in for qadi (via QADI_SRC): a tiny packages/core/src, tsconfig.base.json,
  * packages/core/tsconfig.src.json (the root marker the census looks for) and a node_modules stub. The tree's
@@ -18,7 +18,9 @@ import { afterAll, describe, expect, it } from "vitest"
 
 const REPO = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/\/$/, ""))
 const CENSUS = path.join(REPO, "scripts", "tsl-census.mjs")
-const SCRATCH_BASE = path.join(REPO, ".tmp", "tsl-census")
+/** The census's run directories are `tsl-census-run-*` under the OS temp root (the child inherits TMPDIR). */
+const SCRATCH_BASE = tmpdir()
+const RUN_PREFIX = "tsl-census-run-"
 
 const scratch = mkdtempSync(path.join(tmpdir(), "tsl-census-readonly-"))
 afterAll(() => {
@@ -88,7 +90,7 @@ function runNode(args: string[], qadiRoot: string) {
 
 /** The census scratch directories a run left behind (none, once it ends). */
 function leftoverRuns(): string[] {
-  return existsSync(SCRATCH_BASE) ? readdirSync(SCRATCH_BASE).filter((e) => e.startsWith("run-")) : []
+  return existsSync(SCRATCH_BASE) ? readdirSync(SCRATCH_BASE).filter((e) => e.startsWith(RUN_PREFIX)) : []
 }
 
 function runCensus(qadiRoot: string, out: string) {
@@ -131,11 +133,11 @@ describe("tsl-census leaves the qadi checkout untouched (T-TRK-16)", () => {
     const qadi = makeQadiFixture("qadi-d")
     mkdirSync(SCRATCH_BASE, { recursive: true })
     const deadPid = spawnSync(process.execPath, ["-e", ""]).pid
-    const dead = mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+    const dead = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
     writeFileSync(path.join(dead, "owner.pid"), `${deadPid}\n`)
-    const live = mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+    const live = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
     writeFileSync(path.join(live, "owner.pid"), `${process.pid}\n`)
-    const fresh = mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+    const fresh = mkdtempSync(path.join(SCRATCH_BASE, RUN_PREFIX))
     try {
       const run = runNode([CENSUS, "--out", path.join(scratch, "d.json")], qadi)
       expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
