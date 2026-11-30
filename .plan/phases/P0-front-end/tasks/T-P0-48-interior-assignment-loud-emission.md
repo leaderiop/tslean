@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-48 — Re-admit the unaliased interior assignment
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions), T-P2-31 (local builders)
 
 ## Why
@@ -145,3 +145,19 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
 - Findings:
   - [ ] **F4 (tests, soundness pin, blocking; same class as F3): the else arm of the `cond` case is untested.** Every `cond` fixture has its call in the THEN arm (`keptFrozenArm`: `c ? Object.freeze({ n: 1 }) : { n: 3 }`), so the mutant that checks only `expr.then` survives, and with it `export const keptFrozenElse = (c: boolean): number => { let o: { n: number } = c ? { n: 3 } : Object.freeze({ n: 1 }); o.n = 2; return o.n }` goes from TSL-E314 to `extracted` (verified with a throwaway copy of that fixture: refused on 05a60e01, `AssertionError: keptFrozenElse … expected … refused` under the mutant), i.e. the F1 unsoundness (Node `TypeError` for `c = false`, Lean 2) returns silently. Add `keptFrozenElse` (that function) to `fixtures/receiver-mutation/input.ts` and to the TSL-E314 list in `receiver-mutation.test.ts`; check that both one-arm mutants (then only, else only) then fail.
 - Next: the implementer adds F4; the next review re-runs `receiver-mutation.test.ts`, the two one-arm `cond` mutants and the cheap gates, then rebases and runs the full gate once.
+
+### 2026-11-30T09:48Z · wf12-impl-T-P0-48 · in-progress → review
+- Did (review fixes; continuation of owner `wf12-impl-T-P0-48` by session wf14-impl-T-P0-48, no re-claim, owner and `claimed_at` unchanged):
+  - [x] **F4** `packages/front/test/fixtures/receiver-mutation/input.ts`: `keptFrozenElse` (`let o: { n: number } = c ? { n: 3 } : Object.freeze({ n: 1 }); o.n = 2; return o.n`, the call in the ELSE arm) added and asserted TSL-E314 in the T-P0-48 refusal list of `receiver-mutation.test.ts`. No source change.
+- Acceptance:
+  - AC1: `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 52 passed (`keptFrozenElse` TSL-E314; the count is unchanged because it joins an existing loop test)
+  - AC2: full `pnpm check` not re-run by the implementer (§7: the diff touches only a test fixture and a test); the reviewer's full run is pending.
+  - `pnpm vitest run packages/front packages/translate/test/fresh-shapes.test.ts` → exit 0, 94 files, 6875 passed
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch, by design); `node scripts/check-translate-imports.mjs` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 byte-identical
+- Probes (mutants of `isPlainRecordAllocation`'s `cond` case, each against `receiver-mutation.test.ts`, restored with `git checkout -- packages/front/src/lower/receiver-mutation.ts`, `git diff` of it empty afterwards):
+  - then arm only (`return isPlainRecordAllocation(expr.then)`) → 1 failed | 51 passed, KILLED by `keptFrozenElse` (`AssertionError: keptFrozenElse: expected … to match object { status: 'refused', … }`)
+  - else arm only (`return isPlainRecordAllocation(expr.else)`) → 1 failed | 51 passed, KILLED by `keptFrozenArm`
+- Load: 10-13 during the gates, 77 at the end of the front vitest run (`/proc/loadavg`); no flakes.
+- Regenerated artifacts: unchanged.
+- Deviations: none (every edited path is in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty).
+- Next: reviewer re-runs `receiver-mutation.test.ts`, the two one-arm `cond` mutants and the cheap gates, then rebases and runs the full gate once.

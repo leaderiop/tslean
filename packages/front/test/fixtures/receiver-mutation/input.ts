@@ -163,6 +163,7 @@ export const keptCapturedInLambdaBody = (xs: readonly number[]): number[] => { l
 // read only property 'n'` (a module is strict); the emitted rebinding would succeed. Any call result is refused.
 export const keptFrozen = (): number => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o.n }
 export const keptFrozenArm = (c: boolean): number => { let o: { n: number } = c ? Object.freeze({ n: 1 }) : { n: 3 }; o.n = 2; return o.n }
+export const keptFrozenElse = (c: boolean): number => { let o: { n: number } = c ? { n: 3 } : Object.freeze({ n: 1 }); o.n = 2; return o.n }
 export const keptFrozenReturned = (): { n: number } => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o }
 export const keptFrozenCast = (): number => { let o = Object.freeze({ n: 1 }) as { n: number }; o.n = 2; return o.n }
 const readN = (b: { n: number }): number => b.n

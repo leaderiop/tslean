@@ -162,6 +162,8 @@ describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () =>
       "keptNested",
       // an initialiser that passes through a call: a frozen object is fresh but read-only (review F1)
       "keptFrozen", "keptFrozenArm", "keptFrozenReturned",
+      // the call in the ELSE arm of a conditional: each arm is checked, not only the first (review F4)
+      "keptFrozenElse",
       // a cast does not hide the call it wraps (review F3)
       "keptFrozenCast",
     ]) {
