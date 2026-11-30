@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/overloaded-declaration.test.ts"
   - ".reports/tsl/census/qadi.json"
+  - "vitest.config.ts"
 kpis: []
 adrs: [ADR-EL-003]
 evidence: []
