@@ -3,7 +3,7 @@ id: T-CHK-38
 title: "A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project"
 phase: CHK
 lane: adapters
-status: review
+status: done
 owner: wf8-impl-T-CHK-38
 claimed_at: "2026-11-30T02:45:08Z"
 size: S
@@ -105,3 +105,13 @@ T-CHK-13 (merged first, as `depends_on` says) delivers the behaviour this task a
 - Open: none.
 - Next: the reviewer re-runs the new file and the M1/M3/M4 mutations (sed lines: `adapters/effect.ts` 227 `collect`'s catch, 238 the class-form `collect`; `types.ts` 2185).
 
+
+### 2026-11-30T05:10Z · wf8-rev-T-CHK-38 · review → done
+- Review (§9.1): diff vs Deliverables/Out of scope/amendment: test-only as the 2026-10-10 amendment says; only the new test, its fixture and this task file changed (all in `touches`); `adapters/effect.ts` / `types.ts` untouched; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Front-test fixtures carry no `fixtures/README.md` row by practice (one exception, a TSIR golden), so none required.
+- Acceptance re-run (§9.2, own run): `pnpm exec vitest run packages/front/test/service-port-infinite-literal.test.ts` exit 0, 6/6. Throwaway diagnostics probe (not committed): K row1:10 and Tag row3:10 are refused `TSL-E218` by T-CHK-35's syntactic guard ("`1e999` in K/Tag"); KT row2:7 is refused through the T-CHK-13 table panic ("KT: it involves a numeric literal type ..."); V row2:6 by T-CHK-35; KC `TSL-E403`; no other diagnostic.
+- Reviewer mutations (§9.3, private script, each restored by `git checkout`): M1 `collect` rethrows → KILLED 6/6. M3 class form read outside `collect` → KILLED 6/6. M2 `progress.current = undefined` before `serviceTable` removed, alone → SURVIVED (38/38 with `panic-survivors.test.ts`). Confirmed equivalent: every checker call of `serviceTable` is inside `collect`, which catches every `CheckerPanicError`, so the retry loop never reads `progress.current` for the table. R6 = M1 + M2 → KILLED 6/6. R1 `PortsByDeclaration.get/has` never throw the kept panic → KILLED (row 2 + exact-rows cases). R2 const port keyed by the VariableStatement instead of the declaration → KILLED (row 2 + exact rows). Survivors off this path: R3 class shape read from `typeArgs[0]` (Tag is refused by T-CHK-35's syntactic guard anyway; port shape reading is `adapter-effect.test.ts`'s concern), R4 `refuseUnreadableDeclaration` label dropped (not the emitting path for these refusals), R5 a no-op rewrite of the shape fallback (equivalent). None is a weakness against this task's acceptance.
+- Deviations judged: 1 (no red first; the base already carries T-CHK-13) accepted, since M1/M3 restore the whole-project throw and the test fails. 2 (census `cmp` not run) accepted: no file under `packages/*/src` changed. 3 (M2 equivalent) accepted, reproduced above. 4 (setup) has no effect on the tree.
+- Cheap gates (§9.4, pre-rebase): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (526 valid, 2 branch-stale tracker warnings); `gen-tsir-goldens --check` exit 0 (50), `gen-corpus-lean --check` exit 0 (135), `gen-lean-grids --check` exit 0, `gen-lean-tokens --check` exit 0, `gen-loop-examples --check` exit 0.
+- Rebase (§9.5): onto main e0d15160. main's new commits are plan commits only. R4: the task lists no regenerated artifact, so there was nothing to regenerate.
+- Full `pnpm check` (once, rebased tree d8d3da0c): exit 1. Only the vitest step failed: 4 failed / 10950 passed. The failures were the 3 known `evaluate-decision.differential` (baseline) and `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored ...)", which got an empty `lake env lean --version` (the known fake-lake empty-output load flake, T-TRK-37). Re-run alone: 22/22 passed (loadavg 31.49 31.90 25.09). Every other step, 49 up included, reported ok.
+- baseline-only: yes.
