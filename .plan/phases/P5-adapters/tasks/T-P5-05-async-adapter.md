@@ -19,6 +19,20 @@ touches:
   - "spec/README.md"
   - "packages/front/src/registry/async.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  # §6.3 scope amendments (T-P5-05; no in-flight task touches them): the adapter's hooks in the lowering it extends
+  - "packages/front/src/lower/expr.ts"          # `await`, async lambdas, the awaited/unawaited call type, the scheduling refusals, E308 at a module reference, the async contextual type
+  - "packages/front/src/lower/module.ts"        # the async frame, the awaited result type, `effects.async`
+  - "packages/front/src/lower/stmt.ts"          # `for await`
+  - "packages/front/src/extract.ts"             # the located `a:realm.4.<name>` assumption of every surviving async function
+  - "packages/front/src/diagnostics.ts"         # TSL-E308 (registered in spec 008 since CCR-EL-132), TSL-E406, TSL-E407
+  - "packages/front/test/fixtures/adapter-async/**"
+  # the DRT acceptance ("a translated async example builds and passes DRT"): a corpus module and its regenerated artifacts (D-11, R1/R3)
+  - "fixtures/apps/volume-quote.ts"
+  - "fixtures/README.md"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "lean/TsLeanCorpus.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-016, ADR-EL-012]
 evidence: []

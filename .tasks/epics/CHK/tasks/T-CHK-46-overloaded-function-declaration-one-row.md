@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45]
+depends_on: [T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45, T-P5-05]
 human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
