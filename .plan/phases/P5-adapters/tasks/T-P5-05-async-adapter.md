@@ -3,7 +3,7 @@ id: T-P5-05
 title: "Promise/async adapter (sequential semantics)"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf7-impl-T-P5-05
 claimed_at: "2026-11-30T00:10:18Z"
 size: M
@@ -49,7 +49,7 @@ ccr: CCR-EL-246
 
 # T-P5-05 — Promise/async adapter (sequential semantics)
 
-> **Status:** `claimed` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P3-06](../../P3-ownership/tasks/T-P3-06-callbacks-realm.md), [T-P2-06](../../P2-translator/tasks/T-P2-06-emit-functions.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md), [T-P5-01](T-P5-01-effect-adapter-spec.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
