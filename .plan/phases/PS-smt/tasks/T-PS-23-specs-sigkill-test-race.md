@@ -76,3 +76,10 @@ ccr: null
 - R4: `touches` lists no regenerated artifact, so no generator was re-run.
 - Rebase: onto `main` 749e7e02. The commits since the implementer's base are T-CHK-39, T-P4-13 and plan claims only. My full run above was on the rebased tree.
 - Open: none.
+
+### 2026-11-30T07:00Z · wf9-rev-T-PS-23 · done (main moved: T-P5-03c, T-P3-07)
+- `--ff-only` failed: `main` moved to 9044b497. T-P5-03c touched `packages/drt` (`effect.ts`, `tsrunner.ts`, `effect.test.ts`). T-P3-07 added `packages/front/test/ownership-corpus.test.ts` and `fixtures/ownership/**`. I rebased onto 9044b497. The branch diff is still only this task file (`git diff --name-only main HEAD -- packages fixtures scripts` → 0 files). So the rebased tree's code is byte-identical to `main` HEAD, which each of those tasks' reviewers gated, and the new commits can affect nothing this task changed. I did not repeat the full run. §9's "same package" clause names the task's package, and this task changes no file in any package. Affected gates re-run instead:
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0, 531 valid. 2 warnings: the stale tracker expected on a branch, and a V9 active overlap between T-P2-33 and T-P4-14, which is not this task.
+  - `pnpm vitest run packages/front/test/specs-wiring.test.ts packages/front/test/ownership-corpus.test.ts packages/drt/test/effect.test.ts` → exit 0, 3 files, 178 passed (load `40.60 40.80 47.95`)
