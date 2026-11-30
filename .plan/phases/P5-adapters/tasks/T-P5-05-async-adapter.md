@@ -31,6 +31,7 @@ touches:
   # the DRT acceptance ("a translated async example builds and passes DRT"): a corpus module and its regenerated artifacts (D-11, R1/R3)
   - "fixtures/apps/volume-quote.ts"
   - "fixtures/README.md"
+  - "scripts/run-check.mjs"                     # a SKIP entry for fixtures/apps/volume-quote.ts: the legacy pipeline refuses async (no proof/Proof pairing can exist)
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
