@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 66 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 208 |
+| `done` | 209 |
 | `dropped` | 3 |
 | **total** | **284** |
 
@@ -299,7 +299,7 @@ Sizes: S = 108, M = 136, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-20](phases/PS-smt/tasks/T-PS-20-report-counterexample-inputs.md) | `ts-lean analyze` report lists each confirmed counterexample: the inputs and the real result | smt | S | ★ | T-PS-12 |  | `done` | claude-impl-ps20 |
 | [T-PS-21](phases/PS-smt/tasks/T-PS-21-bench-bounded-label.md) | `analyze --bench` labels an entry BOUNDED only when every query of it is bounded | smt | S |  | — |  | `done` | claude-impl-ps21 |
 | [T-PS-22](phases/PS-smt/tasks/T-PS-22-sigkill-spec-dir-test-race.md) | specs-wiring SIGKILL test kills before owner.json is written under a loaded `pnpm check` | smt | S |  | — |  | `done` | claude-impl-ps18 |
-| [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `claimed` | wf9-impl-T-PS-23 |
+| [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `done` | wf9-impl-T-PS-23 |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02 |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
