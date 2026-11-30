@@ -1,3 +1,4 @@
+import * as fs from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { translate } from "../src/translation.ts"
@@ -10,19 +11,24 @@ import { functionOf, moduleOf } from "./support/translate-one.ts"
  * constant and type of its module to reserve them from its fresh supply (`lean-names.ts` `declarationNames`; a class of
  * 5,000 methods: 17 s).
  *
- * Each case is generated here (linearly; nothing is committed in bulk) and translated at a size and at half of it. A
- * linear translator takes about twice as long for twice the input, a quadratic one about four times; the ratio is asserted
- * under 3, next to a generous absolute budget, because the absolute time alone would flake on the loaded gate. Each size
- * is timed as the fastest of a few alternating runs (a GC pause or a scheduler stall only ever adds time; see
- * {@link linearIn}). The emitted text is not under test here: the name-capture, name-collision and shadowing
- * tests pin it, and the TSIR goldens, the Lean corpus and the report digest regenerate byte-identical. */
+ * Each case is generated here (linearly; nothing is committed in bulk) and translated at a size and at a quarter of it. A
+ * linear translator takes about four times as long for four times the input, a quadratic one about sixteen times; the
+ * ratio is asserted under 8, next to a generous absolute budget, because the absolute time alone would flake on the loaded
+ * gate. The ratio's verdict must not depend on the load of the machine (T-TRK-38, D-01), so the sizes are compared on the
+ * time the test's own thread spent on the CPU, as the median of several interleaved runs (see {@link linearIn}). The
+ * emitted text is not under test here: the name-capture, name-collision and shadowing tests pin it, and the TSIR goldens,
+ * the Lean corpus and the report digest regenerate byte-identical. */
 
-/** The absolute budget of the full size, on a loaded machine. */
+/** The absolute budget of the full size, on a loaded machine, in wall-clock ms: a hang guard, not the verdict. */
 const BUDGET_MS = 10_000
-/** The largest admitted ratio between the full size and half of it (linear: about 2; quadratic: about 4). */
-const MAX_RATIO = 3
-/** Runs per size; the fastest counts. */
-const RUNS = 5
+/** The full size is compared with a quarter of it. At 4x the input a linear translator takes about 4x, a quadratic one
+ * about 16x, so {@link MAX_RATIO} sits a factor 2 from both (T-TRK-38: at n / 2 the threshold 3 sat a factor 1.5 from
+ * linear, and loaded gates crossed it at 3.27 and 3.41). */
+const SPLIT = 4
+/** The largest admitted ratio between the full size and a quarter of it (linear: about 4; quadratic: about 16). */
+const MAX_RATIO = 8
+/** Runs per size, interleaved; the median counts. */
+const RUNS = 7
 
 const PATH = "input.ts"
 const SPAN = { file: PATH, start: 0, end: 0, line: 1, column: 1 }
@@ -62,34 +68,75 @@ function topLevel(n: number): TsirModule {
  * The measurement
  * ------------------------------------------------------------------ */
 
-/** One translation of `mod`, timed in ms. */
-function timed(mod: TsirModule): { readonly ms: number; readonly translation: Translation } {
-  const start = performance.now()
-  const translation = translate([mod])
-  return { ms: performance.now() - start, translation }
+/** The CPU time of the calling thread in ms, where the runtime has it (`process.threadCpuUsage`, Node 23.9 on). Unlike
+ * the wall clock it does not count the time the thread waits for a core on a loaded machine; unlike `process.cpuUsage`
+ * it counts neither the other test files vitest runs in sibling worker threads of the same process (`pool: "threads"`)
+ * nor V8's concurrent GC and compiler helper threads. Without it (Node 22, the pinned `.node-version`) the ratio falls
+ * back to the wall clock, still as a median of interleaved runs. */
+const threadCpuUsage = (process as unknown as { readonly threadCpuUsage?: () => { readonly user: number; readonly system: number } }).threadCpuUsage
+const threadCpu: (() => number) | undefined =
+  typeof threadCpuUsage === "function"
+    ? () => {
+        const { user, system } = threadCpuUsage.call(process)
+        return (user + system) / 1000
+      }
+    : undefined
+const CLOCK = threadCpu === undefined ? "wall ms" : "thread CPU ms"
+
+const SCALE_LOG = (process as unknown as { readonly env: Readonly<Record<string, string | undefined>> }).env.TSL_SCALE_LOG
+/** `node:fs` as this file uses it (the packages declare node's modules by hand, without `appendFileSync`). */
+const files = fs as unknown as { appendFileSync(path: string, text: string): void; readFileSync(path: string, encoding: "utf8"): string }
+const loadAverage = (): string => {
+  try {
+    return files.readFileSync("/proc/loadavg", "utf8").split(" ")[0] ?? "?"
+  } catch {
+    return "?"
+  }
 }
 
-/** Translate the case at `n / 2` and at `n`; assert the budget and the ratio. Returns the full size's translation.
+/** One translation of `mod`: its wall-clock time and its time on the ratio's clock, in ms. */
+function timed(mod: TsirModule): { readonly wall: number; readonly time: number; readonly translation: Translation } {
+  const cpu = threadCpu?.()
+  const start = performance.now()
+  const translation = translate([mod])
+  const wall = performance.now() - start
+  return { wall, time: threadCpu === undefined ? wall : threadCpu() - cpu!, translation }
+}
+
+const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!
+
+/** Translate the case at `n / SPLIT` and at `n`; assert the budget and the ratio. Returns the full size's translation.
  *
- * The two sizes are timed alternately, {@link RUNS} times each, and the fastest run of each counts: a load that comes and
- * goes on a shared machine then weighs on both sizes alike, where timing all runs of one size before the other measured
- * a load change as a ratio. A full-size run over the budget stops the measurement (a quadratic translator fails at once). */
+ * T-TRK-38: the ratio compares the MEDIAN of {@link RUNS} runs of each size, timed alternately on the calling thread's
+ * CPU clock. The fastest of a few wall-clock runs (T-OUT-22) was biased by sample length under load: a short run escapes
+ * preemption far more often than a run several times as long, so the small size's minimum fell towards its idle cost
+ * while the full size's did not, and the ratio rose with the load. A median is estimated the same way for both sizes,
+ * alternation lets a load that comes and goes weigh on both alike, and the CPU clock drops the time spent waiting for a
+ * core. Only the last full-size translation is kept (for the caller's assertions), and it is dropped before the next
+ * full run, so every run of either size allocates over the same live heap. One untimed small run first compiles the
+ * translator. A full-size run over the budget stops the measurement (a quadratic translator fails at once). */
 function linearIn(generate: (n: number) => TsirModule, n: number): Translation {
-  const halfCase = generate(n / 2)
+  const smallCase = generate(n / SPLIT)
   const fullCase = generate(n)
-  let half = Infinity
-  let full = Infinity
+  translate([smallCase])
+  const small: number[] = []
+  const full: number[] = []
+  let fullWall = Infinity
   let translation: Translation | undefined
   for (let run = 0; run < RUNS; run++) {
-    half = Math.min(half, timed(halfCase).ms)
+    small.push(timed(smallCase).time)
+    translation = undefined
     const last = timed(fullCase)
-    full = Math.min(full, last.ms)
+    full.push(last.time)
+    fullWall = Math.min(fullWall, last.wall)
     translation = last.translation
-    if (last.ms > BUDGET_MS) break
+    if (last.wall > BUDGET_MS) break
   }
-  const ratio = full / Math.max(half, 1)
-  const measured = `${n / 2}: ${half.toFixed(0)} ms, ${n}: ${full.toFixed(0)} ms, ratio ${ratio.toFixed(2)}`
-  expect(full, `under ${BUDGET_MS} ms (${measured})`).toBeLessThan(BUDGET_MS)
+  const ratio = median(full) / Math.max(median(small), 1)
+  const measured = `${CLOCK}, median of ${full.length} runs: ${n / SPLIT}: ${median(small).toFixed(0)}, ${n}: ${median(full).toFixed(0)}, ratio ${ratio.toFixed(2)}; fastest ${n} wall ${fullWall.toFixed(0)} ms`
+  // TSL_SCALE_LOG=<file> appends one line per case, so the ratios of passing runs (a loop, a loaded gate) can be read.
+  if (SCALE_LOG !== undefined) files.appendFileSync(SCALE_LOG, `${generate.name} ${n} load ${loadAverage()}: ${measured}\n`)
+  expect(fullWall, `under ${BUDGET_MS} ms (${measured})`).toBeLessThan(BUDGET_MS)
   expect(ratio, `ratio under ${MAX_RATIO} (${measured})`).toBeLessThan(MAX_RATIO)
   expect(translation!.projectRefusals).toEqual([])
   return translation!
