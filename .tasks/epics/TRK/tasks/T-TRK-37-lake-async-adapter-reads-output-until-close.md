@@ -3,7 +3,7 @@ id: T-TRK-37
 title: "The async lake adapter returns everything lake wrote: oracle-build.test.ts 'processProgramOracleAsync (SIGTERM ignored ...)' and drt.test.ts 'the right version but lake build tsl-oracle fails' stop seeing an empty fake-lake output under load"
 phase: TRK
 lane: evidence
-status: review
+status: in-progress
 owner: wf9-impl-T-TRK-37
 claimed_at: "2026-11-30T02:52:47Z"
 size: S
@@ -119,3 +119,14 @@ Observed this session (all on `main` or on rebased task trees, the failing test 
 - Open: the orchestrator's baseline list should drop "oracle-build.test.ts / drt.test.ts fake-lake empty output" as a known load flake once this merges. `scale-translate.test.ts`'s ratio bound flakes under load ~30–60 (not filed here; outside touches).
 - Next: reviewer re-runs the `-t T-TRK-37` red/green against main's `toolchain.ts` and the mutation; the 200-run loops take ~35 min (drt) and ~105 min (oracle-build) at load 20–55.
 
+
+### 2026-11-30T08:20Z · wf9-rev-T-TRK-37 · review → in-progress (changes requested)
+- Reviewed: diff `main...2e8c858b` (base 916e7dfc); 3 files, all in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables 1–3 met in substance; the diagnosis is sound and the fix is correct (every production `processToolchain` is bounded through `boundedToolchain`, so settling on `close` cannot hang a production call without a bound).
+- Re-run (§9 step 2, from the branch): `pnpm vitest run packages/cli/test/oracle-build.test.ts` → 26 passed (load 30.5). Red on main: main's `toolchain.ts` swapped in, `-t T-TRK-37` → 4 failed (restored). `-t 'SIGTERM ignored'` ×20 on the branch → 0/20 failures (load 31.9 → 25.0). The 200-run loops and the full checks are deferred to the re-review (the next review repeats steps 1–4 anyway; §9).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-lean-seam.mjs` → ok (1254 files, 1 frozen exemption); `node scripts/check-plan.mjs` → 0; `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/lean-toolchain.test.ts packages/cli/test/analyze-lean-replay.test.ts` → 105 passed.
+- Mutations of `runAsync` (whole `oracle-build.test.ts`): M1 `exit` settles (`finish` in the exit listener) → killed (4 failed); M6 `settleIfKilled` settles on any exit → killed (4); M5 timer cleared on `exit` → killed (1); M7 no group SIGKILL in `finish` → killed (2); M9 `close` ignored → killed (8). **Survivors:** M2 no `settleIfKilled()` in the timer, M3 none in `onAbort`, M4 none in the `exit` listener, M8 none on the `maxBuffer` path.
+- Survivor justification refuted: the handoff says a pipe held outside lake's process group "a portable sh fake cannot create". It can: the fake lake runs `node -e` with `spawn("sleep", ["30"], { detached: true, stdio: ["ignore", 1, 2] })` (Node is always present where the tests run; `detached` makes a new session on POSIX, macOS included). Reviewer probe (throwaway test, removed): with that fake, the fix settles the timeout (LeanToolchainTimeout, <15 s) and the abort ("lake was interrupted"); with M2 the timeout case fails, with M3 the abort case fails. So the guarantee of Deliverable 1 / Pitfall 1 ("a grandchild that inherited the pipe must not keep the promise open forever: the bound still fires"), which the new doc comment also states, has no test for the case where it is load-bearing.
+- Findings (fix, then back to review):
+  - [ ] F1: add interface tests in `packages/cli/test/oracle-build.test.ts` with a fake lake whose pipe holder is outside lake's process group (the `node -e ... detached: true` shape above; record and SIGKILL the holder's pid in the test's cleanup, since the adapter cannot reach it): (a) lake already exited, the timer fires → rejects `LeanToolchainTimeout` within the bound (kills M2); (b) lake already exited, abort → rejects "lake was interrupted" promptly (kills M3); (c) lake still running when the timer fires (e.g. `trap "" TERM; sleep 1000` after starting the holder) → rejects once SIGKILL ends lake, not later (kills M4); (d) optional, a small `maxBuffer` with a holder outside the group → rejects with the `maxBuffer` error (kills M8), or record why not.
+  - [ ] F2: re-run the M2/M3/M4/M8 mutations and record them killed; correct the "cannot create portably" sentence in the handoff.
+- Baseline-only: not reached (no full check on a bounce, §9).
