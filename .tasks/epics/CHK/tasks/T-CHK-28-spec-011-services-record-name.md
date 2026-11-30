@@ -3,7 +3,7 @@ id: T-CHK-28
 title: "Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it"
 phase: CHK
 lane: adapters
-status: review
+status: done
 owner: wf7-impl-T-CHK-28
 claimed_at: 2026-11-30T02:23:18Z
 size: S
@@ -77,3 +77,19 @@ Documentation only.
 - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; also `spec/scripts/check-dod-table.mjs`, `check-contracts.mjs`, `check-ir-doc.mjs`, `check-subset-rules.mjs` exit 0; `pnpm vitest run tests/check-plan.test.ts` exit 0 (188 passed). No generator's output can change (documentation only; no regenerated artifact touched), so no `--check` run beyond these. Full `pnpm check` not run: §7 does not require it (no scripts/**, vitest.config, package.json, lockfile, lakefile, toolchain or schema.ts change). baseline-only: n/a (reviewer's run).
 - Scope: `git diff --stat main...HEAD` -> the task file, spec/README.md, spec/components/011-effect-adapter.md only (inside touches); no tracker change on the branch. No test added: documentation only, no behaviour (the record name itself is pinned by T-CHK-11's `services-record-identity.test.ts` and `adapter-effect.test.ts`).
 - Open: none. T-CHK-11 gaps 2 and 3 (digest in diagnostic text, untestable E108 guard) stay out of scope.
+
+### 2026-11-30T02:42Z · wf7-rev-T-CHK-28 · review → done
+- Review (PROTOCOL §9, from the worktree; implementer's log not relied on):
+  - Diff vs Deliverables / Out of scope / Pitfalls: the §10 `R` row now names `Services<Keys>-<12 hex>`; EL-COMP-011 1.3 -> 1.4 and spec/README.md 1.247 -> 1.248 with CCR-EL-247 prepended; every older Change History entry kept; no out-of-scope text (diagnostic digest, E108 guard) touched. `git diff --stat main...HEAD` -> the task file, spec/README.md, spec/components/011-effect-adapter.md only (inside touches). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` -> empty.
+  - Statements checked against code: `sanitize` (`/[^A-Za-z0-9]+/g` -> `_`) and `capitalize` in `packages/front/src/adapters/effect.ts`; `servicesRecord` sorts keys, refuses two `shapeIdentity`s under one key with `TSL-E403`, registers through `registerAnonymousRecord(ctx, "Services", keys.map(sanitize), …)`; `recordKey` (sorted `(name, type, optional)` + `exact`), `structuralName` (sha256 hex slice 0..12) in `packages/front/src/types.ts`. All row claims hold.
+  - Independent probe: recomputed, from the spec's description alone (canonical JSON of `{exact, fields:[name,type,optional]}`, SHA-256, 12 hex), the names in `packages/tsir/test/fixtures/effect-adapter/packages__front__test__fixtures__effect-adapter__services.tsir.json`: `ServicesApp_Store-43988f804761`, `ServicesApp_Clock-aaa7638bd46f`, `ServicesApp_ClockApp_Store-f46362258fcf` all reproduce.
+  - Deviations: Effective Date unchanged (matches the 1.3/1.247 precedent: accepted); Change History wording avoids the bare name (accepted, the row text is the normative content); stray `.lake/.lake` untracked (no branch effect).
+- Acceptance (re-run):
+  - `rg -n 'Services<Keys>[^-]' spec` -> no match (exit 1)
+  - `node spec/scripts/check-ccr.mjs` 0, `check-registries.mjs` 0, `check-links.mjs` 0, `check-doc-examples.mjs` 0
+  - `node scripts/check-plan.mjs` -> exit 0 (526 tasks valid; 2 stale-tracker warnings, by design on a branch)
+- Mutations (3 run, 0 survivors): M1 row back to the bare `Services<Keys>` -> acceptance rg matches (killed); M2 011's citation CCR-EL-247 -> CCR-EL-999 -> check-ccr exit 1 "registered but never cited" (killed); M3 README register entry deleted -> check-ccr exit 1 "cited but not in the register" (killed). Files restored; `git status` clean.
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0.
+- Rebase: branch base = main HEAD a7fd404f, no rebase needed. R4: no regenerated artifact listed, n/a.
+- Full `pnpm check` (once, this tree): exit 1; vitest 4 failed / 10944 passed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored…)" (fake lake reported `""` for `--version`: the known load flake; loadavg 11.47 10.17 8.96). Re-run alone (§11.10): `pnpm vitest run packages/cli/test/oracle-build.test.ts` -> 22 passed, loadavg 11.35 10.17 8.97. Every other check step ok.
+- baseline-only: yes
