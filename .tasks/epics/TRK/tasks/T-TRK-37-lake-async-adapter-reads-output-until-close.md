@@ -3,7 +3,7 @@ id: T-TRK-37
 title: "The async lake adapter returns everything lake wrote: oracle-build.test.ts 'processProgramOracleAsync (SIGTERM ignored ...)' and drt.test.ts 'the right version but lake build tsl-oracle fails' stop seeing an empty fake-lake output under load"
 phase: TRK
 lane: evidence
-status: in-progress
+status: review
 owner: wf9-impl-T-TRK-37
 claimed_at: "2026-11-30T02:52:47Z"
 size: S
@@ -130,3 +130,18 @@ Observed this session (all on `main` or on rebased task trees, the failing test 
   - [ ] F1: add interface tests in `packages/cli/test/oracle-build.test.ts` with a fake lake whose pipe holder is outside lake's process group (the `node -e ... detached: true` shape above; record and SIGKILL the holder's pid in the test's cleanup, since the adapter cannot reach it): (a) lake already exited, the timer fires → rejects `LeanToolchainTimeout` within the bound (kills M2); (b) lake already exited, abort → rejects "lake was interrupted" promptly (kills M3); (c) lake still running when the timer fires (e.g. `trap "" TERM; sleep 1000` after starting the holder) → rejects once SIGKILL ends lake, not later (kills M4); (d) optional, a small `maxBuffer` with a holder outside the group → rejects with the `maxBuffer` error (kills M8), or record why not.
   - [ ] F2: re-run the M2/M3/M4/M8 mutations and record them killed; correct the "cannot create portably" sentence in the handoff.
 - Baseline-only: not reached (no full check on a bounce, §9).
+
+### 2026-11-30T07:15Z · wf9-impl-T-TRK-37 · in-progress → review
+- Did (F1): `packages/cli/test/oracle-build.test.ts`, new nested describe "a pipe holder outside lake's process group cannot keep a killed call open" (4 cases) in the T-TRK-37 block. The fake lake runs `node holder.cjs <pids>`, which spawns `sh -c '<holder>'` with `{ detached: true, stdio: ["ignore", 1, 2] }` (its own session, so lake's group SIGKILL never reaches it; it holds lake's stdout/stderr for 30 s), writes the holder pid and unrefs; an `afterEach` SIGKILLs every recorded holder (group, then pid). Each case also asserts the holder was still alive when the call settled, so it really exercised the out-of-group pipe. Cases: (a) lake exited, the 1 s bound fires → `LeanToolchainTimeout` in < 10 s; (b) lake exited, abort → "lake was interrupted" < 5 s after the abort; (c) lake still running (`trap '' TERM; sleep 1000`) when the bound fires → `LeanToolchainTimeout` in < 12 s (1 s bound + 2 s grace, then SIGKILL ends lake); (d) lake exited, the holder writes 4096 bytes 1 s later with `maxBuffer: 1024` → "lake wrote more than 1024 bytes" in < 10 s. `toolchain.ts` and `drt.test.ts` unchanged; `afterEach` added to the vitest import. All in `touches`.
+- Did (F2): the previous entry's survivor note is **wrong**: "a portable POSIX-sh fake cannot create" a pipe holder outside lake's group. It can, with Node's `detached` spawn (a new session via setsid(2) on Linux and macOS; Node is present wherever the tests run), as the reviewer's probe showed and the tests above now do. With these tests M2, M3, M4 and M8 are killed (below).
+- Acceptance / commands (worktree, `TMPDIR=$PWD/.tmp`):
+  - `pnpm vitest run packages/cli/test/oracle-build.test.ts -t "outside lake"` → 4 passed (load 44.14).
+  - Mutations (each `settleIfKilled()` replaced by `void 0` in `toolchain.ts`, whole `oracle-build.test.ts`, restored after; script in the session scratchpad): M2 timer (line 168) → exit 1, 1 failed: (a) at 30059 ms (load 44.34); M3 `onAbort` (173) → exit 1, 1 failed: (b) at 30059 ms (41.48); M8 `maxBuffer` path (183) → exit 1, 1 failed: (d) at 31139 ms (50.26); M4 `exit` listener (208) → exit 1, 1 failed: (c) at 30044 ms (43.73). All four **killed**, each by exactly its target case (the call settled only when the holder exited at 30 s). `git diff -- packages/cli/src/lean/toolchain.ts` → empty after.
+  - `pnpm vitest run packages/cli/test/oracle-build.test.ts` ×5 consecutive → 5/5 exit 0, 30 passed each (load 34.85 → 35.53); no holder left afterwards (`ps -eo pid,sid,etimes,args`: no `sleep 30` session leader).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-lean-seam.mjs` → exit 0 `ok (1254 source files; 1 frozen exemptions)`; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warnings by design on a branch).
+  - `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/lean-toolchain.test.ts packages/cli/test/analyze-lean-replay.test.ts` → exit 0, 105 passed (load 34.92).
+- Tree: 36097f52 + this commit; base 2d193c25 (main is at ac7cd803; not rebased, the reviewer rebases per §9 step 5).
+- Baseline-only: not run (no full check needed for a test-only change; §7). The earlier full checks and 200-run loops stand for the adapter, which did not change.
+- Findings: [x] F1 · [x] F2.
+- Deviations: the holder script is a `.cjs` file run by `node` rather than an inline `node -e` (same detached spawn; avoids shell quoting, and `.cjs` because the repository's `package.json` is `type: module`).
+- Open: none. Next: reviewer re-runs `-t "outside lake"` and the M2/M3/M4/M8 mutations.

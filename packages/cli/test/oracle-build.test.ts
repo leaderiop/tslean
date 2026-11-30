@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../src/pipeline/extract.ts"
 import { corpusOracle, corpusOracleAsync, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, ORACLE_BUILD_TIMEOUT_SECONDS } from "../src/pipeline/drt-corpus.ts"
@@ -451,6 +451,91 @@ describe("the asynchronous adapter reads lake's output until the pipes close, no
     controller.abort()
     expect(await outcome).toMatch(/lake was interrupted/)
     for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  /* A pipe holder OUTSIDE lake's process group (a detached child of a child: its own session, so the group SIGKILL never
+   * reaches it and `close` waits for it to exit, here 30 s). Only the kill paths settling once lake exited
+   * (`settleIfKilled`) end such a call within the bound; the adapter cannot kill the holder, so each test does. The holder
+   * is started by `node` (always present where the tests run; `detached` is a new session on Linux and macOS alike). */
+  describe("a pipe holder outside lake's process group cannot keep a killed call open", () => {
+    const HOLD_SECONDS = 30
+    const holders: string[] = []
+    afterEach(() => {
+      for (const file of holders.splice(0)) {
+        if (!existsSync(file)) continue
+        for (const pid of pidsOf(file)) {
+          try {
+            process.kill(-pid, "SIGKILL")
+          } catch {
+            try {
+              process.kill(pid, "SIGKILL")
+            } catch {
+              // already gone
+            }
+          }
+        }
+      }
+    })
+    /** A `lake` that starts the out-of-group holder (`holder` is its `sh -c` script; its pid goes to the returned
+     * `pids`) and then runs `then`. */
+    const holderLake = (holder: string, then: string): { readonly lake: string; readonly pids: string } => {
+      const dir = temp()
+      const pids = join(dir, "holder-pids")
+      holders.push(pids)
+      const script = join(dir, "holder.cjs")
+      writeFileSync(
+        script,
+        `const c = require("node:child_process").spawn("sh", ["-c", ${JSON.stringify(holder)}], { detached: true, stdio: ["ignore", 1, 2] })\nrequire("node:fs").writeFileSync(process.argv[2], String(c.pid) + "\\n")\nc.unref()\n`,
+      )
+      const lake = join(dir, "lake")
+      writeFileSync(lake, `#!/bin/sh\n"${process.execPath}" "${script}" "${pids}"\n${then}\n`)
+      execFileSync("chmod", ["755", lake])
+      return { lake, pids }
+    }
+    const waitFor = async (file: string): Promise<void> => {
+      for (let i = 0; i < 100 && !existsSync(file); i += 1) await new Promise((r) => setTimeout(r, 100))
+    }
+
+    it("lake already exited, the bound fires: LeanToolchainTimeout within the bound, not when the holder lets go", async () => {
+      const { lake, pids } = holderLake(`exec sleep ${HOLD_SECONDS}`, "exit 0")
+      const started = Date.now()
+      await expect(processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 1000 }).buildAsync!(temp(), ["x"])).rejects.toBeInstanceOf(LeanToolchainTimeout)
+      expect(Date.now() - started).toBeLessThan(10000)
+      expect(pidsOf(pids).every(alive), "the holder is still running, so the test exercised it").toBe(true)
+    })
+
+    it("lake already exited, abort: rejects 'lake was interrupted' promptly", async () => {
+      const { lake, pids } = holderLake(`exec sleep ${HOLD_SECONDS}`, "exit 0")
+      const controller = new AbortController()
+      const outcome = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600000 })
+        .buildAsync!(temp(), ["x"], { signal: controller.signal })
+        .then(() => "resolved", (e: Error) => e.message)
+      await waitFor(pids)
+      await new Promise((r) => setTimeout(r, 500))
+      const aborted = Date.now()
+      controller.abort()
+      expect(await outcome).toMatch(/lake was interrupted/)
+      expect(Date.now() - aborted).toBeLessThan(5000)
+      expect(pidsOf(pids).every(alive), "the holder is still running, so the test exercised it").toBe(true)
+    })
+
+    it("lake still running (ignores SIGTERM) when the bound fires: rejects once SIGKILL ends lake", async () => {
+      const { lake, pids } = holderLake(`exec sleep ${HOLD_SECONDS}`, `trap '' TERM\nsleep 1000`)
+      const started = Date.now()
+      await expect(processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 1000 }).buildAsync!(temp(), ["x"])).rejects.toBeInstanceOf(LeanToolchainTimeout)
+      // the 1 s bound plus the 2 s SIGTERM grace, far below the holder's 30 s
+      expect(Date.now() - started).toBeLessThan(12000)
+      expect(pidsOf(pids).every(alive), "the holder is still running, so the test exercised it").toBe(true)
+    })
+
+    it("lake already exited, the holder then writes past maxBuffer: rejects with the maxBuffer error promptly", async () => {
+      // the holder writes 4096 bytes 1 s after it started (lake has exited by then), then keeps the pipes open
+      const { lake, pids } = holderLake(`sleep 1; printf '%4096s' x; exec sleep ${HOLD_SECONDS}`, "exit 0")
+      const started = Date.now()
+      await expect(processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600000, maxBuffer: 1024 }).buildAsync!(temp(), ["x"])).rejects.toThrow(/lake wrote more than 1024 bytes/)
+      expect(Date.now() - started).toBeLessThan(10000)
+      expect(pidsOf(pids).every(alive), "the holder is still running, so the test exercised it").toBe(true)
+    })
   })
 })
 
