@@ -3,7 +3,7 @@ id: T-PS-23
 title: "specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: wf9-impl-T-PS-23
 claimed_at: 2026-11-30T04:35:07Z
 size: S
@@ -20,7 +20,7 @@ ccr: null
 
 # T-PS-23 — SIGKILL spec-directory test race
 
-> **Status:** `review` · **Size:** S · **Lane:** smt · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** smt · **Priority:** normal
 > **Found by:** the T-P2-56 reviewer (2026-09-30), `pnpm check` at load average ≈ 95–140.
 
 ## Goal
@@ -57,4 +57,22 @@ ccr: null
   - [x] `pnpm check` (detached, in this worktree) → exit 1, **baseline-only: yes**. Ratchet: 11704 tests, 3 KNOWN-FAILURE `evaluate-decision.differential`, plus 1 unexpected failure: `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored: the adapter escalates to SIGKILL)". That failure was the fake-lake load flake: its `lean --version` printed `""`, so the result was "toolchain is not the pinned version" instead of the timeout. Re-run alone per §11.10 → **22/22 passed**. loadavg was `30.53 25.87 21.90` during the run and `12.78 18.44 20.22` at the re-run. `specs-wiring.test.ts` passed in the full run: 25 tests.
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 531 tasks valid (1 warning: stale tracker, expected on a branch). This task has no generators to `--check`, and `spec/` is unchanged, so no CCR is needed.
 - `git diff --stat main...HEAD` → only this task file. No tracker edits on the branch.
+- Open: none.
+
+### 2026-11-30T06:50Z · wf9-rev-T-PS-23 · review → done
+- Reviewer: wf9-rev-T-PS-23. I did not use the implementer's log; I reproduced each claim.
+- §9.1 diff: `git diff --stat main...HEAD` lists only this task file, so nothing changed outside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. `spec/` is unchanged and no CCR is needed.
+- **The deviation is accepted, and the task closes as `done`, not `dropped`.** The duplicate claim holds. `git merge-base --is-ancestor f208f047 c45dd5da` is true: T-PS-22's fix is already in the commit that filed this task. At c45dd5da, `specs.ts` creates the directory with one `mkdtempSync` whose name records the owner (host tag, pid, thread). On today's `main`, `createSpecDir` (`packages/front/src/specs.ts:955`) writes no file. `owner.json` survives only as `LEGACY_OWNER_FILE` for the legacy sweep. The SIGKILL test (`specs-wiring.test.ts:298`) reads no file in the leftover directory. So the failing read at the old `:250` cannot happen, and neither instruction 1 option has anything left to act on. The Goal (the test is deterministic under load) holds, and both acceptance boxes are re-verified below. That makes this `done`: "acceptance re-verified by the reviewer" (§4). `dropped` means "won't be done", which does not fit.
+- §9.2 acceptance, re-run by me:
+  - `pnpm vitest run packages/front/test/specs-wiring.test.ts` in a 20-run loop → **20/20 exit 0, 25/25 tests each**. The 1-minute load at run start ranged from 5.15 to 27.72, from other agents.
+  - `pnpm check` (full, once, detached, on the branch rebased onto `main` 749e7e02) → exit 1, **baseline-only: yes**. Ratchet: 11726 tests, 3 KNOWN-FAILURE `evaluate-decision.differential`, 1 unexpected failure. That failure was `packages/cli/test/oracle-build.test.ts` "an abort signal stops an asynchronous build …", which hit the 60 s test timeout at load ≈ 80 (`79.35 55.64 37.14` mid-run). Every other check step was `ok`, and `specs-wiring.test.ts` passed in the run (25 tests).
+  - §11.10 re-run of `oracle-build.test.ts` alone. The first run: the abort test passed, but "processProgramOracleAsync (SIGTERM ignored …)" failed with the known fake-lake flake (`lake env lean --version` reported `""`), at load `31.59 43.10 50.14`. The second run of the file: **22/22 passed**. `-t 'SIGTERM ignored'` alone passed (load `30.21 41.29 49.23` → `29.31 39.87 48.47`). This is the known load flake listed for this run, and this branch has no code diff that could cause it.
+- §9.3 mutations of the product guard the Goal rests on (each reverted with `git checkout -- packages/front/src/specs.ts`), each running `specs-wiring.test.ts`:
+  - M1: restore the ownerless window (`mkdtempSync(join(root, SPEC_DIR_PREFIX))`, then write `owner.json`) → killed: 2 failed (the SIGKILL test at :298 and the T-PS-22 kill-at-create test at :312).
+  - M2: `ownerGone` never judges a foreign pid dead → killed: 4 failed (:298, :312 and both sweep tests).
+  - M3: the name records `ppid` instead of `pid` → killed: 2 failed (:298, :312).
+  - Survivors: 0.
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. `node scripts/check-plan.mjs` → exit 0, 531 tasks valid (1 warning, the stale tracker expected on a branch).
+- R4: `touches` lists no regenerated artifact, so no generator was re-run.
+- Rebase: onto `main` 749e7e02. The commits since the implementer's base are T-CHK-39, T-P4-13 and plan claims only. My full run above was on the rebased tree.
 - Open: none.
