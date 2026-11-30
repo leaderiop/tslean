@@ -1,7 +1,11 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { collectExternalSignatures } from "../src/externals.ts"
+import { errorTypeOf } from "../src/funs.ts"
+import { indexProgram } from "../src/program.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import * as js from "./fixtures/fresh-shapes/input.ts"
@@ -259,5 +263,92 @@ describe("T-SRC-04 the ownership claim, run in Node", () => {
     expect(shapes.fillHoldsArg(held)).toBe(7)
     expect(shapes.sliceHoldsArg([{ n: 1 }])).toBe(1)
     expect(shapes.concatHoldsArg([1], [2])).toBe(1)
+  })
+})
+
+/** T-P0-48: the interior assignment TSL-E314 re-admits, in the real Lean compiler against a fresh Node run.
+ *
+ * The front end admits a depth-1 field assignment (`o.f = v`, `o.f += v`) on a `let` record local initialised
+ * by fresh storage whose every other use is a field or index read or `return o`
+ * (`packages/front/src/lower/receiver-mutation.ts#admittedInteriorAssignments`, a freshness admission like the ones above; the shapes it still refuses are
+ * pinned in `packages/front/test/receiver-mutation.test.ts`). The emission is the root rebinding
+ * `o := { o with f := v }` the whole-local form already had. Every function of the fixture is extracted (none
+ * refused), run in Node here, and each row's Node value is a `#guard` on the emitted Lean. */
+
+const INTERIOR_DIR = "packages/front/test/fixtures/receiver-mutation/interior"
+const INTERIOR_REL = `${INTERIOR_DIR}/input.ts`
+
+interface InteriorRow {
+  readonly fn: string
+  readonly args: readonly unknown[]
+  /** Node's documented answer (checked against the fresh run). */
+  readonly node: unknown
+  /** Compare this field of the returned record (the record type has no `DecidableEq` to compare whole). */
+  readonly field?: string
+}
+
+const INTERIOR_ROWS: readonly InteriorRow[] = [
+  // the acceptance shape: `let o = { n: 0 }; o.n += 1; return o` is `{ n: 1 }`
+  { fn: "readmitBump", args: [], node: 1, field: "n" },
+  { fn: "readmitFields", args: [4], node: 25 },
+  { fn: "readmitFields", args: [-30], node: -9 },
+  { fn: "readmitFields", args: [NaN], node: NaN },
+  { fn: "readmitBranch", args: [true], node: 5 },
+  { fn: "readmitBranch", args: [false], node: 3 },
+  { fn: "readmitLoop", args: [3], node: 303 },
+  { fn: "readmitLoop", args: [0], node: 0 },
+  { fn: "readmitInLambda", args: [[1, 2, 3]], node: [2, 4, 6] },
+  { fn: "readmitInLambda", args: [[]], node: [] },
+  { fn: "readmitConditionalInit", args: [true], node: 11 },
+  { fn: "readmitConditionalInit", args: [false], node: 12 },
+]
+
+/** A JS value as a Lean term of the model (integers, NaN and arrays of them: all this fixture returns). */
+function interiorTerm(v: unknown): string {
+  if (typeof v === "boolean") return v ? "true" : "false"
+  if (typeof v === "number") {
+    if (Number.isNaN(v)) return "TsLean.JsNum.nan"
+    if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
+    return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
+  }
+  if (Array.isArray(v)) return `[${v.map(interiorTerm).join(", ")}]`
+  throw new Error(`no Lean term for ${String(v)}`)
+}
+
+async function interiorFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
+  const { program, outcomes } = await extractTypeValid(`${INTERIOR_DIR}/tsconfig.json`, { repoRoot: REPO })
+  const mine = outcomes.filter((o) => o.decl.startsWith(`v:${INTERIOR_REL}#`))
+  expect(mine.map((o) => o.decl.split("#")[1]).sort()).toEqual([...new Set(INTERIOR_ROWS.map((r) => r.fn))].sort())
+  expect(mine.filter((o) => o.status !== "extracted")).toEqual([])
+  const mod = program.modules.find((m) => m.path === INTERIOR_REL) as TsirModule
+  const index = indexProgram([mod])
+  const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
+  return { mod, generic }
+}
+
+const interiorCall = (fn: string, args: readonly unknown[], generic: ReadonlySet<string>): string =>
+  `(${fn}${generic.has(fn) ? " (ε := Empty)" : ""}${args.map((a) => ` ${interiorTerm(a)}`).join("")})`
+
+describe("T-P0-48 re-admitted interior assignment: Lean agrees with Node", () => {
+  it("every re-admitted function is extracted, emitted as the root rebinding, and its Lean value is the Node value", { timeout: 600000 }, async () => {
+    const { mod, generic } = await interiorFixture()
+    const exports = (await import(pathToFileURL(join(REPO, INTERIOR_REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
+    const guards = INTERIOR_ROWS.map((row) => {
+      const result = exports[row.fn]!(...row.args)
+      const node = row.field === undefined ? result : (result as Record<string, unknown>)[row.field]
+      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      const value = row.field === undefined ? "v" : `v.${row.field}`
+      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}): Node ${JSON.stringify(node)}\n#guard (match ${interiorCall(row.fn, row.args, generic)}.run with | some (.ok v) => decide (${value} = ${interiorTerm(node)}) | _ => false)`
+    })
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).toContain("o := { o with n :=")
+    const open = `open ${namespacePrefix(INTERIOR_REL)}`
+    const run = await lean(`${HEADER([mod])}\n${emitted}\n${open}\n${guards.join("\n")}\n`, { name: "ProbeInteriorAssignment" })
+    expect(run.output).not.toContain("error")
+    expect(run.status).toBe(0)
+    // Control: the value from before the update (`readmitBump().n` = 0) is rejected by the same probe.
+    const wrong = `#guard (match ${interiorCall("readmitBump", [], generic)}.run with | some (.ok v) => decide (v.n = ${interiorTerm(0)}) | _ => false)`
+    const control = await lean(`${HEADER([mod])}\n${emitted}\n${open}\n${wrong}\n`, { name: "ProbeInteriorAssignment" })
+    expect(control.status).not.toBe(0)
   })
 })

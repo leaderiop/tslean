@@ -1,18 +1,13 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { admittedInteriorAssignments, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { localSourceName } from "../src/lower/context.ts"
-import { extractProgram, extractTypeValid } from "../src/extract.ts"
-import { indexProgram } from "../../translate/src/program.ts"
-import { errorTypeOf } from "../../translate/src/funs.ts"
-import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../../translate/src/lean-names.ts"
-import { HEADER, lean, moduleText } from "../../translate/test/support/lean-probe.ts"
+import { extractProgram } from "../src/extract.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
 
@@ -216,69 +211,6 @@ describe("T-P0-48 admittedInteriorAssignments, one condition at a time", async (
     ) as TsirStmt[]
     expect(indexed.some((s) => s.k === "assign" && s.target.k === "index")).toBe(true)
     expect(admittedInteriorAssignments(indexed).size).toBe(0)
-  })
-})
-
-/** T-P0-48: the re-admitted interior assignment in the real Lean compiler against a fresh Node run. Every function of
- * `interior/input.ts` is extracted (none refused), and each row's Node value is a `#guard` on the emitted Lean. */
-describe("T-P0-48 re-admitted interior assignment: Lean agrees with Node", () => {
-  const INTERIOR = "packages/front/test/fixtures/receiver-mutation/interior"
-  const INTERIOR_REL = `${INTERIOR}/input.ts`
-  interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly node: unknown; readonly field?: string }
-  const ROWS: readonly Row[] = [
-    // the acceptance shape: `let o = { n: 0 }; o.n += 1; return o` is `{ n: 1 }`
-    { fn: "readmitBump", args: [], node: 1, field: "n" },
-    { fn: "readmitFields", args: [4], node: 25 },
-    { fn: "readmitFields", args: [-30], node: -9 },
-    { fn: "readmitFields", args: [NaN], node: NaN },
-    { fn: "readmitBranch", args: [true], node: 5 },
-    { fn: "readmitBranch", args: [false], node: 3 },
-    { fn: "readmitLoop", args: [3], node: 303 },
-    { fn: "readmitLoop", args: [0], node: 0 },
-    { fn: "readmitInLambda", args: [[1, 2, 3]], node: [2, 4, 6] },
-    { fn: "readmitInLambda", args: [[]], node: [] },
-    { fn: "readmitConditionalInit", args: [true], node: 11 },
-    { fn: "readmitConditionalInit", args: [false], node: 12 },
-  ]
-  const term = (v: unknown): string => {
-    if (typeof v === "boolean") return v ? "true" : "false"
-    if (typeof v === "number") {
-      if (Number.isNaN(v)) return "TsLean.JsNum.nan"
-      if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
-      return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
-    }
-    if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
-    throw new Error(`no Lean term for ${String(v)}`)
-  }
-
-  it("every re-admitted function is extracted and its Lean value is the Node value", { timeout: 600000 }, async () => {
-    const { program, outcomes } = await extractTypeValid(`${INTERIOR}/tsconfig.json`, { repoRoot: repositoryRoot() })
-    const mine = outcomes.filter((o) => o.decl.startsWith(`v:${INTERIOR_REL}#`))
-    expect(mine.map((o) => o.decl.split("#")[1]).sort()).toEqual([...new Set(ROWS.map((r) => r.fn))].sort())
-    expect(mine.filter((o) => o.status !== "extracted")).toEqual([])
-    const mod = program.modules.find((m) => m.path === INTERIOR_REL)!
-    const index = indexProgram([mod])
-    const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
-    const exports = (await import(pathToFileURL(resolve(repositoryRoot(), INTERIOR_REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
-    const guards = ROWS.map((row) => {
-      const result = exports[row.fn]!(...row.args)
-      const node = row.field === undefined ? result : (result as Record<string, unknown>)[row.field]
-      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
-      const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(term).join(" ")})`
-      const value = row.field === undefined ? "v" : `v.${row.field}`
-      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}): Node ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (.ok v) => decide (${value} = ${term(node)}) | _ => false)`
-    })
-    const emitted = moduleText(mod).join("\n")
-    // The emission is the root rebinding the whole-local form already had.
-    expect(emitted).toContain("o := { o with n :=")
-    const text = `${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(INTERIOR_REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
-    const run = await lean(text, { name: "ProbeT_P0_48" })
-    expect(run.output).not.toContain("error")
-    expect(run.status).toBe(0)
-    // Control: the pre-update value (`readmitBump().n` = 0) is rejected by the same probe.
-    const wrong = `#guard (match (readmitBump${generic.has("readmitBump") ? " (ε := Empty)" : ""}).run with | some (.ok v) => decide (v.n = TsLean.JsNum.int 0) | _ => false)`
-    const control = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(INTERIOR_REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "ProbeT_P0_48" })
-    expect(control.status).not.toBe(0)
   })
 })
 

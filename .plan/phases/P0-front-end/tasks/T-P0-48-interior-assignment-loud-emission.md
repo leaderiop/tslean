@@ -17,6 +17,7 @@ touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/test/receiver-mutation.test.ts"
   - "packages/front/test/fixtures/receiver-mutation/**"
+  - "packages/translate/test/fresh-shapes.test.ts"
   - "fixtures/golden/**"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
