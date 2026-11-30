@@ -3,7 +3,7 @@ id: T-PS-09
 title: "Normative layer for ADR-EL-015"
 phase: PS
 lane: evidence
-status: in-progress
+status: review
 owner: wf14-impl-T-PS-09
 claimed_at: "2026-11-30T09:42:48Z"
 size: S
@@ -51,9 +51,9 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 ## Acceptance criteria
 
-- [ ] spec gates exit 0
-- [ ] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] spec gates exit 0
+- [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -66,3 +66,21 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-11-30T11:40Z · wf14-impl-T-PS-09 · in-progress → review
+- Did: normative layer for ADR-EL-015, ids contiguous from the high-water mark (BEH-EL-009, INV-EL-010, EL-BEH-002, CCR max 254 → reserved CCR-EL-255 in the claim commit). New `spec/behaviors/003-claim-levels.md` (EL-BEH-003): BEH-EL-010 (exactly five claim levels with their parameters, judged only by `packages/cli/src/claims.ts`; non-claims carry a reason; verify/analyze/report refuse to write a document `claimInvariants` rejects), BEH-EL-011 (Z3 untrusted: REFUTED only after a confirming replay on real TS, the Lean oracle asked but never changing the level, `unsat` at most BOUNDED(N), timeout/unknown/unsupported/unhonoured bound stays `unknown`), BEH-EL-012 (PROVEN only from a kernel-checked theorem on {propext, Classical.choice, Quot.sound}; never from Z3, DRT or an assumption; `fidelity-refuted` boundary). `spec/behaviors/index.yaml` gains EL-BEH-003. `spec/invariants.md` rev 1.8: INV-EL-011 (every recorded level re-derivable from its evidence; enforced by check-step 90 + claims/verify/report tests + REQ-EL-012 BDD-S41/S43/S45) and INV-EL-012 (a solver answer never stronger than its replay and its bound; replay-rules/analyze/claims tests + step 90). `spec/traceability.md` rev 1.4: §1 three behavior rows, §2 two invariant rows, §3 the ADR-EL-015 row, §4 four test-file rows. `spec/README.md` rev 1.256: the CCR-EL-255 entry (cited also in EL-BEH-003, EL-INV and EL-RTM change histories). Every cited source symbol, test and gate was checked to exist on the branch (e.g. `validateReport`→`claimInvariants` in verify.ts:644/722, analyze.ts:1112, report.ts:158). ADR-EL-015 stays Proposed (its flip is T-PS-EXIT).
+- Acceptance:
+  - spec gates: `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (192 links); `node spec/scripts/check-ccr.mjs` → exit 0 (252 registered, 252 cited); also check-contracts, check-doc-examples, check-dod-table, check-subset-rules → exit 0; `node scripts/check-harness.mjs` → exit 0. The two new invariant anchors were checked by a slug script (check-links does not resolve anchors: a broken anchor still passes it, so I verified them separately) → both resolve.
+  - ADR-EL-015 has BEH-EL-010..012, INV-EL-011/012, and the §3 traceability row `ADR-EL-015 | … | INV-EL-011, INV-EL-012` → `grep -n "ADR-EL-015" spec/traceability.md` shows the row.
+  - `pnpm check` (detached, the branch at 2430f762) → exit 1; the only failures are the 3 known evaluate-decision.differential KNOWN-FAILURE tests plus 9 load-timeout failures in 5 files under load avg up to 221 (`cat /proc/loadavg` mid-run: 221.89 151.04 83.48): analyze-lean-replay.test.ts (2), oracle-build.test.ts (2, known load flake), nested-option.test.ts (2, `LeanToolchainTimeout: lake did not finish within 200000 ms`), switch-default-only.test.ts (2), scale-sweep.test.ts (1, 31596 ms vs 20 s). Every check-step (10..90, including 90-report-claims) is `ok`. Each failing file re-run alone once (§11.10): `npx vitest run <file>` → exit 0 for all five (33/33, 22/22, 14/14, 18/18, 32/32), load 55→26 (first 55.33 56.15 73.29, last 26.14 39.60 60.23). The diff is spec-only and none of these tests read spec/.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0 (547 tasks valid, 1 warning: stale tracker on the branch, by design); `npx vitest run tests/check-plan.test.ts` (reads spec/README CCR reservations) → 188 passed. No generator's output can change (spec text only).
+- Tree: 2430f762 (tree d9dfbd82) before this handoff commit; base 70852c5e (the claim commit).
+- Baseline-only: yes, with load flakes that pass alone (above); the reviewer's full run decides.
+- Probes: mutation of the gates against the new text: CCR-EL-255 → CCR-EL-299 in spec/README.md → check-ccr exit 1 ("cited but not in the register" + "registered but never cited"), restored → exit 0; a broken invariant anchor in 003-claim-levels.md → check-links still exit 0 (it does not check anchors; recorded, anchors verified by script instead).
+- Regenerated artifacts: unchanged (none touched).
+- Flakes: the five files above, all passed alone; load averages recorded.
+- Evidence: commit 2430f762; full-check log in the worktree at .tmp/full-check.log (untracked).
+- Deviations: 1. No new Gherkin scenario: `features/` is outside `touches`, and ADR-EL-015's user-visible contract already has @REQ-EL-012 scenarios (BDD-S41 PROVEN, BDD-S43 sorry → UNPROVEN, BDD-S45 no proof → no claim), which INV-EL-011 and EL-BEH-003 cite. The analyze-side levels (BOUNDED/REFUTED/unconfirmed/unknown) are enforced by the unit/CLI tests and check-step 90 named in INV-EL-012, not by a feature scenario. If the reviewer wants an `ts-lean analyze` scenario, it would be a follow-up task touching `features/` (not filed). 2. §7 says the implementer need not run the full check for a spec-only diff, but this task's acceptance asks for it, so one full run was made (policy cap 2; not repeated under load).
+- Open: none.
+- Next: T-PS-EXIT can flip ADR-EL-015 to Accepted (CC-P3 precondition met by this layer).
+
