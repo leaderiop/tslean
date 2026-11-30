@@ -3,19 +3,22 @@ import { isFreshStorage, valueRoots, writeCallOf, type ValueRoots } from "./valu
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
- * if it calls a function that (transitively) throws, or if it calls an
+ * if it calls a function that (transitively) throws, if it calls an
  * external — every external is conservatively throwing (`TsirExternal.throws`
- * records a thrown type, never "does not throw"). Monotone booleans, so the
- * iteration terminates. */
+ * records a thrown type, never "does not throw") — or if it calls a function
+ * VALUE whose body it does not see, or hands a throwing same-program function
+ * to a library model as a value (T-P0-50, {@link functionValueThrows}).
+ * Monotone booleans, so the iteration terminates. */
 export function refineThrowEffects(program: TsirProgram): TsirProgram {
   const functions = program.modules.flatMap((m) => m.functions)
+  const functionIds: ReadonlySet<string> = new Set(functions.map((fn) => fn.id))
   const throwsOf = new Map<DeclId, boolean>()
   const calleesOf = new Map<DeclId, DeclId[]>()
   const callsExternal = new Map<DeclId, boolean>()
 
   for (const fn of functions) {
     const direct = { hasThrow: false, externals: [] as string[], callees: [] as DeclId[] }
-    walkBody(fn.body, direct)
+    walkBody(fn.body, direct, functionIds)
     throwsOf.set(fn.id, direct.hasThrow)
     calleesOf.set(fn.id, direct.callees)
     callsExternal.set(fn.id, direct.externals.length > 0)
@@ -56,13 +59,14 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
  * summary agrees with the typed `TsirFunction.throws` of `throws.ts`. (The
  * previous hand-rolled walk skipped every untagged `{ name, value }` field
  * record, so a call in an object literal was invisible here.) */
-function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }): void {
+function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }, functionIds: ReadonlySet<string>): void {
+  const lambdas = lambdaLocals(body)
   walkStmts(body, {
     stmt: (statement) => {
       if (statement.k === "throw") state.hasThrow = true
     },
     expr: (expr) => {
-      if (expr.k === "call" && typeof expr.callee === "string") state.callees.push(expr.callee as DeclId)
+      if (expr.k === "call" && functionIds.has(String(expr.callee))) state.callees.push(expr.callee as DeclId)
       if (expr.k === "extCall") {
         state.externals.push(expr.ext)
         // Every external is conservatively throwing (T-P0-41). `TsirExternal.throws`
@@ -73,8 +77,72 @@ function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externa
         // that cannot throw in JavaScript is not a throw site there (params.ts).
         state.hasThrow = true
       }
+      for (const site of functionValueThrows(expr, lambdas, functionIds)) {
+        if (site.k === "unknown") state.hasThrow = true
+        else state.callees.push(site.decl)
+      }
     },
   })
+}
+
+// --- throws through function values (T-P0-50) ---------------------------------
+
+/** A throw a site can raise through a function VALUE: `unknown` when the body
+ * that runs is not known (its thrown type is unknown), `decl` when the value is
+ * a same-program function, which throws what that function throws. */
+export type FunctionValueThrow = { readonly k: "unknown" } | { readonly k: "decl"; readonly decl: DeclId }
+
+const UNKNOWN_SITE: FunctionValueThrow = { k: "unknown" }
+
+/** The locals a body binds ONCE to a lambda literal (`const g = (y) => …`;
+ * local ids are unique within a function). Calling one, or handing it to a
+ * library model, runs a body the total walk already visits in place, so its
+ * throws are counted there and the call adds none. */
+export function lambdaLocals(body: readonly TsirStmt[]): ReadonlySet<LocalId> {
+  const out = new Set<LocalId>()
+  walkStmts(body, {
+    stmt: (statement) => {
+      if (statement.k === "let" && !statement.mutable && statement.init?.k === "lambda") out.add(statement.id)
+    },
+  })
+  return out
+}
+
+/** What `expr` can throw through a function value (T-P0-50), beyond the walk's
+ * own `throw` statements, same-program calls and externals. `types.ts` maps
+ * every function type with `throws: null`, so a function value's type says
+ * nothing about what it throws:
+ * - a `call` whose callee is not a same-program function — a parameter, a
+ *   local, a function-typed constant (`const pick = c ? f : g`) — throws an
+ *   unknown value, unless the callee is a {@link lambdaLocals} local;
+ * - a `libCall` handed a function-typed operand that is not a lambda literal
+ *   (a literal's body is walked in place) may call it: a same-program function
+ *   throws what it throws (`xs.map(check)`), any other value an unknown value.
+ * An `extCall`'s operands need no entry: every external already throws an
+ * unknown value. Over-approximates (a model that never calls its operand,
+ * `xs.indexOf(f)`), which can only refuse more. */
+export function functionValueThrows(expr: TsirExpr, lambdas: ReadonlySet<LocalId>, functionIds: ReadonlySet<string>): readonly FunctionValueThrow[] {
+  if (expr.k === "call") {
+    const callee = String(expr.callee)
+    return functionIds.has(callee) || lambdas.has(callee as LocalId) ? [] : [UNKNOWN_SITE]
+  }
+  if (expr.k !== "libCall") return []
+  const out: FunctionValueThrow[] = []
+  for (const part of exprParts(expr)) {
+    if (Array.isArray(part)) continue
+    const operand = part as TsirExpr
+    if (operand.type.k !== "fn" || operand.k === "lambda") continue
+    if (operand.k === "var") {
+      const ref = String(operand.ref)
+      if (lambdas.has(ref as LocalId)) continue
+      if (functionIds.has(ref)) {
+        out.push({ k: "decl", decl: ref as DeclId })
+        continue
+      }
+    }
+    out.push(UNKNOWN_SITE)
+  }
+  return out
 }
 
 // --- parameter mutation (T-P0-40) --------------------------------------------

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { extractProgram, refineMutationEffects } from "../src/extract.ts"
+import { extractProgram, refineMutationEffects, refineThrowEffects } from "../src/extract.ts"
 import { effectSummary } from "../src/lower/module.ts"
 import { NUM, exprPositions, lit, meta, span, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
 
@@ -182,5 +182,55 @@ describe("parameter mutation in every TSIR position (T-P0-40)", () => {
     expect(direct([{ k: "expr", expr: freshSort }])).toEqual([])
     const primitiveArg: TsirExpr = { k: "call", callee: "v:input.ts#inner" as never, args: [{ k: "field", obj: pVar, name: "n", optionalChain: false, ...meta }], ...meta }
     expect(transitive([{ k: "expr", expr: primitiveArg }])).toEqual([])
+  })
+})
+
+/** T-P0-50: `effects.throws` (the translator's `isPureBody` reads it) counts a
+ * call through a function VALUE and a function handed to a library model as a
+ * value, in every position of the total visitor, as the typed `throws` does. */
+describe("effect summary through function values (T-P0-50)", () => {
+  const FN: TsirType = { k: "fn", params: [NUM], result: NUM, throws: null }
+  const ARR: TsirType = { k: "array", elem: NUM, readonly: false }
+  const xs: TsirExpr = { k: "var", ref: "l:caller_xs" as never, type: ARR, span }
+  const mapOf = (callback: TsirExpr): TsirExpr => ({ k: "libCall", model: "lib:es/Array#prototype.map" as never, form: "Array.map" as never, receiver: xs, args: [callback], type: ARR, span })
+  const fnVar = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, type: FN, span })
+  const callOf = (callee: string): TsirExpr => ({ k: "call", callee: callee as never, args: [lit(1)], ...meta })
+  const lambda = (body: TsirExpr): TsirExpr => ({ k: "lambda", params: [], body, captures: [], type: FN, span })
+  const thrower: TsirStmt = { k: "throw", value: lit(7) }
+
+  /** `effects.throws` of `caller`, next to `thrower` (throws), `quiet` (does not) and `viaThrower` (calls `caller`). */
+  const summary = (body: readonly TsirStmt[]) => {
+    const program = refineThrowEffects(syntheticProgram([
+      { name: "thrower", body: [thrower] },
+      { name: "quiet", body: [{ k: "return", value: lit(0) }] },
+      { name: "caller", params: [{ name: "f", type: FN }, { name: "xs", type: ARR }], body },
+      { name: "viaCaller", body: [{ k: "return", value: callOf("v:input.ts#caller") }] },
+    ]))
+    const fns = program.modules[0]!.functions
+    return { caller: fns.find((f) => f.name === "caller")!.effects.throws, transitive: fns.find((f) => f.name === "viaCaller")!.effects.throws }
+  }
+
+  const throwingShapes: ReadonlyArray<readonly [string, TsirExpr]> = [
+    ["a call through a parameter", callOf("l:caller_f")],
+    ["a call through a function-typed constant", callOf("v:input.ts#pick")],
+    ["a parameter handed to a library model", mapOf(fnVar("l:caller_f"))],
+    ["a throwing function handed to a library model", mapOf(fnVar("v:input.ts#thrower"))],
+  ]
+  for (const [shape, probe] of throwingShapes) {
+    it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))(`${shape} throws in statement position %s`, (_name, mk) => {
+      expect(summary([mk(probe)])).toEqual({ caller: true, transitive: true })
+    })
+    it.each(exprPositions.map(([name, mk]) => [name, mk] as const))(`${shape} throws in expression position %s`, (_name, mk) => {
+      expect(summary([{ k: "expr", expr: mk(probe) }])).toEqual({ caller: true, transitive: true })
+    })
+  }
+
+  it("controls: a non-throwing function, a lambda literal and a once-bound lambda local do not throw", () => {
+    const bindG: TsirStmt = { k: "let", id: "l:caller_g" as never, name: "g", type: FN, mutable: false, init: lambda(lit(1)) }
+    expect(summary([{ k: "return", value: mapOf(fnVar("v:input.ts#quiet")) }])).toEqual({ caller: false, transitive: false })
+    expect(summary([{ k: "return", value: mapOf(lambda(lit(1))) }])).toEqual({ caller: false, transitive: false })
+    expect(summary([bindG, { k: "return", value: callOf("l:caller_g") }])).toEqual({ caller: false, transitive: false })
+    expect(summary([bindG, { k: "return", value: mapOf(fnVar("l:caller_g")) }])).toEqual({ caller: false, transitive: false })
+    expect(summary([{ k: "return", value: callOf("v:input.ts#quiet") }])).toEqual({ caller: false, transitive: false })
   })
 })

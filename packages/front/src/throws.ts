@@ -1,15 +1,19 @@
 import { programTypeTable, unaliased, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType } from "@ts-lean/tsir"
 import { builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "./diagnostics.ts"
+import { functionValueThrows, lambdaLocals } from "./effects.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 
 /** Thrown-type analysis and catch policy (T-P0-18, review D-7).
  *
  * Every TsirFunction's `throws` becomes the union of thrown value types:
  * types thrown by the body's `throw` statements, types thrown by callees
- * (call-graph fixpoint), `unknown` for opaque external callees, and the
+ * (call-graph fixpoint), `unknown` for opaque external callees, the
  * named built-in errors recorded on registry entries (`reduce` on empty →
- * TypeError). A `catch` over a thrown union that includes the unknown is a
+ * TypeError), and what a function VALUE throws (T-P0-50,
+ * `functionValueThrows` in `effects.ts`): `unknown` for a call through a value
+ * whose body is not known, the function's own thrown types for a same-program
+ * function handed to a library model (`xs.map(check)`). A `catch` over a thrown union that includes the unknown is a
  * trust point on an untyped value: it is refused (TSL-E239). The D-7
  * rethrow-only escape is unrepresentable in v0 — the catch binding is
  * unknown-typed, so even `throw e` refuses at value level (TSL-E101) — and
@@ -80,12 +84,13 @@ interface DirectFacts {
  * the function calls the lambda (a `map`/`reduce` callback), so a `throw`,
  * call, external or `try` in them belongs to the function (T-P0-30); a lambda
  * that is never called over-approximates. */
-function collectDirect(fn: TsirFunction, registry: LibraryRegistry, types: TypeResolver): DirectFacts {
+function collectDirect(fn: TsirFunction, registry: LibraryRegistry, types: TypeResolver, functionIds: ReadonlySet<string>): DirectFacts {
   const thrown: TsirType[] = []
   const callees: string[] = []
   let callsExternal = false
   let hasTry = false
   const libThrows: string[] = []
+  const lambdas = lambdaLocals(fn.body)
 
   walkStmts(fn.body, {
     stmt: (statement) => {
@@ -93,8 +98,12 @@ function collectDirect(fn: TsirFunction, registry: LibraryRegistry, types: TypeR
       if (statement.k === "try") hasTry = true
     },
     expr: (expr) => {
-      if (expr.k === "call" && typeof expr.callee === "string") callees.push(expr.callee)
+      if (expr.k === "call" && functionIds.has(String(expr.callee))) callees.push(expr.callee)
       if (expr.k === "extCall") callsExternal = true
+      for (const site of functionValueThrows(expr, lambdas, functionIds)) {
+        if (site.k === "unknown") mergeThrown(thrown, [UNKNOWN_THROWN])
+        else callees.push(site.decl)
+      }
       if (expr.k === "libCall") {
         libThrows.push(expr.model)
         // An ES built-in's thrown error is its selected form's (the catalogue, `libCallThrows`; `"unknown"`
@@ -122,8 +131,9 @@ export function analyzeThrownTypes(
   const violations: ThrownViolation[] = []
 
   const types = programTypeResolver(program)
+  const functionIds: ReadonlySet<string> = new Set(functions.map((fn) => fn.id))
   for (const fn of functions) {
-    const direct = collectDirect(fn, registry, types)
+    const direct = collectDirect(fn, registry, types, functionIds)
     thrownByFn.set(fn.id, direct.thrown)
     calleesByFn.set(fn.id, direct.callees)
     externalByFn.set(fn.id, direct.callsExternal)

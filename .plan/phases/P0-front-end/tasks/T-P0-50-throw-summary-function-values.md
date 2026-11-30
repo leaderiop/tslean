@@ -3,7 +3,7 @@ id: T-P0-50
 title: "The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf9-impl-T-P0-50
 claimed_at: 2026-11-30T02:52:51Z
 size: S
@@ -24,7 +24,7 @@ ccr: null
 
 # T-P0-50 — Throw summaries through function values
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-41 (found there)
 
 ## Goal
