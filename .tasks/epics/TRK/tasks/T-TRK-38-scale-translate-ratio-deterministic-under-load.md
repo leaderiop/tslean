@@ -3,7 +3,7 @@ id: T-TRK-38
 title: "scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails"
 phase: TRK
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf12-impl-T-TRK-38
 claimed_at: 2026-11-30T06:40:38Z
 size: S
