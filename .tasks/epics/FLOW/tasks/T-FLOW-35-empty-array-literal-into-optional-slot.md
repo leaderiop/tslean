@@ -3,7 +3,7 @@ id: T-FLOW-35
 title: "An empty array literal under an optional or nullable contextual type (`const xs: number[] | undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]`"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: wf16-impl-T-FLOW-35
 claimed_at: 2026-11-30T22:09:21Z
 size: S
