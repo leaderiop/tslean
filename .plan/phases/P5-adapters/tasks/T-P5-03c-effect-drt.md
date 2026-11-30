@@ -3,7 +3,7 @@ id: T-P5-03c
 title: "DRT support for Effect functions"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf9-impl-T-P5-03c
 claimed_at: 2026-11-30T04:07:56Z
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-03c — DRT support for Effect functions
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -179,3 +179,16 @@ The DRT gate must cover the Effect corpus (review I8).
 - Baseline-only: n/a (no full run; see above)
 - Deviations: none new (1-3 accepted by the reviewer).
 - Open / Next: as in the 05:45Z entry (T-P5-11 after T-P5-03b).
+
+### 2026-11-30T05:33Z · wf9-rev-T-P5-03c · review → done (approved, round 3)
+- Reviewed: diff `48055198..c4214106` (tests only, `packages/drt/test/effect.test.ts`, +38: F5 3-reply script, F6 `taggedInArray` / `taggedInMap` / `taggedInSet`) and `main...tsl/T-P5-03c-effect-drt`. `git diff --stat main...HEAD` → only the 3 touches + this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `effect.ts` / `tsrunner.ts` unchanged since round 1. Deviations 1-3 remain accepted; nothing new.
+- Acceptance re-run (reviewer, branch worktree, before the rebase):
+  - `pnpm vitest run packages/drt/test/effect.test.ts` → exit 0, 41 passed
+  - `pnpm vitest run packages/drt/test` → exit 0, 10 files, 343 passed (loadavg 7.01)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (530 tasks valid, stale-tracker warning by design on a branch)
+- Mutations (reviewer's own, 10 run, effect.test.ts as killer, source restored, `git status` clean afterwards): KILLED 9: N8 `Math.min(next, 1)`; N2 / N10 / N11 container `changed` never set (Array / Map / Set); Map value not recursed; Set adds the original member; Array branch removed; Array copy keeps `v[i]`; `Math.min(next, 2)`. **Survivor 1 (accepted, nit):** Q4 a Map *key* not passed through `asRecords` (a tagged error used as a Map key; exotic, and a key copy loses identity anyway; no finding).
+- Rebase: onto main 6144a499 (36 commits since base f9d07c1a; they touch `packages/drt/src/run.ts`, `packages/drt/test/{run,mutation}.test.ts`, `spec/components/011-effect-adapter.md`, none of this task's files); clean, no conflict. `pnpm install --offline --frozen-lockfile` → no dependency change.
+- R4: the task lists no regenerated artifact; nothing to regenerate (steps 72/74/77 ok in the full run).
+- Full run (once, rebased tree b6525c58c7597399fa3377628689697a8bfe265c, HEAD feae3bf3 before this entry): `pnpm check` → exit 0, `run-check: all steps passed`; ratchet: 11767 tests, 0 unexpected failure(s), 3 known failure(s) (evaluate-decision.differential); `80-drt-pr` ok (30.7 s). Load during the run up to ~80 (loadavg 76.62 73.07 55.55 at the end); no flakes.
+- Baseline-only: yes
+- Next: merge (ff-only) from the primary checkout; T-P5-11 after T-P5-03b.
