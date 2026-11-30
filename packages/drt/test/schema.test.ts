@@ -107,6 +107,10 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
         // function declarations and function expressions are visited like arrow functions
         "export function declared(n: number, x: typeof S.Type): string { return x + n }",
         "export const expressed = function (x: A): string { return x }",
+        // a circular alias pair (a TS error, valid syntax): the cycle guard stops the walk, no domain, no RangeError
+        "type C1 = C2",
+        "type C2 = C1",
+        "export const cyclic = (x: C1): string => \"\"",
         "",
       ].join("\n"))
       const found = withProject({ tsconfig: "tsconfig.json", repoRoot: dir }, (p) => schemaInputDomains(p.sourceFiles, dir))
@@ -225,6 +229,23 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     const d = dischargeInputDomain(decl, p, tuples)
     expect(d).toMatchObject({ after: "ASSUMED", cases: RUNS, outside: 1 })
     expect(describeDischarge(d)).toBe(`${decl} #0: ASSUMED → ASSUMED (1 of ${RUNS} arguments are outside the schema's domain)`)
+  })
+
+  it("a domain at parameter 1 is checked at parameter 1, not at parameter 0", async () => {
+    // The same RoleName schema, recorded for the second parameter: the discharge must read `args[1]`.
+    const p0 = await paramOf(role())
+    const p: SchemaParam = { ...p0, param: 1 }
+    const roles = fc.sample(schemaArbitrary(p.schema!) as fc.Arbitrary<unknown>, { seed: SEED, numRuns: RUNS })
+    // position 0 in RoleName, position 1 outside it on every case: every argument at the domain's parameter is outside
+    const wrong = dischargeInputDomain(decl, p, roles.map((r) => [r, "ABC"]))
+    expect(wrong).toMatchObject({ param: 1, after: "ASSUMED", cases: RUNS, outside: RUNS })
+    expect(describeDischarge(wrong)).toBe(`${decl} #1: ASSUMED → ASSUMED (${RUNS} of ${RUNS} arguments are outside the schema's domain)`)
+    // a partial count: the first 50 cases outside at position 1, the rest inside
+    const mixed = dischargeInputDomain(decl, p, roles.map((r, i) => (i < 50 ? [r, "ABC"] : ["ABC", r])))
+    expect(mixed).toMatchObject({ param: 1, after: "ASSUMED", cases: RUNS, outside: 50 })
+    // only position 1 in the domain (position 0 outside it on every case): validated
+    const right = dischargeInputDomain(decl, p, roles.map((r) => ["ABC", r]))
+    expect(right).toEqual({ decl, param: 1, schemaId: "apps/schema-alias-widening.ts#RoleName", before: "ASSUMED", after: "validated", cases: RUNS, outside: 0, reason: null })
   })
 
   it("no case is no evidence", async () => {

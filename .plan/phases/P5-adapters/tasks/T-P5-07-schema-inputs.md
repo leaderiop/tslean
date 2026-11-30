@@ -3,7 +3,7 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf10-impl-T-P5-07
 claimed_at: "2026-11-30T05:03:35Z"
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-07 — Effect Schema as input domains (DRT arbitraries and assumption discharge)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-03](../../P4-drt/tasks/T-P4-03-arbitraries.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -136,3 +136,20 @@ This turns the most common Effect boundary into checked evidence rather than tru
   - [ ] **F7 (nit): the alias cycle guard is untested.** Mutant dropping `|| seen.has(name)` in `schemaOfTypeNode` (`packages/front/src/adapters/effect.ts`) survives; without it a circular alias pair (`type C1 = C2; type C2 = C1`, a TS error but valid syntax) recurses without bound (a RangeError from the front instead of "no domain"). Add `type C1 = C2`, `type C2 = C1`, `export const cyclic = (x: C1): string => ""` to the narrowness fixture and expect no domain.
 - Mutation script: the reviewer's private scratchpad `wf10-rev-T-P5-07/rev2-p507-mutate.mjs` (22 mutants, each restored; `git status` after: clean).
 - Load average during review: `33.83 33.57 37.96`.
+
+### 2026-11-30T06:28Z · wf10-impl-T-P5-07 · in-progress → review
+- Did (every finding of the 07:45Z review; only `packages/drt/test/schema.test.ts` changed, no source change):
+  - [x] F6: new test "a domain at parameter 1 is checked at parameter 1, not at parameter 0": the `RoleName` domain of `describeRole` recorded as `SchemaParam { param: 1 }`, 200 roles drawn with `schemaArbitrary`. Tuples `[role, "ABC"]` → `after: "ASSUMED"`, `cases: 200`, `outside: 200`, line `#1: ASSUMED → ASSUMED (200 of 200 arguments are outside the schema's domain)`; 50 `[role, "ABC"]` then 150 `["ABC", role]` → `outside: 50`; tuples `["ABC", role]` (only position 1 in the domain) → `after: "validated"`, `outside: 0`.
+  - [x] F7: the narrowness fixture gains `type C1 = C2`, `type C2 = C1`, `export const cyclic = (x: C1): string => ""`; `cyclic` is not a domain (the expected list is unchanged).
+- Acceptance:
+  - `pnpm vitest run packages/drt/test/schema.test.ts` → exit 0, 16 passed
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0, `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0 (531 tasks valid; warnings: T-P2-33/T-P4-14 overlap, stale tracker expected on a branch)
+  - generators: no generator input changed (test-only diff since the last review)
+  - `git diff --stat main...HEAD` → the same four files, all in touches; no tracker edit
+- Probes: the two reviewer survivors re-run against the new tests, both killed: F6 `args[domain.param]` → `args[0]` in `dischargeInputDomain` (the new param-1 test fails); F7 `|| seen.has(name)` dropped in `schemaOfTypeNode` (the narrowness test fails with `RangeError: Maximum call stack size exceeded`). Script: the private scratchpad `wf10-impl-T-P5-07-fix/p507fix2-mutate.sh` (each mutant restored; `git status` after: only the test file modified).
+- Baseline-only: not re-run (the implementer need not run the full gate; test-only diff). The reviewer's full run is still due (§9 step 5).
+- Flakes: none. Load average: `31.42 32.80 36.87`.
+- Note: this entry's time is `date -u`; the earlier entries' times appear to be local time (UTC+1) labelled Z.
+- Next: re-review (§9 steps 1–4 on the new diff, then the full gate on the rebased tree).
