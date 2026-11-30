@@ -9,12 +9,12 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-BLT-35 (C03.44). An empty array literal bound to a typed local (`const xs: number[] = []`) was emitted as a bare
  * `(TsLean.List.ofArray [])`: the `let` carries no ascription, so Lean could not synthesize the element type
  * (`don't know how to synthesize implicit argument α`). The empty literal now carries the Lean type of the literal
- * (`(TsLean.List.ofArray [] : (List TsLean.JsNum))`), for a plain local, a nested empty literal and the generic local of
- * each monomorphized instance. The expected values are what Node computes, by running the fixture itself. */
+ * (`(TsLean.List.ofArray [] : (List TsLean.JsNum))`), for a plain local, a nested empty literal, an empty local whose
+ * element type matters downstream (concatenated with a number list) and the generic local of each monomorphized instance. The expected values are what Node computes, by running the fixture itself. */
 
 const DIR = "packages/translate/test/fixtures/empty-array-local"
 const REL = `${DIR}/input.ts`
-const FUNCTIONS = ["plainEmpty", "stringEmpty", "nestedEmpty", "genericEmpty__str", "genericEmpty__bool", "useGenericString", "useGenericBool"]
+const FUNCTIONS = ["plainEmpty", "stringEmpty", "nestedEmpty", "spreadEmpty", "genericEmpty__str", "genericEmpty__bool", "useGenericString", "useGenericBool"]
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -56,12 +56,13 @@ describe("an empty array literal bound to a typed local elaborates in Lean (T-BL
     for (const n of [0, 3, 41]) {
       guards.push(ok(`plainEmpty (ε := Empty) ${leanNum(n)}`, leanNum(js.plainEmpty!(n) as number)))
       guards.push(ok(`nestedEmpty (ε := Empty) ${leanNum(n)}`, leanNum(js.nestedEmpty!(n) as number)))
+      guards.push(ok(`spreadEmpty (ε := Empty) ${leanNum(n)}`, leanNum(js.spreadEmpty!(n) as number)))
       guards.push(ok(`useGenericString (ε := Empty) ${leanNum(n)}`, leanNum(js.useGenericString!(n) as number)))
       guards.push(ok(`useGenericBool (ε := Empty) ${leanNum(n)}`, leanNum(js.useGenericBool!(n) as number)))
     }
     for (const s of ["", "abc"]) guards.push(ok(`stringEmpty (ε := Empty) ${leanStr(s)}`, leanNum(js.stringEmpty!(s) as number)))
     // the Node values the guards pin (the empty list contributes 0; the nested literal holds one element)
-    expect([js.plainEmpty!(3), js.nestedEmpty!(3), js.useGenericString!(3), js.useGenericBool!(3), js.stringEmpty!("abc")]).toEqual([3, 4, 3, 3, 3])
+    expect([js.plainEmpty!(3), js.nestedEmpty!(3), js.spreadEmpty!(3), js.useGenericString!(3), js.useGenericBool!(3), js.stringEmpty!("abc")]).toEqual([3, 4, 4, 3, 3, 3])
     const result = await lean(program(mod, guards))
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

@@ -26,3 +26,10 @@ export function genericEmpty<T>(n: number, _x: T): number {
 }
 export const useGenericString = (n: number): number => genericEmpty(n, "s")
 export const useGenericBool = (n: number): number => genericEmpty(n, true)
+
+// the element type matters downstream: the empty local is concatenated with a number list
+export function spreadEmpty(n: number): number {
+  const xs: number[] = []
+  const ys: number[] = [...xs, n]
+  return ys.length + n
+}
