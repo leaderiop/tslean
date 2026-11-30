@@ -3,7 +3,7 @@ id: T-FLOW-28
 title: "A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512)"
 phase: FLOW
 lane: translate
-status: done
+status: blocked
 owner: wf7-impl-T-FLOW-28
 claimed_at: "2026-11-30T00:10:11Z"
 size: S
@@ -111,3 +111,9 @@ The front extracts both; `translate()` refuses both `TSL-E512` "result at body[0
 - Full `pnpm check` once on the rebased tree (HEAD 2283cd9e), detached → exit 0, "run-check: all steps passed"; ratchet `10877 tests, 0 unexpected failure(s), 3 known failure(s)` (the 3 `evaluate-decision.differential` KNOWN-FAILURE lines). loadavg 9.88 11.86 11.43 after the run.
 - Baseline-only: yes
 - Flakes: none.
+
+### 2026-11-30T02:30Z · wf7-rev-T-FLOW-28 · done → blocked (merge not performed)
+- The review above approved the work, but the merge cannot land. While the full check ran, plan commit 3234a6d9 on `main` ([wf7-impl-T-FLOW-27]) added `T-FLOW-27` to this task's `depends_on` (V8: both tasks now touch `vitest.config.ts`). The `--ff-only` merge failed because `main` had moved. After a rebase onto 3234a6d9, `node scripts/check-plan.mjs` exits 1 with: `T-FLOW-28-…md: done task depends on T-FLOW-27 (claimed)`. A merge would leave `main` failing check-step 10, so this reviewer did not merge.
+- Blocker: T-FLOW-27, which is `in-progress` on its branch at 135e0c9d after two review rounds (`claimed` on main).
+- Unblocking condition: T-FLOW-27 is `done` on `main`. Then: rebase this branch onto `main`. `vitest.config.ts` gets both SPAWNING_TESTS lines, which sit at different sorted positions. Re-run the two test files of this task, `tests/vitest-projects.test.ts`, the translate suite, the generators' `--check`, and `node scripts/check-plan.mjs`. Re-run the full gate, because T-FLOW-27 touches the same package (`packages/translate`, §9), then set `status: done` and merge. No code change is needed. The review findings above (8 mutations, 0 survivors; full check exit 0, baseline-only: yes on 2283cd9e) remain valid for the T-FLOW-28 diff.
+- Alternative, a plan decision this reviewer does not take: a plan commit reverses the edge (T-FLOW-27 depends on T-FLOW-28), since T-FLOW-28 had been approved first.
