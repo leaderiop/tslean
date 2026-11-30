@@ -3,7 +3,7 @@ id: T-FLOW-28
 title: "A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512)"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: wf7-impl-T-FLOW-28
 claimed_at: "2026-11-30T00:10:11Z"
 size: S
@@ -98,3 +98,16 @@ The front extracts both; `translate()` refuses both `TSL-E512` "result at body[0
   3. Fixture: the absent callee is passed as `undefined` explicitly; `exprBody()` (an omitted trailing optional argument) is T-FLOW-27's gap (in flight), not this one. A loop counter bumped from the callback was dropped (a closure that writes a captured local is refused at extraction, unrelated); the per-iteration run is observed by `loopAt` (the callee present at iteration 2 only) and `loopThrows` instead.
 - Open: none.
 - Next: the reviewer re-runs the two vitest files, the 4 mutations (they target the rule block in `plan()`, the `term` case of `applyConversion` and the `planned` line of `conversion()`), the generator `--check`s, the census cmp and the full gate per §9.
+
+### 2026-11-30T02:20Z · wf7-rev-T-FLOW-28 · review → done
+- Reviewed (§9, a different agent than wf7-impl-T-FLOW-28): the diff (7 files, all in touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty) against Deliverables, Out of scope, Pitfalls and D-02 Decision 6. The rule is a single catalogue entry in `plan()` guarded on a `void` target, an `undef` option and a `void` payload (through aliases); the optional call's bindings (the `isNone` test, the callee run in the present arm) stay in the emission, as the dumped Lean of `exprBody`, `returnInLoop`, `returnInTry` and `declaredCallback` shows (`return (_root_.Function.const _ () cond_N)` after the guarded call). Deviations judged: (1) `vitest.config.ts` in touches is required by `tests/vitest-projects.test.ts` rule (d) for a Lean-spawning test, the V8 edges were added on main in 4794cb5f, accepted; (2) `Function.const _ () v` keeps the value referenced, accepted; (3) explicit `undefined` for the absent callee (omitted argument is T-FLOW-27's gap), accepted.
+- Acceptance re-run (clean checkout of the branch, before and after rebase):
+  - `pnpm exec vitest run packages/translate/test/void-discards-option-void.test.ts packages/translate/test/convert.test.ts` → exit 0, 2 files, 110 passed.
+  - Red on main: the branch with `main`'s `convert.ts` → the new test file fails 3 of 4 (`exprBody` refused TSL-E512, the Lean rows, the void-target control).
+  - Generators `--check` (gen-tsir-goldens, gen-corpus-lean, gen-lean-grids, gen-lean-tokens, gen-loop-examples) → exit 0 each; `node scripts/check-plan.mjs` → exit 0, 526 tasks valid (2 stale-tracker warnings, by design on a branch).
+- Mutations (reviewer's own, script `rev-mutate-flow28.py` in the reviewer's scratchpad, each restores the file): R1 `src.none === "undef"` dropped (void | null discarded) → killed (refusal row "void | null into void"); R2 the void-payload test dropped → killed ("number | undefined into void"); R3 the value unreferenced (bare `()`) → killed (2 term rows, the emitted-body test); R6 `dst.k === "void"` dropped → killed (4 refusal rows, the void-target control); R7 a non-empty `absent` → killed (2 term rows); M-skip (the term replaced by the absent `none`) → killed; M-get! (absence observed as a failure) → killed; T1 test-side: the fixture callee never throws → killed (Lean-row test's throw-count floor and the wrong-guard control). 8 run, 0 survivors.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-lean-axioms.mjs TsLeanCorpus` → 0; `pnpm exec vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 90 files, 1055 tests.
+- Rebased onto main 6763ae20 (plan-only commits: T-P5-05 touches, CHK depends_on); R4: the task lists no regenerated artifact, generators `--check` byte-identical, no digest input changed.
+- Full `pnpm check` once on the rebased tree (HEAD 2283cd9e), detached → exit 0, "run-check: all steps passed"; ratchet `10877 tests, 0 unexpected failure(s), 3 known failure(s)` (the 3 `evaluate-decision.differential` KNOWN-FAILURE lines). loadavg 9.88 11.86 11.43 after the run.
+- Baseline-only: yes
+- Flakes: none.
