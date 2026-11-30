@@ -3,7 +3,7 @@ id: T-TRK-38
 title: "scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails"
 phase: TRK
 lane: evidence
-status: review
+status: done
 owner: wf12-impl-T-TRK-38
 claimed_at: 2026-11-30T06:40:38Z
 size: S
@@ -78,7 +78,7 @@ D-01: a bound guards against a hang; it must not decide a correct result's verdi
 ## Acceptance criteria
 - [x] M1 (a deliberately quadratic module-names path) is caught: the file fails, with the measured ratio in the handoff; M2 likewise for the locals case.
 - [x] `pnpm vitest run packages/translate/test/scale-translate.test.ts` alone, 200 runs → 200 green (a loop in the worktree; record the load average at start and end and the worst ratio seen per case).
-- [ ] 3 full `pnpm check` runs in the worktree under load → no failure of this file in any of them; the load average of each run recorded (at least one at load 30 or more on this 32-core machine). **Partly met** (4 full runs, the file green in all 4; the highest load at the file's run was 28.07, not 30: see the handoff, Deviations 1).
+- [x] 3 full `pnpm check` runs in the worktree under load → no failure of this file in any of them; the load average of each run recorded (at least one at load 30 or more on this 32-core machine). **Met except the load-30 clause, accepted by the reviewer as a deviation** (4 implementer full runs plus the reviewer's, the file green in all 5; the highest load at the file in a full run was 28.07; load above 30 covered by the 200-run loop up to 46.96: see the handoff, Deviations 1, and the reviewer entry).
 - [x] `pnpm typecheck:packages` → exit 0.
 - [x] `node scripts/check-plan.mjs` exits 0.
 
@@ -132,3 +132,27 @@ D-01: a bound guards against a hang; it must not decide a correct result's verdi
   3. The `TSL_SCALE_LOG` env hook is new (one append per case, off by default), added so the acceptance's "worst ratio per case" and the loaded runs can be read off passing runs (vitest hides a passing test's console output here).
 - Open: none.
 - Next: a reviewer can repeat any measurement with `TSL_SCALE_LOG=$PWD/.tmp/scale.log pnpm vitest run packages/translate/test/scale-translate.test.ts` and read the ratios from that file.
+
+### 2026-11-30T09:50Z · wf12-rev-T-TRK-38 · review → done
+- Verdict: **approved**. Reviewed from the worktree, code commit 74b48bed after the rebase onto main fc74e1c9 (it was fe75cf90 before).
+- §9.1 diff: `git diff --stat main...HEAD` lists only `packages/translate/test/scale-translate.test.ts` and this task file, both inside touches or the task's own file. Nothing changed under `packages/translate/src`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. Deliverables: (a) is a median of 7 interleaved runs, (b) is n vs n/4 with MAX_RATIO 8, (c) is `process.threadCpuUsage` with a wall fallback, and (d) drops the full translation before each full run. Titles, cases and sizes are unchanged. `BUDGET_MS` stays 10 000 and stays a wall-clock hang guard. Pitfalls are respected: the threshold was not relaxed relative to the gap, since 8 sits a factor 2 from both 4 and 16, the same proportion as before (MAX_RATIO 3 at a 2x gap sat a factor 1.5 from linear). No src change.
+- §9.2 acceptance, re-run by the reviewer:
+  - one run alone with `TSL_SCALE_LOG`, load 4.53: 5/5 green; ratios locals 4.31, class 3.93, top-level 4.23.
+  - 200 runs alone in a loop: **200 passed, 0 failed**. Start 08:57:16Z, load 4.41 7.05 10.53. End 09:17:42Z, load 7.01 9.38 10.18. Load at the cases was 3.56 to 15.74. Ratios: locals 3.85 to 4.81 (p50 4.32), class 3.64 to 4.41 (p50 4.09), top-level 3.66 to 4.77 (p50 4.23). The coordinator's policy of 2026-11-30 asks for a sample of 50 ("reviewer sampled 50 (policy 2026-11-30)"). The full 200 had already run when that note arrived, so the sample is exceeded. No 8-way parallel batch was run, so that a second heavy command would not share the machine with the full check.
+  - M1 (`lean-names.ts` forDeclaration: `moduleReserved(declared.module)` replaced by `reservedLayer(moduleDeclarationNames(modules.get(declared.module), root))`, the per-declaration shape): exit 1. "5,000 methods of one class" failed (median of 1 run, ratio 16.61, fastest 5000 wall 11113 ms, over the budget). "5,000 top-level functions" failed on the ratio (17.16, 6465 ms wall, under the budget). Locals stayed green (4.21). **Killed.** Restored with `git checkout --`.
+  - M2 (`scoped-names.ts` `bind` copies `t.bound` and `t.taken` on each binding, the reviewer's own form of the mutation): exit 1. "20,000 locals in one function" failed (ratio 17.75, 15151 ms wall). The other 4 stayed green. **Killed.** Restored.
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"). `node scripts/check-plan.mjs` → exit 0 (534 tasks valid; 2 warnings, the stale trackers expected on a branch).
+- §9.3 independent probes (extra mutations, not in the task):
+  - M3, a mild per-declaration linear scan of the module's functions (one pass) in forDeclaration, with main's old test copied beside the new one: both versions green twice. The new test measured class 5.31 / 5.40 and top-level 5.34 / 5.81. A mild quadratic term at this size escapes both versions, the old as well as the new. No regression in sensitivity.
+  - M3b, the same scan done 4 times: the new test killed top-level (8.88, 8.49) and missed class (6.41, 7.08). The old test killed class (3.27, 3.12) and top-level (3.57, 3.52). The reason: the n/4 split dilutes a weak quadratic term with the linear part. For a regression of pure quadratic shape, the real failure mode (M1, M2), both versions kill at ratios of 16 to 18. For a mild added O(n²) term the new test is somewhat less sensitive than the old. This is the trade the task asked for (D-01: the verdict must not depend on load). The class case still fails at about 4x of M3b. Recorded as an observation, not a finding.
+  - Survivors of the task's mutations: none.
+- §9.5 full gate, once, on the rebased tree c2ca5933. Detached, `TSL_SCALE_LOG` set. Start 09:20:50Z, load 8.13 9.31 10.02. Exit 1, `ratchet: 11978 tests, 1 unexpected failure(s), 3 known failure(s)`. The 90 other steps of the STEP-SUMMARY are ok, including every check-step from 49 up.
+  - This file is green in the full run: locals 4.00, class 4.01, top-level 4.23, load 7.18 to 9.73.
+  - The one unexpected failure is `packages/cli/test/drt.test.ts` "TSL_ORACLE_BUILD_TIMEOUT sets the bound when the flag is absent; …". `lake env lean --version` reported "". This is the known drt.test.ts fake-lake load flake that the task brief lists. Re-run alone (§11.10): `pnpm vitest run packages/cli/test/drt.test.ts` → 30/30 passed, load 7.19 9.19 9.45.
+  - **baseline-only: yes**, per the brief's rule for this listed flake.
+- R4: the task lists no regenerated artifact (test file only). `git status` was clean after the full run.
+- Deviations judged:
+  1. Load 30 or more in a full run: **accepted**. The clause is meant to test the verdict under load. That is covered by the implementer's 200-run loop at loads up to 46.96 (worst ratio 5.18, 0.65 of the threshold) and the vitest phase at 38.9. It is also covered by design: the thread CPU clock does not count time spent waiting for a core. The reviewer cannot make the load either: the machine is at 4 to 16, and the other waves do not load it this high now. A later full check at load 30 or more that fails this file would reopen T38.
+  2. `threadCpuUsage` instead of `cpuUsage`: **accepted**. vitest runs with `pool: "threads"` (vitest.config.ts:21), so `process.cpuUsage` would count sibling test files. The fallback is exercised.
+  3. `TSL_SCALE_LOG` hook: **accepted**. Off by default, it only appends to a file the caller names, and it is the means the reviewer used to read these ratios.
+- Open: none.
