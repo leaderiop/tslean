@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -68,7 +68,7 @@ describe("ts-lean verify --project: an overloaded function declaration is one re
     expect(`${r.stdout}${r.stderr}`).not.toContain("internal error")
     expect(`${r.stdout}${r.stderr}`).not.toContain("duplicate declaration id")
     expect([0, 1]).toContain(r.code)
-    expect(existsSync(report)).toBe(true)
+    // The report was written (a missing file throws here).
     const doc = JSON.parse(readFileSync(report, "utf8")) as { verdict: string; declarations: { id: string; extraction: { status: string; codes?: string[] } }[] }
     expect(["pass", "fail"]).toContain(doc.verdict)
     const rows = doc.declarations.filter((d) => d.id === "v:src/o.ts#pick")
