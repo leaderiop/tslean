@@ -3,9 +3,9 @@ id: T-CHK-47
 title: "The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf13-impl-T-CHK-47
+claimed_at: 2026-11-30T09:26:14Z
 size: L
 priority: normal
 depends_on: [T-CHK-40, T-FLOW-29, T-P5-05]
