@@ -349,10 +349,11 @@ function promiseAllCall(ctx: LowerContext, call: Node): Node | undefined {
   if (callee.kind !== SyntaxKind.PropertyAccessExpression) return undefined
   const access = callee as unknown as { expression: Node; name: Node }
   if (nameOf(access.name) !== "all" || access.expression.kind !== SyntaxKind.Identifier) return undefined
+  // The global's own symbol (not canonicalized): a `Promise` reached through an alias is not recognized here, and its
+  // `Promise.all` is refused by the call lowering as one that is not awaited (TSL-E406).
   const symbol = certain(() => ctx.adapter.symbolAt(access.expression))
   if (symbol === undefined) return undefined
-  const target = certain(() => ctx.adapter.canonicalSymbol(symbol))
-  return ctx.adapter.symbolName(target) === "Promise" && isEsDeclaration(ctx.adapter, target) ? callee : undefined
+  return ctx.adapter.symbolName(symbol) === "Promise" && isEsDeclaration(ctx.adapter, symbol) ? callee : undefined
 }
 
 function lowerPromiseAll(ctx: LowerContext, awaitNode: Node, call: Node, type: TsirType): Lowered {

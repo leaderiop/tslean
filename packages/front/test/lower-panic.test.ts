@@ -96,6 +96,8 @@ const FIXTURES: readonly Target[] = [
   // T-CHK-43: inference from the call's resolved signature (a union-of-records argument, shared union members, widened and kept literals, the occurrence rule on a callback).
   { fixture: "mono-inference" },
   { fixture: "effect-adapter", keepEffects: true },
+  // T-P5-05: the async adapter (awaited calls, Promise.all, the awaited result and contextual types, the scheduling and shared-state refusals).
+  { fixture: "adapter-async" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`

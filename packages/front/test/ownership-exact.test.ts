@@ -911,7 +911,6 @@ describe("a non-record value handed to a library or external call expecting a re
     ["nrExtArrayOf", 516, "structural flow of argument 1 of es/ArrayConstructor#of (number[]) into its parameter type Len: the value there is an array"],
     ["nrExtFill", 517, "structural flow of argument 1 of es/Array#prototype.fill (number[]) into its parameter type Len: the value there is an array"],
     ["nrExtMapSet", 518, "structural flow of argument 2 of es/Map#prototype.set (number[]) into its parameter type Len: the value there is an array"],
-    ["nrExtPromise", 519, "into its parameter type Len: the value there is an array"],
     ["nrExtArrayFromElements", 520, "into its parameter type Len at `[]`: the value there is an array"],
     ["nrExtStringOf", 522, "into its parameter type Len: the value there is a string"],
     // Second review: the elements a string (its characters), a Map (its
@@ -931,6 +930,13 @@ describe("a non-record value handed to a library or external call expecting a re
     const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E305" && d.span.file === REL && d.span.line === line)
     expect(diagnostic?.message).toContain(why)
     expect(result.realmReliances.map((r) => r.decl)).not.toContain(`v:${REL}#${name}`)
+  })
+
+  it("nrExtPromise (line 519) is refused TSL-E407 before its argument is related: `Promise.resolve` is a scheduling operation of the async adapter (T-P5-05, EL-COMP-011 §11)", async () => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, "nrExtPromise")).toEqual({ status: "refused", codes: ["TSL-E407"] })
+    const diagnostic = result.program.diagnostics.find((d) => d.code === "TSL-E407" && d.span.file === REL && d.span.line === 519)
+    expect(diagnostic?.message).toContain("`Promise.resolve`")
   })
 
   it("nrExtSetConstructor (line 521) is refused TSL-E205 by kind: the array's element type is not the constructed Set's (T-BLT-24, C03.23)", async () => {
