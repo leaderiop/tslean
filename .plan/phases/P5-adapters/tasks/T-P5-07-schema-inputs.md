@@ -3,7 +3,7 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf10-impl-T-P5-07
 claimed_at: "2026-11-30T05:03:35Z"
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-07 — Effect Schema as input domains (DRT arbitraries and assumption discharge)
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-03](../../P4-drt/tasks/T-P4-03-arbitraries.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -124,3 +124,15 @@ This turns the most common Effect boundary into checked evidence rather than tru
 - Baseline-only: not re-run (the implementer need not run the full gate; the diff since the 34c476ec full run touches only the test file). The reviewer's full run is still due (§9 step 5).
 - Flakes: none. Load average: `35.70 33.79 38.48`.
 - Next: re-review (§9 steps 1–4 on the new diff, then the full gate on the rebased tree).
+
+### 2026-11-30T07:45Z · wf10-rev-T-P5-07 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P5-07-schema-inputs` at c7fb7b0d (base 9044b497), PROTOCOL §9 steps 1–4 on the new diff (b00ed422..c7fb7b0d: the task file and `packages/drt/test/schema.test.ts` only); the full gate was not run (outcome is not approve).
+- Step 1: diff vs main = the same four files, all in touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1–F5 and the T-P5-12 nit (916e7dfc on main) are addressed as described. Deviations 1–3 stay accepted.
+- Step 2: `pnpm vitest run packages/drt/test/schema.test.ts` → exit 0, 15 passed.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (531 tasks valid, 2 warnings: T-P2-33/T-P4-14 overlap, stale tracker expected on a branch).
+- Step 3 (independent mutations, 22 run against `schema.test.ts`, 18 killed, 4 survived): the 12 mutants of the first review (all killed now, including the five former survivors), plus 10 new ones: killed: shrinking restored, `Schema.isSchema` dropped in `loadSchema`, shadow check dropped at `typeof`, no-case guard dropped, function-expression visit dropped, type parameters not counted as shadowing. Survivors: the cycle guard (N3), the applied-alias check (N5: equivalent, a non-generic alias with type arguments is a TS error and the generic check refuses a generic one), a const without an initializer registered (N7: conservative, `loadSchema` rejects an undefined value), and the outside count reading the wrong argument (N10, F6 below).
+- Findings (fix, then re-request review):
+  - [ ] **F6 (soundness of the record): `dischargeInputDomain` is only tested at `param: 0`.** Mutant `!inSchemaDomain(schema, args[domain.param])` → `!inSchemaDomain(schema, args[0])` in `packages/drt/src/schema.ts` survives: for a domain at parameter 1 (e.g. `twice#1`, or any corpus function whose schema parameter is not first) the record would check parameter 0 and could read `ASSUMED → validated` while every argument at the domain's parameter is outside the schema. Add a test that discharges a domain with `param: 1` (e.g. a `SchemaParam { param: 1, schemaId, schema: RoleName }` over tuples whose position 0 is in `RoleName` and position 1 is `"ABC"`, and the reverse) and expects `after: "ASSUMED"` with the right `outside` count, plus `validated` when only position 1 is in the domain.
+  - [ ] **F7 (nit): the alias cycle guard is untested.** Mutant dropping `|| seen.has(name)` in `schemaOfTypeNode` (`packages/front/src/adapters/effect.ts`) survives; without it a circular alias pair (`type C1 = C2; type C2 = C1`, a TS error but valid syntax) recurses without bound (a RangeError from the front instead of "no domain"). Add `type C1 = C2`, `type C2 = C1`, `export const cyclic = (x: C1): string => ""` to the narrowness fixture and expect no domain.
+- Mutation script: the reviewer's private scratchpad `wf10-rev-T-P5-07/rev2-p507-mutate.mjs` (22 mutants, each restored; `git status` after: clean).
+- Load average during review: `33.83 33.57 37.96`.
