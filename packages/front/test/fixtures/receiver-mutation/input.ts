@@ -146,6 +146,21 @@ export const interiorLength = (): number => { const a = [1, 2]; a.length = 0; re
 export const interiorCompound = (): number => { let o = { n: 1 }; o.n += 1; return o.n }
 export const interiorInLambda = (): number[] => [1, 2].map((x) => { const o = { n: 0 }; o.n = x; return o.n })
 
+// --- T-P0-48: still refused (TSL-E314). The re-admitted shape (`interior/input.ts`) is a depth-1 field
+// assignment on a `let` record local initialised by fresh storage whose every other use is a field or index
+// read or `return o`; each of these breaks one condition.
+export const keptIndexLet = (): number[] => { let a = [1, 2]; a[0] = 9; return a }
+export const keptLengthLet = (): number => { let a = [1, 2]; a.length = 0; return a.length }
+export const keptReturnedInArray = (): { n: number }[] => { let o = { n: 1 }; o.n = 2; return [o] }
+export const keptClosureAfter = (): number => { let o = { n: 1 }; o.n = 5; const f = (): number => o.n; return f() }
+export const keptReboundToParam = (q: { n: number }): number => { let o = { n: 1 }; o = q; o.n = 2; return q.n }
+export const keptPassedToCall = (): number => { let o = { n: 1 }; o.n = 2; return readN(o) }
+export const keptStoredInField = (): number => { let o = { n: 1 }; const h = { o }; o.n = 2; return h.o.n }
+export const keptNested = (): number => { let o = { a: { n: 1 } }; o.a.n = 7; return o.a.n }
+export const keptSelfStore = (): number => { let o = { n: 1, k: { n: 0 } }; o.k = o; o.n = 5; return o.k.n }
+export const keptCapturedInLambdaBody = (xs: readonly number[]): number[] => { let o = { n: 0 }; return xs.map((x) => { o.n = x; return o.n }) }
+const readN = (b: { n: number }): number => b.n
+
 // --- accepted: a whole-local rebinding is the emission, and a rebuilt value carries the update ---
 
 export const rebindWhole = (): number => { let o = { n: 1 }; o = { n: 2 }; return o.n }

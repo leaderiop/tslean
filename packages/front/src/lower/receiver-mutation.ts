@@ -1,4 +1,4 @@
-import { walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
+import { exprParts, placeExprs, stmtParts, walkExpr, walkStmts, type Diagnostic, type Place, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { CODES } from "../diagnostics.ts"
 import { freshnessWitness, isFreshStorage, writeCallOf, type WriteCall } from "../value-sources.ts"
 import { localSourceName } from "./context.ts"
@@ -110,9 +110,10 @@ export function refuseReceiverMutation(
  * (`const b = a; a[0] = 9; b[0]`), a closure that reads the local
  * (`const f = () => o.n; o.n = 5; f()`), a `let` initialised from a parameter,
  * and every nested place (`o.items[0] = 1` under an earlier `const e = o.items`).
- * Deciding that a given place is unaliased needs the escape analysis of
- * T-P3-02/T-P3-08, which is not wired. Until it is, every interior assignment
- * is refused; rebuild the value instead (`o = { ...o, n: 2 }`). */
+ * Deciding that a given place is unaliased in general needs the escape analysis
+ * of T-P3-02/T-P3-08, which is not wired. Until it is, every interior assignment
+ * is refused (rebuild the value instead: `o = { ...o, n: 2 }`) except the one
+ * syntactic shape {@link admittedInteriorAssignments} proves unaliased (T-P0-48). */
 export interface InteriorAssignment {
   readonly stmt: Extract<TsirStmt, { k: "assign" }>
   /** The place, rendered for the message (`o.n`, `xs[…]`, `b.items[…]`). */
@@ -130,13 +131,119 @@ function renderPlace(place: Place, names: ReadonlyMap<string, string>): string {
   }
 }
 
-/** Every assignment whose target is not a whole local, in walk order. */
+type AssignStmt = Extract<TsirStmt, { k: "assign" }>
+
+/** The interior assignments of `root` that need no refusal (T-P0-48): a DEPTH-1 FIELD place `o.f` (plain or
+ * compound) whose root `o` is
+ *
+ * - declared by a `let` (`mutable`) of a record type (`ref`), initialised by fresh storage
+ *   (`isFreshStorage`, `value-sources.ts`: an object literal, a spread, a conditional of fresh arms, …);
+ * - used only in the function body (or lambda body) that declares it: no lambda captures it, and no
+ *   occurrence lies in another lambda or a `genBlock`;
+ * - otherwise used only as the base of a field or index READ (`o.f`, `o[k]`), as the root of another
+ *   such depth-1 field assignment, and as the whole operand of `return o`.
+ *
+ * Every other occurrence (a bare `o` bound, passed, stored, captured, compared or iterated, a whole-local
+ * rebinding `o = …`, a deeper or index place rooted at `o`) can make a second name hold the value, so the
+ * root is not admitted and all its interior assignments stay TSL-E314. Then no other name, element,
+ * closure or callee can observe `o`, and the emitted rebinding `o := { o with f := v }` IS the JavaScript
+ * update. An index place stays refused whatever its root: the translator has no emission for it
+ * (`packages/translate/src/stmt.ts`, TSL-E500), and an array's `length` is no record field. */
+export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr): ReadonlySet<AssignStmt> {
+  /** A frame is the body a local lives in: the root, a lambda body, a `genBlock` body. */
+  type Frame = object
+  const declared = new Map<string, Frame>()
+  const occurrences: { readonly local: string; readonly frame: Frame }[] = []
+  const candidates: { readonly stmt: AssignStmt; readonly local: string; readonly frame: Frame }[] = []
+  const bad = new Set<string>()
+  const localRef = (expr: TsirExpr): string | undefined =>
+    expr.k === "var" && String(expr.ref).startsWith("l:") ? String(expr.ref) : undefined
+  const placeRoot = (place: Place): string => (place.k === "local" ? String(place.local) : placeRoot(place.base))
+  const visitStmts = (stmts: readonly TsirStmt[], frame: Frame): void => {
+    for (const s of stmts) visitStmt(s, frame)
+  }
+  const visitParts = (parts: readonly (TsirExpr | readonly TsirStmt[])[], frame: Frame, blockFrame: () => Frame): void => {
+    for (const part of parts) {
+      if (Array.isArray(part)) visitStmts(part as readonly TsirStmt[], blockFrame())
+      else visitExpr(part as TsirExpr, frame)
+    }
+  }
+  const visitStmt = (s: TsirStmt, frame: Frame): void => {
+    switch (s.k) {
+      case "let":
+        if (s.mutable && s.type.k === "ref" && s.init !== null && isFreshStorage(s.init)) declared.set(String(s.id), frame)
+        if (s.init !== null) visitExpr(s.init, frame)
+        return
+      case "assign": {
+        const target = s.target
+        if (target.k === "field" && target.base.k === "local") {
+          candidates.push({ stmt: s, local: String(target.base.local), frame })
+        } else {
+          // A whole-local rebinding, a deeper or an index place: the root is not admitted.
+          bad.add(placeRoot(target))
+          for (const e of placeExprs(target)) visitExpr(e, frame)
+        }
+        visitExpr(s.value, frame)
+        return
+      }
+      case "return": {
+        const returned = s.value === null ? undefined : localRef(s.value)
+        if (returned !== undefined) {
+          occurrences.push({ local: returned, frame })
+          return
+        }
+        break
+      }
+      case "genBlock":
+        visitStmts(s.body, {})
+        return
+      default:
+        break
+    }
+    // Nested statement blocks (`if`, loops, `try`, `switch`) run in the same body.
+    visitParts(stmtParts(s), frame, () => frame)
+  }
+  const visitExpr = (e: TsirExpr, frame: Frame): void => {
+    const bare = localRef(e)
+    if (bare !== undefined) {
+      bad.add(bare)
+      return
+    }
+    if (e.k === "field" || e.k === "index") {
+      const base = localRef(e.k === "field" ? e.obj : e.arr)
+      if (base !== undefined) {
+        occurrences.push({ local: base, frame })
+        if (e.k === "index") visitExpr(e.index, frame)
+        return
+      }
+    }
+    if (e.k === "lambda") {
+      for (const captured of e.captures) bad.add(String(captured))
+      const body: Frame = {}
+      if (Array.isArray(e.body)) visitStmts(e.body as readonly TsirStmt[], body)
+      else visitExpr(e.body as TsirExpr, body)
+      return
+    }
+    // Any other statement block held by an expression runs in a body of its own.
+    visitParts(exprParts(e), frame, () => ({}))
+  }
+  if (Array.isArray(root)) visitStmts(root as readonly TsirStmt[], {})
+  else visitExpr(root as TsirExpr, {})
+  for (const { local, frame } of [...occurrences, ...candidates]) {
+    if (declared.get(local) !== frame) bad.add(local)
+  }
+  return new Set(candidates.filter((c) => declared.has(c.local) && !bad.has(c.local)).map((c) => c.stmt))
+}
+
+/** Every assignment whose target is not a whole local, in walk order, except the
+ * unaliased ones {@link admittedInteriorAssignments} admits. */
 export function findInteriorAssignments(root: readonly TsirStmt[] | TsirExpr): InteriorAssignment[] {
   const found: InteriorAssignment[] = []
   const names = new Map<string, string>()
+  const admitted = admittedInteriorAssignments(root)
   const stmt = (s: TsirStmt): void => {
     if (s.k === "let") names.set(String(s.id), s.name)
-    if (s.k === "assign" && s.target.k !== "local") found.push({ stmt: s, place: "" })
+    if (s.k === "assign" && s.target.k !== "local" && !admitted.has(s)) found.push({ stmt: s, place: "" })
   }
   if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt })
   else walkExpr(root as TsirExpr, { stmt })

@@ -1,13 +1,18 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr } from "@ts-lean/tsir"
+import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
-import { findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
+import { admittedInteriorAssignments, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
 import { localSourceName } from "../src/lower/context.ts"
-import { extractProgram } from "../src/extract.ts"
+import { extractProgram, extractTypeValid } from "../src/extract.ts"
+import { indexProgram } from "../../translate/src/program.ts"
+import { errorTypeOf } from "../../translate/src/funs.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../../translate/src/lean-names.ts"
+import { HEADER, lean, moduleText } from "../../translate/test/support/lean-probe.ts"
 import { extractCached } from "./support/extract-cache.ts"
 import { exprPositions, lit, meta, stmtPositions } from "../../tsir/test/support/positions.ts"
 
@@ -135,7 +140,7 @@ describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () =>
   it("refuses every interior assignment, whatever the root (the aliased `let` shapes built and returned the stale value in Lean)", () => {
     for (const name of [
       "interiorAliasField", "interiorAliasIndex", "interiorAliasParam", "interiorAliasClosure", "interiorNested",
-      "interiorConst", "interiorParamField", "interiorParamIndex", "interiorLength", "interiorCompound", "interiorInLambda",
+      "interiorConst", "interiorParamField", "interiorParamIndex", "interiorLength", "interiorInLambda",
     ]) {
       expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     }
@@ -144,6 +149,136 @@ describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () =>
 
   it("keeps a whole-local rebinding extracted (the emission carries it)", () => {
     for (const name of ["rebindWhole", "rebindSpread"]) expect(status(name), name).toMatchObject({ status: "extracted" })
+  })
+
+  it("T-P0-48: re-admits the unaliased depth-1 field assignment on a fresh `let` record local (`let o = { n: 1 }; o.n += 1; return o.n`)", () => {
+    expect(status("interiorCompound")).toMatchObject({ status: "extracted" })
+  })
+
+  it("T-P0-48: every shape that breaks one condition of the re-admission stays TSL-E314", () => {
+    for (const name of [
+      // an element or `length` place (no emission of an index write; `length` is no record field)
+      "keptIndexLet", "keptLengthLet",
+      // another holder: an array element, a closure, a rebinding to a parameter,
+      // a user call's argument, a field of another object, the value itself
+      "keptReturnedInArray", "keptClosureAfter", "keptReboundToParam", "keptPassedToCall",
+      "keptStoredInField", "keptSelfStore",
+      // a place deeper than one field, even unaliased
+      "keptNested",
+    ]) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
+    }
+    // A lambda that writes the outer local is refused before (TSL-E302, a closure mutating a capture).
+    expect(status("keptCapturedInLambdaBody")).toMatchObject({ status: "refused", codes: ["TSL-E302"] })
+  })
+})
+
+/** T-P0-48: each condition of the re-admission on its own, by TSIR surgery on the lowered bodies (the extracted fixture
+ * cannot separate them: a closure that reads `o` both captures it and reads it in another body). */
+describe("T-P0-48 admittedInteriorAssignments, one condition at a time", async () => {
+  const kept = await extractProgram("packages/front/test/fixtures/receiver-mutation/tsconfig.json", { repoRoot: repositoryRoot(), keepReceiverMutation: true, reportOwnershipOnly: true })
+  const body = (name: string): TsirStmt[] => {
+    const fn = kept.program.modules.flatMap((m) => m.functions).find((f) => f.id === `v:${REL}#${name}`)
+    if (fn === undefined) throw new Error(`${name} not in the kept IR`)
+    return JSON.parse(JSON.stringify(fn.body)) as TsirStmt[]
+  }
+  /** Rewrites every node of `root` for which `edit` returns a replacement. */
+  const rewrite = (root: unknown, edit: (node: Record<string, unknown>) => unknown): unknown => {
+    if (Array.isArray(root)) return root.map((x) => rewrite(x, edit))
+    if (root === null || typeof root !== "object") return root
+    const replaced = edit(root as Record<string, unknown>)
+    const node = (replaced ?? root) as Record<string, unknown>
+    return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, rewrite(v, edit)]))
+  }
+
+  it("admits the compound field assignment of `interiorCompound` (the control for the surgery below)", () => {
+    expect(admittedInteriorAssignments(body("interiorCompound")).size).toBe(1)
+    expect(findInteriorAssignments(body("interiorCompound"))).toEqual([])
+  })
+
+  it("a lambda that reads `o.n` is refused even when it does not list `o` as a capture (the body check)", () => {
+    const stripped = rewrite(body("keptClosureAfter"), (n) => (n["k"] === "lambda" ? { ...n, captures: [] } : undefined)) as TsirStmt[]
+    expect(admittedInteriorAssignments(stripped).size).toBe(0)
+  })
+
+  it("a lambda that captures `o` is refused even when its body does not read it (the capture check)", () => {
+    const stripped = rewrite(body("keptClosureAfter"), (n) =>
+      n["k"] === "lambda" ? { ...n, body: { k: "lit", value: 1, type: { k: "num" }, span: n["span"] } } : undefined,
+    ) as TsirStmt[]
+    expect(admittedInteriorAssignments(stripped).size).toBe(0)
+  })
+
+  it("an index place on an admissible root stays refused (no emission of an index write)", () => {
+    const span = { file: REL, start: 0, end: 0, line: 1, column: 1 }
+    // A field PLACE has a `base` (a field expression has an `obj`).
+    const indexed = rewrite(body("interiorCompound"), (n) =>
+      n["k"] === "field" && "base" in n ? { k: "index", base: n["base"], index: { k: "lit", value: 0, type: { k: "num" }, span } } : undefined,
+    ) as TsirStmt[]
+    expect(indexed.some((s) => s.k === "assign" && s.target.k === "index")).toBe(true)
+    expect(admittedInteriorAssignments(indexed).size).toBe(0)
+  })
+})
+
+/** T-P0-48: the re-admitted interior assignment in the real Lean compiler against a fresh Node run. Every function of
+ * `interior/input.ts` is extracted (none refused), and each row's Node value is a `#guard` on the emitted Lean. */
+describe("T-P0-48 re-admitted interior assignment: Lean agrees with Node", () => {
+  const INTERIOR = "packages/front/test/fixtures/receiver-mutation/interior"
+  const INTERIOR_REL = `${INTERIOR}/input.ts`
+  interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly node: unknown; readonly field?: string }
+  const ROWS: readonly Row[] = [
+    // the acceptance shape: `let o = { n: 0 }; o.n += 1; return o` is `{ n: 1 }`
+    { fn: "readmitBump", args: [], node: 1, field: "n" },
+    { fn: "readmitFields", args: [4], node: 25 },
+    { fn: "readmitFields", args: [-30], node: -9 },
+    { fn: "readmitFields", args: [NaN], node: NaN },
+    { fn: "readmitBranch", args: [true], node: 5 },
+    { fn: "readmitBranch", args: [false], node: 3 },
+    { fn: "readmitLoop", args: [3], node: 303 },
+    { fn: "readmitLoop", args: [0], node: 0 },
+    { fn: "readmitInLambda", args: [[1, 2, 3]], node: [2, 4, 6] },
+    { fn: "readmitInLambda", args: [[]], node: [] },
+    { fn: "readmitConditionalInit", args: [true], node: 11 },
+    { fn: "readmitConditionalInit", args: [false], node: 12 },
+  ]
+  const term = (v: unknown): string => {
+    if (typeof v === "boolean") return v ? "true" : "false"
+    if (typeof v === "number") {
+      if (Number.isNaN(v)) return "TsLean.JsNum.nan"
+      if (!Number.isInteger(v)) throw new Error(`no exact Lean term for ${v}`)
+      return `(TsLean.JsNum.int ${v < 0 ? `(${BigInt(v)})` : BigInt(v)})`
+    }
+    if (Array.isArray(v)) return `[${v.map(term).join(", ")}]`
+    throw new Error(`no Lean term for ${String(v)}`)
+  }
+
+  it("every re-admitted function is extracted and its Lean value is the Node value", { timeout: 600000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${INTERIOR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+    const mine = outcomes.filter((o) => o.decl.startsWith(`v:${INTERIOR_REL}#`))
+    expect(mine.map((o) => o.decl.split("#")[1]).sort()).toEqual([...new Set(ROWS.map((r) => r.fn))].sort())
+    expect(mine.filter((o) => o.status !== "extracted")).toEqual([])
+    const mod = program.modules.find((m) => m.path === INTERIOR_REL)!
+    const index = indexProgram([mod])
+    const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
+    const exports = (await import(pathToFileURL(resolve(repositoryRoot(), INTERIOR_REL)).href)) as Record<string, (...xs: unknown[]) => unknown>
+    const guards = ROWS.map((row) => {
+      const result = exports[row.fn]!(...row.args)
+      const node = row.field === undefined ? result : (result as Record<string, unknown>)[row.field]
+      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map(term).join(" ")})`
+      const value = row.field === undefined ? "v" : `v.${row.field}`
+      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}): Node ${JSON.stringify(node)}\n#guard (match ${call}.run with | some (.ok v) => decide (${value} = ${term(node)}) | _ => false)`
+    })
+    const emitted = moduleText(mod).join("\n")
+    // The emission is the root rebinding the whole-local form already had.
+    expect(emitted).toContain("o := { o with n :=")
+    const text = `${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(INTERIOR_REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
+    const run = await lean(text, { name: "ProbeT_P0_48" })
+    expect(run.output).not.toContain("error")
+    expect(run.status).toBe(0)
+    // Control: the pre-update value (`readmitBump().n` = 0) is rejected by the same probe.
+    const wrong = `#guard (match (readmitBump${generic.has("readmitBump") ? " (ε := Empty)" : ""}).run with | some (.ok v) => decide (v.n = TsLean.JsNum.int 0) | _ => false)`
+    const control = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(INTERIOR_REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "ProbeT_P0_48" })
+    expect(control.status).not.toBe(0)
   })
 })
 
