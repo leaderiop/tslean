@@ -397,6 +397,63 @@ describe("the asynchronous adapter agrees with the synchronous one where the rev
   })
 })
 
+/* T-TRK-37 (T37): the asynchronous adapter returns everything lake wrote. Node may emit a child's `exit` before the last
+ * chunk of its stdout or stderr has been read; an adapter that settles on `exit` and destroys the pipes then loses that
+ * output (an empty version line: a spurious "not the pinned version"; an empty build error: a reasonless failure). Here
+ * the line is written by a child the lake left behind, after the lake itself exited, so `exit` always comes first. */
+describe("the asynchronous adapter reads lake's output until the pipes close, not until lake exits (T-TRK-37)", { timeout: 60000 }, () => {
+  const VERSION = "Lean (version 4.34.0, aarch64-apple-darwin, commit 0, Release)"
+  const ERROR = "error: TsLean/A.lean:3:4: unknown identifier 'frobnicate'"
+  /** `lake env ...` prints the version and `lake build` the error (exit 1), each from a background child that writes
+   * 0.2 s after the lake process has exited. */
+  const lateLake = (): string => {
+    const lake = join(temp(), "lake")
+    writeFileSync(lake, `#!/bin/sh\nif [ "$1" = "env" ]; then (sleep 0.2; echo "${VERSION}") & exit 0; fi\n(sleep 0.2; echo "${ERROR}" >&2) &\nexit 1\n`)
+    execFileSync("chmod", ["755", lake])
+    return lake
+  }
+
+  it("versionAsync returns the version line a child wrote after lake exited", async () => {
+    const tc = processToolchain({ path: lateLake(), source: "TSL_LAKE" }, { timeoutMs: 20000 })
+    expect(await tc.versionAsync!(temp())).toBe(VERSION)
+  })
+
+  it("buildAsync returns the build error a child wrote to stderr after lake exited 1", async () => {
+    const workspace = temp()
+    const run = await processToolchain({ path: lateLake(), source: "TSL_LAKE" }, { timeoutMs: 20000 }).buildAsync!(workspace, ["tsl-oracle"])
+    expect(run.exit).toBe(1)
+    expect(run.diagnostics.map((d) => `${d.severity}: ${d.file}:${d.line}:${d.column}: ${d.message}`)).toEqual(["error: TsLean/A.lean:3:4: unknown identifier 'frobnicate'"])
+  })
+
+  it("the bound still fires when a child lake left behind holds the pipes open after lake exited: LeanToolchainTimeout, the child killed", async () => {
+    const pids = join(temp(), "pids")
+    const lake = join(temp(), "lake")
+    writeFileSync(lake, `#!/bin/sh\nsh -c 'trap "" TERM; echo $$ >> ${pids}; sleep 1000' &\nexit 0\n`)
+    execFileSync("chmod", ["755", lake])
+    const tc = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 1000 })
+    const started = Date.now()
+    await expect(tc.buildAsync!(temp(), ["x"])).rejects.toBeInstanceOf(LeanToolchainTimeout)
+    expect(Date.now() - started).toBeLessThan(15000)
+    const child = pidsOf(pids)
+    expect(child.length).toBeGreaterThan(0)
+    for (const pid of child) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+
+  it("an abort signal stops a call whose lake already exited but whose child holds the pipes open", async () => {
+    const pids = join(temp(), "pids")
+    const lake = join(temp(), "lake")
+    writeFileSync(lake, `#!/bin/sh\nsh -c 'echo $$ >> ${pids}; sleep 1000' &\nexit 0\n`)
+    execFileSync("chmod", ["755", lake])
+    const controller = new AbortController()
+    const outcome = processToolchain({ path: lake, source: "TSL_LAKE" }, { timeoutMs: 600000 }).buildAsync!(temp(), ["x"], { signal: controller.signal }).then(() => "resolved", (e: Error) => e.message)
+    for (let i = 0; i < 100 && !existsSync(pids); i += 1) await new Promise((r) => setTimeout(r, 100))
+    await new Promise((r) => setTimeout(r, 300))
+    controller.abort()
+    expect(await outcome).toMatch(/lake was interrupted/)
+    for (const pid of pidsOf(pids)) expect(await gone(pid), `pid ${pid} is still running`).toBe(true)
+  })
+})
+
 describe("`--root` defaults to the repository that holds the lakefile (T-RUN-09)", () => {
   it("the nearest ancestor of the working directory with a lakefile.toml or lakefile.lean, else the working directory", () => {
     const repo = temp("tsl-oracle-build-root-")
