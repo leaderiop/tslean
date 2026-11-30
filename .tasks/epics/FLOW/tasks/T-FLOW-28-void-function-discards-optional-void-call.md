@@ -3,7 +3,7 @@ id: T-FLOW-28
 title: "A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512)"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: wf7-impl-T-FLOW-28
 claimed_at: "2026-11-30T00:10:11Z"
 size: S
