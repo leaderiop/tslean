@@ -3,7 +3,7 @@ id: T-P3-16
 title: "A parameter reassigned to an allocation and then written: refuse it (TSL-E300), never a pending parameter of a backward function"
 phase: P3
 lane: front
-status: in-progress
+status: review
 owner: wf14-impl-T-P3-16
 claimed_at: "2026-11-30T10:36:38Z"
 size: S
@@ -21,7 +21,7 @@ ccr: null
 
 # T-P3-16 — A parameter reassigned to an allocation and then written
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P0-63 (wf9-impl-T-P0-63 handoff, "Open (pre-existing)"; confirmed identical on `main` by its reviewer, deviation 3). Filed by wf13-hygiene for T-P3-05's area (backward functions over owned parameters).
 
 ## Goal
@@ -70,9 +70,9 @@ Today `analyzeLocalMutation` returns no violation and `pendingParams = [p]` for 
 
 ## Acceptance criteria
 
-- [ ] the new tests fail on `main` and pass on the branch; every T-P0-44 / T-P0-63 test still passes — `pnpm vitest run packages/front/test/ownership-local.test.ts packages/front/test/ownership-integration.test.ts packages/front/test/ownership-params.test.ts` → exit 0
-- [ ] corpus unaffected (the case is masked by `TSL-E313`/`TSL-E314` today) — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → byte-identical
-- [ ] mutation probe: revert the `local.ts` change with the new tests in place → at least the two Goal examples fail
+- [x] the new tests fail on `main` and pass on the branch; every T-P0-44 / T-P0-63 test still passes — `pnpm vitest run packages/front/test/ownership-local.test.ts packages/front/test/ownership-integration.test.ts packages/front/test/ownership-params.test.ts` → exit 0
+- [x] corpus unaffected (the case is masked by `TSL-E313`/`TSL-E314` today) — `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → byte-identical
+- [x] mutation probe: revert the `local.ts` change with the new tests in place → at least the two Goal examples fail
 - [ ] `pnpm check` exits 0 (reviewer's full run, PROTOCOL §9)
 
 ## Pitfalls
@@ -89,3 +89,23 @@ Today `analyzeLocalMutation` returns no violation and `pendingParams = [p]` for 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T11:55Z · wf14-impl-T-P3-16 · in-progress → review
+- Did: `packages/front/src/ownership/local.ts`: `collect` (the depth-0 `assign` branch) also pushes a whole-PARAMETER reassignment to an allocation onto `rebinds` (`storeAllocation` still records the contents, so the per-field contents rule and the T-P0-63 rebuild rule see the store unchanged; locals are untouched: only `params.includes(root)` is pushed); `escapeFinding` computes `rebound` before the pending mark and does not mark a parameter pending when a rebinding can precede the write (`paramRebound`); the refusal message is reworded ("mutation of parameter … after it was rebound to another value (an allocation, or a value allocated elsewhere): the write does not reach the caller's argument"); the header comment and the `Facts.rebinds` doc name the new rule. `packages/front/test/ownership-local.test.ts`: one new `it` next to the T-P0-44 reviewer's rebinding test ("a write through a parameter reassigned to an allocation: TSL-E300, and the parameter is not pending (T-P3-16)"): Goal example 1 (`p = { n: 0 }; p.n = 1`), example 2 in three shapes (`p = { inner: p.inner, tag }`, `p = { inner: p.inner }`, `p = { ...p }` as `spreadUpdate`, then `p.inner.n = 1`), `p = []; p.push(1)` (synthetic `extCall`, the analysis level as under `keepReceiverMutation`), a `for...of` binding over the reassigned parameter; each `TSL-E300` with empty `pendingParams`; controls: reassignment after the write (accepted, pending `[l:f_p]`), inside a loop after the write (`TSL-E300`), in the other `if` arm (accepted, pending `[l:f_p]`), a `let` local reassigned to an allocation then written (accepted, nothing pending).
+- Acceptance:
+  - red first: `pnpm vitest run packages/front/test/ownership-local.test.ts -t T-P3-16` on commit 364a7a71 (tests only, `local.ts` = `main`) → exit 1, 1 failed (received `codes: []`, `pending: ["l:f_p"]`)
+  - `pnpm vitest run packages/front/test/ownership-local.test.ts packages/front/test/ownership-integration.test.ts packages/front/test/ownership-params.test.ts` → exit 0, 3 files, 2372 passed
+  - `pnpm vitest run packages/front` → exit 0, 94 files, 6986 passed
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 goldens byte-identical
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 corpus files byte-identical
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (547 tasks valid, 1 warning: stale tracker, expected on a branch)
+  - `pnpm check`: not run by the implementer (§7: the diff touches no scripts/config/schema); it is the reviewer's full run (§9)
+- Tree: 2743c49dbe3305840d0ab1a17fc9eabae1a927be (before this handoff commit); base f3a5e63a (main has since moved to 8588c7c3; reviewer rebases)
+- Baseline-only: n/a (no full run by the implementer)
+- Probes: (1) `local.ts` reverted to `main`, new tests in place, every `expect` made `expect.soft` → the assertions at lines 915 (example 1), 918/919/920 (example 2, three shapes), 923 (`p.push`), 926 (for-of), 931 (loop control) fail; the controls (930, 932, 937) pass on `main`, as they should. (2) only the `rebinds.push` for parameters removed → killed (test fails). (3) only the pending guard removed (`if (isParam) pending.add(root)`) → killed (test fails on `pending`). 3 mutations, 3 killed, 0 survivors.
+- Regenerated artifacts: unchanged (TSIR goldens and Lean corpus byte-identical; the corpus is masked by TSL-E313/E314, as the task predicted)
+- Flakes: none (load average 25-33 during the runs)
+- Evidence: commits 364a7a71 (red tests), e0318db9 (fix)
+- Deviations: (1) the pending change also applies to the pre-existing non-allocation rebinding (`o = p; o.n = 1`): a parameter is no longer pending for any write a rebinding of it can precede. The Deliverable asks that "the parameter is not pending for that write"; one rule for both rebinding kinds is simpler and consistent (in both, the write does not reach the caller's argument), and the declaration is refused anyway (spec 007 §13). No existing test asserted pending on that refused shape; all pass. Accept or reject.
+- Open: none. The Goal examples stay masked in production by TSL-E313/TSL-E314 until T-P2-31 narrows them; this rule is now in place first.
+- Next: reviewer: rebase onto main, run the three acceptance vitest files, both generator `--check`s, the mutation probe, then the single full `pnpm check`.
