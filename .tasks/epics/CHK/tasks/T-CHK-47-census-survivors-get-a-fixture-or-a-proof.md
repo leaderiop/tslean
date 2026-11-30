@@ -3,7 +3,7 @@ id: T-CHK-47
 title: "The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf13-impl-T-CHK-47
 claimed_at: 2026-11-30T09:26:14Z
 size: L
@@ -258,3 +258,24 @@ Census command, per row (unwrap the n-th `certain(() => X)` of the line to `(X)`
 - Deviations: 1, 3 and 4 of the 10:45Z entry stand; 2 is closed above; 5 is closed (status review). The references of a set-aside STRING enum now refuse `TSL-E114` ("enum member …") under a contained panic, where the cause is the panic, not a numeric member: a refusal either way, and only reached after a contained panic (the declaration itself carries `TSL-E241`).
 - Open: none. / Next: review.
 
+
+### 2026-11-30T11:30Z · wf15-rev-T-CHK-47 · review → done
+- Reviewer (a different agent from the implementer wf13-impl-T-CHK-47). Verdict: **approved**.
+- Diff (PROTOCOL §9 step 1): only the paths in `touches` (the five globs incl. `packages/front/src/types.ts`, amended on `main` by `c00361c7`) and the task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. The `src/types.ts` change is the found-violation fix Out of scope allows: `refuseUnreadableDeclaration` records a set-aside enum's keys in `refusedEnums` (name, bare members, `Enum.Member`), mirroring pass 3, read from syntax only.
+- Acceptance re-run (worktree, pre-rebase head `ad05d245`):
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0, 266 passed, 284 s (load about 40).
+  - `pnpm vitest run packages/front/test/panic-survivors.test.ts` → exit 0, 34 passed.
+  - `node scripts/check-plan.mjs` → exit 0 (547 tasks valid; tracker-stale warnings only, by design on a branch).
+- Red first reproduced: fix disabled (`… && Math.random() > 2`), `PANIC_FIXTURES=panic-survivors pnpm vitest run packages/front/test/lower-panic.test.ts -t "panic-survivors: typeAt"` → exit 1 with the 9 entries `refused:TSL-E114 -> extracted:` (types.ts:2299 read 0 recurring; types.ts:2387 read 0 recurring and read 5; each for `idMixed`, `idMixedA`, `idMixedOr`). Source restored.
+- Mutations (reviewer's own; source restored by `git checkout` after each, `git diff --quiet` confirmed):
+  - M1 drop the qualified key `${name}.${memberName}` from the fix → `panic-survivors.test.ts -t set-aside` exit 1 (faulted case). Killed.
+  - M2 drop the bare member key → exit 1 (faulted case). Killed.
+  - M3 drop `refusedEnums.add(name)` → exit 0. Survivor, equivalent: the set-aside name already resolves to its `TSL-E241` through `aliases` before `refusedEnums` is consulted (types.ts `mapType`), and at a type-reference node it refuses either way (E114 vs E241). Not a finding.
+  - T1 (test) fault predicate disabled in the new faulted test → exit 1 (`expected 0 to be greater than 0`, the `faults.length` guard). Killed.
+  - Named kills BY NAME, sampled 3 of 9 (wrap removed in `src/`, `-t "named kills"`): types.ts `indexInfos(type)).length === 0 &&` (`PANIC_FIXTURES=panic-packages`) → exit 1, fails by name `read 34 in panic-packages/rest`; expr.ts `canonicalSymbol(symbol)` → exit 1, `read 0 in panic-packages/rest`; types.ts `typeSymbol(part)` (`PANIC_FIXTURES=panic-survivors`) → exit 1, `read 0 recurring in panic-survivors`. 3 of 3 killed.
+  - Proof probe types.ts:2387 (`typeAt(initializer)`, key 2138) wrap removed, `PANIC_SITE=src/types.ts:2387 PANIC_STATIC=0 PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_FIXTURES=panic-survivors,types,expr` → exit 0 (12 + 6 + 28 positions): the argument holds.
+- Deviations judged: (a) fix shape in `refuseUnreadableDeclaration` instead of `mapUnion`: accepted, the red run shows `Mixed.A` and `Mixed.A | "z"` (and the pass-2 read) leak too, which `mapUnion` alone would not cover. (b) `TSL-E114` instead of `TSL-E241` for references to a set-aside enum's members under a contained panic: accepted, still a refusal, the declaration keeps `TSL-E241`; it can over-refuse a same-named member of another enum through the bare key, only after a contained panic (conservative, as pass 3 already does). (c) Earlier deviations 1 (new table), 3 (types.ts 1313 and 1549 argued with stated caveats and attempts) and 4 (mode-C rows not re-run in mode A; the deliverable says "where the run time allows"): accepted as recorded.
+- Cheap gates (§7): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0; `gen-tsir-goldens.mjs --check` exit 0 (51 byte-identical); `gen-corpus-lean.mjs --check` exit 0 (138 byte-identical); `pnpm vitest run packages/front/test/numeric-literal-range.test.ts packages/front/test/types.test.ts packages/front/test/types-detached.test.ts packages/front/test/type-map-checkpoint.test.ts` exit 0, 72 passed.
+- Rebase onto `main` `552cbf5b` (clean). R4: the task lists no regenerated artifact (byte-identical by `--check`); nothing to regenerate.
+- Full run (once, rebased tree `5b2bdf93`): `pnpm check` → exit 0, `run-check: all steps passed`; vitest 3 failed | 12170 passed, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. No other failure, no flake. Load at end 9.7.
+- Baseline-only: yes.
