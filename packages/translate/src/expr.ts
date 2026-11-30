@@ -115,6 +115,23 @@ const render = (doc: LeanDoc): string => print(doc)
 /** A term as an application argument. */
 const arg = (doc: LeanDoc): string => render(paren(doc))
 
+/** A record term `({ f := v, … } : T)` (or `({ base with f := v, … } : T)`), from the field assignments in order.
+ * Lean reads the fields of a structure instance with `sepByIndent`: every field after the first must start at a
+ * column at least the first field's. A multi-line value (a lambda's `do` block) ends on a line indented by its
+ * position, so a field written after it parsed only when the literal's prefix happened to be short (T-OUT-14). When
+ * a field other than the last is multi-line, the record is the constructor applied to named arguments,
+ * `(.mk (f := v) … : T)`, whose arguments are not column-checked inside the parentheses; a structure update applies
+ * one field per `with` layer (a field alone in its layer follows no other). Every other record keeps its text. */
+function recordTerm(fields: readonly { readonly name: string; readonly value: string }[], type: string, base?: string): string {
+  const layout = fields.slice(0, -1).some((f) => f.value.includes("\n"))
+  if (base === undefined) {
+    if (layout) return `(.mk ${fields.map((f) => `(${f.name} := ${f.value})`).join(" ")} : ${type})`
+    return `(${fields.length === 0 ? "{ }" : `{ ${fields.map((f) => `${f.name} := ${f.value}`).join(", ")} }`} : ${type})`
+  }
+  if (layout) return fields.reduce((acc, f) => `({ ${acc} with ${f.name} := ${f.value} } : ${type})`, base)
+  return `({ ${base} with ${fields.map((f) => `${f.name} := ${f.value}`).join(", ")} } : ${type})`
+}
+
 /** Indent every line of a (possibly multi-line) string block by `n` spaces. */
 export function indentBlock(lines: readonly string[], n: number): readonly string[] {
   const pad = " ".repeat(n)
@@ -733,26 +750,25 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const given = new Map(emissions.map((f) => [f.name, f]))
       const slots: readonly { readonly name: string; readonly optional: boolean }[] =
         declared ?? emissions.map((f) => ({ name: f.name, optional: false }))
-      const assigns: string[] = []
+      const assigns: { name: string; value: string }[] = []
       for (const slot of slots) {
         const f = given.get(slot.name)
         if (f === undefined) {
-          if (slot.optional) assigns.push(`${projName(slot.name)} := none`)
+          if (slot.optional) assigns.push({ name: projName(slot.name), value: "none" })
           continue
         }
-        assigns.push(`${projName(slot.name)} := ${arg(f.emitted.doc)}`)
+        assigns.push({ name: projName(slot.name), value: arg(f.emitted.doc) })
       }
-      const body = assigns.length === 0 ? "{ }" : `{ ${assigns.join(", ")} }`
-      return { bindings, doc: raw(`(${body} : ${tyOf({ k: "ref", decl: expr.decl }, ctx)})`) }
+      return { bindings, doc: raw(recordTerm(assigns, tyOf({ k: "ref", decl: expr.decl }, ctx))) }
     }
     case "spreadUpdate": {
       if (tupleOf(expr.base.type, ctx) !== undefined) return refuse("TSL-E500", "the spread of a tuple into an object literal has no emission (a tuple is a product, not a record)")
       const base = emitExpr(expr.base, ctx)
       const emissions = expr.fields.map((f) => ({ name: f.name, emitted: emitExpr(f.value, ctx) }))
       const bindings = [...base.bindings, ...emissions.flatMap((f) => f.emitted.bindings)]
-      const withFields = emissions.map((f) => `${projName(f.name)} := ${arg(f.emitted.doc)}`).join(", ")
+      const withFields = emissions.map((f) => ({ name: projName(f.name), value: arg(f.emitted.doc) }))
       // Lean structure update `{ base with f := v }`: every unlisted field of the base is kept.
-      return { bindings, doc: raw(`({ ${arg(base.doc)} with ${withFields} } : ${tyOf(expr.type, ctx)})`) }
+      return { bindings, doc: raw(recordTerm(withFields, tyOf(expr.type, ctx), arg(base.doc))) }
     }
     case "spreadMerge":
       return emitSpreadMerge(expr, ctx)
@@ -942,10 +958,9 @@ function emitSpreadMerge(expr: Extract<TsirExpr, { readonly k: "spreadMerge" }>,
         if (!slot.optional) throw new Error(`ts-lean internal error: spreadMerge required field ${slot.name} has no source (the checker rejects an object literal that misses a required property)`)
         acc = "none"
       }
-      return `${projName(slot.name)} := ${acc}`
+      return { name: projName(slot.name), value: acc }
     })
-    const body = assigns.length === 0 ? "{ }" : `{ ${assigns.join(", ")} }`
-    return raw(`(${lets.map((l) => `${l}; `).join("")}(${body} : ${type}))`)
+    return raw(`(${lets.map((l) => `${l}; `).join("")}${recordTerm(assigns, type)})`)
   }
 
   const emitFrom = (sources: readonly ObjectSource[], done: readonly MergeItem[], doneLets: readonly string[]): Emission => {
