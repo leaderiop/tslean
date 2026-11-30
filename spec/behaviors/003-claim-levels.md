@@ -9,7 +9,7 @@
 > | Effective Date | 2026-11-30 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-11-30): CCR-EL-255 — T-PS-09: BEH-EL-010..012 give ADR-EL-015 its normative statements (the five claim levels and their one judge, the untrusted solver whose counterexamples count only after replay, PROVEN only from the Lean kernel), with INV-EL-011/012 and their enforcing gates. |
+> | Change History | 1.0 (2026-11-30): CCR-EL-255 — T-PS-09: BEH-EL-010..012 give ADR-EL-015 its normative statements (the five claim levels and their one judge, the untrusted solver whose counterexamples count only after replay, PROVEN only from the Lean kernel), with INV-EL-011/012 and their enforcing gates; the analyze/report scenarios are filed as T-PS-24. |
 
 The SMT lane (`@ts-lean/smt`, `ts-lean analyze`), the DRT lane
 (`ts-lean drt`), the Lean pipeline (`ts-lean verify`) and the assumption
@@ -62,8 +62,10 @@ REQUIREMENT: A solver counterexample SHALL be REFUTED only after its decoded
   unconfirmed counterexample SHALL be reported `unconfirmed` with its reason,
   never REFUTED and never BOUNDED.
 REQUIREMENT: Every replay attempt SHALL also ask the Lean oracle about the
-  same input; a TS/Lean disagreement is a translation-divergence finding and
-  SHALL NOT change the solver query's level.
+  same input. The oracle's answer SHALL NOT change the solver query's level;
+  a TS/Lean disagreement SHALL make the declaration's fidelity REFUTED
+  (witness source `smt-replay-oracle`, `judgeFidelity`), and an oracle
+  harness failure leaves the fidelity `untested` with its reason.
 REQUIREMENT: An `unsat` answer of a bounded query SHALL produce only
   BOUNDED(N) at the query's depth; a function is BOUNDED only when every
   query planned for it is bounded, at the smallest depth.
@@ -73,6 +75,14 @@ RECOMMENDED: The bench of seeded bugs (`ts-lean analyze --bench`) shows the
   analyzer refuting each catalogued bug through replay, so a regression of the
   confirmation path is visible as a lost refutation.
 ```
+
+This behavior has no acceptance scenario yet: its rules are enforced by the
+tests and the gate INV-EL-012 names. The @REQ-EL scenarios for `ts-lean
+analyze` (a replay-confirmed counterexample is REFUTED, an unconfirmed one is
+`unconfirmed`, an all-`unsat` spec is BOUNDED(N), a timeout or `unknown` stays
+`unknown`) and for the refusal of BEH-EL-010 are filed as T-PS-24
+(`.plan/phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md`); ADR-EL-015
+is not accepted before it lands (T-PS-EXIT depends on it).
 
 ## BEH-EL-012: PROVEN comes only from the Lean kernel
 
@@ -97,3 +107,6 @@ REQUIREMENT: A PROVEN theorem about a declaration whose fidelity is REFUTED
 The user-visible contract of this behavior is REQ-EL-012: a kernel-checked
 theorem is PROVEN (BDD-S41), a proof relying on `sorry` is reported UNPROVEN
 (BDD-S43), and a project without proofs claims no theorem (BDD-S45).
+The user-visible contract of BEH-EL-011, and of the `ts-lean analyze` and
+`ts-lean report` half of BEH-EL-010, has no scenario yet; T-PS-24 adds it,
+and the ADR-EL-015 flip at T-PS-EXIT waits for it.

@@ -189,7 +189,9 @@ A solver counterexample is REFUTED only when its replay on the real
 TypeScript confirmed it (the TS side `ok` or `thrown`, the requires satisfied);
 an `unsat` answer is at most BOUNDED(N) at its depth; a timeout, an `unknown`
 answer, an unsupported form or an unhonoured bound is `unknown`; the Lean
-oracle's answer on a replay never changes the level.
+oracle's answer on a replay never changes the solver query's level (a TS/Lean
+disagreement makes the declaration's fidelity REFUTED instead, witness source
+`smt-replay-oracle`, through `judgeFidelity`).
 **Source**: `packages/smt/src/reify.ts` (`replayCounterexample` behind the
 `ReplayTarget` port: decoding, the requires check, `confirmed` read from the
 TS side's status); `packages/cli/src/claims.ts` (`judgeSpec`: REFUTED only from
@@ -205,5 +207,7 @@ rules over a scripted target), `packages/cli/test/analyze.test.ts` (the bench
 entry verdicts, a record saying `confirmed` with a status that did not run
 never confirms), `packages/cli/test/claims.test.ts` (`judgeSpec`); `pnpm
 check` step 90 re-judges the corpus's `smt-analyze/4` rows, including the
-intended refutation of `fixtures/apps/spec-claims.ts`.
+intended refutation of `fixtures/apps/spec-claims.ts`. No acceptance scenario yet:
+the `ts-lean analyze` scenarios are filed as T-PS-24, which T-PS-EXIT waits
+for.
 **Related**: [BEH-EL-011](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)

@@ -10,7 +10,7 @@
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
-> | Change History | 1.4 (2026-11-30): CCR-EL-255 — T-PS-09: §1–§4 gain the claim-level layer of ADR-EL-015: EL-BEH-003's three behaviors (BEH-EL-010..012) map to `packages/cli/src/claims.ts`, `packages/smt/src/reify.ts` and the commands that write evidence documents, INV-EL-011/012 to check-step 90 and their tests, and ADR-EL-015 to both invariants. |
+> | Change History | 1.4 (2026-11-30): CCR-EL-255 — T-PS-09: §1–§4 gain the claim-level layer of ADR-EL-015: EL-BEH-003's three behaviors (BEH-EL-010..012) map to `packages/cli/src/claims.ts`, `packages/smt/src/reify.ts` and the commands that write evidence documents, INV-EL-011/012 to check-step 90 and their tests, and ADR-EL-015 to both invariants; the INV-EL-012 row names T-PS-24, the filed `ts-lean analyze` scenarios. |
 > | Change History | 1.3 (2026-09-30): §4/§5 gain REQ-EL-012 — `features/ts_lean_verify.feature` (BDD-F13, BDD-S41..S45, the `ts-lean verify --project` contract) and the end-to-end census test; INV-EL-010's test column cites BDD-S44 (CCR-EL-172). |
 > | Change History | 1.2 (2026-09-28): §1–§4 populate for the P0 extract pipeline: EL-BEH-002's five behaviors map to their package source modules, INV-EL-006..010 to their enforcing gates and tests, and ADR-EL-002/003/004/005/006 to their affected invariants (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): §1–§4 populate for the TsLean foundation behaviors: EL-BEH-001's four behaviors map to their `lean/TsLean` source modules, INV-EL-001..005 to their enforcing gates and tests, ADR-EL-007/008/009/011 to their affected invariants, and the TsLean test files to their coverage (CCR-EL-108). |
@@ -52,7 +52,7 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | INV-EL-009 | Recognition flows only through origin | `pnpm check` step 70 | `scripts/check-front-hygiene.mjs`, `packages/front/test/origin.test.ts`, REQ-EL-011 BDD-S40 |
 | INV-EL-010 | Extracted input is type-valid | `pnpm check` steps 12 + 72 | `scripts/check-fixture-types.mjs`, `fixtures/golden/tsir/manifest.json`, REQ-EL-011 BDD-S38/S39, REQ-EL-012 BDD-S44 |
 | INV-EL-011 | Every recorded claim level is re-derivable from its evidence | `pnpm check` step 90 | `scripts/check-report-claims.mjs`, `packages/cli/test/claims.test.ts`, `packages/cli/test/verify.test.ts`, `packages/cli/test/report.test.ts`, REQ-EL-012 BDD-S41/S43/S45 |
-| INV-EL-012 | A solver answer is never stronger than its replay and its bound | `pnpm check` step 90 | `packages/smt/test/replay-rules.test.ts`, `packages/cli/test/analyze.test.ts`, `packages/cli/test/claims.test.ts` |
+| INV-EL-012 | A solver answer is never stronger than its replay and its bound | `pnpm check` step 90 | `packages/smt/test/replay-rules.test.ts`, `packages/cli/test/analyze.test.ts`, `packages/cli/test/claims.test.ts`; acceptance scenarios filed as T-PS-24 |
 
 ## §3 Decision traceability
 
