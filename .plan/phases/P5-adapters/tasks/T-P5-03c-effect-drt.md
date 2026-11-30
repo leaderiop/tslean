@@ -3,7 +3,7 @@ id: T-P5-03c
 title: "DRT support for Effect functions"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf9-impl-T-P5-03c
 claimed_at: 2026-11-30T04:07:56Z
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-03c — DRT support for Effect functions
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -93,3 +93,31 @@ The DRT gate must cover the Effect corpus (review I8).
   3. `TsRunner` gains a method (`runEffect`); no other implementation of the interface exists in the repo.
 - Open: a port the services leave unbound is the runtime's own defect (`Service not found: <key>`), indistinguishable by channel from a defect of the function: T-P5-11 must bind every key of R (listed in its Pitfalls). `Option`/`Result` values in an Effect outcome are still `instance` facts: their encoding belongs with T-P5-03b/T-P5-11.
 - Next: T-P5-11, once T-P5-03b lands: route Effect `DrtFunction`s to `runEffect`, sample stubs from the services record, compare the Exit with the oracle's `EffM` answer.
+
+### 2026-11-30T05:55Z · wf9-rev-T-P5-03c · review → in-progress (changes requested)
+- Reviewed: diff `main...tsl/T-P5-03c-effect-drt` at 76aa2f6f against Goal / Deliverables / §7. `git diff --stat main...HEAD` → only the 3 touches + this task file; tracker diff empty.
+- Acceptance re-run (reviewer, from the branch worktree):
+  - `pnpm vitest run packages/drt/test/effect.test.ts` → exit 0, 27 passed
+  - `pnpm vitest run packages/drt/test` → exit 0, 10 files, 329 passed (loadavg 20.73)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (530 tasks valid, stale-tracker warning by design on a branch)
+  - full `pnpm check` not run (bounce before §9 step 5, as the protocol orders)
+- Deviations judged: 1 accepted (reproduced on main: T-P5-03b `status: todo`; T-P4-13 `status: claimed` with `packages/drt/src/run.ts` in its touches; T-P5-11 filed by 544d89ff, depends on T-P5-03c + T-P5-03b, in T-P5-EXIT depends_on). 2 and 3 accepted.
+- Interface probes (throwaway, deleted): `Schema.TaggedError` failure → `{_tag, id}` record, erased []; `Effect.fail(new Error)` → `instance Error` fact; a function success value → `runner: uncloneable`; Clock/Random/`Effect.logInfo` work under `provideContext` of stubs; a Data.TaggedError passed to a stub op arrives as a record; a module outside the repo without `effect` → `runner: effect-runtime`. All behave as documented.
+- Mutations (reviewer's own, 22 run, effect.test.ts as the killer): killed 12 (stubs not provided; stubs innermost over layers; layers reversed; others = reasons.length; fail reason not recognised; not-callable check removed; fiber interrupt removed; port-call args dropped; Error defect read as value; Error-based data not copied; rest ignored; plus one malformed no-op). **Survivors 10:**
+  - R1 `replies[Math.min(next, len-1)]` → `replies[next % len]` (cycle instead of repeat-last)
+  - R3 port-call args not passed through `asRecords` (`args: c.args`)
+  - R4 Effect-run `$arg<i>` erased walk removed
+  - R5 `$port<i>.arg<j>` erased walk removed
+  - R6 a `die` value not passed through `asRecords`
+  - R7 `argsAfter` not passed through `asRecords` (`args: call.args`)
+  - R19 a throwing layer builder escapes (becomes `uncloneable`, not `not-effect`)
+  - R20 `effect-runtime` cause replaced by `load`
+  - R21 stack overflow in the call before an Effect exists not mapped to `stack`
+  - R22 `$arg<i>` erased walk removed on the `threw` path
+- Findings (fix, then re-run the mutations above; each new test must kill its mutant):
+  - [ ] F1 — "a stub answers its replies in order and repeats the last" cannot tell repeat-last from cycling (R1): with replies [1, 2] and 4 calls both give a last value of 2. Add a case whose observable result depends on the 3rd call's reply (e.g. replies [1, 2], `count(3)` sums or returns the 3rd reply, or record the replies seen).
+  - [ ] F2 — the tagged-data record copy (`asRecords`) is pinned only for success and failure values. Add tests where a `Data.TaggedError` instance appears (a) as a stub operation's argument (`portCalls[i].args`, R3), (b) in an argument the effect leaves in `argsAfter` (R7), (c) inside a `die` value, e.g. `Effect.die({ e: new NotFound(...) })` (R6); each must come back as `{ ..., _tag }`, not a message-only Error.
+  - [ ] F3 — the documented erased paths `$arg<i>` and `$port<i>.arg<j>` (EffectOutcome.erased doc) have no test (R4, R5), nor the `$arg<i>` walk on the `threw` path (R22). Add cases that pass/mutate an argument into a non-data class instance (e.g. `Plain`) and a stub op receiving one, asserting the exact erased paths; and a `throwsBefore`-style export that leaves a class instance in its argument.
+  - [ ] F4 — three runner verdicts are implemented but untested: a Layer builder that throws → `runner: not-effect` with the builder's name (R19); a module whose `effect` cannot be resolved → `runner: effect-runtime` (R20; a module written outside the repository, e.g. under `os.tmpdir()`, with no `effect` import reproduces it); a call-stack overflow in the call itself, before any Effect exists → `{ k: "stack" }` (R21).
+- Baseline-only: n/a (no full run on a bounce)
+- Next: implementer adds the tests (effect.test.ts only, within touches), re-runs its 14 + these 10 mutations, sets `status: review`.
