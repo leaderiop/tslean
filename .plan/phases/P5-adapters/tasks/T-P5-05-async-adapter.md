@@ -3,7 +3,7 @@ id: T-P5-05
 title: "Promise/async adapter (sequential semantics)"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf7-impl-T-P5-05
 claimed_at: "2026-11-30T00:10:18Z"
 size: M
@@ -49,7 +49,7 @@ ccr: CCR-EL-246
 
 # T-P5-05 — Promise/async adapter (sequential semantics)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P3-06](../../P3-ownership/tasks/T-P3-06-callbacks-realm.md), [T-P2-06](../../P2-translator/tasks/T-P2-06-emit-functions.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md), [T-P5-01](T-P5-01-effect-adapter-spec.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
@@ -172,3 +172,16 @@ Most non-Effect TS business code is `async`. Sequential semantics are sound exac
 - Full check: not run by the implementer (test and fixture only; §7). The reviewer's single full run on the rebased tree is pending (§9.5).
 - Scope: inside `touches` (no amendment). Regenerated artifacts: unchanged.
 - Open: none. Next: re-review per §9 (adapter-async, mutations D and E, cheap gates, rebase, R4, one full run).
+
+### 2026-11-30T06:20Z · wf7-rev-T-P5-05 · review → done (approved)
+- Reviewed: `tsl/T-P5-05-async-adapter` at `07deabac` (F3 fix: test and fixture only, `adapters/async.ts` unchanged), then rebased onto `main` `e17cc235` (T-FLOW-28: translator `convert.ts`, its tests, `vitest.config.ts`; no conflict). Diff inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty.
+- F3: fixed. `allSecondArgThrow` and `allNegatedThrow` are in the fixture, the E406 table (F1 message) and the "no refused body" list.
+- F4 (optional nit): not done; the deviation is accepted (the title is the registered EL-COMP-008 `TSL-E406` title shared by every E406 row; the message states the argument rule).
+- Acceptance re-run (§9.2): `pnpm vitest run packages/front/test/adapter-async.test.ts` → exit 0, 56 passed. DRT: check-step 80 of the full run below, `drt: 94 functions, 18203 cases: agree 15918 (ok 15732, throw 186) … divergences 0, flaky 0, harness 0`.
+- Mutations of `adapters/async.ts` against `adapter-async.test.ts` (reviewer's own script, file restored): **D** (any prefix-unary inert) → 4 failed, killed; **E** (`.arguments.slice(0, 1)`) → 4 failed, killed; D2 (any prefix operator on a numeric literal inert) → survives, equivalent (`!1`, `~1`, `+1` neither throw nor await); D3 (a negation of any non-call operand inert) → survives, so `tick(-(await boomB(x)))` would be admitted under it; not blocking (the implementation is correct, see the probe below), noted as an untested branch.
+- Throwaway probes at `extractProgram` (copied fixture, removed afterwards): `Promise.all([boomA(x), tick(-(await boomB(x)))])` → refused TSL-E406; `tick((check(x)))` → refused TSL-E406; `[boomA(x), tick(x), pair(x, -1)]` → extracted.
+- Cheap gates (pre-rebase tree), all green: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; spec `check-registries && check-links && check-ccr` → 0; `gen-tsir-goldens --check` → 50 byte-identical; `gen-corpus-lean --check` → 135 byte-identical; `check-lean-axioms TsLeanCorpus` → clean.
+- R4 (rebased tree): `gen-tsir-goldens` → 50 written, no diff; `gen-corpus-lean` → 135 written, no diff; `pnpm ts-lean verify --gate --report … --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, digest byte-identical (the `.reports/tsl/verify/report.json` side effect restored). Digest claims part vs `main` `e17cc235`: `register` +12 (`a:realm.4.{basePrice,bulkTotal,handlingFee,quote,total,totalOrZero}`, `a:trust-26…31`), `summary` declarations 329 → 336, extracted/translated/built 254 → 261; `verdict`, `steps`, `theorems` unchanged (586 PROVEN); no id removed. Matches the implementer's justification.
+- Full run (once, rebased tree, detached): `pnpm check` → exit 1; STEP-SUMMARY 89/90 ok, `vitest` FAILED by the ratchet only: 3 KNOWN-FAILURE `evaluate-decision.differential` tests and `packages/cli/test/oracle-build.test.ts > … processProgramOracleAsync (SIGTERM ignored …)`, which passed alone (`pnpm vitest run packages/cli/test/oracle-build.test.ts` → 22 passed; loadavg 6.83 7.29 5.91 before, 4.95 6.81 5.79 after), the known load flake.
+- Baseline-only: yes.
+- Next: merge (ff-only) and regenerate both trackers on `main`.
