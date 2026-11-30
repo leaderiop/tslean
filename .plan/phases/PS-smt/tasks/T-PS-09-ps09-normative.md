@@ -3,7 +3,7 @@ id: T-PS-09
 title: "Normative layer for ADR-EL-015"
 phase: PS
 lane: evidence
-status: review
+status: done
 owner: wf14-impl-T-PS-09
 claimed_at: "2026-11-30T09:42:48Z"
 size: S
@@ -53,7 +53,7 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 - [x] spec gates exit 0
 - [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (open: decided by the reviewer's full run on the rebased tree; see the handoff entries below)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (the reviewer's full run on the rebased tree 9f32d461: exit 0, baseline-only; see the last handoff entry)
 
 ## Pitfalls
 
@@ -115,3 +115,19 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Info finding (gate survivors: duplicate INV heading, nonexistent BEH-EL-099 in traceability, broken anchor): pre-existing, outside touches, not filed by me (not blocking per the review); left for a gate-hardening task.
 - Load: `cat /proc/loadavg` → 20.37 26.95 47.96.
 - Open: none. Next: T-PS-24 (todo, eligible once T-PS-09 is done).
+
+### 2026-11-30T11:05Z · wf14-rev-T-PS-09 · review → done (approved)
+- Re-reviewed: branch tsl/T-PS-09-ps09-normative at 9f32d461, already rebased onto main 8588c7c3 (no further rebase needed; main unchanged at review time). PROTOCOL §9 steps 1–5.
+- Step 1 (diff, §7, findings): `git diff --stat main...HEAD` → only touches-listed spec files and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+  - [x] Finding 1: fixed by option (b). T-PS-24 exists on main (8588c7c3, a plan commit; its five scenarios, a judgeSpec mutation acceptance and a deterministic-timeout pitfall are listed), T-PS-EXIT `depends_on` includes T-PS-24 with its own handoff note, and the pointer is cited in BEH-EL-011, the EL-BEH-003 closing paragraph, INV-EL-012 Enforcement, the traceability §2 INV-EL-012 row and the CCR-EL-255 entry. Deviation 1 (option b instead of a) is accepted: the scenarios need features/ and fixtures outside this S-sized task's touches, and the T-PS-EXIT edge keeps CC-P3 from being bypassed.
+  - [x] Finding 2: BEH-EL-011, INV-EL-012 and the README entry now match `judgeFidelity` (claims.ts:166-168: an oracle `diverge` → fidelity REFUTED, witness `smt-replay-oracle`; claims.ts:173-174: an oracle harness failure → `untested` with its reason, when no DRT divergence already refutes). Checked against the code.
+  - [x] Finding 3: the correction note is accepted (deviation 3, append-only log); `git show -s --format=%ci` of the commits agrees with it.
+  - Deviation 2 (criterion 3 unticked at review): resolved by this full run; ticked now.
+  - Deviation 4 (rebase onto main for check-plan): fine.
+- Step 2 (acceptance, re-run): check-registries → 0 (5 OK); check-links → 0 (192); check-ccr → 0 (252/252); check-contracts, check-doc-examples, check-dod-table, check-subset-rules → 0; `node scripts/check-harness.mjs` → 0. ADR-EL-015 → BEH-EL-010..012, INV-EL-011/012, traceability §3 row (l.70) → met. `pnpm check` → see step 5.
+- Step 3 (mutations of the new text): killed: CCR-EL-255 → CCR-EL-XXX in the three non-README docs → check-ccr exit 1 ("registered but never cited"). Survivors (gate gaps, pre-existing, outside touches; info only, not blocking a spec-text task): removing the traceability §1 BEH-EL-011 row (all spec gates 0); renaming the T-PS-24 pointer to a nonexistent T-PS-99 in EL-BEH-003 (check-links and check-plan 0: plain-text task ids are not resolved). Earlier survivors (duplicate INV heading, nonexistent BEH-EL-099 in traceability, broken anchor) still stand.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (548 valid, 1 stale-tracker warning, by design on a branch); `npx vitest run tests/check-plan.test.ts` → 188 passed.
+- Step 5: R4 → no regenerated artifacts listed or changed. Full `pnpm check` once, detached, in the worktree on 9f32d461 → exit 0, `run-check: all steps passed`; vitest 3 failed | 12081 passed (12084), the 3 failures being the KNOWN-FAILURE evaluate-decision.differential tests; no other failure, no re-run needed.
+- Baseline-only: yes.
+- Load: `cat /proc/loadavg` → 35.46 38.33 39.01.
+- Open: none. Next: T-PS-24 (now eligible).
