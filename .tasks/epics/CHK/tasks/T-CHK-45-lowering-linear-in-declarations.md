@@ -3,7 +3,7 @@ id: T-CHK-45
 title: "Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf12-impl-T-CHK-45
 claimed_at: 2026-11-30T06:40:45Z
 size: M
