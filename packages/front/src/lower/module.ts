@@ -773,8 +773,8 @@ function nonFiniteValueLiteral(statement: Node): Node | undefined {
  * the lowering refuses it for another cause (a class outside the v0 shape `TSL-E121`, a generator `TSL-E238`, an Effect value
  * `TSL-E401`, an ambient `TSL-E243`, …), that older cause decides it and is reported alone: it is what the user must change,
  * whichever literal the declaration holds. A query the checker cannot answer is an `InfiniteLiteralTypeError` out of `certain`
- * (every read of the lowering is one, `lower-panic.test.ts` pins it), which ends the trial, or a `TSL-E218` refusal of a nested
- * boundary (`contained`), which is not an older cause. Otherwise (the lowering accepted it, a query could not be answered, or
+ * (every read of the lowering is one, `lower-panic.test.ts` pins it), which ends the trial; no trial runs inside a `contained`
+ * boundary of its own, so a refusal it returns is never `TSL-E218` or `TSL-E241`. Otherwise (the lowering accepted it, a query could not be answered, or
  * the trial threw) everything the trial did is rolled back and the declaration is refused `TSL-E218` at the literal: the literal
  * is the reason. Any other throw is left to the enclosing boundary. */
 function olderCauseOrNonFinite(
@@ -797,13 +797,10 @@ function olderCauseOrNonFinite(
     if (!(error instanceof InfiniteLiteralTypeError)) throw error
     outcomes = undefined
   }
-  if (outcomes !== undefined && outcomes.length > 0 && outcomes.every(isOlderCause)) return outcomes
+  if (outcomes !== undefined && outcomes.length > 0 && outcomes.every((outcome) => outcome.status === "refused")) return outcomes
   restore()
   return [{ decl, status: "refused", codes: [refuseNonFiniteLiteral(ctx, literal, declared).code as DiagnosticCode] }]
 }
-
-const isOlderCause = (outcome: DeclarationOutcome): boolean =>
-  outcome.status === "refused" && outcome.codes.length > 0 && !outcome.codes.includes("TSL-E218") && !outcome.codes.includes("TSL-E241")
 
 /** A top-level statement that is not a declaration runs when the module
  * loads: the model does not run it, so it is refused, located (T-P2-56). What

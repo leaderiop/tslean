@@ -72,7 +72,7 @@ describe("a numeric literal past the double range is refused by name, not a chec
       "refusedReturn", "refusedTwoE308", "refusedNegative", "refusedUpperE", "refusedFraction", "refusedSeparator", "refusedHex", "refusedTie",
       "refusedCompare", "refusedNotEqual", "refusedLess", "refusedLabel", "refusedNegativeLabel", "refusedLocal", "refusedMutable", "refusedObject", "refusedAsConst",
       "refusedArray", "refusedTemplate", "refusedArgument", "refusedComputedKey", "refusedLambda", "refusedParameterType", "refusedReturnType",
-      "refusedFunction", "refusedModuleConst", "refusedFirst", "RefusedAlias", "RefusedInterface", "RefusedEnum", "RefusedClass", "RefusedRecord", "refusedAsync",
+      "refusedFunction", "refusedModuleConst", "refusedFirst", "RefusedAlias", "RefusedInterface", "RefusedEnum", "RefusedClass", "RefusedSecondMethod", "RefusedRecord", "refusedAsync",
     ])
     expect(DEPENDENT).toEqual([
       "DependentUnion", "DependentRecord", "dependentConstant", "dependentSum", "dependentCopy", "dependentParameter", "dependentReturn", "dependentRecordUse",
@@ -137,7 +137,7 @@ describe("a numeric literal past the double range is refused by name, not a chec
   it("no declaration of the project fails as TSL-E241, and every diagnostic of the fixture is TSL-E218, an older row's own code on its line, or the collection's class note", () => {
     expect(declared.filter((o) => o.codes.includes("TSL-E241"))).toEqual([])
     const olderAt = new Map(Object.entries(OLDER_CAUSE).map(([name, code]) => [lineOf(name), code]))
-    const classLines = new Set(["RefusedClass", "OlderClass"].map(lineOf))
+    const classLines = new Set(["RefusedClass", "RefusedSecondMethod", "OlderClass"].map(lineOf))
     for (const d of fileDiagnostics) {
       const allowed = d.code === "TSL-E218" || olderAt.get(d.span.line) === d.code || (d.code === "TSL-E107" && classLines.has(d.span.line))
       expect(allowed, `${d.code} at line ${d.span.line}: ${d.message}`).toBe(true)
@@ -178,7 +178,9 @@ describe("a numeric literal past the double range is refused by name, not a chec
   it("a refused declaration is not in the program; its name is not a function, a constant or a type of the module", () => {
     const lowered = program.modules.find((m) => m.path === REL)!
     const kept = new Set([...lowered.functions.map((f) => f.name), ...lowered.constants.map((c) => c.name), ...lowered.types.map((t) => t.name)])
-    for (const name of [...REFUSED, ...DEPENDENT]) expect(kept.has(name), name).toBe(false)
+    for (const name of [...REFUSED, ...DEPENDENT, ...OLDER]) expect(kept.has(name), name).toBe(false)
+    // nor is a member of one: a method lowered before the literal was reached is taken back with its class (T-CHK-39)
+    for (const name of [...REFUSED, ...OLDER]) expect([...kept].filter((k) => k.startsWith(`${name}.`)), name).toEqual([])
   })
 
   it("another module that imports them loses exactly the declarations that depend on them (a type, a constant), and keeps the rest", () => {

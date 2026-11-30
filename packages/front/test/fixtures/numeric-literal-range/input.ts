@@ -62,6 +62,8 @@ export type RefusedAlias = 1e999
 export interface RefusedInterface { a: 1e999; b: number }
 export enum RefusedEnum { A = 1e999 }
 export class RefusedClass { m(): number { return 1e999 } }
+// T-CHK-39: the method before the literal is lowered first; the refusal takes it back with the class
+export class RefusedSecondMethod { a(): number { return 1 } b(): number { return 1e999 } }
 // T-CHK-39: the checker cannot answer for these either (`Record<1e999, X>` used to end the extraction of the project)
 export type RefusedRecord = Record<1e999, number>
 export async function refusedAsync() { return 1e999 }
