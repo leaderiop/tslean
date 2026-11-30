@@ -3,7 +3,7 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf10-impl-T-P5-07
 claimed_at: "2026-11-30T05:03:35Z"
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-07 — Effect Schema as input domains (DRT arbitraries and assumption discharge)
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-03](../../P4-drt/tasks/T-P4-03-arbitraries.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -153,3 +153,15 @@ This turns the most common Effect boundary into checked evidence rather than tru
 - Flakes: none. Load average: `31.42 32.80 36.87`.
 - Note: this entry's time is `date -u`; the earlier entries' times appear to be local time (UTC+1) labelled Z.
 - Next: re-review (§9 steps 1–4 on the new diff, then the full gate on the rebased tree).
+
+### 2026-11-30T07:14Z · wf10-rev-T-P5-07 · review → done (approved)
+- Reviewed: branch `tsl/T-P5-07-schema-inputs` at 08ccf0eb (base 9044b497), PROTOCOL §9 steps 1–5; then rebased onto main.
+- Step 1: the new diff (bc962296..08ccf0eb) is the task file and `packages/drt/test/schema.test.ts` only: the param-1 discharge test (F6) and the `C1`/`C2` alias cycle in the narrowness fixture (F7), as described. Diff vs main = the same four files, all in touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1–3 stay accepted. The implementer's timestamp note is right: `date -u` read 06:28Z at the start of this review, so the earlier `wf10-rev-T-P5-07` entries (07:30Z, 07:45Z) were local time (UTC+1) labelled Z; this entry is `date -u`.
+- Step 2: `pnpm vitest run packages/drt/test/schema.test.ts` → exit 0, 16 passed.
+- Step 3 (independent mutations, 25 run against `schema.test.ts`, 23 killed, 2 survived): the 22 of the previous review (F6's N10 and F7's N3 now killed) plus N11 outside read at the last argument (killed), N12 every tuple counted once any is outside (killed), N13 param reported as 0 (killed). Survivors N5 (equivalent: an applied non-generic alias is a TS error, a generic one is refused) and N7 (conservative: `loadSchema` rejects an undefined value), both accepted in the previous review. Script: the reviewer's private scratchpad `wf10-rev-T-P5-07/rev3-p507-mutate.mjs` (each mutant restored; `git status` after: clean).
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (531 tasks valid, 2 warnings: T-P2-33/T-P4-14 overlap, stale tracker expected on a branch).
+- Step 5: rebased onto main 916e7dfc; R4: no regenerated artifact listed (none changed). Full run 1 (`pnpm check`, HEAD 9c666258): exit 1; all 90 steps ran, only vitest failed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests plus 3 `packages/cli/test/oracle-build.test.ts` fake-lake tests (T-RUN-09 "hung lake" block: `lake env lean --version` reports "" under load, the known load flake). Re-run alone: `pnpm vitest run packages/cli/test/oracle-build.test.ts` → exit 0, 22 passed (load `16.77 22.07 28.12`). Main then moved to 1eca3be3 (T-P0-63: `packages/front/src/ownership/local.ts`, same package as this task; T-P6-02: census scripts; plan commits), so the branch was rebased again and the full gate repeated.
+- Full run 2 (`pnpm check`, HEAD 59e6993b on main 1eca3be3) → exit 0, `run-check: all steps passed` (90 steps); vitest 11944 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, `ratchet: 0 unexpected failure(s)`. Load average after: `30.67 36.07 35.55`.
+- Main moved again before the merge (ac7cd803: plan-only `.tasks` depends_on edits and `.tasks/TRACKER.md`); rebased, `node scripts/check-plan.mjs` re-run (below in the merge), nothing else affected.
+- Baseline-only: yes.
+- Regenerated artifacts: none listed, none changed.
