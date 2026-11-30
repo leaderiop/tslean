@@ -29,6 +29,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-CHK-28](epics/CHK/tasks/T-CHK-28-spec-011-services-record-name.md) | Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it |  | S | adapters | — |
 | [T-OUT-14](epics/OUT/tasks/T-OUT-14-constant-record-lambda-field.md) | A record literal whose block-bodied lambda field is followed by another field does not parse in Lean when it is a module constant, a call or method-call argument, an array element, a nested field, a conditional arm or an assigned value (`unexpected identifier; expected '}'`): translation reports 0 refused |  | S | translate | — |
 
 ## 3. External waits
@@ -39,7 +40,6 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 31.5 agent-days (S = ½, 
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
-| T-P5-05 | `claimed` | wf7-impl-T-P5-05 | T-FLOW-29, T-FLOW-31, T-CHK-28, T-CHK-39, T-CHK-45, T-CHK-46, T-CHK-47 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
 
 ## 4. Fulfils ledger
