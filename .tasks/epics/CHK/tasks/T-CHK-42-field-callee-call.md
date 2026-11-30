@@ -3,7 +3,7 @@ id: T-CHK-42
 title: "Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf6-impl-T-CHK-42
 claimed_at: 2026-11-29T22:38:48Z
 size: S
@@ -92,3 +92,32 @@ A call whose callee is a property access that reads a function-typed record fiel
   2. `touches` amended (§6.3; no overlap with any claimed/in-progress/review task; `check-plan` V8 clean): `internal-error-sweep.test.ts` ("property (direct)" cells E213 → E214), `optional-call-lowering.test.ts` and `translate/test/callee-option-unwrap.test.ts` (the field callees `o.g?.(x)`, `o.a?.b?.(x)`, `o.g(n)` now E214; the call-result callee keeps E213), `scope.test.ts` (`localArray`: `Array.isArray(xs)` on a local object's function-typed field, now E214), and `fixtures/expr/input.ts` (one `fieldCallee` declaration so the `lower-panic` sweep reaches the new reads; adding the new fixture to `lower-panic.test.ts` instead would overlap T-FLOW-29 and T-CHK-47, V8).
 - Open: a lowering of the field-callee call needs TSIR to call a value (a `call` whose callee is an expression, or a let-expression); proposed as a follow-up for the plan owner, not filed here.
 - Next: reviewer — the guard is `symbolFacts(symbol).has("property")` alone (a TS symbol flag kind: methods, accessors, functions, variables and namespace members never carry it).
+
+### 2026-11-30T00:04Z · wf6-rev-T-CHK-42 · review → done
+- Reviewed (PROTOCOL §9, a different agent from the implementer): the diff against Goal, Deliverables, Out of scope and D-09; §7; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Every changed file is inside the amended `touches`.
+- Deviations judged:
+  1. Refusal instead of lowering: accepted. The Goal allows "or refused with a code that says the callee is a function-typed field", and the acceptance asks for "an accurate code". `packages/tsir/src/schema.ts` confirms `call.callee: DeclId | LocalId` and no let-expression. `TSL-E214` (an expression form outside the verified subset) is accurate, and the message names the field and the local form. Deliverable 2's "translate-and-Lean row for each lowered form" is vacuous because no form lowers. The local-form Node-vs-Lean rows are T-OUT-11's `record-fn-field-error-type.test.ts`, which was green in the full run. A dedicated code (spec 008 row + CCR) is left as a plan-owner follow-up, as the implementer says.
+  2. §6.3 touches amendment: accepted. Each added test pinned TSL-E213 for a field callee. `fixtures/expr/input.ts` gets one declaration so the lower-panic sweep reaches the new reads. `check-plan` V8 is clean.
+- Acceptance re-run (clean worktree, not trusting the implementer's log): `pnpm exec vitest run packages/front/test/field-callee.test.ts internal-error-sweep optional-call-lowering scope lower-panic callee-identity packages/translate/test/callee-option-unwrap.test.ts` → exit 0, 7 files, 372 passed.
+- Reviewer mutations (own script; each mutant run against `field-callee`, `optional-call-lowering` and `scope`): 11 run, 9 KILLED, 2 SURVIVED.
+  - KILLED:
+    - R1: any symbol counts as a field.
+    - R2: no element-key fallback.
+    - R3: no `nonNullable`.
+    - R4: the code stays E213.
+    - R5: the refusal is located at the call, not at the callee.
+    - R6: a property access is not a candidate.
+    - R7: the call-signature test is inverted.
+    - R9: the message names the receiver.
+    - R10: a `method` fact is accepted too.
+  - SURVIVED:
+    - R8: skip `symbolAt(callee)` for an element access. Equivalent: the key fallback finds the same property symbol for `h["run"]`, so the two lookups are redundant on that form.
+    - T1 (a test mutation): drop the span-length assertion while applying R5. The span-start check alone cannot tell the call from the callee, because both start at the same column. The span-length assertion is the only guard, and it is present.
+- Throwaway interface probe (deleted): `interface I { run }` with `h.run(n)` → E214. Union holder → E103 first. Generic holder → E122 first. `h.mk(n)(n)` → E213 (call-result callee, as intended). An overloaded field → E230. Observation, not a finding: `h[k](n)` with `const k = "run"` stays E213, because the key symbol is the variable `k`. Deliverables name only the literal `h["run"]`.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (526 tasks, 2 stale-tracker warnings by design); `gen-tsir-goldens.mjs --check` → 49 byte-identical; `gen-corpus-lean.mjs --check` → 132 byte-identical; `check-fixture-types` → baseline matches; `check-translate-imports` → ok.
+- Rebase and R4: the branch was rebased onto 972801d9. No regenerated artifact is listed, so R4 has nothing to regenerate. Goldens, corpus and digest were checked by the full run.
+  - Full `pnpm check` on that tree → exit 0, `run-check: all steps passed`. Tests: 3 failed, 10849 passed. The only failures were the 3 KNOWN-FAILURE `evaluate-decision.differential` tests.
+  - `main` then moved to 374e2674 (T-FLOW-26: `packages/translate/src/{convert,expr}.ts`, the same package as this task's `callee-option-unwrap.test.ts`). I rebased again and re-ran the full gate (§9 "same package").
+  - Full `pnpm check` on b6f0f8f8 → exit 0, `run-check: all steps passed`. Tests: 3 failed, 10862 passed, the same 3 KNOWN-FAILURE tests only. Load afterwards: 3.08 5.09 6.54.
+- Baseline-only: yes.
+- Outcome: approved, status done, merged by the `.tasks/README.md` merge snippet.
