@@ -3,7 +3,7 @@ id: T-CHK-28
 title: "Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it"
 phase: CHK
 lane: adapters
-status: in-progress
+status: review
 owner: wf7-impl-T-CHK-28
 claimed_at: 2026-11-30T02:23:18Z
 size: S
@@ -55,9 +55,9 @@ Documentation only.
 - None.
 
 ## Acceptance criteria
-- [ ] `rg -n 'Services<Keys>[^-]' spec` → no match
-- [ ] `node spec/scripts/check-ccr.mjs`, `check-registries.mjs`, `check-links.mjs`, `check-doc-examples.mjs` exit 0 (cite exit codes)
-- [ ] `node scripts/check-plan.mjs` exit 0
+- [x] `rg -n 'Services<Keys>[^-]' spec` → no match
+- [x] `node spec/scripts/check-ccr.mjs`, `check-registries.mjs`, `check-links.mjs`, `check-doc-examples.mjs` exit 0 (cite exit codes)
+- [x] `node scripts/check-plan.mjs` exit 0
 
 ## Pitfalls
 - Keep every existing Change History entry; renumber only your own on a rebase conflict (T-RUN-04 precedent).
@@ -67,3 +67,13 @@ Documentation only.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T02:40Z · wf7-impl-T-CHK-28 · in-progress → review
+- Did: spec/components/011-effect-adapter.md §10, the `R` row: the synthesized services record is `Services<Keys>-<12 hex>`, with `<Keys>` (sorted port keys, non-alphanumeric runs replaced by `_`, first letter capitalised, concatenated; example `ServicesApp_Clock-<12 hex>`, the spelling in `packages/tsir/test/fixtures/effect-adapter/*services*.tsir.json`) and `<12 hex>` (first 12 hex of SHA-256 of the structural key: port key, mapped operations type, optionality, exactness) stated, plus the consequences T-CHK-11 tested (two shapes under one key in different requirement sets are two records, order-independent, equal key+shape share one, two shapes in one requirement set is `TSL-E403`). Each sentence checked against `packages/front/src/adapters/effect.ts#servicesRecord` and `packages/front/src/types.ts` (`sanitize`, `synthesizedName`, `recordKey`, `structuralName`, `anonymousRecordIdentity`). EL-COMP-011 Revision 1.3 -> 1.4 with a Change History entry citing CCR-EL-247 (the citation outside spec/README.md that check-ccr requires); spec/README.md Revision 1.247 -> 1.248 with the CCR-EL-247 entry prepended. Effective Date left unchanged in both (the 1.3 / 1.247 entries did the same). `rg -n 'Services<' spec` shows no other sentence naming the bare record; the change-history wording avoids the bare form so the acceptance rg stays empty.
+- Acceptance:
+  - `rg -n 'Services<Keys>[^-]' spec` -> no match (rg exit 1)
+  - `node spec/scripts/check-ccr.mjs` exit 0 (`244 registered, 244 cited, coverage OK`; 243 on main, so CCR-EL-247 is registered and cited), `check-registries.mjs` exit 0 (5 registries OK), `check-links.mjs` exit 0 (176 active links OK), `check-doc-examples.mjs` exit 0
+  - `node scripts/check-plan.mjs` exit 0 (526 tasks valid; 2 warnings = stale trackers, by design on a branch)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; also `spec/scripts/check-dod-table.mjs`, `check-contracts.mjs`, `check-ir-doc.mjs`, `check-subset-rules.mjs` exit 0; `pnpm vitest run tests/check-plan.test.ts` exit 0 (188 passed). No generator's output can change (documentation only; no regenerated artifact touched), so no `--check` run beyond these. Full `pnpm check` not run: §7 does not require it (no scripts/**, vitest.config, package.json, lockfile, lakefile, toolchain or schema.ts change). baseline-only: n/a (reviewer's run).
+- Scope: `git diff --stat main...HEAD` -> the task file, spec/README.md, spec/components/011-effect-adapter.md only (inside touches); no tracker change on the branch. No test added: documentation only, no behaviour (the record name itself is pinned by T-CHK-11's `services-record-identity.test.ts` and `adapter-effect.test.ts`).
+- Open: none. T-CHK-11 gaps 2 and 3 (digest in diagnostic text, untestable E108 guard) stay out of scope.
