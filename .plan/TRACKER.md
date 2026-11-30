@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 66 |
-| `claimed` | 5 |
+| `todo` | 65 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -115,7 +115,7 @@ Sizes: S = 108, M = 136, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-61](phases/P0-front-end/tasks/T-P0-61-value-position-updates.md) | Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215 | front | M |  | T-P0-52 |  | `todo` | — |
 | [T-P0-62](phases/P0-front-end/tasks/T-P0-62-exponentiation.md) | Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52) | front | M |  | — |  | `todo` | — |
 | [T-P0-63](phases/P0-front-end/tasks/T-P0-63-ownership-escape-precision-2.md) | Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes | front | M |  | T-P0-44 |  | `claimed` | wf9-impl-T-P0-63 |
-| [T-P0-64](phases/P0-front-end/tasks/T-P0-64-front-census-freshness.md) | The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh | front | S |  | — |  | `todo` | — |
+| [T-P0-64](phases/P0-front-end/tasks/T-P0-64-front-census-freshness.md) | The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh | front | S |  | — |  | `claimed` | wf10-impl-T-P0-64 |
 | [T-P0-65](phases/P0-front-end/tasks/T-P0-65-instance-id-schema.md) | A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes | front | S |  | — |  | `todo` | — |
 | [T-P0-66](phases/P0-front-end/tasks/T-P0-66-this-parameter-lowering.md) | A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate | front | S |  | — |  | `todo` | — |
 | [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `done` | impl-T-CHK-06 |
