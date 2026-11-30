@@ -1168,7 +1168,7 @@ export function thunkList(head: string, items: readonly { readonly bindings: rea
 
 /** The operands of the chain of `expr`'s operator that `expr` heads (both sides: `||`, `&&` and `??` are associative in
  * value and in evaluation order), or `undefined` when the chain is shorter than {@link FLAT_CHAIN_MIN} or `expr` is not a
- * chain the flat form covers: boolean `||` / `&&`, and `??` over options at an option result (the {@link optionNullish}
+ * chain of a kind the flat form takes (boolean `||` / `&&`; `??` over options at an option result, the {@link optionNullish}
  * case). An inner node joins the chain only when its flow site, if it is one, converts by the identity (a conversion of its
  * own would be skipped). */
 function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): readonly TsirExpr[] | undefined {
