@@ -1674,11 +1674,30 @@ function lowerArrayLiteral(ctx: LowerContext, node: Node): Lowered {
   }
   const typed = typeAt(ctx, node)
   // `[]` is typed `never[]`, which has no TSIR type: the element type is
-  // the one the context demands (`const s: State = { xs: [] }`).
-  const contextual = "type" in typed ? undefined : contextualType(ctx, node)
+  // the one the context demands (`const s: State = { xs: [] }`). Under an
+  // optional or nullable context the literal is typed by what it IS, the
+  // non-nullish list constituent, and its flow site converts it `some …`
+  // (D-02 Decision 8c, T-FLOW-35).
+  const contextual = "type" in typed ? undefined : literalListContext(contextualType(ctx, node))
   const type = "type" in typed ? typed.type : contextual !== undefined && findEmbeddedDiagnostic(contextual) === undefined ? contextual : undefined
   if (type === undefined) return refuseType(ctx, typed as { readonly refusal: Diagnostic })
   return { k: "array", items, type, span: ctxSpan(ctx, node) }
+}
+
+/** The type an array literal without a checker type takes from its mapped
+ * contextual type (T-FLOW-35, C01.29). The nullish constituents are stripped
+ * (`option` unwrapped, through nested options), so `[]` into `number[] |
+ * undefined` is a `List JsNum` value and the one conversion point
+ * (`convert.ts#plan`, at the declaration/return/argument/field flow site)
+ * wraps it `some`, exactly as it wraps the checker-typed `[n]`. When the
+ * stripped type is not a list, the literal gets no type (the caller keeps the
+ * located TSL-E116 refusal): a constituent is never picked silently. A
+ * non-optional context is returned unchanged. */
+function literalListContext(contextual: TsirType | undefined): TsirType | undefined {
+  if (contextual === undefined || contextual.k !== "option") return contextual
+  let inner: TsirType = contextual
+  while (inner.k === "option") inner = inner.some
+  return inner.k === "array" ? inner : undefined
 }
 
 function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
