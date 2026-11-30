@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 65 |
+| `todo` | 66 |
 | `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 210 |
 | `dropped` | 3 |
-| **total** | **284** |
+| **total** | **285** |
 
-Sizes: S = 108, M = 136, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 108, M = 137, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -324,7 +324,8 @@ Sizes: S = 108, M = 136, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06 |  | `todo` | — |
 | [T-P5-10](phases/P5-adapters/tasks/T-P5-10-json-stringify-records.md) | JSON.stringify of exact records: the runtime key order | adapters | M |  | T-P5-06 |  | `todo` | — |
 | [T-P5-11](phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md) | Wire Effect functions into the DRT gate | drt | M |  | T-P5-03c, T-P5-03b |  | `todo` | — |
-| [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
+| [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `todo` | — |
+| [T-P5-EXIT](phases/P5-adapters/tasks/T-P5-EXIT-p5-exit.md) | P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted | adapters | S |  | T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P5-12, T-P3-EXIT, T-P4-EXIT |  | `todo` | — |
 
 ## P6 — Generality corpus
 
