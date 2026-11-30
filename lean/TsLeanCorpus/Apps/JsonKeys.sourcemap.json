@@ -1,0 +1,133 @@
+{
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.amountField",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 982,
+        "file": "apps/json-keys.ts",
+        "line": 13,
+        "start": 918
+      },
+      "tsirId": "v:apps/json-keys.ts#amountField"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.countOrNull",
+      "leanLine": 18,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1796,
+        "file": "apps/json-keys.ts",
+        "line": 31,
+        "start": 1728
+      },
+      "tsirId": "v:apps/json-keys.ts#countOrNull"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.groupingKey",
+      "leanLine": 22,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 683,
+        "file": "apps/json-keys.ts",
+        "line": 7,
+        "start": 573
+      },
+      "tsirId": "v:apps/json-keys.ts#groupingKey"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.namePairs",
+      "leanLine": 26,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 1637,
+        "file": "apps/json-keys.ts",
+        "line": 28,
+        "start": 1551
+      },
+      "tsirId": "v:apps/json-keys.ts#namePairs"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.noteLine",
+      "leanLine": 30,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 25,
+        "end": 1488,
+        "file": "apps/json-keys.ts",
+        "line": 25,
+        "start": 1428
+      },
+      "tsirId": "v:apps/json-keys.ts#noteLine"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.quotedLabel",
+      "leanLine": 34,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 807,
+        "file": "apps/json-keys.ts",
+        "line": 10,
+        "start": 759
+      },
+      "tsirId": "v:apps/json-keys.ts#quotedLabel"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.scoresLine",
+      "leanLine": 38,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 27,
+        "end": 1342,
+        "file": "apps/json-keys.ts",
+        "line": 22,
+        "start": 1279
+      },
+      "tsirId": "v:apps/json-keys.ts#scoresLine"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.settingsLine",
+      "leanLine": 43,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 29,
+        "end": 1203,
+        "file": "apps/json-keys.ts",
+        "line": 16,
+        "start": 1062
+      },
+      "tsirId": "v:apps/json-keys.ts#settingsLine"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonKeys.tabbedLabel",
+      "leanLine": 48,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 28,
+        "end": 1966,
+        "file": "apps/json-keys.ts",
+        "line": 34,
+        "start": 1901
+      },
+      "tsirId": "v:apps/json-keys.ts#tabbedLabel"
+    }
+  ],
+  "module": "apps/json-keys.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

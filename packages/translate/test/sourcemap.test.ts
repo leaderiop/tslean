@@ -186,7 +186,7 @@ describe("positionOf", () => {
 // The whole-corpus round trip. The maps are built from the outcomes of the translated goldens and compared with the
 // committed ones; the second half of the account is an oracle that does not use the builder: the TSIR goldens and the
 // manifest.
-describe("corpus source maps (49 modules)", () => {
+describe("corpus source maps (50 modules)", () => {
   const golden = readTsirGoldens(GOLDEN)
   const modules = golden.modules.filter((m) => m.path.startsWith("apps/"))
   const corpus = translate(modules, { root: "TsLeanCorpus" })
@@ -197,7 +197,7 @@ describe("corpus source maps (49 modules)", () => {
     return { identity, leanText: readFileSync(join(REPO, "lean", identity.file), "utf8"), committed: readFileSync(join(REPO, "lean", identity.file.replace(/\.lean$/, ".sourcemap.json")), "utf8") }
   }
 
-  it("covers all 49 modules", () => expect(modules).toHaveLength(49))
+  it("covers all 50 modules", () => expect(modules).toHaveLength(50))
 
   it("every module's map verifies against the committed Lean text and the TS source", () => {
     const readSource = (f: string) => readFileSync(resolve(REPO, "fixtures", f), "utf8")

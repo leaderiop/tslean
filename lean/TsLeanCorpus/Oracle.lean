@@ -7,6 +7,7 @@ import TsLeanCorpus.Apps.EvaluatorKernels.Oracle
 import TsLeanCorpus.Apps.FieldPathProject.Oracle
 import TsLeanCorpus.Apps.FieldPathShape.Oracle
 import TsLeanCorpus.Apps.InlineObjectParam.Oracle
+import TsLeanCorpus.Apps.JsonKeys.Oracle
 import TsLeanCorpus.Apps.LabelLattice.Oracle
 import TsLeanCorpus.Apps.LedgerService.Oracle
 import TsLeanCorpus.Apps.MatcherEval.Oracle
@@ -49,6 +50,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.FieldPathProject.table
   ++ TsLeanCorpus.Oracle.Apps.FieldPathShape.table
   ++ TsLeanCorpus.Oracle.Apps.InlineObjectParam.table
+  ++ TsLeanCorpus.Oracle.Apps.JsonKeys.table
   ++ TsLeanCorpus.Oracle.Apps.LabelLattice.table
   ++ TsLeanCorpus.Oracle.Apps.LedgerService.table
   ++ TsLeanCorpus.Oracle.Apps.MatcherEval.table

@@ -1,0 +1,1391 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-9",
+      "k": "numberInput",
+      "note": "amountField: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 28,
+        "end": 982,
+        "file": "apps/json-keys.ts",
+        "line": 13,
+        "start": 918
+      }
+    },
+    {
+      "id": "a:trust-10",
+      "k": "numberInput",
+      "note": "scoresLine: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 27,
+        "end": 1342,
+        "file": "apps/json-keys.ts",
+        "line": 22,
+        "start": 1279
+      }
+    },
+    {
+      "id": "a:trust-11",
+      "k": "numberInput",
+      "note": "settingsLine: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 29,
+        "end": 1203,
+        "file": "apps/json-keys.ts",
+        "line": 16,
+        "start": 1062
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-keys.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-keys.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-keys.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-keys.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-keys.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/json-keys.ts",
+        "line": 1,
+        "start": 0
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "strConcat",
+            "parts": [
+              {
+                "k": "lit",
+                "span": {
+                  "column": 56,
+                  "end": 982,
+                  "file": "apps/json-keys.ts",
+                  "line": 13,
+                  "start": 946
+                },
+                "type": {
+                  "k": "str"
+                },
+                "value": "\"amount\":"
+              },
+              {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:amount",
+                    "span": {
+                      "column": 83,
+                      "end": 979,
+                      "file": "apps/json-keys.ts",
+                      "line": 13,
+                      "start": 973
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "form": "JSON.stringify",
+                "k": "libCall",
+                "model": "lib:es/JSON#stringify",
+                "receiver": null,
+                "span": {
+                  "column": 68,
+                  "end": 980,
+                  "file": "apps/json-keys.ts",
+                  "line": 13,
+                  "start": 958
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "span": {
+              "column": 56,
+              "end": 982,
+              "file": "apps/json-keys.ts",
+              "line": 13,
+              "start": 946
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#amountField",
+      "name": "amountField",
+      "ownership": {
+        "borrowedLocals": [
+          "l:amount"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:amount",
+          "name": "amount",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 982,
+        "file": "apps/json-keys.ts",
+        "line": 13,
+        "start": 918
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "logic",
+                "l": {
+                  "k": "var",
+                  "ref": "l:count",
+                  "span": {
+                    "column": 82,
+                    "end": 1787,
+                    "file": "apps/json-keys.ts",
+                    "line": 31,
+                    "start": 1782
+                  },
+                  "type": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "k": "num"
+                    }
+                  }
+                },
+                "op": "nullish",
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 91,
+                    "end": 1795,
+                    "file": "apps/json-keys.ts",
+                    "line": 31,
+                    "start": 1791
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 82,
+                  "end": 1795,
+                  "file": "apps/json-keys.ts",
+                  "line": 31,
+                  "start": 1782
+                },
+                "type": {
+                  "k": "option",
+                  "none": "null",
+                  "some": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 67,
+              "end": 1796,
+              "file": "apps/json-keys.ts",
+              "line": 31,
+              "start": 1767
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#countOrNull",
+      "name": "countOrNull",
+      "ownership": {
+        "borrowedLocals": [
+          "l:count"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:count",
+          "name": "count",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 1796,
+        "file": "apps/json-keys.ts",
+        "line": 31,
+        "start": 1728
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:subjectId",
+                      "span": {
+                        "column": 107,
+                        "end": 661,
+                        "file": "apps/json-keys.ts",
+                        "line": 7,
+                        "start": 652
+                      },
+                      "type": {
+                        "k": "str"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "logic",
+                      "l": {
+                        "k": "var",
+                        "ref": "l:resourceId",
+                        "span": {
+                          "column": 118,
+                          "end": 673,
+                          "file": "apps/json-keys.ts",
+                          "line": 7,
+                          "start": 663
+                        },
+                        "type": {
+                          "k": "option",
+                          "none": "undef",
+                          "some": {
+                            "k": "str"
+                          }
+                        }
+                      },
+                      "op": "nullish",
+                      "r": {
+                        "k": "lit",
+                        "span": {
+                          "column": 132,
+                          "end": 681,
+                          "file": "apps/json-keys.ts",
+                          "line": 7,
+                          "start": 677
+                        },
+                        "type": {
+                          "k": "null"
+                        },
+                        "value": null
+                      },
+                      "span": {
+                        "column": 118,
+                        "end": 681,
+                        "file": "apps/json-keys.ts",
+                        "line": 7,
+                        "start": 663
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "null",
+                        "some": {
+                          "k": "str"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 106,
+                  "end": 682,
+                  "file": "apps/json-keys.ts",
+                  "line": 7,
+                  "start": 651
+                },
+                "type": {
+                  "elem": {
+                    "k": "option",
+                    "none": "null",
+                    "some": {
+                      "k": "str"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 91,
+              "end": 683,
+              "file": "apps/json-keys.ts",
+              "line": 7,
+              "start": 636
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#groupingKey",
+      "name": "groupingKey",
+      "ownership": {
+        "borrowedLocals": [
+          "l:subjectId",
+          "l:resourceId"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:subjectId",
+          "name": "subjectId",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:resourceId",
+          "name": "resourceId",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 683,
+        "file": "apps/json-keys.ts",
+        "line": 7,
+        "start": 573
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "items": [
+                        {
+                          "k": "item",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:first",
+                            "span": {
+                              "column": 86,
+                              "end": 1616,
+                              "file": "apps/json-keys.ts",
+                              "line": 28,
+                              "start": 1611
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        },
+                        {
+                          "k": "item",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:second",
+                            "span": {
+                              "column": 93,
+                              "end": 1624,
+                              "file": "apps/json-keys.ts",
+                              "line": 28,
+                              "start": 1618
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "array",
+                      "span": {
+                        "column": 85,
+                        "end": 1625,
+                        "file": "apps/json-keys.ts",
+                        "line": 28,
+                        "start": 1610
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "items": [
+                        {
+                          "k": "item",
+                          "value": {
+                            "k": "var",
+                            "ref": "l:second",
+                            "span": {
+                              "column": 103,
+                              "end": 1634,
+                              "file": "apps/json-keys.ts",
+                              "line": 28,
+                              "start": 1628
+                            },
+                            "type": {
+                              "k": "str"
+                            }
+                          }
+                        }
+                      ],
+                      "k": "array",
+                      "span": {
+                        "column": 102,
+                        "end": 1635,
+                        "file": "apps/json-keys.ts",
+                        "line": 28,
+                        "start": 1627
+                      },
+                      "type": {
+                        "elem": {
+                          "k": "str"
+                        },
+                        "k": "array",
+                        "readonly": false
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 84,
+                  "end": 1636,
+                  "file": "apps/json-keys.ts",
+                  "line": 28,
+                  "start": 1609
+                },
+                "type": {
+                  "elem": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 69,
+              "end": 1637,
+              "file": "apps/json-keys.ts",
+              "line": 28,
+              "start": 1594
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#namePairs",
+      "name": "namePairs",
+      "ownership": {
+        "borrowedLocals": [
+          "l:first",
+          "l:second"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:first",
+          "name": "first",
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "id": "l:second",
+          "name": "second",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 26,
+        "end": 1637,
+        "file": "apps/json-keys.ts",
+        "line": 28,
+        "start": 1551
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:note",
+                      "span": {
+                        "column": 79,
+                        "end": 1486,
+                        "file": "apps/json-keys.ts",
+                        "line": 25,
+                        "start": 1482
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "str"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 78,
+                  "end": 1487,
+                  "file": "apps/json-keys.ts",
+                  "line": 25,
+                  "start": 1481
+                },
+                "type": {
+                  "elem": {
+                    "k": "option",
+                    "none": "undef",
+                    "some": {
+                      "k": "str"
+                    }
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 63,
+              "end": 1488,
+              "file": "apps/json-keys.ts",
+              "line": 25,
+              "start": 1466
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#noteLine",
+      "name": "noteLine",
+      "ownership": {
+        "borrowedLocals": [
+          "l:note"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:note",
+          "name": "note",
+          "type": {
+            "k": "option",
+            "none": "undef",
+            "some": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 25,
+        "end": 1488,
+        "file": "apps/json-keys.ts",
+        "line": 25,
+        "start": 1428
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:label",
+                "span": {
+                  "column": 70,
+                  "end": 806,
+                  "file": "apps/json-keys.ts",
+                  "line": 10,
+                  "start": 801
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 55,
+              "end": 807,
+              "file": "apps/json-keys.ts",
+              "line": 10,
+              "start": 786
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#quotedLabel",
+      "name": "quotedLabel",
+      "ownership": {
+        "borrowedLocals": [
+          "l:label"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:label",
+          "name": "label",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 807,
+        "file": "apps/json-keys.ts",
+        "line": 10,
+        "start": 759
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "items": [
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:a",
+                      "span": {
+                        "column": 77,
+                        "end": 1330,
+                        "file": "apps/json-keys.ts",
+                        "line": 22,
+                        "start": 1329
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "k": "var",
+                      "ref": "l:b",
+                      "span": {
+                        "column": 80,
+                        "end": 1333,
+                        "file": "apps/json-keys.ts",
+                        "line": 22,
+                        "start": 1332
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  },
+                  {
+                    "k": "item",
+                    "value": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:a",
+                          "span": {
+                            "column": 83,
+                            "end": 1336,
+                            "file": "apps/json-keys.ts",
+                            "line": 22,
+                            "start": 1335
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:b",
+                          "span": {
+                            "column": 87,
+                            "end": 1340,
+                            "file": "apps/json-keys.ts",
+                            "line": 22,
+                            "start": 1339
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "k": "num",
+                      "op": "add",
+                      "span": {
+                        "column": 83,
+                        "end": 1340,
+                        "file": "apps/json-keys.ts",
+                        "line": 22,
+                        "start": 1335
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  }
+                ],
+                "k": "array",
+                "span": {
+                  "column": 76,
+                  "end": 1341,
+                  "file": "apps/json-keys.ts",
+                  "line": 22,
+                  "start": 1328
+                },
+                "type": {
+                  "elem": {
+                    "k": "num"
+                  },
+                  "k": "array",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 61,
+              "end": 1342,
+              "file": "apps/json-keys.ts",
+              "line": 22,
+              "start": 1313
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#scoresLine",
+      "name": "scoresLine",
+      "ownership": {
+        "borrowedLocals": [
+          "l:a",
+          "l:b"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:a",
+          "name": "a",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:b",
+          "name": "b",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 27,
+        "end": 1342,
+        "file": "apps/json-keys.ts",
+        "line": 22,
+        "start": 1279
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:settings",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:enabled",
+                  "span": {
+                    "column": 40,
+                    "end": 1157,
+                    "file": "apps/json-keys.ts",
+                    "line": 17,
+                    "start": 1150
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "k": "var",
+                  "ref": "l:retries",
+                  "span": {
+                    "column": 49,
+                    "end": 1166,
+                    "file": "apps/json-keys.ts",
+                    "line": 17,
+                    "start": 1159
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 39,
+              "end": 1167,
+              "file": "apps/json-keys.ts",
+              "line": 17,
+              "start": 1149
+            },
+            "type": {
+              "elems": [
+                {
+                  "k": "bool"
+                },
+                {
+                  "k": "num"
+                }
+              ],
+              "k": "tuple",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "settings",
+          "type": {
+            "elems": [
+              {
+                "k": "bool"
+              },
+              {
+                "k": "num"
+              }
+            ],
+            "k": "tuple",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:settings",
+                "span": {
+                  "column": 25,
+                  "end": 1200,
+                  "file": "apps/json-keys.ts",
+                  "line": 18,
+                  "start": 1192
+                },
+                "type": {
+                  "elems": [
+                    {
+                      "k": "bool"
+                    },
+                    {
+                      "k": "num"
+                    }
+                  ],
+                  "k": "tuple",
+                  "readonly": false
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 10,
+              "end": 1201,
+              "file": "apps/json-keys.ts",
+              "line": 18,
+              "start": 1177
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#settingsLine",
+      "name": "settingsLine",
+      "ownership": {
+        "borrowedLocals": [
+          "l:enabled",
+          "l:retries"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": [
+          "l:settings"
+        ]
+      },
+      "params": [
+        {
+          "id": "l:enabled",
+          "name": "enabled",
+          "type": {
+            "k": "bool"
+          }
+        },
+        {
+          "id": "l:retries",
+          "name": "retries",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 29,
+        "end": 1203,
+        "file": "apps/json-keys.ts",
+        "line": 16,
+        "start": 1062
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "strConcat",
+                "parts": [
+                  {
+                    "k": "var",
+                    "ref": "l:label",
+                    "span": {
+                      "column": 73,
+                      "end": 1951,
+                      "file": "apps/json-keys.ts",
+                      "line": 34,
+                      "start": 1946
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 70,
+                      "end": 1965,
+                      "file": "apps/json-keys.ts",
+                      "line": 34,
+                      "start": 1943
+                    },
+                    "type": {
+                      "k": "str"
+                    },
+                    "value": "\t"
+                  },
+                  {
+                    "k": "var",
+                    "ref": "l:label",
+                    "span": {
+                      "column": 83,
+                      "end": 1961,
+                      "file": "apps/json-keys.ts",
+                      "line": 34,
+                      "start": 1956
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 70,
+                      "end": 1965,
+                      "file": "apps/json-keys.ts",
+                      "line": 34,
+                      "start": 1943
+                    },
+                    "type": {
+                      "k": "str"
+                    },
+                    "value": "\n"
+                  }
+                ],
+                "span": {
+                  "column": 70,
+                  "end": 1965,
+                  "file": "apps/json-keys.ts",
+                  "line": 34,
+                  "start": 1943
+                },
+                "type": {
+                  "k": "str"
+                }
+              }
+            ],
+            "form": "JSON.stringify",
+            "k": "libCall",
+            "model": "lib:es/JSON#stringify",
+            "receiver": null,
+            "span": {
+              "column": 55,
+              "end": 1966,
+              "file": "apps/json-keys.ts",
+              "line": 34,
+              "start": 1928
+            },
+            "type": {
+              "k": "str"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/JSON#stringify"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-keys.ts#tabbedLabel",
+      "name": "tabbedLabel",
+      "ownership": {
+        "borrowedLocals": [
+          "l:label"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:label",
+          "name": "label",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "str"
+      },
+      "span": {
+        "column": 28,
+        "end": 1966,
+        "file": "apps/json-keys.ts",
+        "line": 34,
+        "start": 1901
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
+  "path": "apps/json-keys.ts",
+  "types": []
+}
+
