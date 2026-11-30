@@ -3,7 +3,7 @@ id: T-FLOW-35
 title: "An empty array literal under an optional or nullable contextual type (`const xs: number[] | undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]`"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf16-impl-T-FLOW-35
 claimed_at: 2026-11-30T22:09:21Z
 size: S
@@ -118,3 +118,23 @@ relates: [T-BLT-35, T-FLOW-05, T-FLOW-07]
 - Open: none.
 - Next: reviewer: the reviewer's single full run per §9; the conditional fix is via deliverable 1 only.
 
+
+### 2026-11-30T23:37Z · wf16-rev-T-FLOW-35 · review → done
+- Did: independent review per PROTOCOL §9 of the branch (pre-rebase head 4d4aadc2, base 6732cf00), then rebased onto main 47286478 (clean, no conflicts; head e80d3cbc before this entry). Diff read against Deliverables / Out of scope / Pitfalls / D-02 8c: the only product change is `literalListContext` in `packages/front/src/lower/expr.ts`, called only on the no-checker-type path of `lowerArrayLiteral`; translator untouched (no second conversion point); `conversion-point-guard.test.ts` unchanged; `git diff --stat main...HEAD` = task file, expr.ts, empty-array-local.test.ts, its fixture input.ts (all inside touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty.
+- Acceptance (re-run by the reviewer, worktree, pre-rebase tree):
+  - `pnpm exec vitest run packages/translate/test/empty-array-local.test.ts packages/translate/test/conversion-point-guard.test.ts` exit 0, 17 passed.
+  - Red first reproduced: with `git show main:packages/front/src/lower/expr.ts` restored, `empty-array-local.test.ts` exit 1, 4 failed / 5 passed; Lean `Probe.lean:95:14 / 106:11 / 109:14 / 167:101: error: Type mismatch`; conditional `-- TSL-E512: function optCondEmpty: self at body[0].init.then: num[] | undefined → num[] has no conversion`. Restored the fix afterwards.
+  - Five generators `--check` (gen-tsir-goldens, gen-corpus-lean, gen-lean-grids, gen-lean-tokens, gen-loop-examples) each exit 0.
+  - `node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --out .tmp/rev-drt` exit 0: 107 functions, 20803 cases, divergences 0, flaky 0, harness 0.
+  - `pnpm exec vitest run packages/front packages/translate` exit 0: 189 files, 8169 passed.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (549 tasks valid, 2 stale-tracker warnings, by design on a branch).
+  - Full `pnpm check` once, on the rebased tree (HEAD e80d3cbc, tree 2cc0e16f), detached: exit 0, `run-check: all steps passed`; 336 files, 12234 passed + 3 failed = exactly the 3 KNOWN-FAILURE evaluate-decision.differential tests; ratchet `12237 tests, 0 unexpected failure(s), 3 known failure(s)`; step 80-drt-pr ok. (The `RangeError: Maximum call stack size exceeded` lines in the log are the expected stdout of the tsrunner `asyncStack` behaviour fixture, not failures.)
+- Tree: 2cc0e16f55091c8010da651e820ff76c425e4680 (code tree of the full run); base 47286478.
+- Baseline-only: yes
+- Probes: mutations (each with `empty-array-local.test.ts`): Md `return contextual` in place of the stripped type (= stripping removed) → 4 failed, killed; Tm1 every Lean guard expects Node+1 → 1 failed, killed (the guards really evaluate); Tm2 ambiguous row expects TSL-E123 → 1 failed, killed. Survivors, judged equivalent on every reachable input: Ma (`while` → `if`, one unwrap only), Mb (drop the `inner.k === "array"` check), Mc (drop the non-option early return). Throwaway interface probes (fixture under packages/translate/test, deleted after) show why: `number[] | null | undefined = []` is refused (outcome codes `["TSL-E116"]`, the type itself is outside the subset), so no nested option reaches the literal; tuple contexts `[]`, `[number?]`, `[] | undefined`, `[number?] | undefined` are refused TSL-E241 before; `number[] | string = []` is refused TSL-E116 by the mapper; identical outcomes on the fix, Mb and Mc. Extra real-Lean probe on the branch (status 0, `#guard`s equal to Node at n ∈ {0, 3}): `n > 1 ? [] : undefined` and `n > 1 ? [] : null` into optional slots (emit `if … then (some (ofArray [] : List)) else none`), `[[], undefined]` into `(number[] | undefined)[]` (element converted `some`), `[[]]` into `number[][] | undefined`, `readonly number[] | undefined`, `ReadonlyArray<number> | null`, `string[] | null`, `xs?: number[] | undefined` field and parameter, `ys ?? []` into `number[] | undefined` (emits `some (nullish ys (fun () => ofArray [] : List))`). The same probe on main fails with Type mismatch / `List.isNone` on all of them: strictly an improvement, no regression found.
+- Regenerated artifacts: none listed by the task (R4 nothing to regenerate); all five `--check` exit 0, digest inputs untouched.
+- Flakes: none (load 19 to 34 during the runs).
+- Evidence: commits e28b1acd (red), 0d0cfc9f (fix), c9e63662 (test typing) after rebase.
+- Deviations: 1. `number[] | null | undefined` row not added: accepted; reproduced as refused before the literal (my probe saw outcome code TSL-E116 for the function; the implementer cites TSL-E123 for the type; either way no extracted literal can have that context). 2. Ambiguous row passes on main too: accepted, the acceptance text allows it (mapper refuses first); kept as a pin. 3. The non-array-after-strip branch is not reached by any row: accepted, reproduced unreachable (survivors Mb/Mc above are equivalent on every reachable input); it is a defensive refusal consistent with the decision's "never choose a constituent".
+- Open: none.
+- Next: merged by the reviewer (ff-only) from the primary checkout; both trackers regenerated on main.
