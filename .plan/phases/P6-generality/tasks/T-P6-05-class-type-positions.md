@@ -25,7 +25,7 @@ ccr: null
 
 > **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
-> **Filed by:** T-P6-02, generality census construct gap **#2** — `TSL-E107` *class <name>*: 66 declarations in 2 libraries (luxon 25, zod 41) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
+> **Filed by:** T-P6-02, generality census construct gap **#3** — `TSL-E107` *class <name>*: 66 declarations in 2 libraries (luxon 25, zod 41) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
 ## Goal
 
@@ -33,7 +33,7 @@ The type mapper maps a class type to the record the class lowering produces (`lo
 
 ## Why
 
-Pass 4 of the type collection (`packages/front/src/types.ts`, around `classes are outside v0 records`) refuses EVERY class that is not an Effect data or service class, before and independently of the class lowering, which admits standalone record classes. So a value of an admitted class type still cannot cross a declaration boundary, and every class appears twice in the census (TSL-E107 for the type, TSL-E121 for the shape: luxon 25 vs 24). It is the second construct gap (66 declarations).
+Pass 4 of the type collection (`packages/front/src/types.ts`, around `classes are outside v0 records`) refuses EVERY class that is not an Effect data or service class, before and independently of the class lowering, which admits standalone record classes. So a value of an admitted class type still cannot cross a declaration boundary, and every class appears twice in the census (TSL-E107 for the type, TSL-E121 for the shape: luxon 25 vs 24). It is the third construct gap (66 declarations).
 
 Census rows (first example per library, `census.json` → `gaps[].examples`):
 

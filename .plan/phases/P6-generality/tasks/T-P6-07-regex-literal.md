@@ -31,7 +31,7 @@ ccr: null
 
 > **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
-> **Filed by:** T-P6-02, generality census construct gap **#4** — `TSL-E208` *regular expression literal*: 25 declarations in all 3 libraries (compare-versions 4, luxon 11, zod 10) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
+> **Filed by:** T-P6-02, generality census construct gap **#6** — `TSL-E208` *regular expression literal*: 25 declarations in all 3 libraries (compare-versions 4, luxon 11, zod 10) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
 ## Goal
 
@@ -84,7 +84,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Out of scope
 
-- `new RegExp(...)` (T-P6-11)
+- The `RegExp` constructor. The census sees it under two codes because the front end refuses the two spellings at different stages: `new RegExp(…)` reaches the constructor registry (TSL-E205 *new RegExp*, 2 declarations: luxon 1, zod 1), while a bare call `RegExp(…)` resolves its callee first and stops at the ambient declaration (TSL-E213 *callee RegExp names an ambient declaration*, 5 declarations, luxon). Both are the same built-in and the census classes both as constructs (ranks 20 and 15); together they are 7 declarations, below rank 10 (10 declarations), so T-P6-02 files no task for them. A later census re-ranks them once this task has modelled the regex value the constructor would produce.
 - Named groups, lookbehind, backreferences beyond what the chosen model carries (refused, located)
 
 ## Handoff log

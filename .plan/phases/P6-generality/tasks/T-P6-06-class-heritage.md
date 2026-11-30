@@ -27,7 +27,7 @@ ccr: null
 
 > **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
-> **Filed by:** T-P6-02, generality census construct gap **#3** — `TSL-E121` *class <name> has heritage*: 50 declarations in 2 libraries (luxon 12, zod 38) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
+> **Filed by:** T-P6-02, generality census construct gap **#4** — `TSL-E121` *class <name> has heritage*: 50 declarations in 2 libraries (luxon 12, zod 38) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
 ## Goal
 
@@ -35,7 +35,7 @@ A class whose only heritage is `extends B`, with `B` a program class the lowerin
 
 ## Why
 
-The third construct gap (50 declarations). The common shapes across both libraries are error hierarchies (`class XError extends Error`, luxon's eight `errors.js` classes) and class hierarchies of a library's core types (zod's `ZodType` subclasses). The current rule refuses any heritage clause outright (`lowerClass`, `packages/front/src/lower/module.ts`).
+The fourth construct gap (50 declarations). The common shapes across both libraries are error hierarchies (`class XError extends Error`, luxon's eight `errors.js` classes) and class hierarchies of a library's core types (zod's `ZodType` subclasses). The current rule refuses any heritage clause outright (`lowerClass`, `packages/front/src/lower/module.ts`).
 
 Census rows (first example per library, `census.json` → `gaps[].examples`):
 

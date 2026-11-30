@@ -27,7 +27,7 @@ ccr: null
 
 > **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
-> **Filed by:** T-P6-02, generality census construct gap **#6** — `TSL-E121` *class <name> member is neither a readonly field nor a method*: 13 declarations in 2 libraries (luxon 12, zod 1) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
+> **Filed by:** T-P6-02, generality census construct gap **#9** — `TSL-E121` *class <name> member is neither a readonly field nor a method*: 13 declarations in 2 libraries (luxon 12, zod 1) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
 ## Goal
 
@@ -35,7 +35,7 @@ A class with a constructor whose body assigns its fields (once each, from its pa
 
 ## Why
 
-`lowerClass` stops at the first member that is neither a `readonly` field without initialiser nor a method; a constructor is such a member, so almost every real class is refused here (luxon's `DateTime`, `Duration`, `Interval`, `Locale`, the formatters). It is the sixth construct gap, and the one that gates T-P6-06's `super(...)` constructors.
+`lowerClass` stops at the first member that is neither a `readonly` field without initialiser nor a method; a constructor is such a member, so almost every real class is refused here (luxon's `DateTime`, `Duration`, `Interval`, `Locale`, the formatters). It is the ninth construct gap, and the one that gates T-P6-06's `super(...)` constructors.
 
 Census rows (first example per library, `census.json` → `gaps[].examples`):
 

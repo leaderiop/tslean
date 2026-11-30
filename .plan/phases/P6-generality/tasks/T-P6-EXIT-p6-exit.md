@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: critical-path
-depends_on: [T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-10, T-P6-11, T-P6-12]
+depends_on: [T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16]
 human_gate: null
 touches:
   - ".plan/reports/P6-exit.md"
@@ -20,7 +20,7 @@ evidence: []
 # T-P6-EXIT — P6 exit: generality gates
 
 > **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** critical-path
-> **Depends on:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-03c](T-P6-03c-generality-proofs-c.md), and the construct-gap tasks T-P6-04 … T-P6-12 (filed by T-P6-02)
+> **Depends on:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-03b](T-P6-03b-generality-proofs-b.md), [T-P6-03c](T-P6-03c-generality-proofs-c.md), and the ten construct-gap tasks T-P6-04 … T-P6-09 and T-P6-13 … T-P6-16 (filed by T-P6-02; ids T-P6-10 … T-P6-12 were never merged)
 > **Unblocks:** [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
 
 ## Goal

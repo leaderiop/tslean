@@ -27,7 +27,7 @@ ccr: null
 
 > **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
-> **Filed by:** T-P6-02, generality census construct gap **#5** — `TSL-E103` *union of primitive members*: 17 declarations in 2 libraries (compare-versions 1, zod 16) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
+> **Filed by:** T-P6-02, generality census construct gap **#8** — `TSL-E103` *union of primitive members*: 17 declarations in 2 libraries (compare-versions 1, zod 16) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
 ## Goal
 
@@ -35,7 +35,7 @@ A union whose members are distinct primitive types (`string`, `number`, `boolean
 
 ## Why
 
-TSL-E103 asks every union for a string-literal tag property. A union of primitives needs no tag: `typeof` discriminates it at run time. zod's issue `path: (string | number)[]` alone refuses 16 declarations (every issue interface has the field), compare-versions refuses `forceType(a: string | number)`. It is the fifth construct gap.
+TSL-E103 asks every union for a string-literal tag property. A union of primitives needs no tag: `typeof` discriminates it at run time. zod's issue `path: (string | number)[]` alone refuses 16 declarations (every issue interface has the field), compare-versions refuses `forceType(a: string | number)`. It is the eighth construct gap.
 
 Census rows (first example per library, `census.json` → `gaps[].examples`):
 
@@ -77,7 +77,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Out of scope
 
-- Unions of object types without a tag (the zod-only `no common string-literal tag property` group, an idiom by the census rule)
+- Unions of object types discriminated by a literal property other than `_tag`/`kind`/`type` (T-P6-14)
 
 ## Handoff log
 
