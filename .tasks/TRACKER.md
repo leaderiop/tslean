@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 8 | 2 | 0 | 0 | 0 | 0 | 29 | 0 | 39 | 71 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 33 | 92 % |
+| [FLOW](epics/FLOW/README.md) | 5 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 35 | 85 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 33 | 0 | 38 | 94 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 43 | 0 | 47 | 85 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 27 | 5 | 0 | 0 | 0 | 0 | 216 | 0 | 248 | 90 % |
+| **all** | 29 | 5 | 0 | 0 | 0 | 0 | 216 | 0 | 250 | 89 % |
 
-Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 147, M = 80, L = 23 · remaining effort ≈ 32.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -129,6 +129,8 @@ _None._
 | C01.24 | **Completeness (sound refusal).** A callback that returns an exact fresh value and lands … | T-FLOW-30 (`done`) | closed |
 | C01.25 | **Loud failure (ill-typed Lean).** `libraryArgTypes` reads a library callback's calling t… | T-FLOW-31 (`todo`) | open |
 | C01.26 | **Completeness refusal and a loud failure (ill-typed Lean).** `c && p` (`c: boolean`, `p:… | T-FLOW-32 (`todo`) | open |
+| C01.27 | **Relation gap (soundness, library and package callees).** `libraryCallFlowRefusal` skips… | T-FLOW-33 (`todo`) | open |
+| C01.28 | **Relation gap (soundness).** A recursive constraint whose base constraint mentions its o… | T-FLOW-34 (`todo`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
@@ -361,8 +363,8 @@ _None._
 - **W35** — T-FLOW-23 ✓, T-BLT-32 ✓, T-BLT-36 ✓, T-CHK-38 ✓
 - **W36** — T-FLOW-24 ✓, T-BLT-34 ✓, T-CHK-39 ✓, T-CHK-42 ✓
 - **W37** — T-FLOW-25 ✓, T-FLOW-29, T-CHK-45
-- **W38** — T-FLOW-26 ✓, T-CHK-46, T-CHK-47
-- **W39** — T-FLOW-27 ✓, T-CHK-EXIT
+- **W38** — T-FLOW-26 ✓, T-FLOW-33, T-CHK-46, T-CHK-47
+- **W39** — T-FLOW-27 ✓, T-FLOW-34, T-CHK-EXIT
 - **W40** — T-FLOW-28 ✓, T-OUT-14 ✓
 - **W41** — T-BLT-35
 - **W42** — T-TRK-16, T-OUT-23
@@ -478,7 +480,9 @@ T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `done` | wf3-impl-T-FLOW-30 | M |  | W33 | T-FLOW-21, T-CHK-25, T-BLT-24 | D-02 | C01.24 | — |
 | [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `todo` | — | S |  | W44 | T-FLOW-30, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-OUT-14, T-OUT-23, T-VAL-08, T-P5-05, T-P5-10 | D-02 | C01.25 | — |
 | [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at | `todo` | — | S |  | W45 | T-BLT-32, T-BLT-34, T-BLT-35, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-31, T-VAL-08, T-OUT-14, T-OUT-23, T-P5-10 | D-02 | C01.26 | — |
-| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W46 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30, T-FLOW-31, T-FLOW-32 | D-02, D-03, D-09, D-10 | — | — |
+| [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | `todo` | — | M | soundness | W38 | T-FLOW-29 | D-02, D-09 | C01.27 | — |
+| [T-FLOW-34](epics/FLOW/tasks/T-FLOW-34-recursive-constraint-taken-apart.md) | A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation | `todo` | — | M | soundness | W39 | T-FLOW-29, T-FLOW-33 | D-02, D-09 | C01.28 | — |
+| [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W46 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30, T-FLOW-31, T-FLOW-32, T-FLOW-33, T-FLOW-34 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)
 

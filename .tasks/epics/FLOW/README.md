@@ -51,6 +51,8 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.24 | A callback that returns an exact fresh value and lands in a wider function result (`rs.map<NotedRule>((r) => ({ ... }))`) is refused TSL-E305 because the lambda expression is never exact; found by the T-FLOW-21 implementer | T-FLOW-30 |
 | C01.25 | `libraryArgTypes` reads a library callback's calling type without the declaration table: a `flatMap` callback returning a declared reference is declared at its own result while the emitted callback is converted to the element (ill-typed Lean, 0 refused); found by the T-FLOW-30 implementer | T-FLOW-31 |
 | C01.26 | `c && p` (`c: boolean`, `p: boolean \| undefined`) is refused TSL-E500 because the `&&` left operand is no flow site (its falsy Bool cannot reach the one conversion point), and `n \|\| p` tests the converted `(some n)` at `n`'s own type (ill-typed Lean, 0 refused); found by the T-BLT-32 implementer | T-FLOW-32 |
+| C01.27 | An opaque-site argument the mapper does not map is skipped, never related: `Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>` is accepted; found by the T-FLOW-29 reviewer | T-FLOW-33 |
+| C01.28 | A recursive constraint whose base constraint mentions its type parameter (`T extends Sized<T>`) is not taken apart, so an array argument is accepted; found by the T-FLOW-29 reviewer | T-FLOW-34 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -133,6 +135,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-31** (finding C01.25; filed 2026-10-11, `[impl-flow30]`, from the T-FLOW-30 implementation): the translator reads a library callback's calling type with the declaration table, so a `flatMap` callback returning a declared reference is declared at the element; then T-FLOW-30's front-end guard is dropped. Ordered after T-FLOW-30 (same files, V8).
 
 **T-FLOW-32** (finding C01.26; filed 2026-11-29, `[wf4-impl-T-BLT-32]`, from the T-BLT-32 implementation under its Decision's §10 clause): the `&&` left operand is a flow site when it is a `boolean` and the result is optional, so `c && p` lowers through the one conversion point; the value-logic truthiness test reads the type a left operand landed at (`n \|\| p`). Ordered after every open task that touches `expr.ts` (V8).
+
+**T-FLOW-33, T-FLOW-34** (findings C01.27, C01.28; filed 2026-11-30, `[wf10-impl-T-FLOW-29]`, from the T-FLOW-29 review, findings F3 and F4): T-FLOW-33 relates an argument the type mapper does not map (`Readonly<Record<string, …>>`, a Map with record keys) instead of skipping it; T-FLOW-34 takes apart a recursive constraint (`T extends Sized<T>`) at the top and below it. Both pinned accepted on T-FLOW-29's rows; ordered after T-FLOW-29 and each other (`call-flows.ts`, V8).
 
 ## Known limits
 
