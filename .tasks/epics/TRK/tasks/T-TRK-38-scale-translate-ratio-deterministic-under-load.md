@@ -3,7 +3,7 @@ id: T-TRK-38
 title: "scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails"
 phase: TRK
 lane: evidence
-status: in-progress
+status: review
 owner: wf12-impl-T-TRK-38
 claimed_at: 2026-11-30T06:40:38Z
 size: S
@@ -76,11 +76,11 @@ D-01: a bound guards against a hang; it must not decide a correct result's verdi
 - **Kept unchanged (regression guards):** the "module's reserved names reach every declaration" cases of the same file (:125-173), the name-capture, name-collision and shadowing tests, the TSIR goldens, the Lean corpus and the report digest (no generator output can change: test file only).
 
 ## Acceptance criteria
-- [ ] M1 (a deliberately quadratic module-names path) is caught: the file fails, with the measured ratio in the handoff; M2 likewise for the locals case.
-- [ ] `pnpm vitest run packages/translate/test/scale-translate.test.ts` alone, 200 runs → 200 green (a loop in the worktree; record the load average at start and end and the worst ratio seen per case).
-- [ ] 3 full `pnpm check` runs in the worktree under load → no failure of this file in any of them; the load average of each run recorded (at least one at load 30 or more on this 32-core machine).
-- [ ] `pnpm typecheck:packages` → exit 0.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] M1 (a deliberately quadratic module-names path) is caught: the file fails, with the measured ratio in the handoff; M2 likewise for the locals case.
+- [x] `pnpm vitest run packages/translate/test/scale-translate.test.ts` alone, 200 runs → 200 green (a loop in the worktree; record the load average at start and end and the worst ratio seen per case).
+- [ ] 3 full `pnpm check` runs in the worktree under load → no failure of this file in any of them; the load average of each run recorded (at least one at load 30 or more on this 32-core machine). **Partly met** (4 full runs, the file green in all 4; the highest load at the file's run was 28.07, not 30: see the handoff, Deviations 1).
+- [x] `pnpm typecheck:packages` → exit 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - Raising `MAX_RATIO` towards 4 or `BUDGET_MS` hides the flake and stops catching a quadratic translator; it is not a fix.
@@ -94,3 +94,41 @@ D-01: a bound guards against a hang; it must not decide a correct result's verdi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T08:56Z · wf12-impl-T-TRK-38 · in-progress → review
+- Did: `packages/translate/test/scale-translate.test.ts` only (no change under `packages/translate/src`). `linearIn` now compares the **median of 7 interleaved runs** per size (a), at **n vs n/4** with `MAX_RATIO = 8` (linear about 4, quadratic about 16) (b), on the **calling thread's CPU clock** `process.threadCpuUsage()` (c, with a wall-clock fallback where the runtime lacks it), and **drops the previous full translation before each full run** (d), after one untimed warm-up of the small case. `BUDGET_MS = 10_000` stays, a wall-clock hang guard on the fastest full run (as before), and still breaks the loop at once. Titles, the three cases and their sizes are unchanged; the "reserved names reach every declaration" cases are untouched. `TSL_SCALE_LOG=<file>` (env, like `tuples.test.ts`' `TUPLES_DUMP`) appends one line per case with the load average, the clock, both medians, the ratio and the fastest full wall time, so passing runs can be measured. Why (c) is `threadCpuUsage` and not the `process.cpuUsage()` the task suggests: vitest runs with `pool: "threads"`, so `process.cpuUsage()` would count every test file running in sibling worker threads of the same process during a full check, and V8's helper threads; the per-thread clock counts neither (main-thread GC pauses still count, symmetrically for both sizes). It exists on Node 26.13.0 and on the 22.23.1 at `/usr/bin/node` (ran the file under it: 3/3 green, thread clock in use).
+- Instructions 1 (reproduce, diagnosis), measured with an untracked probe (deleted; same generators, 9 interleaved runs of n/4, n/2, n after a warm-up, recording wall, `process.cpuUsage` and `threadCpuUsage`): 68 probe runs x 3 cases with translations released and 68 with them retained, load 16.6 to 50.3 while other waves' full checks ran:
+  - the old statistic (min wall, n vs n/2): 1.78 to 2.70, mean 2.16, sd 0.16 (released); 1.78 to 2.57 (retained). Max 2.70 = 0.90 of the threshold 3: the thin margin is confirmed.
+  - the new statistic (median thread CPU, n vs n/4): 3.32 to 5.14, mean 4.28, sd 0.28 (released); 3.58 to 5.05 (retained). Max 5.14 = 0.64 of 8; a quadratic translator measures 17 to 20 (below).
+  - "the minimum favours the short sample": **confirmed in direction**. The min/median of a sample is 0.825 for the n/4 size, 0.847 for n/2 and 0.879 for n (wall, means over 204 samples): the shorter the run, the further its minimum falls below its typical cost, so a ratio of minima is biased upward (min thread-CPU ratio at n/4: mean 4.55, vs the median's 4.28; +6 %). The full-size sample is the one that stays put; the small one moves down.
+  - "GC over a larger live heap": **not supported** at these sizes: retained vs released, the means differ by < 1.5 % (median thread CPU n/4: 4.32 vs 4.28; min wall n/2: 2.15 vs 2.16). (d) is kept because it is free and removes the asymmetry by construction.
+  - the wall-clock median at n/4 is much noisier under load than the thread clock: 3.30 to 7.85 (the 7.85 with retained translations), vs 3.32 to 5.14. That is why the CPU clock carries the verdict and the wall fallback is only a fallback.
+  - not reproduced: no ratio over 3 for the old statistic in 408 loaded samples, nor in a `--vitest-only` gate phase at load 38.4 to 38.9 where the main version of the file ran beside the new one (both green). A CPU hog on every core in a scratch shell (the Instructions' second option) was refused by this session's permission classifier, so the 40 to 60 loads of the reported failures were reached only by the other agents' runs (max 50.3).
+- Acceptance:
+  - M1 (`lean-names.ts` :489 `moduleReserved(declared.module)` → `reservedLayer(moduleDeclarationNames(modules.get(declared.module), root))`), `pnpm vitest run packages/translate/test/scale-translate.test.ts` → exit 1, 2 failed: "5,000 methods of one class" over the budget (fastest 5000 wall 14602 ms; thread CPU 1250: 757, 5000: 14497, ratio 19.16, loop stopped after 1 run), "5,000 top-level functions" on the ratio (`ratio under 8 (thread CPU ms, median of 7 runs: 1250: 516, 5000: 9018, ratio 17.49; fastest 5000 wall 8219 ms)`, under the budget). Restored with `git checkout --`.
+  - M2 (`scoped-names.ts` `bind` copies `bound` and `taken` per binding) → exit 1, "20,000 locals in one function" over the budget (18444 ms) with ratio 17.12 (5000: 1063, 20000: 18193); the other 4 green. Restored.
+  - M1 again with the clock forced to the wall fallback → exit 1, class 19.96 (budget), top-level ratio 17.09 (`median of 4 runs`, the loop stopped at the budget); the linear translator under the fallback: 3/3 green, ratios 3.84 to 5.04.
+  - 200 runs alone (`.tmp/loop200.sh`, `TSL_SCALE_LOG` set): 200 passed, 0 failed. Start 2026-11-30T07:20:16Z load 27.71 28.84 33.27; end 07:50:58Z load 9.91 19.65 28.28; load at the measured cases 8.75 to 46.96. Ratios: locals 3.69 to 5.18 (p50 4.36, p99 4.94), class 3.58 to 4.75 (p50 4.14, p99 4.68), top-level 3.63 to 5.12 (p50 4.24, p99 4.76); worst fastest-full wall 457 ms.
+  - full `pnpm check` in the worktree, 4 runs (`TSL_SCALE_LOG` set; ratios locals / class / top-level):
+    - run 1, 07:51:18Z to 08:10:00Z, load 9.31 → 24.27, at this file 26.46 to 28.07: file green (4.61 / 3.96 / 4.12); exit 1: one unexpected failure outside this task, `packages/cli/test/oracle-build.test.ts` "the output is stdout then stderr, as the synchronous adapter returns it, whatever order lake wrote them in" (received only the noise line: the known fake-lake load flake). Re-run alone: `pnpm vitest run packages/cli/test/oracle-build.test.ts` → 22/22 passed, load 7.70.
+    - run 2, 08:10:00Z to 08:25:34Z, load 24.27 → 7.19, at this file 10.12 to 11.15: exit 0, `ratchet: 11905 tests, 0 unexpected failure(s), 3 known failure(s)`, file green (4.07 / 4.34 / 4.22).
+    - run 3, 08:25:34Z to 08:40:31Z, load 7.19 → 9.05, at this file 17.52 to 18.76: exit 0, same ratchet line, file green (4.42 / 4.25 / 4.36).
+    - run 4, 08:41:17Z to 08:55:05Z, load 6.36 → 6.86, at this file 7.92 to 8.18: exit 0, same ratchet line, file green (4.92 / 3.88 / 4.47).
+    - plus the partial `node scripts/run-check.mjs --vitest-only` (with the untracked probe and the main version of the file present, so not a clean tree): at this file load 38.41 to 38.88, green (3.81 / 3.58 / 3.93); its one failure was `packages/cli/test/drt.test.ts` "the right version but `lake build tsl-oracle` fails" (the known fake-lake load flake).
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0 (534 tasks valid; 2 warnings: the stale trackers expected on a branch).
+  - wall time of the file, alternating old (main) and new at load 25: old 7.63 / 7.70 / 9.14 s, new 8.77 / 8.09 / 8.93 s (about 1.1x; the Instructions allow 2x).
+  - `git diff --stat main...HEAD`: `packages/translate/test/scale-translate.test.ts` and this task file only; no tracker edit.
+- Tree: branch `tsl/T-TRK-38-scale-ratio-under-load`, code at 24aa6ce1 (tree 520ae9f0), base 47239789 (the claim commit).
+- Baseline-only: yes for runs 2 to 4 (only the 3 known `evaluate-decision.differential` failures). Run 1: no, one `oracle-build.test.ts` load flake, passed alone (above).
+- Probes: M1, M2 (killed, ratios above), M1 under the wall fallback (killed); survivors none.
+- Regenerated artifacts: unchanged (test file only; the full runs left the tree clean).
+- Flakes: `oracle-build.test.ts` (run 1) and `drt.test.ts` (partial run), both the known fake-lake load flakes, not this file.
+- Evidence: the numbers above (probe and loop logs were in the worktree's `.tmp`, not committed).
+- Deviations:
+  1. Acceptance "at least one full run at load 30 or more": not met. The highest load at this file during a full run was 28.07 (run 1); the machine went quiet after it (6 to 25 for runs 2 to 4), and loading it myself with a CPU hog was refused by the session's permission classifier. Load above 30 is covered by the 200-run loop (cases measured at up to 46.96, worst ratio 5.18) and the gate's vitest phase at 38.9 (above), not by a full run. The box is left unticked for the reviewer: their full run on the rebased tree, or a run while other waves' checks load the machine, can close it.
+  2. (c) uses `process.threadCpuUsage()` instead of the suggested `process.cpuUsage()`, for the vitest `pool: "threads"` reason above; the task asked to say whether the helper threads matter: with the per-thread clock they are not counted at all.
+  3. The `TSL_SCALE_LOG` env hook is new (one append per case, off by default), added so the acceptance's "worst ratio per case" and the loaded runs can be read off passing runs (vitest hides a passing test's console output here).
+- Open: none.
+- Next: a reviewer can repeat any measurement with `TSL_SCALE_LOG=$PWD/.tmp/scale.log pnpm vitest run packages/translate/test/scale-translate.test.ts` and read the ratios from that file.
