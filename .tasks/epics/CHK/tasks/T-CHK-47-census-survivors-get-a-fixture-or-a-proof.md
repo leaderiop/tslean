@@ -3,7 +3,7 @@ id: T-CHK-47
 title: "The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: in-progress
+status: blocked
 owner: wf13-impl-T-CHK-47
 claimed_at: 2026-11-30T09:26:14Z
 size: L
@@ -131,9 +131,9 @@ Census command, per row (unwrap the n-th `certain(() => X)` of the line to `(X)`
 - **Kept unchanged (regression guards):** the source scan, `SURVIVORS`, `RELATION_WALK`, `MONO_EQUIVALENT`.
 
 ## Acceptance criteria
-- [ ] Each row above (or its rebased successor) is killed by name in the default sweep or has a proof entry pinned to its site; the re-run census table is in the handoff.
-- [ ] `pnpm vitest run packages/front/test/lower-panic.test.ts` exits 0; added default-suite time under 10 s.
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] Each row above (or its rebased successor) is killed by name in the default sweep or has a proof entry pinned to its site; the re-run census table is in the handoff. (`CENSUS_SURVIVORS`: 9 kills, 55 proofs; `pnpm vitest run packages/front/test/lower-panic.test.ts`: the 66 census tests and the 9 new named kills pass)
+- [ ] `pnpm vitest run packages/front/test/lower-panic.test.ts` exits 0; added default-suite time under 10 s. (exit 1: the new `idMixed` fixture exposes a violation that needs a `src/types.ts` fix, see the handoff; added time met: new tests sum about 2.6 s)
+- [x] `node scripts/check-plan.mjs` exits 0 (exit 0, 547 tasks valid, tracker-stale warnings only)
 
 ## Pitfalls
 - A wrap whose loss is harmless only on the fixtures run is not proven: argue it from the adapter's fallback answer (`tsapi.ts`) for every input, as `RELATION_WALK` does, and try at least two counter-inputs.
@@ -145,3 +145,99 @@ Census command, per row (unwrap the n-th `certain(() => X)` of the line to `(X)`
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T10:45Z · wf13-impl-T-CHK-47 · in-progress → blocked
+- Did: `packages/front/test/lower-panic.test.ts`: new table `CENSUS_SURVIVORS` (64 entries pinned to `CENSUS_KEYS`, one per wrap, each with its site id, the wrap's position on the line and its query, `kill` or `proof`, a reached declaration with its unfaulted outcome, and the argument) and a describe block (keys equal; STATIC: each wrap exists at that position with that query, no wrap twice or in another table, each kill has a named kill; per entry: the reached declaration lowers as stated). `SURVIVORS` stays pinned at 17. Nine `NAMED_KILLS` entries. Fixtures: `panic-packages/rest` (`tupleOrArrayRest`, `brandedTupleOrArrayRest`, `tupleAndArrayRest`, `takesLenAnyPair`, `takesLenRest`, `takesOptLen`, `idOf`, `maybeTwice`, `overNum`, `literalOf`, `NumFn`, `CallIdx`, `import Set = globalThis.Map`), `panic-survivors` (enum `Mixed` + `idMixed`, `idMixedA`, `idMixedOr`, and the counter-inputs `RefMembers`, `RefMembers2`, `sizeOfMap`, `sizeOfSet`, `recAB`, `Color`, `passColor`, `pickColor`, `Deep`, `Deep2`, `pickBoth`, `firstBoth`).
+- Kills (site today, target, killing read): call-flows.ts:401 `tupleElements(param)` rest read 0 (`callTakesLenAnyPair` E305 → extracted); expr.ts:416 `canonicalSymbol` rest read 0 (`mkSetNamed` item differs, `mkMapAlias` extracted → E205); module.ts:1736 tupleish `intersectionParts` rest read 10 (`brandedTupleOrArrayRest` external differs); module.ts:1759 `unionParts(restType)` rest read 6 (`tupleOrArrayRest` external differs); module.ts:1762 `has("array")` rest read 15 (`callTupleAndArrayRest` E214 → extracted); types.ts:1423 `typeSymbol(part)` and 1425 `parentSymbol` panic-survivors read 0 recurring (`idMixed` E114 → extracted); types.ts:2094 `indexInfos` rest read 34 (`applyCallIdx` E230 → extracted); types.ts:2101 `typeSymbol` of `declaredInterfaceName` rest read 91 (`applyNumFn` E230 → extracted).
+- Census re-run (today's tree, wrap removed, `PANIC_SITE=<file:line> PANIC_STATIC=0`, mode A `PANIC_SITE_ALL=1 PANIC_SAMPLES=100000` or mode C `PANIC_BY_CALLER=1` as in T-CHK-40; load 7 to 66): all 64 still survived the census on the OLD fixtures; the "now" column is this task's disposition. The mode-C rows (types.ts 769, 906, 1013, 1313, 1423, 1817, 2094, 2101) were not re-run in mode A (load 40 to 120): 1423, 2094 and 2101 are kills now; the others are argued with probes.
+
+| T-CHK-40 key | today | mode | positions | survived (exit, failed) | now |
+|---|---|---|---|---|---|
+| call-flows.ts:168 | call-flows.ts:185#1 | A | 24 | 0, 0 | proof |
+| call-flows.ts:221 | call-flows.ts:247#1 | A | 48 | 0, 0 | proof |
+| call-flows.ts:308 | call-flows.ts:334#1 | A | 64 | 0, 0 | proof |
+| call-flows.ts:339 | call-flows.ts:365#1 | A | 18 | 0, 0 | proof |
+| call-flows.ts:363 | call-flows.ts:389#1 | A | 12 | 0, 0 | proof |
+| call-flows.ts:364 | call-flows.ts:390#1 | A | 12 | 0, 0 | proof |
+| call-flows.ts:375 | call-flows.ts:401#1 | A | 16 | 0, 0 | kill |
+| call-flows.ts:406 | call-flows.ts:432#1 | A | 24 | 0, 0 | proof |
+| call-flows.ts:469 | call-flows.ts:495#1 | A | 56 | 0, 0 | proof |
+| call-flows.ts:471 | call-flows.ts:497#1 | A | 56 | 0, 0 | proof |
+| call-flows.ts:612 | call-flows.ts:709#1 | A | 82 | 0, 0 | proof |
+| call-flows.ts:613 | call-flows.ts:710#1 | A | 40 | 0, 0 | proof |
+| expr.ts:264 | expr.ts:275#1 | A | 16 | 0, 0 | proof |
+| expr.ts:264#2 | expr.ts:275#2 | A | 16 | 0, 0 | proof |
+| expr.ts:265 | expr.ts:276#1 | A | 6 | 0, 0 | proof |
+| expr.ts:270 | expr.ts:281#1 | A | 12 | 0, 0 | proof |
+| expr.ts:272 | expr.ts:283#1 | A | 12 | 0, 0 | proof |
+| expr.ts:405 | expr.ts:416#1 | A | 12 | 0, 0 | kill |
+| expr.ts:667 | expr.ts:763#1 | A | 2 | 0, 0 | proof |
+| expr.ts:1181 | expr.ts:1281#1 | A | 48 | 0, 0 | proof |
+| expr.ts:1202 | expr.ts:1302#1 | A | 34 | 0, 0 | proof |
+| expr.ts:1237 | expr.ts:1337#1 | A | 16 | 0, 0 | proof |
+| expr.ts:1326 | expr.ts:1432#1 | A | 124 | 0, 0 | proof |
+| expr.ts:1328 | expr.ts:1434#1 | A | 148 | 0, 0 | proof |
+| expr.ts:1328#2 | expr.ts:1434#2 | A | 148 | 0, 0 | proof |
+| expr.ts:1400 | expr.ts:1506#1 | A | 60 | 0, 0 | proof |
+| expr.ts:1406 | expr.ts:1512#1 | A | 30 | 0, 0 | proof |
+| expr.ts:1440 | expr.ts:1546#1 | A | 118 | 0, 0 | proof |
+| expr.ts:1447 | expr.ts:1553#1 | A | 12 | 0, 0 | proof |
+| expr.ts:1469 | expr.ts:1575#1 | A | 2 | 0, 0 | proof |
+| expr.ts:1470 | expr.ts:1576#1 | A | 2 | 0, 0 | proof |
+| expr.ts:1485 | expr.ts:1591#1 | A | 16 | 0, 0 | proof |
+| expr.ts:1490 | expr.ts:1596#1 | A | 2 | 0, 0 | proof |
+| expr.ts:1530 | expr.ts:1636#1 | A | 2 | 0, 0 | proof |
+| expr.ts:1840 | expr.ts:1946#1 | A | 2 | 0, 0 | proof |
+| module.ts:823 | module.ts:895#1 | A | 14 | 0, 0 | proof |
+| module.ts:824 | module.ts:896#1 | A | 6 | 0, 0 | proof |
+| module.ts:976 | module.ts:1048#1 | A | 110 | 0, 0 | proof |
+| module.ts:1503 | module.ts:1597#1 | A | 76 | 0, 0 | proof |
+| module.ts:1642 | module.ts:1736#1 | A | 18 | 0, 0 | kill |
+| module.ts:1665 | module.ts:1759#1 | A | 16 | 0, 0 | kill |
+| module.ts:1668 | module.ts:1762#1 | A | 32 | 0, 0 | kill |
+| module.ts:1669 | module.ts:1763#1 | A | 16 | 0, 0 | proof |
+| types.ts:554 | types.ts:769#1 | C | 19 | 0, 0 | proof |
+| types.ts:605 | types.ts:820#1 | A | 12 | 0, 0 | proof |
+| types.ts:610 | types.ts:825#1 | A | 102 | 0, 0 | proof |
+| types.ts:611 | types.ts:826#1 | A | 102 | 0, 0 | proof |
+| types.ts:652 | types.ts:867#1 | A | 4 | 0, 0 | proof |
+| types.ts:691 | types.ts:906#1 | C | 59 | 0, 0 | proof |
+| types.ts:798 | types.ts:1013#1 | C | 107 | 0, 0 | proof |
+| types.ts:882 | types.ts:1097#1 | A | 2 | 0, 0 | proof |
+| types.ts:923 | types.ts:1138#1 | A | 12 | 0, 0 | proof |
+| types.ts:1037 | types.ts:1252#1 | A | 10 | 0, 0 | proof |
+| types.ts:1098 | types.ts:1313#1 | C | 340 | 0, 0 | proof |
+| types.ts:1208 | types.ts:1423#1 | C | 115 | 0, 0 | kill |
+| types.ts:1210 | types.ts:1425#1 | A | 10 | 0, 0 | kill |
+| types.ts:1334 | types.ts:1549#1 | A | 54 | 0, 0 | proof |
+| types.ts:1412 | types.ts:1627#1 | A | 96 | 0, 0 | proof |
+| types.ts:1602 | types.ts:1817#1 | C | 102 | 0, 0 | proof |
+| types.ts:1672 | types.ts:1887#1 | A | 38 | 0, 0 | proof |
+| types.ts:1863 | types.ts:2094#1 | C | 95 | 0, 0 | kill |
+| types.ts:1870 | types.ts:2101#1 | C | 97 | 0, 0 | kill |
+| types.ts:2138 | types.ts:2375#1 | A | 54 | 0, 0 | proof |
+| types.ts:2436 | types.ts:2673#1 | A | 54 | 0, 0 | proof |
+
+- Acceptance:
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts --reporter=verbose` exit 1: 265 passed, 1 failed (`panic-survivors: typeAt (6 panic positions)`, the violation below); 257 s at load 26. Baseline (main's test and fixtures, same worktree): exit 0, 191 tests, 277 s at load 22. The new tests: 66 census tests 7 ms in all, 9 named kills 2.5 s in all.
+  - `pnpm vitest run packages/front/test/panic-survivors.test.ts` exit 0, 32 passed.
+  - `pnpm typecheck:packages` exit 0. `node scripts/check-front-hygiene.mjs` exit 0. `node scripts/check-plan.mjs` exit 0 (547 tasks valid).
+  - `git diff --stat main...HEAD`: the task file and the paths in touches only; no tracker edit.
+- Tree: see the last branch commit; base `8588c7c3` (main when the entry was written).
+- Baseline-only: no (a found violation fails the default suite).
+- Probes: mutation of each kill (wrap removed in a git-archive copy of `packages/front/src`, every read of the line faulted one-shot and recurring, outcomes compared to the unfaulted run): 9 of 9 killed. The proofs with counter-inputs were probed the same way (types.ts 1138, 1252, 1313, 1549, 1627, 1817, 1887, 2375): no violation, refusals only where the argument says so. The kills were NOT re-proven "BY NAME" in the worktree (removing the wrap in `src/` and running the named-kill test), see Deviations.
+- Found violation (C09.50 sweep, T-CHK-04 contract): with every wrap in place, `PANIC` faulting the `typeAt(initializer)` read of the enum collection (types.ts:2375, pass 3) in `panic-survivors` (read 0 recurring, and read 5) turns `idMixed` (`(m: Mixed.A | Mixed.B)`, enum `Mixed { A = "a", B = "b", C = 1 }`) from refused TSL-E114 into extracted. Cause: the collection sets the enum aside (`refuseUnreadableDeclaration`: `aliases` and `unreadable` get the name) but never adds it to `refusedEnums`, so the refused-enum check of `mapUnion` does not see the union of its member literals, which then maps as a string literal union. `idMixedA` and `idMixedOr` are refused unfaulted; whether they leak too is not known. Proposed fix (src/types.ts, `mapUnion`, after the `refusedEnums.has(qualified)` check):
+  ```ts
+  const ownerName = ctx.adapter.symbolName(ownerSymbol)
+  // (qualified built from ownerName)
+  const setAside = caches(ctx).unreadable.has(ownerName) ? caches(ctx).aliases.get(ownerName) : undefined
+  if (setAside !== undefined && isDiagnostic(setAside)) return setAside
+  ```
+  Not applied: `packages/front/src/types.ts` is outside `touches` (Out of scope makes the fix this task's by a §6.3 amendment; no claimed/in-progress/review task touches that file), but this session's permission system refused the source edit, so the amendment is left to the next agent or a human.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: commits on `tsl/T-CHK-47-census-survivors`; logs in the worktree's `.tmp/` (`lp-v.log`, `lp-b.log`).
+- Deviations: 1. The new table `CENSUS_SURVIVORS` instead of `SURVIVORS` (the task asks for this). 2. No "BY NAME" mutation run in the worktree for the nine kills (it means editing `src/`, the action that was refused); the snapshot probes above stand in. 3. types.ts:1549 (key 1334) and types.ts:1313 (key 1098) are argued with caveats: no input built reaches the differing case (a schema-wrapped union with two tag candidates is refused E103 unfaulted; a collected union alias reached by its alias symbol only). 4. Mode-A re-runs of the mode-C rows not done (load). 5. Status blocked, not review: acceptance 2 fails until the fix above lands.
+- Open: the violation above; the fix needs `packages/front/src/types.ts` in touches.
+- Next: add `packages/front/src/types.ts` to touches (§6.3), apply the fix, re-run `pnpm vitest run packages/front/test/lower-panic.test.ts` (expected exit 0), consider a `NAMED_KILLS` entry for the 2375 fault on `idMixed` (read 0 recurring in `panic-survivors`) so the fix is pinned, then set review.
+
