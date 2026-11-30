@@ -3,7 +3,7 @@ id: T-P5-07
 title: "Effect Schema as input domains (DRT arbitraries and assumption discharge)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf10-impl-T-P5-07
 claimed_at: "2026-11-30T05:03:35Z"
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-07 — Effect Schema as input domains (DRT arbitraries and assumption discharge)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-03](../../P4-drt/tasks/T-P4-03-arbitraries.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
@@ -103,3 +103,24 @@ This turns the most common Effect boundary into checked evidence rather than tru
   - [ ] **F5 (nit): `.d.ts` skip untested** (mutant removing `if (sf.isDeclarationFile) continue` survives). Optional: add a `.d.ts` with a `declare function g(x: typeof S.Type): string` to the temp project and expect no domain, or drop the claim from the doc.
 - Mutation script: the reviewer's private scratchpad `rev-p507-mutate.mjs` (12 mutants, each restored after the run).
 - Load average during review: `36.68 41.50 43.04`.
+
+### 2026-11-30T07:26Z · wf10-impl-T-P5-07 · in-progress → review
+- Did (every finding of the 07:30Z review; only `packages/drt/test/schema.test.ts` changed, no source change):
+  - [x] F1: new test "a single argument outside the schema keeps the domain ASSUMED": 199 tuples drawn from `RoleName` plus one `["ABC", "alice"]` → `after: "ASSUMED"`, `cases: 200`, `outside: 1`, line `ASSUMED → ASSUMED (1 of 200 arguments are outside the schema's domain)`.
+  - [x] F2: the narrowness fixture gains `Encoded` on `S`, `type E = typeof S.Encoded` and `encoded(x: typeof S.Encoded, y: E)`; neither parameter is a domain.
+  - [x] F3: the `schemaArbitrary` test asserts more than RUNS/2 distinct draws (`JSON.stringify`), and the `describeRole` test asserts more than one distinct `role` across the 200 tuples.
+  - [x] F4: the fixture gains `export function declared(n: number, x: typeof S.Type)` (→ `declared#1 S exported`) and `export const expressed = function (x: A)` (→ `expressed#0 S exported`).
+  - [x] F5: the temp project gains `d.d.ts` (`export declare const T = "t"`, a literal-initialised ambient const that `moduleNames` registers, and `export declare function g(x: typeof T.Type): string`); `g` is not a domain.
+  - [x] Nit on T-P5-12: its Why now says the recognizer is a syntax-only candidate keyed by same-module names, with the origin checked at load by `loadSchema` (`Schema.isSchema`). Plan commit 916e7dfc on main, under the lock; `node scripts/check-plan.mjs --check-trackers` → exit 0.
+- Acceptance:
+  - `pnpm vitest run packages/drt/test/schema.test.ts` → exit 0, 15 passed
+  - `pnpm vitest run packages/drt/test/schema.test.ts tests/vitest-projects.test.ts packages/tsir/test/spread-calls.test.ts` → exit 0, 3 files, 31 passed
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0, `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0 (531 tasks valid; warnings: T-P2-33/T-P4-14 overlap, stale tracker expected on a branch)
+  - generators: no generator input changed (test-only diff since the last review)
+  - `git diff --stat main...HEAD` → the same four files, all in touches; no tracker edit
+- Probes: the five reviewer survivors re-run against the new tests, all killed: F1 `outside > 0` → `outside > 1`; F2 `right === "Type"` check dropped (`encoded` parameters reported); F3 constant seed 7 in `schemaArbitrary` (distinct count 1 in both tests); F4 `FunctionDeclaration` visit disabled; F5 `.d.ts` skip removed (`g#0 T exported` reported). Script: the private scratchpad `wf10-p507fix-mutate.sh` (each mutant restored; `git status` after: only the test file modified).
+- Baseline-only: not re-run (the implementer need not run the full gate; the diff since the 34c476ec full run touches only the test file). The reviewer's full run is still due (§9 step 5).
+- Flakes: none. Load average: `35.70 33.79 38.48`.
+- Next: re-review (§9 steps 1–4 on the new diff, then the full gate on the rebased tree).

@@ -84,9 +84,12 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
   it("follows same-module non-generic aliases only, and never a name a parameter or type parameter shadows", () => {
     const dir = mkdtempSync(join(tmpdir(), "tsl-schema-domains-"))
     try {
-      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["m.ts"] }))
+      writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["m.ts", "d.d.ts"] }))
+      // A declaration file is skipped: it declares, it has no function a harness can run. Its const has an initializer
+      // (a literal `declare const`, valid in a .d.ts), so only the `isDeclarationFile` skip keeps `g` out.
+      writeFileSync(join(dir, "d.d.ts"), ["export declare const T = \"t\"", "export declare function g(x: typeof T.Type): string", ""].join("\n"))
       writeFileSync(join(dir, "m.ts"), [
-        "export const S = { Type: \"\" as string }",
+        "export const S = { Type: \"\" as string, Encoded: \"\" as string }",
         "const Hidden = { Type: 0 as number }",
         "type A = typeof S.Type",
         "type B = A",
@@ -98,6 +101,12 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
         "export const applied = (x: G<number>): string | number => x",
         "type D<T = number> = typeof S.Type",
         "export const defaulted = (x: D): string => x",
+        // the ENCODED side of a schema is not its decoded domain: never drawn from the schema, directly or by alias
+        "type E = typeof S.Encoded",
+        "export const encoded = (x: typeof S.Encoded, y: E): string => x + y",
+        // function declarations and function expressions are visited like arrow functions
+        "export function declared(n: number, x: typeof S.Type): string { return x + n }",
+        "export const expressed = function (x: A): string { return x }",
         "",
       ].join("\n"))
       const found = withProject({ tsconfig: "tsconfig.json", repoRoot: dir }, (p) => schemaInputDomains(p.sourceFiles, dir))
@@ -105,6 +114,8 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
         "direct#0 S exported",
         "twice#0 S exported",
         "twice#1 Hidden",
+        "declared#1 S exported",
+        "expressed#0 S exported",
       ])
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -135,6 +146,8 @@ describe("the Effect Arbitrary adapter", () => {
     const values = draw()
     expect(values).toHaveLength(RUNS)
     expect(values.every((v) => inSchemaDomain(S, v))).toBe(true)
+    // each draw takes its own fast-check seed: 200 copies of one value would be no evidence
+    expect(new Set(values.map((v) => JSON.stringify(v))).size).toBeGreaterThan(RUNS / 2)
     expect(draw()).toEqual(values)
     fc.assert(fc.property(schemaArbitrary(RoleLike), (v) => inSchemaDomain(RoleLike, v)), { seed: SEED, numRuns: RUNS })
   })
@@ -186,6 +199,8 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     expect(p.schema).toBeDefined()
     const tuples = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS })
     expect(tuples.filter((raw) => !encodes(raw))).toEqual([])
+    // the evidence is 200 drawn roles, not one role 200 times
+    expect(new Set(tuples.map(([r]) => r)).size).toBeGreaterThan(1)
     const mod = (await import(fn.modulePath)) as { describeRole: (role: string, subject: string) => string }
     for (const [r, s] of tuples) expect(mod.describeRole(r as string, s as string)).toBe(`${String(s)} has role ${String(r)}`)
     const d = dischargeInputDomain(decl, p, tuples)
@@ -200,6 +215,16 @@ describe("a schema-validated corpus function: describeRole(role: RoleName, …)"
     const d = dischargeInputDomain(sig.decl, p, [])
     expect(d.after).toBe("ASSUMED")
     expect(describeDischarge(d)).toContain("ASSUMED → ASSUMED (the schema apps/schema-struct-widening.ts#Signature is not exported")
+  })
+
+  it("a single argument outside the schema keeps the domain ASSUMED", async () => {
+    const p = await paramOf(role())
+    const drawn = fc.sample(schemaArgumentsArbitrary(fn.params, codec, [p]), { seed: SEED, numRuns: RUNS - 1 })
+    const tuples = drawn.slice(0, 100).concat([["ABC", "alice"]], drawn.slice(100))
+    expect(tuples).toHaveLength(RUNS)
+    const d = dischargeInputDomain(decl, p, tuples)
+    expect(d).toMatchObject({ after: "ASSUMED", cases: RUNS, outside: 1 })
+    expect(describeDischarge(d)).toBe(`${decl} #0: ASSUMED → ASSUMED (1 of ${RUNS} arguments are outside the schema's domain)`)
   })
 
   it("no case is no evidence", async () => {
