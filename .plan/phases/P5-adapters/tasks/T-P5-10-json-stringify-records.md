@@ -3,7 +3,7 @@ id: T-P5-10
 title: "JSON.stringify of exact records: the runtime key order"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf12-impl-T-P5-10
 claimed_at: 2026-11-30T06:40:53Z
 size: M
