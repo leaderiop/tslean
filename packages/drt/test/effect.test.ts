@@ -64,6 +64,9 @@ export const diesTagged = (id: string) => Effect.die({ e: new NotFound({ id }) }
 export const throwsAfterPlain = (box: { p?: unknown }): Effect.Effect<number> => { box.p = new Plain(5); throw new RangeError("after plain") }
 export const overflowsBefore = (n: number): Effect.Effect<number> => Effect.succeed(deep(n))
 export const throwingLayer = (n: number): Layer.Layer<never> => { throw new Error("no layer " + n) }
+export const taggedInArray = (id: string) => Effect.succeed([1, new NotFound({ id })])
+export const taggedInMap = (id: string) => Effect.succeed(new Map<string, unknown>([["k", new NotFound({ id })]]))
+export const taggedInSet = (id: string) => Effect.succeed(new Set<unknown>([new NotFound({ id })]))
 `,
 )
 
@@ -268,6 +271,13 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
     expect(exitOf(three).portCalls.length).toBe(3)
   })
 
+  it("a script of three replies answers the 3rd call with the 3rd reply (T-P5-03c review F5)", async () => {
+    const counter: PortStub = { key: "Counter", ops: { next: [{ k: "succeed", value: 1 }, { k: "succeed", value: 2 }, { k: "succeed", value: 3 }] } }
+    // count(n) returns the reply to the n-th call: 1, 2, 3, then 3 again past the script.
+    const outs = await runner.runEffect([1, 2, 3, 4].map((n) => run("count", [n], stubs(counter))))
+    expect(outs.map((o) => { const e = exitOf(o).exit; return e.k === "success" ? e.value : e })).toEqual([1, 2, 3, 3])
+  })
+
   it("a module Layer binds a port declared in the same module, and stubs never leak from one run into the next", async () => {
     const [layered, unbound] = await runner.runEffect([run("count", [2], { layers: [{ exportName: "CounterTen" }], stubs: [] }), run("count", [1])])
     expect(layered).toMatchObject({ k: "exit", exit: { k: "success", value: 11 } })
@@ -306,6 +316,34 @@ describe("Effect DRT: tagged data is a record wherever it leaves an Effect run (
     expect(o).toEqual({ k: "exit", exit: { k: "defect", defect: { k: "value", value: { e: { id: "d1", _tag: "NotFound" } } } }, others: 0, portCalls: [], argsAfter: ["d1"], erased: [] })
     const e = exitOf(o).exit
     isRecord(e.k === "defect" && e.defect.k === "value" ? (e.defect.value as { e: unknown }).e : undefined)
+  })
+
+  const successOf = (o: EffectOutcome | undefined): unknown => { const e = exitOf(o).exit; return e.k === "success" ? e.value : undefined }
+
+  it("a tagged error inside an array is its record (T-P5-03c review F6)", async () => {
+    const [o] = await runner.runEffect([run("taggedInArray", ["a1"])])
+    const v = successOf(o) as unknown[]
+    expect(Array.isArray(v)).toBe(true)
+    expect(v).toEqual([1, { id: "a1", _tag: "NotFound" }])
+    isRecord(v[1])
+  })
+
+  it("a tagged error as a Map value is its record (T-P5-03c review F6)", async () => {
+    const [o] = await runner.runEffect([run("taggedInMap", ["m1"])])
+    const v = successOf(o) as Map<string, unknown>
+    expect(v).toBeInstanceOf(Map)
+    expect([...v.keys()]).toEqual(["k"])
+    expect(v.get("k")).toEqual({ id: "m1", _tag: "NotFound" })
+    isRecord(v.get("k"))
+  })
+
+  it("a tagged error as a Set member is its record (T-P5-03c review F6)", async () => {
+    const [o] = await runner.runEffect([run("taggedInSet", ["s1"])])
+    const v = successOf(o) as Set<unknown>
+    expect(v).toBeInstanceOf(Set)
+    const members = [...v]
+    expect(members).toEqual([{ id: "s1", _tag: "NotFound" }])
+    isRecord(members[0])
   })
 })
 
