@@ -1,0 +1,2218 @@
+{
+  "format": "tsl-drt-mutation/0",
+  "profile": "pr",
+  "seed": 1592606800,
+  "casesPerFunction": 200,
+  "corpus": "3c9ab92f185f04f3",
+  "postState": {
+    "program": "synthetic",
+    "targets": {
+      "post-ok-stale": 5,
+      "post-throw-stale": 1,
+      "post-swapped": 1,
+      "post-short": 4,
+      "post-long": 4
+    }
+  },
+  "selection": [
+    "isStrictPrefix",
+    "shapeOf",
+    "flattenOneAllOf",
+    "flattenOneAnyOf",
+    "simplify-policy.ts#simplify:",
+    "errorCode:if-negate:2",
+    "unionFields"
+  ],
+  "totals": {
+    "mutants": 46,
+    "killed": 45,
+    "survived": 0,
+    "equivalent": 1,
+    "uncompared": 0,
+    "outsideOnly": 0,
+    "unreachable": 0,
+    "stillborn": 0,
+    "errors": 0,
+    "wrongEquivalenceClaims": 0,
+    "staleEquivalenceClaims": 0,
+    "score": 100,
+    "killRate": 100
+  },
+  "byOperator": {
+    "const+1": {
+      "mutants": 10,
+      "killed": 10,
+      "survived": 0
+    },
+    "const-1": {
+      "mutants": 10,
+      "killed": 10,
+      "survived": 0
+    },
+    "drop-left-or": {
+      "mutants": 1,
+      "killed": 1,
+      "survived": 0
+    },
+    "drop-right-or": {
+      "mutants": 1,
+      "killed": 1,
+      "survived": 0
+    },
+    "eq-negate": {
+      "mutants": 2,
+      "killed": 2,
+      "survived": 0
+    },
+    "if-negate": {
+      "mutants": 19,
+      "killed": 19,
+      "survived": 0
+    },
+    "rel-flip": {
+      "mutants": 1,
+      "killed": 0,
+      "survived": 1
+    },
+    "rel-swap": {
+      "mutants": 1,
+      "killed": 1,
+      "survived": 0
+    },
+    "str-eq-negate": {
+      "mutants": 1,
+      "killed": 1,
+      "survived": 0
+    }
+  },
+  "survivors": [
+    {
+      "id": "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0",
+      "equivalence": "`isStrictPrefix` is not exported; its only callers (`compareShapes`, through `compareFieldPaths`) call it after `samePath(a.path, b.path)` answered false. `<` and `<=` on the lengths differ only for equal lengths, and two equal-length paths that are not `samePath` differ at some index, so the `every` over the segments answers false either way (for both argument orders)."
+    }
+  ],
+  "uncompared": [],
+  "outsideOnly": [],
+  "mutants": [
+    {
+      "id": "apps/field-path-shape.ts#isStrictPrefix:rel-flip:lt->le:0",
+      "kind": "translator",
+      "op": "rel-flip:lt->le",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 50,
+      "original": "let lt_5 ← TsLean.JsNum.lt (TsLean.Array.length shorter) (TsLean.Array.length longer)",
+      "mutated": "let lt_5 ← TsLean.JsNum.le (TsLean.Array.length shorter) (TsLean.Array.length longer)",
+      "status": "survived",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 785,
+        "outside": 15,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "equivalence": "`isStrictPrefix` is not exported; its only callers (`compareShapes`, through `compareFieldPaths`) call it after `samePath(a.path, b.path)` answered false. `<` and `<=` on the lengths differ only for equal lengths, and two equal-length paths that are not `samePath` differ at some index, so the `every` over the segments answers false either way (for both argument orders)."
+    },
+    {
+      "id": "apps/field-path-shape.ts#isStrictPrefix:rel-swap:lt->gt:0",
+      "kind": "translator",
+      "op": "rel-swap:lt->gt",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 50,
+      "original": "let lt_5 ← TsLean.JsNum.lt (TsLean.Array.length shorter) (TsLean.Array.length longer)",
+      "mutated": "let lt_5 ← TsLean.JsNum.gt (TsLean.Array.length shorter) (TsLean.Array.length longer)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 724,
+        "outside": 76,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 1,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/field-path-shape.ts#compareFieldPaths: fail:unsupported 0 -> 1; v:apps/field-path-shape.ts#compareShapes: fail:unsupported 0 -> 60",
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#isStrictPrefix:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 51,
+      "original": "let and_8 ← if lt_5 then do",
+      "mutated": "let and_8 ← if ¬(lt_5) then do",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 724,
+        "outside": 76,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 1,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/field-path-shape.ts#compareFieldPaths: fail:unsupported 0 -> 1; v:apps/field-path-shape.ts#compareShapes: fail:unsupported 0 -> 60",
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#isStrictPrefix:str-eq-negate:0",
+      "kind": "translator",
+      "op": "str-eq-negate",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 54,
+      "original": "pure (segment == idx_some_6)) shorter",
+      "mutated": "pure (segment != idx_some_6)) shorter",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 775,
+        "outside": 15,
+        "divergences": 10,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "ok/ok",
+        "casesToDetect": 5,
+        "occurrences": 9,
+        "minimalInput": [
+          "",
+          "."
+        ],
+        "node": "ok \"BLessA\"",
+        "lean": "{\"ok\":\"Incomparable\"}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 85,
+      "original": "let sub_18 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 1)",
+      "mutated": "let sub_18 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 2)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 405,
+        "outside": 391,
+        "divergences": 4,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 85,
+        "occurrences": 4,
+        "minimalInput": [
+          "*.**"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"*\"]}],[\"reach\",\"+Inf\"]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[\"*\"]}],[\"reach\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 85,
+      "original": "let sub_18 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 1)",
+      "mutated": "let sub_18 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 0)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 385,
+        "outside": 415,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 200,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/field-path-shape.ts#compareFieldPaths: fail:unsupported 0 -> 200; v:apps/field-path-shape.ts#shapeOf: fail:unsupported 0 -> 200",
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 88,
+      "original": "if (terminal_some_19 == (TsLean.JsString.ofUtf16 \"*\")) then",
+      "mutated": "if ¬((terminal_some_19 == (TsLean.JsString.ofUtf16 \"*\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 539,
+        "outside": 15,
+        "divergences": 246,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 1,
+        "occurrences": 200,
+        "minimalInput": [
+          ""
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"\"]}],[\"reach\",\"+Inf\"]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const+1:1",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 89,
+      "original": "let neg_20 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)",
+      "mutated": "let neg_20 ← TsLean.JsNum.neg (TsLean.JsNum.int 2)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 783,
+        "outside": 15,
+        "divergences": 2,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 126,
+        "occurrences": 2,
+        "minimalInput": [
+          "*.*"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"*\"]}],[\"reach\",{\"int\":\"1\"}]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const-1:1",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 89,
+      "original": "let neg_20 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)",
+      "mutated": "let neg_20 ← TsLean.JsNum.neg (TsLean.JsNum.int 0)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 783,
+        "outside": 15,
+        "divergences": 2,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 126,
+        "occurrences": 2,
+        "minimalInput": [
+          "*.*"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"*\"]}],[\"reach\",{\"int\":\"1\"}]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const+1:2",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 90,
+      "original": "let slice_21 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_20",
+      "mutated": "let slice_21 ← TsLean.Array.slice segments (TsLean.JsNum.int 1) neg_20",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 783,
+        "outside": 15,
+        "divergences": 2,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 126,
+        "occurrences": 2,
+        "minimalInput": [
+          "*.*"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"*\"]}],[\"reach\",{\"int\":\"1\"}]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const-1:2",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 90,
+      "original": "let slice_21 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_20",
+      "mutated": "let slice_21 ← TsLean.Array.slice segments (TsLean.JsNum.int (-1)) neg_20",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 783,
+        "outside": 15,
+        "divergences": 2,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 126,
+        "occurrences": 2,
+        "minimalInput": [
+          "*.*"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"*\"]}],[\"reach\",{\"int\":\"1\"}]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const+1:3",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 91,
+      "original": "return ({ path := slice_21, reach := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)",
+      "mutated": "return ({ path := slice_21, reach := (TsLean.JsNum.int 2) } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 782,
+        "outside": 15,
+        "divergences": 3,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 51,
+        "occurrences": 3,
+        "minimalInput": [
+          "*"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"2\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const-1:3",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 91,
+      "original": "return ({ path := slice_21, reach := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)",
+      "mutated": "return ({ path := slice_21, reach := (TsLean.JsNum.int 0) } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 782,
+        "outside": 15,
+        "divergences": 3,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 51,
+        "occurrences": 3,
+        "minimalInput": [
+          "*"
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"1\"}]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",{\"int\":\"0\"}]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:if-negate:1",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 93,
+      "original": "if (terminal_some_22 == (TsLean.JsString.ofUtf16 \"**\")) then",
+      "mutated": "if ¬((terminal_some_22 == (TsLean.JsString.ofUtf16 \"**\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 530,
+        "outside": 15,
+        "divergences": 255,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#shapeOf",
+        "kind": "ok/ok",
+        "casesToDetect": 1,
+        "occurrences": 197,
+        "minimalInput": [
+          ""
+        ],
+        "node": "ok {\"rec\":[[\"path\",{\"arr\":[\"\"]}],[\"reach\",\"+Inf\"]]}",
+        "lean": "{\"ok\":{\"rec\":[[\"path\",{\"arr\":[]}],[\"reach\",\"+Inf\"]]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const+1:4",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 94,
+      "original": "let neg_23 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)",
+      "mutated": "let neg_23 ← TsLean.JsNum.neg (TsLean.JsNum.int 2)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 781,
+        "outside": 15,
+        "divergences": 4,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "ok/ok",
+        "casesToDetect": 16,
+        "occurrences": 2,
+        "minimalInput": [
+          "***",
+          "*.**"
+        ],
+        "node": "ok \"Incomparable\"",
+        "lean": "{\"ok\":\"ALessB\"}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const-1:4",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 94,
+      "original": "let neg_23 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)",
+      "mutated": "let neg_23 ← TsLean.JsNum.neg (TsLean.JsNum.int 0)",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 781,
+        "outside": 15,
+        "divergences": 4,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "ok/ok",
+        "casesToDetect": 16,
+        "occurrences": 2,
+        "minimalInput": [
+          "***",
+          "*.**"
+        ],
+        "node": "ok \"Incomparable\"",
+        "lean": "{\"ok\":\"ALessB\"}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const+1:5",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 95,
+      "original": "let slice_24 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_23",
+      "mutated": "let slice_24 ← TsLean.Array.slice segments (TsLean.JsNum.int 1) neg_23",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 781,
+        "outside": 15,
+        "divergences": 4,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "ok/ok",
+        "casesToDetect": 16,
+        "occurrences": 2,
+        "minimalInput": [
+          "***",
+          "*.**"
+        ],
+        "node": "ok \"Incomparable\"",
+        "lean": "{\"ok\":\"ALessB\"}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/field-path-shape.ts#shapeOf:const-1:5",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/FieldPathShape.lean",
+      "line": 95,
+      "original": "let slice_24 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_23",
+      "mutated": "let slice_24 ← TsLean.Array.slice segments (TsLean.JsNum.int (-1)) neg_23",
+      "status": "killed",
+      "modules": [
+        "apps/field-path-shape.ts"
+      ],
+      "run": {
+        "cases": 800,
+        "agree": 781,
+        "outside": 15,
+        "divergences": 4,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/field-path-shape.ts#compareFieldPaths",
+        "kind": "ok/ok",
+        "casesToDetect": 16,
+        "occurrences": 2,
+        "minimalInput": [
+          "***",
+          "*.**"
+        ],
+        "node": "ok \"Incomparable\"",
+        "lean": "{\"ok\":\"ALessB\"}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#flattenOneAllOf:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 230,
+      "original": "if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag child) == (TsLean.JsString.ofUtf16 \"AllOf\")) then",
+      "mutated": "if ¬(((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag child) == (TsLean.JsString.ofUtf16 \"AllOf\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 154,
+        "outside": 46,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 46,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 46",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#flattenOneAllOf:if-negate:1",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 232,
+      "original": "if (child_AllOf_1.fieldStrategy == fieldStrategy) then",
+      "mutated": "if ¬((child_AllOf_1.fieldStrategy == fieldStrategy)) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 191,
+        "outside": 0,
+        "divergences": 9,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 29,
+        "occurrences": 9,
+        "minimalInput": [
+          {
+            "variant": [
+              "AllOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "AllOf",
+                            {
+                              "rec": [
+                                [
+                                  "policies",
+                                  {
+                                    "arr": []
+                                  }
+                                ],
+                                [
+                                  "fieldStrategy",
+                                  "First"
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "Intersection"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[]}],[\"fieldStrategy\",\"First\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[]}],[\"fieldStrategy\",\"Intersection\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#flattenOneAnyOf:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 246,
+      "original": "if ((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag child) == (TsLean.JsString.ofUtf16 \"AnyOf\")) then",
+      "mutated": "if ¬(((TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy.tsTag child) == (TsLean.JsString.ofUtf16 \"AnyOf\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 161,
+        "outside": 39,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 39,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 39",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#flattenOneAnyOf:if-negate:1",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 248,
+      "original": "if (child_AnyOf_6.fieldStrategy == fieldStrategy) then",
+      "mutated": "if ¬((child_AnyOf_6.fieldStrategy == fieldStrategy)) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 193,
+        "outside": 0,
+        "divergences": 7,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 13,
+        "occurrences": 7,
+        "minimalInput": [
+          {
+            "variant": [
+              "AnyOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "AnyOf",
+                            {
+                              "rec": [
+                                [
+                                  "policies",
+                                  {
+                                    "arr": [
+                                      {
+                                        "variant": [
+                                          "HasPermission",
+                                          {
+                                            "rec": [
+                                              [
+                                                "label",
+                                                ""
+                                              ]
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "variant": [
+                                          "HasRole",
+                                          {
+                                            "rec": [
+                                              [
+                                                "label",
+                                                {
+                                                  "utf16": [
+                                                    43,
+                                                    73,
+                                                    110,
+                                                    102,
+                                                    55296,
+                                                    43,
+                                                    73,
+                                                    110,
+                                                    102
+                                                  ]
+                                                }
+                                              ]
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ],
+                                [
+                                  "fieldStrategy",
+                                  "First"
+                                ]
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "variant": [
+                            "HasRole",
+                            {
+                              "rec": [
+                                [
+                                  "label",
+                                  {
+                                    "utf16": [
+                                      43,
+                                      73,
+                                      110,
+                                      102,
+                                      55296,
+                                      43,
+                                      73,
+                                      110,
+                                      102
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "First"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]},{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",{\"utf16\":[43,73,110,102,55296,43,73,110,102]}]]}]},{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",{\"utf16\":[43,73,110,102,55296,43,73,110,102]}]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]},{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",{\"utf16\":[43,73,110,102,55296,43,73,110,102]}]]}]}]}],[\"fieldStrategy\",\"First\"]]}]},{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",{\"utf16\":[43,73,110,102,55296,43,73,110,102]}]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 263,
+      "original": "if (switch_11 == (TsLean.JsString.ofUtf16 \"HasPermission\")) then",
+      "mutated": "if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"HasPermission\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 0,
+        "outside": 200,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 200,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 200",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:1",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 266,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"HasRole\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"HasRole\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 23,
+        "outside": 177,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 177,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 177",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:2",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 269,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"Not\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"Not\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 57,
+        "outside": 143,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 143,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 143",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:3",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 273,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"Labeled\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"Labeled\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 66,
+        "outside": 134,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 134,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 134",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:4",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 278,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"Obliged\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"Obliged\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 75,
+        "outside": 125,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 125,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 125",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:5",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 283,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"Rules\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"Rules\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 84,
+        "outside": 116,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 116,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 116",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:6",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 291,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"AllOf\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"AllOf\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 116,
+        "outside": 84,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 84,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 84",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:eq-negate:0",
+      "kind": "translator",
+      "op": "eq-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 300,
+      "original": "let eq_31 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_31 ← TsLeanCorpus.Mutant.strictNe (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 146,
+        "outside": 9,
+        "divergences": 45,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 12,
+        "occurrences": 45,
+        "minimalInput": [
+          {
+            "variant": [
+              "AllOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "HasPermission",
+                            {
+                              "rec": [
+                                [
+                                  "label",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "First"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const+1:0",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 300,
+      "original": "let eq_31 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_31 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 2)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 173,
+        "outside": 0,
+        "divergences": 27,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 15,
+        "occurrences": 27,
+        "minimalInput": [
+          {
+            "variant": [
+              "AllOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "AllOf",
+                            {
+                              "rec": [
+                                [
+                                  "policies",
+                                  {
+                                    "arr": [
+                                      {
+                                        "variant": [
+                                          "Obliged",
+                                          {
+                                            "rec": [
+                                              [
+                                                "obligation",
+                                                ""
+                                              ],
+                                              [
+                                                "policy",
+                                                {
+                                                  "variant": [
+                                                    "Not",
+                                                    {
+                                                      "rec": [
+                                                        [
+                                                          "policy",
+                                                          {
+                                                            "variant": [
+                                                              "HasRole",
+                                                              {
+                                                                "rec": [
+                                                                  [
+                                                                    "label",
+                                                                    ""
+                                                                  ]
+                                                                ]
+                                                              }
+                                                            ]
+                                                          }
+                                                        ]
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ],
+                                [
+                                  "fieldStrategy",
+                                  "First"
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "First"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"Obliged\",{\"rec\":[[\"obligation\",\"\"],[\"policy\",{\"variant\":[\"Not\",{\"rec\":[[\"policy\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}]]}]}]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"Obliged\",{\"rec\":[[\"obligation\",\"\"],[\"policy\",{\"variant\":[\"Not\",{\"rec\":[[\"policy\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}]]}]}]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const-1:0",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 300,
+      "original": "let eq_31 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_31 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 0)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 180,
+        "outside": 9,
+        "divergences": 11,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 16,
+        "occurrences": 11,
+        "minimalInput": [
+          {
+            "variant": [
+              "AllOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "Obliged",
+                            {
+                              "rec": [
+                                [
+                                  "obligation",
+                                  ""
+                                ],
+                                [
+                                  "policy",
+                                  {
+                                    "variant": [
+                                      "HasRole",
+                                      {
+                                        "rec": [
+                                          [
+                                            "label",
+                                            "a"
+                                          ]
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "First"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"Obliged\",{\"rec\":[[\"obligation\",\"\"],[\"policy\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"a\"]]}]}]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"Obliged\",{\"rec\":[[\"obligation\",\"\"],[\"policy\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"a\"]]}]}]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:7",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 301,
+      "original": "let cond_34 ← if eq_31 then do",
+      "mutated": "let cond_34 ← if ¬(eq_31) then do",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 146,
+        "outside": 9,
+        "divergences": 45,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 12,
+        "occurrences": 45,
+        "minimalInput": [
+          {
+            "variant": [
+              "AllOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "HasPermission",
+                            {
+                              "rec": [
+                                [
+                                  "label",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "First"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const+1:1",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 302,
+      "original": "let idx_some_32 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "mutated": "let idx_some_32 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 1)).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 189,
+        "outside": 11,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 11,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 11",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const-1:1",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 302,
+      "original": "let idx_some_32 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "mutated": "let idx_some_32 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int (-1))).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 189,
+        "outside": 11,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 11,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 11",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:8",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 308,
+      "original": "else if (switch_11 == (TsLean.JsString.ofUtf16 \"AnyOf\")) then",
+      "mutated": "else if ¬((switch_11 == (TsLean.JsString.ofUtf16 \"AnyOf\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 149,
+        "outside": 51,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 51,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 51",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:eq-negate:1",
+      "kind": "translator",
+      "op": "eq-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 317,
+      "original": "let eq_40 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_40 ← TsLeanCorpus.Mutant.strictNe (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 149,
+        "outside": 13,
+        "divergences": 38,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 5,
+        "occurrences": 38,
+        "minimalInput": [
+          {
+            "variant": [
+              "Rules",
+              {
+                "rec": [
+                  [
+                    "rules",
+                    {
+                      "arr": [
+                        {
+                          "rec": [
+                            [
+                              "condition",
+                              {
+                                "variant": [
+                                  "AnyOf",
+                                  {
+                                    "rec": [
+                                      [
+                                        "policies",
+                                        {
+                                          "arr": [
+                                            {
+                                              "variant": [
+                                                "HasRole",
+                                                {
+                                                  "rec": [
+                                                    [
+                                                      "label",
+                                                      ""
+                                                    ]
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      [
+                                        "fieldStrategy",
+                                        "First"
+                                      ]
+                                    ]
+                                  }
+                                ]
+                              }
+                            ],
+                            [
+                              "effect",
+                              "Allow"
+                            ]
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "combining",
+                    "DenyOverrides"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"Rules\",{\"rec\":[[\"rules\",{\"arr\":[{\"rec\":[[\"condition\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}],[\"effect\",\"Allow\"]]}]}],[\"combining\",\"DenyOverrides\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"Rules\",{\"rec\":[[\"rules\",{\"arr\":[{\"rec\":[[\"condition\",{\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}],[\"effect\",\"Allow\"]]}]}],[\"combining\",\"DenyOverrides\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const+1:2",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 317,
+      "original": "let eq_40 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_40 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 2)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 180,
+        "outside": 0,
+        "divergences": 20,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 19,
+        "occurrences": 20,
+        "minimalInput": [
+          {
+            "variant": [
+              "AllOf",
+              {
+                "rec": [
+                  [
+                    "policies",
+                    {
+                      "arr": [
+                        {
+                          "variant": [
+                            "HasPermission",
+                            {
+                              "rec": [
+                                [
+                                  "label",
+                                  ""
+                                ]
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "variant": [
+                            "AllOf",
+                            {
+                              "rec": [
+                                [
+                                  "policies",
+                                  {
+                                    "arr": [
+                                      {
+                                        "variant": [
+                                          "HasPermission",
+                                          {
+                                            "rec": [
+                                              [
+                                                "label",
+                                                ""
+                                              ]
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "variant": [
+                                          "AnyOf",
+                                          {
+                                            "rec": [
+                                              [
+                                                "policies",
+                                                {
+                                                  "arr": [
+                                                    {
+                                                      "variant": [
+                                                        "HasPermission",
+                                                        {
+                                                          "rec": [
+                                                            [
+                                                              "label",
+                                                              ""
+                                                            ]
+                                                          ]
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "variant": [
+                                                        "AnyOf",
+                                                        {
+                                                          "rec": [
+                                                            [
+                                                              "policies",
+                                                              {
+                                                                "arr": []
+                                                              }
+                                                            ],
+                                                            [
+                                                              "fieldStrategy",
+                                                              "First"
+                                                            ]
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ],
+                                              [
+                                                "fieldStrategy",
+                                                "First"
+                                              ]
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ],
+                                [
+                                  "fieldStrategy",
+                                  "First"
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "fieldStrategy",
+                    "First"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]},{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]},{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"AllOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]},{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]},{\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasPermission\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const-1:2",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 317,
+      "original": "let eq_40 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 1)",
+      "mutated": "let eq_40 ← TsLean.JsNum.strictEq (TsLean.Array.length flattened) (TsLean.JsNum.int 0)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 179,
+        "outside": 13,
+        "divergences": 8,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 53,
+        "occurrences": 8,
+        "minimalInput": [
+          {
+            "variant": [
+              "Labeled",
+              {
+                "rec": [
+                  [
+                    "label",
+                    ""
+                  ],
+                  [
+                    "policy",
+                    {
+                      "variant": [
+                        "AnyOf",
+                        {
+                          "rec": [
+                            [
+                              "policies",
+                              {
+                                "arr": [
+                                  {
+                                    "variant": [
+                                      "HasRole",
+                                      {
+                                        "rec": [
+                                          [
+                                            "label",
+                                            ""
+                                          ]
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ],
+                            [
+                              "fieldStrategy",
+                              "First"
+                            ]
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"Labeled\",{\"rec\":[[\"label\",\"\"],[\"policy\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"Labeled\",{\"rec\":[[\"label\",\"\"],[\"policy\",{\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:if-negate:9",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 318,
+      "original": "let cond_43 ← if eq_40 then do",
+      "mutated": "let cond_43 ← if ¬(eq_40) then do",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 149,
+        "outside": 13,
+        "divergences": 38,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "ok/ok",
+        "casesToDetect": 5,
+        "occurrences": 38,
+        "minimalInput": [
+          {
+            "variant": [
+              "Rules",
+              {
+                "rec": [
+                  [
+                    "rules",
+                    {
+                      "arr": [
+                        {
+                          "rec": [
+                            [
+                              "condition",
+                              {
+                                "variant": [
+                                  "AnyOf",
+                                  {
+                                    "rec": [
+                                      [
+                                        "policies",
+                                        {
+                                          "arr": [
+                                            {
+                                              "variant": [
+                                                "HasRole",
+                                                {
+                                                  "rec": [
+                                                    [
+                                                      "label",
+                                                      ""
+                                                    ]
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      [
+                                        "fieldStrategy",
+                                        "First"
+                                      ]
+                                    ]
+                                  }
+                                ]
+                              }
+                            ],
+                            [
+                              "effect",
+                              "Allow"
+                            ]
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    "combining",
+                    "DenyOverrides"
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "node": "ok {\"variant\":[\"Rules\",{\"rec\":[[\"rules\",{\"arr\":[{\"rec\":[[\"condition\",{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}],[\"effect\",\"Allow\"]]}]}],[\"combining\",\"DenyOverrides\"]]}]}",
+        "lean": "{\"ok\":{\"variant\":[\"Rules\",{\"rec\":[[\"rules\",{\"arr\":[{\"rec\":[[\"condition\",{\"variant\":[\"AnyOf\",{\"rec\":[[\"policies\",{\"arr\":[{\"variant\":[\"HasRole\",{\"rec\":[[\"label\",\"\"]]}]}]}],[\"fieldStrategy\",\"First\"]]}]}],[\"effect\",\"Allow\"]]}]}],[\"combining\",\"DenyOverrides\"]]}]}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const+1:3",
+      "kind": "translator",
+      "op": "const+1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 319,
+      "original": "let idx_some_41 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "mutated": "let idx_some_41 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 1)).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 191,
+        "outside": 9,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 9,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 9",
+      "equivalence": null
+    },
+    {
+      "id": "apps/simplify-policy.ts#simplify:const-1:3",
+      "kind": "translator",
+      "op": "const-1",
+      "file": "lean/TsLeanCorpus/Apps/SimplifyPolicy.lean",
+      "line": 319,
+      "original": "let idx_some_41 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int 0)).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "mutated": "let idx_some_41 ← (TsLean.Array.getIndex flattened (TsLean.JsNum.int (-1))).getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "status": "killed",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 191,
+        "outside": 9,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/simplify-policy.ts#simplify",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 9,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/simplify-policy.ts#simplify: fail:unsupported 0 -> 9",
+      "equivalence": null
+    },
+    {
+      "id": "apps/tagged-data-union.ts#errorCode:if-negate:2",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/TaggedDataUnion.lean",
+      "line": 283,
+      "original": "else if (switch_1 == (TsLean.JsString.ofUtf16 \"InvalidBoundedPermits\")) then",
+      "mutated": "else if ¬((switch_1 == (TsLean.JsString.ofUtf16 \"InvalidBoundedPermits\"))) then",
+      "status": "killed",
+      "modules": [
+        "apps/tagged-data-union.ts"
+      ],
+      "run": {
+        "cases": 1200,
+        "agree": 1129,
+        "outside": 71,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/tagged-data-union.ts#errorCode",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 71,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/tagged-data-union.ts#errorCode: fail:unsupported 0 -> 71",
+      "equivalence": null
+    },
+    {
+      "id": "apps/visible-fields.ts#unionFields:if-negate:0",
+      "kind": "translator",
+      "op": "if-negate",
+      "file": "lean/TsLeanCorpus/Apps/VisibleFields.lean",
+      "line": 16,
+      "original": "if ((a).isNone || (b).isNone) then",
+      "mutated": "if ¬(((a).isNone || (b).isNone)) then",
+      "status": "killed",
+      "modules": [
+        "apps/visible-fields.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 0,
+        "outside": 108,
+        "divergences": 92,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/visible-fields.ts#unionFields",
+        "kind": "ok/ok",
+        "casesToDetect": 4,
+        "occurrences": 92,
+        "minimalInput": [
+          {
+            "arr": []
+          },
+          {
+            "arr": []
+          }
+        ],
+        "node": "ok {\"arr\":[]}",
+        "lean": "{\"ok\":{\"undef\":true}}"
+      },
+      "equivalence": null
+    },
+    {
+      "id": "apps/visible-fields.ts#unionFields:drop-left-or:0",
+      "kind": "translator",
+      "op": "drop-left-or",
+      "file": "lean/TsLeanCorpus/Apps/VisibleFields.lean",
+      "line": 16,
+      "original": "if ((a).isNone || (b).isNone) then",
+      "mutated": "if ((b).isNone) then",
+      "status": "killed",
+      "modules": [
+        "apps/visible-fields.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 158,
+        "outside": 42,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/visible-fields.ts#unionFields",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 42,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/visible-fields.ts#unionFields: fail:unsupported 0 -> 42",
+      "equivalence": null
+    },
+    {
+      "id": "apps/visible-fields.ts#unionFields:drop-right-or:0",
+      "kind": "translator",
+      "op": "drop-right-or",
+      "file": "lean/TsLeanCorpus/Apps/VisibleFields.lean",
+      "line": 16,
+      "original": "if ((a).isNone || (b).isNone) then",
+      "mutated": "if ((a).isNone) then",
+      "status": "killed",
+      "modules": [
+        "apps/visible-fields.ts"
+      ],
+      "run": {
+        "cases": 200,
+        "agree": 154,
+        "outside": 46,
+        "divergences": 0,
+        "flaky": 0,
+        "harness": 0
+      },
+      "killedBy": {
+        "key": "v:apps/visible-fields.ts#unionFields",
+        "kind": "outside-drift",
+        "casesToDetect": null,
+        "occurrences": 46,
+        "minimalInput": null,
+        "node": null,
+        "lean": null
+      },
+      "detail": "v:apps/visible-fields.ts#unionFields: fail:unsupported 0 -> 46",
+      "equivalence": null
+    }
+  ]
+}

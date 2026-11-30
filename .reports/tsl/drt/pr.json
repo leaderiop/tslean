@@ -192,6 +192,10 @@
     {
       "path": "apps/void-and-return-record.ts",
       "tsirHash": "26e1b44353fa02399e2f781121f2e79be283b3b665a2095de577aad360d8494c"
+    },
+    {
+      "path": "apps/volume-quote.ts",
+      "tsirHash": "2c0ae837635c686451c34c607d10b2d262526914ab434312f17bb32893537fab"
     }
   ],
   "profile": "pr",
@@ -200,15 +204,15 @@
   "timeoutMs": 5000,
   "verdict": "pass",
   "totals": {
-    "functions": 88,
-    "cases": 17003,
-    "agree": 14991,
-    "ok": 14991,
-    "throw": 0,
-    "outOfModel": 2012,
+    "functions": 94,
+    "cases": 18203,
+    "agree": 15918,
+    "ok": 15732,
+    "throw": 186,
+    "outOfModel": 2285,
     "outside": {
-      "fail:nonIntegral": 1005,
-      "fail:unsafeNumber": 207,
+      "fail:nonIntegral": 1185,
+      "fail:unsafeNumber": 300,
       "none:external": 800
     },
     "divergences": 0,
@@ -1427,6 +1431,101 @@
       "outOfModel": 0,
       "outside": {},
       "outOfModelRatio": 0,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/volume-quote.ts#basePrice",
+      "seed": 929663764,
+      "cases": 200,
+      "distinctInputs": 32,
+      "ok": 115,
+      "throw": 71,
+      "outOfModel": 14,
+      "outside": {
+        "fail:nonIntegral": 8,
+        "fail:unsafeNumber": 6
+      },
+      "outOfModelRatio": 0.07,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/volume-quote.ts#bulkTotal",
+      "seed": 208807551,
+      "cases": 200,
+      "distinctInputs": 149,
+      "ok": 140,
+      "throw": 0,
+      "outOfModel": 60,
+      "outside": {
+        "fail:nonIntegral": 35,
+        "fail:unsafeNumber": 25
+      },
+      "outOfModelRatio": 0.3,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/volume-quote.ts#handlingFee",
+      "seed": 1883769355,
+      "cases": 200,
+      "distinctInputs": 21,
+      "ok": 194,
+      "throw": 0,
+      "outOfModel": 6,
+      "outside": {
+        "fail:nonIntegral": 6
+      },
+      "outOfModelRatio": 0.03,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/volume-quote.ts#quote",
+      "seed": 1702021851,
+      "cases": 200,
+      "distinctInputs": 96,
+      "ok": 76,
+      "throw": 55,
+      "outOfModel": 69,
+      "outside": {
+        "fail:nonIntegral": 45,
+        "fail:unsafeNumber": 24
+      },
+      "outOfModelRatio": 0.345,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/volume-quote.ts#total",
+      "seed": 1039122802,
+      "cases": 200,
+      "distinctInputs": 98,
+      "ok": 78,
+      "throw": 60,
+      "outOfModel": 62,
+      "outside": {
+        "fail:nonIntegral": 45,
+        "fail:unsafeNumber": 17
+      },
+      "outOfModelRatio": 0.31,
+      "divergences": 0,
+      "harness": 0
+    },
+    {
+      "key": "v:apps/volume-quote.ts#totalOrZero",
+      "seed": 961728596,
+      "cases": 200,
+      "distinctInputs": 98,
+      "ok": 138,
+      "throw": 0,
+      "outOfModel": 62,
+      "outside": {
+        "fail:nonIntegral": 41,
+        "fail:unsafeNumber": 21
+      },
+      "outOfModelRatio": 0.31,
       "divergences": 0,
       "harness": 0
     }
