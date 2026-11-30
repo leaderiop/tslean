@@ -2,6 +2,10 @@ import { Worker } from "node:worker_threads"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { JsErrorInfo } from "./compare.ts"
+import { EFFECT_WORKER_SOURCE } from "./effect.ts"
+import type { EffectCall, EffectExit, EffectOutcome, PortCall } from "./effect.ts"
+
+export type { EffectCall, EffectExit, EffectOutcome, EffectRunnerCause, EffectServices, LayerRef, PortCall, PortStub, StubReply } from "./effect.ts"
 
 /* T-RUN-01 — the one runner of the user's TypeScript (D-06, ADR-EL-014).
  *
@@ -27,7 +31,11 @@ import type { JsErrorInfo } from "./compare.ts"
  * pipelined call waits for the calls before it, so its clock starts when it
  * becomes the head), the load timer measures the import, and a generation
  * counter makes a late message from a terminated worker unable to settle a
- * newer call. */
+ * newer call.
+ *
+ * Effect exports (T-P5-03c, `effect.ts`): `runEffect(calls)` runs an Effect-returning export with
+ * `Effect.runSyncExit` in the same worker and queue, with the same timers, isolation and faults as `run`, and
+ * answers each with an `EffectOutcome` (the Exit on the model's channels). */
 
 /** One call: `kind: "constant"` reads the export instead of calling it. */
 export interface TsCall {
@@ -91,6 +99,8 @@ export interface TsRunner {
   run(calls: readonly TsCall[]): Promise<TsOutcome[]>
   /** Workers replaced after a fault (a timeout, a death). */
   readonly restarts: number
+  /** Run Effect exports (`effect.ts`): one outcome per call, in order, in the same queue as `run`. Total like `run`. */
+  runEffect(calls: readonly EffectCall[]): Promise<EffectOutcome[]>
   /** Faults that belong to no call, in arrival order (bounded: the first 1000). A call's outcome never depends on them.
    *
    * What is observable (the settle, T-RUN-03 review F1, F6, F7). A fault is observed when it is raised before its call's
@@ -150,6 +160,7 @@ function describe(failure) {
 // node budget (a diamond of depth n has 2^n paths), and a sparse array stops
 // after MAX_FACTS holes. A hostile value (a throwing trap or getter) makes it
 // throw: the caller turns that into \`runner: uncloneable\`.
+// \`state.isData\` (an Effect run only, T-P5-03c): an instance of a tagged data class is read as the record of its fields, not as an instance fact.
 function erasedIn(v, path, out, state) {
   if (state.depth > 64 || out.length > MAX_FACTS || state.nodes > MAX_NODES) return
   if (v === null || typeof v !== "object") return
@@ -161,12 +172,14 @@ function erasedIn(v, path, out, state) {
 }
 function visit(v, path, out, state) {
   const proto = Object.getPrototypeOf(v)
-  if (!PLAIN.has(proto)) {
+  const data = !PLAIN.has(proto) && state.isData !== null && state.isData(v)
+  if (!PLAIN.has(proto) && !data) {
     const ctor = proto && proto.constructor && proto.constructor.name
     out.push({ path, what: "instance", detail: ctor || "an anonymous class" })
     return
   }
-  if (Object.getOwnPropertySymbols(v).length > 0) out.push({ path, what: "symbol-keys" })
+  // A data instance's symbol keys are the runtime's own annotations (a failure's span), not data: its record is its string keys.
+  if (!data && Object.getOwnPropertySymbols(v).length > 0) out.push({ path, what: "symbol-keys" })
   if (v instanceof Map) { let i = 0; for (const [k, x] of v) { erasedIn(k, path + "<key #" + i + ">", out, state); erasedIn(x, path + "<value #" + i + ">", out, state); i += 1 } return }
   if (v instanceof Set) { let i = 0; for (const x of v) { erasedIn(x, path + "{#" + i + "}", out, state); i += 1 } return }
   if (Array.isArray(v)) { for (let i = 0; i < v.length && out.length <= MAX_FACTS && state.nodes <= MAX_NODES; i += 1) { if (!(i in v)) out.push({ path: path + "[" + i + "]", what: "hole" }); else erasedIn(v[i], path + "[" + i + "]", out, state) } return }
@@ -176,7 +189,7 @@ function visit(v, path, out, state) {
     erasedIn(v[key], path + "." + key, out, state)
   }
 }
-const walk = (v, path, out) => erasedIn(v, path, out, { depth: 0, nodes: 0, ancestors: new Set() })
+const walk = (v, path, out, isData) => erasedIn(v, path, out, { depth: 0, nodes: 0, ancestors: new Set(), isData: isData || null })
 function errorInfo(e) {
   let ctor = "Error"
   try { const p = Object.getPrototypeOf(e); ctor = (p && p.constructor && p.constructor.name) || "Error" } catch {}
@@ -212,6 +225,7 @@ async function settle(ms) {
     await new NativePromise((resolve) => pause(resolve, 1))
   }
 }
+${EFFECT_WORKER_SOURCE}
 let mod
 let loadError = null
 const queue = []
@@ -226,6 +240,12 @@ async function drain() {
       reply = { id: call.id, runner: "load", message: loadError }
     } else if (call.kind === "settle") {
       reply = { id: call.id, ok: true, value: undefined, args: [], erased: [] }
+    } else if (call.services !== undefined) {
+      try {
+        reply = { id: call.id, ...(await effectCall(mod, call)) }
+      } catch (hostile) {
+        reply = { id: call.id, runner: "uncloneable", message: "the value cannot be inspected: " + describe(hostile) }
+      }
     } else {
       let outcome
       try {
@@ -291,7 +311,7 @@ interface WorkerReply {
   readonly id?: number
   readonly fault?: string
   readonly ready?: boolean
-  readonly runner?: "load" | "not-callable" | "uncloneable"
+  readonly runner?: "load" | "not-callable" | "uncloneable" | "not-effect" | "async-effect" | "effect-runtime"
   readonly message?: string
   readonly stack?: boolean
   readonly error?: JsErrorInfo
@@ -299,6 +319,10 @@ interface WorkerReply {
   readonly value?: unknown
   readonly args?: readonly unknown[]
   readonly erased?: readonly Erased[]
+  /** An Effect run's Exit (T-P5-03c), its further reasons and its recorded port calls. */
+  readonly exit?: EffectExit
+  readonly others?: number
+  readonly portCalls?: readonly PortCall[]
   /** A per-call worker's finished reply, posted before its settle: the runner holds it until \`settled\`. */
   readonly held?: boolean
   readonly settled?: boolean
@@ -313,20 +337,24 @@ interface SettleCall {
   readonly timeoutMs: number
 }
 
+/** What a queued call settles to: a `run` call never yields an `EffectOutcome`'s `exit` or Effect causes, and a `runEffect` call never a `returned`. */
+type AnyOutcome = TsOutcome | EffectOutcome
+
 interface QueuedCall {
   readonly id: number
-  readonly call: TsCall | SettleCall
-  readonly done: (r: TsOutcome) => void
+  readonly call: TsCall | EffectCall | SettleCall
+  readonly done: (r: AnyOutcome) => void
 }
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
 /** Map one worker reply to an outcome; a malformed reply is a `died`, never a throw. */
-function outcomeOf(reply: WorkerReply): TsOutcome {
+function outcomeOf(reply: WorkerReply): AnyOutcome {
   if (reply.runner !== undefined) return { k: "runner", cause: reply.runner, message: reply.message ?? "unknown runner error" }
   if (reply.stack === true) return { k: "stack" }
   const argsAfter = reply.args ?? []
   const erased = reply.erased ?? []
+  if (reply.exit !== undefined) return { k: "exit", exit: reply.exit, others: reply.others ?? 0, portCalls: reply.portCalls ?? [], argsAfter, erased }
   if (reply.ok === true) return { k: "returned", value: reply.value, argsAfter, erased }
   if (reply.error !== undefined) return { k: "threw", thrown: { k: "error", error: reply.error }, argsAfter, erased }
   if (reply.ok === false) return { k: "threw", thrown: { k: "value", value: reply.value }, argsAfter, erased }
@@ -352,7 +380,7 @@ class Runner implements TsRunner {
   private readonly settleMs: number
   private nextSettleId = -1
   /** The finished outcome of the head call of a per-call worker, waiting for the end of its settle (F6). */
-  private held: TsOutcome | null = null
+  private held: AnyOutcome | null = null
   private maxPending = 0
 
   constructor(modulePath: string, options: TsRunnerOptions) {
@@ -454,7 +482,7 @@ class Runner implements TsRunner {
       this.stop() // an idle worker that died is replaced by the next run()
       return
     }
-    const outcome: TsOutcome = { k: "runner", cause: "died", message }
+    const outcome: AnyOutcome = { k: "runner", cause: "died", message }
     if (!this.ready) {
       this.restarts += 1
       this.failAll(outcome)
@@ -514,7 +542,7 @@ class Runner implements TsRunner {
   }
 
   /** The head call gets `outcome`; the worker is replaced and the rest re-sent. */
-  private fault(outcome: TsOutcome): void {
+  private fault(outcome: AnyOutcome): void {
     if (this.queue.length === 0) {
       this.clearTimer() // nothing is running: a healthy idle worker is never killed
       return
@@ -535,18 +563,28 @@ class Runner implements TsRunner {
   }
 
   /** Every queued call gets `outcome`; the worker is dropped. */
-  private failAll(outcome: TsOutcome): void {
+  private failAll(outcome: AnyOutcome): void {
     const all = this.queue.splice(0)
     this.stop()
     for (const q of all) q.done(outcome)
   }
 
   run(calls: readonly TsCall[]): Promise<TsOutcome[]> {
+    // A `TsCall` has no `services`: the worker answers it as an ordinary call, never with an Effect outcome.
+    return this.enqueue(calls) as Promise<TsOutcome[]>
+  }
+
+  runEffect(calls: readonly EffectCall[]): Promise<EffectOutcome[]> {
+    // The worker runs a call with `services` as an Effect: never a `returned` outcome.
+    return this.enqueue(calls) as Promise<EffectOutcome[]>
+  }
+
+  private enqueue(calls: readonly (TsCall | EffectCall)[]): Promise<AnyOutcome[]> {
     try {
       if (calls.length === 0) return Promise.resolve([])
-      if (this.closed) return Promise.resolve(calls.map((): TsOutcome => ({ k: "runner", cause: "died", message: "the runner was closed" })))
+      if (this.closed) return Promise.resolve(calls.map((): AnyOutcome => ({ k: "runner", cause: "died", message: "the runner was closed" })))
       const wasIdle = this.queue.length === 0
-      const results = calls.map((call) => new Promise<TsOutcome>((done) => {
+      const results = calls.map((call) => new Promise<AnyOutcome>((done) => {
         const q: QueuedCall = { id: this.nextId++, call, done }
         this.queue.push(q)
       }))
@@ -555,7 +593,7 @@ class Runner implements TsRunner {
       if (wasIdle) this.armTimer()
       return Promise.all(results)
     } catch (failure) {
-      return Promise.resolve(calls.map((): TsOutcome => ({ k: "runner", cause: "died", message: `runner failure: ${messageOf(failure)}` })))
+      return Promise.resolve(calls.map((): AnyOutcome => ({ k: "runner", cause: "died", message: `runner failure: ${messageOf(failure)}` })))
     }
   }
 

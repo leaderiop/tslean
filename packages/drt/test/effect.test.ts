@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 
 import { openTsRunner } from "../src/tsrunner.ts"
-import type { EffectCall, EffectServices, PortStub } from "../src/effect.ts"
+import type { EffectCall, EffectOutcome, EffectServices, PortStub } from "../src/effect.ts"
 
 /* T-P5-03c: the DRT runner runs an Effect-returning export with `Effect.runSyncExit` of the module's own `effect`
  * runtime, binds its ports from the module's Layer exports or from generated stubs, and encodes the Exit as
@@ -60,6 +60,17 @@ const run = (exportName: string, args: readonly unknown[], services: EffectServi
 const constant = (exportName: string, services: EffectServices = NONE): EffectCall => ({ exportName, kind: "constant", args: [], services })
 const stubs = (...ports: PortStub[]): EffectServices => ({ layers: [], stubs: ports })
 
+/** The outcome as an exit (a test failure otherwise). */
+const exitOf = (o: EffectOutcome | undefined): Extract<EffectOutcome, { k: "exit" }> => {
+  if (o?.k !== "exit") throw new Error(`expected an exit, got ${JSON.stringify(o)}`)
+  return o
+}
+const messageOf = (o: EffectOutcome | undefined): string => (o?.k === "runner" ? o.message : "")
+const defectMessage = (o: EffectOutcome | undefined): string => {
+  const e = exitOf(o).exit
+  return e.k === "defect" && e.defect.k === "error" ? e.defect.error.message : ""
+}
+
 const opened: { close(): void }[] = []
 const open = (file: string, isolation: "per-call" | "per-module" = "per-module", timeoutMs = 20000) => {
   const r = openTsRunner(file, { timeoutMs, isolation, loadTimeoutMs: 120000 })
@@ -92,13 +103,13 @@ describe("Effect DRT: the corpus service ports, bound by generated stubs (T-P5-0
     const [inactive, refused] = await runner.runEffect([run("activate", ["u2"], stubs(db(false), audit(true))), run("activate", ["u3"], stubs(db(true), audit(false)))])
     expect(inactive).toMatchObject({ k: "exit", exit: { k: "failure", error: "InactiveUser" }, portCalls: [{ key: "Database", op: "findUser", args: ["u2"] }] })
     expect(refused).toMatchObject({ k: "exit", exit: { k: "failure", error: "InactiveUser" } })
-    expect(refused.k === "exit" ? refused.portCalls.map((c) => c.op) : []).toEqual(["findUser", "record"])
+    expect(exitOf(refused).portCalls.map((c) => c.op)).toEqual(["findUser", "record"])
   })
 
   it("a port the services do not bind is the runtime's own defect (the harness must bind every port of R)", async () => {
     const [o] = await runner.runEffect([run("activate", ["u1"], stubs(audit(true)))])
     expect(o).toMatchObject({ k: "exit", exit: { k: "defect", defect: { k: "error", error: { ctor: "Error" } } }, portCalls: [] })
-    expect(o.k === "exit" && o.exit.k === "defect" && o.exit.defect.k === "error" ? o.exit.defect.error.message : "").toContain("Database")
+    expect(defectMessage(o)).toContain("Database")
   })
 
   it("a class-form port is bound by its KEY, and a stub's typed failure flows to the caller's failure channel", async () => {
@@ -193,7 +204,7 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
     expect(value).toMatchObject({ k: "runner", cause: "not-effect" })
     expect(missing).toMatchObject({ k: "runner", cause: "not-callable" })
     expect(layer).toMatchObject({ k: "runner", cause: "not-effect" })
-    expect(layer.k === "runner" ? layer.message : "").toContain("notALayer")
+    expect(messageOf(layer)).toContain("notALayer")
     expect(notLayer).toMatchObject({ k: "runner", cause: "not-effect" })
   })
 
@@ -227,9 +238,9 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
     const dying: PortStub = { key: "Counter", ops: { next: [{ k: "succeed", value: 1 }, { k: "die", defect: "gone" }] } }
     const [four, died] = await runner.runEffect([run("count", [4], stubs(counter)), run("count", [3], stubs(dying))])
     expect(four).toMatchObject({ k: "exit", exit: { k: "success", value: 2 } })
-    expect(four.k === "exit" ? four.portCalls.map((c) => c.args) : []).toEqual([[0], [1], [2], [3]])
+    expect(exitOf(four).portCalls.map((c) => c.args)).toEqual([[0], [1], [2], [3]])
     expect(died).toMatchObject({ k: "exit", exit: { k: "defect", defect: { k: "value", value: "gone" } } })
-    expect(died.k === "exit" ? died.portCalls.length : -1).toBe(2)
+    expect(exitOf(died).portCalls.length).toBe(2)
   })
 
   it("a module Layer binds a port declared in the same module, and stubs never leak from one run into the next", async () => {
