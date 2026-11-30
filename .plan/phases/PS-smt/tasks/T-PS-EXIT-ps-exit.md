@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02]
+depends_on: [T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-PS-24, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02]
 human_gate: null
 touches:
   - ".plan/reports/PS-exit.md"
@@ -23,7 +23,7 @@ evidence: []
 # T-PS-EXIT — PS exit: SMT gates, ADR-EL-015 Accepted
 
 > **Status:** `todo` · **Size:** S · **Lane:** smt · **Priority:** normal
-> **Depends on:** [T-PS-06](T-PS-06-lean-smt-eval.md), [T-PS-08](T-PS-08-analyze-cli.md), [T-PS-09](T-PS-09-ps09-normative.md), [T-PS-10](T-PS-10-early-return-encoding.md), [T-PS-11](T-PS-11-replay-unbound-and-nan-inputs.md), [T-PS-12](T-PS-12-wire-spec-annotations.md), [T-P4-07](../../P4-drt/tasks/T-P4-07-drt-mutation.md), [T-P2-EXIT](../../P2-translator/tasks/T-P2-EXIT-p2-exit.md)
+> **Depends on:** [T-PS-06](T-PS-06-lean-smt-eval.md), [T-PS-08](T-PS-08-analyze-cli.md), [T-PS-09](T-PS-09-ps09-normative.md), [T-PS-10](T-PS-10-early-return-encoding.md), [T-PS-11](T-PS-11-replay-unbound-and-nan-inputs.md), [T-PS-12](T-PS-12-wire-spec-annotations.md), [T-PS-24](T-PS-24-analyze-claim-scenarios.md), [T-P4-07](../../P4-drt/tasks/T-P4-07-drt-mutation.md), [T-P2-EXIT](../../P2-translator/tasks/T-P2-EXIT-p2-exit.md)
 > **Unblocks:** [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
 
 ## Goal
@@ -69,3 +69,8 @@ PROTOCOL §13.
 - Deviations: none
 - Open: none
 - Next: this task is not eligible until the new dependencies are `done`.
+
+### 2026-11-30T10:39Z · wf14-impl-T-PS-09 · todo → todo
+- Did: appended `T-PS-24` to `depends_on` (filed by the T-PS-09 implementer, PROTOCOL §6 step 5, after review finding 1 of wf14-rev-T-PS-09): ADR-EL-015 is accepted only when its behaviors, invariants **and** scenarios have landed (harness CC-P3); BEH-EL-011 and the analyze/report half of BEH-EL-010 have no @REQ-EL scenario until T-PS-24 lands. Plan-maintenance edit, not a claim; no other change.
+- Acceptance: `node scripts/check-plan.mjs --check-trackers` → exit 0 after `--write`
+- Open: none
