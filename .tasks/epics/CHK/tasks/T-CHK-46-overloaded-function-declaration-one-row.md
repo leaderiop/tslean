@@ -3,7 +3,7 @@ id: T-CHK-46
 title: "An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf14-impl-T-CHK-46
 claimed_at: 2026-11-30T09:42:46Z
 size: M
@@ -89,3 +89,18 @@ Reproduced on `main` `f83f54bd` with a three-line project: `extract` reports `3 
 - Note for T-CHK-47 (census survivors of `module.ts`, owner wf13-impl-T-CHK-47, not a `touches` overlap): this diff shifts `module.ts` line numbers (+~60 after line 589, the class method loop) and adds no `certain` wrap; match its census rows by code.
 - `git diff --stat main...HEAD`: `packages/front/src/lower/module.ts`, `packages/front/test/overloaded-declaration.test.ts`, this task file; all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
 - Open: `useGen` (caller of a generic overload set) is refused `TSL-E217` naming the planned instance id `gen__num` ("it is not extracted") rather than `gen`: correct refusal, slightly indirect wording; not filed. Next: T-TRK-16/T-VAL-05 can refresh `qadi-e2e.json` on the current qadi.
+
+### 2026-11-30T11:50Z · wf14-rev-T-CHK-46 · review → in-progress (changes requested)
+- Review §9 steps 1-4 (branch at 72e786ae, then rebased onto main 8c202d6c: plan commits only, no conflict):
+  - Diff vs Deliverables/Out of scope/Pitfalls: choice (a) is sound (TSIR one signature per function, as T-CHK-30; the implementation signature is not caller-visible). Tracker diff empty; `git diff --stat main...HEAD` inside touches. Ambient deviation ACCEPTED: reproduced on main's `module.ts` that `export declare function amb(a: string): string; export declare function amb(a: number): number;` makes `ts-lean verify --project` die with `duplicate declaration id "v:src/x.ts#amb"`; the branch gives one `TSL-E243` row, verdict pass. It is the same crash, not a widening.
+  - Acceptance re-run: `npx vitest run packages/front/test/overloaded-declaration.test.ts` → 10 passed; with main's `module.ts` → 8 failed, 2 passed. `node scripts/tsl-census.mjs --translate` (qadi a3ac039a) → exit 0, 46/991 (TSL-C1 4.64 %), 73/73 Lean modules, one `createPermissionGroup` row TSL-E230, 0 duplicate ids; `qadi-e2e.json` restored, ../qadi `git status --porcelain` unchanged. The five `scripts/gen-*.mjs --check` → exit 0 (51 goldens, 138 corpus files byte-identical).
+  - Probes at `verify --project`: `export default function` overloads (one row TSL-E230), overloads in a namespace (namespace refused TSL-E242, as before), `.d.ts` and `declare global` overloads (no row, as before), sig+impl followed by an unrelated function (it still extracts), overloaded method beside a plain one: no duplicate ids, verdict pass.
+  - Mutations (reviewer's own, `rev-chk46-mutate.py`, `module.ts` restored): skip-advance removed KILLED (7); skip one too many KILLED (4); ambient not grouped KILLED (2); line span end = first KILLED (4); plural flipped KILLED (4); method set `continue` (no row) KILLED (1); refusal codes empty KILLED (4); refusal located at the implementation KILLED (4); sig+impl lowers the implementation KILLED (3); the run continues past the implementation SURVIVED: equivalent (a same-name function after an implementation is TS2393, refused TSL-E001 before lowering).
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (2 stale-tracker warnings, by design); vitest `overloaded-declaration`, `overloaded-function-types`, `lower-panic` → 223 passed (load 26.45 40.37 60.81).
+- Full `pnpm check` on the rebased tree → exit 1. baseline-only: no. It aborted at check-step **71-census-freshness**:
+  `census freshness: .reports/tsl/census/qadi.json is stale at qadi a3ac039a: committed 47/989 extracted, 694 refused; replay 47/986 extracted, 691 refused · Permission.ts: committed 0/14 (refused 13), replay 0/13 (refused 12) · Ports.ts: committed 0/28 (refused 26), replay 0/26 (refused 24)`.
+  This task causes it: the committed `qadi.json` holds the duplicate rows this task removes (`v:packages/core/src/Ports.ts#tabulatePorts` three times, `createPermissionGroup` twice). Steps after 71 did not run.
+- Findings (to do):
+  - [ ] F1 (blocking): regenerate and commit `.reports/tsl/census/qadi.json` in this change, as the step-71 message asks: `node --experimental-strip-types scripts/tsl-census.mjs` from a ../qadi whose packages/core is clean, at a3ac039a. Then explain the 989→986 / 694→691 delta in the handoff (the collapsed rows of `createPermissionGroup` and `tabulatePorts`, by id and code), and show `node scripts/check-steps/71-census-freshness.mjs` exit 0 (or the way the gate runs it alone).
+  - [ ] F2 (blocking, plan): `.reports/tsl/census/qadi.json` is not in `touches`. Add it as a §6.3 scope amendment with a reason. The open T-TRK-29 (todo) also touches it, so V8 needs an order: first make a plan commit on main, under the lock, that adds T-CHK-46 to T-TRK-29's `depends_on` (or whatever order the plan chooses), so `node scripts/check-plan.mjs` stays at exit 0. No in-flight task touches the file (T-TRK-16 touches `scripts/tsl-census.mjs` only).
+  - [ ] F3: run check-steps 71 to 90 alone, or the cheap gates plus `npx vitest run packages/front packages/cli`, before going back to review, because the gate never reached them.
