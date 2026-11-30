@@ -3,9 +3,9 @@ id: T-CHK-38
 title: "A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project"
 phase: CHK
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf8-impl-T-CHK-38
+claimed_at: "2026-11-30T02:45:08Z"
 size: S
 priority: normal
 depends_on: [T-CHK-13, T-CHK-25, T-CHK-26, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-35]
