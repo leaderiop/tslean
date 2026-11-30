@@ -994,3 +994,168 @@ describe("T-SRC-04 locally allocated is fresh storage (TSL-E300)", () => {
     expect(fnResult(program, analysis, "sortFresh").violations).toEqual([])
   })
 })
+
+/** T-P0-63: the five loud over-refusals T-P0-44 left. Each `it` pairs the shape
+ * it now accepts (red on the T-P0-44 code) with the unsound neighbour that must
+ * stay TSL-E300. The neighbours were probed in Node (v24), the value each line
+ * prints being the one the value-semantics model would get wrong:
+ * - D1 `for (i of [0,1]) { if (i === 0) bag.push(o); else o.n = 1 }; bag[0].n` is 1 (a loop joins the arms);
+ * - D2 `xs.push(xs[0]); for (it of xs) it.n += 1; xs[0].n` is 2; `const e = xs[0]; for (it of xs) it.n = 1; e.n` is 1;
+ * - D3 `w.a = p; w.a.n = 1; p.n` is 1;
+ * - D4 `out = [...out, out[0]]; out[0].n = 1; out[1].n` is 1;
+ * - D5 `const e = o.a; o.a.n = 1; e.n` is 1; `o.self = o; const e = o.self; o.n = 1; e.n` is 1;
+ *   `((p) => { const e = p.a; p.b.n = 1; return e.n })({ a: s, b: s })` is 1 (a parameter's slots may share). */
+describe("ownership escape precision II (T-P0-63)", () => {
+  const REF: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+  const ARR: TsirType = { k: "array", elem: REF, readonly: false }
+  const GRID: TsirType = { k: "array", elem: ARR, readonly: false }
+  const v = (id: string, type: TsirType = REF): TsirExpr => ({ k: "var", ref: id as never, type, span })
+  const obj = (fields: ReadonlyArray<{ name: string; value: TsirExpr }> = []): TsirExpr => ({ k: "object", decl: "t:input.ts#Rec" as never, fields, type: REF, span })
+  const arr = (items: readonly TsirExpr[], type: TsirType = ARR, spread: readonly TsirExpr[] = []): TsirExpr => ({
+    k: "array",
+    items: [...spread.map((value) => ({ k: "spread" as const, value })), ...items.map((value) => ({ k: "item" as const, value }))],
+    type,
+    span,
+  })
+  const field = (of: TsirExpr, name: string): TsirExpr => ({ k: "field", obj: of, name, optionalChain: false, type: REF, span })
+  const at = (of: TsirExpr, index = 0): TsirExpr => ({ k: "index", arr: of, index: lit(index), type: REF, span })
+  const ext = (id: string, receiver: TsirExpr, args: readonly TsirExpr[], type: TsirType = { k: "num" }): TsirStmt => ({ k: "expr", expr: { k: "extCall", ext: id as never, receiver, args, type, span } as TsirExpr })
+  const letOf = (id: string, init: TsirExpr, type: TsirType = REF): TsirStmt => ({ k: "let", id: id as never, name: id, type, mutable: true, init })
+  const placeOf = (root: string, ...steps: ReadonlyArray<string | number>): Place =>
+    steps.reduce<Place>((base, step) => (typeof step === "string" ? { k: "field", base, name: step } : { k: "index", base, index: lit(step) }) as Place, { k: "local", local: root as never } as Place)
+  const assign = (target: Place, value: TsirExpr): TsirStmt => ({ k: "assign", target, value })
+  const ret = (id: string, type: TsirType = REF): TsirStmt => ({ k: "return", value: v(id, type) })
+  const ifElse = (then: readonly TsirStmt[], other: readonly TsirStmt[]): TsirStmt => ({ k: "if", cond: lit(1), then, else: other })
+  const whileLoop = (body: readonly TsirStmt[]): TsirStmt => ({ k: "loop", kind: "while", init: [], cond: lit(1), update: [], body, label: null })
+  const forOf = (binding: string, iterable: TsirExpr, body: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: binding as never, iterable, body, label: null })
+  const O = "l:f_o"
+  const W = "l:f_w"
+  const E = "l:f_e"
+  const XS = "l:f_xs"
+  const OUT = "l:f_out"
+  const BAG = "l:f_bag"
+  const P = "l:f_p"
+  const PARAMS = [{ name: "bag", type: ARR }, { name: "p" }]
+  const codesOf = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string; type?: TsirType }> = PARAMS): readonly string[] =>
+    analyzeLocalMutation(syntheticProgram([{ name: "f", params, body }])).violations.map((x) => x.code)
+  const pushBag = (value: TsirExpr): TsirStmt => ext("x:es/Array#prototype.push", v(BAG, ARR), [value])
+  const letO = letOf(O, obj([{ name: "a", value: obj() }, { name: "b", value: obj() }]))
+  const writeO = assign(placeOf(O, "n"), lit(1))
+
+  it("D1: an escape in one arm of an if / switch does not precede a write in another arm", () => {
+    expect(codesOf([letO, ifElse([pushBag(v(O))], [writeO]), ret(O)])).toEqual([])
+    const switchOf = (cases: ReadonlyArray<readonly TsirStmt[]>, fallback: readonly TsirStmt[] | null): TsirStmt => ({
+      k: "switch",
+      scrutinee: lit(1),
+      cases: cases.map((body, index) => ({ match: { k: "literal", values: [index] }, body, fallsThrough: false })),
+      default: fallback,
+    })
+    expect(codesOf([letO, switchOf([[pushBag(v(O))], [writeO]], null), ret(O)])).toEqual([])
+    expect(codesOf([letO, switchOf([[pushBag(v(O))]], [writeO]), ret(O)])).toEqual([])
+    // Nested: the arms diverge at the outer branch.
+    expect(codesOf([letO, ifElse([ifElse([pushBag(v(O))], [])], [ifElse([], [writeO])]), ret(O)])).toEqual([])
+    // A rebinding and a container store in one arm are ordered the same way.
+    expect(codesOf([letO, ifElse([assign(placeOf(O), v(P))], [writeO]), ret(O)])).toEqual([])
+    expect(codesOf([letO, ifElse([assign(placeOf(O, "a"), v(P))], [assign(placeOf(O, "a", "n"), lit(1))]), ret(O)])).toEqual([])
+    // Controls: a loop back-edge joins the arms; two sequential branches; an escape before the branch; one arm then after it.
+    expect(codesOf([letO, whileLoop([ifElse([pushBag(v(O))], [writeO])]), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, ifElse([pushBag(v(O))], []), ifElse([], [writeO]), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, pushBag(v(O)), ifElse([], [writeO]), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, ifElse([pushBag(v(O))], []), writeO, ret(O)])).toEqual(["TSL-E300"])
+    // A function value created before the branch runs its escape whenever it is called.
+    const FN: TsirType = { k: "fn", params: [], result: { k: "void" }, throws: null }
+    const keep: TsirStmt = { k: "expr", expr: { k: "lambda", params: [], body: [pushBag(v(O))], captures: [O as never], type: FN, span } }
+    expect(codesOf([letO, keep, ifElse([], [writeO]), ret(O)])).toEqual(["TSL-E300"])
+    // A local declared outside a function value whose body branches: two calls take both arms.
+    const both: TsirStmt = { k: "expr", expr: { k: "lambda", params: [], body: [ifElse([pushBag(v(O))], [writeO])], captures: [O as never], type: FN, span } }
+    expect(codesOf([letO, both, ret(O)])).toEqual(["TSL-E300"])
+  })
+
+  it("D2: an element write through a binding over a local array of fresh elements is accepted", () => {
+    const letXs = letOf(XS, arr([obj(), obj()]), ARR)
+    const bump = forOf("l:f_it", v(XS, ARR), [assign(placeOf("l:f_it", "n"), lit(1))])
+    expect(codesOf([letXs, bump, ret(XS, ARR)])).toEqual([])
+    // Nested bindings over a local grid; an element write through a call.
+    const letG = letOf("l:f_g", arr([arr([obj()])], GRID), GRID)
+    const cells = forOf("l:f_row", v("l:f_g", GRID), [forOf("l:f_c", v("l:f_row", ARR), [assign(placeOf("l:f_c", "n"), lit(1))])])
+    expect(codesOf([letG, cells, ret("l:f_g", GRID)])).toEqual([])
+    const rows = forOf("l:f_row", v("l:f_g", GRID), [ext("x:es/Array#prototype.push", v("l:f_row", ARR), [obj()])])
+    expect(codesOf([letG, rows, ret("l:f_g", GRID)])).toEqual([])
+    // A fresh element pushed in is still held only by `xs`.
+    expect(codesOf([letXs, ext("x:es/Array#prototype.push", v(XS, ARR), [obj()]), bump, ret(XS, ARR)])).toEqual([])
+    // Controls: a value stored twice (push of an element, fill, copyWithin, a self store, a named local stored).
+    expect(codesOf([letXs, ext("x:es/Array#prototype.push", v(XS, ARR), [at(v(XS, ARR))]), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, ext("x:es/Array#prototype.fill", v(XS, ARR), [obj()], ARR), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, ext("x:es/Array#prototype.copyWithin", v(XS, ARR), [lit(0), lit(1)], ARR), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, assign(placeOf(XS, 1), at(v(XS, ARR))), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letOf("l:f_a", obj()), letOf(XS, arr([v("l:f_a")]), ARR), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, ext("x:es/Array#prototype.push", v(XS, ARR), [v(P)]), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // Controls: an element escaped before the write (a part read, the array, a published binding, a binding published in the same loop).
+    expect(codesOf([letXs, letOf(E, at(v(XS, ARR))), bump, ret(E)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, pushBag(v(XS, ARR)), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, forOf("l:f_y", v(XS, ARR), [pushBag(v("l:f_y"))]), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, forOf("l:f_it", v(XS, ARR), [assign(placeOf("l:f_it", "n"), lit(1)), pushBag(v("l:f_it"))]), ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // Controls: an array bound elsewhere, rebound before the write, or a binding rebound in the body.
+    expect(codesOf([letOf(XS, v(BAG, ARR), ARR), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, assign(placeOf(XS), v(BAG, ARR)), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, forOf("l:f_it", v(XS, ARR), [assign(placeOf("l:f_it"), v(P)), assign(placeOf("l:f_it", "n"), lit(1))]), ret(XS, ARR)])).toEqual(["TSL-E300"])
+  })
+
+  it("D3: a shared value stored in one field does not refuse a deep write below another field", () => {
+    expect(codesOf([letO, assign(placeOf(O, "a"), v(P)), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual([])
+    expect(codesOf([letOf(O, obj([{ name: "a", value: v(P) }, { name: "b", value: obj() }])), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual([])
+    expect(codesOf([letO, assign(placeOf(O, "a", "k"), v(P)), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual([])
+    const letL = letOf(O, obj([{ name: "a", value: arr([]) }, { name: "b", value: obj() }]))
+    expect(codesOf([letL, ext("x:es/Array#prototype.push", field(v(O), "a"), [v(P)]), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual([])
+    // A reassignment to a literal is per field too.
+    expect(codesOf([letO, assign(placeOf(O), obj([{ name: "a", value: v(P) }, { name: "b", value: obj() }])), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual([])
+    // Controls: the same field, deeper below it, an element slot, a self store (either side), a whole-value store.
+    expect(codesOf([letO, assign(placeOf(O, "a"), v(P)), assign(placeOf(O, "a", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, assign(placeOf(O, "a"), v(P)), assign(placeOf(O, "a", "k", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letL, ext("x:es/Array#prototype.push", field(v(O), "a"), [v(P)]), ext("x:es/Array#prototype.push", field(field(v(O), "a"), "k"), [obj()]), ret(O)])).not.toEqual([])
+    const letXs = letOf(XS, arr([obj(), obj()]), ARR)
+    expect(codesOf([letXs, assign(placeOf(XS, 0), v(P)), assign(placeOf(XS, 1, "n"), lit(1)), ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, assign(placeOf(O, "b"), field(v(O), "a")), assign(placeOf(O, "a", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, assign(placeOf(O, "b"), field(v(O), "a")), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, ext("x:es/Object#assign", v(O), [obj([{ name: "a", value: v(P) }])], REF), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+  })
+
+  it("D4: a self-copying rebuild holds the old elements once: a later deep write is accepted", () => {
+    const letOut = letOf(OUT, arr([obj()]), ARR)
+    const deep = assign(placeOf(OUT, 0, "n"), lit(1))
+    expect(codesOf([letOut, assign(placeOf(OUT), arr([obj()], ARR, [v(OUT, ARR)])), deep, ret(OUT, ARR)])).toEqual([])
+    expect(codesOf([letOut, whileLoop([assign(placeOf(OUT), arr([obj()], ARR, [v(OUT, ARR)]))]), deep, ret(OUT, ARR)])).toEqual([])
+    const rebuildO: TsirExpr = { k: "spreadUpdate", base: v(O), fields: [{ name: "b", value: obj() }], type: REF, span } as TsirExpr
+    expect(codesOf([letO, assign(placeOf(O), rebuildO), assign(placeOf(O, "a", "n"), lit(1)), ret(O)])).toEqual([])
+    // Controls: an element of the old value copied again, the old value spread twice, a shared value added, a part spread.
+    expect(codesOf([letOut, assign(placeOf(OUT), arr([at(v(OUT, ARR))], ARR, [v(OUT, ARR)])), deep, ret(OUT, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letOut, assign(placeOf(OUT), arr([], ARR, [v(OUT, ARR), v(OUT, ARR)])), deep, ret(OUT, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letOut, assign(placeOf(OUT), arr([v(P)], ARR, [v(OUT, ARR)])), deep, ret(OUT, ARR)])).toEqual(["TSL-E300"])
+    const twice: TsirExpr = { k: "spreadUpdate", base: v(O), fields: [{ name: "b", value: field(v(O), "a") }], type: REF, span } as TsirExpr
+    expect(codesOf([letO, assign(placeOf(O), twice), assign(placeOf(O, "a", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+    // The old value escaped before the rebuild: its elements are still reachable from the other holder.
+    expect(codesOf([letOut, pushBag(v(OUT, ARR)), assign(placeOf(OUT), arr([obj()], ARR, [v(OUT, ARR)])), deep, ret(OUT, ARR)])).toEqual(["TSL-E300"])
+    // A copy into ANOTHER name shares the elements.
+    expect(codesOf([letOut, letOf(XS, arr([obj()], ARR, [v(OUT, ARR)]), ARR), deep, ret(XS, ARR)])).toEqual(["TSL-E300"])
+  })
+
+  it("D5: `const e = o.a` escapes what o.a reaches, not o", () => {
+    expect(codesOf([letO, letOf(E, field(v(O), "a")), assign(placeOf(O, "b", "n"), lit(1)), ret(E)])).toEqual([])
+    expect(codesOf([letO, letOf(E, field(v(O), "a")), assign(placeOf(O, "a"), obj()), assign(placeOf(O, "c"), lit(1)), ret(E)])).toEqual([])
+    expect(codesOf([letO, pushBag(field(v(O), "a")), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual([])
+    const letXs = letOf(XS, arr([obj(), obj()]), ARR)
+    expect(codesOf([letXs, letOf(E, at(v(XS, ARR))), ext("x:es/Array#prototype.push", v(XS, ARR), [obj()]), assign(placeOf(XS, 0), obj()), ret(E)])).toEqual([])
+    // Controls: the same field below; deeper below it; any element of an array; a call write below the field.
+    expect(codesOf([letO, letOf(E, field(v(O), "a")), assign(placeOf(O, "a", "n"), lit(1)), ret(E)])).toEqual(["TSL-E300"])
+    expect(codesOf([letO, letOf(E, field(field(v(O), "a"), "k")), assign(placeOf(O, "a", "n"), lit(1)), ret(E)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, letOf(E, at(v(XS, ARR))), assign(placeOf(XS, 1, "n"), lit(1)), ret(E)])).toEqual(["TSL-E300"])
+    const letL = letOf(O, obj([{ name: "a", value: arr([]) }]))
+    expect(codesOf([letL, letOf(E, field(v(O), "a"), ARR), ext("x:es/Array#prototype.push", field(v(O), "a"), [obj()]), ret(E, ARR)])).toEqual(["TSL-E300"])
+    // Controls: a value that may hold itself (a self store), and a parameter, whose slots may be one value.
+    expect(codesOf([letO, assign(placeOf(O, "self"), v(O)), letOf(E, field(v(O), "self")), writeO, ret(E)])).toEqual(["TSL-E300"])
+    const writeP = assign(placeOf(P, "b", "n"), lit(1))
+    expect(codesOf([letOf(E, field(v(P), "a")), writeP, ret(E)])).toEqual(["TSL-E300"])
+    // The whole value escapes as before.
+    expect(codesOf([letO, letOf(E, v(O)), assign(placeOf(O, "b", "n"), lit(1)), ret(E)])).toEqual(["TSL-E300"])
+  })
+})
