@@ -103,7 +103,7 @@ export const idMixed = (m: Mixed.A | Mixed.B): number => (m === "a" ? 1 : 2)
 // types.ts `symbolAt(typeName)` of an alias member's reference (a refused enum, the library containers, a union alias).
 export type RefMembers = { readonly m: Mixed; readonly r: ReadonlyArray<number>; readonly a: Array<string> }
 export const useRefMembers = (x: RefMembers): number => x.r.length
-export type RefMembers2 = { readonly r: ReadonlyArray<number>; readonly a: Array<string>; readonly set: ReadonlySet<number>; readonly o: NoTag }
+export type RefMembers2 = { readonly r: ReadonlyArray<number>; readonly a: Array<string>; readonly set: ReadonlySet<number>; readonly o: Opt }
 export const useRefMembers2 = (x: RefMembers2): number => x.r.length + x.set.size
 // types.ts `referenceName(type)` of `mapObject`: the library containers and `Record` at a parameter.
 export const sizeOfMap = (m: ReadonlyMap<string, number>): number => m.size
@@ -113,6 +113,14 @@ export const recAB = (r: Record<"a" | "b", number>): number => r.a
 export type Color = "r" | "g"
 export const passColor = (c: Color) => c
 export const pickColor = (b: boolean) => (b ? passColor("r") : passColor("g"))
-// types.ts `typeAt(signature.type)` of an alias's type literal member: leaf members of every primitive kind and a nested reference.
-export type Pt = { readonly x: number; readonly label: string; readonly on: boolean; readonly o: Opt }
-export const ptX = (p: Pt): number => p.x
+// types.ts `typeAt(signature.type)` of an alias's type literal member that is no property list (an index signature), beside other members.
+export type Deep = { readonly a: { readonly [k: string]: Opt }; readonly n: number; readonly s: string }
+export const deepN = (d: Deep): number => d.n
+export type Deep2 = { readonly a: { readonly [k: string]: { readonly [k: string]: number } } }
+export const deep2 = (d: Deep2): number => d.a["x"]?.["y"] ?? 0
+// types.ts `aliasSymbol(type)` of a union: a tagged union alias met through an inferred result type.
+export const pickBoth = (b: boolean, x: Both, y: Both) => (b ? x : y)
+export const firstBoth = (xs: readonly Both[]) => xs[0]
+// T-CHK-47: one member of the refused enum, and a union of a member with a plain literal (the set-aside enum's members refuse).
+export const idMixedA = (m: Mixed.A): number => (m === "a" ? 1 : 2)
+export const idMixedOr = (m: Mixed.A | "z"): number => (m === "z" ? 1 : 2)
