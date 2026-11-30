@@ -463,7 +463,7 @@ function ladderOf(stmt: Extract<TsirStmt, { readonly k: "if" }>): Ladder {
  * each test and `if` in the `else` of the one before, and Lean's `do` elaborator fails at about 65 rungs; the flat form
  * has a depth that does not grow with the rungs:
  *
- *     let sel_N ← _root_.List.findSomeM? (fun t => t ()) [
+ *     let sel_N ← _root_.List.findSomeM? (fun x => x ()) [
  *         fun (_ : Unit) => do
  *           <test 0's bindings>
  *           pure (if <test 0> then some 0 else none),
@@ -497,7 +497,7 @@ function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly
     return nested(0)
   }
   const selected = ctx.names.fresh("sel")
-  const lines = [...thunkList(`let ${selected} ← _root_.List.findSomeM? (fun t => t ())`, rungs.map((rung, k) => ({ bindings: rung.bindings, value: `(if ${rung.test} then some ${k} else none)` })))]
+  const lines = [...thunkList(`let ${selected} ← _root_.List.findSomeM? (fun x => x ())`, rungs.map((rung, k) => ({ bindings: rung.bindings, value: `(if ${rung.test} then some ${k} else none)` })))]
   lines.push(`match ${selected} with`)
   rungs.forEach((rung, k) => {
     lines.push(`| some ${k} =>`)

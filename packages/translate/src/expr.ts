@@ -1169,8 +1169,9 @@ export function thunkList(head: string, items: readonly { readonly bindings: rea
 /** The operands of the chain of `expr`'s operator that `expr` heads (both sides: `||`, `&&` and `??` are associative in
  * value and in evaluation order), or `undefined` when the chain is shorter than {@link FLAT_CHAIN_MIN} or `expr` is not a
  * chain of a kind the flat form takes (boolean `||` / `&&`; `??` over options at an option result, the {@link optionNullish}
- * case). An inner node joins the chain only when its flow site, if it is one, converts by the identity (a conversion of its
- * own would be skipped). */
+ * case). An inner node joins the chain only when its type is its parent's: an operand of `||` / `&&` / `??` is a flow site
+ * to its parent's own type (`flows.ts`, `self`), so the conversion `emitExpr` would apply to it is then the identity, and
+ * skipping it changes nothing. Any other node is an operand, emitted (and converted) by `emitExpr`. */
 function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): readonly TsirExpr[] | undefined {
   const joins = (e: TsirExpr): e is Extract<TsirExpr, { readonly k: "logic" }> => {
     if (e.k !== "logic" || e.op !== expr.op) return false
@@ -1179,22 +1180,14 @@ function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: De
   }
   if (!flatChains.enabled || !joins(expr)) return undefined
   const operands: TsirExpr[] = []
-  const collect = (e: TsirExpr, top: boolean): void => {
-    if (joins(e) && (top || identitySite(e, ctx))) {
-      collect(e.l, false)
-      collect(e.r, false)
+  const collect = (e: TsirExpr, parent: TsirType | null): void => {
+    if (joins(e) && (parent === null || JSON.stringify(e.type) === JSON.stringify(parent))) {
+      collect(e.l, e.type)
+      collect(e.r, e.type)
     } else operands.push(e)
   }
-  collect(expr, true)
+  collect(expr, null)
   return operands.length >= FLAT_CHAIN_MIN ? operands : undefined
-}
-
-/** Is `e` no flow site, or one whose conversion is the identity (`emitExpr` would leave its emission as it is)? */
-function identitySite(e: TsirExpr, ctx: DeclarationScope): boolean {
-  const site = siteOf(ctx.flows, e)
-  if (site === undefined) return true
-  const converted = conversion(e.type, site.to, { rule: site.rule, path: site.path, calling: true }, ctx)
-  return !(converted instanceof TranslatorRefusal) && converted.k === "identity"
 }
 
 /** T-OUT-23: a long `||` / `&&` / `??` chain ({@link chainOperands}), flat. Its operands are emitted in source order.
@@ -1221,7 +1214,7 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
   }
   const combinator = op === "nullish" ? "findSomeM?" : op === "and" ? "allM" : "anyM"
   const bound = bindMonadic(op, "", ctx)
-  return { bindings: thunkList(`${bound.binding}_root_.List.${combinator} (fun t => t ())`, emitted.map((e) => ({ bindings: e.bindings, value: arg(e.doc) }))), doc: ident(bound.name) }
+  return { bindings: thunkList(`${bound.binding}_root_.List.${combinator} (fun x => x ())`, emitted.map((e) => ({ bindings: e.bindings, value: arg(e.doc) }))), doc: ident(bound.name) }
 }
 
 /** `a || b` / `a && b` over non-boolean operands (ECMA-262 §13.13): the value

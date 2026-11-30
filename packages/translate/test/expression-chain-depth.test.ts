@@ -294,7 +294,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     const mod = await extracted()
     const text = defText(mod, translated([mod], true, true), "ladder8")
     const lines = text.split("\n")
-    const head = lines.findIndex((l) => /^ {4}let sel_\d+ ← _root_\.List\.findSomeM\? \(fun t => t \(\)\) \[$/.test(l))
+    const head = lines.findIndex((l) => /^ {4}let sel_\d+ ← _root_\.List\.findSomeM\? \(fun x => x \(\)\) \[$/.test(l))
     expect(head, text).toBe(2)
     expect(lines.filter((l) => l === "        fun (_ : Unit) => do")).toHaveLength(8)
     // each thunk's last line is its test as an index, then a separator (the last closes the list)
@@ -321,9 +321,9 @@ describe("the flat form: which chains, and what is emitted", () => {
   it("a fallible chain is one binding over thunks (`anyM` / `allM` / `findSomeM?`); a pure one is a term over a list", async () => {
     const mod = await extracted()
     const checked = translated([mod], true, true)
-    expect(defText(mod, checked, "or8")).toMatch(/^ {4}let or_\d+ ← _root_\.List\.anyM \(fun t => t \(\)\) \[$/m)
-    expect(defText(mod, checked, "hitAnd120")).toMatch(/^ {4}let and_\d+ ← _root_\.List\.allM \(fun t => t \(\)\) \[$/m)
-    expect(defText(mod, checked, "hitNullish120")).toMatch(/_root_\.List\.findSomeM\? \(fun t => t \(\)\) \[$/m)
+    expect(defText(mod, checked, "or8")).toMatch(/^ {4}let or_\d+ ← _root_\.List\.anyM \(fun x => x \(\)\) \[$/m)
+    expect(defText(mod, checked, "hitAnd120")).toMatch(/^ {4}let and_\d+ ← _root_\.List\.allM \(fun x => x \(\)\) \[$/m)
+    expect(defText(mod, checked, "hitNullish120")).toMatch(/_root_\.List\.findSomeM\? \(fun x => x \(\)\) \[$/m)
     expect(defText(mod, checked, "pureOr250")).toMatch(/return \(_root_\.List\.or \[c, b, c, b, /)
     expect(defText(mod, checked, "pureAnd250")).toMatch(/return \(_root_\.List\.and \[c, b, c, b, /)
     // the first operand's bindings run before the pure term; a right-nested chain is the same flat chain
@@ -395,11 +395,11 @@ describe("the depth estimate reads a list literal's items side by side", () => {
   it("each item starts at the list's base, not after the items before it", () => {
     // the bind costs 2 and its block starts 5 below: every item's `fun` sits at 7, its body at 13
     const items = range(50).flatMap((k) => thunk(["let a ← f x"], `pure a${k === 49 ? "]" : ","}`))
-    expect(elaborationDepth(["let r ← _root_.List.anyM (fun t => t ()) [", ...items, "pure r"])).toBe(16)
+    expect(elaborationDepth(["let r ← _root_.List.anyM (fun x => x ()) [", ...items, "pure r"])).toBe(16)
   })
   it("the deepest item counts", () => {
     const items = [...thunk(["let a ← f x"], "pure a,"), ...thunk(range(10).map(() => "let a ← f x"), "pure a]")]
-    expect(elaborationDepth(["let r ← _root_.List.anyM (fun t => t ()) [", ...items, "pure r"])).toBe(13 + 20 + 1)
+    expect(elaborationDepth(["let r ← _root_.List.anyM (fun x => x ()) [", ...items, "pure r"])).toBe(13 + 20 + 1)
   })
   it("a block not opened by `[` still sums", () => {
     expect(elaborationDepth(["let r ← (do", ...range(50).map(() => "    let a ← f x"), "  )", "pure r"])).toBe(7 + 100)
