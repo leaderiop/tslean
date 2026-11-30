@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: review
+status: in-progress
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M
@@ -130,3 +130,16 @@ Also corrects a premise of T-FLOW-22 and spec 007 §6: catalogue callees DO have
 - Deviations: none new (1 to 3 of the first entry stand as accepted).
 - Open: T-FLOW-33 (C01.27, an unmapped argument is skipped), T-FLOW-34 (C01.28, a recursive constraint is not taken apart), both filed todo, ordered after this task (V8).
 - Next: reviewer per §9.
+
+### 2026-11-30T08:22Z · wf10-rev-T-FLOW-29 · review → in-progress (changes requested, round 2)
+- Reviewed branch HEAD `b445f02b` (base `6ccb5138`), round-2 diff `0b128719..b445f02b`, in the task worktree. Tracker diff vs main: empty. Files changed: all inside `touches`. F1, F2, F3 (option a, T-FLOW-33 filed in `c82bdbbe`) and the R4/R6 parts of F4 are resolved; the R3 justification (equivalent, recursive constraint filed as T-FLOW-34) is accepted.
+- Re-run:
+  - `pnpm vitest run packages/front/test/call-flows.test.ts packages/front/test/tsapi.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 3 files, 531 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- Reviewer mutations of `keyedRule` / `keyedSides` (each alone, `call-flows.test.ts` + `tsapi.test.ts`, 340 tests): KILLED K1 `keyedRule` off (5), K2 key side dropped (1), K8 value path labelled `(key)` (3), K9 only `ReadonlyMap` read (1). SURVIVED: K3 residual preferred over flow (`verdicts.find(residual) ?? flow`); K4 the argument's own key/value checker types dropped (`const source = undefined`); K5 the union guard in `keyedSides` dropped; K6 the `mentionsSubstituted` gate dropped; K7 index signature chosen as the last info instead of the string one first; K10 `keyedRule` moved after `inertRule`.
+- Probes (throwaway rows through `libraryCallFlowRefusal`, not committed): `ReadonlyMap<string, ReadonlyArray<T>>`, `ReadonlySet<ReadonlyMap<string, T>>`, `ReadonlyMap<string, T> | undefined`, `ReadonlyMap<string, Box<T>>`, `{ [k: string]: ReadonlyMap<string, T> }`, `ReadonlyMap<string, T | U>`, `ReadonlyMap<string, T>` given string values: refused through the constraint at the right path, as expected. `ReadonlyMap<T, T>` given `ReadonlyMap<Len, ReadonlyArray<number>>`, `{ readonly [k: number]: T }`, and `any`/`unknown` keys are accepted, but each argument does not map (`relationOf` throws "argument 1 does not map") and the non-generic forms are accepted on main too: the T-FLOW-33 class, not this task's.
+- Findings (fix, then back to review):
+  - [ ] F5 (K4, reachable, untested): the argument's own key/value checker types that `keyedRule` passes as `source` feed R2's assignability filter (`standsFor`, the M7 mechanism) at a Map key or value, and no row depends on them. Witnesses (refused in both, but with a different location and reason): `declare function rvQ<T extends Len>(m: ReadonlyMap<string, T | { readonly inner: Len; readonly tag?: any }>): void` with `m: ReadonlyMap<string, ReadonlyArray<number>>` is refused at `(value)` "(the constraint of its type parameter `T`)"; under K4 it becomes the instantiated residual "parameter type `ReadonlyMap<string, readonly number[] | {...}>` ... the mapper refuses". The same for the index-signature form `{ readonly [k: string]: T | { readonly inner: Len; readonly tag?: any } }` (`rvT`), and `ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, T>` given `ReadonlyMap<string, ReadonlyArray<number>>` (`rvS`) moves from `(key)` to `(value)`. Add such rows (Map value, index-signature value, Map key) with their exact message, each with an accepted control and a Node witness, so K4 is killed.
+  - [ ] F6 (survivors to justify or kill): state in the handoff, for K3, K5, K6, K7 and K10, why each is equivalent today (e.g. K3: a mapped Map's key is never a residual because a key the mapper cannot read leaves the whole argument unmapped; K6: `mappedRule` reads every unsubstituted Map first, as for `fieldRule`'s M4; K10: `inertRule` never answers a type that mentions a substituted parameter), or add a row that kills it. For K3 consider reusing `combine(verdicts, "R1", ...)`-style flow-first selection so the order is the one every other rule uses.
+- Deviations: 1 to 3 stand as accepted; F3 option (a) and the R3 justification accepted.
+- Baseline-only: n/a (no full run: changes requested before §9 step 5).
