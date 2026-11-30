@@ -565,3 +565,63 @@ export const writeReadField = (): Item => {
   w.a.n = 5;
   return e;
 };
+
+export type Boxed = { a: Item };
+export type Deep = { a: { k: Item } };
+
+/** T-P0-63 review F1, refused: a store through a binding fills an element of `xs` (Node: the caller's `p.n` is 1). */
+export const storeThenWriteViaBinding = (p: Item): Boxed[] => {
+  const xs: Boxed[] = [{ a: { n: 0 } }];
+  for (const it of xs) {
+    it.a = p;
+  }
+  for (const it of xs) {
+    it.a.n = 1;
+  }
+  return xs;
+};
+
+/** T-P0-63 review F1, refused: the store and the write in one body (Node: `p.n` is 1). */
+export const storeAndWriteViaBinding = (p: Item): Boxed[] => {
+  const xs: Boxed[] = [{ a: { n: 0 } }];
+  for (const it of xs) {
+    it.a = p;
+    it.a.n = 1;
+  }
+  return xs;
+};
+
+/** T-P0-63 review F1, refused: a push through a row binding (Node: `p.n` is 1). */
+export const pushThenWriteViaBinding = (p: Item): Item[][] => {
+  const xs: Item[][] = [[]];
+  for (const row of xs) row.push(p);
+  for (const row of xs) for (const c of row) c.n = 1;
+  return xs;
+};
+
+/** T-P0-63 review F1, refused: one local stored in two elements (Node: `xs[0].a.n` is 7, value semantics 6). */
+export const storeLocalTwiceViaBinding = (): Boxed[] => {
+  const xs: Boxed[] = [{ a: { n: 0 } }, { a: { n: 0 } }];
+  const first: Item = { n: 5 };
+  for (const it of xs) it.a = first;
+  for (const it of xs) it.a.n += 1;
+  return xs;
+};
+
+/** T-P0-63 review F1, refused: a store two fields below the binding (Node: `p.n` is 1). */
+export const storeDeepViaBinding = (p: Item): Deep[] => {
+  const xs: Deep[] = [{ a: { k: { n: 0 } } }];
+  for (const it of xs) it.a.k = p;
+  for (const it of xs) it.a.k.n = 1;
+  return xs;
+};
+
+export type Fields = { a: Item[]; b: Boxed[] };
+
+/** T-P0-63 review F2, refused: the write through a binding over `w.b` is below `w.b`, where `p` was pushed (Node: `p.n` is 1). */
+export const pushFieldThenWriteViaBinding = (p: Boxed): Fields => {
+  const w: Fields = { a: [{ n: 0 }], b: [{ a: { n: 0 } }] };
+  w.b.push(p);
+  for (const it of w.b) it.a.n = 1;
+  return w;
+};

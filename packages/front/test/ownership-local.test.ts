@@ -1051,6 +1051,14 @@ describe("ownership escape precision II (T-P0-63)", () => {
     ["bumpLocalTwice", ["TSL-E300"]],
     ["writeOtherField", []],
     ["writeReadField", ["TSL-E300"]],
+    // Review F1: a store made through a binding fills an element of the iterated array.
+    ["storeThenWriteViaBinding", ["TSL-E300"]],
+    ["storeAndWriteViaBinding", ["TSL-E300"]],
+    ["pushThenWriteViaBinding", ["TSL-E300"]],
+    ["storeLocalTwiceViaBinding", ["TSL-E300"]],
+    ["storeDeepViaBinding", ["TSL-E300"]],
+    // Review F2: an element of `w.b` is below the field `b`, not below the binding's field.
+    ["pushFieldThenWriteViaBinding", ["TSL-E300"]],
   ] as const)("fixture %s, extracted from TypeScript: %j", async (name, codes) => {
     const { program, analysis } = await analyzed()
     expect(fnResult(program, analysis, name).violations.map((x) => x.code)).toEqual(codes)
@@ -1113,6 +1121,40 @@ describe("ownership escape precision II (T-P0-63)", () => {
     expect(codesOf([letOf(XS, v(BAG, ARR), ARR), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
     expect(codesOf([letXs, assign(placeOf(XS), v(BAG, ARR)), bump, ret(XS, ARR)])).toEqual(["TSL-E300"])
     expect(codesOf([letXs, forOf("l:f_it", v(XS, ARR), [assign(placeOf("l:f_it"), v(P)), assign(placeOf("l:f_it", "n"), lit(1))]), ret(XS, ARR)])).toEqual(["TSL-E300"])
+  })
+
+  it("D2 controls (review F1, F2): a store made through a binding is a store into the iterated array", () => {
+    const IT = "l:f_it"
+    const letXs = letOf(XS, arr([obj([{ name: "a", value: obj([{ name: "k", value: obj() }]) }])]), ARR)
+    const writeA = forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a", "n"), lit(1))])
+    // Node: each leaves the caller's `p.n` at 1 (or `xs[0].a.n` at 7 where value semantics gives 6).
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), v(P))]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), v(P)), assign(placeOf(IT, "a", "n"), lit(1))]), ret(XS, ARR)])).toEqual(["TSL-E300"])
+    const letG = letOf("l:f_g", arr([arr([])], GRID), GRID)
+    const pushRow = forOf("l:f_row", v("l:f_g", GRID), [ext("x:es/Array#prototype.push", v("l:f_row", ARR), [v(P)])])
+    const cells = forOf("l:f_row", v("l:f_g", GRID), [forOf("l:f_c", v("l:f_row", ARR), [assign(placeOf("l:f_c", "n"), lit(1))])])
+    expect(codesOf([letG, pushRow, cells, ret("l:f_g", GRID)])).toEqual(["TSL-E300"])
+    const letFirst = letOf("l:f_first", obj())
+    expect(codesOf([letXs, letFirst, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), v("l:f_first"))]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    const writeK = forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a", "k", "n"), lit(1))])
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a", "k"), v(P))]), writeK, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // A binding store of a part of the array itself puts one value in two slots.
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), field(at(v(XS, ARR)), "a"))]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // F2: a store under `w.b`, then a write through a binding over `w.b` that names a field of the element.
+    const letW = letOf(W, obj([{ name: "a", value: arr([obj()]) }, { name: "b", value: arr([obj([{ name: "a", value: obj() }])]) }]))
+    const writeViaB = forOf(IT, field(v(W), "b"), [assign(placeOf(IT, "a", "n"), lit(1))])
+    expect(codesOf([letW, ext("x:es/Array#prototype.push", field(v(W), "b"), [v(P)]), writeViaB, ret(W)])).toEqual(["TSL-E300"])
+    // A store through a binding over `w.b` is under `b`, not under the binding's field `a` (Node: `p.n` is 1).
+    // The store itself is refused too (a later pass of its loop writes below the elements, which hold `p`;
+    // loud, as on main); `q`, stored under `a`, gives it another message, so the write's own finding counts.
+    const storeViaB = forOf(IT, field(v(W), "b"), [assign(placeOf(IT, "a"), v(P))])
+    const pushQ = ext("x:es/Array#prototype.push", field(v(W), "a"), [v("l:f_q")])
+    const writeB = assign(placeOf(W, "b", 0, "a", "n"), lit(1))
+    expect(codesOf([letW, letOf("l:f_q", obj()), pushQ, storeViaB, writeB, ret(W)])).toEqual(["TSL-E300", "TSL-E300"])
+    // The accepted neighbours: a fresh value stored through the binding; nothing stored.
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), obj())]), writeA, ret(XS, ARR)])).toEqual([])
+    expect(codesOf([letXs, writeA, ret(XS, ARR)])).toEqual([])
+    expect(codesOf([letW, writeViaB, ret(W)])).toEqual([])
   })
 
   it("D3: a shared value stored in one field does not refuse a deep write below another field", () => {

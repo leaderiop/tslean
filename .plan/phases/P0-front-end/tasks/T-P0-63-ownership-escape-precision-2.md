@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -102,3 +102,28 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
   - [ ] **F2, test gap (mutation survivor).** Replacing `step = null` in the chain walk of `escapeFinding` with nothing (the binding's own first field is taken as the root's field) passes every test, yet makes `(p) => { const w = { a: [{ n: 0 }], b: [{ a: { n: 0 } }] }; w.b.push(p); for (const it of w.b) it.a.n = 1; return w }` ACCEPTED (it writes the caller's `p`; TSL-E300 on the branch as written). Add it (or an equivalent store under `w.b` with a write via a binding over `w.b` that names a field) as a control.
   - [ ] After the fix, re-run the five mutation probes above plus the F2 mutation and record them.
 - baseline-only: n/a (no full run).
+
+### 2026-11-30T05:40Z · wf9-impl-T-P0-63 · in-progress → review
+- Did (review F1, F2). `store()` in `collect` (`packages/front/src/ownership/local.ts`) now also attributes a store made THROUGH a `for...of` binding (an assign target or a mutating-call operand rooted at the binding: `it.a = p`, `row.push(p)`, `it.a.k = p`) to the local that the binding's `elementOf` chain resolves to, with path `null` (any slot). It goes through the same `record` as a direct store, so `contents` (and `holdsShared` in `argumentOwnershipOracle`) and `selfStored` see it too: a binding store of a part of the array (`it.a = xs[0].a`) marks `xs` self-stored. The binding's own store is kept as before. A binding's `elementOf` is set before its loop body is walked, and mutating calls are recorded after the whole scan, so the chain is always known at the store.
+- Tests (`ownership-local.test.ts`, block "ownership escape precision II (T-P0-63)"):
+  - six new fixture functions extracted from TS in `fixtures/ownership-local/input.ts`, all TSL-E300: the five F1 shapes (`storeThenWriteViaBinding`, `storeAndWriteViaBinding`, `pushThenWriteViaBinding`, `storeLocalTwiceViaBinding`, `storeDeepViaBinding`) and the F2 shape (`pushFieldThenWriteViaBinding`).
+  - a new `it` "D2 controls (review F1, F2)" with the five F1 shapes in synthetic form, a binding store of a part of the array (`selfStored`), the F2 shape, and a store through a binding over `w.b` followed by a direct write `w.b[0].a.n = 1`. That last control kills the mutation "binding store keeps the binding's field as the root's path". Three accepted neighbours: a fresh value stored through the binding, no store, and the F2 write with nothing pushed.
+  - Red then green: on f12ba959 the five F1 fixtures and the new `it` failed (6 failed, 12 passed in the block). The F2 fixture passed there, as expected.
+- Loud, recorded: a store of a non-fresh value through a binding (`for (const it of xs) it.a = p`) is now refused by itself. A later pass of its own loop writes below `xs`'s elements, which then hold `p`. A direct store in a loop (`while (c) xs[0].a = p`) is refused the same way on the branch and on `main`, and every such function is TSL-E300 on `main`. The analysis deduplicates identical messages, so the fixtures show one code. The `w.b` control stores a second local under `a` so that the store and the write give different messages, and it asserts two codes.
+- Acceptance:
+  - [x] `pnpm vitest run packages/front` → 90 files, 6000 passed.
+  - [x] `pnpm vitest run packages/front/test/ownership-local.test.ts` → 1499 passed.
+  - [x] `gen-tsir-goldens.mjs --check` → 50 goldens byte-identical. `gen-corpus-lean.mjs --check` → 135 corpus files byte-identical.
+  - [ ] full `pnpm check`: not re-run for this fix. The diff stays inside `touches` and changes none of the paths that §7 says require a full run. It is left for the reviewer's full run (§9). The previous full run (on f12ba959) was baseline-only: yes.
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected). No tracker edits. `git diff --stat main...HEAD`: only `touches` plus this task file.
+- Mutations of `local.ts` against `ownership-local.test.ts` (1499 tests). Each mutation was applied alone and the file restored after it. All are killed:
+  - `exclusiveArms` always false → 2 fail;
+  - per-field `below` always true → 3 fail;
+  - rebuild `spreads.length >= 1` → 1 fail;
+  - `distinctSlots` always true → 1 fail;
+  - self store not added to `selfStored` → 1 fail;
+  - **F2**: `step = null` removed from the chain walk → 2 fail;
+  - **F1**: no attribution of binding stores → 6 fail;
+  - **F1**: binding store attributed with the binding's path instead of `null` → 1 fail.
+  - Load average during the runs: about 19–29.
+- Open: unchanged from my previous entry. The parameter reassigned to an allocation should be filed for T-P3-05.

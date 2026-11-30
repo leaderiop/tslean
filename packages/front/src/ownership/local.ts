@@ -474,7 +474,9 @@ interface Facts {
    * reassignments and by mutating calls. Flow-insensitive. */
   readonly contents: ReadonlyMap<LocalId, Contents>
   /** The same stores, each at its node (T-P0-44) and the field of the root it
-   * fills (T-P0-63; `null`: any slot). */
+   * fills (T-P0-63; `null`: any slot). A store through a `for...of` binding is
+   * also a store into the local its chain iterates, at any slot (review of
+   * T-P0-63: `for (const it of xs) it.a = p` makes `xs` hold `p`). */
   readonly stores: ReadonlyArray<{ readonly root: LocalId; readonly value: Contents; readonly path: Slot } & Anchored>
   /** Locals whose storage may hold one value in two slots, or itself (a store of
    * the local's own value or part into it, `fill`, `copyWithin`): a part of
@@ -526,6 +528,21 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   const stores: { root: LocalId; value: Contents; path: Slot; anchor: object }[] = []
   const selfStored = new Set<LocalId>()
   const store = (root: LocalId, value: Contents, anchor: object, path: Slot = null): void => {
+    record(root, value, anchor, path)
+    // A store through a `for...of` binding (`it.a = p`, `row.push(p)`) fills an
+    // element of the local its chain iterates: a store into that local, below one
+    // of its elements, whose slot is not named (review of T-P0-63). Bindings are
+    // known here: a loop's is set before its body is walked, and mutating calls
+    // are recorded after the whole scan.
+    const seen = new Set<LocalId>([root])
+    let target = root
+    for (let element = elementOf.get(target); element !== undefined && !seen.has(element.root); element = elementOf.get(target)) {
+      target = element.root
+      seen.add(target)
+    }
+    if (target !== root) record(target, value, anchor, null)
+  }
+  const record = (root: LocalId, value: Contents, anchor: object, path: Slot): void => {
     const own = new Set([...value.locals].filter((l) => l !== root))
     // A value built from the root's own parts (`w.b = w.a`, `xs.push(xs[0])`,
     // `out = [...out, out[0]]`) may put one held value in two of its slots: a
