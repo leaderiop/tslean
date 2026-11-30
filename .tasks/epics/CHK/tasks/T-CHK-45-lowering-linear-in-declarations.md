@@ -3,7 +3,7 @@ id: T-CHK-45
 title: "Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf12-impl-T-CHK-45
 claimed_at: 2026-11-30T06:40:45Z
 size: M
@@ -129,3 +129,20 @@ relates: [T-CHK-16, T-CHK-14, T-CHK-02]
 - Observation (journal marks never released after a successful `containFailure`, memory linear in writes): acknowledged and left as is, as the reviewer allowed. The sweep sizes stay within budget.
 - Regenerated artifacts: unchanged. Flakes: none. Baseline-only: n/a (no full run).
 - Open: none.
+
+### 2026-11-30T10:05Z · wf12-rev-T-CHK-45 · review → done (approved)
+- Re-reviewed head 747560f0 (fix of F1, F2), then rebased onto main f0209a5f (52 new commits incl. T-P0-64, clean rebase; main touched `packages/front/src/lower/expr.ts` and `adapters/effect.ts`, no conflict). Final tree: the rebased branch head. Tracker diff vs main: empty. Since the previous review only `packages/front/test/type-map-checkpoint.test.ts` (inside `touches`) and this task file changed; the fixture's optional `source` parameter is test-local.
+- Findings: [x] F1 resolved (the new first-claimant test, incl. the overwrite-after-V order case and the checkpoint/rollback re-index). [x] F2 resolved (the record unnamed by a rollback is no longer a named record).
+- Acceptance re-run (reviewer):
+  - `npx vitest run packages/front/test/type-map-checkpoint.test.ts packages/front/test/types-detached.test.ts packages/front/test/scale-sweep.test.ts` (pre-rebase) → exit 0, 52 passed.
+  - after rebase: `pnpm typecheck:packages` exit 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 goldens byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical; digest via `verify.test.ts` in the full run: passed.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` exit 0 (534 tasks valid, 2 stale-tracker warnings, expected on a branch).
+- Mutations (reviewer, on `type-map-checkpoint.test.ts`, all reverted, `git status` clean afterwards):
+  - A: `if (found !== undefined && found.rank < rank) continue` removed (last claimant wins) → F1 test FAILS: killed.
+  - B: replaced by `if (found !== undefined) continue` (first in `#unions` index order wins) → F1 test FAILS: killed (the index-order case).
+  - C: `#namedCount` never drops a zero count → F2 test FAILS: killed.
+- R4: the task lists no regenerated artifact (byte-identity promised); goldens and corpus `--check` byte-identical after rebase, digest test green. Nothing regenerated.
+- Full `pnpm check` (once, rebased tree, detached worktree): exit 1, 90 of 91 steps ok; vitest 5 failed / 11,969 passed. Failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus 2 in `tests/test-tree-purity.test.ts` (S04/S05 mutate->check path; mutation demo seam): the `fixtures/**` snapshot saw a transient `fixtures/.ts-lean-specs-<host>-<pid>-…/{specs.ts,tsconfig.json}` scratch directory that `packages/front/src/specs.ts` creates beside a fixture while another test file extracts in parallel (a cross-file race on the fixtures tree, unrelated to this diff; no such directory remains afterwards). Re-run alone per §11.10: `npx vitest run tests/test-tree-purity.test.ts` → 32 passed (load 6.81 12.70 15.74 before, 7.54 12.75 15.74 after). The new sweep cases in the full run: 9,188 ms and 13,084 ms.
+- Baseline-only: no (3 baseline failures + 2 explained test-tree-purity race failures that pass alone).
+- Observation kept from the earlier review (journal marks never released): accepted, no change required.
+- Open: the test-tree-purity race with `specs.ts`'s transient fixtures/ scratch dirs may deserve its own task (not filed here).
