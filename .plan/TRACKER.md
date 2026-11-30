@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 72 |
+| `todo` | 73 |
 | `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 203 |
 | `dropped` | 3 |
-| **total** | **282** |
+| **total** | **283** |
 
-Sizes: S = 107, M = 135, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 108, M = 135, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -270,6 +270,7 @@ Sizes: S = 107, M = 135, L = 40 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-11](phases/P4-drt/tasks/T-P4-11-oracle-key-membership.md) | Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind | drt | S |  | T-P4-10 |  | `done` | omp-lean-245 |
 | [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `done` | claude-impl-bug03 |
 | [T-P4-13](phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md) | DRT: detect translation defects that only turn answers into model failures (outside-only mutants) | drt | M |  | T-P4-07 |  | `claimed` | wf9-impl-T-P4-13 |
+| [T-P4-14](phases/P4-drt/tasks/T-P4-14-outside-pin-freshness.md) | DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate) | drt | S |  | T-P4-13 |  | `todo` | — |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
