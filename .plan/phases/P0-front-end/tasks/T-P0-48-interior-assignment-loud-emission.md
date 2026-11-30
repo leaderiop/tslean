@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -134,3 +134,14 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
 - Regenerated artifacts: unchanged.
 - Deviations: none (every edited path is in `touches`).
 - Next: reviewer re-runs the receiver-mutation test, the F3 mutant and the cheap gates, then rebases and runs the full gate once.
+
+### 2026-11-30T07:53Z · wf12-rev-T-P0-48 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P0-48-interior-assignment` at 05a60e01 (base 5ab8c417), worktree `../tsl-T-P0-48`; §9 steps 1-4 on the F3 diff (tests and fixtures only; `receiver-mutation.ts` unchanged since 9438b96c). Not rebased, no full run (the outcome is a change request).
+- Step 1: diff inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `keptFrozenCast` and `readmitCast` are as described; `readmitCast`'s expected 5 is checked against the Node evaluation of the fixture, not only hard-coded.
+- Step 2 (acceptance, re-run): `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 52 passed; `pnpm vitest run packages/translate/test/fresh-shapes.test.ts -t T-P0-48` → exit 0, 1 passed | 7 skipped; whole `fresh-shapes.test.ts` → 8 passed.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch); `node scripts/check-translate-imports.mjs` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical.
+- Step 3 (mutations of `isPlainRecordAllocation`, each restored, `git status` clean after): `case "assumeCast": return true` → KILLED (`receiver-mutation.test.ts` 1 failed, `keptFrozenCast`); `assumeCast` case removed → survives `receiver-mutation.test.ts`, KILLED by `fresh-shapes.test.ts -t T-P0-48` (`readmitCast` refused); `default: return true` → KILLED (2 failed); `cond` → else arm only → KILLED (`keptFrozenArm`); **`cond` → then arm only (`return isPlainRecordAllocation(expr.then)`) → SURVIVES** (52 passed), F4 below.
+- Load: 11-18 (`/proc/loadavg`); no flakes.
+- Findings:
+  - [ ] **F4 (tests, soundness pin, blocking; same class as F3): the else arm of the `cond` case is untested.** Every `cond` fixture has its call in the THEN arm (`keptFrozenArm`: `c ? Object.freeze({ n: 1 }) : { n: 3 }`), so the mutant that checks only `expr.then` survives, and with it `export const keptFrozenElse = (c: boolean): number => { let o: { n: number } = c ? { n: 3 } : Object.freeze({ n: 1 }); o.n = 2; return o.n }` goes from TSL-E314 to `extracted` (verified with a throwaway copy of that fixture: refused on 05a60e01, `AssertionError: keptFrozenElse … expected … refused` under the mutant), i.e. the F1 unsoundness (Node `TypeError` for `c = false`, Lean 2) returns silently. Add `keptFrozenElse` (that function) to `fixtures/receiver-mutation/input.ts` and to the TSL-E314 list in `receiver-mutation.test.ts`; check that both one-arm mutants (then only, else only) then fail.
+- Next: the implementer adds F4; the next review re-runs `receiver-mutation.test.ts`, the two one-arm `cond` mutants and the cheap gates, then rebases and runs the full gate once.
