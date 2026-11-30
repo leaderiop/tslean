@@ -3,7 +3,7 @@ id: T-P0-64
 title: "The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf10-impl-T-P0-64
 claimed_at: "2026-11-30T06:09:54Z"
 size: S
