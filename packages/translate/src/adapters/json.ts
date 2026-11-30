@@ -19,7 +19,7 @@ export const JSON_NAMES: readonly string[] = ["stringify", "num", "str", "bool",
 
 /** The encoder term of a JSON shape (`α → JsResult ε JsString`). A record's members are listed in the shape's order (the
  * runtime key order), each reading its field through a typed projection. */
-export function encoderOf(shape: JsonShape, lean: FacadeLean): string {
+export function encoderOf(shape: JsonShape, lean: FacadeLean, binder?: string): string {
   switch (shape.k) {
     case "num":
     case "str":
@@ -27,22 +27,25 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean): string {
     case "nil":
       return `${J}.${shape.k}`
     case "nullable":
-      return `(${J}.nullable ${encoderOf(shape.some, lean)})`
+      return `(${J}.nullable ${encoderOf(shape.some, lean, binder)})`
     case "array":
-      return `(${J}.array ${encoderOf(shape.elem, lean)})`
+      return `(${J}.array ${encoderOf(shape.elem, lean, binder)})`
     case "tuple": {
       // Lean's `×` is right-nested (`A × B × C` is `A × (B × C)`): the items encoder conses each member onto the rest.
       if (shape.elems.length === 0) return `${J}.tupleEmpty`
-      const members = shape.elems.map((e) => encoderOf(e, lean))
+      const members = shape.elems.map((e) => encoderOf(e, lean, binder))
       const items = members.slice(0, -1).reduceRight((rest, member) => `(${J}.tupleCons ${member} ${rest})`, `(${J}.tupleLast ${members.at(-1)!})`)
       return `(${J}.tuple ${items})`
     }
     case "object": {
       // One member per key, in the runtime key order; an optional or `T | undefined` field omits its `none`.
+      // The projection's binder comes from the declaration's name supply (one per encoder: no projection is nested in
+      // another, so every one may reuse it).
+      const r = binder ?? lean.fresh("r")
       const record = lean.type(shape.record)
       const members = shape.members.map((m) => {
-        const get = `(fun (r : ${record}) => r.${lean.field(m.key)})`
-        return `(${J}.${m.omitNone ? "optMember" : "member"} ${leanStringLiteral(m.key)} ${encoderOf(m.value, lean)} ${get})`
+        const get = `(fun (${r} : ${record}) => ${r}.${lean.field(m.key)})`
+        return `(${J}.${m.omitNone ? "optMember" : "member"} ${leanStringLiteral(m.key)} ${encoderOf(m.value, lean, r)} ${get})`
       })
       return `(${J}.object [${members.join(", ")}])`
     }
@@ -50,7 +53,7 @@ export function encoderOf(shape: JsonShape, lean: FacadeLean): string {
 }
 
 /** Lean names for a shape that holds no record (never read: only a record member spells a type or a field). */
-const NO_NAMES: FacadeLean = { type: () => "_", field: (name) => name }
+const NO_NAMES: FacadeLean = { type: () => "_", field: (name) => name, fresh: (base) => base }
 
 export const JSON_STRINGIFY_ROW: FacadeRow = {
   names: JSON_NAMES,

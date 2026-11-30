@@ -47,55 +47,55 @@ def amountField {ε : Type} (amount : TsLean.JsNum) : TsLean.JsResult ε TsLean.
 def auditEntry {ε : Type} (actor : TsLean.JsString) (count : TsLean.JsNum) (note : (Option TsLean.JsString)) (reviewer : (Option TsLean.JsString)) : TsLean.JsResult ε TsLean.JsString :=
   do
     let add_2 ← TsLean.JsNum.add count (TsLean.JsNum.int 1)
-    let stringify_4 ← TsLean.Json.stringify (TsLean.Json.object [(TsLean.Json.member "2" TsLean.Json.str (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r.«2»)), (TsLean.Json.member "10" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r.«10»)), (TsLean.Json.member "actor" TsLean.Json.str (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r.actor)), (TsLean.Json.member "at" (TsLean.Json.object [(TsLean.Json.member "y" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r.y)), (TsLean.Json.member "x" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r.x))]) (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r.«at»)), (TsLean.Json.optMember "note" TsLean.Json.str (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r.note)), (TsLean.Json.member "reviewer" (TsLean.Json.nullable TsLean.Json.str) (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r.reviewer))]) ({ actor := actor, «at» := ({ x := add_2, y := count } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd), note := note, reviewer := (match reviewer with | some present_3 => some present_3 | none => none), «10» := count, «2» := actor } : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f)
-    return stringify_4
+    let stringify_5 ← TsLean.Json.stringify (TsLean.Json.object [(TsLean.Json.member "2" TsLean.Json.str (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r_4.«2»)), (TsLean.Json.member "10" TsLean.Json.num (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r_4.«10»)), (TsLean.Json.member "actor" TsLean.Json.str (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r_4.actor)), (TsLean.Json.member "at" (TsLean.Json.object [(TsLean.Json.member "y" TsLean.Json.num (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r_4.y)), (TsLean.Json.member "x" TsLean.Json.num (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r_4.x))]) (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r_4.«at»)), (TsLean.Json.optMember "note" TsLean.Json.str (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r_4.note)), (TsLean.Json.member "reviewer" (TsLean.Json.nullable TsLean.Json.str) (fun (r_4 : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f) => r_4.reviewer))]) ({ actor := actor, «at» := ({ x := add_2, y := count } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd), note := note, reviewer := (match reviewer with | some present_3 => some present_3 | none => none), «10» := count, «2» := actor } : TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f)
+    return stringify_5
 def countOrNull {ε : Type} (count : (Option TsLean.JsNum)) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_6 ← TsLean.Json.stringify (TsLean.Json.nullable TsLean.Json.num) (match count with | some present_5 => some present_5 | none => none)
-    return stringify_6
+    let stringify_7 ← TsLean.Json.stringify (TsLean.Json.nullable TsLean.Json.num) (match count with | some present_6 => some present_6 | none => none)
+    return stringify_7
 def groupingKey {ε : Type} (subjectId : TsLean.JsString) (resourceId : (Option TsLean.JsString)) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_8 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.nullable TsLean.Json.str)) (TsLean.List.ofArray [(some subjectId), (match resourceId with | some present_7 => some present_7 | none => none)])
-    return stringify_8
+    let stringify_9 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.nullable TsLean.Json.str)) (TsLean.List.ofArray [(some subjectId), (match resourceId with | some present_8 => some present_8 | none => none)])
+    return stringify_9
 def labelledScores {ε : Type} (label : TsLean.JsString) (score : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let mul_9 ← TsLean.JsNum.mul score (TsLean.JsNum.int 2)
-    let stringify_10 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.object [(TsLean.Json.member "score" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223) => r.score)), (TsLean.Json.member "label" TsLean.Json.str (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223) => r.label))])) (TsLean.List.ofArray [({ score := score, label := label } : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223), ({ score := mul_9, label := (TsLean.JsString.append label (TsLean.JsString.ofUtf16 "!")) } : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223)])
-    return stringify_10
+    let mul_10 ← TsLean.JsNum.mul score (TsLean.JsNum.int 2)
+    let stringify_12 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.object [(TsLean.Json.member "score" TsLean.Json.num (fun (r_11 : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223) => r_11.score)), (TsLean.Json.member "label" TsLean.Json.str (fun (r_11 : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223) => r_11.label))])) (TsLean.List.ofArray [({ score := score, label := label } : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223), ({ score := mul_10, label := (TsLean.JsString.append label (TsLean.JsString.ofUtf16 "!")) } : TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223)])
+    return stringify_12
 def namePairs {ε : Type} (first : TsLean.JsString) (second : TsLean.JsString) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_11 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.array TsLean.Json.str)) (TsLean.List.ofArray [(TsLean.List.ofArray [first, second]), (TsLean.List.ofArray [second])])
-    return stringify_11
+    let stringify_13 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.array TsLean.Json.str)) (TsLean.List.ofArray [(TsLean.List.ofArray [first, second]), (TsLean.List.ofArray [second])])
+    return stringify_13
 def noteLine {ε : Type} (note : (Option TsLean.JsString)) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_12 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.nullable TsLean.Json.str)) (TsLean.List.ofArray [note])
-    return stringify_12
+    let stringify_14 ← TsLean.Json.stringify (TsLean.Json.array (TsLean.Json.nullable TsLean.Json.str)) (TsLean.List.ofArray [note])
+    return stringify_14
 def pointLine {ε : Type} (x : TsLean.JsNum) (y : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_13 ← TsLean.Json.stringify (TsLean.Json.object [(TsLean.Json.member "x" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r.x)), (TsLean.Json.member "y" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r.y))]) ({ x := x, y := y } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd)
-    return stringify_13
+    let stringify_16 ← TsLean.Json.stringify (TsLean.Json.object [(TsLean.Json.member "x" TsLean.Json.num (fun (r_15 : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r_15.x)), (TsLean.Json.member "y" TsLean.Json.num (fun (r_15 : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r_15.y))]) ({ x := x, y := y } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd)
+    return stringify_16
 def pointLineYFirst {ε : Type} (x : TsLean.JsNum) (y : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_14 ← TsLean.Json.stringify (TsLean.Json.object [(TsLean.Json.member "y" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r.y)), (TsLean.Json.member "x" TsLean.Json.num (fun (r : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r.x))]) ({ x := x, y := y } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd)
-    return stringify_14
+    let stringify_18 ← TsLean.Json.stringify (TsLean.Json.object [(TsLean.Json.member "y" TsLean.Json.num (fun (r_17 : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r_17.y)), (TsLean.Json.member "x" TsLean.Json.num (fun (r_17 : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd) => r_17.x))]) ({ x := x, y := y } : TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd)
+    return stringify_18
 def quotedLabel {ε : Type} (label : TsLean.JsString) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_15 ← TsLean.Json.stringify TsLean.Json.str label
-    return stringify_15
+    let stringify_19 ← TsLean.Json.stringify TsLean.Json.str label
+    return stringify_19
 def scoresLine {ε : Type} (a : TsLean.JsNum) (b : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let add_16 ← TsLean.JsNum.add a b
-    let stringify_17 ← TsLean.Json.stringify (TsLean.Json.array TsLean.Json.num) (TsLean.List.ofArray [a, b, add_16])
-    return stringify_17
+    let add_20 ← TsLean.JsNum.add a b
+    let stringify_21 ← TsLean.Json.stringify (TsLean.Json.array TsLean.Json.num) (TsLean.List.ofArray [a, b, add_20])
+    return stringify_21
 def settingsLine {ε : Type} (enabled : Bool) (retries : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsString :=
   do
     let settings := (enabled, retries)
-    let stringify_18 ← TsLean.Json.stringify (TsLean.Json.tuple (TsLean.Json.tupleCons TsLean.Json.bool (TsLean.Json.tupleLast TsLean.Json.num))) settings
-    return stringify_18
+    let stringify_22 ← TsLean.Json.stringify (TsLean.Json.tuple (TsLean.Json.tupleCons TsLean.Json.bool (TsLean.Json.tupleLast TsLean.Json.num))) settings
+    return stringify_22
 def tabbedLabel {ε : Type} (label : TsLean.JsString) : TsLean.JsResult ε TsLean.JsString :=
   do
-    let stringify_19 ← TsLean.Json.stringify TsLean.Json.str (TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.append label (TsLean.JsString.ofUtf16 "\t")) label) (TsLean.JsString.ofUtf16 "\n"))
-    return stringify_19
+    let stringify_23 ← TsLean.Json.stringify TsLean.Json.str (TsLean.JsString.append (TsLean.JsString.append (TsLean.JsString.append label (TsLean.JsString.ofUtf16 "\t")) label) (TsLean.JsString.ofUtf16 "\n"))
+    return stringify_23
 end TsLeanCorpus.Apps.JsonKeys
 
 namespace TsLeanCorpus.Apps.JsonKeys

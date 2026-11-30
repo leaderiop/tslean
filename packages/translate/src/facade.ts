@@ -42,6 +42,8 @@ export interface FacadeCall {
 export interface FacadeLean {
   readonly type: (type: TsirType) => string
   readonly field: (name: string) => string
+  /** A fresh Lean binder from the declaration's name supply (never a source name). */
+  readonly fresh: (base: string) => string
 }
 
 export type FacadeEmission = { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[] }
@@ -277,7 +279,7 @@ export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>
     resultType: types.resolve(call.type),
     argExprs: call.args,
     types,
-    lean: { type: () => "_", field: (name) => name },
+    lean: { type: () => "_", field: (name) => name, fresh: (base) => base },
   })
   return emitted instanceof TranslatorRefusal ? true : emitted.monadic
 }

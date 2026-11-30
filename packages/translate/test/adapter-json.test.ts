@@ -26,7 +26,7 @@ function encoderFor(type: TsirType, element: boolean): string {
   return encoderOf(shape, LEAN)
 }
 
-const LEAN = { type: (t: TsirType) => (t.k === "ref" ? t.decl.slice(t.decl.indexOf("#") + 1) : "?"), field: (name: string) => name }
+const LEAN = { type: (t: TsirType) => (t.k === "ref" ? t.decl.slice(t.decl.indexOf("#") + 1) : "?"), field: (name: string) => name, fresh: (base: string) => `${base}_1` }
 
 describe("the encoder of each admitted type", () => {
   it("primitives, literals and null", () => {
@@ -112,7 +112,7 @@ describe("the encoder of a record built by an object literal", () => {
   )
   const object = (...names: readonly string[]): TsirExpr => at({ k: "object", decl: P, fields: names.map((name) => ({ name, value: lit(1) })) }, PT)
   const call = (value: TsirExpr) => ({ form: "JSON.stringify" as const, receiver: null, args: ["p"], bareArgs: ["p"], receiverType: null, argTypes: [value.type], resultType: STR, argExprs: [value], types, lean: LEAN })
-  const get = (field: string): string => `(fun (r : P) => r.${field})`
+  const get = (field: string): string => `(fun (r_1 : P) => r_1.${field})`
 
   it("the members follow the literal's spelling, an optional field omits its none, a nullable one keeps it", () => {
     expect(JSON_STRINGIFY_ROW.emit(call(object("y", "note", "x")))).toEqual({
