@@ -3,7 +3,7 @@ id: T-P5-05
 title: "Promise/async adapter (sequential semantics)"
 phase: P5
 lane: adapters
-status: review
+status: in-progress
 owner: wf7-impl-T-P5-05
 claimed_at: "2026-11-30T00:10:18Z"
 size: M
@@ -49,7 +49,7 @@ ccr: CCR-EL-246
 
 # T-P5-05 — Promise/async adapter (sequential semantics)
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P3-06](../../P3-ownership/tasks/T-P3-06-callbacks-realm.md), [T-P2-06](../../P2-translator/tasks/T-P2-06-emit-functions.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md), [T-P5-01](T-P5-01-effect-adapter-spec.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
@@ -146,3 +146,16 @@ Most non-Effect TS business code is `async`. Sequential semantics are sound exac
 - Regenerated artifacts: unchanged by this fix (both generators byte-identical).
 - Open: none. Next: re-review per §9 (finding-specific tests and mutations, rebase, R4, one full run).
 
+
+### 2026-11-30T05:10Z · wf7-rev-T-P5-05 · review → in-progress (changes requested)
+- Reviewed: `tsl/T-P5-05-async-adapter` at `7885c491` (base `main` `a3900918`; `main` is now `e17cc235`, T-FLOW-28, not yet rebased: no full run before approval). Diff of the fix commit: `adapters/async.ts` (`isInertArgument`, the `index > 0` argument guard), the fixture, the test, three spec docs; inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` is empty. The spec text of F1 (EL-COMP-011 §11 Semantics bullet and admission row, EL-COMP-008 `TSL-E406` row, both change-history entries, spec/README CCR-EL-246) states the rule correctly.
+- Acceptance re-run: `pnpm vitest run packages/front/test/adapter-async.test.ts` → exit 0, 53 passed.
+- Throwaway probes at `extractProgram` (fixture removed afterwards): a later element's argument `...xs`, a module `const`, `-(x)`, `x as number`, `x!`, `o.v` → each `TSL-E406` at the argument (conservative, accepted); `(boomA(y))` with a local `y` → extracted; a later element that writes a module `let` → the `let` is already `TSL-E231` and the writer `TSL-E215`, so no module state can differ after an earlier element's rejection.
+- Mutations of the F1 guard (`adapters/async.ts`) against `adapter-async.test.ts`: killed A (`index > 1`: 5 failed), B (every argument inert: 5), F (the first element restricted too: 4), G (no identifier inert: 6). **Survivors:** C (every identifier inert: no test; not soundness-bearing, since any identifier read after module initialisation neither throws nor awaits), **D** (`PrefixUnaryExpression`: any operator on any operand inert, so `tick(-check(x))` is admitted and the F1 mistranslation is back), **E** (only the first argument checked: `.arguments.slice(0, 1).find(…)`, so `pair(x, check(x))` is admitted and F1 is back).
+- Cheap gates, all green: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; spec `check-registries && check-links && check-ccr` → 0; `gen-tsir-goldens --check` → 50 byte-identical; `gen-corpus-lean --check` → 135 byte-identical; `check-lean-axioms TsLeanCorpus` → clean.
+- F1 and F2 of the previous review: fixed (the reviewer's two shapes and the four refusal rows are pinned; MI, MJ, MF, MN killed as the implementer reports).
+- Findings:
+  - [ ] **F3 (test coverage of a soundness guard, blocking):** two branches of `isInertArgument`/the argument scan can regress to the F1 mistranslation with every test green (mutations D and E). Add two `TSL-E406` regression cases to `adapter-async` (fixture `input.ts`, the E406 table with the F1 message, and the "no refused body" list): (a) a non-first element's *second* argument throws, e.g. `export async function pair(a: number, b: number): Promise<number> { return a + b }` (admitted) and `allSecondArgThrow = await Promise.all([boomA(x), pair(x, check(x))])`; (b) a negated non-literal, e.g. `allNegatedThrow = await Promise.all([boomA(x), tick(-check(x))])`. Both must fail under D and E respectively (re-run those two mutations and record them).
+  - [ ] **F4 (nit, optional):** the argument refusal is reported under the `TSL-E406` title "A Promise is used outside `await`:", which reads oddly for an argument rule; the code is correct per EL-COMP-008, so wording only if cheap.
+- Baseline-only: n/a (no full run: changes requested before §9.5).
+- Next: the implementer adds F3's cases (F4 optional). The re-review runs `adapter-async`, mutations D and E, the cheap gates, then rebases onto `main`, applies R4 and does the one full run.
