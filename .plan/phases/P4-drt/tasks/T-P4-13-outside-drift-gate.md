@@ -3,7 +3,7 @@ id: T-P4-13
 title: "DRT: detect translation defects that only turn answers into model failures (outside-only mutants)"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: wf9-impl-T-P4-13
 claimed_at: 2026-11-30T02:53:30Z
 size: M
