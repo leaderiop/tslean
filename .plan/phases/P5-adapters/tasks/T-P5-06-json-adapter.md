@@ -28,6 +28,7 @@ touches:
   - "packages/front/test/fixtures/adapter-json/**"
   # the normative text (EL-COMP-011 §12) and its CCR
   - "spec/components/011-effect-adapter.md"
+  - "spec/components/012-jsstring-semantics.md"
   - "spec/README.md"
   # the DRT acceptance ("DRT green on JSON-using corpus functions"): a corpus module and its regenerated artifacts (D-11, R1/R3)
   - "fixtures/apps/json-keys.ts"

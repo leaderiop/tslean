@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-012 |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-11-30): CCR-EL-248 — T-P5-06 §6 names the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) and its string row: `QuoteJSONString` over code units, a lone surrogate escaped as lowercase `\uXXXX`, a surrogate pair copied (`TsLean.Json.quote`). No other row changes. |
 > | Change History | 1.3 (2026-10-08): CCR-EL-223 — T-BLT-14 (C03.15; D-03) gives `s.at(i)` its own translator row: the call form `String.at` (§6, a `FormId`), emitted as `TsLean.JsString.atIdx` (§4; fallible: a `frac` index fails `nonIntegral`), where the call was the opaque external. The bracket read `s[i]` stays `get`; the two are tested side by side on the same inputs. |
 > | Change History | 1.2 (2026-10-06): CCR-EL-218 — T-BLT-09 (C03.2; D-03) §6 names the call form of the `split` row, the `FormId` `String.split` (`libCall.form`, EL-COMP-005 §6.2), so that `scripts/check-builtin-ids.mjs` (check-step 83) can hold the catalogue's form list and this specification in agreement. Documentation only: no behaviour changes. |
 > | Change History | 1.1 (2026-09-30): CCR-EL-171 — T-P2-29 completes the order laws of §2 in the library: `lt_trans`, `le_trans` and `le_antisymm` join `lt_irrefl`, `lt_asym`, `lt_total` and `le_iff_lt_or_eq`, so the code-unit order is a strict total order by theorem, and the comparator-less `sort()` of a string array (EL-COMP-014 §7, `TsLean.Array.sortDefaultStr`) is proved a unique sorted permutation. |
@@ -123,6 +124,12 @@ argument of type `number` over a string value. It emits `atIdx`, the only functi
 `s.at(i)`; the bracket read `s[i]` is `get`, never `atIdx` (a negative index is `undefined` for `s[i]` and counts from
 the end for `s.at(i)`). A receiver that is not a string value and an index that is not a plain number stay the opaque
 external.
+
+A string serialized by the call form `JSON.stringify` (the JSON adapter, EL-COMP-011 §12) is quoted by
+`QuoteJSONString` (ECMA-262 §25.5.2.3, well-formed since ES2019) over its **code units**: a surrogate pair is copied,
+a lone surrogate and every other unit below `0x20` become `\u` plus four lowercase hex digits, and `\b \t \n \f \r \" \\`
+keep their short escapes (`TsLean.Json.quote`). The call form's other rows (numbers, booleans, `null`, arrays, tuples)
+are EL-COMP-011 §12's.
 
 ## 7. `slice` and `substring`
 
