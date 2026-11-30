@@ -3,7 +3,7 @@ id: T-PS-09
 title: "Normative layer for ADR-EL-015"
 phase: PS
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf14-impl-T-PS-09
 claimed_at: "2026-11-30T09:42:48Z"
 size: S

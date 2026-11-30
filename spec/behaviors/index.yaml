@@ -8,3 +8,6 @@ entries:
   - id: "EL-BEH-002"
     file: "002-p0-extract-pipeline.md"
     title: "P0 extract pipeline: workspace, checker adapter, TSIR contract, origin recognition, type-valid input"
+  - id: "EL-BEH-003"
+    file: "003-claim-levels.md"
+    title: "PS claim levels: five levels judged in one place, Z3 untrusted, PROVEN only from the kernel"

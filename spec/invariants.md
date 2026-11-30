@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.7 |
+> | Revision       | 1.8 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: the kernel audit program behind INV-EL-003 lives in `packages/cli/src/lean/kernel-audit.ts` (the Lean toolchain module, D-07/D-12) and `scripts/check-lean-axioms.mjs` prints the findings of `auditLibrary`; no invariant changed. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-170 — T-P2-43 closes GAP-EXTRACT-PROJECT-ERRORS under INV-EL-010: `ts-lean extract` and `ts-lean verify` extract through `extractTypeValid` (`packages/cli/src/corpus.ts`), which refuses the project on the front loader's project errors (TSL-E001, TSL-E002) before anything is lowered: exit 2 with the located diagnostics, nothing written (BDD-S38/S39 now assert the contract). |
@@ -155,3 +156,54 @@ located diagnostics and writes nothing (REQ-EL-011 BDD-S38/S39,
 GAP-EXTRACT-PROJECT-ERRORS (T-P0-16, 2026-09-28) is closed by T-P2-43
 (CCR-EL-170).
 **Related**: [BEH-EL-009](./behaviors/002-p0-extract-pipeline.md), [ADR-EL-006](./decisions/006-type-valid-input-only.md)
+
+## INV-EL-011: Every recorded claim level is re-derivable from its evidence
+
+Every claim level an evidence document records (`tsl-report/1`,
+`smt-analyze/4`, `tsl-drt-report/1`, `tsl-claims/0`) equals the level the
+judges of `packages/cli/src/claims.ts` derive from the evidence the document
+records; PROVEN is derived only from a kernel-checked theorem whose axioms are
+within {propext, Classical.choice, Quot.sound}, and no level is derived from a
+producer's own label.
+**Source**: `packages/cli/src/claims.ts` (`judgeTheorem`, `judgeSpec`,
+`judgeFidelity`, `judgeAssumption`, `headline`, `claimInvariants`), the only
+module that names a level; `ts-lean verify` (`validateReport`), `ts-lean
+analyze` and `ts-lean report` run `claimInvariants` on their document and
+write nothing when it fails.
+**Implication**: forecloses a false claim level: a PROVEN over `sorryAx` or an
+unreplayed kernel, a REFUTED without a confirming replay record, a Z3 or DRT
+result reported as PROVEN, a forged row status or summary count, a stale
+module presented as current, and a contradiction resolved silently.
+**Enforcement**: `pnpm check` step 90 (`scripts/check-report-claims.mjs`:
+builds the corpus's combined `tsl-claims/0` report from verify, analyze and
+drt and re-judges every level); `packages/cli/test/claims.test.ts` (the judges
+as evidence tables and the tampering rows), `packages/cli/test/verify.test.ts`
+(a theorem hand-edited to PROVEN over `sorryAx` is refused), `packages/cli/test/report.test.ts`;
+REQ-EL-012 scenarios BDD-S41 (PROVEN), BDD-S43 (`sorry` is UNPROVEN) and
+BDD-S45 (no proof, no claim).
+**Related**: [BEH-EL-010](./behaviors/003-claim-levels.md), [BEH-EL-012](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)
+
+## INV-EL-012: A solver answer is never stronger than its replay and its bound
+
+A solver counterexample is REFUTED only when its replay on the real
+TypeScript confirmed it (the TS side `ok` or `thrown`, the requires satisfied);
+an `unsat` answer is at most BOUNDED(N) at its depth; a timeout, an `unknown`
+answer, an unsupported form or an unhonoured bound is `unknown`; the Lean
+oracle's answer on a replay never changes the level.
+**Source**: `packages/smt/src/reify.ts` (`replayCounterexample` behind the
+`ReplayTarget` port: decoding, the requires check, `confirmed` read from the
+TS side's status); `packages/cli/src/claims.ts` (`judgeSpec`: REFUTED only from
+a confirmed replay record, BOUNDED only when every query is bounded);
+`packages/cli/src/commands/analyze.ts` (`queryEvidence` maps the solver's
+facts to evidence with no level).
+**Implication**: forecloses Z3 acting as a proof or a refutation authority: a
+spurious counterexample of an over-approximating encoding reported as a bug,
+a solver timeout reported as a bound, and a bounded result reported as a
+theorem.
+**Enforcement**: `packages/smt/test/replay-rules.test.ts` (the confirmation
+rules over a scripted target), `packages/cli/test/analyze.test.ts` (the bench
+entry verdicts, a record saying `confirmed` with a status that did not run
+never confirms), `packages/cli/test/claims.test.ts` (`judgeSpec`); `pnpm
+check` step 90 re-judges the corpus's `smt-analyze/4` rows, including the
+intended refutation of `fixtures/apps/spec-claims.ts`.
+**Related**: [BEH-EL-011](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)

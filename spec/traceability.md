@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-RTM |
-> | Revision       | 1.3 |
+> | Revision       | 1.4 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
+> | Change History | 1.4 (2026-11-30): CCR-EL-255 — T-PS-09: §1–§4 gain the claim-level layer of ADR-EL-015: EL-BEH-003's three behaviors (BEH-EL-010..012) map to `packages/cli/src/claims.ts`, `packages/smt/src/reify.ts` and the commands that write evidence documents, INV-EL-011/012 to check-step 90 and their tests, and ADR-EL-015 to both invariants. |
 > | Change History | 1.3 (2026-09-30): §4/§5 gain REQ-EL-012 — `features/ts_lean_verify.feature` (BDD-F13, BDD-S41..S45, the `ts-lean verify --project` contract) and the end-to-end census test; INV-EL-010's test column cites BDD-S44 (CCR-EL-172). |
 > | Change History | 1.2 (2026-09-28): §1–§4 populate for the P0 extract pipeline: EL-BEH-002's five behaviors map to their package source modules, INV-EL-006..010 to their enforcing gates and tests, and ADR-EL-002/003/004/005/006 to their affected invariants (CCR-EL-127). |
 > | Change History | 1.1 (2026-09-27): §1–§4 populate for the TsLean foundation behaviors: EL-BEH-001's four behaviors map to their `lean/TsLean` source modules, INV-EL-001..005 to their enforcing gates and tests, ADR-EL-007/008/009/011 to their affected invariants, and the TsLean test files to their coverage (CCR-EL-108). |
@@ -32,6 +33,9 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-007 | `packages/tsir/src/schema.ts`; `packages/front/src/write.ts`; `scripts/gen-tsir-goldens.mjs` |
 | `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-008 | `packages/front/src/origin.ts`; `packages/front/src/registry/index.ts` |
 | `spec/behaviors/002-p0-extract-pipeline.md` | BEH-EL-009 | `packages/front/src/project.ts`; `fixtures/type-baseline.json`; `scripts/check-fixture-types.mjs` |
+| `spec/behaviors/003-claim-levels.md` | BEH-EL-010 | `packages/cli/src/claims.ts` (the judges, `claimInvariants`); `packages/cli/src/commands/verify.ts`, `analyze.ts`, `report.ts` (refuse to write a document that fails it) |
+| `spec/behaviors/003-claim-levels.md` | BEH-EL-011 | `packages/smt/src/reify.ts`, `packages/smt/src/replay-target.ts`; `packages/cli/src/commands/analyze.ts` (`queryEvidence`); `packages/cli/src/claims.ts` (`judgeSpec`) |
+| `spec/behaviors/003-claim-levels.md` | BEH-EL-012 | `packages/cli/src/claims.ts` (`judgeTheorem`, `theoremBoundaries`); `packages/cli/src/lean/kernel-audit.ts` (the kernel replay) |
 
 ## §2 Invariant traceability
 
@@ -47,6 +51,8 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | INV-EL-008 | TSIR artifacts validate and are deterministic | `pnpm check` steps 71 + 72 | `scripts/check-determinism.mjs --tsir`, `scripts/gen-tsir-goldens.mjs --check` |
 | INV-EL-009 | Recognition flows only through origin | `pnpm check` step 70 | `scripts/check-front-hygiene.mjs`, `packages/front/test/origin.test.ts`, REQ-EL-011 BDD-S40 |
 | INV-EL-010 | Extracted input is type-valid | `pnpm check` steps 12 + 72 | `scripts/check-fixture-types.mjs`, `fixtures/golden/tsir/manifest.json`, REQ-EL-011 BDD-S38/S39, REQ-EL-012 BDD-S44 |
+| INV-EL-011 | Every recorded claim level is re-derivable from its evidence | `pnpm check` step 90 | `scripts/check-report-claims.mjs`, `packages/cli/test/claims.test.ts`, `packages/cli/test/verify.test.ts`, `packages/cli/test/report.test.ts`, REQ-EL-012 BDD-S41/S43/S45 |
+| INV-EL-012 | A solver answer is never stronger than its replay and its bound | `pnpm check` step 90 | `packages/smt/test/replay-rules.test.ts`, `packages/cli/test/analyze.test.ts`, `packages/cli/test/claims.test.ts` |
 
 ## §3 Decision traceability
 
@@ -61,6 +67,7 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | ADR-EL-004 | TSIR is a versioned JSON contract defined with Effect Schema | INV-EL-008 |
 | ADR-EL-005 | Library constructs are recognized by declaration origin, never name text | INV-EL-009 |
 | ADR-EL-006 | Only type-valid input is verified; advisories are advisory; strict required | INV-EL-010 |
+| ADR-EL-015 | Z3 is an untrusted analyzer; reports distinguish PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED; kernel-checked SMT comes only through reconstructed proofs | INV-EL-011, INV-EL-012 |
 
 ## §4 Test file map
 
@@ -78,6 +85,10 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `packages/front/test/diagnostics.test.ts` | BEH-EL-009 (INV-EL-010) |
 | `packages/front/test/write.test.ts` | BEH-EL-007 (INV-EL-008) |
 | `packages/tsir/test/version.test.ts` | BEH-EL-007 (INV-EL-008) |
+| `packages/cli/test/claims.test.ts` | BEH-EL-010, BEH-EL-011, BEH-EL-012 (INV-EL-011, INV-EL-012) |
+| `packages/cli/test/report.test.ts` | BEH-EL-010 (INV-EL-011) |
+| `packages/cli/test/analyze.test.ts` | BEH-EL-011 (INV-EL-012) |
+| `packages/smt/test/replay-rules.test.ts` | BEH-EL-011 (INV-EL-012) |
 | `features/ts_lean_extract.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011) |
 | `features/ts_lean_verify.steps.test.ts` | BEH-EL-009 (REQ-EL-012 BDD-S44); the `tsl-report/1` claim levels of EL-COMP-013 (REQ-EL-012 BDD-S41..S43, S45) |
 | `tests/tsl-census-e2e.test.ts` | TSL-C1 end to end: `scripts/tsl-census.mjs --translate` (lean-checked / lean-failed / lean-blocked attribution through the source maps) |
