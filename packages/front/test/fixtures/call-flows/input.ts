@@ -614,6 +614,13 @@ export const indexOrHolderArrays = (x: { readonly [k: string]: ReadonlyArray<num
 export const indexOrHolderLens = (x: { readonly [k: string]: Len }): void => takesIndexOrHolder(x)
 declare function takesKeyOrHolder<T extends Len>(m: ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, string>): void
 export const keyOrHolderStrings = (m: ReadonlyMap<string, string>): void => takesKeyOrHolder(m)
+// The key form with a value type unlike the key's: the key side is filtered by the argument's KEY type (`string`), not its value type.
+declare function takesKeyOrHolderNumbers<T extends Len>(m: ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, number>): void
+export const keyOrHolderNumbers = (m: ReadonlyMap<string, number>): void => takesKeyOrHolderNumbers(m)
+// A number index signature alone: with no string one it is the one related (`x[0]` reads a value of the argument's string signature).
+declare function takesNumberIndex<T extends Len>(x: { readonly [n: number]: T }): void
+export const numberIndexArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => takesNumberIndex(x)
+export const numberIndexLens = (x: { readonly [k: string]: Len }): void => takesNumberIndex(x)
 // A key the relation cannot take apart (residual) beside a value with a flow: the flow decides, as in every other rule (R1, R4, R5).
 declare function takesOpaqueKeyMap<T extends Len>(m: ReadonlyMap<{ readonly length: number; readonly tag?: Len; readonly meta?: any }, T>): void
 export const opaqueKeyArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesOpaqueKeyMap(m)

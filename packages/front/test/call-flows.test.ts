@@ -918,6 +918,11 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["mapOrHolderArrays", "takesMapOrHolder", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["indexOrHolderArrays", "takesIndexOrHolder", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["keyOrHolderStrings", "takesKeyOrHolder", "m", 1, `(Map<string, string>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
+    // Key and value types differ: the key side is filtered by the argument's KEY type (`string`), not its value type (`number`, which
+    // no member takes, so every member would be a candidate and the residual would decide: the instantiated residual reported instead).
+    ["keyOrHolderNumbers", "takesKeyOrHolderNumbers", "m", 1, `(Map<string, number>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
+    // A number index signature with no string one is the one related (reading only a string one, the parameter has no keyed side at all).
+    ["numberIndexArrays", "takesNumberIndex", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     // A residual key beside a value with a flow: the flow decides (a residual-first choice reports the instantiated residual).
     ["opaqueKeyArrays", "takesOpaqueKeyMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     // A string and a number index signature: the string one (`Len`, no type parameter) is related, so no constraint is named.
@@ -1001,9 +1006,9 @@ describe("a parameter that mentions a constrained type parameter is related thro
     })
   })
 
-  // The `Len` controls of the union and two-index rows above, and the non-generic forms: the mapper refuses each parameter type as
-  // instantiated (a union of a record with another member; two index signatures), so the instantiated reading reports that residual
-  // (R9b) and no accepted control exists for these shapes. The declared reading finds no flow (Node keeps `length`) and leaves it. With
+  // The `Len` controls of the union and index rows above, and the non-generic forms: the mapper refuses each parameter type as
+  // instantiated (a union of a record with another member; two index signatures; a number index signature alone), so the instantiated
+  // reading reports that residual (R9b) and no accepted control exists for these shapes. The declared reading finds no flow (Node keeps `length`) and leaves it. With
   // no type parameter the Map comparison of the declared reading does not run (`lenOrHolderMapLens`, `lenOrHolderIndexLens`): relating
   // the values alone would accept them, but T-FLOW-11's outcome stands.
   it.each([
@@ -1011,6 +1016,8 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["indexOrHolderLens", "takesIndexOrHolder", "{ readonly [k: string]: Len | { readonly inner: Len; readonly tag?: any; }; }"],
     ["opaqueKeyLens", "takesOpaqueKeyMap", "ReadonlyMap<{ readonly length: number; readonly tag?: Len; readonly meta?: any; }, Len>"],
     ["twoIndexLens", "takesTwoIndex", "{ readonly [k: string]: Len; readonly [n: number]: Len; }"],
+    // The control of `numberIndexArrays`: the mapper refuses a number index signature alone as instantiated.
+    ["numberIndexLens", "takesNumberIndex", "{ readonly [n: number]: Len; }"],
     ["lenOrHolderMapLens", "takesLenOrHolderMap", "ReadonlyMap<string, Len | { readonly inner: Len; readonly tag?: any; }>"],
     ["lenOrHolderIndexLens", "takesLenOrHolderIndex", "{ readonly [k: string]: Len | { readonly inner: Len; readonly tag?: any; }; }"],
   ] as const)("%s is refused by the instantiated residual, not by a flow (no accepted control exists)", async (name, callee, typeText) => {

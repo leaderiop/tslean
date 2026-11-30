@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M
@@ -180,3 +180,20 @@ Also corrects a premise of T-FLOW-22 and spec 007 §6: catalogue callees DO have
   - [ ] F8 (K11): the key side's source is not pinned on its own. Add a Map-key row whose key and value types differ (e.g. the `rvKeyNum` shape above: `ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, number>` given `ReadonlyMap<string, number>`, refused at `(key)` through `T`, exact message, Node witness `"ab"`), so passing the value's source to the key side fails a test.
 - Deviations: 1 to 3 stand as accepted; the round-3 note (no accepted control for the union shapes) is accepted with the reproduced evidence above.
 - Baseline-only: n/a (no full run: changes requested before §9 step 5).
+
+### 2026-11-30T08:57Z · wf10-impl-T-FLOW-29 (continued by wf13-impl-T-FLOW-29) · in-progress → review
+- Did (the two findings of the round-3 review; tests and fixtures only, inside `touches`, no amendment; `call-flows.ts` unchanged; owner and `claimed_at` kept, no re-claim):
+  - [x] F7 (K13): `numberIndexArrays` (`takesNumberIndex<T extends Len>(x: { readonly [n: number]: T })` given `{ readonly [k: string]: ReadonlyArray<number> }`) refused TSL-E305 at `(value)`, exact message "structural flow of argument 1 of takesNumberIndex (Map<string, number[]>) into its parameter type Len (the constraint of its type parameter `T`) at `(value)`: the value there is an array", located at `x`. Node witness: a value `[1, 2]` spread as a `Len` reads `length` `undefined`. Its `Len` control `numberIndexLens` is refused by the instantiated residual ("the parameter type `{ readonly [n: number]: Len; }` of takesNumberIndex (a object type the mapper refuses)"), pinned in the "… is refused by the instantiated residual, not by a flow (no accepted control exists)" test (Node keeps `length`).
+  - [x] F8 (K11): `keyOrHolderNumbers` (`takesKeyOrHolderNumbers<T extends Len>(m: ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, number>)` given `ReadonlyMap<string, number>`) refused TSL-E305 at `(key)` through `T`, exact message "… (Map<string, number>) into its parameter type Len (the constraint of its type parameter `T`) at `(key)`: the value there is a string", located at `m`. Node witness `"ab"` (spread as a `Len`, `length` `undefined`).
+- Acceptance (re-run on this tree):
+  - Mutations (a script in the private scratch dir, each applied alone to `call-flows.ts`, run on `call-flows.test.ts` + `tsapi.test.ts`, 358 tests; the source restored after each, `git diff --quiet` on `packages/front/src` confirmed): K11 (`{ mapped: arg.key, source: source?.value }`) KILLED (1: `keyOrHolderNumbers`); K13 (no `?? infos[0]`) KILLED (1: `numberIndexArrays`)
+  - `pnpm vitest run packages/front/test/call-flows.test.ts packages/front/test/tsapi.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 3 files, 549 passed (175 s, load average 7.7)
+  - `node scripts/check-plan.mjs` → exit 0 (531 tasks valid; the two tracker warnings are the branch's by design)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → exit 0 each; `npx tsc --noEmit -p packages/front/test/fixtures/call-flows/tsconfig.json` → no new error (the 4 errors at lines 272, 273, 322, 469 are on the base too)
+- Full `pnpm check`: not run by the implementer (§7: the diff touches no `scripts/**`, config or schema file); the reviewer's §9 step 5 run is the gate.
+- Baseline-only: n/a (no full run by the implementer)
+- Regenerated artifacts: unchanged (`--check` byte-identical)
+- Flakes: none
+- Deviations: none new. The branch is not rebased onto the current `main` (base `6ccb5138`); the rebase is left to the reviewer's §9 step.
+- Open: none new.
+- Next: reviewer per §9.
