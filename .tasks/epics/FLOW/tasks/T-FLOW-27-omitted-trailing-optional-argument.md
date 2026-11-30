@@ -3,7 +3,7 @@ id: T-FLOW-27
 title: "A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf7-impl-T-FLOW-27
 claimed_at: 2026-11-30T00:10:24Z
 size: S
@@ -137,5 +137,18 @@ export const callOmit = (n: number): number => optParam(n)
   - **`tests/vitest-projects.test.ts` "(d) a test file outside the list must not reach a child-process API (classify it as spawning)"**: fails, and fails again alone: `"packages/translate/test/omitted-optional-argument.test.ts (reaches a child-process API via packages/translate/test/support/lean-probe.ts): add it to SPAWNING_TESTS in vitest.config.ts"`. Caused by this task's new test file; not baseline.
 - Baseline-only: no.
 - Findings:
-  - [ ] F2. Add `"packages/translate/test/omitted-optional-argument.test.ts"` to `SPAWNING_TESTS` in `vitest.config.ts` (next to `callee-option-unwrap.test.ts`). `vitest.config.ts` is not in `touches`: amend `touches` per §6.3. T-FLOW-28 (in-progress) also lists `vitest.config.ts` for its own Lean test, so V8/V9 needs an ordering edge between T-FLOW-27 and T-FLOW-28 by a plan commit on `main` under the lock (e.g. T-FLOW-28 `depends_on` T-FLOW-27, since this task is further along), and `node scripts/check-plan.mjs` must exit 0. Because the diff will then touch `vitest.config.*`, §7 requires the full run. Done when `pnpm vitest run tests/vitest-projects.test.ts` exits 0 on the branch and the test file runs in the `spawning` project.
+  - [x] F2. Add `"packages/translate/test/omitted-optional-argument.test.ts"` to `SPAWNING_TESTS` in `vitest.config.ts` (next to `callee-option-unwrap.test.ts`). `vitest.config.ts` is not in `touches`: amend `touches` per §6.3. T-FLOW-28 (in-progress) also lists `vitest.config.ts` for its own Lean test, so V8/V9 needs an ordering edge between T-FLOW-27 and T-FLOW-28 by a plan commit on `main` under the lock (e.g. T-FLOW-28 `depends_on` T-FLOW-27, since this task is further along), and `node scripts/check-plan.mjs` must exit 0. Because the diff will then touch `vitest.config.*`, §7 requires the full run. Done when `pnpm vitest run tests/vitest-projects.test.ts` exits 0 on the branch and the test file runs in the `spawning` project.
 - Load: 8.81 9.97 8.91 at full-check start; 11.77 13.68 11.73 after.
+
+### 2026-11-30T02:10Z · wf7-impl-T-FLOW-27 · in-progress → review
+- Did: F2. `vitest.config.ts`: `"packages/translate/test/omitted-optional-argument.test.ts"` added to `SPAWNING_TESTS`, right after `callee-option-unwrap.test.ts` (commit 135e0c9d). `touches` amended (§6.3): `vitest.config.ts`, because the new test reaches the Lean toolchain through `test/support/lean-probe.ts` (rule (d) of `tests/vitest-projects.test.ts`). V8 ordering with T-FLOW-28 (claimed, it also lists `vitest.config.ts`): plan commit 3234a6d9 on `main` under the lock, T-FLOW-28 `depends_on` gains T-FLOW-27; `--write` then `--check-trackers` -> exit 0 (526 valid). Branch rebased onto 3234a6d9.
+- Acceptance:
+  - [x] F2: `pnpm vitest run tests/vitest-projects.test.ts` -> exit 0, 7 passed. `pnpm vitest run --project spawning packages/translate/test/omitted-optional-argument.test.ts` -> exit 0, 5 passed; `--project unit` on the same file finds no test file (it is in the unit project's exclude list).
+  - `pnpm typecheck:packages` -> 0; `node scripts/check-front-hygiene.mjs` -> 0 (ok); `node scripts/check-plan.mjs` -> 0 (526 valid; 3 warnings: the 2 branch-stale trackers and the V9 active overlap T-FLOW-27/T-FLOW-28 on `vitest.config.ts`, ordered by the new edge).
+  - No generator reads `vitest.config.ts` or the test file; goldens and corpus unchanged since the last review (`expr.ts` unchanged).
+  - Full `pnpm check` (required by §7: the diff touches `vitest.config.*`), tree 135e0c9d -> exit 1, 4 failed / 10866 passed (320 files): the 3 KNOWN `evaluate-decision.differential` (baseline), and `packages/cli/test/drt.test.ts` "the right version but `lake build tsl-oracle` fails" (the fake lake's `--version` came back empty: the known load flake) -> re-run alone `pnpm vitest run packages/cli/test/drt.test.ts` -> exit 0, 30 passed (load 8.17 9.41 10.39). `tests/vitest-projects.test.ts` passed in the full run (7 tests). Every other check step passed.
+  - `git diff --stat main...HEAD`: only `touches` paths and this task file; no tracker edit.
+- Baseline-only: yes (after the documented single-test re-run of the drt load flake).
+- Flakes: drt.test.ts fake-lake test (above). Load: 9.88 12.55 11.52 at full-check start, 8.36 9.47 10.42 at end.
+- Deviations: scope amendment `vitest.config.ts` (§6.3, above); plan commit 3234a6d9 adds the V8 edge T-FLOW-28 -> T-FLOW-27.
+- Open: none. Next: reviewer: re-run `tests/vitest-projects.test.ts`, the test file in the spawning project, and the full check on the rebased tree.
