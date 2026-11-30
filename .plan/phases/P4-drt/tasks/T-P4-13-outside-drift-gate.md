@@ -3,7 +3,7 @@ id: T-P4-13
 title: "DRT: detect translation defects that only turn answers into model failures (outside-only mutants)"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf9-impl-T-P4-13
 claimed_at: 2026-11-30T02:53:30Z
 size: M
@@ -112,3 +112,18 @@ Found by T-P4-07. EL-COMP-009 §8.1 counts outside cases without comparing them,
   - `pnpm check` (detached, worktree, required: the diff touches `scripts/**`) → exit 0, "run-check: all steps passed"; ratchet "10965 tests, 0 unexpected failure(s), 3 known failure(s) still failing … OK" (the 3 `evaluate-decision.differential` baseline); step 80: "drt: outside pin .reports/tsl/drt/pr.json: 94 declaration(s) held to their pinned outside counts, 0 rise(s), 0 unpinned", "drt: PASS"; the T-TRK-03 oracle test passed. Load average at the end 25.69 24.26 23.96. baseline-only: yes.
 - Deviations: the tests live in `drt-gate.test.ts` rather than the suggested new files (reason in F1); F4 resolved by filing T-P4-14 rather than failing step 80.
 - Open: T-P4-14 (pin freshness).
+
+### 2026-11-30T05:55Z · wf9-rev-T-P4-13 · review → done
+- Reviewed: branch @ c81bf70e (fixes 7f86ef73), then rebased twice onto `main` (f9d07c1a, then df441474 after T-P5-06 landed). The second rebase conflicted only in the `spec/README.md` Change History cell: both entries kept in merge order, ours renumbered to revision 1.250 (CCR-EL-248 of T-P5-06 is 1.249). Tracker diff vs `main` empty; `git diff --stat main...HEAD` lists 13 files, all in `touches`; `packages/cli/test/drt.test.ts` no longer changed (F1).
+- Findings of my first review: F1 to F4 and the nit are fixed as the 04:06Z entry says (verified in the diff and by mutation below). Deviations judged: tests in `drt-gate.test.ts` rather than a new file: accepted (the file is in `SPAWNING_TESTS`, no open task but T-P4-14, which depends on this one, lists it). F4 by filing T-P4-14 (on `main`, `depends_on: [T-P4-13]`, touches pr.json): accepted.
+- Acceptance (my runs, branch @ c81bf70e, `.tmp/rev2/`):
+  - `node scripts/drt-mutation.mjs --out .tmp/rev2/mutation-outside.json --only isStrictPrefix --only shapeOf --only flattenOneAllOf --only flattenOneAnyOf --only "simplify-policy.ts#simplify:" --only "errorCode:if-negate:2" --only unionFields` → exit 0, "46 mutants: killed 45, survived 0, equivalent 1 … score 100 %"; byte-identical to the committed `mutation-outside-only.json`; all 18 `outsideOnly` ids of `mutation.json` killed with kind `outside-drift` (checked by script).
+  - `drt --profile pr --pin .reports/tsl/drt/pr.json --out .tmp/rev2/pr` → exit 0, "94 declaration(s) held …, 0 rise(s), 0 unpinned", PASS; output `cmp`-identical to the committed pr.json. Same with `--jobs 2 --no-build` → exit 0, identical report (the parent checks the merged report).
+  - Probe: a pin with one `fail:nonIntegral` count lowered by 1 (`v:apps/decision-fold.ts#evalNode`, 5) → exit 1, "OUTSIDE DRIFT … pinned 5, now 6", FAIL.
+  - vitest `packages/drt/test/run.test.ts packages/drt/test/mutation.test.ts packages/cli/test/drt.test.ts packages/cli/test/drt-gate.test.ts tests/drt-mutation-post-state.test.ts tests/vitest-projects.test.ts` → 6 files, 172 passed.
+- Mutations (reviewer, each with the owning test files): timeoutMs not compared → killed; case-count check removed → killed; summary PASS ignoring drift → killed; step 80 `status ?? 0` → killed; kill kind renamed → killed; `fail:unsupported` made exempt → killed; step 80 dropping `"--pin", PIN` → killed; `outsideDrift` arguments swapped in `judgeCorpusRun` → killed; self-pin guard comparing the out dir only → killed. Survivor: `--pin` forwarded to `--jobs` shards → equivalent (a shard never reads the pin: `args.shard === null` guard). 9 killed, 1 equivalent.
+- Cheap gates (branch): `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → ok; `check-plan` → 527 valid (2 stale-tracker warnings, expected); `check-registries`, `check-links` → exit 0; `check-ccr` → "245 registered, 245 cited". After the second rebase: `check-ccr` → "246 registered, 246 cited, coverage OK", `check-plan` → 531 valid (2 warnings), registries/links exit 0.
+- R4: the task lists no regenerated artifact (D-11): nothing to regenerate.
+- Full check: the first run on the tree rebased onto f9d07c1a → exit 0 ("10 to 90 ok", ratchet "11684 tests, 0 unexpected failure(s), 3 known failure(s)"); `main` then moved by T-P5-06 (goldens, Lean corpus, translate, `scripts/run-check.mjs`, `packages/cli/test/verify.test.ts`), so it was re-run ONCE on the tree rebased onto df441474 → exit 0, "run-check: all steps passed", ratchet "11721 tests, 0 unexpected failure(s), 3 known failure(s) still failing … OK" (the 3 `evaluate-decision.differential` baseline). Load average at the end 20.01 23.54 21.47. baseline-only: yes.
+- Observed on the rebased tree (step 80): "61 declaration(s) held to their pinned outside counts, 0 rise(s), 42 unpinned": 9 `apps/json-keys.ts` "not in the pin" and 33 of 7 modules whose TSIR T-P5-06 regenerated ("its module's TSIR changed since the pin"). This is the §8.6 blind spot, on day one: not a defect of this task (it is documented, and the gate passes and holds the rest), but T-P4-14 must re-pin `.reports/tsl/drt/pr.json` on the then-current `main` as part of its work.
+- Nits (not blocking): the `80-drt-pr.mjs` doc comment still names `tests/check-step-80-pin.test.ts` (the tests are in `packages/cli/test/drt-gate.test.ts`); §8.7's `outside-only` text lists `div?`/`crash` but not `node-stack`.
