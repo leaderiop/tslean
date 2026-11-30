@@ -3,7 +3,7 @@ id: T-P4-14
 title: "DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate)"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf10-impl-T-P4-14
 claimed_at: 2026-11-30T05:03:33Z
 size: S
@@ -49,10 +49,10 @@ Found by the review of T-P4-13 (finding F4). The outside pin (EL-COMP-009 §8.6)
 
 ## Acceptance criteria
 
-- [ ] a pin whose `modules[].tsirHash` differs from the run's for a module fails `ts-lean drt --pin` with exit 1 and names the module — `pnpm vitest run packages/drt/test/run.test.ts packages/cli/test/drt-gate.test.ts` → exit 0
-- [ ] check-step 80 passes on the unmodified corpus after any needed re-pin
-- [ ] the consequence for other tasks is stated: which open tasks change TSIR goldens and must now re-pin `pr.json` (they gain it in `touches` by a plan commit, or the policy makes the re-pin part of the golden regeneration)
-- [ ] `pnpm check` exits 0
+- [x] a pin whose `modules[].tsirHash` differs from the run's for a module fails `ts-lean drt --pin` with exit 1 and names the module — `pnpm vitest run packages/drt/test/run.test.ts packages/cli/test/drt-gate.test.ts` → exit 0
+- [x] check-step 80 passes on the unmodified corpus after any needed re-pin
+- [x] the consequence for other tasks is stated: which open tasks change TSIR goldens and must now re-pin `pr.json` (they gain it in `touches` by a plan commit, or the policy makes the re-pin part of the golden regeneration)
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -65,3 +65,23 @@ Found by the review of T-P4-13 (finding F4). The outside pin (EL-COMP-009 §8.6)
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T06:58Z · wf10-impl-T-P4-14 · in-progress → review
+- Did: `outsideDrift` (`packages/drt/src/run.ts`) gains `stale: StaleModule[]` (`{path, pinned, now}`, sorted by path): every module whose `tsirHash` differs between the pin's `modules` and the run's, a module the pin lacks (`pinned: null`) and a module the run lacks (`now: null`). `ts-lean drt --pin` (`packages/cli/src/commands/drt.ts`) fails (exit 1) on any stale module via `pinHolds` (no rise AND no stale module), prints `drt: STALE PIN <path>: <why>; its declarations are not held: re-pin in this change (ts-lean drt --profile pr, then commit <pin>)` per module, and counts `N stale module(s)` in the pin summary line; help text and header doc updated. The per-declaration `unpinned` list (why: not in the pin / module TSIR changed / case count) is kept as before. EL-COMP-009 revision 1.12 §8.6 (CCR-EL-251, reserved in the claim commit; `spec/README.md` 1.252): freshness defined, re-pin required with any change that moves corpus TSIR, the old blind spot replaced by the narrower one (a defect made in the same change that moves its module's TSIR is baselined by that change's re-pin, caught only by reviewing the re-pinned report). `.reports/tsl/drt/pr.json` re-pinned.
+- Decisions taken (Deliverables "decide and document"): (1) a NEW module also fails, and so does a REMOVED one: the rule is "the pin's `modules` equal the run's", one rule instead of three, and a new corpus module is exactly the T-P5-05 case that opened the hole; `--only` cannot make a pin stale because `modules` is the corpus scope (§8.6), tested. (2) No waiving flag: the only way past a stale pin is to re-pin, which takes ~30 s (`ts-lean drt --profile pr`, 20003 cases in 26 s here); a waiver would re-open the hole. (3) `pr.json` stays OUTSIDE the D-11 regenerated class (the class is closed; joining it needs a superseding decision, and condition 1 of D-11 is doubtful: the exempt `div?`/`crash`/`node-stack` counts depend on load). So a re-pinning task lists `pr.json` in `touches` and re-pinning tasks are ordered (§3.4 / V8).
+- Consequence for other tasks (acceptance 3): every open task that changes corpus TSIR must now re-pin `.reports/tsl/drt/pr.json` after TSIR goldens -> Lean corpus -> digest, or `pnpm check` fails twice (the new vitest freshness test in drt-gate.test.ts, and check-step 80). Open tasks whose `touches` include `fixtures/golden/tsir/**`, `fixtures/apps/**`, `lean/TsLeanCorpus*` or the digest, on main at claim time: T-P0-27, T-P0-31, T-P0-45, T-P0-53 (claimed), T-P0-57, T-P2-25, T-P2-26, T-P2-31, T-P2-42, T-P2-60, T-P5-03b, T-OUT-24. None lists `pr.json` today. NOT done here (it edits 12 other task files and, for the .tasks ones, adds V8 ordering edges between them, a plan decision): recommended follow-up, a plan commit by the orchestrator that either (a) adds `.reports/tsl/drt/pr.json` to those `touches` (§6.3) and orders them, or (b) better, a superseding D-11 decision that makes `pr.json` a regenerated artifact (generator `pnpm ts-lean drt --profile pr`, gate: check-step 80 + the drt-gate freshness test, last in the R4 order) so concurrent TSIR tasks do not serialize on it. Until then each such task takes it as a §6.3 scope amendment. A reviewer rebasing any TSIR-changing branch onto a main that re-pinned regenerates the pin on the rebased tree.
+- Acceptance:
+  - `pnpm vitest run packages/drt/test/run.test.ts packages/cli/test/drt-gate.test.ts` -> exit 0, 82 passed (new: run.test "the pin is stale (T-P4-14) ..."; drt-gate "a stale pin fails (T-P4-14) ..." (changed / new / removed module each exit 1 with STALE PIN named, the declaration listed unpinned, the own report under `--only` passes) and "the committed pin is fresh (T-P4-14)" (pr.json `modules` == the corpus TSIR now); updated pinLines/summary expectations). Before the re-pin the freshness test FAILED on main's pr.json (8 modules) - the hole was live.
+  - check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(m=>process.exit(m.run()))'`): before the re-pin, the new code on the old pin -> FAIL, "61 declaration(s) held ..., 0 rise(s), 8 stale module(s), 42 unpinned" (apps/json-keys.ts new; ledger-service, number-guard-erasure, payment-service, policy-trees, predicate-agreement, predicate-tree, volume-quote changed). After the re-pin -> exit 0, "103 declaration(s) held ..., 0 rise(s), 0 stale module(s), 0 unpinned", PASS; re-run after rebasing onto main 9044b497 (T-P3-07, T-P5-03c touched packages/drt) -> exit 0, same line.
+  - Re-pin claims: verdict pass, 103 functions, 20003 cases, divergences 0, flaky 0, harness 0. Per-declaration diff old->new pin: the 9 json-keys declarations are new (outside counts recorded: amountField, countOrNull, scoresLine, settingsLine have fail:nonIntegral/fail:unsafeNumber; the other 5 none); every declaration of the 7 changed modules has identical cases/ok/throw/outside counts: 0 rises to justify. Regenerated with `--out .tmp/...` and only pr.json copied (divergences.json, not in touches, untouched).
+  - Determinism: a second `ts-lean drt --profile pr --no-build --out .tmp/drt-repin2` -> pr.json byte-identical (cmp).
+  - consequence stated: above.
+  - `pnpm check` (full, detached, pre-rebase tree) -> exit 1 with 5 failed tests: the 3 KNOWN-FAILURE evaluate-decision.differential + 2 load flakes, each re-run alone and PASSED: `packages/translate/test/scale-translate.test.ts` "5,000 top-level functions" (ratio 3.11 > 3 under load; alone 5/5 passed, loadavg 32.52 46.81 51.85) and `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? ..." (a pre-existing T-P4-05 timeout test, code path not touched by this diff; alone passed, loadavg 28.78 45.28 51.27). Every other step of the 90 passed, including 80-drt-pr (0 stale, 0 rise).
+- Cheap gates (rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (warnings: stale tracker on a branch, by design; spec/README.md overlap with T-P2-33, append-only); `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` exit 0 (247 -> 248 registered and cited); affected vitest (run, drt-gate, drt, tsir value) 131 passed. No generator `--check` applies: the diff changes no TSIR/Lean/digest input.
+- Tree: rebased on main 9044b497. Baseline-only: yes (the 3 KNOWN-FAILURE tests; the 2 extra failures passed alone, recorded above).
+- Probes (mutations, all killed): M1 `pinHolds` ignores `stale` -> drt-gate stale test fails; M2 `outsideDrift` returns `stale: []` -> 2 run.test tests fail; M3 iterate only the run's modules (removed module missed) -> run.test stale test fails; M4 drop the new-module case (`before !== null`) -> run.test stale test fails.
+- Regenerated artifacts: none of the D-11 class changed. `pr.json` (not in the class) re-pinned as above.
+- Flakes: the 2 above, passed alone.
+- Deviations: none from the Goal/ADR; acceptance 3 is met by stating the list and the recommendation, not by the plan commit (it edits other tasks' files: a plan decision for the orchestrator).
+- Open: the follow-up plan commit / superseding D-11 decision above; T-P0-53 (claimed, touches TSIR goldens) must re-pin when it lands after this.
+- Next: reviewer: after rebasing, if main moved corpus TSIR, `drt: STALE PIN` will fail check-step 80 and the freshness test: re-pin (`pnpm ts-lean drt --profile pr --out <tmp>`, copy pr.json) and commit `T-P4-14: re-pin pr.json after rebase`.
