@@ -53,12 +53,19 @@ const EXPECTED: Readonly<Record<string, string>> = {
 /** The declarations that are refused `TSL-E218` because they spell (or are) the infinite literal. */
 const CULPRITS = ["row1-const.ts#K", "row2-typeof.ts#V", "row2-typeof.ts#KT", "row3-class.ts#Tag"]
 
-describe("a service port typed by an infinite literal is refused TSL-E218 by name (T-CHK-38, C09.39)", async () => {
-  // A throw here (the pre-T-CHK-13 `InfiniteLiteralTypeError`) fails every case below.
-  const base = await extract()
+describe("a service port typed by an infinite literal is refused TSL-E218 by name (T-CHK-38, C09.39)", () => {
+  // One extraction, awaited by each case, so a throw (the pre-T-CHK-13 `InfiniteLiteralTypeError`) fails every named case.
+  let pending: ReturnType<typeof extract> | undefined
+  const extracted = (): ReturnType<typeof extract> => (pending ??= extract())
+  let base: Awaited<ReturnType<typeof extract>>
   const e218 = (file: string): Diagnostic[] => base.diagnostics.filter((d) => d.code === "TSL-E218" && d.file === file)
 
-  it("row 1: `Context.Service<1e999>(\"k\")` refuses the port TSL-E218 at it, naming it; the declarations before and after are extracted", () => {
+  it("extractProgram does not throw on the project (it threw InfiniteLiteralTypeError for the whole project before T-CHK-13)", async () => {
+    await expect(extracted()).resolves.toBeDefined()
+  })
+
+  it("row 1: `Context.Service<1e999>(\"k\")` refuses the port TSL-E218 at it, naming it; the declarations before and after are extracted", async () => {
+    base = await extracted()
     expect(base.outcomes["row1-const.ts#K"]).toBe("refused:TSL-E218")
     for (const decl of ["row1-const.ts#before1", "row1-const.ts#ok"]) expect(base.outcomes[decl], decl).toBe("extracted:")
     for (const decl of ["row1-const.ts#Before1", "row1-const.ts#After1"]) expect(base.outcomes[decl], decl).toBe("typeOnly:")
@@ -68,7 +75,8 @@ describe("a service port typed by an infinite literal is refused TSL-E218 by nam
     expect(refusal?.message).toContain("in K")
   })
 
-  it("row 2: `Context.Service<typeof V>` with `const V = 1e999` refuses the port TSL-E218 at it, naming it; the declarations before and after are extracted", () => {
+  it("row 2: `Context.Service<typeof V>` with `const V = 1e999` refuses the port TSL-E218 at it, naming it; the declarations before and after are extracted", async () => {
+    base = await extracted()
     expect(base.outcomes["row2-typeof.ts#KT"]).toBe("refused:TSL-E218")
     for (const decl of ["row2-typeof.ts#before2", "row2-typeof.ts#after2"]) expect(base.outcomes[decl], decl).toBe("extracted:")
     expect(base.outcomes["row2-typeof.ts#After2"]).toBe("typeOnly:")
@@ -78,7 +86,8 @@ describe("a service port typed by an infinite literal is refused TSL-E218 by nam
     expect(e218("row2-typeof.ts").map((d) => d.line)).toEqual([6, 7])
   })
 
-  it("row 3: `class Tag extends Context.Service<Tag, 1e999>()(\"t\") {}` refuses the class TSL-E218 at it, naming it; the declarations before and after keep theirs", () => {
+  it("row 3: `class Tag extends Context.Service<Tag, 1e999>()(\"t\") {}` refuses the class TSL-E218 at it, naming it; the declarations before and after keep theirs", async () => {
+    base = await extracted()
     expect(base.outcomes["row3-class.ts#Tag"]).toBe("refused:TSL-E218")
     for (const decl of ["row3-class.ts#before3", "row3-class.ts#after3"]) expect(base.outcomes[decl], decl).toBe("extracted:")
     for (const decl of ["row3-class.ts#Before3", "row3-class.ts#After3"]) expect(base.outcomes[decl], decl).toBe("typeOnly:")
@@ -88,13 +97,15 @@ describe("a service port typed by an infinite literal is refused TSL-E218 by nam
     expect(refusal?.message).toContain("in Tag")
   })
 
-  it("control: `Context.Service<{ n: number }>(\"k\")` is still refused TSL-E403 and its neighbours extracted", () => {
+  it("control: `Context.Service<{ n: number }>(\"k\")` is still refused TSL-E403 and its neighbours extracted", async () => {
+    base = await extracted()
     expect(base.outcomes["control.ts#KC"]).toBe("refused:TSL-E403")
     for (const decl of ["control.ts#beforeC", "control.ts#afterC"]) expect(base.outcomes[decl], decl).toBe("extracted:")
     expect(e218("control.ts")).toEqual([])
   })
 
-  it("the exact outcome rows of the project: no declaration missing, none added, and only the culprits carry TSL-E218", () => {
+  it("the exact outcome rows of the project: no declaration missing, none added, and only the culprits carry TSL-E218", async () => {
+    base = await extracted()
     expect(base.outcomes).toEqual(EXPECTED)
     const withE218 = Object.entries(base.outcomes).filter(([, o]) => o.includes("TSL-E218")).map(([d]) => d)
     expect(withE218.sort()).toEqual([...CULPRITS].sort())
