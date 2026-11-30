@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -181,3 +181,17 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
 - Findings (blocking, test only; no code change expected):
   - [ ] **F5, test gap (mutation survivor).** Add a control that stores a value with unknown contents and NO locals through a binding (a module-level constant, or a call with no local arguments such as `mk()` above), then writes below it through a binding, expected TSL-E300; preferably one fixture extracted from TS plus the synthetic form. Re-run the `value.locals.size > 0` mutation and record it killed.
 - baseline-only: n/a (no full run).
+
+### 2026-11-30T05:36Z · wf9-impl-T-P0-63 · in-progress → review
+- Did (review round 3, F5). Tests only. `local.ts` is unchanged. Continued by session wf11-impl-T-P0-63 acting as owner wf9-impl-T-P0-63 (no re-claim; owner and `claimed_at` unchanged).
+  - **F5.** Two fixtures in `fixtures/ownership-local/input.ts`, extracted from TS, over a module constant `sharedItem: Item = { n: 0 }` and `mkShared = (): Item => sharedItem`: `storeConstThenWriteViaBinding` (`for (const it of xs) it.a = sharedItem`, then `it.a.n = 1` through a binding) and `storeNullaryCallThenWriteViaBinding` (the same with `it.a = mkShared()`, a call with no local argument) → both TSL-E300 (Node: `sharedItem.n` is 1). The synthetic forms (a `var` of `v:input.ts#sharedItem`, and a call to `v:input.ts#mkShared` with no arguments, each stored through a binding then `it.a.n = 1`) are in the "D2 controls (review F1, F2)" `it`.
+- Mutation of `local.ts` against `ownership-local.test.ts` (1503 tests), applied alone by the private script `mut-f5-wf11.sh`, file restored afterwards (`git diff` clean):
+  - F5: `if (target !== root && value.locals.size > 0) record(target, value, anchor, null)` → 3 failed (killed: both F5 fixtures and the D2-controls `it`).
+  - Load average during the run: about 79 (shared machine).
+- Acceptance:
+  - [x] `pnpm vitest run packages/front/test/ownership-local.test.ts` → 1503 passed (load average about 81).
+  - [x] `pnpm vitest run packages/front` → 90 files, 6004 passed (load average about 69).
+  - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 50 goldens byte-identical. `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 135 corpus files byte-identical.
+  - [ ] full `pnpm check`: not run. Only test files changed, none a path for which §7 requires a full run; left to the reviewer (§9). The last full run, on f12ba959, was baseline-only: yes.
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected). No tracker edits. The diff touches only `touches` and this task file.
+- Open: unchanged. The parameter reassigned to an allocation should be filed for T-P3-05.

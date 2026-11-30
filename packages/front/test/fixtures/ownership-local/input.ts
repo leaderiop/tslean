@@ -643,3 +643,22 @@ export const storeCallThenWriteViaBinding = (ps: Item[]): Boxed[] => {
   for (const it of xs) it.a.n = 1;
   return xs;
 };
+
+const sharedItem: Item = { n: 0 };
+const mkShared = (): Item => sharedItem;
+
+/** T-P0-63 review F5, refused: a module constant (unknown contents, no local) stored through a binding (Node: `sharedItem.n` is 1). */
+export const storeConstThenWriteViaBinding = (): Boxed[] => {
+  const xs: Boxed[] = [{ a: { n: 0 } }];
+  for (const it of xs) it.a = sharedItem;
+  for (const it of xs) it.a.n = 1;
+  return xs;
+};
+
+/** T-P0-63 review F5, refused: a call with no local argument (unknown contents, no local) stored through a binding (Node: `sharedItem.n` is 1). */
+export const storeNullaryCallThenWriteViaBinding = (): Boxed[] => {
+  const xs: Boxed[] = [{ a: { n: 0 } }];
+  for (const it of xs) it.a = mkShared();
+  for (const it of xs) it.a.n = 1;
+  return xs;
+};

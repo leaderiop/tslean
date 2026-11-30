@@ -1062,6 +1062,9 @@ describe("ownership escape precision II (T-P0-63)", () => {
     // Review F3: the chain of a nested binding is walked to its end; F4: a call result stored through a binding.
     ["storeThenWriteViaNestedBinding", ["TSL-E300"]],
     ["storeCallThenWriteViaBinding", ["TSL-E300"]],
+    // Review F5: a value with unknown contents and no local (a module constant, a call with no local argument).
+    ["storeConstThenWriteViaBinding", ["TSL-E300"]],
+    ["storeNullaryCallThenWriteViaBinding", ["TSL-E300"]],
   ] as const)("fixture %s, extracted from TypeScript: %j", async (name, codes) => {
     const { program, analysis } = await analyzed()
     expect(fnResult(program, analysis, name).violations.map((x) => x.code)).toEqual(codes)
@@ -1164,6 +1167,11 @@ describe("ownership escape precision II (T-P0-63)", () => {
     // F4: a call result (unknown contents) stored through a binding, then a deep write (Node: the caller's `ps[0].n` is 1).
     const pickBag: TsirExpr = { k: "call", callee: "v:input.ts#firstOr" as never, args: [v(BAG, ARR)], type: REF, span }
     expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), pickBag)]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    // F5: a value with unknown contents and NO local (a module constant; a call with no local argument) stored
+    // through a binding, then a deep write (Node: the constant's `n` is 1).
+    const mkShared: TsirExpr = { k: "call", callee: "v:input.ts#mkShared" as never, args: [], type: REF, span }
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), v("v:input.ts#sharedItem"))]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
+    expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), mkShared)]), writeA, ret(XS, ARR)])).toEqual(["TSL-E300"])
     // The accepted neighbours: a fresh value stored through the binding (one step and two); nothing stored.
     expect(codesOf([letXs, forOf(IT, v(XS, ARR), [assign(placeOf(IT, "a"), obj())]), writeA, ret(XS, ARR)])).toEqual([])
     expect(codesOf([letBoxGrid, nested(assign(placeOf("l:f_c", "a"), obj())), writeC, ret("l:f_g", GRID)])).toEqual([])
