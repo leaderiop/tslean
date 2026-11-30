@@ -96,6 +96,8 @@ describe("schemaInputDomains is narrow: a missed domain is the conservative answ
         "export function generic<A>(x: A): A { return x }",
         "export const shadowed = (S: string, x: typeof S.Type): string => S + x",
         "export const applied = (x: G<number>): string | number => x",
+        "type D<T = number> = typeof S.Type",
+        "export const defaulted = (x: D): string => x",
         "",
       ].join("\n"))
       const found = withProject({ tsconfig: "tsconfig.json", repoRoot: dir }, (p) => schemaInputDomains(p.sourceFiles, dir))
