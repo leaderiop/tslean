@@ -304,6 +304,20 @@ describe("the flat form: which chains, and what is emitted", () => {
     expect(text).not.toMatch(/^\s+else$/m)
   })
 
+  it("a ladder's tests and blocks are emitted in the nested emission's order (test 0, block 0, test 1, …)", async () => {
+    const mod = await extracted()
+    const text = defText(mod, translated([mod], true, true), "forLadder30")
+    // the tests bind `eq_N` in the thunks, the blocks `s = s + k` bind `add_N` in the arms: by number, they alternate
+    const tests = [...text.matchAll(/let eq_(\d+) ←/g)].map((m) => Number(m[1]))
+    const blocks = [...text.matchAll(/\| some (\d+) =>\n\s+let add_(\d+) ←/g)].map((m) => [Number(m[1]), Number(m[2])] as const)
+    expect(tests).toHaveLength(30)
+    expect(blocks.length).toBeGreaterThan(20)
+    for (const [k, add] of blocks) {
+      expect(add, `block ${k}`).toBeGreaterThan(tests[k]!)
+      if (k + 1 < tests.length) expect(add, `block ${k}`).toBeLessThan(tests[k + 1]!)
+    }
+  })
+
   it("a fallible chain is one binding over thunks (`anyM` / `allM` / `findSomeM?`); a pure one is a term over a list", async () => {
     const mod = await extracted()
     const checked = translated([mod], true, true)

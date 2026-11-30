@@ -1146,9 +1146,10 @@ export const flatChains = { enabled: true }
 
 /** Does a binding line write a local (an assignment, a backward call's write-back, `xs := xs.push …`)? Such lines must
  * stay in the enclosing `do` block, where the local is `let mut`: in a thunk ({@link thunkList}) Lean rejects them. The
- * test is on the text and conservative: any `name := …` that is not a `let`. */
+ * test is on the text and conservative: any line that starts `<place> := ` (a `let` has its name after the keyword, an arm
+ * starts with `|`, a named argument with `(`). */
 export function writesLocal(lines: readonly string[]): boolean {
-  return lines.some((line) => line.split("\n").some((l) => /^\s*(?!let\b)[^\s|(]+ := /.test(l)))
+  return lines.some((line) => line.split("\n").some((l) => /^\s*[^\s|(]+ := /.test(l)))
 }
 
 /** A flat chain's evaluation: `head [thunk, …]`, one `fun (_ : Unit) => do` per item, its bindings, then `pure <value>`.
