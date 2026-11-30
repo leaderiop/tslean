@@ -30,7 +30,6 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
-| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal |  | M | front | — |
 
 ## 3. External waits
 
@@ -38,6 +37,7 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
+| T-P0-53 | `claimed` | wf10-impl-T-P0-53 | T-CHK-45 |
 | T-P0-64 | `todo` | — | T-TRK-16 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P6-02 | `claimed` | wf9-impl-T-P6-02 | T-TRK-16, T-TRK-29 |
@@ -652,7 +652,7 @@ T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-CHK-41](epics/CHK/tasks/T-CHK-41-trust-scan-catches-the-panic-not-everything.md) | scanAnyTypedValues contains a contained checker panic, not every error: a defect of the scan is thrown | `done` | wf5-impl-T-CHK-41 | S |  | W34 | T-CHK-13, T-CHK-23, T-CHK-37 | D-09 | C09.44 | — |
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `done` | wf6-impl-T-CHK-42 | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31, T-BLT-36 | D-09 | C09.45 | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `done` | wf2-impl-T-CHK-43 | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
-| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal | `todo` | — | M |  | W37 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-26, T-CHK-29, T-CHK-30, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-42, T-OUT-16, T-BLT-24, T-BLT-31, T-FLOW-23, T-P5-05 | D-09 | C09.48 | — |
+| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal | `todo` | — | M |  | W37 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-26, T-CHK-29, T-CHK-30, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-42, T-OUT-16, T-BLT-24, T-BLT-31, T-FLOW-23, T-P5-05, T-P0-53 | D-09 | C09.48 | — |
 | [T-CHK-46](epics/CHK/tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | `todo` | — | M |  | W38 | T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45, T-P5-05 | D-09 | C09.49 | — |
 | [T-CHK-47](epics/CHK/tasks/T-CHK-47-census-survivors-get-a-fixture-or-a-proof.md) ★ | The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each | `todo` | — | L |  | W38 | T-CHK-40, T-FLOW-29, T-P5-05 | D-09 | C09.50 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) ★ | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45, T-CHK-46, T-CHK-47 | D-09, D-10 | — | — |

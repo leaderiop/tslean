@@ -3,9 +3,9 @@ id: T-P0-53
 title: "The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf10-impl-T-P0-53
+claimed_at: 2026-11-30T05:04:17Z
 size: S
 priority: normal
 depends_on: []
