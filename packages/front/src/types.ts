@@ -58,84 +58,293 @@ export interface TypeMapContext {
   readonly maxDepth?: number
 }
 
+/** One step back in the mapper's undo journal. */
+type Undo = () => void
+
+/** A position in the undo journal: the state of every cache when `checkpoint()` took it. */
+interface JournalMark {
+  readonly position: number
+  /** False once a rollback to an earlier mark undid the writes this one stands after (its state is gone). */
+  alive: boolean
+}
+
+/** The mapper's undo journal (T-CHK-45, C09.48): every write to a journaled cache appends the step that undoes it, a
+ * checkpoint is a position, and a rollback replays the steps back to that position. A checkpoint costs O(1) and a
+ * rollback the writes made since, where the copy it replaces cost the size of every cache, once per top-level
+ * declaration (N x M on a module of N types and M declarations). */
+class UndoJournal {
+  readonly #steps: Undo[] = []
+  /** The marks a rollback may still reach, by ascending position. */
+  readonly #marks: JournalMark[] = []
+
+  record(undo: Undo): void {
+    // Before the first checkpoint nothing can roll back, so nothing is kept.
+    if (this.#marks.length > 0) this.#steps.push(undo)
+  }
+
+  mark(): JournalMark {
+    const mark: JournalMark = { position: this.#steps.length, alive: true }
+    this.#marks.push(mark)
+    return mark
+  }
+
+  /** Undo every write made since `mark`. Marks taken after it, past its position, are dead from now on: the copy-based
+   * checkpoint could restore one of those again, the journal cannot, so that is an error rather than a wrong state. */
+  rollback(mark: JournalMark): void {
+    if (!mark.alive) throw new Error("TypeMapCheckpoint was undone by a rollback to an earlier checkpoint")
+    while (this.#steps.length > mark.position) this.#steps.pop()!()
+    while (this.#marks.length > 0 && this.#marks[this.#marks.length - 1]!.position > mark.position) this.#marks.pop()!.alive = false
+  }
+}
+
+/** Puts `key` back at the place its insertion `rank` gives it: every key inserted after it moves behind it again, so a
+ * rolled-back table iterates in exactly the order it had (the declarations' order reaches the program). */
+function reorderAfter<K>(keys: Iterable<K>, ranks: ReadonlyMap<K, number>, key: K, rank: number, move: (key: K) => void): void {
+  const later: K[] = []
+  for (const other of keys) if (other !== key && ranks.get(other)! > rank) later.push(other)
+  for (const other of later) move(other)
+}
+
+/** A `Map` whose writes are journaled. A rollback restores the entries AND their iteration order. */
+class JournaledMap<K, V> extends Map<K, V> {
+  readonly #journal: UndoJournal
+  readonly #ranks = new Map<K, number>()
+  #nextRank = 0
+  readonly #changed: ((key: K, before: V | undefined, after: V | undefined) => void) | undefined
+
+  constructor(journal: UndoJournal, changed?: (key: K, before: V | undefined, after: V | undefined) => void) {
+    super()
+    this.#journal = journal
+    this.#changed = changed
+  }
+
+  override set(key: K, value: V): this {
+    const had = super.has(key)
+    const before = super.get(key)
+    if (had && Object.is(before, value)) return this
+    this.#put(key, value, had ? undefined : this.#nextRank++)
+    this.#journal.record(had ? () => this.#put(key, before as V, undefined) : () => this.#remove(key))
+    return this
+  }
+
+  override delete(key: K): boolean {
+    if (!super.has(key)) return false
+    const before = super.get(key) as V
+    const rank = this.#ranks.get(key)!
+    this.#remove(key)
+    this.#journal.record(() => {
+      this.#put(key, before, rank)
+      reorderAfter(super.keys(), this.#ranks, key, rank, (other) => {
+        const value = super.get(other) as V
+        super.delete(other)
+        super.set(other, value)
+      })
+    })
+    return true
+  }
+
+  override clear(): void {
+    for (const key of [...super.keys()]) this.delete(key)
+  }
+
+  /** The insertion rank of `key`: ascending ranks are the iteration order. */
+  rankOf(key: K): number | undefined {
+    return this.#ranks.get(key)
+  }
+
+  /** Write without journaling; `rank` is set for a new key only. */
+  #put(key: K, value: V, rank: number | undefined): void {
+    const before = super.get(key)
+    if (rank !== undefined) this.#ranks.set(key, rank)
+    super.set(key, value)
+    this.#changed?.(key, before, value)
+  }
+
+  #remove(key: K): void {
+    const before = super.get(key)
+    super.delete(key)
+    this.#ranks.delete(key)
+    this.#changed?.(key, before, undefined)
+  }
+}
+
+/** A `Set` whose writes are journaled, like `JournaledMap`. */
+class JournaledSet<V> extends Set<V> {
+  readonly #journal: UndoJournal
+  readonly #ranks = new Map<V, number>()
+  #nextRank = 0
+
+  constructor(journal: UndoJournal) {
+    super()
+    this.#journal = journal
+  }
+
+  override add(value: V): this {
+    if (super.has(value)) return this
+    this.#ranks.set(value, this.#nextRank++)
+    super.add(value)
+    this.#journal.record(() => {
+      super.delete(value)
+      this.#ranks.delete(value)
+    })
+    return this
+  }
+
+  override delete(value: V): boolean {
+    if (!super.has(value)) return false
+    const rank = this.#ranks.get(value)!
+    super.delete(value)
+    this.#ranks.delete(value)
+    this.#journal.record(() => {
+      super.add(value)
+      this.#ranks.set(value, rank)
+      reorderAfter(super.values(), this.#ranks, value, rank, (other) => {
+        super.delete(other)
+        super.add(other)
+      })
+    })
+    return true
+  }
+
+  override clear(): void {
+    for (const value of [...super.values()]) this.delete(value)
+  }
+}
+
 /** The mapper's eight caches. One class owns them so that a checkpoint and a
- * rollback cover ALL of them, and a new cache is added in one place. */
+ * rollback cover ALL of them, and a new cache is added in one place. Every
+ * cache but `diagnostics` (append-only, rolled back by its length) writes
+ * through one undo journal (T-CHK-45). */
 class TypeMapCaches {
+  readonly #journal = new UndoJournal()
+  /** Indexes over `decls` and `ids`, kept in step by every write and every undo (T-CHK-45): the lookups a lowering makes per
+   * object literal or object type (`plainObject`, `namedRecordOf`, `variantRecordOf`, `namedUnionOf`) ask them instead of
+   * walking every declaration, which made a module of N types and M literals cost N x M. Not journaled themselves: they
+   * are functions of the journaled tables. */
+  /** Union tag fields by variant record: record id → union id → the union's tag field. */
+  readonly #variantTags = new Map<string, Map<string, string>>()
+  /** The ids of the registered unions. */
+  readonly #unions = new Set<string>()
+  /** The ids of the registered records by their field signature (`fieldSignature`). */
+  readonly #recordsByShape = new Map<string, Set<string>>()
+  /** How many names of `ids` map to each decl id (a decl is NAMED when the count is positive). */
+  readonly #namedCount = new Map<TypeId, number>()
   /** Declaration cache: decl id → decl. */
-  readonly decls = new Map<string, TsirTypeDecl>()
+  readonly decls: JournaledMap<string, TsirTypeDecl> = new JournaledMap<string, TsirTypeDecl>(this.#journal, (id, before, after) => {
+    if (before !== undefined) this.#unindexDecl(id, before)
+    if (after !== undefined) this.#indexDecl(id, after)
+  })
   /** Declaration symbol name → decl id (recursive types ref their own decl id
    * instead of re-expanding). */
-  readonly ids = new Map<string, TypeId>()
+  readonly ids: Map<string, TypeId> = new JournaledMap<string, TypeId>(this.#journal, (_name, before, after) => {
+    if (before !== undefined) {
+      const count = this.#namedCount.get(before)! - 1
+      if (count === 0) this.#namedCount.delete(before)
+      else this.#namedCount.set(before, count)
+    }
+    if (after !== undefined) this.#namedCount.set(after, (this.#namedCount.get(after) ?? 0) + 1)
+  })
   /** Alias expansions pre-computed at collect time, keyed by the alias
    * declaration's name: reference-site mapping reads this cache instead of
    * re-walking handle relations (unreliable across acquisition paths). */
-  readonly aliases = new Map<string, TsirType | Diagnostic>()
+  readonly aliases: Map<string, TsirType | Diagnostic> = new JournaledMap<string, TsirType | Diagnostic>(this.#journal)
   /** Names of the module's own non-generic type aliases, registered by
    * `collectTypeDecls` before any body maps (T-P0-29). A union type whose
    * alias symbol is in this set maps under that NAME, so a mutually
    * recursive union/interface group closes by declaration reference
    * whichever member is met first. */
-  readonly namedAliases = new Set<string>()
+  readonly namedAliases: Set<string> = new JournaledSet<string>(this.#journal)
   /** Enum names refused at collection (non-string members): mapping a
    * value of the enum type re-refuses with TSL-E114 at the field site. Holds the
    * enum name, its bare member names and its qualified `Enum.Member` keys (T-CHK-26). */
-  readonly refusedEnums = new Set<string>()
+  readonly refusedEnums: Set<string> = new JournaledSet<string>(this.#journal)
   /** Names of the declarations the collection set aside after a contained checker panic (T-CHK-13): every reference to one,
    * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
    * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */
-  readonly unreadable = new Set<string>()
+  readonly unreadable: Set<string> = new JournaledSet<string>(this.#journal)
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
-  readonly expanding = new Set<number>()
+  readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
 
+  #indexDecl(id: string, decl: TsirTypeDecl): void {
+    if (decl.k === "union") {
+      this.#unions.add(id)
+      for (const variant of decl.variants) {
+        let unions = this.#variantTags.get(variant.record)
+        if (unions === undefined) this.#variantTags.set(variant.record, (unions = new Map()))
+        unions.set(id, decl.tagField)
+      }
+    } else if (decl.k === "record") {
+      const signature = fieldSignature(decl.fields)
+      let records = this.#recordsByShape.get(signature)
+      if (records === undefined) this.#recordsByShape.set(signature, (records = new Set()))
+      records.add(id)
+    }
+  }
+
+  #unindexDecl(id: string, decl: TsirTypeDecl): void {
+    if (decl.k === "union") {
+      this.#unions.delete(id)
+      for (const variant of decl.variants) {
+        const unions = this.#variantTags.get(variant.record)
+        unions?.delete(id)
+        if (unions?.size === 0) this.#variantTags.delete(variant.record)
+      }
+    } else if (decl.k === "record") {
+      const signature = fieldSignature(decl.fields)
+      const records = this.#recordsByShape.get(signature)
+      records?.delete(id)
+      if (records?.size === 0) this.#recordsByShape.delete(signature)
+    }
+  }
+
+  /** True when some name of `ids` maps to `id`. */
+  isNamed(id: TypeId): boolean {
+    return this.#namedCount.has(id)
+  }
+
+  /** The registered unions, in no particular order. */
+  *unions(): Iterable<TsirTypeDecl> {
+    for (const id of this.#unions) yield this.decls.get(id)!
+  }
+
+  /** The place of a declaration in the order `decls` iterates them. */
+  rankOf(id: string): number {
+    return this.decls.rankOf(id)!
+  }
+
+  /** The registered records whose fields have this signature, in no particular order. */
+  *recordsShaped(signature: string): Iterable<TsirTypeDecl> {
+    for (const id of this.#recordsByShape.get(signature) ?? []) yield this.decls.get(id)!
+  }
+
+  /** The tag fields of the registered unions that have `record` as a variant. */
+  variantTagFields(record: string): ReadonlySet<string> {
+    const unions = this.#variantTags.get(record)
+    return unions === undefined ? new Set() : new Set(unions.values())
+  }
+
   checkpoint(): TypeMapCheckpoint {
-    const decls = new Map(this.decls)
-    const ids = new Map(this.ids)
-    const aliases = new Map(this.aliases)
-    const namedAliases = new Set(this.namedAliases)
-    const refusedEnums = new Set(this.refusedEnums)
-    const unreadable = new Set(this.unreadable)
-    const expanding = new Set(this.expanding)
-    const snapshot: CheckpointData = { owner: this, atDecls: decls, atIds: ids, atAliases: aliases, atNamedAliases: namedAliases, atRefusedEnums: refusedEnums, atUnreadable: unreadable, atExpanding: expanding, atDiagnostics: this.diagnostics.length }
+    const snapshot: CheckpointData = { owner: this, mark: this.#journal.mark(), atDiagnostics: this.diagnostics.length }
     return snapshot as unknown as TypeMapCheckpoint
   }
 
-  /** Restore every cache IN PLACE (clear, then refill): a `Map` handed out by
-   * `declarations(ctx)` stays the live one. */
+  /** Restore every cache IN PLACE: a `Map` handed out by `declarations(ctx)`
+   * stays the live one. */
   rollback(checkpoint: TypeMapCheckpoint): void {
     const cp = checkpoint as unknown as CheckpointData
     if (cp.owner !== this) throw new Error("TypeMapCheckpoint belongs to another TypeMapContext")
-    const restoreMap = <K, V>(target: Map<K, V>, saved: ReadonlyMap<K, V>): void => {
-      target.clear()
-      for (const [key, value] of saved) target.set(key, value)
-    }
-    const restoreSet = <V>(target: Set<V>, saved: ReadonlySet<V>): void => {
-      target.clear()
-      for (const value of saved) target.add(value)
-    }
-    restoreMap(this.decls, cp.atDecls)
-    restoreMap(this.ids, cp.atIds)
-    restoreMap(this.aliases, cp.atAliases)
-    restoreSet(this.namedAliases, cp.atNamedAliases)
-    restoreSet(this.refusedEnums, cp.atRefusedEnums)
-    restoreSet(this.unreadable, cp.atUnreadable)
-    restoreSet(this.expanding, cp.atExpanding)
+    this.#journal.rollback(cp.mark)
     this.diagnostics.length = cp.atDiagnostics
   }
 }
 
 interface CheckpointData {
   readonly owner: TypeMapCaches
-  readonly atDecls: ReadonlyMap<string, TsirTypeDecl>
-  readonly atIds: ReadonlyMap<string, TypeId>
-  readonly atAliases: ReadonlyMap<string, TsirType | Diagnostic>
-  readonly atNamedAliases: ReadonlySet<string>
-  readonly atRefusedEnums: ReadonlySet<string>
-  readonly atUnreadable: ReadonlySet<string>
-  readonly atExpanding: ReadonlySet<number>
+  readonly mark: JournalMark
   readonly atDiagnostics: number
 }
 
@@ -180,6 +389,12 @@ export function declarations(ctx: TypeMapContext): ReadonlyMap<string, TsirTypeD
 /** The declaration-level refusals `collectTypeDecls` recorded, read-only. */
 export function declarationDiagnostics(ctx: TypeMapContext): readonly Diagnostic[] {
   return caches(ctx).diagnostics
+}
+
+/** The tag fields of the registered unions that have the record `record` as a variant (a literal of the variant record
+ * may carry the tag, which the union's constructor writes): an index the mapper keeps, not a walk of every declaration. */
+export function variantTagFields(ctx: TypeMapContext, record: string): ReadonlySet<string> {
+  return caches(ctx).variantTagFields(record)
 }
 
 /** The one writer outside the mapper (the Effect library adapter's data-class
@@ -1764,6 +1979,15 @@ function mapObject(
 const sameType = (a: TsirType, b: TsirType): boolean => shapeKey(a) === shapeKey(b)
 const shapeKey = (type: TsirType): string => JSON.stringify(type, (key, value) => (key === "readonly" ? undefined : value))
 
+/** A record's fields as one key: name, optionality and `shapeKey` of each, in name order. Two field lists with unique
+ * names have the same signature exactly when each field of one has a field of the other of the same name, optionality
+ * and `sameType` (what `namedRecordOf` matches), so the signature selects its candidates. */
+function fieldSignature(fields: readonly TsirField[]): string {
+  const keyed = fields.map((f) => [f.name, f.optional, shapeKey(f.type)] as const)
+  keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return JSON.stringify(keyed)
+}
+
 /** The collected NAMED union (a registered alias) whose tag field, tags and
  * variant fields equal these. */
 function namedUnionOf(
@@ -1772,7 +1996,6 @@ function namedUnionOf(
   variants: readonly TsirVariant[],
   memberDecls: readonly TsirTypeDecl[],
 ): TypeId | undefined {
-  const named = new Set(caches(ctx).ids.values())
   const matches: TypeId[] = []
   const wanted = new Map<string, readonly TsirField[]>()
   for (const [i, variant] of variants.entries()) {
@@ -1780,8 +2003,8 @@ function namedUnionOf(
     if (record === undefined || record.k !== "record") return undefined
     wanted.set(variant.tag, record.fields)
   }
-  for (const decl of caches(ctx).decls.values()) {
-    if (decl.k !== "union" || !named.has(decl.id) || decl.tagField !== tagField || decl.variants.length < variants.length) continue
+  for (const decl of caches(ctx).unions()) {
+    if (decl.k !== "union" || !caches(ctx).isNamed(decl.id) || decl.tagField !== tagField || decl.variants.length < variants.length) continue
     // Every wanted variant is one of the named union's (a union NARROWED by
     // control flow, `Policy` minus the tags already tested, is still a
     // `Policy` value: same Lean type, fewer possible constructors).
@@ -1803,15 +2026,18 @@ function namedUnionOf(
  * optionality, types), or undefined when none or several do. */
 function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
   if (fields.length === 0) return undefined
-  const named = new Set(caches(ctx).ids.values())
   const matches: TypeId[] = []
-  for (const decl of caches(ctx).decls.values()) {
-    if (decl.k !== "record" || !named.has(decl.id) || decl.fields.length !== fields.length) continue
+  // Only a record of the same field signature can match (the index of `decls` by signature, T-CHK-45); the check below
+  // is the definition, kept as it was.
+  for (const decl of caches(ctx).recordsShaped(fieldSignature(fields))) {
+    if (decl.k !== "record" || !caches(ctx).isNamed(decl.id) || decl.fields.length !== fields.length) continue
     const same = decl.fields.every((own) => {
       const given = fields.find((f) => f.name === own.name)
       return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
     })
     if (same) matches.push(decl.id)
+    // A second match already makes the answer "ambiguous" (T-CHK-45: N same-shape interfaces are N candidates).
+    if (matches.length > 1) return undefined
   }
   return matches.length === 1 ? matches[0] : undefined
 }
@@ -1821,8 +2047,13 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
  * variant, and the remaining fields must be the variant record's own (same
  * names, optionality and types). Undefined when no union claims them. */
 function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
-  for (const decl of caches(ctx).decls.values()) {
+  // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
+  // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
+  let found: { readonly id: TypeId; readonly rank: number } | undefined
+  for (const decl of caches(ctx).unions()) {
     if (decl.k !== "union") continue
+    const rank = caches(ctx).rankOf(decl.id)
+    if (found !== undefined && found.rank < rank) continue
     const tagged = fields.find((f) => f.name === decl.tagField)
     if (tagged === undefined || tagged.type.k !== "lit" || typeof tagged.type.value !== "string") continue
     const wantedTag = tagged.type.value
@@ -1835,9 +2066,9 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
       const given = rest.find((f) => f.name === own.name)
       return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
     })
-    if (same) return record.id
+    if (same) found = { id: record.id, rank }
   }
-  return undefined
+  return found?.id
 }
 
 /** The signatures and members of an object type, read once (T-CHK-29). `plainCall` is set only for a plain function type: exactly

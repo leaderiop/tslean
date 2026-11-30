@@ -19,7 +19,7 @@ import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
-import { declarations, exactStringLiteralOf, mapType, restListOf, type CheckerType } from "../types.ts"
+import { declarations, exactStringLiteralOf, mapType, restListOf, variantTagFields, type CheckerType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { assignedIdentifiers, lateCapturedWrite, type BindingRef } from "../ownership/captures.ts"
 import { checkIdentityEquality, isPrimitiveIdentityType } from "../ownership/identity.ts"
@@ -1253,16 +1253,20 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
   // optional field it names would read absent) — T-P2-50. The one exception
   // is the tag of a union the record is a variant of: the variant record
   // leaves it out, the union's constructor carries it.
+  // Both lookups are indexed (T-CHK-45): the record's slot names once per literal, and the tag fields from the mapper's
+  // index of unions by variant record, not a scan of the slots per key and of every declaration per literal.
   const record = declarations(ctx.types).get(decl)
-  const tagFields = new Set<string>()
-  for (const other of declarations(ctx.types).values()) {
-    if (other.k === "union" && other.variants.some((v) => v.record === decl)) tagFields.add(other.tagField)
-  }
-  const stray = record?.k === "record" ? fields.find((f) => !tagFields.has(f.name) && !record.fields.some((slot) => slot.name === f.name)) : undefined
+  const stray = record?.k === "record" ? strayKey(fields, record.fields, variantTagFields(ctx.types, decl)) : undefined
   if (stray !== undefined) {
     return refuseExpr(ctx, "TSL-E214", node, `object literal key ${JSON.stringify(stray.name)} is not a field of the record ${record!.name}`)
   }
   return { k: "object", decl, fields, type: { k: "ref", decl }, span: ctxSpan(ctx, node) }
+}
+
+/** The first key of the literal that is neither a slot of its record nor the tag of a union the record is a variant of. */
+function strayKey(fields: readonly ExprField[], slots: readonly { readonly name: string }[], tagFields: ReadonlySet<string>): ExprField | undefined {
+  const slotNames = new Set(slots.map((slot) => slot.name))
+  return fields.find((f) => !tagFields.has(f.name) && !slotNames.has(f.name))
 }
 
 /** A spread source of a `spreadMerge` must be a record whose optional keys are

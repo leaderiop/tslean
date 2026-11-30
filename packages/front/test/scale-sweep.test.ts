@@ -109,6 +109,32 @@ describe("size: a wide module is a result (T-CHK-16)", () => {
     expect(r.ms).toBeLessThan(BUDGET_MS)
   }, BUDGET_MS)
 
+  // T-CHK-45 (C09.48): lowering is linear in the declarations of a module. Each top-level declaration is lowered under a
+  // checkpoint of the type mapper; a checkpoint that copied the mapper's tables made N interfaces cost N x N entry copies
+  // (20,000 interfaces took about 50 s). The budget is far below that and far above a linear run under load.
+  it("20,000 interfaces in one module are extracted within 20 s (a checkpoint is a journal position, not a copy)", async () => {
+    const n = 20_000
+    const r = await run(range(n).map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }`).join("\n"))
+    expect(r.typeErrors).toEqual([])
+    expect([...r.counts]).toEqual([["typeOnly", n]])
+    expect(r.flows).toBe("ok")
+    expect(r.ms).toBeLessThan(20_000)
+  }, BUDGET_MS)
+
+  // Each object literal maps its type and checks its keys: the record of that shape, the record's slot names and the tag
+  // fields of the unions it is a variant of are index lookups, not a walk of every declaration per literal.
+  it("10,000 interfaces, each with an object literal of its record, are extracted within 20 s", async () => {
+    const n = 10_000
+    const source = range(n)
+      .map((i) => `export interface I${i} { readonly a${i}: number; readonly b: string }\nexport const v${i}: I${i} = { a${i}: ${i}, b: "s" }`)
+      .join("\n")
+    const r = await run(source)
+    expect(r.typeErrors).toEqual([])
+    expect([...r.counts]).toEqual([["typeOnly", n], ["extracted", n]])
+    expect(r.flows).toBe("ok")
+    expect(r.ms).toBeLessThan(20_000)
+  }, BUDGET_MS)
+
   it("a union of 5,000 members is extracted", async () => {
     const r = await run(`export type U = ${range(5_000).map((i) => `"m${i}"`).join(" | ")}\nexport const f = (u: U): number => (u === "m1" ? 1 : 2)`)
     expect(r.typeErrors).toEqual([])
