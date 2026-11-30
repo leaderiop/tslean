@@ -62,6 +62,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | C09.48 | **Performance.** `containFailure`'s whole-mapper checkpoint is quadratic in the declarations of a module (found by T-CHK-16) | T-CHK-45 |
 | C09.49 | **Crash (whole project, verify).** An overloaded function declaration yields one declaration row per signature under one id, and `verify` dies with a duplicate-declaration-id internal error; the current qadi cannot be censused | T-CHK-46 |
 | C09.50 | **Test evidence.** 64 `certain` wraps survive the all-reads panic sweep with no fixture or proof entry (found by the T-CHK-40 census) | T-CHK-47 |
+| C09.51 | **Hygiene.** Four catch-alls around checker reads in `mono.ts` and `lower/module.ts` swallow every error, not only the contained panic (found by T-CHK-EXIT) | T-CHK-48 |
 | C09.18 | `declIdFor` falls back to an absolute path outside the repository root (reachable for `files`-gathered declarations); found by the T-CHK-18 implementer | T-CHK-11 |
 
 ## Tasks
@@ -111,6 +112,7 @@ Callers hold branded handles and receive project-owned, decoded values. The type
 | [T-CHK-45](tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the declarations of a module: `containFailure`'s whole-mapper checkpoint becomes a journal | M |
 | [T-CHK-46](tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | M |
 | [T-CHK-47](tasks/T-CHK-47-census-survivors-get-a-fixture-or-a-proof.md) | The 64 census survivors of `call-flows.ts`, `expr.ts`, `module.ts` and `types.ts` that no table covers get a fixture or a proof (found by the T-CHK-40 census; filed under PROTOCOL §6.5) | L |
+| [T-CHK-48](tasks/T-CHK-48-mono-and-lowering-catch-the-panic-not-everything.md) | The four catch-alls around checker reads in `mono.ts` and `lower/module.ts` catch the contained panic, not every error (found by the T-CHK-EXIT measurement; filed under PROTOCOL §6.5) | S |
 | [T-CHK-EXIT](tasks/T-CHK-EXIT-chk-exit.md) | Exit gate, deletion check, test replacement, glossary | S |
 
 ★ `priority: critical-path` (soundness-bearing).
