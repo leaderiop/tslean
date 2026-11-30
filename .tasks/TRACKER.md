@@ -31,6 +31,7 @@ Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-TRK-38](epics/TRK/tasks/T-TRK-38-scale-translate-ratio-deterministic-under-load.md) | scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails |  | S | evidence | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
+| [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal |  | M | front | — |
 
 ## 3. External waits
 
@@ -38,7 +39,6 @@ Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, 
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P0-53 | `claimed` | wf10-impl-T-P0-53 | T-CHK-45 |
 | T-P0-64 | `todo` | — | T-TRK-16 |
 | T-P2-33 | `claimed` | wf10-impl-T-P2-33 | T-OUT-23, T-OUT-24 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
