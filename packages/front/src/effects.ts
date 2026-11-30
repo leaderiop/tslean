@@ -1,27 +1,34 @@
-import { exprParts, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt } from "@ts-lean/tsir"
+import { exprParts, isPrimitiveType, walkExpr, walkStmts, type DeclId, type LocalId, type Place, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirVisitor } from "@ts-lean/tsir"
 import { isFreshStorage, valueRoots, writeCallOf, type ValueRoots } from "./value-sources.ts"
 
 /** Refine every function's `EffectSummary.throws` to a fixpoint over the
  * module-local call graph (T-P0-10): a function throws if its body throws,
- * if it calls a function that (transitively) throws, if it calls an
+ * if it calls a function that (transitively) throws, or if it calls an
  * external — every external is conservatively throwing (`TsirExternal.throws`
- * records a thrown type, never "does not throw") — or if it calls a function
- * VALUE whose body it does not see, or hands a throwing same-program function
- * to a library model as a value (T-P0-50, {@link functionValueThrows}).
+ * records a thrown type, never "does not throw"). A function VALUE throws
+ * where it is named (T-P0-50, {@link functionValueThrows}): a function that
+ * names a throwing function as a value, or reads a constant that holds one,
+ * throws; a call through a function-typed local is parametric. Constants are
+ * nodes of the fixpoint for that (their initialiser's facts), never written.
  * Monotone booleans, so the iteration terminates. */
 export function refineThrowEffects(program: TsirProgram): TsirProgram {
   const functions = program.modules.flatMap((m) => m.functions)
-  const functionIds: ReadonlySet<string> = new Set(functions.map((fn) => fn.id))
+  const constants = program.modules.flatMap((m) => m.constants)
+  const decls = valueDecls(program)
   const throwsOf = new Map<DeclId, boolean>()
   const calleesOf = new Map<DeclId, DeclId[]>()
   const callsExternal = new Map<DeclId, boolean>()
 
-  for (const fn of functions) {
+  const nodes: ReadonlyArray<readonly [DeclId, (visitor: TsirVisitor) => void]> = [
+    ...functions.map((fn) => [fn.id, (visitor: TsirVisitor) => walkStmts(fn.body, visitor)] as const),
+    ...constants.map((constant) => [constant.id, (visitor: TsirVisitor) => walkExpr(constant.value, visitor)] as const),
+  ]
+  for (const [id, walk] of nodes) {
     const direct = { hasThrow: false, externals: [] as string[], callees: [] as DeclId[] }
-    walkBody(fn.body, direct, functionIds)
-    throwsOf.set(fn.id, direct.hasThrow)
-    calleesOf.set(fn.id, direct.callees)
-    callsExternal.set(fn.id, direct.externals.length > 0)
+    walk(directVisitor(direct, decls))
+    throwsOf.set(id, direct.hasThrow)
+    calleesOf.set(id, direct.callees)
+    callsExternal.set(id, direct.externals.length > 0)
   }
 
   // Fixpoint: a function throws when any transitive callee throws, or when
@@ -29,16 +36,16 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
   let changed = true
   while (changed) {
     changed = false
-    for (const fn of functions) {
-      if (throwsOf.get(fn.id) === true) continue
-      if (callsExternal.get(fn.id) === true) {
-        throwsOf.set(fn.id, true)
+    for (const [id] of nodes) {
+      if (throwsOf.get(id) === true) continue
+      if (callsExternal.get(id) === true) {
+        throwsOf.set(id, true)
         changed = true
         continue
       }
-      for (const callee of calleesOf.get(fn.id) ?? []) {
+      for (const callee of calleesOf.get(id) ?? []) {
         if (throwsOf.get(callee) === true) {
-          throwsOf.set(fn.id, true)
+          throwsOf.set(id, true)
           changed = true
           break
         }
@@ -59,14 +66,13 @@ export function refineThrowEffects(program: TsirProgram): TsirProgram {
  * summary agrees with the typed `TsirFunction.throws` of `throws.ts`. (The
  * previous hand-rolled walk skipped every untagged `{ name, value }` field
  * record, so a call in an object literal was invisible here.) */
-function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }, functionIds: ReadonlySet<string>): void {
-  const lambdas = lambdaLocals(body)
-  walkStmts(body, {
+function directVisitor(state: { hasThrow: boolean; externals: string[]; callees: DeclId[] }, decls: ValueDecls): TsirVisitor {
+  return {
     stmt: (statement) => {
       if (statement.k === "throw") state.hasThrow = true
     },
     expr: (expr) => {
-      if (expr.k === "call" && functionIds.has(String(expr.callee))) state.callees.push(expr.callee as DeclId)
+      if (expr.k === "call" && decls.functions.has(String(expr.callee))) state.callees.push(expr.callee as DeclId)
       if (expr.k === "extCall") {
         state.externals.push(expr.ext)
         // Every external is conservatively throwing (T-P0-41). `TsirExternal.throws`
@@ -77,72 +83,72 @@ function walkBody(body: readonly TsirStmt[], state: { hasThrow: boolean; externa
         // that cannot throw in JavaScript is not a throw site there (params.ts).
         state.hasThrow = true
       }
-      for (const site of functionValueThrows(expr, lambdas, functionIds)) {
+      for (const site of functionValueThrows(expr, decls)) {
         if (site.k === "unknown") state.hasThrow = true
         else state.callees.push(site.decl)
       }
     },
-  })
+  }
 }
 
 // --- throws through function values (T-P0-50) ---------------------------------
 
+/** The value declarations of a program, by id: its functions and its constants. */
+export interface ValueDecls {
+  readonly functions: ReadonlySet<string>
+  readonly constants: ReadonlySet<string>
+}
+
+export function valueDecls(program: TsirProgram): ValueDecls {
+  return {
+    functions: new Set(program.modules.flatMap((m) => m.functions.map((fn) => fn.id))),
+    constants: new Set(program.modules.flatMap((m) => m.constants.map((constant) => constant.id))),
+  }
+}
+
 /** A throw a site can raise through a function VALUE: `unknown` when the body
- * that runs is not known (its thrown type is unknown), `decl` when the value is
- * a same-program function, which throws what that function throws. */
+ * that runs is not known (its thrown type is unknown), `decl` when the value
+ * comes from a same-program function or constant, which throws what that
+ * declaration throws (an edge of the fixpoint). */
 export type FunctionValueThrow = { readonly k: "unknown" } | { readonly k: "decl"; readonly decl: DeclId }
 
 const UNKNOWN_SITE: FunctionValueThrow = { k: "unknown" }
 
-/** The locals a body binds ONCE to a lambda literal (`const g = (y) => …`;
- * local ids are unique within a function). Calling one, or handing it to a
- * library model, runs a body the total walk already visits in place, so its
- * throws are counted there and the call adds none. */
-export function lambdaLocals(body: readonly TsirStmt[]): ReadonlySet<LocalId> {
-  const out = new Set<LocalId>()
-  walkStmts(body, {
-    stmt: (statement) => {
-      if (statement.k === "let" && !statement.mutable && statement.init?.k === "lambda") out.add(statement.id)
-    },
-  })
-  return out
-}
-
 /** What `expr` can throw through a function value (T-P0-50), beyond the walk's
  * own `throw` statements, same-program calls and externals. `types.ts` maps
  * every function type with `throws: null`, so a function value's type says
- * nothing about what it throws:
- * - a `call` whose callee is not a same-program function — a parameter, a
- *   local, a function-typed constant (`const pick = c ? f : g`) — throws an
- *   unknown value, unless the callee is a {@link lambdaLocals} local;
- * - a `libCall` handed a function-typed operand that is not a lambda literal
- *   (a literal's body is walked in place) may call it: a same-program function
- *   throws what it throws (`xs.map(check)`), any other value an unknown value.
- * An `extCall`'s operands need no entry: every external already throws an
- * unknown value. Over-approximates (a model that never calls its operand,
- * `xs.indexOf(f)`), which can only refuse more. */
-export function functionValueThrows(expr: TsirExpr, lambdas: ReadonlySet<LocalId>, functionIds: ReadonlySet<string>): readonly FunctionValueThrow[] {
+ * nothing about what it throws; the summaries count a function value where it
+ * is NAMED instead of where it is called:
+ * - a same-program function used as a value anywhere (`xs.map(check)`,
+ *   `apply(check, x)`, `{ h: check }`, `return check`): whoever receives it may
+ *   call it, so the declaration that names it throws what it throws;
+ * - a constant that may hold a function (a function-typed one, or any other
+ *   non-primitive one: `{ run: check }`, `[check]`), read or called: the
+ *   constant's initialiser is a node of the fixpoint, so the reader throws what
+ *   the functions it names throw (`const pick = c ? check : ok`);
+ * - a lambda literal: its body is walked in place, where it is written.
+ * Every function value comes from one of these (or from an external, which
+ * throws an unknown value by itself), so a call through a function-typed LOCAL
+ * (a parameter, a `let`, a lambda, catch or loop binding) or a record field is
+ * PARAMETRIC and adds nothing at the call: the declaration that supplied the
+ * value counted its throw. That is also how the translator types it: under the
+ * declaration's own error type (`_ → JsResult ε _`: `funs.ts` `errorTypeOf`,
+ * `program.ts` `carriesLocalFunction`). A `v:` reference that names no program
+ * declaration throws an unknown value. Over-approximates (a function named and
+ * never called; a constant's initialiser evaluated at load), which can only
+ * refuse more. */
+export function functionValueThrows(expr: TsirExpr, decls: ValueDecls): readonly FunctionValueThrow[] {
   if (expr.k === "call") {
     const callee = String(expr.callee)
-    return functionIds.has(callee) || lambdas.has(callee as LocalId) ? [] : [UNKNOWN_SITE]
+    if (callee.startsWith("l:") || decls.functions.has(callee)) return []
+    return decls.constants.has(callee) ? [{ k: "decl", decl: callee as DeclId }] : [UNKNOWN_SITE]
   }
-  if (expr.k !== "libCall") return []
-  const out: FunctionValueThrow[] = []
-  for (const part of exprParts(expr)) {
-    if (Array.isArray(part)) continue
-    const operand = part as TsirExpr
-    if (operand.type.k !== "fn" || operand.k === "lambda") continue
-    if (operand.k === "var") {
-      const ref = String(operand.ref)
-      if (lambdas.has(ref as LocalId)) continue
-      if (functionIds.has(ref)) {
-        out.push({ k: "decl", decl: ref as DeclId })
-        continue
-      }
-    }
-    out.push(UNKNOWN_SITE)
-  }
-  return out
+  if (expr.k !== "var") return []
+  const ref = String(expr.ref)
+  if (!ref.startsWith("v:")) return []
+  if (decls.functions.has(ref)) return expr.type.k === "fn" ? [{ k: "decl", decl: ref as DeclId }] : []
+  if (decls.constants.has(ref)) return isPrimitiveType(expr.type) ? [] : [{ k: "decl", decl: ref as DeclId }]
+  return expr.type.k === "fn" ? [UNKNOWN_SITE] : []
 }
 
 // --- parameter mutation (T-P0-40) --------------------------------------------

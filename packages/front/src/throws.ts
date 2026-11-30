@@ -1,19 +1,21 @@
-import { programTypeTable, unaliased, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType } from "@ts-lean/tsir"
+import { programTypeTable, unaliased, walkExpr, walkStmts, type DeclId, type TsirFunction, type TsirProgram, type TsirType, type TsirVisitor } from "@ts-lean/tsir"
 import { builtinRef, libCallThrows, type TypeResolver } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import { functionValueThrows, lambdaLocals } from "./effects.ts"
+import { functionValueThrows, valueDecls, type ValueDecls } from "./effects.ts"
 import type { LibraryRegistry } from "./registry/index.ts"
 
 /** Thrown-type analysis and catch policy (T-P0-18, review D-7).
  *
  * Every TsirFunction's `throws` becomes the union of thrown value types:
  * types thrown by the body's `throw` statements, types thrown by callees
- * (call-graph fixpoint), `unknown` for opaque external callees, the
+ * (call-graph fixpoint), `unknown` for opaque external callees, and the
  * named built-in errors recorded on registry entries (`reduce` on empty →
- * TypeError), and what a function VALUE throws (T-P0-50,
- * `functionValueThrows` in `effects.ts`): `unknown` for a call through a value
- * whose body is not known, the function's own thrown types for a same-program
- * function handed to a library model (`xs.map(check)`). A `catch` over a thrown union that includes the unknown is a
+ * TypeError). A function VALUE throws where it is named (T-P0-50,
+ * `functionValueThrows` in `effects.ts`): a function that names a same-program
+ * function as a value (`xs.map(check)`, `apply(check, x)`) throws that
+ * function's types, a reader of a constant that holds one the types of the
+ * functions its initialiser names, and a call through a function-typed local
+ * is parametric (the declaration that supplied the value counted it). A `catch` over a thrown union that includes the unknown is a
  * trust point on an untyped value: it is refused (TSL-E239). The D-7
  * rethrow-only escape is unrepresentable in v0 — the catch binding is
  * unknown-typed, so even `throw e` refuses at value level (TSL-E101) — and
@@ -24,7 +26,8 @@ import type { LibraryRegistry } from "./registry/index.ts"
 
 export interface ThrownAnalysis {
   /** DeclId → distinct thrown types (first-seen order, structurally
-   * deduplicated). */
+   * deduplicated). Constants have entries too: what calling the function
+   * values their initialiser names can throw (T-P0-50). */
   readonly thrownByFn: ReadonlyMap<DeclId, readonly TsirType[]>
   /** Catch handlers refused by the policy. */
   readonly violations: readonly ThrownViolation[]
@@ -84,23 +87,22 @@ interface DirectFacts {
  * the function calls the lambda (a `map`/`reduce` callback), so a `throw`,
  * call, external or `try` in them belongs to the function (T-P0-30); a lambda
  * that is never called over-approximates. */
-function collectDirect(fn: TsirFunction, registry: LibraryRegistry, types: TypeResolver, functionIds: ReadonlySet<string>): DirectFacts {
+function collectDirect(walk: (visitor: TsirVisitor) => void, registry: LibraryRegistry, types: TypeResolver, decls: ValueDecls): DirectFacts {
   const thrown: TsirType[] = []
   const callees: string[] = []
   let callsExternal = false
   let hasTry = false
   const libThrows: string[] = []
-  const lambdas = lambdaLocals(fn.body)
 
-  walkStmts(fn.body, {
+  walk({
     stmt: (statement) => {
       if (statement.k === "throw") mergeThrown(thrown, [statement.value.type])
       if (statement.k === "try") hasTry = true
     },
     expr: (expr) => {
-      if (expr.k === "call" && functionIds.has(String(expr.callee))) callees.push(expr.callee)
+      if (expr.k === "call" && decls.functions.has(String(expr.callee))) callees.push(expr.callee)
       if (expr.k === "extCall") callsExternal = true
-      for (const site of functionValueThrows(expr, lambdas, functionIds)) {
+      for (const site of functionValueThrows(expr, decls)) {
         if (site.k === "unknown") mergeThrown(thrown, [UNKNOWN_THROWN])
         else callees.push(site.decl)
       }
@@ -131,13 +133,18 @@ export function analyzeThrownTypes(
   const violations: ThrownViolation[] = []
 
   const types = programTypeResolver(program)
-  const functionIds: ReadonlySet<string> = new Set(functions.map((fn) => fn.id))
+  const decls = valueDecls(program)
   for (const fn of functions) {
-    const direct = collectDirect(fn, registry, types, functionIds)
+    const direct = collectDirect((visitor) => walkStmts(fn.body, visitor), registry, types, decls)
     thrownByFn.set(fn.id, direct.thrown)
     calleesByFn.set(fn.id, direct.callees)
     externalByFn.set(fn.id, direct.callsExternal)
     hasTryByFn.set(fn.id, direct.hasTry)
+  }
+  for (const constant of program.modules.flatMap((m) => m.constants)) {
+    const direct = collectDirect((visitor) => walkExpr(constant.value, visitor), registry, types, decls)
+    thrownByFn.set(constant.id, direct.thrown)
+    calleesByFn.set(constant.id, direct.callees)
   }
 
   // Fixpoint: merge callee sets into callers until stable.

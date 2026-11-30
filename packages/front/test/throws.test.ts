@@ -3,7 +3,7 @@ import { extractProgram } from "../src/extract.ts"
 import { analyzeThrownTypes } from "../src/throws.ts"
 import { LibraryRegistry } from "../src/registry/index.ts"
 import type { TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
-import { BOOM, callThrower, exprPositions, lit, meta, NUM, span, stmtPositions, syntheticProgram, THROWER } from "../../tsir/test/support/positions.ts"
+import { BOOM, exprPositions, lit, meta, NUM, span, stmtPositions, syntheticProgram, THROWER } from "../../tsir/test/support/positions.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -147,77 +147,98 @@ describe("thrown-type walk is complete (T-P0-33)", () => {
   })
 })
 
-/** T-P0-50: a call through a function VALUE (a parameter, a function-typed
- * constant) and a function handed to a library model as a value can throw in
- * JavaScript. `types.ts` maps every function type with `throws: null`, so the
- * thrown-type analysis counts them itself: an unknown value when the body is
- * not known, the function's own thrown type for a same-program function. */
+/** T-P0-50: a function VALUE can throw in JavaScript, and `types.ts` maps every
+ * function type with `throws: null`, so the thrown-type analysis counts a
+ * function value where it is NAMED: a same-program function used as a value
+ * (`xs.map(check)`, `apply(check, x)`), a constant that holds one (read or
+ * called), a lambda literal (its body, in place). A call through a
+ * function-typed local (a parameter) is parametric: the supplier counted it,
+ * and the translator types it under the caller's own `ε`. */
 describe("thrown types through function values (T-P0-50)", () => {
   const UNKNOWN = { k: "opaque", origin: { k: "lib", name: "unknown" } }
   const FN: TsirType = { k: "fn", params: [NUM], result: NUM, throws: null }
   const ARR: TsirType = { k: "array", elem: NUM, readonly: false }
+  const REC: TsirType = { k: "ref", decl: "t:input.ts#Holder" as never }
   const xs: TsirExpr = { k: "var", ref: "l:caller_xs" as never, type: ARR, span }
   const mapOf = (callback: TsirExpr): TsirExpr => ({ k: "libCall", model: "lib:es/Array#prototype.map" as never, form: "Array.map" as never, receiver: xs, args: [callback], type: ARR, span })
   const fnVar = (ref: string): TsirExpr => ({ k: "var", ref: ref as never, type: FN, span })
-  const callOf = (callee: string): TsirExpr => ({ k: "call", callee: callee as never, args: [lit(1)], ...meta })
+  const callOf = (callee: string, args: readonly TsirExpr[] = [lit(1)]): TsirExpr => ({ k: "call", callee: callee as never, args, ...meta })
   const lambda = (body: TsirExpr): TsirExpr => ({ k: "lambda", params: [], body, captures: [], type: FN, span })
-  const bindLambda = (id: string, body: TsirExpr, mutable = false): TsirStmt => ({ k: "let", id: id as never, name: id, type: FN, mutable, init: lambda(body) })
+  const holder = (run: TsirExpr): TsirExpr => ({ k: "object", decl: "t:input.ts#Holder" as never, fields: [{ name: "run", value: run }], type: REC, span })
+  const constant = (name: string, type: TsirType, value: TsirExpr) => ({ id: `v:input.ts#${name}`, name, exported: true, type, value, span })
 
-  /** The thrown union of `caller` in a program with `thrower` (throws "boom") and `quiet` (throws nothing). */
-  const thrownOf = (body: readonly TsirStmt[]) => {
+  /** The thrown unions of a program with `thrower` (throws "boom"), `quiet` (throws nothing), `apply` (calls its
+   * function parameter), constants naming them, and `caller` (the body under test). */
+  const analyze = (body: readonly TsirStmt[]) => {
     const program = syntheticProgram([
       { name: "thrower", body: [{ k: "throw", value: { k: "lit", value: "boom", type: BOOM, span } }] },
       { name: "quiet", body: [{ k: "return", value: lit(0) }] },
-      { name: "caller", params: [{ name: "f", type: FN }, { name: "xs", type: ARR }], body },
+      { name: "apply", params: [{ name: "g", type: FN }], body: [{ k: "return", value: callOf("l:apply_g") }] },
+      { name: "caller", params: [{ name: "f", type: FN }, { name: "xs", type: ARR }, { name: "o", type: REC }], body },
     ])
-    return analyzeThrownTypes(program, new LibraryRegistry([])).thrownByFn.get("v:input.ts#caller" as never)
+    ;(program.modules[0] as unknown as { constants: unknown[] }).constants = [
+      constant("PICK", FN, fnVar(THROWER)),
+      constant("CHAIN", FN, fnVar("v:input.ts#PICK")),
+      constant("BOX", REC, holder(fnVar(THROWER))),
+      constant("FINE", FN, fnVar("v:input.ts#quiet")),
+      constant("N", NUM, callOf(THROWER)),
+    ]
+    return analyzeThrownTypes(program, new LibraryRegistry([]))
   }
+  const thrownOf = (body: readonly TsirStmt[]) => analyze(body).thrownByFn.get("v:input.ts#caller" as never)
 
-  const unknownShapes: ReadonlyArray<readonly [string, TsirExpr]> = [
-    ["a call through a parameter", callOf("l:caller_f")],
-    ["a call through a function-typed constant", callOf("v:input.ts#pick")],
-    ["a parameter handed to a library model", mapOf(fnVar("l:caller_f"))],
-    ["a function-typed constant handed to a library model", mapOf(fnVar("v:input.ts#pick"))],
-    ["a function-typed field handed to a library model", mapOf({ k: "field", obj: fnVar("l:caller_o"), name: "h", optionalChain: false, type: FN, span })],
+  const throwingShapes: ReadonlyArray<readonly [string, TsirExpr]> = [
+    ["a throwing function handed to a library model", mapOf(fnVar(THROWER))],
+    ["a throwing function handed to a same-program function", callOf("v:input.ts#apply", [fnVar(THROWER)])],
+    ["a throwing function stored in a record", holder(fnVar(THROWER))],
+    ["a call through a constant naming a throwing function", callOf("v:input.ts#PICK")],
+    ["a call through a chain of constants", callOf("v:input.ts#CHAIN")],
+    ["a constant naming a throwing function handed to a library model", mapOf(fnVar("v:input.ts#PICK"))],
+    ["a read of a record constant holding a throwing function", { k: "var", ref: "v:input.ts#BOX" as never, type: REC, span }],
   ]
-  for (const [shape, probe] of unknownShapes) {
-    it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))(`${shape} throws unknown in statement position %s`, (_name, mk) => {
-      expect(thrownOf([mk(probe)])).toContainEqual(UNKNOWN)
+  for (const [shape, probe] of throwingShapes) {
+    it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))(`${shape} throws its type in statement position %s`, (_name, mk) => {
+      expect(thrownOf([mk(probe)])).toContainEqual(BOOM)
     })
-    it.each(exprPositions.map(([name, mk]) => [name, mk] as const))(`${shape} throws unknown in expression position %s`, (_name, mk) => {
-      expect(thrownOf([{ k: "expr", expr: mk(probe) }])).toContainEqual(UNKNOWN)
+    it.each(exprPositions.map(([name, mk]) => [name, mk] as const))(`${shape} throws its type in expression position %s`, (_name, mk) => {
+      expect(thrownOf([{ k: "expr", expr: mk(probe) }])).toContainEqual(BOOM)
     })
   }
 
-  it.each(stmtPositions.map(([name, mk]) => [name, mk] as const))("a throwing function handed to a library model throws its type in statement position %s", (_name, mk) => {
-    expect(thrownOf([mk(mapOf(fnVar(THROWER)))])).toContainEqual(BOOM)
-  })
-  it.each(exprPositions.map(([name, mk]) => [name, mk] as const))("a throwing function handed to a library model throws its type in expression position %s", (_name, mk) => {
-    expect(thrownOf([{ k: "expr", expr: mk(mapOf(fnVar(THROWER))) }])).toContainEqual(BOOM)
-  })
-
-  it("exact unions: a throwing function handed to a model throws its own type only; a parameter call the unknown only", () => {
+  it("exact unions: the named function's own type, and the unknown for a function value that names no declaration", () => {
     expect(thrownOf([{ k: "return", value: mapOf(fnVar(THROWER)) }])).toEqual([BOOM])
-    expect(thrownOf([{ k: "return", value: callOf("l:caller_f") }])).toEqual([UNKNOWN])
+    expect(thrownOf([{ k: "return", value: callOf("v:input.ts#apply", [fnVar(THROWER)]) }])).toEqual([BOOM])
+    expect(thrownOf([{ k: "return", value: callOf("v:input.ts#PICK") }])).toEqual([BOOM])
+    expect(thrownOf([{ k: "return", value: callOf("v:input.ts#missing") }])).toEqual([UNKNOWN])
+    expect(thrownOf([{ k: "return", value: mapOf(fnVar("v:input.ts#missing")) }])).toEqual([UNKNOWN])
   })
 
-  it("a catch over a call through a parameter is refused TSL-E239", () => {
-    const program = syntheticProgram([{ name: "guarded", params: [{ name: "f", type: FN }], body: [{ k: "try", body: [{ k: "return", value: callOf("l:guarded_f") }], catchBinding: null, handler: [{ k: "return", value: lit(0) }], finalizer: null }] }])
-    expect(analyzeThrownTypes(program, new LibraryRegistry([])).violations.map((v) => v.code)).toEqual(["TSL-E239"])
+  it("controls: parametric function values, non-throwing ones and a primitive constant add nothing", () => {
+    for (const value of [
+      callOf("l:caller_f"),
+      mapOf(fnVar("l:caller_f")),
+      mapOf({ k: "field", obj: { k: "var", ref: "l:caller_o" as never, type: REC, span }, name: "run", optionalChain: false, type: FN, span }),
+      mapOf(lambda(lit(1))),
+      mapOf(fnVar("v:input.ts#quiet")),
+      callOf("v:input.ts#apply", [fnVar("v:input.ts#quiet")]),
+      callOf("v:input.ts#FINE"),
+      // A primitive constant holds no function: its initialiser's throw is not the reader's.
+      { k: "var", ref: "v:input.ts#N" as never, type: NUM, span },
+      // A function's own call is the call edge, not a value use.
+      callOf("v:input.ts#quiet"),
+    ] as TsirExpr[]) {
+      expect(thrownOf([{ k: "return", value }]), JSON.stringify(value).slice(0, 80)).toEqual([])
+    }
+    // The function that calls its parameter is parametric itself.
+    expect(analyze([]).thrownByFn.get("v:input.ts#apply" as never)).toEqual([])
   })
 
-  it("controls: a once-bound lambda local, a lambda literal and a non-throwing function add nothing", () => {
-    expect(thrownOf([bindLambda("l:caller_g", lit(1)), { k: "return", value: callOf("l:caller_g") }])).toEqual([])
-    expect(thrownOf([bindLambda("l:caller_g", lit(1)), { k: "return", value: mapOf(fnVar("l:caller_g")) }])).toEqual([])
-    expect(thrownOf([{ k: "return", value: mapOf(lambda(lit(1))) }])).toEqual([])
-    expect(thrownOf([{ k: "return", value: mapOf(fnVar("v:input.ts#quiet")) }])).toEqual([])
-    expect(thrownOf([{ k: "return", value: callOf("v:input.ts#quiet") }])).toEqual([])
-    // A non-function operand is not a function value.
-    expect(thrownOf([{ k: "return", value: mapOf(lit(1)) }])).toEqual([])
-  })
-
-  it("a lambda local's own throw is counted once, through its body; a reassignable one is a value of unknown body", () => {
-    expect(thrownOf([bindLambda("l:caller_g", callThrower), { k: "return", value: callOf("l:caller_g") }])).toEqual([BOOM])
-    expect(thrownOf([bindLambda("l:caller_g", lit(1), true), { k: "return", value: callOf("l:caller_g") }])).toEqual([UNKNOWN])
+  it("a catch over a function value: parametric is accepted, a constant naming a thrower is a known union", () => {
+    const tryOver = (value: TsirExpr): TsirStmt => ({ k: "try", body: [{ k: "return", value }], catchBinding: null, handler: [{ k: "return", value: lit(0) }], finalizer: null })
+    expect(analyze([tryOver(callOf("l:caller_f"))]).violations).toEqual([])
+    const known = analyze([tryOver(callOf("v:input.ts#PICK"))])
+    expect(known.violations).toEqual([])
+    expect(known.thrownByFn.get("v:input.ts#caller" as never)).toEqual([BOOM])
+    expect(analyze([tryOver(callOf("v:input.ts#missing"))]).violations.map((v) => v.code)).toEqual(["TSL-E239"])
   })
 })
