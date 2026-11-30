@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-48 — Re-admit the unaliased interior assignment
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions), T-P2-31 (local builders)
 
 ## Why
@@ -161,3 +161,16 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
 - Regenerated artifacts: unchanged.
 - Deviations: none (every edited path is in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty).
 - Next: reviewer re-runs `receiver-mutation.test.ts`, the two one-arm `cond` mutants and the cheap gates, then rebases and runs the full gate once.
+
+### 2026-11-30T10:36Z · wf14-rev-T-P0-48 · review → done (approved)
+- Reviewed: branch `tsl/T-P0-48-interior-assignment` at e9a27290 (base 5ab8c417), worktree `../tsl-T-P0-48`; §9 steps 1-5, independently of the implementer's log.
+- Step 1: diff inside `touches` (7 paths: task file, `receiver-mutation.ts`, its test, `fixtures/receiver-mutation/input.ts`, `fixtures/receiver-mutation/interior/{input.ts,tsconfig.json}`, `fresh-shapes.test.ts`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F4 (`keptFrozenElse`, call in the else arm) is as described; deviations 1-3 of the first entry stay accepted (each only refuses more). No spec, no CCR, no regenerated artifact changes.
+- Step 2 (acceptance, re-run): AC1 `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 52 passed (the five probes TSL-E314, `keptFrozen*` TSL-E314); `pnpm vitest run packages/translate/test/fresh-shapes.test.ts -t T-P0-48` → exit 0, 1 passed | 7 skipped (Node-vs-Lean `#guard`s incl. `readmitBump` = `{ n: 1 }`). AC2: see step 5.
+- Step 3 (mutations of `receiver-mutation.ts`, each against `receiver-mutation.test.ts` (+ `fresh-shapes.test.ts` for the last five), restored, `git status` clean): `cond` then-arm only → KILLED (`keptFrozenElse`); `cond` else-arm only → KILLED (`keptFrozenArm`); `cond` either arm (`||`) → KILLED (`keptFrozenArm`); index-read key not visited → KILLED; frame check reduced to `declared.has` → KILLED; any-depth field place admitted (root via `placeRoot`) → KILLED (`interiorNested`, `keptNested`); `spreadMerge` not admitted → SURVIVES (conservative: refuses more, not a soundness hole; no admitted `{ ...a, ...b }` row pins the admission. Nit, not blocking).
+- Step 3 (throwaway probes at the extractor, removed): `[o] = [Object.freeze(…)]` / `({ o } = …)` TSL-E215; `for (o of …)` on an existing `let` TSL-E230; `for (k in o)` TSL-E233; `var o` TSL-E231; `typeof o` (bare `o`) TSL-E314; a shadowing inner `let o = Object.freeze(…) as …` TSL-E314; `o.n ??= 4` TSL-E214; `let o = { a: q }; o.a = { n: 3 }; return q.n + o.a.n`, `p.m = o.n; o.n = 9; return p.m`, `o["n"] = 2` extracted (each JS-equal under value semantics: no second name reaches the updated object).
+- Step 4 (cheap gates, pre-rebase): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch, by design); `node scripts/check-translate-imports.mjs` → 0; `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+- Step 5: rebased onto main 8c202d6c (104 commits, none in this diff's files) → 419afcd4; `pnpm install --offline --frozen-lockfile` ok; `.lake` refreshed from the primary checkout. R4: `fixtures/golden/**` listed; `gen-tsir-goldens.mjs --check` → 51 byte-identical, `gen-corpus-lean.mjs --check` → 138 byte-identical after the rebase (nothing to regenerate; the digest is not listed and its inputs are unchanged).
+- Full run: `pnpm check` (detached, worktree, 419afcd4) → exit 1: every step through 79 ok; check-step 80-drt-pr FAILED with `divergences 0, flaky 0, harness 210` (`node runner: module did not load within 60000 ms`, `volume-quote.ts#total`/`#totalOrZero`), at load average 210 (`/proc/loadavg` 209.93 131.53 70.65); the gate aborted there. §11.10: step 80 re-run alone → `drt: PASS`, `divergences 0, flaky 0, harness 0` (load 116-161). The steps the abort skipped, run individually on the same tree: 80-lake-oracle, 81-lean-scenarios, 82-lean-seam, 83-builtin-ids, 84-translate-imports, 85-extract-callers, 90-report-claims → all status 0; `node scripts/run-check.mjs --vitest-only` → ratchet OK: 12084 tests, 3 failed (the 3 KNOWN-FAILURE `evaluate-decision.differential` tests), 0 unexpected, exit 3 (PARTIAL by design).
+- Baseline-only: yes (the only non-baseline failure was the load-induced DRT harness timeout, which passes alone).
+- Main moved after the run by 721318be (a plan commit: a task file and the trackers, no code); rebased onto it, nothing to re-run.
+- Open: nit (not filed): an admitted `{ ...a, ...b }` row would pin the `spreadMerge` admission.
