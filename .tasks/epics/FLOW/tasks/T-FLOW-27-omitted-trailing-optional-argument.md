@@ -3,7 +3,7 @@ id: T-FLOW-27
 title: "A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: wf7-impl-T-FLOW-27
 claimed_at: 2026-11-30T00:10:24Z
 size: S
@@ -152,3 +152,14 @@ export const callOmit = (n: number): number => optParam(n)
 - Flakes: drt.test.ts fake-lake test (above). Load: 9.88 12.55 11.52 at full-check start, 8.36 9.47 10.42 at end.
 - Deviations: scope amendment `vitest.config.ts` (§6.3, above); plan commit 3234a6d9 adds the V8 edge T-FLOW-28 -> T-FLOW-27.
 - Open: none. Next: reviewer: re-run `tests/vitest-projects.test.ts`, the test file in the spawning project, and the full check on the rebased tree.
+
+### 2026-11-30T02:45Z · wf7-rev-T-FLOW-27 · review → done (approved)
+- Reviewed: tip d4731d6d, already on main 3234a6d9 (merge-base = main; no rebase needed), from the task worktree. Tracker diff on the branch is empty. `git diff --stat main...HEAD`: only `touches` paths and this file. F2 diff: one `SPAWNING_TESTS` line in `vitest.config.ts` (the list is not sorted, so placement next to `callee-option-unwrap.test.ts` is fine); `expr.ts` and the test unchanged since the last review.
+- Deviations judged: 1. `vitest.config.ts` scope amendment (§6.3): required by F2, justified. 2. Plan commit 3234a6d9 (T-FLOW-28 `depends_on` gains T-FLOW-27, `.tasks/TRACKER.md` regenerated): the ordering edge the F2 finding asked for; T-FLOW-28 is `claimed` (not in-progress, as F2 said), edge on a claimed task is accepted by `check-plan.mjs` (526 valid; the V9 active-overlap warning remains, ordered by the edge). Accepted.
+- Re-run (reviewer): `pnpm vitest run tests/vitest-projects.test.ts` -> 0, 7 passed. `pnpm vitest run --project spawning packages/translate/test/omitted-optional-argument.test.ts` -> 0, 5 passed; `--project unit` on that file finds no test file (excluded). `pnpm vitest run packages/translate` -> 0, 89 files, 1041 passed. `gen-tsir-goldens --check` -> 0, `gen-corpus-lean --check` -> 0.
+- Mutations (private scratch script, files restored, `git status` clean): F2 entry removed from `SPAWNING_TESTS` -> killed ("(d) a test file outside the list must not reach a child-process API"). R4 (`const fn = resolved`) -> killed (rows + shape). Padding removed (`omitted = []`) -> killed (rows, shape, refusal: 3 failed). 0 survivors.
+- Cheap gates: `pnpm typecheck:packages` -> 0; `node scripts/check-front-hygiene.mjs` -> 0 (ok); `node scripts/check-plan.mjs` -> 0 (526 valid, 3 warnings: 2 branch-stale trackers, V9 overlap T-FLOW-27/T-FLOW-28 ordered by the edge).
+- R4 duty: no regenerated artifact in `touches`; goldens and corpus byte-identical: no-op.
+- Full `pnpm check` (tree d4731d6d = main 3234a6d9 + branch) -> exit 1; every step `ok` except `vitest`: 4 failed / 10866 passed (320 files): the 3 KNOWN `evaluate-decision.differential` (baseline) and `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored ...)" (fake lake `--version` came back empty: the known load flake) -> re-run alone `pnpm vitest run packages/cli/test/oracle-build.test.ts` -> 0, 22 passed (load 4.66 7.62 9.26). `tests/vitest-projects.test.ts` passed in the full run.
+- Baseline-only: yes (after the documented single re-run of the oracle-build load flake).
+- Load: 11.85 10.14 10.39 at full-check start; 4.78 7.75 9.32 at end.
