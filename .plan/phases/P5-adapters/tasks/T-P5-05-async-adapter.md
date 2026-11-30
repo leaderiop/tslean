@@ -3,7 +3,7 @@ id: T-P5-05
 title: "Promise/async adapter (sequential semantics)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf7-impl-T-P5-05
 claimed_at: "2026-11-30T00:10:18Z"
 size: M
@@ -49,7 +49,7 @@ ccr: CCR-EL-246
 
 # T-P5-05 — Promise/async adapter (sequential semantics)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P3-06](../../P3-ownership/tasks/T-P3-06-callbacks-realm.md), [T-P2-06](../../P2-translator/tasks/T-P2-06-emit-functions.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md), [T-P5-01](T-P5-01-effect-adapter-spec.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
@@ -76,9 +76,9 @@ Most non-Effect TS business code is `async`. Sequential semantics are sound exac
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/front/test/adapter-async.test.ts` passes
-- [ ] a translated async example builds and passes DRT
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm vitest run packages/front/test/adapter-async.test.ts` passes
+- [x] a translated async example builds and passes DRT
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (baseline-only: the 3 KNOWN-FAILURE tests and one load flake re-run alone, see the handoff)
 
 ## Pitfalls
 
@@ -91,3 +91,27 @@ Most non-Effect TS business code is `async`. Sequential semantics are sound exac
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-11-30T02:55Z · wf7-impl-T-P5-05 · in-progress → review
+- Did: the Promise/async adapter, front-end only (`packages/front/src/adapters/async.ts`, hooked from `lower/expr.ts`, `lower/module.ts`, `lower/stmt.ts`, `extract.ts`; codes in `diagnostics.ts`). An `async` function is extracted with sequential semantics: `await f(x)` lowers to the `call` itself typed by the awaited type (bind in the translator's `JsResult`), the TSIR `result` is the awaited `T` of `Promise<T>` (annotated or inferred), `effects.async` is set (the DRT runner and the corpus oracle test await it and capture the rejection as the throw), and a returned value's contextual `T | PromiseLike<T>` is read as `T`. `await Promise.all([f(a), g(b)])` lowers to the tuple `array` of the calls in order, admitted only when each element is a call of a DECLARED async function of the program whose body has no `await` (so each runs to completion before the next is called and the first rejection in time is the first in order). Refusals: `TSL-E406` (a Promise outside `await`: an unawaited call of an async function — statement, binding, `return f(x)`, argument, module constant —, `await` of a non-call, of a call that does not return the ES Promise, of an external's promise, an unawaited or non-literal `Promise.all`, an element that awaits or is not a declared async function (an alias is refused), a non-async function returning a Promise, async lambda / method / generator, `for await`, top-level `await`); `TSL-E407` (every `Promise` static but `all`, `new Promise`, `then`/`catch`/`finally` by resolved ES origin; `setTimeout`/`setInterval`/`setImmediate`/`queueMicrotask`/`requestAnimationFrame`/`requestIdleCallback` by name of a global that is no local and no program declaration; `addEventListener`/`removeEventListener`/`dispatchEvent`); `TSL-E308` (a function that awaits and reads or writes a module-level `let`/`var`, located at the reference). Every surviving async function carries the located `realm` assumption `a:realm.4.<name>` ("no concurrent interleaving is modelled …", ECMAScript job-queue wording). Spec: EL-COMP-011 rev 1.3 §11 (new), EL-COMP-008 rev 1.50 (E406/E407 rows, E308 row rewritten and marked produced, E408–E499 reserved), spec/README rev 1.247, all CCR-EL-246. Corpus: `fixtures/apps/volume-quote.ts` (six async exports, arrow form; provenance row in `fixtures/README.md`; `scripts/run-check.mjs` SKIP entry because the legacy pipeline refuses async), with its goldens, Lean corpus and digest regenerated.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/adapter-async.test.ts` → exit 0, 40 passed (11 admitted functions checked for result/async/assumption, Promise.all tuple, contextual return type; 14 TSL-E406, 6 TSL-E407, 2 TSL-E308 refusal cases, located).
+  - DRT: `pnpm ts-lean drt --profile pr --only v:apps/volume-quote.ts --out .tmp/drt-vq` → exit 0, PASS: 6 functions, 1200 cases, agree 916 (ok 730, throw 186), outside the model 284, divergences 0, flaky 0, harness 0 (run on the first, function-declaration version of the module). The final module (arrow form, bounded loop) runs in check-step 80 of the full run below: `drt: 94 functions, 18203 cases: agree 15918 (ok 15732, throw 186) … divergences 0, flaky 0, harness 0`, PASS; the 186 throw agreements are the module's rejections. `pnpm vitest run packages/translate/test/oracle.test.ts` → exit 0, 13 passed: the corpus oracle agrees with in-process Node (now awaiting async functions) on every async export, including a rejection of `basePrice`. The module builds in `lake` (check-step 75/77 and the oracle build).
+  - `pnpm check` (detached, on the tree before rebasing onto `a3900918`) → exit 1; STEP-SUMMARY 89/90 steps ok, `vitest` FAILED only by the ratchet: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests and `packages/cli/test/oracle-build.test.ts > … processProgramOracleAsync (SIGTERM ignored …)`, which passed alone (`pnpm vitest run packages/cli/test/oracle-build.test.ts` → 22 passed; loadavg 3.00 5.04 6.42). An earlier full run had found 8 real failures (corpus counts, the oracle test's unawaited Node side, the migration tests' `hoisted`, module-statements' top-level await); each is fixed in the commits after it.
+  - After the rebase onto `main` `a3900918` (T-FLOW-27, translator only): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 50 byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 135 byte-identical; `pnpm vitest run packages/cli/test/verify.test.ts packages/front/test/adapter-async.test.ts` → exit 0, 73 passed (the digest gate).
+  - Cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (526 tasks valid, 2 stale-tracker warnings by design); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0; `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean. Other affected vitest files, each exit 0: `packages/front` whole (before the last fixes: 2 failures, both fixed and re-run: `lower-panic.test.ts` 183 passed, `ownership-exact.test.ts` 561 passed), `packages/translate/test/sourcemap.test.ts`, `module-statements.test.ts`, `packages/tsir/test/form-migration.test.ts`, `rest-migration.test.ts`, `packages/front/test/corpus-accounting.test.ts`.
+- Tree: base `main` `a3900918`; code tree before this handoff commit `81fefbf7`.
+- Baseline-only: yes (3 KNOWN-FAILURE tests; `oracle-build.test.ts` a load flake, passed alone).
+- Probes: 5 mutations of `adapters/async.ts`, all killed: M1 an unawaited promise not refused (3 tests fail), M2 an awaiting Promise.all element admitted (4), M3 no TSL-E308 (2), M4 the awaited-operand check dropped (survived at first; the `awaitSync` case, `await` of a call that returns a number, was added and kills it: 4), M5 every Promise static admitted as `all` (2). Edge probes at `extractProgram` (throwaway fixture): a write of a module `let` after an await (E308), awaiting a refused promise-returning function (E217), `try { return await rejecting(a) } catch` (extracted), a generic async function (instance extracted), `await` inside `&&` and in an argument (extracted), a module constant `addOne(1)` (E406).
+- Regenerated artifacts: changed. TSIR goldens: `apps__volume-quote.tsir.json` new, `manifest.json` lists the module (no other golden changes: the module sorts last, so no trust id of another module shifts). Lean corpus: `Apps/VolumeQuote.lean`, `.sourcemap.json`, `VolumeQuote/Oracle.lean` new; `TsLeanCorpus.lean`, `Oracle.lean`, `Shapes.lean` gain the module. Digest claims part vs `main`: `register` +12 ids (`a:realm.4.{basePrice,bulkTotal,handlingFee,quote,total,totalOrZero}` realm, `a:trust-26…31` numberInput), `summary` declarations 329 → 336, extracted/translated/built 254 → 261; `verdict` pass, `steps` and `theorems` unchanged (586 PROVEN), no id removed.
+- Flakes: `packages/cli/test/oracle-build.test.ts` (SIGTERM-ignored escalation case) failed in the full run, passed alone, loadavg 3.00 5.04 6.42.
+- Evidence: this handoff; the commits of `tsl/T-P5-05-async-adapter`.
+- Deviations:
+  1. Codes: the task says `TSL-E4xx` for the cross-await rule; it is `TSL-E308`, the code spec 008 registered for exactly this rule (CCR-EL-132) and that `ownership/realm.ts` names as P5-05's. The adapter's own refusals take the next adapter-block codes, `TSL-E406` and `TSL-E407`.
+  2. No `lean/TsLean/Lib/Async.lean`, no `packages/translate/src/adapters/async.ts`, no `packages/front/src/registry/async.ts` (all listed in `touches`). Sequential semantics need no new emission: the lowered body is the sequential one and `await` is the existing `JsResult` bind (EL-COMP-011 §11 "Lean and translator"); a vacuous Lean file would prove nothing about JavaScript. A registry area may not carry `lib:es/` ids (`origin.test.ts` pins it; ES built-ins come from the catalogue, D-03), and `Promise` is ES, so the adapter keys on resolved ES origin directly.
+  3. Admission is deliberately narrower than "Promise.all over independent pure computations": an element's callee must not await (otherwise the first rejection in time can be a later element's, which the sequential model would not throw), and `return f(x)` in an async function is refused (write `return await f(x)`; inside a `try` the two differ).
+  4. Scope amendments (§6.3), each a plan commit on `main` with the V10 edges check-plan required: `6763ae20` (lowering hooks, corpus module and regenerated artifacts; T-CHK-39, T-CHK-45, T-CHK-46 depend on T-P5-05), `204eeec0` (`lower-panic.test.ts`, `ownership-exact.test.ts`; T-FLOW-29, T-FLOW-31, T-CHK-47), `39e830aa` (`scripts/run-check.mjs`), `b2789611` (`verify.test.ts`, `sourcemap.test.ts`, `oracle.test.ts`, `module-statements.test.ts`). Because `scripts/**` changed, the full run was required and was run.
+  5. Behaviour changes outside the new surface, each pinned: `Promise.resolve<Len>(xs)` (`ownership-exact` `nrExtPromise`) is now `TSL-E407` before its argument is related (was `TSL-E305`; the E305 relation is still covered by the other external rows); `const mod = await import(…)` at module level (`module-statements` `dyn.ts#mod`) is now `TSL-E406` (was `TSL-E214`).
+- Open: none filed. Risk: the E407 host-global names are by name (no ES library declares them); a project global of the same name that is a program declaration is not affected.
+- Next: the reviewer rebases and re-runs the generators (TSIR goldens → Lean corpus → digest); any translator change that lands first may change `VolumeQuote.lean`. The async corpus module is the DRT gate's only async coverage.
+
