@@ -3,7 +3,7 @@ id: T-P2-33
 title: "Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf10-impl-T-P2-33
 claimed_at: 2026-11-30T05:06:54Z
 size: M
