@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-48 — Re-admit the unaliased interior assignment
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions), T-P2-31 (local builders)
 
 ## Why
@@ -92,3 +92,19 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
   - [ ] **F2 (tests): three soundness conditions of the doc comment are not pinned by any test.** These mutants survive both suites: `visitStmts(s.body, frame)` for a `genBlock`; `visitParts(exprParts(e), frame, () => frame)` for an expression-held statement block; `[...occurrences]` in place of `[...occurrences, ...candidates]` (an assignment in another body is no longer checked against the declaring frame). Add a TSIR-surgery unit test for each, in the style of the existing four (for example, move the `interiorCompound` assignment into a `genBlock` body, and into an expression-held block, without a capture, and expect 0 admitted). The other two survivors (place index expressions and the `o[k]` key not visited) need either a test with a bare `o` in that position or a one-line note in the handoff explaining why they are equivalent.
   - [ ] Nit: the handoff's AC1 count is 48, the re-run gives 47 tests in `receiver-mutation.test.ts`; correct it in the next entry.
 - Next: the implementer fixes F1 and F2; the next review repeats steps 1-4 on the new diff, re-runs the F1 probes and the F2 mutants, then rebases and runs the full gate once.
+
+### 2026-11-30T08:46Z · wf12-impl-T-P0-48 · in-progress → review
+- Did (review fixes):
+  - [x] **F1** `packages/front/src/lower/receiver-mutation.ts`: the root's initialiser must now be a plain record allocation that passes through no call (`isPlainRecordAllocation`: `object`, `spreadUpdate`, `spreadMerge`, or a `cond` both of whose arms / an `assumeCast` whose operand is one); `isFreshStorage` is no longer consulted there (it follows the returned operand of `Object.freeze`). Every `call`/`libCall`/`extCall` result is refused, whatever its result relation (so `Object.seal`, `structuredClone`, … too: more refusals only). Fixtures `keptFrozen`, `keptFrozenArm` (`c ? Object.freeze({ n: 1 }) : { n: 3 }`), `keptFrozenReturned` (`return o`) in `receiver-mutation/input.ts`, asserted TSL-E314.
+  - [x] **F2** `packages/front/test/receiver-mutation.test.ts`, TSIR surgery on `interiorCompound`: the assignment moved into a `genBlock` body (0 admitted); the assignment with a literal value moved into a lambda body with no capture (0 admitted; isolates the candidate frame check, since no occurrence of `o` is left in the other body); a bare `o` in the index of another place (`elsewhere[o] = 0`, 0 admitted); a bare `o` as the key of `o[o]` (0 admitted). The expression-held block mutant (`() => frame`) is EQUIVALENT: no TSIR expression other than `lambda` holds a statement block (`FIELD_SHAPES.expr`, and the nested `source`/`item`/`exprField` tables hold none), and `lambda` is handled before that line; a test now pins that invariant, so a future block-holding expression fails it first. Code comment says so.
+  - [x] Nit: the previous entry's 48 was wrong; the file had 47 tests. It now has 52 (47 + 5 new).
+- Acceptance:
+  - AC1: `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 52 passed (five probes TSL-E314; `keptFrozen*` TSL-E314; `interiorCompound` extracted); `pnpm vitest run packages/translate/test/fresh-shapes.test.ts -t T-P0-48` → exit 0, 1 passed | 7 skipped (the Lean `#guard`s of the re-admitted shapes, incl. `readmitConditionalInit`, still hold)
+  - AC2: full `pnpm check` not re-run by the implementer (§7: diff touches no `scripts/**`, config, lockfile or `schema.ts`); the previous run on bda6863b was baseline-only. The reviewer's full run is pending.
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch, by design); `node scripts/check-translate-imports.mjs` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 byte-identical
+  - `pnpm vitest run packages/front packages/translate/test/{module-statements,tuples,fresh-shapes,funs,literal-node-text}.test.ts` → exit 0, 98 files, 6917 passed
+- Probes: 8 mutants of `receiver-mutation.ts`, each against `receiver-mutation.test.ts`: genBlock body in the enclosing frame KILLED; candidates left out of the frame check KILLED; place index expressions not visited KILLED; `o[k]` key not visited KILLED; `isFreshStorage` in place of `isPlainRecordAllocation` KILLED (by `keptFrozen`); either `cond` arm suffices KILLED (by `keptFrozenArm`); any non-`var` expression admitted KILLED; expression-held block in the enclosing frame SURVIVED, equivalent (above).
+- Load: 33-35 (`/proc/loadavg`); no flakes.
+- Regenerated artifacts: unchanged.
+- Deviations: none new (scope unchanged: every edited path is in `touches`).
+- Next: reviewer repeats §9 steps 1-4 on the new diff (F1 probes, F2 mutants), then rebases and runs the full gate once.

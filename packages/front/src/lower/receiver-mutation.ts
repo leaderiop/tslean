@@ -133,11 +133,33 @@ function renderPlace(place: Place, names: ReadonlyMap<string, string>): string {
 
 type AssignStmt = Extract<TsirStmt, { k: "assign" }>
 
+/** A plain, writable record allocation reached WITHOUT passing through any call (T-P0-48 review F1): an object
+ * literal, a spread literal (`{ ...q, n: 2 }`, `{ ...a, ...b }`), or a conditional or cast whose every arm is one.
+ * `isFreshStorage` is not enough: it follows the returned operand of a call (`Object.freeze({ n: 1 })` returns
+ * its operand), so it answers "fresh and unaliased", not "writable"; a frozen object's field write throws a
+ * `TypeError` in a module (strict mode) while the emitted rebinding succeeds. Every `call`, `libCall` and
+ * `extCall` result is therefore refused here, whatever its result relation. */
+function isPlainRecordAllocation(expr: TsirExpr): boolean {
+  switch (expr.k) {
+    case "object":
+    case "spreadUpdate":
+    case "spreadMerge":
+      return true
+    case "cond":
+      return isPlainRecordAllocation(expr.then) && isPlainRecordAllocation(expr.else)
+    case "assumeCast":
+      return isPlainRecordAllocation(expr.arg)
+    default:
+      return false
+  }
+}
+
 /** The interior assignments of `root` that need no refusal (T-P0-48): a DEPTH-1 FIELD place `o.f` (plain or
  * compound) whose root `o` is
  *
- * - declared by a `let` (`mutable`) of a record type (`ref`), initialised by fresh storage
- *   (`isFreshStorage`, `value-sources.ts`: an object literal, a spread, a conditional of fresh arms, …);
+ * - declared by a `let` (`mutable`) of a record type (`ref`), initialised by a plain record allocation that
+ *   passes through no call ({@link isPlainRecordAllocation}: an object literal, a spread literal, a conditional
+ *   or cast of these; never a call result such as `Object.freeze({ n: 1 })`, whose fields are read-only);
  * - used only in the function body (or lambda body) that declares it: no lambda captures it, and no
  *   occurrence lies in another lambda or a `genBlock`;
  * - otherwise used only as the base of a field or index READ (`o.f`, `o[k]`), as the root of another
@@ -171,7 +193,7 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
   const visitStmt = (s: TsirStmt, frame: Frame): void => {
     switch (s.k) {
       case "let":
-        if (s.mutable && s.type.k === "ref" && s.init !== null && isFreshStorage(s.init)) declared.set(String(s.id), frame)
+        if (s.mutable && s.type.k === "ref" && s.init !== null && isPlainRecordAllocation(s.init)) declared.set(String(s.id), frame)
         if (s.init !== null) visitExpr(s.init, frame)
         return
       case "assign": {
@@ -224,7 +246,8 @@ export function admittedInteriorAssignments(root: readonly TsirStmt[] | TsirExpr
       else visitExpr(e.body as TsirExpr, body)
       return
     }
-    // Any other statement block held by an expression runs in a body of its own.
+    // Any other statement block held by an expression runs in a body of its own. None exists today (only a
+    // lambda holds a block, `FIELD_SHAPES.expr`; pinned by `receiver-mutation.test.ts`), so this is the safe default.
     visitParts(exprParts(e), frame, () => ({}))
   }
   if (Array.isArray(root)) visitStmts(root as readonly TsirStmt[], {})

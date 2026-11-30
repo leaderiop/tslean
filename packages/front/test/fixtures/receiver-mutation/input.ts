@@ -159,6 +159,11 @@ export const keptStoredInField = (): number => { let o = { n: 1 }; const h = { o
 export const keptNested = (): number => { let o = { a: { n: 1 } }; o.a.n = 7; return o.a.n }
 export const keptSelfStore = (): number => { let o = { n: 1, k: { n: 0 } }; o.k = o; o.n = 5; return o.k.n }
 export const keptCapturedInLambdaBody = (xs: readonly number[]): number[] => { let o = { n: 0 }; return xs.map((x) => { o.n = x; return o.n }) }
+// A frozen fresh object (review F1): fresh and unaliased, but not writable. Node throws `TypeError: Cannot assign to
+// read only property 'n'` (a module is strict); the emitted rebinding would succeed. Any call result is refused.
+export const keptFrozen = (): number => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o.n }
+export const keptFrozenArm = (c: boolean): number => { let o: { n: number } = c ? Object.freeze({ n: 1 }) : { n: 3 }; o.n = 2; return o.n }
+export const keptFrozenReturned = (): { n: number } => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o }
 const readN = (b: { n: number }): number => b.n
 
 // --- accepted: a whole-local rebinding is the emission, and a rebuilt value carries the update ---

@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
+import { FIELD_SHAPES, type TsirExpr, type TsirStmt } from "@ts-lean/tsir"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import { WRITERS, writerOf, type Writer } from "./support/writers.ts"
 import { admittedInteriorAssignments, findInteriorAssignments, findReceiverMutations, refuseReceiverMutation } from "../src/lower/receiver-mutation.ts"
@@ -160,6 +160,8 @@ describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () =>
       "keptStoredInField", "keptSelfStore",
       // a place deeper than one field, even unaliased
       "keptNested",
+      // an initialiser that passes through a call: a frozen object is fresh but read-only (review F1)
+      "keptFrozen", "keptFrozenArm", "keptFrozenReturned",
     ]) {
       expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     }
@@ -211,6 +213,60 @@ describe("T-P0-48 admittedInteriorAssignments, one condition at a time", async (
     ) as TsirStmt[]
     expect(indexed.some((s) => s.k === "assign" && s.target.k === "index")).toBe(true)
     expect(admittedInteriorAssignments(indexed).size).toBe(0)
+  })
+
+  // Review F2: the frame conditions, each with a mutant of `admittedInteriorAssignments` it kills.
+  const span = { file: REL, start: 0, end: 0, line: 1, column: 1 }
+  const varO = (): TsirExpr => {
+    const [declared] = body("interiorCompound")
+    if (declared?.k !== "let") throw new Error("interiorCompound does not start with its `let`")
+    return { k: "var", ref: declared.id, type: declared.type, span } as unknown as TsirExpr
+  }
+  /** `interiorCompound` (`let o = { n: 1 }; o.n += 1; return o.n`) with its assignment replaced by `edit(assignment)`. */
+  const withAssign = (edit: (assign: TsirStmt) => TsirStmt | readonly TsirStmt[]): TsirStmt[] =>
+    body("interiorCompound").flatMap((s) => (s.k === "assign" ? edit(s) : [s]))
+  /** `interiorCompound` with `extra` inserted before its `return`. */
+  const beforeReturn = (extra: TsirStmt): TsirStmt[] => body("interiorCompound").flatMap((s) => (s.k === "return" ? [extra, s] : [s]))
+
+  it("an assignment moved into a `genBlock` body is refused (a generator body is a frame of its own; mutant: the genBlock body visited in the enclosing frame)", () => {
+    const moved = withAssign((assign) => ({ k: "genBlock", lib: "pkg:effect/Effect#gen", body: [assign] }) as unknown as TsirStmt)
+    expect(moved.some((s) => s.k === "genBlock")).toBe(true)
+    expect(admittedInteriorAssignments(moved).size).toBe(0)
+  })
+
+  it("an assignment that reads nothing, moved into a lambda body that captures nothing, is refused (mutant: candidates left out of the frame check)", () => {
+    const moved = withAssign((assign) => {
+      if (assign.k !== "assign") throw new Error("not an assignment")
+      const write = { ...assign, value: { k: "lit", value: 2, type: { k: "num" }, span } } as TsirStmt
+      return { k: "expr", expr: { k: "lambda", captures: [], body: [write], span } } as unknown as TsirStmt
+    })
+    expect(admittedInteriorAssignments(moved).size).toBe(0)
+  })
+
+  it("a bare `o` in the index of another place is an alias (mutant: place index expressions not visited)", () => {
+    const stored = beforeReturn({
+      k: "assign",
+      target: { k: "index", base: { k: "local", local: "l:elsewhere" }, index: varO() },
+      value: { k: "lit", value: 0, type: { k: "num" }, span },
+    } as unknown as TsirStmt)
+    expect(admittedInteriorAssignments(stored).size).toBe(0)
+  })
+
+  it("a bare `o` as the key of an index read `o[o]` is an alias (mutant: the `o[k]` key not visited)", () => {
+    const read = beforeReturn({ k: "expr", expr: { k: "index", arr: varO(), index: varO(), type: { k: "num" }, span } } as unknown as TsirStmt)
+    expect(admittedInteriorAssignments(read).size).toBe(0)
+  })
+
+  it("no TSIR expression but a lambda holds a statement block (so the expression-held block frame of the walk is unreachable)", () => {
+    // `visitExpr` gives any other block-holding expression a frame of its own; this pins that none exists today,
+    // so a new one (with its own frame decision) fails here first.
+    const holds = (fields: object): boolean => Object.values(fields).some((shape) => shape === "block" || shape === "bodyOrExpr")
+    const holders = Object.entries(FIELD_SHAPES.expr).filter(([, fields]) => holds(fields)).map(([kind]) => kind)
+    expect(holders).toEqual(["lambda"])
+    // The untagged and nested records an expression holds (object sources, array items, object fields) hold no block.
+    for (const kind of Object.values(FIELD_SHAPES.source)) expect(holds(kind)).toBe(false)
+    for (const kind of Object.values(FIELD_SHAPES.item)) expect(holds(kind)).toBe(false)
+    expect(holds(FIELD_SHAPES.exprField)).toBe(false)
   })
 })
 
