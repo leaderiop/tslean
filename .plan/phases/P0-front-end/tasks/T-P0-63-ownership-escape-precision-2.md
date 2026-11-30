@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -195,3 +195,21 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
   - [ ] full `pnpm check`: not run. Only test files changed, none a path for which §7 requires a full run; left to the reviewer (§9). The last full run, on f12ba959, was baseline-only: yes.
 - Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected). No tracker edits. The diff touches only `touches` and this task file.
 - Open: unchanged. The parameter reassigned to an allocation should be filed for T-P3-05.
+
+### 2026-11-30T06:16Z · wf11-rev-T-P0-63 · review → done (approved)
+- Reviewed `main...tsl/T-P0-63-ownership-escape-precision-2` at 92fab029, then rebased onto main 9e03513b (clean, no conflicts; head before this entry 26c6b332). Round-4 diff: tests only (`input.ts` +2 fixtures `storeConstThenWriteViaBinding`, `storeNullaryCallThenWriteViaBinding`; 2 synthetic controls in the "D2 controls" `it`); `local.ts` unchanged since round 2. Tracker diff on the branch: empty. Files changed: only `touches` plus this task file. No deviations claimed in round 4; the session hand-over (wf11-impl acting as owner wf9-impl, no re-claim) is accepted: owner and `claimed_at` are unchanged, and no main commit was made.
+- Re-run (before rebase): `pnpm vitest run packages/front/test/ownership-local.test.ts` → 1503 passed; `pnpm vitest run packages/front` → 6004 passed; `gen-tsir-goldens.mjs --check` → 50 byte-identical; `gen-corpus-lean.mjs --check` → 135 byte-identical. Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected). Load average 33–57.
+- Independent mutations of `local.ts` against `ownership-local.test.ts` (1503 tests). Each was applied alone by a private script, and the file was restored afterwards (`git status` clean). All are killed:
+  - F5: binding store attributed only when `value.locals.size > 0` → 3 fail;
+  - binding store skipped only for an unknown value with no locals → 3 fail;
+  - F4: only when `!value.unknown` → 4 fail;
+  - no binding attribution → 10 fail;
+  - F3: chain walk stops after one step → 2 fail;
+  - `exclusiveArms` dropped from `canPrecede` → 2 fail;
+  - rebuild `spreads.length >= 1` → 1 fail;
+  - `distinctSlots` always true → 1 fail;
+  - `record` keeps `unknown: value.unknown` (drops `|| self`) → 4 fail.
+- Public-interface probes (throwaway, extracted from TS with `keepReceiverMutation` + `reportOwnershipOnly`, then deleted): a module constant stored through a nested binding, then written → TSL-E300; `mkShared()` stored through a binding, then a direct write `xs[0].a.n = 1` → TSL-E300; a store and a write in the two arms of an `if` inside one loop → TSL-E300 (the back-edge joins them); `row.push(mkShared())`, then a write through a nested binding → TSL-E300; a fresh literal stored through a binding, then written → accepted. Node counter-probe of the F5 nullary shape: `sharedItem.n` is 1.
+- R4: the task lists no regenerated artifact. The goldens and Lean corpus `--check` passed inside the full run.
+- Full run, on the rebased tree: `pnpm check` (detached, in the worktree) → exit 0, "run-check: all steps passed". Vitest: 3 failed | 11898 passed (11901). The 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. No other failures, and no flakes to re-run. Load average about 35–45. **baseline-only: yes.**
+- Open (carried over, not this task's scope): a parameter reassigned to an allocation, then written, should be filed for T-P3-05 / the param pass.
