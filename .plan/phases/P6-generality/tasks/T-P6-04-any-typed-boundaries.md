@@ -1,0 +1,84 @@
+---
+id: T-P6-04
+title: "Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-02]
+human_gate: null
+touches:
+  - "packages/front/src/types.ts"
+  - "packages/front/src/project.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/test/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - ".reports/tsl/census/generality/**"
+kpis: [TSL-C3]
+adrs: [ADR-EL-001, ADR-EL-006]
+evidence: []
+ccr: null
+---
+
+# T-P6-04 — Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`
+
+> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
+> **Filed by:** T-P6-02, generality census construct gap **#1** — `TSL-E100` *`any`*: 162 declarations in 2 libraries (luxon 146, zod 16) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
+
+## Goal
+
+Every TSL-E100 refusal says whether the `any` is written in the source (an annotation, a `JSDoc {*}`, a library `.d.ts`) or is the implicit type of an untyped JavaScript binding, and a project with JavaScript sources is verified only when the checker type-checks them (`checkJs`), so the JSDoc-typed part of a JavaScript library can extract.
+
+## Why
+
+The largest construct gap of the generality census, 162 declarations. 146 of them are luxon's: an `allowJs` project whose JavaScript parameters carry no type the checker can use, so every one is `any`. luxon's gate config (`tsconfig.ts-lean.json`, T-P6-01) sets `checkJs: false`, under which the checker reports no error in a JavaScript file at all: ADR-EL-006 (only type-valid input is verified) is then vacuous for those files, and the 13 luxon declarations the census counts as extracted were never type-checked. zod's 16 are written `any` annotations. The two have different fixes, so the census must be able to tell them apart before anything is admitted.
+
+Census rows (first example per library, `census.json` → `gaps[].examples`):
+
+- `luxon@4262a38` `v:src/datetime.js#adjustTime`: A value typed `any` cannot be verified: `any`
+- `zod@ca42965` `t:src/ZodError.ts#ErrorMapCtx`: A value typed `any` cannot be verified: `any`
+
+## Read first
+
+- [the generality census report](../../../../.reports/tsl/census/generality/report.md) and `census.json` (T-P6-02), the group's rows
+- [ADR-EL-006](../../../../spec/decisions/006-type-valid-input-only.md) (type-valid input only)
+- `packages/front/src/types.ts` (the TSL-E100 mapping), the project loader's option checks (`packages/front/src/project.ts` or where the strict-mode check lives)
+- [ADR-EL-001](../../../../spec/decisions/001-grow-by-constructs-not-idioms.md): the fix is the construct, for every program; no library-shaped recognizer (the `check-front-hygiene` idiom-name ban applies)
+
+## Deliverables
+
+- the TSL-E100 message carries the origin (`explicit any` / `implicit any of an untyped JavaScript binding`), with tests
+- the project loader treats `allowJs` without `checkJs` as it treats a missing strict flag (ADR-EL-006), with a registered code and a test
+- the regenerated census
+
+## Instructions
+
+1. Classify each `any` at the mapping site: an explicit `any` type node, a `JSDoc` `*`/`any`, a declaration-file `any`, or an implicit `any` (a JavaScript binding with no annotation). Put the class in the message so `constructOf` (T-P6-02) separates the groups.
+2. Make `allowJs` without `checkJs` a project-configuration refusal (ADR-EL-006: the checker must have checked what is verified), or, if the owner prefers to keep such projects, a per-declaration refusal of every JavaScript declaration; either way never an extracted declaration the checker did not check. If this needs a decision beyond ADR-EL-006, follow PROTOCOL §10 and propose it in DECISIONS-NEEDED.
+3. Measure luxon with `checkJs: true` in a scratch copy of its config (never edit `fixtures/generality/**`, T-P6-01's) and record the error count; report in the handoff whether the human should change the gate config (H-4 owns the corpus).
+4. Leave explicit `any` refused: admitting it is not sound; the zod rows stay TSL-E100 with the explicit origin.
+
+## Acceptance criteria
+
+- [ ] each origin has a test whose message names it — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [ ] an `allowJs` project without `checkJs` never yields an extracted JavaScript declaration (a test)
+- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- Do not treat the implicit `any` as `unknown` or as an opaque value to get extraction: that is a soundness change, not a construct (ADR-EL-006).
+- The census's luxon numbers move when this lands; TSL-C3 may go DOWN (the unchecked JavaScript declarations stop counting). That is the point; say so in the handoff.
+
+## Out of scope
+
+- Changing the generality corpus or its gate configs (H-4, T-P6-01)
+- Inferring types for untyped JavaScript
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

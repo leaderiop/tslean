@@ -139,7 +139,13 @@ export function constructOf(code, message) {
   const ambient = /names an ambient declaration/.test(detail)
   detail = detail
     .replace(/v:[^\s,;)]+/g, "<decl>")
-    .replace(/`([^`]*)`/g, (_m, inner) => (KEYWORDS.has(inner) ? `\`${inner}\`` : "`<name>`"))
+    .replace(/`([^`]*)`/g, (_m, inner) => {
+      // A keyword or a built-in member (`Map#clear`, `RegExp#test`) is the construct; a keyword
+      // before a program name (`let x`) keeps the keyword.
+      if (KEYWORDS.has(inner) || new RegExp(`^${NAME}#${NAME}$`).test(inner)) return `\`${inner}\``
+      const lead = new RegExp(`^(${NAME}) ${NAME}$`).exec(inner)
+      return lead !== null && KEYWORDS.has(lead[1]) ? `\`${lead[1]} <name>\`` : "`<name>`"
+    })
   if (!ambient) {
     detail = detail
       .replace(new RegExp(`\\b(class|callee|identifier|namespace|function|parameter of|the initializer of|the function|enum|interface|type) (${NAME}(?:\\.${NAME})*)`, "g"), (m, kw, name) => (NOT_NAMES.has(name) ? m : `${kw} <name>`))

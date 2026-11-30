@@ -55,10 +55,9 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 4 | extract | TSL-E208 | regular expression literal | 25 | 27 | 4 | 11 | 10 |
 | 5 | extract | TSL-E103 | union of primitive members | 17 | 17 | 1 | 0 | 16 |
 | 6 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 13 | 13 | 0 | 12 | 1 |
-| 7 | extract | TSL-E231 | module-level `<name>` is mutable state | 9 | 16 | 0 | 7 | 2 |
+| 7 | extract | TSL-E231 | module-level `let <name>` is mutable state | 9 | 16 | 0 | 7 | 2 |
 | 8 | extract | TSL-E205 | new RegExp | 2 | 2 | 0 | 1 | 1 |
 | 9 | extract | TSL-E213 | callee parseInt names an ambient declaration | 2 | 2 | 1 | 0 | 1 |
-| 10 | extract | TSL-E313 | `<name>` mutates its receiver, the module constant `<name>` | 2 | 2 | 0 | 1 | 1 |
 
 ### Idiom-shaped (one library; not a task, ADR-EL-001)
 
@@ -104,6 +103,8 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | extract | TSL-E242 | a statement | 1 | 1 | 0 | 1 | 0 |
 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E305 | reflective operation on <decl>, whose runtime key set is not provably the static type | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E313 | `Map#clear` mutates its receiver, the module constant `<name>` | 1 | 1 | 0 | 1 | 0 |
+| extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 0 | 0 | 1 |
 | translate | TSL-E502 | its initialiser calls an external library operation that has no model | 1 | 1 | 0 | 1 | 0 |
 
 ### Consequences (another declaration's refusal)

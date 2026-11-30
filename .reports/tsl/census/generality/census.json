@@ -549,7 +549,7 @@
     {
       "stage": "extract",
       "code": "TSL-E231",
-      "construct": "module-level `<name>` is mutable state",
+      "construct": "module-level `let <name>` is mutable state",
       "class": "construct",
       "declarations": 9,
       "diagnostics": 16,
@@ -772,29 +772,6 @@
         }
       },
       "rank": 9
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E313",
-      "construct": "`<name>` mutates its receiver, the module constant `<name>`",
-      "class": "construct",
-      "declarations": 2,
-      "diagnostics": 2,
-      "libraries": {
-        "luxon@4262a38": 1,
-        "zod@ca42965": 1
-      },
-      "examples": {
-        "luxon@4262a38": {
-          "decl": "v:src/impl/digits.js#resetDigitRegexCache",
-          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Map#clear` mutates its receiver, the module constant `digitRegexCache`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
-        },
-        "zod@ca42965": {
-          "decl": "v:src/types.ts#isValidIP",
-          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
-        }
-      },
-      "rank": 10
     },
     {
       "stage": "extract",
@@ -1303,6 +1280,40 @@
         "compare-versions@497a7e0": {
           "decl": "v:src/compare.ts#allowedOperators",
           "message": "A reflective operation on a value that is not exact: reflective operation on v:src/compare.ts#operatorResMap, whose runtime key set is not provably the static type (spec 007 R-Exact)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E313",
+      "construct": "`Map#clear` mutates its receiver, the module constant `<name>`",
+      "class": "idiom",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "luxon@4262a38": 1
+      },
+      "examples": {
+        "luxon@4262a38": {
+          "decl": "v:src/impl/digits.js#resetDigitRegexCache",
+          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Map#clear` mutates its receiver, the module constant `digitRegexCache`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E313",
+      "construct": "`RegExp#test` mutates its receiver, the module constant `<name>`",
+      "class": "idiom",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "zod@ca42965": 1
+      },
+      "examples": {
+        "zod@ca42965": {
+          "decl": "v:src/types.ts#isValidIP",
+          "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       }
     },

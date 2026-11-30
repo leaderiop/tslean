@@ -53,7 +53,9 @@ describe("constructOf", () => {
     expect(constructOf("TSL-E107", "Class types are outside the verified subset: class Foo (classes are outside v0 records)")).toBe(constructOf("TSL-E107", "Class types are outside the verified subset: class Bar (classes are outside v0 records)"))
     expect(constructOf("TSL-E213", "Identifier does not resolve to a local or a collected declaration: callee parseInt names an ambient declaration (a .d.ts value the host provides)")).toBe("callee parseInt names an ambient declaration")
     expect(constructOf("TSL-E231", "`var` hoists across blocks: module-level `nowFn` is mutable state — use a const")).toBe("module-level `<name>` is mutable state")
+    expect(constructOf("TSL-E231", "`var` hoists across blocks: module-level `let zoneOffsetTs` is mutable state — use a const")).toBe("module-level `let <name>` is mutable state")
     expect(constructOf("TSL-E100", "A value typed `any` cannot be verified: `any`")).toBe("`any`")
+    expect(constructOf("TSL-E313", "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Map#clear` mutates its receiver, the module constant `cache`; the value semantics cannot carry that update")).toBe("`Map#clear` mutates its receiver, the module constant `<name>`")
   })
   it("keeps English words that follow a keyword", () => {
     expect(constructOf("TSL-E111", "This type parameter is not instantiated: unresolved substitution or type parameter")).toBe("unresolved substitution or type parameter")
@@ -125,6 +127,17 @@ describe("generalityCensus", () => {
     const again = generalityCensus({ libraries: shuffled, header: { corpusDir: "fixtures/generality" } })
     expect(JSON.stringify(again)).toBe(JSON.stringify(census))
     expect(renderGeneralityReport(again)).toBe(renderGeneralityReport(census))
+  })
+
+  it("attributes a diagnostic to the innermost refused declaration holding it", () => {
+    const nested = (name: string) =>
+      lib(name, {
+        // The inner declaration first and the outer last: the span decides, never the order.
+        outcomes: [refused("v:src/c.ts#C.m", "src/c.ts", 10, 30, ["TSL-E208"]), refused("t:src/c.ts#C", "src/c.ts", 0, 100, ["TSL-E121"])],
+        diagnostics: [diag("TSL-E208", REGEX, "src/c.ts", 15)],
+      })
+    const doc = generalityCensus({ libraries: [nested("x@1"), nested("y@2")], header: {} })
+    expect(doc.gaps[0].examples).toEqual({ "x@1": { decl: "v:src/c.ts#C.m", message: REGEX }, "y@2": { decl: "v:src/c.ts#C.m", message: REGEX } })
   })
 
   it("records a refused project without measuring it", () => {
