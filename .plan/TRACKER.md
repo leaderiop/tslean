@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 75 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 213 |
+| `done` | 214 |
 | `dropped` | 3 |
 | **total** | **296** |
 
@@ -320,7 +320,7 @@ Sizes: S = 109, M = 143, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-04e](phases/P5-adapters/tasks/T-P5-04e-effect-proof-port-e.md) | Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion | adapters | L |  | T-P5-03b |  | `todo` | — |
 | [T-P5-05](phases/P5-adapters/tasks/T-P5-05-async-adapter.md) | Promise/async adapter (sequential semantics) | adapters | M |  | T-P3-06, T-P2-06, T-P4-05, T-P2-10, T-P5-01 |  | `done` | wf7-impl-T-P5-05 |
 | [T-P5-06](phases/P5-adapters/tasks/T-P5-06-json-adapter.md) | JSON adapter | adapters | M |  | T-P1-08, T-P3-04, T-P4-05, T-P2-10 |  | `done` | wf9-impl-T-P5-06 |
-| [T-P5-07](phases/P5-adapters/tasks/T-P5-07-schema-inputs.md) | Effect Schema as input domains (DRT arbitraries and assumption discharge) | adapters | M |  | T-P5-02, T-P4-03, T-P4-05 |  | `claimed` | wf10-impl-T-P5-07 |
+| [T-P5-07](phases/P5-adapters/tasks/T-P5-07-schema-inputs.md) | Effect Schema as input domains (DRT arbitraries and assumption discharge) | adapters | M |  | T-P5-02, T-P4-03, T-P4-05 |  | `done` | wf10-impl-T-P5-07 |
 | [T-P5-08](phases/P5-adapters/tasks/T-P5-08-p508-normative.md) | Normative layer for ADR-EL-016 | adapters | S |  | T-P5-04a |  | `todo` | — |
 | [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06 |  | `todo` | — |
 | [T-P5-10](phases/P5-adapters/tasks/T-P5-10-json-stringify-records.md) | JSON.stringify of exact records: the runtime key order | adapters | M |  | T-P5-06 |  | `claimed` | wf12-impl-T-P5-10 |
