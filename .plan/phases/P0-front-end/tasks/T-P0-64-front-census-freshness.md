@@ -107,3 +107,12 @@ The committed `qadi.json` was last written by T-P1-16 (`a92ecb98`, 2026-09-28): 
   4. Delivered the gate, not the documented rule in T-P0-13's census doc: the replay (~1 min) is cheap enough for `pnpm check`. The refresh rule is in the step's header and in DoD row 49.
 - Open: T-TRK-29 should switch step 71 to its pin and snapshot module (its `touches` do not list the step yet; add it when claiming). The `extraction-failed` flake under load is unexplained. If it recurs past the retry, it is worth a task: the worker gives no `Error:` line, so first capture `run.status`, `run.signal` and stderr in `tsl-census.mjs`.
 - Next: Reviewer: run `node scripts/check-steps/71-census-freshness.mjs` on the branch (fresh) and on main's old file (fresh at c75220e8), plus M2 (a front-end change must fail it). After rebasing, if main's front end moved, the step tells you whether `qadi.json` needs regenerating (`node --experimental-strip-types scripts/tsl-census.mjs`; ../qadi packages/core is clean at a3ac039a). Regenerate it from the rebased inputs rather than hand-editing.
+
+### 2026-11-30T07:52Z · wf10-impl-T-P0-64 · review → review (rebased)
+- Did: rebased onto `main` `6cf9c2b1` (T-P5-07 and T-BLT-35 had touched `packages/front`, `packages/tsir` and `tsl-census.mjs`). One append-only conflict in the `spec/README.md` Change History (T-P4-14 took revision 1.252 / CCR-EL-251): both entries kept, this task's entry renumbered to revision **1.253** (CCR-EL-253 unchanged). The earlier entry's "revision 1.252" now reads 1.253.
+- Acceptance on the rebased tree (`1906dcb1`):
+  - `node scripts/check-steps/71-census-freshness.mjs` → exit 0, `fresh (47/989 extracted across 73 modules, qadi @ a3ac039a)`: main's new front-end commits do not move the census.
+  - `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`. `node scripts/check-plan.mjs` → exit 0 (546 tasks valid).
+  - `check-ccr` (249 registered, 249 cited), `check-dod-table` (43 rows, 30 modules agree), `check-links` and `check-registries` → exit 0.
+  - `git diff --name-only main...HEAD` → the same 5 files, no tracker.
+- The implementer's full `pnpm check` ran on the pre-rebase tree `9756d2a6` (baseline-only, first entry). The reviewer's full run on the final rebased tree is still due (§9).
