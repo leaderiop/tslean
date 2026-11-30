@@ -54,9 +54,9 @@
     "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1125402,
+    "bytes": 1125497,
     "format": "tsl-report/1",
-    "sha256": "b8561e26bce0ad0e59ad1447bceb952674000ba863b45ff1599b2f9d2e34b1c8"
+    "sha256": "8ad302f2d639cf46ec3158134cb9b18dbb93dec452914abbb043cdf6f1b5ca32"
   },
   "steps": {
     "audit": "pass",
