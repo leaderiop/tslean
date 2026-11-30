@@ -36,6 +36,7 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
+| T-P4-13 | `claimed` | wf9-impl-T-P4-13 | T-RUN-07, T-PIPE-11 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
 
@@ -559,7 +560,7 @@ T-CHK-38 → T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 →
 | [T-RUN-04](epics/RUN/tasks/T-RUN-04-replay-project-and-bench.md) | Lean replay for --project and --bench through the pipeline's oracle build | `done` | impl-T-RUN-04 | M | soundness | W13 | T-RUN-03, T-PIPE-05 | D-06, D-07, D-10 | C06.3 | — |
 | [T-RUN-05](epics/RUN/tasks/T-RUN-05-encoder-replay-contract.md) | One owner of the encoder–replay wire contract: __result and parameters are bound by id only | `done` | impl-T-RUN-05 | M |  | W18 | T-CLAIM-03, T-BLT-07, T-NAME-01, T-FLOW-01, T-PS-17, T-PS-18, T-PS-22, T-BLT-08 | D-06, D-10, D-03 | C06.6, C03.6 | — |
 | [T-RUN-06](epics/RUN/tasks/T-RUN-06-drt-post-state-channel.md) | The DRT oracle protocol carries post-state: backward functions are run and compared on result and on every mutated argument, on both the return and the throw path | `done` | claude-impl-T-RUN-06 | L | soundness | W19 | T-OUT-03, T-CLAIM-04, T-RUN-04, T-VAL-06, T-P4-07, T-P2-55, T-CLAIM-05 | D-05, D-06, D-10 | C06.7 | — |
-| [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W48 | T-RUN-01, T-RUN-11, T-RUN-12, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
+| [T-RUN-07](epics/RUN/tasks/T-RUN-07-regenerate-drt-mutation-report.md) ★ | Regenerate the committed DRT mutation report once the corpus text is final (stale since T-OUT-01), and gate its staleness | `todo` | — | S |  | W48 | T-P4-13, T-RUN-01, T-RUN-11, T-RUN-12, T-BLT-EXIT, T-FLOW-EXIT, T-OUT-EXIT, T-CHK-EXIT, T-VAL-EXIT, T-CLAIM-EXIT, T-NAME-EXIT, T-SRC-EXIT, T-REF-EXIT, T-BUG-EXIT | D-06 | C06.1 | — |
 | [T-RUN-08](epics/RUN/tasks/T-RUN-08-no-owner-runner-fault.md) | Decide and implement what a runner fault with no owning call becomes (an unhandled rejection after a call returned must not turn the next call into `runner: died`) | `done` | impl-RUN08 | M |  | W9 | T-RUN-01 | D-06 | C06.8 | — |
 | [T-RUN-09](epics/RUN/tasks/T-RUN-09-oracle-build-robustness.md) | The analyze oracle build is bounded, cleans its workspace on SIGINT/SIGTERM, and its argument-versus-refusal order and --root default are specified | `done` | impl-run09 | S |  | W28 | T-RUN-04, T-RUN-05, T-CLAIM-03, T-P3-13, T-PIPE-06, T-RUN-06, T-CLAIM-07, T-CHK-16 | D-06, D-07 | C06.9 | — |
 | [T-RUN-10](epics/RUN/tasks/T-RUN-10-string-inputs-bounded-by-literals-not-depth.md) | A string parameter's length bound covers the literals the function compares it with, so a buggy function is never reported BOUNDED because its string literal is longer than --depth | `done` | wf-impl-T-RUN-10 | M | soundness | W32 | T-CHK-25, T-CLAIM-09, T-RUN-09 | D-06, D-08 | C06.10 | — |
@@ -583,7 +584,7 @@ T-CHK-38 → T-CHK-39 → T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 →
 | [T-PIPE-08](epics/PIPE/tasks/T-PIPE-08-pin-verify-pipeline-mutation-survivors.md) | Pin the two verify-pipeline mutation survivors: absolute paths are made relative, and a failing second corpus build fails the step | `done` | impl-T-PIPE-08 | S |  | W10 | T-PIPE-04 | D-07 | C07.12 | — |
 | [T-PIPE-09](epics/PIPE/tasks/T-PIPE-09-harden-drt-command-and-seam-tests.md) | Harden the tests T-PIPE-05 left with surviving mutations: the drt command's oracle-build exit code, the profile arithmetic, and seam rule (c); refresh two stale comments | `done` | impl-T-PIPE-09 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.13 | — |
 | [T-PIPE-10](epics/PIPE/tasks/T-PIPE-10-fs-free-golden-reader-in-tsir.md) | One golden reader: an fs-free TSIR golden decoder in @ts-lean/tsir replaces the translate tests' private copy and the duplicated goldenFileName | `done` | impl-T-PIPE-10 | S |  | W11 | T-PIPE-05 | D-07, D-12 | C07.14 | — |
-| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) ★ | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `todo` | — | M |  | W49 | T-PIPE-06, T-RUN-07 | D-07, D-12 | C07.15 | — |
+| [T-PIPE-11](epics/PIPE/tasks/T-PIPE-11-scripts-through-the-lean-port.md) ★ | Scripts and check steps that still spawn the resolved lake binary go through the LeanToolchain port; seam rule L1 covers scripts | `todo` | — | M |  | W49 | T-PIPE-06, T-RUN-07, T-P4-13 | D-07, D-12 | C07.15 | — |
 | [T-PIPE-EXIT](epics/PIPE/tasks/T-PIPE-EXIT-pipe-exit.md) ★ | Close PIPE: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W50 | T-PIPE-01, T-PIPE-02, T-PIPE-03, T-PIPE-04, T-PIPE-05, T-PIPE-06, T-PIPE-07, T-PIPE-08, T-PIPE-09, T-PIPE-10, T-PIPE-11 | D-07, D-10, D-12 | — | — |
 
 ### [CLAIM — One claim-level judgement](epics/CLAIM/README.md)

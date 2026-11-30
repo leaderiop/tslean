@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 71 |
-| `claimed` | 3 |
+| `todo` | 70 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -269,7 +269,7 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-10](phases/P4-drt/tasks/T-P4-10-arbitrary-depth-bound.md) | Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound) | drt | S | ★ | — |  | `done` | omp-drt-cli |
 | [T-P4-11](phases/P4-drt/tasks/T-P4-11-oracle-key-membership.md) | Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind | drt | S |  | T-P4-10 |  | `done` | omp-lean-245 |
 | [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `done` | claude-impl-bug03 |
-| [T-P4-13](phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md) | DRT: detect translation defects that only turn answers into model failures (outside-only mutants) | drt | M |  | T-P4-07 |  | `todo` | — |
+| [T-P4-13](phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md) | DRT: detect translation defects that only turn answers into model failures (outside-only mutants) | drt | M |  | T-P4-07 |  | `claimed` | wf9-impl-T-P4-13 |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks

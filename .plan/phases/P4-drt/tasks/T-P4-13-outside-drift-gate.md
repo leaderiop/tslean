@@ -3,9 +3,9 @@ id: T-P4-13
 title: "DRT: detect translation defects that only turn answers into model failures (outside-only mutants)"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf9-impl-T-P4-13
+claimed_at: 2026-11-30T02:53:30Z
 size: M
 priority: normal
 depends_on: [T-P4-07]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-249
 ---
 
 # T-P4-13 — Outside-only translation defects
