@@ -66,7 +66,9 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * root is a function value's parameter, or a binding over an iterable with no
  * local root (a call result, a copy), stays refused (TSL-E300), and so does any
  * write through a parameter that a rebinding to another value can precede
- * (reviewer of T-P0-44). A live view (`xs.values()`, `m.keys()`) is
+ * (reviewer of T-P0-44), a reassignment to an allocation included (`p = { n: 0 }`,
+ * `p = { ...p }`: the write no longer reaches the caller's argument, T-P3-16);
+ * such a write leaves the parameter not pending. A live view (`xs.values()`, `m.keys()`) is
  * the receiver's storage, not a copy: kept, it is a whole escape; iterated by a
  * `for...of`, it is live iteration over the receiver (TSL-E306).
  *
@@ -482,7 +484,9 @@ interface Facts {
    * the local's own value or part into it, `fill`, `copyWithin`): a part of
    * one may be any part of it (T-P0-63). */
   readonly selfStored: ReadonlySet<LocalId>
-  /** Whole-local reassignments to a value that is not an allocation. */
+  /** Whole-local reassignments to a value that is not an allocation, and every
+   * whole-parameter reassignment, an allocation included (T-P3-16): after it the
+   * parameter no longer names the caller's argument. */
   readonly rebinds: ReadonlyArray<{ readonly root: LocalId } & Anchored>
   /** Every for-of whose iterable is rooted at a local. */
   readonly forOfs: ReadonlyArray<{ readonly root: LocalId; readonly body: readonly TsirStmt[] }>
@@ -783,6 +787,9 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
           reassigned.add(root)
           if (allocatesStorage(statement.value)) {
             storeAllocation(root, statement.value, statement)
+            // A parameter reassigned to a fresh value is rebound all the same: a
+            // later write reaches that value, not the caller's argument (T-P3-16).
+            if (params.includes(root)) rebinds.push({ root, anchor: statement })
           } else {
             reboundElsewhere.add(root)
             rebinds.push({ root, anchor: statement })
@@ -1127,9 +1134,13 @@ function escapeFinding(
     step = null
   }
 
-  // A parameter's interior is written: pending for T-P3-05 whatever the verdict.
+  // A parameter's interior is written: pending for T-P3-05 whatever the verdict,
+  // unless a rebinding of the parameter can precede the write, which then does
+  // not write the caller's argument (T-P3-16).
   const isParam = attributed && facts.params.includes(root)
-  if (isParam) pending.add(root)
+  const rebound = facts.rebinds.filter((r) => r.root === root).map((r) => r.anchor)
+  const paramRebound = isParam && precedes(root, rebound)
+  if (isParam && !paramRebound) pending.add(root)
 
   // `return x` moved the value out; a finalizer still runs after it.
   for (const name of attributed ? [...chain, root] : chain) {
@@ -1145,12 +1156,14 @@ function escapeFinding(
   }
   if (!attributed) return `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
 
-  const rebound = facts.rebinds.filter((r) => r.root === root).map((r) => r.anchor)
   if (isParam) {
     // A parameter rebound to another value before the write (`o = p; o.n = 1`)
     // writes THAT value, which its own holder observes, not the caller's
-    // argument the backward function would update (reviewer of T-P0-44).
-    if (precedes(root, rebound)) return `mutation of parameter ${root} after it was rebound to a value allocated elsewhere (spec 007 R-Escape)`
+    // argument the backward function would update (reviewer of T-P0-44). A
+    // reassignment to an allocation (`p = { n: 0 }`, `p = { ...p }`) too: the
+    // write reaches the fresh value, or only the part of the argument it kept,
+    // while the backward function would hand back the whole new value (T-P3-16).
+    if (paramRebound) return `mutation of parameter ${root} after it was rebound to another value (an allocation, or a value allocated elsewhere): the write does not reach the caller's argument (spec 007 R-Escape)`
     // Uniqueness at the call sites is T-P3-05's; the escape rule is not
     // (spec 007 §3 counterexample: `result.push(o); o.timeout = 0` with `o` a
     // parameter): a write that a store / capture / retaining call of the
