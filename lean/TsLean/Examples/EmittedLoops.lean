@@ -754,7 +754,7 @@ def pow2 {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
 partial_fixpoint
 def rebind {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsNum) :=
   do
-    let mut xs := (TsLean.List.ofArray [])
+    let mut xs := (TsLean.List.ofArray [] : (List TsLean.JsNum))
     let loop_154_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (xs, i)

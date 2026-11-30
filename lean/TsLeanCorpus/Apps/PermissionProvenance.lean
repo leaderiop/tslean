@@ -71,7 +71,7 @@ def visit {ε : Type} (role : TsLeanCorpus.Apps.PermissionProvenance.Record_Role
     let someM_1 ← TsLean.Array.someM (fun (r : TsLeanCorpus.Apps.PermissionProvenance.Record_Role) => do
         pure (r.name == role.name)) seen
     if someM_1 then
-      return ({ seen := seen, grants := (TsLean.List.ofArray []) } : TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState)
+      return ({ seen := seen, grants := (TsLean.List.ofArray [] : (List TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant)) } : TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState)
     let here := (path ++ (TsLean.List.ofArray [role.name]))
     let seen1 := (seen ++ (TsLean.List.ofArray [role]))
     let mapM_2 ← TsLean.Array.mapM (fun (p : TsLeanCorpus.Apps.PermissionProvenance.Record_Permission) => do
@@ -85,7 +85,7 @@ def visit {ε : Type} (role : TsLeanCorpus.Apps.PermissionProvenance.Record_Role
 partial_fixpoint
 def permissionProvenance {ε : Type} (self : TsLeanCorpus.Apps.PermissionProvenance.Record_Role) : TsLean.JsResult ε (List TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant) :=
   do
-    let visit_5 ← TsLeanCorpus.Apps.PermissionProvenance.visit self (TsLean.List.ofArray []) (TsLean.List.ofArray [])
+    let visit_5 ← TsLeanCorpus.Apps.PermissionProvenance.visit self (TsLean.List.ofArray [] : (List TsLeanCorpus.Apps.PermissionProvenance.Record_Role)) (TsLean.List.ofArray [] : (List TsLean.JsString))
     return visit_5.grants
 end TsLeanCorpus.Apps.PermissionProvenance
 

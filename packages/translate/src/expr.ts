@@ -795,6 +795,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           run.push(render(e.doc))
         }
       }
+      // C03.44 (T-BLT-35): an empty literal `[]` names no element type, and a typed local (`const xs: T[] = []`) gives
+      // Lean none to unify with (its `let` carries no ascription): the empty list carries the Lean type of the literal.
+      if (expr.items.length === 0) return { bindings, doc: raw(`(TsLean.List.ofArray [] : ${tyOf(expr.type, ctx)})`) }
       if (run.length > 0 || segments.length === 0) flush()
       return { bindings, doc: raw(segments.length === 1 ? segments[0]! : `(${segments.join(" ++ ")})`) }
     }

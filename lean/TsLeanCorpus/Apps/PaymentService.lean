@@ -125,7 +125,7 @@ end TsLeanCorpus.Apps.PaymentService.Codec
 
 namespace TsLeanCorpus.Apps.PaymentService
 -- generated from apps/payment-service.ts — do not edit
-def initialPaymentState : TsLeanCorpus.Apps.PaymentService.Record_PaymentState := ({ charges := (TsLean.List.ofArray []), payments := (TsLean.List.ofArray []) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)
+def initialPaymentState : TsLeanCorpus.Apps.PaymentService.Record_PaymentState := ({ charges := (TsLean.List.ofArray [] : (List TsLeanCorpus.Apps.PaymentService.Record_Charge)), payments := (TsLean.List.ofArray [] : (List TsLeanCorpus.Apps.PaymentService.Record_PaymentRecord)) } : TsLeanCorpus.Apps.PaymentService.Record_PaymentState)
 def findReceipt {ε : Type} (state : TsLeanCorpus.Apps.PaymentService.Record_PaymentState) (paymentId : TsLean.JsString) : TsLean.JsResult ε (Option TsLean.JsString) :=
   do
     let findM_1 ← TsLean.Array.findM (fun (p : TsLeanCorpus.Apps.PaymentService.Record_PaymentRecord) => do

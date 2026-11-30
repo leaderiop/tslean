@@ -3,7 +3,7 @@ id: T-BLT-35
 title: "An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it"
 phase: BLT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf12-impl-T-BLT-35
 claimed_at: "2026-11-30T06:40:43Z"
 size: S
@@ -14,6 +14,11 @@ touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/test/empty-array-local.test.ts"
   - "packages/translate/test/fixtures/empty-array-local/**"
+  - "packages/translate/test/rest-params.test.ts"
+  - "vitest.config.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: []
 adrs: []
 evidence: []

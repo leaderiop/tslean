@@ -74,7 +74,8 @@ describe("rest parameters: packed at the call, adapted at the flow site, and Lea
     const prefix = namespacePrefix(REL)
     expect(text).toContain("def sum {ε : Type} (xs : (List TsLean.JsNum))")
     expect(text).toContain(`${prefix}.sum (TsLean.List.ofArray [a, b, c])`)
-    expect(text).toContain(`${prefix}.sum (TsLean.List.ofArray [])`)
+    // T-BLT-35 (C03.44): the empty pack carries its list type, like every empty array literal
+    expect(text).toContain(`${prefix}.sum (TsLean.List.ofArray [] : (List TsLean.JsNum))`)
     expect(text).toMatch(new RegExp(`${prefix.replace(/\./g, "\\.")}\\.sum ys\\b`))
     expect(text).toContain(`${prefix}.sum ((TsLean.List.ofArray [a]) ++ ys)`)
     // A rest value into a fixed-arity slot is adapted (the slot's two arguments are packed); into a rest slot it is passed as it is.
