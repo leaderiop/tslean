@@ -301,6 +301,8 @@ const INTERIOR_ROWS: readonly InteriorRow[] = [
   { fn: "readmitInLambda", args: [[]], node: [] },
   { fn: "readmitConditionalInit", args: [true], node: 11 },
   { fn: "readmitConditionalInit", args: [false], node: 12 },
+  // a cast of a plain literal is still the fresh allocation (review F3)
+  { fn: "readmitCast", args: [], node: 5 },
 ]
 
 /** A JS value as a Lean term of the model (integers, NaN and arrays of them: all this fixture returns). */

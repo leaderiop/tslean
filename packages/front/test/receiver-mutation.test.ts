@@ -162,6 +162,8 @@ describe("T-P0-47 interior assignment (TSL-E314, reviewer finding)", async () =>
       "keptNested",
       // an initialiser that passes through a call: a frozen object is fresh but read-only (review F1)
       "keptFrozen", "keptFrozenArm", "keptFrozenReturned",
+      // a cast does not hide the call it wraps (review F3)
+      "keptFrozenCast",
     ]) {
       expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E314"] })
     }

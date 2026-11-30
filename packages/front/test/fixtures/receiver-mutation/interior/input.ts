@@ -28,3 +28,4 @@ export const readmitLoop = (k: number): number => {
 }
 export const readmitInLambda = (xs: readonly number[]): number[] => xs.map((x) => { let o = { n: 0 }; o.n = x * 2; return o.n })
 export const readmitConditionalInit = (c: boolean): number => { let o = c ? { n: 1 } : { n: 2 }; o.n += 10; return o.n }
+export const readmitCast = (): number => { let o = { n: 1, m: 2 } as { n: number }; o.n = 5; return o.n }

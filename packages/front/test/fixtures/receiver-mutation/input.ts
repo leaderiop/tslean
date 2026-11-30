@@ -164,6 +164,7 @@ export const keptCapturedInLambdaBody = (xs: readonly number[]): number[] => { l
 export const keptFrozen = (): number => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o.n }
 export const keptFrozenArm = (c: boolean): number => { let o: { n: number } = c ? Object.freeze({ n: 1 }) : { n: 3 }; o.n = 2; return o.n }
 export const keptFrozenReturned = (): { n: number } => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o }
+export const keptFrozenCast = (): number => { let o = Object.freeze({ n: 1 }) as { n: number }; o.n = 2; return o.n }
 const readN = (b: { n: number }): number => b.n
 
 // --- accepted: a whole-local rebinding is the emission, and a rebuilt value carries the update ---

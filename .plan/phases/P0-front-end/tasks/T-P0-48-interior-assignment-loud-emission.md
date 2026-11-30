@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -120,3 +120,17 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
 - Findings:
   - [ ] **F3 (tests, soundness pin, blocking): the cast arm of the F1 fix is untested.** Mutant `case "assumeCast": return true` in `isPlainRecordAllocation` survives `receiver-mutation.test.ts` (52 passed) and with it `export const f = (): number => { let o = Object.freeze({ n: 1 }) as { n: number }; o.n = 2; return o.n }` goes from TSL-E314 to `extracted` (verified with a throwaway fixture: refused on 9438b96c, extracted under the mutant), i.e. the F1 unsoundness (Node `TypeError`, Lean 2) comes back silently. Add `keptFrozenCast` (that function) to `fixtures/receiver-mutation/input.ts` and to the TSL-E314 list in `receiver-mutation.test.ts`; check the mutant then fails. Optional: an admitted cast row (`let o = { n: 1, m: 2 } as { n: number }; o.n = 5; return o.n`, Node 5, verified to agree in Lean) in `interior/input.ts` + `INTERIOR_ROWS`, so dropping the cast case is visible too.
 - Next: the implementer adds the F3 fixture and test; the next review re-runs the receiver-mutation test, the F3 mutant and the cheap gates, then rebases and runs the full gate once.
+
+### 2026-11-30T08:53Z · wf12-impl-T-P0-48 · in-progress → review
+- Did (review fixes):
+  - [x] **F3** `packages/front/test/fixtures/receiver-mutation/input.ts`: `keptFrozenCast` (`let o = Object.freeze({ n: 1 }) as { n: number }; o.n = 2; return o.n`) added and asserted TSL-E314 in `receiver-mutation.test.ts` (the T-P0-48 refusal list). Optional row taken too: `readmitCast` (`let o = { n: 1, m: 2 } as { n: number }; o.n = 5; return o.n`, Node 5) in `receiver-mutation/interior/input.ts` and `INTERIOR_ROWS` of `packages/translate/test/fresh-shapes.test.ts`, so dropping the cast case is caught too. No source change.
+- Acceptance:
+  - AC1: `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 52 passed (`keptFrozenCast` TSL-E314); `pnpm vitest run packages/translate/test/fresh-shapes.test.ts -t T-P0-48` → exit 0, 1 passed | 7 skipped (Lean `#guard` of `readmitCast` = 5 holds)
+  - AC2: full `pnpm check` not re-run by the implementer (§7: the diff touches only test fixtures and tests); the reviewer's full run is pending.
+  - `pnpm vitest run packages/translate/test/fresh-shapes.test.ts packages/front/test/receiver-mutation.test.ts` → exit 0, 2 files, 60 passed
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch, by design); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical
+- Probes (each restored afterwards, `git diff` of `receiver-mutation.ts` empty): mutant `case "assumeCast": return true` → `receiver-mutation.test.ts` 1 failed | 51 passed (KILLED by `keptFrozenCast`: extracted instead of TSL-E314); mutant "`assumeCast` case removed" (falls to `default: return false`) → passes `receiver-mutation.test.ts` but `fresh-shapes.test.ts -t T-P0-48` fails (KILLED by `readmitCast`: refused instead of extracted).
+- Load: 9-10 (`/proc/loadavg`); no flakes.
+- Regenerated artifacts: unchanged.
+- Deviations: none (every edited path is in `touches`).
+- Next: reviewer re-runs the receiver-mutation test, the F3 mutant and the cheap gates, then rebases and runs the full gate once.
