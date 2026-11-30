@@ -3,9 +3,9 @@ id: T-PS-09
 title: "Normative layer for ADR-EL-015"
 phase: PS
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf14-impl-T-PS-09
+claimed_at: "2026-11-30T09:42:48Z"
 size: S
 priority: normal
 depends_on: [T-PS-07]
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-015]
 evidence: []
+ccr: CCR-EL-255
 ---
 
 # T-PS-09 — Normative layer for ADR-EL-015
