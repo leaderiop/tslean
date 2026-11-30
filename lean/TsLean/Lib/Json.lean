@@ -27,7 +27,11 @@ per argument type from the combinators below and emits
 * booleans `true` / `false`; `null` (and an `undefined` array element,
   `SerializeJSONArray` step 8.b) `null`;
 * arrays and tuples (`SerializeJSONArray`, no indent): `[` the elements joined
-  by `,` `]`, left to right.
+  by `,` `]`, left to right;
+* records (`SerializeJSONObject`, no indent, T-P5-10): `{` the members
+  `"key":value` joined by `,` `}`, in the object's RUNTIME key order, which the
+  translator reads from the object literal that built the value; a member
+  whose value is `undefined` is skipped.
 -/
 namespace TsLean
 namespace Json
@@ -128,6 +132,33 @@ def tuple (items : α → JsResult ε (List JsString)) (v : α) : JsResult ε Js
 /-- The empty tuple `[]` (Lean `Unit`). -/
 def tupleEmpty (_ : Unit) : JsResult ε JsString := pure (JsString.ofString "[]")
 
+/-- `{` the members joined by `,` `}` (`SerializeJSONObject`, no indent). -/
+def brace (parts : List JsString) : JsString :=
+  ⟨(123 :: (List.intersperse [44] (parts.map (fun p : JsString => p.units.toList))).flatten ++ [125]).toArray⟩
+
+/-- One property of a record (`SerializeJSONObject` step 8.b, no indent):
+`QuoteJSONString(key)`, `:`, the value. The member list of `object` is in the
+object's RUNTIME key order, which the translator reads from the object
+literal that built the value (T-P5-10). -/
+def member (key : String) (enc : α → JsResult ε JsString) (get : ρ → α) (r : ρ) :
+    JsResult ε (List JsString) := do
+  let value ← enc (get r)
+  pure [⟨(quote (JsString.ofString key)).units ++ #[58] ++ value.units⟩]
+
+/-- A property whose value may be `undefined` (an optional field, or a
+`T | undefined` one): `none` is skipped (`SerializeJSONProperty` returns
+`undefined` and step 8.b adds no member). -/
+def optMember (key : String) (enc : α → JsResult ε JsString) (get : ρ → Option α) (r : ρ) :
+    JsResult ε (List JsString) :=
+  match get r with
+  | none => pure []
+  | some a => member key enc (fun _ => a) r
+
+/-- A record (`SerializeJSONObject`): every member, in the order listed. -/
+def object {ρ ε : Type} (members : List (ρ → JsResult ε (List JsString))) (r : ρ) : JsResult ε JsString := do
+  let parts ← members.mapM (fun m => m r)
+  pure (brace parts.flatten)
+
 /-- `JSON.stringify(v)` (§25.5.2.1, no replacer, no indent) for a value the
 encoder `enc` describes. -/
 def stringify (enc : α → JsResult ε JsString) (v : α) : JsResult ε JsString := enc v
@@ -158,6 +189,15 @@ private def ok (s : String) : Option (Except (JsFault Unit) (Array UInt16)) := s
 #guard run (stringify (tuple (tupleCons str (tupleLast (nullable str)))) (JsString.ofString "s", none)) = ok "[\"s\",null]"
 #guard run (stringify (array bool) []) = ok "[]"
 #guard run (stringify tupleEmpty ()) = ok "[]"
+-- JSON.stringify({ y: 1, x: "a\n" }) === "{\"y\":1,\"x\":\"a\\n\"}" (the literal's key order)
+#guard run (stringify (object [member "y" num (fun (r : JsNum × JsString) => r.1), member "x" str (fun (r : JsNum × JsString) => r.2)])
+  (.int 1, JsString.ofString "a\n")) = ok "{\"y\":1,\"x\":\"a\\n\"}"
+-- JSON.stringify({ a: undefined, b: null }) === "{\"b\":null}", JSON.stringify({}) === "{}"
+#guard run (stringify (object [optMember "a" num (fun (r : Option JsNum × Option JsNum) => r.1), member "b" (nullable num) (fun (r : Option JsNum × Option JsNum) => r.2)])
+  (none, none)) = ok "{\"b\":null}"
+#guard run (stringify (object ([] : List (Unit → JsResult Unit (List JsString)))) ()) = ok "{}"
+-- a key is quoted like a string: JSON.stringify({ "a\"b": [1] }) === "{\"a\\\"b\":[1]}"
+#guard run (stringify (object [member "a\"b" (array num) (fun (r : List JsNum) => r)]) [.int 1]) = ok "{\"a\\\"b\":[1]}"
 
 end Json
 end TsLean

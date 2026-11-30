@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TsirConst, TsirExpr, TsirType } from "@ts-lean/tsir"
+import { declResolver, jsonStringifyShape } from "@ts-lean/tsir/builtins"
 import { encoderOf, JSON_STRINGIFY_ROW } from "../src/adapters/json.ts"
 import { FACADE } from "../src/facade.ts"
 import { runConstant, show } from "../src/model-run.ts"
@@ -18,31 +19,40 @@ const BOOL: TsirType = { k: "bool" }
 const arr = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: false })
 const opt = (some: TsirType, none: "null" | "undef"): TsirType => ({ k: "option", some, none })
 
+/** The encoder of a value of `type` whose construction is not visible (no record is admitted then). */
+function encoderFor(type: TsirType, element: boolean): string {
+  const shape = jsonStringifyShape(type, element, "unknown", { resolve: (t) => t })
+  if (typeof shape === "string") throw new TranslatorRefusal("TSL-E500", shape)
+  return encoderOf(shape, LEAN)
+}
+
+const LEAN = { type: (t: TsirType) => (t.k === "ref" ? t.decl.slice(t.decl.indexOf("#") + 1) : "?"), field: (name: string) => name }
+
 describe("the encoder of each admitted type", () => {
   it("primitives, literals and null", () => {
-    expect(encoderOf(NUM, false)).toBe("TsLean.Json.num")
-    expect(encoderOf(STR, false)).toBe("TsLean.Json.str")
-    expect(encoderOf(BOOL, false)).toBe("TsLean.Json.bool")
-    expect(encoderOf({ k: "lit", value: "x" }, false)).toBe("TsLean.Json.str")
-    expect(encoderOf({ k: "lit", value: 2 }, false)).toBe("TsLean.Json.num")
-    expect(encoderOf({ k: "lit", value: false }, false)).toBe("TsLean.Json.bool")
-    expect(encoderOf({ k: "null" }, false)).toBe("TsLean.Json.nil")
-    expect(encoderOf(opt(NUM, "null"), false)).toBe("(TsLean.Json.nullable TsLean.Json.num)")
+    expect(encoderFor(NUM, false)).toBe("TsLean.Json.num")
+    expect(encoderFor(STR, false)).toBe("TsLean.Json.str")
+    expect(encoderFor(BOOL, false)).toBe("TsLean.Json.bool")
+    expect(encoderFor({ k: "lit", value: "x" }, false)).toBe("TsLean.Json.str")
+    expect(encoderFor({ k: "lit", value: 2 }, false)).toBe("TsLean.Json.num")
+    expect(encoderFor({ k: "lit", value: false }, false)).toBe("TsLean.Json.bool")
+    expect(encoderFor({ k: "null" }, false)).toBe("TsLean.Json.nil")
+    expect(encoderFor(opt(NUM, "null"), false)).toBe("(TsLean.Json.nullable TsLean.Json.num)")
   })
 
   it("arrays, elements that may be undefined, and right-nested tuples", () => {
-    expect(encoderOf(arr(arr(STR)), false)).toBe("(TsLean.Json.array (TsLean.Json.array TsLean.Json.str))")
-    expect(encoderOf(arr(opt(STR, "undef")), false)).toBe("(TsLean.Json.array (TsLean.Json.nullable TsLean.Json.str))")
-    expect(encoderOf({ k: "tuple", elems: [], readonly: false }, false)).toBe("TsLean.Json.tupleEmpty")
-    expect(encoderOf({ k: "tuple", elems: [BOOL], readonly: false }, false)).toBe("(TsLean.Json.tuple (TsLean.Json.tupleLast TsLean.Json.bool))")
-    expect(encoderOf({ k: "tuple", elems: [STR, NUM, opt(STR, "null")], readonly: false }, false)).toBe(
+    expect(encoderFor(arr(arr(STR)), false)).toBe("(TsLean.Json.array (TsLean.Json.array TsLean.Json.str))")
+    expect(encoderFor(arr(opt(STR, "undef")), false)).toBe("(TsLean.Json.array (TsLean.Json.nullable TsLean.Json.str))")
+    expect(encoderFor({ k: "tuple", elems: [], readonly: false }, false)).toBe("TsLean.Json.tupleEmpty")
+    expect(encoderFor({ k: "tuple", elems: [BOOL], readonly: false }, false)).toBe("(TsLean.Json.tuple (TsLean.Json.tupleLast TsLean.Json.bool))")
+    expect(encoderFor({ k: "tuple", elems: [STR, NUM, opt(STR, "null")], readonly: false }, false)).toBe(
       "(TsLean.Json.tuple (TsLean.Json.tupleCons TsLean.Json.str (TsLean.Json.tupleCons TsLean.Json.num (TsLean.Json.tupleLast (TsLean.Json.nullable TsLean.Json.str)))))",
     )
   })
 
   it("a type the form does not admit is a translator refusal, never a guess", () => {
-    for (const type of [{ k: "ref", decl: "t:a.ts#P" }, { k: "undef" }, opt(STR, "undef"), { k: "bigint" }, arr({ k: "map", key: STR, value: NUM })] as TsirType[]) {
-      expect(() => encoderOf(type, false), JSON.stringify(type)).toThrow(TranslatorRefusal)
+    for (const type of [{ k: "ref", decl: "t:a.ts#P" }, { k: "undef" }, opt(STR, "undef"), { k: "bigint" }, { k: "lit", value: { bigint: "1" } }, arr({ k: "map", key: STR, value: NUM })] as TsirType[]) {
+      expect(() => encoderFor(type, false), JSON.stringify(type)).toThrow(TranslatorRefusal)
     }
   })
 
@@ -89,5 +99,34 @@ describe("the reference run of JSON.stringify is Node's", () => {
     expect(run(stringify(lit(2 ** 60))).verdict.k).toBe("fails")
     expect(run(stringify(lit(0.5))).verdict.k).toBe("fails")
     expect(run(stringify(array(NUM, lit(1), lit(0.5)))).verdict.k).toBe("fails")
+  })
+})
+
+/** T-P5-10: a record argument. The row re-derives the front's shape from the argument's expression and the declaration
+ * table, and spells one member per key in the object literal's runtime order, each reading its field by projection. */
+describe("the encoder of a record built by an object literal", () => {
+  const P = "t:a.ts#P"
+  const PT: TsirType = { k: "ref", decl: P }
+  const types = declResolver(
+    new Map([[P, { k: "record" as const, id: P, name: "P", exact: true, fields: [{ name: "x", type: NUM, optional: false }, { name: "note", type: STR, optional: true }, { name: "y", type: opt(NUM, "null"), optional: false }] }]]),
+  )
+  const object = (...names: readonly string[]): TsirExpr => at({ k: "object", decl: P, fields: names.map((name) => ({ name, value: lit(1) })) }, PT)
+  const call = (value: TsirExpr) => ({ form: "JSON.stringify" as const, receiver: null, args: ["p"], bareArgs: ["p"], receiverType: null, argTypes: [value.type], resultType: STR, argExprs: [value], types, lean: LEAN })
+  const get = (field: string): string => `(fun (r : P) => r.${field})`
+
+  it("the members follow the literal's spelling, an optional field omits its none, a nullable one keeps it", () => {
+    expect(JSON_STRINGIFY_ROW.emit(call(object("y", "note", "x")))).toEqual({
+      fn: "TsLean.Json.stringify",
+      monadic: true,
+      args: [`(TsLean.Json.object [(TsLean.Json.member "y" (TsLean.Json.nullable TsLean.Json.num) ${get("y")}), (TsLean.Json.optMember "note" TsLean.Json.str ${get("note")}), (TsLean.Json.member "x" TsLean.Json.num ${get("x")})])`, "p"],
+    })
+  })
+
+  it("a record value whose construction the row cannot see, or a row call without the declarations, is a refusal", () => {
+    expect(JSON_STRINGIFY_ROW.emit(call(at({ k: "var", ref: "l:p" }, PT)))).toBeInstanceOf(TranslatorRefusal)
+    const { types: _types, ...bare } = call(object("x", "y"))
+    expect(JSON_STRINGIFY_ROW.emit(bare)).toBeInstanceOf(TranslatorRefusal)
+    const { lean: _lean, ...nameless } = call(object("x", "y"))
+    expect(JSON_STRINGIFY_ROW.emit(nameless)).toBeInstanceOf(TranslatorRefusal)
   })
 })

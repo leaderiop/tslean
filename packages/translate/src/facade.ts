@@ -28,6 +28,20 @@ export interface FacadeCall {
   readonly receiverType: TsirType | null
   readonly argTypes: readonly TsirType[]
   readonly resultType: TsirType
+  /** The arguments' TSIR expressions: a row whose emission depends on how a value was built reads them (the order of a
+   * record's keys for `JSON.stringify`, T-P5-10). Absent: a row that reads them refuses what they would decide. */
+  readonly argExprs?: readonly TsirExpr[]
+  /** The program's declarations as the catalogue's forms read them (aliases followed, records' fields, enums): the same
+   * resolver the front end's `selectForm` judged the call with (T-P5-10). */
+  readonly types?: TypeResolver
+  /** The Lean spelling of a type and of a record field's projection, from the declaration's naming scope. */
+  readonly lean?: FacadeLean
+}
+
+/** The Lean spellings a row may need beyond its own names (T-P5-10). */
+export interface FacadeLean {
+  readonly type: (type: TsirType) => string
+  readonly field: (name: string) => string
 }
 
 export type FacadeEmission = { readonly fn: string; readonly monadic: boolean; readonly args: readonly string[] }
@@ -261,6 +275,9 @@ export function facadeMonadic(call: Extract<TsirExpr, { readonly k: "libCall" }>
     receiverType,
     argTypes: call.args.map((a) => a.type),
     resultType: types.resolve(call.type),
+    argExprs: call.args,
+    types,
+    lean: { type: () => "_", field: (name) => name },
   })
   return emitted instanceof TranslatorRefusal ? true : emitted.monadic
 }

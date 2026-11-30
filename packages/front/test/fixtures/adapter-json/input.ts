@@ -21,7 +21,34 @@ export const okTuple = (b: boolean, n: number): string => {
   return JSON.stringify(pair)
 }
 
-export const opaqueRecord = (a: number): string => JSON.stringify({ a })
+// T-P5-10: a record is modelled where its runtime key order is known: an object literal (at every nesting level), whose
+// keys serialize in spelling order, array index keys first in ascending order.
+export const okRecord = (a: number): string => JSON.stringify({ a })
+export const okRecordOutOfOrder = (x: number, y: string): string => JSON.stringify({ y, x })
+export const okRecordNested = (s: string, n: number): string => JSON.stringify({ name: s, at: { y: n, x: n }, tags: [s] })
+export const okRecordArray = (s: string, n: number): string => JSON.stringify([{ b: n, a: s }, { b: 0, a: "" }])
+export const okRecordIndexKeys = (n: number): string => JSON.stringify({ b: n, 10: n, 2: n, a: n })
+export const okRecordAbsent = (n: number | undefined): string => JSON.stringify({ a: n, b: null })
+export const okEnum = (high: boolean): string => {
+  const l: Label = high ? "high" : "low"
+  return JSON.stringify(l)
+}
+export const okEnumField = (high: boolean): string => JSON.stringify({ level: high ? "high" : "low" })
+export const okEnumArray = (high: boolean): string => {
+  const ls: Label[] = [high ? "high" : "low"]
+  return JSON.stringify(ls)
+}
+
+// A record whose key order the model does not know stays the opaque external.
+export const opaqueRecordLocal = (n: number): string => {
+  const p = { y: n, x: n }
+  return JSON.stringify(p)
+}
+export const opaqueRecordOrders = (n: number): string => JSON.stringify([{ a: n, b: n }, { b: n, a: n }])
+export const refusedRecordFieldLocal = (n: number): string => {
+  const p = { y: n, x: n }
+  return JSON.stringify({ p })
+}
 export const opaqueIndent = (n: number): string => JSON.stringify([n], null, 2)
 export const opaqueMaybeUndefined = (s: string | undefined): string => JSON.stringify(s) ?? ""
 export const okNarrowedAlias = (): string => {

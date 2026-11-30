@@ -1,51 +1,56 @@
-import { jsonStringifyRejection } from "@ts-lean/tsir/builtins"
-import type { TsirType } from "@ts-lean/tsir"
-import type { FacadeCall, FacadeEmission, FacadeRow } from "../facade.ts"
+import { jsonStringifyShape } from "@ts-lean/tsir/builtins"
+import type { JsonShape } from "@ts-lean/tsir/builtins"
+import type { FacadeCall, FacadeEmission, FacadeLean, FacadeRow } from "../facade.ts"
+import { leanStringLiteral } from "../print.ts"
 import { TranslatorRefusal } from "../refusal.ts"
 
-/** The JSON adapter's translator half (T-P5-06, ADR-EL-016): the facade row of the `JSON.stringify` form.
+/** The JSON adapter's translator half (T-P5-06, T-P5-10, ADR-EL-016): the facade row of the `JSON.stringify` form.
  *
- * The front end recorded the form only for a value `jsonStringifyRejection` admits (`@ts-lean/tsir/builtins`); this row
- * spells that value's ENCODER from the same type, one `TsLean.Json` combinator per type constructor, and emits
- * `TsLean.Json.stringify <encoder> <value>`, fallible (a number can leave the model: `unsafeNumber`, `nonIntegral`). A
- * type the front would not have admitted is a translator refusal here, never a guess. */
+ * The front end recorded the form only for a value `jsonStringifyShape` admits (`@ts-lean/tsir/builtins`), judged on the
+ * argument's type AND on how the value was built (a record's key order is the order of the object literal that built it);
+ * this row re-derives the same shape from the same inputs and spells its ENCODER, one `TsLean.Json` combinator per node,
+ * then emits `TsLean.Json.stringify <encoder> <value>`, fallible (a number can leave the model: `unsafeNumber`,
+ * `nonIntegral`). A value the front would not have admitted is a translator refusal here, never a guess. */
 
 const J = "TsLean.Json"
 
 /** Every Lean name `encoderOf` and the row may emit (`facade.test.ts` checks each one exists). */
-export const JSON_NAMES: readonly string[] = ["stringify", "num", "str", "bool", "nil", "nullable", "array", "tuple", "tupleCons", "tupleLast", "tupleEmpty"].map((n) => `${J}.${n}`)
+export const JSON_NAMES: readonly string[] = ["stringify", "num", "str", "bool", "nil", "nullable", "array", "tuple", "tupleCons", "tupleLast", "tupleEmpty", "object", "member", "optMember"].map((n) => `${J}.${n}`)
 
-/** The encoder term of a value of `type` (`α → JsResult ε JsString`); `element`: inside an array or tuple. */
-export function encoderOf(type: TsirType, element: boolean): string {
-  const reason = jsonStringifyRejection(type, element)
-  if (reason !== undefined) throw new TranslatorRefusal("TSL-E500", `\`JSON.stringify\` of ${reason} has no emission`)
-  switch (type.k) {
+/** The encoder term of a JSON shape (`α → JsResult ε JsString`). A record's members are listed in the shape's order (the
+ * runtime key order), each reading its field through a typed projection. */
+export function encoderOf(shape: JsonShape, lean: FacadeLean): string {
+  switch (shape.k) {
     case "num":
-      return `${J}.num`
     case "str":
-      return `${J}.str`
     case "bool":
-      return `${J}.bool`
-    case "null":
-    case "undef":
-      return `${J}.nil`
-    case "lit":
-      return typeof type.value === "string" ? `${J}.str` : typeof type.value === "number" ? `${J}.num` : `${J}.bool`
-    case "option":
-      return `(${J}.nullable ${encoderOf(type.some, element)})`
+    case "nil":
+      return `${J}.${shape.k}`
+    case "nullable":
+      return `(${J}.nullable ${encoderOf(shape.some, lean)})`
     case "array":
-      return `(${J}.array ${encoderOf(type.elem, true)})`
+      return `(${J}.array ${encoderOf(shape.elem, lean)})`
     case "tuple": {
       // Lean's `×` is right-nested (`A × B × C` is `A × (B × C)`): the items encoder conses each member onto the rest.
-      if (type.elems.length === 0) return `${J}.tupleEmpty`
-      const members = type.elems.map((e) => encoderOf(e, true))
+      if (shape.elems.length === 0) return `${J}.tupleEmpty`
+      const members = shape.elems.map((e) => encoderOf(e, lean))
       const items = members.slice(0, -1).reduceRight((rest, member) => `(${J}.tupleCons ${member} ${rest})`, `(${J}.tupleLast ${members.at(-1)!})`)
       return `(${J}.tuple ${items})`
     }
-    default:
-      throw new TranslatorRefusal("TSL-E500", `\`JSON.stringify\` of a \`${type.k}\` value has no emission`)
+    case "object": {
+      // One member per key, in the runtime key order; an optional or `T | undefined` field omits its `none`.
+      const record = lean.type(shape.record)
+      const members = shape.members.map((m) => {
+        const get = `(fun (r : ${record}) => r.${lean.field(m.key)})`
+        return `(${J}.${m.omitNone ? "optMember" : "member"} ${leanStringLiteral(m.key)} ${encoderOf(m.value, lean)} ${get})`
+      })
+      return `(${J}.object [${members.join(", ")}])`
+    }
   }
 }
+
+/** Lean names for a shape that holds no record (never read: only a record member spells a type or a field). */
+const NO_NAMES: FacadeLean = { type: () => "_", field: (name) => name }
 
 export const JSON_STRINGIFY_ROW: FacadeRow = {
   names: JSON_NAMES,
@@ -53,11 +58,10 @@ export const JSON_STRINGIFY_ROW: FacadeRow = {
     const type = call.argTypes[0]
     const value = call.args[0]
     if (type === undefined || value === undefined) return new TranslatorRefusal("TSL-E500", "`JSON.stringify` with no argument has no emission")
-    try {
-      return { fn: `${J}.stringify`, monadic: true, args: [encoderOf(type, false), value] }
-    } catch (error) {
-      if (error instanceof TranslatorRefusal) return error
-      throw error
-    }
+    // Without the resolver and the argument expressions (a caller that has only the types) no record is admitted.
+    const shape = jsonStringifyShape(type, false, call.argExprs?.[0] ?? "unknown", call.types ?? { resolve: (t) => t })
+    if (typeof shape === "string") return new TranslatorRefusal("TSL-E500", `\`JSON.stringify\` of ${shape} has no emission`)
+    if (call.lean === undefined && JSON.stringify(shape).includes('"k":"object"')) return new TranslatorRefusal("TSL-E500", "`JSON.stringify` of a record has no emission without its Lean names")
+    return { fn: `${J}.stringify`, monadic: true, args: [encoderOf(shape, call.lean ?? NO_NAMES), value] }
   },
 }

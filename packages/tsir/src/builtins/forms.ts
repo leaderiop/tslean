@@ -4,7 +4,7 @@ import { builtinRef } from "./ref.ts"
 import type { BuiltinRef } from "./ref.ts"
 import { unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
-import type { TsirExpr, TsirType } from "../schema.ts"
+import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
 
 /** Every call form of the catalogue, as data: `libCall.form` (`tsir/0.3`) is one of these or `null`. */
 export const FORM_IDS = [
@@ -63,6 +63,10 @@ export interface FormCall {
   readonly receiver: TsirType | null
   readonly args: readonly TsirType[]
   readonly result: TsirType
+  /** The argument EXPRESSIONS, when the caller has them (the front's lowering, the translator). Only a form whose
+   * judgement depends on how a value was BUILT reads them: `JSON.stringify` of a record, whose JSON follows the runtime
+   * key order of the object literal that built it (T-P5-10). Absent: every such judgement refuses, conservatively. */
+  readonly argExprs?: readonly TsirExpr[]
 }
 export interface TypeResolver {
   /** Follows alias refs to their target; a ref the table does not know, and a record, union or enum
@@ -74,6 +78,9 @@ export interface TypeResolver {
   /** Whether a type names an enum declaration (aliases followed): a string-literal union or a string `enum`, both
    * emitted `abbrev … := TsLean.JsString` (T-BLT-36). Absent: no ref is taken to be one, conservatively. */
   readonly enumerates?: (type: TsirType) => boolean
+  /** The declared fields, in declaration order, of the record a type names (aliases followed); `undefined` for every
+   * other type. Absent: no type is taken to name a record, conservatively (T-P5-10). */
+  readonly fields?: (type: TsirType) => readonly TsirField[] | undefined
 }
 export interface CallShapeFacts {
   readonly callbacks: ReadonlyMap<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">
@@ -293,42 +300,168 @@ export function constructorRefusalReason(owner: "Map" | "Set", args: readonly Ts
   return `${constructorArgKind(source)}: \`new Set\` is modelled for no argument, an array, or a Set of the same element type`
 }
 
-/** Why `JSON.stringify(v)` of a value of this type is not the modelled form (T-P5-06, `TsLean.Json`), `undefined` when it
- * is. Modelled: numbers, strings, booleans and their literals, `null`, arrays and tuples of modelled values, `T | null`
- * and, as an array or tuple ELEMENT (`element`), `undefined` and `T | undefined` (an `undefined` element serializes as
- * `null`, ECMA-262 §25.5.2.6 step 8.b). Such a value serializes without user code and without a JavaScript throw. A
- * top-level value that may be `undefined` is not (`JSON.stringify(undefined)` is `undefined`, not a string), nor a named
- * type: a record's JSON follows its runtime key ORDER, which neither the TSIR nor the Lean structure carries, and an alias
- * or enum would need the declaration table the translator's facade rows do not receive. A `bigint` throws a TypeError, a
- * Map or Set serializes as `{}` (not modelled). The call stays the opaque external then. */
-export function jsonStringifyRejection(type: TsirType, element: boolean): string | undefined {
+/** The JSON text of a modelled `JSON.stringify` value, as a tree over its static type (T-P5-06, T-P5-10, `TsLean.Json`):
+ * the translator spells one `TsLean.Json` encoder per node. `object` lists the record's members in the RUNTIME key order
+ * of the object, each with the field it reads and whether an absent value (`none`) omits it. */
+export type JsonShape =
+  | { readonly k: "num" | "str" | "bool" | "nil" }
+  | { readonly k: "nullable"; readonly some: JsonShape }
+  | { readonly k: "array"; readonly elem: JsonShape }
+  | { readonly k: "tuple"; readonly elems: readonly JsonShape[] }
+  | { readonly k: "object"; readonly record: TsirType; readonly members: readonly JsonMember[] }
+
+/** One property of a serialized record: `"key":value`, or nothing when `omitNone` and the field's Lean value is `none`
+ * (an optional field that is absent, or a field whose value is `undefined`: `SerializeJSONObject` skips both). */
+export interface JsonMember {
+  readonly key: string
+  readonly value: JsonShape
+  readonly omitNone: boolean
+}
+
+/** How the serialized value was built, which is what decides a record's key order (T-P5-10): the expression that builds
+ * it (an object literal fixes the order, ECMA-262 `OrdinaryOwnPropertyKeys`), `absent` for a value that is `null` or
+ * `undefined` (its encoder is never applied), or `unknown` (a parameter, a local, a call result: the order is not known). */
+export type JsonWitness = TsirExpr | "absent" | "unknown"
+
+const IDENTITY_TYPES: TypeResolver = { resolve: (type) => type }
+
+/** An array index key (ECMA-262 §6.1.7: a canonical numeric string below 2^32 - 1): `OrdinaryOwnPropertyKeys` lists
+ * these first, in ascending numeric order, whatever the insertion order. */
+function isArrayIndexKey(key: string): boolean {
+  return /^(0|[1-9][0-9]*)$/.test(key) && Number(key) < 2 ** 32 - 1
+}
+
+/** A string with a lone surrogate code unit (Lean's `String` cannot spell it as a key). */
+function hasLoneSurrogate(s: string): boolean {
+  return /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s)
+}
+
+/** The witness of a nested value of `witness`: the expression itself when it is a literal that builds the value, `absent`
+ * for `null` / `undefined`, `unknown` otherwise. */
+function nestedWitness(expr: TsirExpr): JsonWitness {
+  if (expr.type.k === "null" || expr.type.k === "undef" || (expr.k === "lit" && expr.value === null)) return "absent"
+  return expr.k === "object" || expr.k === "array" ? expr : "unknown"
+}
+
+/** The JSON shape of `JSON.stringify(v)` for a value of `type` built as `witness` says, or why it is not the modelled
+ * form (a string). Modelled: numbers, strings, booleans and their literals, string enums, `null`, arrays and tuples of
+ * modelled values, `T | null`, aliases followed, and, as an array or tuple ELEMENT (`element`), `undefined` and
+ * `T | undefined` (an `undefined` element serializes as `null`, ECMA-262 §25.5.2.6 step 8.b). A RECORD is modelled only
+ * where its runtime key order is known (T-P5-10): the value is an object literal (at every nesting level: a nested record
+ * is a literal too, an array of records an array literal whose items are literals listing their keys in one order), whose
+ * order is its spelling, array index keys first in ascending order (`OrdinaryOwnPropertyKeys`); a value that is `null`
+ * or `undefined` is never serialized, so its encoder uses the declaration order. A record read from anywhere else (a
+ * parameter, a local, a field, a call) has a key SET R-Exact fixes but an ORDER the model does not carry. Such a value
+ * serializes without user code and without a JavaScript throw. A top-level value that may be `undefined` is not modelled
+ * (`JSON.stringify(undefined)` is `undefined`, not a string), nor a union, a `bigint` (a TypeError), a Map or Set
+ * (`{}`). The call stays the opaque external then. */
+export function jsonStringifyShape(type: TsirType, element: boolean, witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string> = new Set()): JsonShape | string {
   if (!isTypeShaped(type)) return "a value whose type has no TSIR mapping"
-  switch (type.k) {
+  if (types.enumerates?.(type) === true) return { k: "str" }
+  const resolved = types.resolve(type)
+  switch (resolved.k) {
     case "num":
     case "str":
     case "bool":
+      return { k: resolved.k }
     case "null":
+      return { k: "nil" }
     case "lit":
-      return undefined
+      if (resolved.value !== null && typeof resolved.value === "object") return "a `bigint` value (`JSON.stringify` throws a TypeError)"
+      return { k: typeof resolved.value === "string" ? "str" : typeof resolved.value === "number" ? "num" : typeof resolved.value === "boolean" ? "bool" : "nil" }
     case "undef":
-      return element ? undefined : "an `undefined` value (`JSON.stringify(undefined)` is `undefined`, not a string)"
-    case "option":
-      if (type.none === "both") return "a value that may be both `null` and `undefined`"
-      if (!element && type.none !== "null") return "a value that may be `undefined` (`JSON.stringify(undefined)` is `undefined`, not a string)"
-      return jsonStringifyRejection(type.some, element)
-    case "array":
-      return jsonStringifyRejection(type.elem, true)
-    case "tuple":
-      for (const elem of type.elems) {
-        const reason = jsonStringifyRejection(elem, true)
-        if (reason !== undefined) return reason
+      return element ? { k: "nil" } : "an `undefined` value (`JSON.stringify(undefined)` is `undefined`, not a string)"
+    case "option": {
+      if (resolved.none === "both") return "a value that may be both `null` and `undefined`"
+      if (!element && resolved.none !== "null") return "a value that may be `undefined` (`JSON.stringify(undefined)` is `undefined`, not a string)"
+      // The payload is built by the same expression, unless that is `null` / `undefined` (then it is never serialized).
+      const some = jsonStringifyShape(resolved.some, element, typeof witness === "object" ? nestedWitness(witness) : witness, types, seen)
+      return typeof some === "string" ? some : { k: "nullable", some }
+    }
+    case "array": {
+      const items = typeof witness === "object" && witness.k === "array" ? witness.items : undefined
+      if (items === undefined || items.length === 0 || items.some((item) => item.k !== "item")) {
+        // No element to read the order from: none at all (`absent`, `[]`), or one the model cannot see (`unknown`).
+        const elem = jsonStringifyShape(resolved.elem, true, witness === "absent" || items?.length === 0 ? "absent" : "unknown", types, seen)
+        return typeof elem === "string" ? elem : { k: "array", elem }
       }
-      return undefined
-    case "ref":
-      return "a value of a named type (a record's JSON follows its runtime key order, which the model does not carry; an alias or enum is not resolved by the JSON rows)"
+      const shapes = items.map((item) => jsonStringifyShape(resolved.elem, true, nestedWitness(item.value), types, seen))
+      const reason = shapes.find((shape): shape is string => typeof shape === "string")
+      if (reason !== undefined) return reason
+      const first = JSON.stringify(shapes[0])
+      if (shapes.some((shape) => JSON.stringify(shape) !== first)) return "an array of records whose literals list their keys in different orders (one encoder serializes every element)"
+      return { k: "array", elem: shapes[0] as JsonShape }
+    }
+    case "tuple": {
+      const items = typeof witness === "object" && witness.k === "array" && witness.items.length === resolved.elems.length && witness.items.every((item) => item.k === "item") ? witness.items : undefined
+      const elems: JsonShape[] = []
+      for (const [index, elem] of resolved.elems.entries()) {
+        const shape = jsonStringifyShape(elem, true, items !== undefined ? nestedWitness(items[index]!.value) : witness === "absent" ? "absent" : "unknown", types, seen)
+        if (typeof shape === "string") return shape
+        elems.push(shape)
+      }
+      return { k: "tuple", elems }
+    }
+    case "ref": {
+      const fields = types.fields?.(resolved)
+      if (fields === undefined) return "a value of a named type that is not a record (a union, or a type the model does not resolve)"
+      return jsonRecordShape(resolved, fields, witness, types, seen)
+    }
     default:
-      return `a \`${type.k}\` value (only numbers, strings, booleans, null, arrays and tuples of them are modelled)`
+      return `a \`${resolved.k}\` value (only numbers, strings, booleans, null, string enums, records, arrays and tuples of them are modelled)`
   }
+}
+
+/** The shape of a record value (`ref` names a record declaration with `fields`): its members in the runtime key order of
+ * the object literal that built it (`witness`), or in declaration order when it is never serialized (`absent`). */
+function jsonRecordShape(ref: Extract<TsirType, { readonly k: "ref" }>, fields: readonly TsirField[], witness: JsonWitness, types: TypeResolver, seen: ReadonlySet<string>): JsonShape | string {
+  let spelled: readonly { readonly name: string; readonly value: JsonWitness }[]
+  if (witness === "absent") {
+    // Never serialized: any order is the value's; a recursive record would need an infinite encoder.
+    if (seen.has(ref.decl)) return "a recursive record that is never serialized"
+    spelled = fields.map((field) => ({ name: field.name, value: "absent" }))
+  } else if (witness !== "unknown" && witness.k === "object") {
+    const literal = types.resolve({ k: "ref", decl: witness.decl })
+    if (literal.k !== "ref" || literal.decl !== ref.decl) return "an object literal of a different record than the serialized value's"
+    spelled = witness.fields.map((field) => ({ name: field.name, value: nestedWitness(field.value) }))
+  } else {
+    return "a record value that is not an object literal (its JSON follows the runtime key ORDER of the object, which the model carries only for a literal)"
+  }
+  const names = spelled.map((field) => field.name)
+  if (new Set(names).size !== names.length) return "an object literal that names a key twice"
+  const ordered = [...spelled.filter((f) => isArrayIndexKey(f.name)).sort((a, b) => Number(a.name) - Number(b.name)), ...spelled.filter((f) => !isArrayIndexKey(f.name))]
+  const inner = new Set([...seen, ref.decl])
+  const members: JsonMember[] = []
+  for (const { name, value } of ordered) {
+    const field = fields.find((f) => f.name === name)
+    if (field === undefined) return `an object literal key ${JSON.stringify(name)} that is not a field of the record`
+    if (hasLoneSurrogate(name)) return `a record key with a lone surrogate (${JSON.stringify(name)})`
+    const slot = types.resolve(field.type)
+    if (slot.k === "undef" || slot.k === "void") return `a field ${JSON.stringify(name)} that is always \`undefined\``
+    if (slot.k === "option" && slot.none === "both") return `a field ${JSON.stringify(name)} that may be both \`null\` and \`undefined\``
+    // The field's Lean value (`fieldValueType`): an optional field is `Option T`, one `Option` when its type is already
+    // `T | undefined`. An optional `T | null` would be one `Option` for an absent key (omitted) and a `null` (`"k":null`),
+    // and an optional alias of an option would be read twice: neither is modelled.
+    if (field.optional && slot.k === "option" && !(slot.none === "undef" && field.type.k === "option")) {
+      return `an optional field ${JSON.stringify(name)} whose type is a nullable or aliased option`
+    }
+    // `none` is omitted for an optional field and for a `T | undefined` one (`SerializeJSONObject` skips an `undefined`
+    // value); a `T | null` field serializes its `none` as `null` (the payload's shape is `nullable`).
+    const omitNone = field.optional || (slot.k === "option" && slot.none === "undef")
+    const payload = slot.k === "option" && slot.none === "undef" ? slot.some : field.type
+    // A present value of the slot is serialized as a top-level value of its payload type (`undefined` was taken off).
+    const shape = jsonStringifyShape(payload, false, value, types, inner)
+    if (typeof shape === "string") return shape
+    members.push({ key: name, value: shape, omitNone })
+  }
+  return { k: "object", record: ref, members }
+}
+
+/** Why `JSON.stringify(v)` of a value of this type, built as `witness` says, is not the modelled form, `undefined` when
+ * it is (`jsonStringifyShape`). Without a witness or a resolver, a record is never modelled. */
+export function jsonStringifyRejection(type: TsirType, element: boolean, witness: JsonWitness = "unknown", types: TypeResolver = IDENTITY_TYPES): string | undefined {
+  const shape = jsonStringifyShape(type, element, witness, types)
+  return typeof shape === "string" ? shape : undefined
 }
 
 const FORMS: Record<FormId, CallForm> = {
@@ -520,11 +653,12 @@ const FORMS: Record<FormId, CallForm> = {
     },
   },
   // `JSON.stringify(v)` (ECMA-262 §25.5.2.1): one argument, no replacer and no indent (both stay the opaque external), of a
-  // value `jsonStringifyRejection` admits; such a value never makes it throw, so the form has no `throws` (T-P5-06).
+  // value `jsonStringifyShape` admits, a record only as an object literal (its key order, T-P5-10); such a value never
+  // makes it throw, so the form has no `throws` (T-P5-06).
   "JSON.stringify": {
     id: "JSON.stringify",
     args: { min: 1, max: 1 },
-    accepts: (call) => (call.args[0] === undefined ? "no value to serialize" : jsonStringifyRejection(call.args[0], false)),
+    accepts: (call, types) => (call.args[0] === undefined ? "no value to serialize" : jsonStringifyRejection(call.args[0], false, call.argExprs?.[0] ?? "unknown", types)),
   },
 }
 
@@ -588,6 +722,11 @@ export function declResolver(decls: DeclTable): TypeResolver {
     enumerates: (type) => {
       const resolved = unaliased(type, decls)
       return resolved.k === "ref" && declOf(resolved.decl)?.k === "enum"
+    },
+    fields: (type) => {
+      const resolved = unaliased(type, decls)
+      const decl = resolved.k === "ref" ? declOf(resolved.decl) : undefined
+      return decl?.k === "record" ? decl.fields : undefined
     },
   }
 }

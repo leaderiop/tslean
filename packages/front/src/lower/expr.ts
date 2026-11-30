@@ -430,6 +430,11 @@ export function typeResolverOf(ctx: LowerContext): TypeResolver {
       const resolved = unaliased(type, decls)
       return resolved.k === "ref" && decls.get(resolved.decl)?.k === "enum"
     },
+    fields: (type) => {
+      const resolved = unaliased(type, decls)
+      const decl = resolved.k === "ref" ? decls.get(resolved.decl) : undefined
+      return decl?.k === "record" ? decl.fields : undefined
+    },
   }
 }
 
@@ -489,10 +494,11 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
     const resolved = types.resolve(receiver.type)
     if (resolved.k === "option") {
       const payload = types.resolve(resolved.some)
-      return { receiver: payload, args: argTypes, result: memberResultOf({ ref }, payload, argTypes, type, types) }
+      return { receiver: payload, args: argTypes, result: memberResultOf({ ref }, payload, argTypes, type, types), argExprs: args }
     }
   }
-  return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type }
+  // The argument expressions too: `JSON.stringify` of a record reads how the value was built (its key order, T-P5-10).
+  return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type, argExprs: args }
 }
 
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
