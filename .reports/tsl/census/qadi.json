@@ -2176,10 +2176,10 @@
     },
     {
       "source": "Permission.ts",
-      "declared": 14,
+      "declared": 13,
       "extracted": 0,
       "typeOnly": 1,
-      "refused": 13,
+      "refused": 12,
       "advisory": 0,
       "loc": 143,
       "refusals": [
@@ -2234,13 +2234,7 @@
         {
           "decl": "v:packages/core/src/Permission.ts#createPermissionGroup",
           "codes": [
-            "TSL-E122"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Permission.ts#createPermissionGroup",
-          "codes": [
-            "TSL-E401"
+            "TSL-E230"
           ]
         },
         {
@@ -3047,10 +3041,10 @@
     },
     {
       "source": "Ports.ts",
-      "declared": 28,
+      "declared": 26,
       "extracted": 0,
       "typeOnly": 2,
-      "refused": 26,
+      "refused": 24,
       "advisory": 0,
       "loc": 327,
       "refusals": [
@@ -3130,18 +3124,6 @@
           "decl": "t:packages/core/src/Ports.ts#PortDecorator",
           "codes": [
             "TSL-E230"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Ports.ts#tabulatePorts",
-          "codes": [
-            "TSL-E230"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Ports.ts#tabulatePorts",
-          "codes": [
-            "TSL-E122"
           ]
         },
         {
@@ -4971,13 +4953,13 @@
   ],
   "summary": {
     "modules": 73,
-    "declaredTotal": 989,
+    "declaredTotal": 986,
     "extractedTotal": 47,
     "typeOnlyTotal": 248,
-    "refusedTotal": 694,
+    "refusedTotal": 691,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0475,
+    "extractionRate": 0.0477,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4985,7 +4967,7 @@
       },
       {
         "code": "TSL-E122",
-        "count": 107
+        "count": 105
       },
       {
         "code": "TSL-E101",
@@ -4993,7 +4975,7 @@
       },
       {
         "code": "TSL-E401",
-        "count": 86
+        "count": 85
       },
       {
         "code": "TSL-E213",
@@ -5449,8 +5431,8 @@
         "newRefusedCodes": [
           "TSL-E122",
           "TSL-E208",
-          "TSL-E313",
-          "TSL-E401"
+          "TSL-E230",
+          "TSL-E313"
         ]
       },
       {

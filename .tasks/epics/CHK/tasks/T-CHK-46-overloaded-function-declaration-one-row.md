@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/overloaded-declaration.test.ts"
+  - ".reports/tsl/census/qadi.json"
 kpis: []
 adrs: [ADR-EL-003]
 evidence: []
