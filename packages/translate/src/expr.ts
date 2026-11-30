@@ -1141,6 +1141,9 @@ function boolLogic(op: "and" | "or", l: Emission, r: Emission, ctx: DeclarationS
  * emission byte for byte. */
 export const FLAT_CHAIN_MIN = 8
 
+/** The flat emission of long chains and ladders: `enabled` off is the nested emission before T-OUT-23 (the tests' control). */
+export const flatChains = { enabled: true }
+
 /** Does a binding line write a local (an assignment, a backward call's write-back, `xs := xs.push …`)? Such lines must
  * stay in the enclosing `do` block, where the local is `let mut`: in a thunk ({@link thunkList}) Lean rejects them. The
  * test is on the text and conservative: any `name := …` that is not a `let`. */
@@ -1173,7 +1176,7 @@ function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: De
     if (e.op !== "nullish") return isBoolType(e.l.type) && isBoolType(e.r.type)
     return !neverNullish(e.l.type, ctx) && (isOptionType(e.r.type) || isNilType(e.r.type)) && e.l.type.k === "option" && e.type.k === "option"
   }
-  if (!joins(expr)) return undefined
+  if (!flatChains.enabled || !joins(expr)) return undefined
   const operands: TsirExpr[] = []
   const collect = (e: TsirExpr, top: boolean): void => {
     if (joins(e) && (top || identitySite(e, ctx))) {

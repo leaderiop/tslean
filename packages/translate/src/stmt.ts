@@ -5,7 +5,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
-import { FLAT_CHAIN_MIN, emitExpr, emitIndex, indentBlock, declsOf, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, emitExpr, flatChains, emitIndex, indentBlock, declsOf, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -390,7 +390,7 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       return discardedBindings(emitExpr(stmt.expr, ctx))
     case "if": {
       const ladder = ladderOf(stmt)
-      if (ladder.rungs.length >= FLAT_CHAIN_MIN && flow.frame.carry === null) return emitLadder(ladder, ctx, flow)
+      if (flatChains.enabled && ladder.rungs.length >= FLAT_CHAIN_MIN && flow.frame.carry === null) return emitLadder(ladder, ctx, flow)
       const tested = emitExpr(stmt.cond, ctx)
       const cond: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
       const thenLines = emitBlock(stmt.then, ctx, flow).lines
