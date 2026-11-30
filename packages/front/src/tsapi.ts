@@ -713,12 +713,18 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
         const argument = parameter === undefined ? undefined : contain(() => checker.getTypeFromTypeNode(node), undefined)
         if (parameter !== undefined && argument !== undefined) found.set(parameter.id, argument)
       })
+      // A match below the member a union has left is LOOSE (`T | undefined` against `Len | undefined` says `Len`, yet `T` may be
+      // `Len | undefined`): any exact match of the same type parameter replaces it; the first match of each kind is kept.
+      const loose = new Set<number>()
       const seen = new Set<string>()
-      const match = (d: Type, i: Type, depth: number): void => {
-        if (d.id === i.id || depth > MATCH_DEPTH || seen.has(`${d.id}:${i.id}`)) return
-        seen.add(`${d.id}:${i.id}`)
+      const match = (d: Type, i: Type, depth: number, inUnion = false): void => {
+        if (d.id === i.id || depth > MATCH_DEPTH || seen.has(`${d.id}:${i.id}:${inUnion}`)) return
+        seen.add(`${d.id}:${i.id}:${inUnion}`)
         if (ownIds.has(d.id)) {
-          if (!found.has(d.id)) found.set(d.id, i)
+          if (found.has(d.id) && (inUnion || !loose.has(d.id))) return
+          found.set(d.id, i)
+          if (inUnion) loose.add(d.id)
+          else loose.delete(d.id)
           return
         }
         const dv = view(d)
@@ -729,7 +735,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
           const shared = new Set(declaredParts.map((part) => part.id).filter((id) => resolvedParts.some((part) => part.id === id)))
           const declaredLeft = declaredParts.filter((part) => !shared.has(part.id))
           const resolvedLeft = resolvedParts.filter((part) => !shared.has(part.id))
-          if (declaredLeft.length === 1 && resolvedLeft.length === 1) match(declaredLeft[0] as Type, resolvedLeft[0] as Type, depth + 1)
+          if (declaredLeft.length === 1 && resolvedLeft.length === 1) match(declaredLeft[0] as Type, resolvedLeft[0] as Type, depth + 1, true)
           return
         }
         if (isReference(d) && isReference(i)) {
@@ -737,7 +743,7 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
           const declaredArgs = checker.getTypeArguments(d as never)
           const resolvedArgs = checker.getTypeArguments(i as never)
           if (declaredArgs.length !== resolvedArgs.length) return
-          declaredArgs.forEach((arg, k) => match(arg, resolvedArgs[k] as Type, depth + 1))
+          declaredArgs.forEach((arg, k) => match(arg, resolvedArgs[k] as Type, depth + 1, inUnion))
           return
         }
         if (!has(dv.flags, TypeFlags.Object) || !has(dv.objectFlags ?? 0, ObjectFlags.Anonymous) || !has(view(i).flags, TypeFlags.Object)) return
@@ -745,25 +751,25 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
           const declaredSignatures = checker.getSignaturesOfType(d, kind)
           const resolvedSignatures = checker.getSignaturesOfType(i, kind)
           if (declaredSignatures.length !== resolvedSignatures.length) continue
-          declaredSignatures.forEach((signature, k) => matchSignatures(signature, resolvedSignatures[k] as Signature, depth + 1))
+          declaredSignatures.forEach((signature, k) => matchSignatures(signature, resolvedSignatures[k] as Signature, depth + 1, inUnion))
         }
         for (const property of checker.getPropertiesOfType(d)) {
           const twin = checker.getPropertyOfType(i, property.name)
           const declaredType = twin === undefined ? undefined : checker.getTypeOfSymbol(property)
           const resolvedType = twin === undefined ? undefined : checker.getTypeOfSymbol(twin)
-          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth + 1)
+          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth + 1, inUnion)
         }
       }
-      const matchSignatures = (d: Signature, i: Signature, depth: number): void => {
+      const matchSignatures = (d: Signature, i: Signature, depth: number, inUnion = false): void => {
         const count = Math.min(d.getParameters().length, i.getParameters().length)
         for (let k = 0; k < count; k++) {
           const declaredType = checker.getParameterType(d, k)
           const resolvedType = checker.getParameterType(i, k)
-          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth)
+          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth, inUnion)
         }
         const declaredResult = checker.getReturnTypeOfSignature(d)
         const resolvedResult = checker.getReturnTypeOfSignature(i)
-        if (declaredResult !== undefined && resolvedResult !== undefined) match(declaredResult, resolvedResult, depth)
+        if (declaredResult !== undefined && resolvedResult !== undefined) match(declaredResult, resolvedResult, depth, inUnion)
       }
       contain(() => matchSignatures(declared, resolved, 0), undefined)
       return own.map((parameter) => ({ parameter: wrapType(parameter), argument: wrapType(found.get(parameter.id)) }))

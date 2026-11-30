@@ -41,6 +41,8 @@ declare function either<T extends Len, U>(x: T | U, t: T, u: U): void
 declare function hidden<T>(n: number): void
 declare function optionalFree<T>(x: T | undefined): void
 declare function partial<T>(x: Partial<T>): void
+declare function looseFirst<T>(x: T | undefined, y: T): void
+declare function exactFirst<T>(y: T, x: T | undefined): void
 
 export const viaNestedPair = (pair: readonly [Len, string]): void => nestedPair(pair)
 export const viaNestedOption = (l: Len | undefined): void => nestedOption(l)
@@ -52,3 +54,5 @@ export const viaHidden = (): void => hidden(1)
 export const viaHiddenExplicit = (): void => hidden<Len>(1)
 export const viaOptionalFree = (v: Len | string | undefined): void => optionalFree(v)
 export const viaPartial = (l: Len): void => partial(l)
+export const viaLooseFirst = (v: Len | undefined): void => looseFirst(v, v)
+export const viaExactFirst = (v: Len | undefined): void => exactFirst(v, v)

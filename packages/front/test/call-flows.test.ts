@@ -903,6 +903,7 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedMaker", "takesNestedMaker", "() => xs", 1, `(() => number[]) into its parameter type Len${through("T")} at \`(result)\`: the value there is an array`, [[1, 2]]],
     ["nestedBox", "takesNestedBox", "b", 1, `(RecordValue-<digest>) into its parameter type Len${through("T")} at \`value\`: the value there is an array`, [[1, 2]]],
     ["eitherArray", "takesEither", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
+    ["lenOrHolderArray", "takesLenOrHolder", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     // The same callees with arguments the constraint already holds: accepted, and Node keeps `length`.
     ["nestedLens", "takesNestedBound", "ls", 1, undefined, lens],
     ["nestedMutableLens", "takesNestedMutable", "ls", 1, undefined, lens],
@@ -913,6 +914,7 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedBoxLen", "takesNestedBox", "b", 1, undefined, [lens[0]]],
     ["nestedVisitorLens", "takesNestedVisitor", "ls", 1, undefined, lens],
     ["eitherLen", "takesEither", "l", 1, undefined, [lens[0]]],
+    ["lenOrHolderLen", "takesLenOrHolder", "l", 1, undefined, [lens[0]]],
     // A constraint that holds no declared record (`{}`) finds nothing: inferred, the instantiated reading accepts; explicit (`<Len>`), it
     // refuses as T-FLOW-11 did (no constraint is named).
     ["nestedLooseInferred", "takesNestedLoose", "xss", 1, undefined, []],

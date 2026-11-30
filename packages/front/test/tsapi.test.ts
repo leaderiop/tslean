@@ -483,6 +483,9 @@ describe("typeArgumentsOf and mentionsTypeParameter (T-FLOW-29)", () => {
     ["viaNestedBox", ["T: Len"]],
     ["viaNestedObject", ["T: Len"]],
     ["viaEither", ["T: readonly number[]", "U: Len"]],
+    // `T | undefined` against `Len | undefined` says only that `T` holds `Len`: the exact place (`y: T`) says what it is, in either order.
+    ["viaLooseFirst", ["T: Len | undefined"]],
+    ["viaExactFirst", ["T: Len | undefined"]],
     // Explicit type arguments are the instantiation.
     ["viaConstrainedExplicit", ["T: Xss"]],
     ["viaHiddenExplicit", ["T: Len"]],

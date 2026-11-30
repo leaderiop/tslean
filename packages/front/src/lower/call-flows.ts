@@ -466,8 +466,6 @@ function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number
       if (targets.length === 0) continue
       const passed = i < passedCount ? certain(() => walk.adapter.parameterType(signature, i)) : undefined
       if (passed === undefined) continue
-      // A value of a type parameter the callee PASSES is the caller's own (its instantiation), which the instantiated reading relates.
-      if (mentionsSubstituted(walk, passed)) continue
       const supplied = walk.scratch.map(passed, walk.at)
       if (supplied === undefined) {
         // An unmapped value the callee passes could be anything, at any depth below it (`any`, `unknown`, a value in an array,

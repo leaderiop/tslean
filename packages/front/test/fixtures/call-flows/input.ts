@@ -593,6 +593,11 @@ export const nestedVisitorLens = (ls: ReadonlyArray<Len>): void => takesNestedVi
 declare function takesEither<T extends Len, U>(x: T | U, t: T, u: U): void
 export const eitherArray = (xs: ReadonlyArray<number>, l: Len): void => takesEither(xs, xs, l)
 export const eitherLen = (l: Len): void => takesEither(l, l, l)
+// A union member the argument is assignable to only as what the type parameter stands for (`T` is known as a `Len`): the member
+// the relation cannot take apart (a record beside an `any` field, R9b) is not a candidate, so it does not mask the flow at `T`.
+declare function takesLenOrHolder<T extends Len>(x: T | { readonly inner: Len; readonly tag?: any }): void
+export const lenOrHolderArray = (xs: ReadonlyArray<number>): void => takesLenOrHolder(xs)
+export const lenOrHolderLen = (l: Len): void => takesLenOrHolder(l)
 // A constraint looser than the explicit type argument finds nothing: the instantiated reading decides, as at the top (T-FLOW-22).
 declare function takesNestedLoose<T extends {}>(xs: ReadonlyArray<T>): void
 export const nestedLooseExplicit = (xss: Xss): void => takesNestedLoose<Len>(xss)
