@@ -3,7 +3,7 @@ id: T-CHK-46
 title: "An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id"
 phase: CHK
 lane: front
-status: in-progress
+status: review
 owner: wf14-impl-T-CHK-46
 claimed_at: 2026-11-30T09:42:46Z
 size: M
@@ -59,9 +59,9 @@ Reproduced on `main` `f83f54bd` with a three-line project: `extract` reports `3 
 - **Kept unchanged (regression guards):** the front goldens; `gen-tsir-goldens --check`.
 
 ## Acceptance criteria
-- [ ] `ts-lean verify --project <three-line project>` exits with a verdict and one report row for `pick`; the test fails on `main` before the change.
-- [ ] `node scripts/tsl-census.mjs --translate` completes on the current `../qadi` (or the handoff names the next blocker with its row).
-- [ ] The five `scripts/gen-*.mjs --check` exit 0, or every changed golden is justified.
+- [x] `ts-lean verify --project <three-line project>` exits with a verdict and one report row for `pick`; the test fails on `main` before the change.
+- [x] `node scripts/tsl-census.mjs --translate` completes on the current `../qadi` (or the handoff names the next blocker with its row).
+- [x] The five `scripts/gen-*.mjs --check` exit 0, or every changed golden is justified.
 - [ ] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
@@ -73,3 +73,19 @@ Reproduced on `main` `f83f54bd` with a three-line project: `extract` reports `3 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T10:15Z · wf14-impl-T-CHK-46 · in-progress → review
+- Did: `packages/front/src/lower/module.ts`: the top-level declaration walk consumes an overload set (a body-less `function` declaration, then the adjacent ones of the same name and ambient-ness, up to and including the implementation) as ONE declaration (`overloadSet`/`overloadRun`). It is refused once, `TSL-E230`, located at the first signature, message `function pick is overloaded: 2 call signatures and an implementation (lines 1-3); an overload set is outside v0 (one signature per function)`; no signature or implementation is lowered, so no function and no instance exists beside it, and callers are `TSL-E217` by the existing closure. An ambient set (`declare function` overloads) keeps its single `TSL-E243` row (one diagnostic, at the first signature; previously one row per signature, the same duplicate-id crash). `lowerClass`: an overloaded method is one `v:…#Class.method` row refused with the same message (`method Box.get is overloaded: …`); before it was already one row (refused `TSL-E230` "has no body" at its first signature), so this only names the set. Test `packages/front/test/overloaded-declaration.test.ts` (10 tests): the verbatim three-line project through `ts-lean verify --project` (CLI, report read back: verdict, one row for `pick`, unique ids), and an extraction of pick, a three-signature set, one-visible-signature + implementation (+ caller `TSL-E217`), a generic overload set (no `gen__*` instance), a non-overloaded control that still extracts, an overloaded class method, an overloaded const with a call-signature type (T-CHK-30's: one row only asserted), an ambient set (one `TSL-E243` row).
+- **Choice (Deliverables (a), not (b)), justified against T-CHK-30:** refuse the whole set. TSIR has one signature per function (T-CHK-30 refuses overloaded function TYPES for the same reason, `TSL-E230`); the implementation signature is not what a caller sees (`one(a: number): number` overload vs. a wider implementation), so extracting the implementation would type call sites by a signature the Lean function does not have. Even one visible overload + implementation is refused (the set is still an overload set; before, it produced a refused row AND an extracted row with the same id). Code: existing `TSL-E230` (as T-CHK-24/29/30); no new code, no spec 008 row, no CCR.
+- Reproduction on `main` (`70852c5e`): `ts-lean extract --project <three-line>` → `3 declarations, 0 extracted, 3 refused` (`TSL-E230` "function pick has no body" at 1:1 and 2:1, `TSL-E103` at 3:22); `ts-lean verify --project` → `ts-lean internal error: invalid tsl-report/1: declarations[1]: duplicate declaration id "v:src/o.ts#pick" (first at declarations[0])` (and `[2]`). After: extract → `1 declarations, 0 extracted, 1 refused`; verify → exit 0, `verify: verdict pass`, one row `v:src/o.ts#pick` refused `TSL-E230`.
+- Acceptance:
+  - `npx vitest run packages/front/test/overloaded-declaration.test.ts` → exit 0, 10 passed; on `main`'s `module.ts` (commit 2 of the branch is the test alone) → 8 failed, 2 passed (the verify test fails on the duplicate-id internal error).
+  - `node scripts/tsl-census.mjs --translate` on `../qadi` `a3ac039a` (overloads `createPermissionGroup` at `packages/core/src/Permission.ts:102/106`) → exit 0: `46/991 declarations extract, translate and Lean-typecheck (TSL-C1 end to end 4.64 %)`; 73/73 Lean modules built, verify verdict pass; the row `v:src/Permission.ts#createPermissionGroup` is refused `TSL-E230` (one row). The committed `qadi-e2e.json` (qadi `dd4d2479`, 31/564) is NOT regenerated here (T-TRK-16/T-VAL-05's file): the written file was restored with `git checkout`; `../qadi` `git status --porcelain` identical before and after (the cache under its gitignored `node_modules/.cache` only).
+  - Generators `--check`: `gen-tsir-goldens` exit 0 (51 byte-identical), `gen-corpus-lean` exit 0 (138 byte-identical), `gen-loop-examples` exit 0, `gen-lean-grids` exit 0, `gen-lean-tokens` exit 0. No regenerated artifact changes (none listed).
+  - `node scripts/check-plan.mjs` → exit 0 (547 tasks valid; 2 warnings: both trackers stale, by design on a branch).
+  - `pnpm check`: NOT run by the implementer (§7: the diff touches none of the full-run paths); left unticked for the reviewer's §9 step 5 run.
+- Mutations (`wf14-chk46-mutate.py`, private scratch dir; `module.ts` restored, `git status` clean after): top-level grouping off KILLED (7 failed); method grouping off KILLED (1); the set stops before the implementation KILLED (7); ambient set refused `TSL-E230` instead of `TSL-E243` KILLED (1); signature count includes the implementation KILLED (4); ambient-ness no longer splits a set SURVIVED: equivalent at the interface, a mixed ambient/non-ambient overload set is a TypeScript error (TS2384), and the extraction refuses an ill-typed project (`TSL-E001`) before lowering.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `npx vitest run packages/front` → exit 0, 95 files, 6984 tests (includes `overloaded-function-types` 22/22 unchanged, `lower-panic`, sweeps; load 36 → 43); `npx vitest run packages/drt` → exit 0, 11 files, 370 tests (load 25 → 89).
+- Note for T-CHK-47 (census survivors of `module.ts`, owner wf13-impl-T-CHK-47, not a `touches` overlap): this diff shifts `module.ts` line numbers (+~60 after line 589, the class method loop) and adds no `certain` wrap; match its census rows by code.
+- `git diff --stat main...HEAD`: `packages/front/src/lower/module.ts`, `packages/front/test/overloaded-declaration.test.ts`, this task file; all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
+- Open: `useGen` (caller of a generic overload set) is refused `TSL-E217` naming the planned instance id `gen__num` ("it is not extracted") rather than `gen`: correct refusal, slightly indirect wording; not filed. Next: T-TRK-16/T-VAL-05 can refresh `qadi-e2e.json` on the current qadi.
