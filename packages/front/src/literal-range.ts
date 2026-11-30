@@ -1,4 +1,4 @@
-import type { Node } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SymbolRef } from "./tsapi.ts"
 import { SyntaxKind } from "./tsapi.ts"
 
 /** A numeric literal whose value is not a finite double (T-CHK-35, C09.35): `1e999`, `2e308`, `0.1e1000`, a hex or
@@ -13,12 +13,13 @@ import { SyntaxKind } from "./tsapi.ts"
  * string `"Infinity"`), so it is not refused. A literal that is the other side of a computed key (`[1e999]`) is a
  * value and is. */
 
-/** The first (source order) non-finite numeric literal in the subtree of `root`, or `undefined`. */
-export function firstNonFiniteLiteral(root: Node): Node | undefined {
+/** The first (source order) non-finite numeric literal in the subtree of `root`, or `undefined`. A property name counts only
+ * with `keys` (the carrier search of `nonFiniteCarrier`: `{ 1e999: 1 }` is read without a panic, but `keyof typeof` it is not). */
+export function firstNonFiniteLiteral(root: Node, keys = false): Node | undefined {
   let found: Node | undefined
   const walk = (node: Node, parent: Node | undefined): void => {
     if (found !== undefined) return
-    if (node.kind === SyntaxKind.NumericLiteral && !isPropertyName(node, parent)) {
+    if (node.kind === SyntaxKind.NumericLiteral && (keys || !isPropertyName(node, parent))) {
       const text = (node as unknown as { readonly text?: unknown }).text
       // The same reading `lowerExpr` gives a literal (`Number(text)`); a literal without text is not judged here.
       if (typeof text === "string" && !Number.isFinite(Number(text))) {
@@ -48,4 +49,57 @@ function isPropertyName(node: Node, parent: Node | undefined): boolean {
     default:
       return false
   }
+}
+
+/** The message of a declaration refused `TSL-E218` at the literal it spells (T-CHK-35). */
+export function nonFiniteLiteralMessage(literal: Node, declared: string): string {
+  return `\`${literal.getText()}\` in ${declared}: JavaScript reads it as an infinity, and the checker cannot answer a query about its type; write \`Infinity\` or \`-Infinity\``
+}
+
+/** A declaration the refused one names (directly, or through declarations it names) that spells a non-finite literal, in any
+ * position, keys included (T-CHK-39, C09.42): the declaration that carries the literal a dependent refusal is about. Found by
+ * walking the identifiers of `root` and resolving each to its declarations; `undefined` when none is found. Used for the
+ * message only: the refusal itself was decided by the checker's panic. */
+export function nonFiniteCarrier(adapter: CheckerAdapter, root: Node): { readonly name: string; readonly literal: string } | undefined {
+  const seen = new Set<number>()
+  const search = (node: Node, depth: number): { readonly name: string; readonly literal: string } | undefined => {
+    let found: { readonly name: string; readonly literal: string } | undefined
+    const visit = (child: Node): void => {
+      if (found !== undefined) return
+      if (child.kind === SyntaxKind.Identifier) {
+        found = carrierOf(child, depth)
+        return
+      }
+      child.forEachChild(visit)
+    }
+    node.forEachChild(visit)
+    return found
+  }
+  const carrierOf = (identifier: Node, depth: number): { readonly name: string; readonly literal: string } | undefined => {
+    const symbol: SymbolRef | undefined = adapter.symbolAt(identifier)
+    if (symbol === undefined) return undefined
+    const target = adapter.canonicalSymbol(symbol)
+    const id = adapter.symbolId(target)
+    if (seen.has(id)) return undefined
+    seen.add(id)
+    for (const declaration of adapter.declarationsOf(target)) {
+      const literal = firstNonFiniteLiteral(declaration, true)
+      if (literal !== undefined) return { name: adapter.symbolName(target), literal: literal.getText() }
+    }
+    if (depth >= 8) return undefined
+    for (const declaration of adapter.declarationsOf(target)) {
+      const deeper = search(declaration, depth + 1)
+      if (deeper !== undefined) return deeper
+    }
+    return undefined
+  }
+  return search(root, 0)
+}
+
+/** The message of a declaration refused `TSL-E218` because a query about it could not be answered, though it spells no
+ * literal itself: it names the declaration that carries the literal when one is found (T-CHK-39, C09.42). */
+export function dependentNonFiniteMessage(adapter: CheckerAdapter, root: Node, declared: string, fallback: string): string {
+  const carrier = nonFiniteCarrier(adapter, root)
+  if (carrier === undefined) return `${declared}: ${fallback}; write \`Infinity\` or \`-Infinity\``
+  return `${declared}: it depends on \`${carrier.name}\`, which spells \`${carrier.literal}\`, a numeric literal that is not a finite double, and the checker cannot answer a query about it; write \`Infinity\` or \`-Infinity\` in \`${carrier.name}\``
 }

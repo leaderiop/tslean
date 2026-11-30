@@ -21,8 +21,13 @@ const REL = `${DIR}/input.ts`
  * `Infinity` identifier are modelled), but the literal's type cannot be read, so neither can the type of a constant, alias,
  * parameter or member that holds it: the front end would have to answer queries the checker cannot. The declaration is refused
  * `TSL-E218`, located at the literal, and the message names the spelling that IS supported (`Infinity`, `-Infinity`); a
- * declaration that depends on one is refused with the same code. The rest of the project is extracted. */
-describe("a numeric literal past the double range is refused by name, not a checker panic (T-CHK-35)", async () => {
+ * declaration that depends on one is refused with the same code. The rest of the project is extracted.
+ *
+ * T-CHK-39 (C09.40-42) narrows the guard to what the checker cannot answer. An interface, alias or enum is refused only when a
+ * query about it panics on the literal (a key the checker reads, `Omit<I, 1e999>`, `{ [k in 1e999]: X }`, is extracted); a
+ * declaration refused for an older cause keeps that cause alone (`older*` rows); a dependent refusal names the declaration that
+ * carries the literal. */
+describe("a numeric literal past the double range is refused by name, not a checker panic (T-CHK-35), only where the checker cannot answer and no older cause decides (T-CHK-39)", async () => {
   const { outcomes, program } = await extractCached(`${DIR}/tsconfig.json`, repositoryRoot())
   const source = readFileSync(join(repositoryRoot(), REL), "utf8").split("\n")
   const declared = outcomes.filter((o) => (o.decl.startsWith(`v:${REL}#`) || o.decl.startsWith(`t:${REL}#`)))
@@ -30,13 +35,14 @@ describe("a numeric literal past the double range is refused by name, not a chec
   const names = declared.map((o) => nameOf(o.decl))
   const REFUSED = names.filter((n) => /^[Rr]efused/.test(n))
   const DEPENDENT = names.filter((n) => /^[Dd]ependent/.test(n))
-  const EXTRACTED = names.filter((n) => !REFUSED.includes(n) && !DEPENDENT.includes(n))
+  const OLDER = names.filter((n) => /^[Oo]lder/.test(n))
+  const EXTRACTED = names.filter((n) => !REFUSED.includes(n) && !DEPENDENT.includes(n) && !OLDER.includes(n))
   const outcomeOf = (name: string) => declared.find((o) => nameOf(o.decl) === name)
   const fileDiagnostics = program.diagnostics.filter((d) => d.span.file === REL)
 
   /** The line of a declaration, and the first non-finite numeric literal on it (position and text), by the regex the fixture's
    * spellings fit and `Number`, the reading JavaScript gives. */
-  const lineOf = (name: string): number => source.findIndex((l) => new RegExp(`^export (?:const|function|type|interface|enum|class) ${name}\\b|^export const \\w+ = [^,]*, ${name}\\b`).test(l)) + 1
+  const lineOf = (name: string): number => source.findIndex((l) => new RegExp(`^export (?:const|(?:async |declare )?function\\*?|type|interface|enum|class) ${name}\\b|^export const \\w+ = [^,]*, ${name}\\b`).test(l)) + 1
   const literalOn = (line: number): { readonly text: string; readonly column: number } | undefined => {
     const text = source[line - 1]!
     for (const match of text.matchAll(/0[xX][0-9a-fA-F]+|\d[\d_]*\.?\d*[eE]\d+/g)) {
@@ -45,20 +51,37 @@ describe("a numeric literal past the double range is refused by name, not a chec
     return undefined
   }
 
+  /** T-CHK-39 (C09.41): the declarations that spell the literal but are refused for an older cause, and that cause. Before T-CHK-35
+   * each was refused with exactly this code (`TSL-E218` masked it on T-CHK-35's tree), except `olderPlus`, `olderDefault` and
+   * `olderGeneric`, which T-CHK-35 pinned as `TSL-E218` (rewritten here: unary `+`, a parameter default and a generic without a
+   * call site are refused whatever literal they hold). */
+  const OLDER_CAUSE: Readonly<Record<string, string>> = {
+    olderPlus: "TSL-E214",
+    olderDefault: "TSL-E230",
+    olderGeneric: "TSL-E122",
+    OlderIndexed: "TSL-E100",
+    OlderPick: "TSL-E101",
+    OlderClass: "TSL-E121",
+    olderGenerator: "TSL-E238",
+    olderEffect: "TSL-E401",
+    olderAmbient: "TSL-E243",
+  }
+
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {
     expect(REFUSED).toEqual([
-      "refusedReturn", "refusedTwoE308", "refusedNegative", "refusedPlus", "refusedUpperE", "refusedFraction", "refusedSeparator", "refusedHex", "refusedTie",
+      "refusedReturn", "refusedTwoE308", "refusedNegative", "refusedUpperE", "refusedFraction", "refusedSeparator", "refusedHex", "refusedTie",
       "refusedCompare", "refusedNotEqual", "refusedLess", "refusedLabel", "refusedNegativeLabel", "refusedLocal", "refusedMutable", "refusedObject", "refusedAsConst",
-      "refusedArray", "refusedTemplate", "refusedArgument", "refusedDefault", "refusedComputedKey", "refusedLambda", "refusedParameterType", "refusedReturnType",
-      "refusedFunction", "refusedGeneric", "refusedModuleConst", "refusedFirst", "RefusedAlias", "RefusedInterface", "RefusedEnum", "RefusedClass",
+      "refusedArray", "refusedTemplate", "refusedArgument", "refusedComputedKey", "refusedLambda", "refusedParameterType", "refusedReturnType",
+      "refusedFunction", "refusedModuleConst", "refusedFirst", "RefusedAlias", "RefusedInterface", "RefusedEnum", "RefusedClass", "RefusedRecord", "refusedAsync",
     ])
     expect(DEPENDENT).toEqual([
       "DependentUnion", "DependentRecord", "dependentConstant", "dependentSum", "dependentCopy", "dependentParameter", "dependentReturn", "dependentRecordUse",
-      "DependentDirect", "DependentArray", "dependentArray",
+      "DependentDirect", "DependentArray", "dependentArray", "DependentKeys",
     ])
+    expect(OLDER).toEqual(Object.keys(OLDER_CAUSE))
     expect(EXTRACTED).toEqual([
       "finiteBig", "largestDouble", "belowTheTie", "underflow", "spelledInfinity", "spelledNegInfinity", "compareInfinity", "hugeSum", "keyed", "InfinityKey", "readKey", "untouched",
-      "afterTheLiteral", "TypeAfter", "AliasAfter", "usesTypeAfter",
+      "afterTheLiteral", "KeyBase", "KeyedOmit", "KeyedMapped", "keyedObject", "TypeAfter", "AliasAfter", "usesTypeAfter",
     ])
   })
 
@@ -103,9 +126,6 @@ describe("a numeric literal past the double range is refused by name, not a chec
   it("a declaration that depends on one (a constant, an alias, a record, a parameter or return type) is refused TSL-E218 with the cause, never TSL-E241", () => {
     for (const name of DEPENDENT) {
       expect(outcomeOf(name), name).toMatchObject({ status: "refused", codes: ["TSL-E218"] })
-      // a function whose parameter is a refused RECORD is refused with the record's code and cause by the type mapper, which reports
-      // the cause once, at the record (`DependentRecord`), not again at each user
-      if (name === "dependentRecordUse") continue
       const line = lineOf(name)
       const found = fileDiagnostics.filter((d) => d.code === "TSL-E218" && d.span.line === line)
       expect(found, name).toHaveLength(1)
@@ -114,10 +134,45 @@ describe("a numeric literal past the double range is refused by name, not a chec
     }
   })
 
-  it("no declaration of the project fails as TSL-E241, and every diagnostic of the fixture is the one code", () => {
+  it("no declaration of the project fails as TSL-E241, and every diagnostic of the fixture is TSL-E218, an older row's own code on its line, or the collection's class note", () => {
     expect(declared.filter((o) => o.codes.includes("TSL-E241"))).toEqual([])
-    expect(new Set(fileDiagnostics.map((d) => d.code))).toEqual(new Set(["TSL-E218"]))
+    const olderAt = new Map(Object.entries(OLDER_CAUSE).map(([name, code]) => [lineOf(name), code]))
+    const classLines = new Set(["RefusedClass", "OlderClass"].map(lineOf))
+    for (const d of fileDiagnostics) {
+      const allowed = d.code === "TSL-E218" || olderAt.get(d.span.line) === d.code || (d.code === "TSL-E107" && classLines.has(d.span.line))
+      expect(allowed, `${d.code} at line ${d.span.line}: ${d.message}`).toBe(true)
+    }
     expect(program.diagnostics.filter((d) => d.code === "TSL-E241")).toEqual([])
+  })
+
+  it("T-CHK-39: a literal in a key position the checker reads does not refuse the declaration (`Omit<I, 1e999>`, a mapped key, an object key), and `Record<1e999, X>`, which it cannot read, is refused TSL-E218 without ending the extraction", () => {
+    for (const name of ["KeyedOmit", "KeyedMapped", "KeyBase"]) expect(outcomeOf(name), name).toMatchObject({ status: "typeOnly", codes: [] })
+    expect(outcomeOf("keyedObject")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcomeOf("RefusedRecord")).toMatchObject({ status: "refused", codes: ["TSL-E218"] })
+    expect(outcomeOf("refusedAsync")).toMatchObject({ status: "refused", codes: ["TSL-E218"] })
+    const kept = program.modules.find((m) => m.path === REL)!
+    expect(kept.constants.map((c) => c.name)).toContain("keyedObject")
+  })
+
+  it("T-CHK-39: a declaration refused for an older cause reports that cause alone, located on its line, never TSL-E218", () => {
+    for (const [name, code] of Object.entries(OLDER_CAUSE)) {
+      expect(outcomeOf(name), name).toMatchObject({ status: "refused", codes: [code] })
+      const line = lineOf(name)
+      expect(line, `${name}: the fixture line`).toBeGreaterThan(0)
+      expect(literalOn(line), `${name}: the fixture line spells a non-finite literal`).toBeDefined()
+      expect(fileDiagnostics.filter((d) => d.span.line === line && d.code === code), name).not.toHaveLength(0)
+      expect(fileDiagnostics.filter((d) => d.span.line === line && d.code === "TSL-E218"), name).toEqual([])
+    }
+  })
+
+  it("T-CHK-39: a dependent refusal names the declaration that carries the literal, even when the use spells none (`keyof typeof keyedObject`)", () => {
+    const at = (name: string) => fileDiagnostics.filter((d) => d.code === "TSL-E218" && d.span.line === lineOf(name))
+    expect(at("DependentKeys")).toHaveLength(1)
+    expect(at("DependentKeys")[0]!.message).toContain("it depends on `keyedObject`, which spells `1e999`")
+    expect(at("DependentUnion")[0]!.message).toContain("it depends on `RefusedAlias`")
+    expect(at("dependentConstant")[0]!.message).toContain("it depends on `refusedModuleConst`")
+    // no dependent message is the fixed text that names no declaration
+    for (const name of DEPENDENT) for (const d of at(name)) expect(d.message, name).not.toContain("a constant, type alias, parameter, member or call result")
   })
 
   it("a refused declaration is not in the program; its name is not a function, a constant or a type of the module", () => {
@@ -143,7 +198,8 @@ describe("a numeric literal past the double range is refused by name, not a chec
     expect(f.refusedReturn!()).toBe(Infinity)
     expect(f.refusedTwoE308!()).toBe(Infinity)
     expect(f.refusedNegative!()).toBe(-Infinity)
-    expect(f.refusedPlus!()).toBe(Infinity)
+    expect(f.olderPlus!()).toBe(Infinity)
+    expect(f.olderDefault!()).toBe(Infinity)
     expect(f.refusedUpperE!()).toBe(Infinity)
     expect(f.refusedFraction!()).toBe(Infinity)
     expect(f.refusedSeparator!()).toBe(Infinity)

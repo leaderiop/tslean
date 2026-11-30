@@ -18,7 +18,7 @@ import type {
   TsirTypeDecl,
 } from "@ts-lean/tsir"
 import { pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
-import { certain, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, infinitePanicCount, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
@@ -32,7 +32,7 @@ import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerCont
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
 import { staticPropertyKey } from "./literal-text.ts"
-import { firstNonFiniteLiteral } from "../literal-range.ts"
+import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "../literal-range.ts"
 import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
@@ -621,6 +621,33 @@ function containFailure(
   return contained(ctx, statement, declared, typeOnly ? "t" : "v", rel, functions, constants, externals, lower)
 }
 
+/** What a declaration's lowering may change, and how to undo it: the module's tables, the context's counters, its diagnostics,
+ * the type mapper's state and the local scope (`contained`, and the trial lowering of `olderCauseOrNonFinite`). */
+function checkpointLowering(ctx: LowerContext, functions: TsirFunction[], constants: TsirConst[], externals: TsirExternal[]): () => void {
+  const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value, assumeCounter: ctx.assumeCounter.n, diagnostics: ctx.diagnostics.length }
+  // The type mapper registers declarations lazily and in transactions that
+  // restore only on a refusal, not on a throw: without this checkpoint a failed
+  // declaration left its types (and, mid-transaction, an id with no
+  // declaration) to every later declaration of the module (reviewer, T-P0-52).
+  // The mapper owns what "its state" is (T-CHK-02); `typeBindings` is the
+  // context's own field and is restored here.
+  const typeMap = checkpointTypeMap(ctx.types)
+  const typeBindings = ctx.types.typeBindings
+  return () => {
+    functions.length = marks.functions
+    constants.length = marks.constants
+    externals.length = marks.externals
+    ctx.assumptions.length = marks.assumptions
+    ctx.genDepth.value = marks.genDepth
+    ctx.assumeCounter.n = marks.assumeCounter
+    ctx.diagnostics.length = marks.diagnostics
+    rollbackTypeMap(ctx.types, typeMap)
+    ctx.types.typeBindings = typeBindings
+    ctx.locals.clear()
+    resetLabelState(ctx)
+  }
+}
+
 /** The rollback and refusal of `containFailure`, for any boundary: a whole statement, or one declarator of a variable
  * statement (`lowerModuleConst`, T-CHK-37), so a throw while lowering one declarator rolls back that declarator only
  * and is refused at it, by its own name. */
@@ -635,34 +662,16 @@ function contained(
   externals: TsirExternal[],
   lower: () => DeclarationOutcome[],
 ): DeclarationOutcome[] {
-  const marks = { functions: functions.length, constants: constants.length, externals: externals.length, assumptions: ctx.assumptions.length, genDepth: ctx.genDepth.value, assumeCounter: ctx.assumeCounter.n, diagnostics: ctx.diagnostics.length }
-  // The type mapper registers declarations lazily and in transactions that
-  // restore only on a refusal, not on a throw: without this checkpoint a failed
-  // declaration left its types (and, mid-transaction, an id with no
-  // declaration) to every later declaration of the module (reviewer, T-P0-52).
-  // The mapper owns what "its state" is (T-CHK-02); `typeBindings` is the
-  // context's own field and is restored here.
-  const typeMap = checkpointTypeMap(ctx.types)
-  const typeBindings = ctx.types.typeBindings
+  const restore = checkpointLowering(ctx, functions, constants, externals)
   try {
     return lower()
   } catch (error) {
-    functions.length = marks.functions
-    constants.length = marks.constants
-    externals.length = marks.externals
-    ctx.assumptions.length = marks.assumptions
-    ctx.genDepth.value = marks.genDepth
-    ctx.assumeCounter.n = marks.assumeCounter
-    ctx.diagnostics.length = marks.diagnostics
-    rollbackTypeMap(ctx.types, typeMap)
-    ctx.types.typeBindings = typeBindings
-    ctx.locals.clear()
-    resetLabelState(ctx)
+    restore()
     const message = error instanceof Error ? error.message : String(error)
     const declared = declaredName()
     // A query about an infinite literal type (a constant, alias or member typed by `1e999`) is a named refusal, not a lowering defect (T-CHK-35).
     const diagnostic = error instanceof InfiniteLiteralTypeError
-      ? refuseStmt(ctx, "TSL-E218", at, `${declared}: ${message}; write \`Infinity\` or \`-Infinity\``)
+      ? refuseStmt(ctx, "TSL-E218", at, dependentNonFiniteMessage(ctx.adapter, at, declared, message))
       : refuseStmt(ctx, "TSL-E241", at, `the lowering of ${declared} failed: ${message.replace(/\s+/g, " ")}`)
     return [{ decl: `${kind}:${rel}#${declared}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
@@ -681,9 +690,22 @@ function lowerTopLevel(
   constants: TsirConst[],
   externals: TsirExternal[],
 ): DeclarationOutcome[] {
-  // A literal past the double range is named before any checker query about the declaration (T-CHK-35).
-  const nonFinite = nonFiniteDeclaration(ctx, statement, rel)
-  if (nonFinite !== undefined) return nonFinite
+  // A literal past the double range (T-CHK-35) is the cause only when no older one decides the declaration (T-CHK-39).
+  const literal = nonFiniteValueLiteral(statement)
+  if (literal === undefined) return lowerStatement(ctx, statement, rel, functions, constants, externals)
+  const name = declarationName(statement) ?? "<anonymous>"
+  const kind = statement.kind === SyntaxKind.FunctionDeclaration ? "v" : "t"
+  return olderCauseOrNonFinite(ctx, literal, `${kind}:${rel}#${name}`, name, functions, constants, externals, () => lowerStatement(ctx, statement, rel, functions, constants, externals))
+}
+
+function lowerStatement(
+  ctx: LowerContext,
+  statement: Node,
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
   // An ambient declaration (`declare …`, `declare module "m"`, `declare
   // global`) has no run-time code: the host provides its value, the program
   // does not (T-P2-56). Its types stay types; a value it declares is refused,
@@ -735,26 +757,50 @@ function lowerTopLevel(
  * literal (T-CHK-35, C09.35). The native checker cannot answer ANY query that returns the type of such a literal (its value
  * `+Inf` does not survive the JSON response), so the declaration is refused before it asks. */
 function refuseNonFiniteLiteral(ctx: LowerContext, literal: Node, declared: string): Diagnostic {
-  return refuseStmt(
-    ctx,
-    "TSL-E218",
-    literal,
-    `\`${literal.getText()}\` in ${declared}: JavaScript reads it as an infinity, and the checker cannot answer a query about its type; write \`Infinity\` or \`-Infinity\``,
-  )
+  return refuseStmt(ctx, "TSL-E218", literal, nonFiniteLiteralMessage(literal, declared))
 }
 
-/** The refused outcome of a declaration statement (not a variable statement; those are judged per declarator, `lowerModuleConst`)
- * that spells a non-finite numeric literal. The type collection skips the same statements (`collectTypeDecls`): asking `typeAt`
- * of an alias, interface or enum that spells the literal used to end the extraction of the whole project in an uncaught panic. */
-function nonFiniteDeclaration(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] | undefined {
-  const typeLike = statement.kind === SyntaxKind.InterfaceDeclaration || statement.kind === SyntaxKind.TypeAliasDeclaration || statement.kind === SyntaxKind.EnumDeclaration || statement.kind === SyntaxKind.ClassDeclaration
-  if (!typeLike && statement.kind !== SyntaxKind.FunctionDeclaration) return undefined
-  const literal = firstNonFiniteLiteral(statement)
-  if (literal === undefined) return undefined
-  const name = declarationName(statement) ?? "<anonymous>"
-  const diagnostic = refuseNonFiniteLiteral(ctx, literal, name)
-  return [{ decl: `${typeLike ? "t" : "v"}:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+/** The first non-finite literal of a class or function declaration (a variable statement is judged per declarator,
+ * `lowerModuleDeclarator`). An interface, alias or enum is not judged by its spelling: the type collection asks the checker,
+ * and refuses it `TSL-E218` only when the checker cannot answer for it (`collectTypeDecls`, T-CHK-39, C09.40), so a literal
+ * in a key position the checker reads (`Omit<I, 1e999>`, `{ [k in 1e999]: number }`) does not refuse the alias. */
+function nonFiniteValueLiteral(statement: Node): Node | undefined {
+  if (statement.kind !== SyntaxKind.ClassDeclaration && statement.kind !== SyntaxKind.FunctionDeclaration) return undefined
+  return firstNonFiniteLiteral(statement)
 }
+
+/** The outcome of a declaration that spells a non-finite literal (T-CHK-39, C09.41). The declaration is lowered on trial: when
+ * the lowering refuses it for another cause (a class outside the v0 shape `TSL-E121`, a generator `TSL-E238`, an Effect value
+ * `TSL-E401`, an ambient `TSL-E243`, …) and the checker answered every query of the trial (no infinite-literal panic, contained
+ * or thrown), that older cause decides it and is reported alone: it is what the user must change, whichever literal the
+ * declaration holds. Otherwise (the lowering accepted it, a query could not be answered, or the trial threw) everything the
+ * trial did is rolled back and the declaration is refused `TSL-E218` at the literal: the literal is the reason. */
+function olderCauseOrNonFinite(
+  ctx: LowerContext,
+  literal: Node,
+  decl: string,
+  declared: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+  lower: () => DeclarationOutcome[],
+): DeclarationOutcome[] {
+  const restore = checkpointLowering(ctx, functions, constants, externals)
+  const before = infinitePanicCount()
+  let outcomes: DeclarationOutcome[] | undefined
+  try {
+    outcomes = lower()
+  } catch {
+    outcomes = undefined
+  }
+  const answered = infinitePanicCount() === before
+  if (answered && outcomes !== undefined && outcomes.length > 0 && outcomes.every(isOlderCause)) return outcomes
+  restore()
+  return [{ decl, status: "refused", codes: [refuseNonFiniteLiteral(ctx, literal, declared).code as DiagnosticCode] }]
+}
+
+const isOlderCause = (outcome: DeclarationOutcome): boolean =>
+  outcome.status === "refused" && outcome.codes.length > 0 && !outcome.codes.includes("TSL-E218") && !outcome.codes.includes("TSL-E241")
 
 /** A top-level statement that is not a declaration runs when the module
  * loads: the model does not run it, so it is refused, located (T-P2-56). What
@@ -823,6 +869,13 @@ function lowerAmbient(ctx: LowerContext, statement: Node, rel: string): Declarat
 
 function lowerTypeOnly(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
   const name = declarationName(statement) ?? "<anonymous>"
+  // The collection set it aside because the checker could not answer for the literal it spells, and refused it there (T-CHK-39).
+  const literal = firstNonFiniteLiteral(statement)
+  if (literal !== undefined) {
+    const at = span(ctx, literal)
+    const refused = declarationDiagnostics(ctx.types).find((d) => d.code === "TSL-E218" && sameSpan(d.span, at))
+    if (refused !== undefined) return [{ decl: `t:${rel}#${name}`, status: "refused", codes: [refused.code as DiagnosticCode] }]
+  }
   if (hasTypeParameters(statement)) {
     const diagnostic = refuseStmt(ctx, "TSL-E122", statement, `${name} is generic — monomorphization lands in T-P0-19${typeParameterDefaultsNote(ctx, statement)}`)
     return [{ decl: `t:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
@@ -1204,11 +1257,27 @@ function lowerModuleDeclarator(
       codes: [refuseStmt(ctx, "TSL-E231", statement, `module-level \`${keyword} ${name}\` is mutable state — use a const, or wrap the state in a function`).code as DiagnosticCode],
     }]
   }
-  // Before the first checker query about the declaration: the type of `1e999` cannot be read (T-CHK-35).
+  // A literal past the double range (T-CHK-35) is the cause only when no older one decides the declarator (T-CHK-39).
   const nonFinite = firstNonFiniteLiteral(declaration)
   if (nonFinite !== undefined) {
-    return [{ decl: id, status: "refused", codes: [refuseNonFiniteLiteral(ctx, nonFinite, name).code as DiagnosticCode] }]
+    return olderCauseOrNonFinite(ctx, nonFinite, id, name, functions, constants, externals, () => lowerConstDeclarator(ctx, statement, declaration, nameNode, name, id, rel, functions, constants, externals))
   }
+  return lowerConstDeclarator(ctx, statement, declaration, nameNode, name, id, rel, functions, constants, externals)
+}
+
+/** A module constant's declarator past its binding checks (`lowerModuleDeclarator`). */
+function lowerConstDeclarator(
+  ctx: LowerContext,
+  statement: Node,
+  declaration: Node,
+  nameNode: Node,
+  name: string,
+  id: DeclId,
+  rel: string,
+  functions: TsirFunction[],
+  constants: TsirConst[],
+  externals: TsirExternal[],
+): DeclarationOutcome[] {
   const initializer = (declaration as unknown as { initializer?: Node }).initializer
   // A const-form Context.Service declaration is a port of the services
   // record (EL-COMP-011 §5): no value IR (T-P5-02).

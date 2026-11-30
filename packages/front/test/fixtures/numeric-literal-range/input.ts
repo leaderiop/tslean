@@ -7,7 +7,10 @@
 //
 // One declaration per line. A function named `refused*` / a type named `Refused*` spells the literal itself (the literal is
 // the first non-finite one on its line); `dependent*` / `Dependent*` only names something that does. Every other
-// declaration is extracted.
+// declaration is extracted. `older*` / `Older*` spells the literal too, but is refused for an older cause that decides it
+// whichever literal it holds (T-CHK-39): that code, alone, never TSL-E218.
+
+import { Option } from "effect"
 
 // --- extracted: the controls ----------------------------------------------------------------------------------------
 
@@ -31,7 +34,6 @@ export const untouched = (x: number): number => x + 1
 export const refusedReturn = (): number => 1e999
 export const refusedTwoE308 = (): number => 2e308
 export const refusedNegative = (): number => -1e999
-export const refusedPlus = (): number => +1e999
 export const refusedUpperE = (): number => 1E999
 export const refusedFraction = (): number => 0.1e1000
 export const refusedSeparator = (): number => 1_0e999
@@ -49,19 +51,20 @@ export const refusedAsConst = (): number => { const o = { a: 1e999 } as const; r
 export const refusedArray = (): number => [1e999, 1][1]!
 export const refusedTemplate = (): string => `${1e999}`
 export const refusedArgument = (): number => Math.max(1e999, 1)
-export const refusedDefault = (x: number = 1e999): number => x
 export const refusedComputedKey = (): number => ({ [1e999]: 3 }).Infinity
 export const refusedLambda = (xs: number[]): number[] => xs.map((x) => x + 1e999)
 export const refusedParameterType = (x: 1e999): number => 1
 export const refusedReturnType = (): 1e999 => 1e999
 export function refusedFunction(): number { return 1e999 }
-export function refusedGeneric<T>(x: T): number { return 1e999 }
 export const refusedModuleConst = 1e999
 export const refusedFirst = 1e999, afterTheLiteral = 2
 export type RefusedAlias = 1e999
 export interface RefusedInterface { a: 1e999; b: number }
 export enum RefusedEnum { A = 1e999 }
 export class RefusedClass { m(): number { return 1e999 } }
+// T-CHK-39: the checker cannot answer for these either (`Record<1e999, X>` used to end the extraction of the project)
+export type RefusedRecord = Record<1e999, number>
+export async function refusedAsync() { return 1e999 }
 
 // --- refused: the declaration depends on one ------------------------------------------------------------------------
 
@@ -76,6 +79,27 @@ export const dependentRecordUse = (r: DependentRecord): number => 1
 export type DependentDirect = RefusedAlias
 export type DependentArray = RefusedAlias[]
 export const dependentArray = (xs: DependentArray): number => 1
+// T-CHK-39: the use spells no literal; the refusal names the declaration that carries it (`keyedObject`)
+export type DependentKeys = keyof typeof keyedObject
+
+// --- extracted: a literal in a key position the checker reads does not refuse the declaration (T-CHK-39) -------------
+
+export interface KeyBase { a: number; b: string }
+export type KeyedOmit = Omit<KeyBase, 1e999>
+export type KeyedMapped = { [k in 1e999]: number }
+export const keyedObject = { 1e999: 1 }
+
+// --- refused for an older cause: that cause alone, never TSL-E218 (T-CHK-39) -----------------------------------------
+
+export const olderPlus = (): number => +1e999
+export const olderDefault = (x: number = 1e999): number => x
+export function olderGeneric<T>(x: T): number { return 1e999 }
+export type OlderIndexed = KeyBase[1e999]
+export type OlderPick = Pick<KeyBase, 1e999>
+export class OlderClass { x = 1e999 }
+export function* olderGenerator() { yield 1e999 }
+export const olderEffect = Option.some(1e999)
+export declare function olderAmbient(x: 1e999): number
 
 // --- extracted: declarations AFTER the refused ones are not collateral -----------------------------------------------
 
