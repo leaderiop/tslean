@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -85,3 +85,20 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
 - Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 527 valid, with 1 warning: the tracker is stale on the branch, as expected. `git diff --stat main...HEAD` shows only the touches plus this task file. No tracker edits.
 - Mutations (all killed): no arm exclusivity (2 tests fail); no self-store guard on distinct slots (1); part escapes ignore the slot (2); a rebuild with two root spreads counts as clean (1).
 - Open (pre-existing, outside the deliverables, not reachable today because the lowering refuses in-place writes, TSL-E313/E314): a parameter reassigned to an ALLOCATION and then written (`p = {}; p.n = 1`, `p = { a: p.a }; p.a.n = 1`) is marked pending with no violation. The T-P0-44 reviewer's rebinding rule only covers a rebinding to a non-allocation. The backward function would write the caller's argument. It is identical on `main`; I recommend filing it for T-P3-05 / the param pass. Branch arms of the `cond` / `logic` expressions are still ordered by source order (loud), and index slots are not told apart (loud).
+
+### 2026-11-30T05:05Z · wf9-rev-T-P0-63 · review → in-progress (changes requested)
+- Reviewed `main...tsl/T-P0-63-ownership-escape-precision-2` at f12ba959 (main f88075df). Tracker diff on the branch: empty. Files changed: only `touches` plus this task file.
+- Re-run: `pnpm vitest run packages/front` → 90 files, 5993 passed. Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected); `gen-tsir-goldens.mjs --check` → 50 byte-identical; `gen-corpus-lean.mjs --check` → 135 byte-identical. Full `pnpm check` not run (not approving).
+- Mutations of `local.ts` (against `ownership-local.test.ts`, 1492 tests): `exclusiveArms` always false → 2 fail (killed); per-field `below` always true → 2 fail (killed); rebuild `spreads.length >= 1` → 1 fail (killed); `distinctSlots` always true → 1 fail (killed); self store not added to `selfStored` → 1 fail (killed); **chain walk keeps the binding's field `step` instead of `step = null` → 0 fail (SURVIVOR)**.
+- Deviations: 1 (the replaced T-P0-44 assertion) is accepted: the old assertion pinned exactly the D2 shape and the replacement keeps its unsound neighbour. 2 accepted. 3 confirmed identical on `main` (`p = { n: 0 }; p.n = 1` → no violation, pending `[l:p]` on both); it should be filed, not fixed here. 4 and 5 accepted.
+- Findings (blocking):
+  - [ ] **F1, silent soundness hole (D2).** A store made THROUGH a for-of binding (`it.a = p`, `row.push(p)`, `it.a.k = p`) is recorded with `root` = the binding, but the held-contents rule in `escapeFinding` keeps only `facts.stores` with `st.root === root` after the chain walk resolves the write to the iterated array. Such stores are never seen, so a later deep write through a binding over the same local array is ACCEPTED. On `main` every one of these is TSL-E300. Reproduced from TS with `extractProgram(..., { keepReceiverMutation: true, reportOwnershipOnly: true })` + `analyzeLocalMutation`, each ACCEPTED on the branch; Node shows the divergence:
+    - `(p) => { const xs = [{ a: { n: 0 } }]; for (const it of xs) { it.a = p } for (const it of xs) { it.a.n = 1 } return xs }` → the caller's `p.n` is 1;
+    - the same with both statements in one body (`it.a = p; it.a.n = 1`) → `p.n` is 1;
+    - `(p) => { const xs = [[]]; for (const row of xs) row.push(p); for (const row of xs) for (const c of row) c.n = 1; return xs }` → `p.n` is 1;
+    - `() => { const xs = [{ a: { n: 0 } }, { a: { n: 0 } }]; const first = { n: 5 }; for (const it of xs) it.a = first; for (const it of xs) it.a.n += 1; return xs }` → `xs[0].a.n` is 7 (value semantics: 6);
+    - `(p) => { const xs = [{ a: { k: { n: 0 } } }]; for (const it of xs) it.a.k = p; for (const it of xs) it.a.k.n = 1; return xs }` → `p.n` is 1.
+    Fix: attribute a store whose target (or mutating-call operand) is rooted at a loop binding to the local the binding's chain resolves to (path `null`, as for any element), or resolve each store's root through `loopBindings` in the held-contents filter; the same audit applies to `selfStored` (a binding store of a part of the array, e.g. `it.a = xs[0].a`, is refused today only via an escape). Add these five shapes as red-then-green controls (at least one as a fixture extracted from TS).
+  - [ ] **F2, test gap (mutation survivor).** Replacing `step = null` in the chain walk of `escapeFinding` with nothing (the binding's own first field is taken as the root's field) passes every test, yet makes `(p) => { const w = { a: [{ n: 0 }], b: [{ a: { n: 0 } }] }; w.b.push(p); for (const it of w.b) it.a.n = 1; return w }` ACCEPTED (it writes the caller's `p`; TSL-E300 on the branch as written). Add it (or an equivalent store under `w.b` with a write via a binding over `w.b` that names a field) as a control.
+  - [ ] After the fix, re-run the five mutation probes above plus the F2 mutation and record them.
+- baseline-only: n/a (no full run).
