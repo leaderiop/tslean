@@ -3,7 +3,7 @@ id: T-CHK-38
 title: "A service port typed by an infinite literal is refused TSL-E218 by name; it does not end the extraction of the project"
 phase: CHK
 lane: adapters
-status: in-progress
+status: review
 owner: wf8-impl-T-CHK-38
 claimed_at: "2026-11-30T02:45:08Z"
 size: S
@@ -74,10 +74,10 @@ T-CHK-13 (merged first, as `depends_on` says) delivers the behaviour this task a
 - **Kept unchanged (regression guards):** `numeric-literal-range.test.ts`, `adapter-effect.test.ts`, the panic sweep.
 
 ## Acceptance criteria
-- [ ] The three rows produce the wanted outcomes and the control is unchanged; `extractProgram` does not throw.
-- [ ] No innocent declaration is refused `TSL-E218` (fixture with declarations before and after each row).
-- [ ] Mutations as in step 3 each fail a named test.
-- [ ] Goldens, corpus and census unchanged or justified; generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
+- [x] The three rows produce the wanted outcomes and the control is unchanged; `extractProgram` does not throw.
+- [x] No innocent declaration is refused `TSL-E218` (fixture with declarations before and after each row).
+- [x] Mutations as in step 3 each fail a named test.
+- [x] Goldens, corpus and census unchanged or justified; generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - The generic contained-panic path of `collectTypeDecls` (T-CHK-13, C09.37).
@@ -85,3 +85,23 @@ T-CHK-13 (merged first, as `depends_on` says) delivers the behaviour this task a
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T03:20Z · wf8-impl-T-CHK-38 · in-progress → review
+- Did: test-only, as the 2026-10-10 amendment says (T-CHK-13 delivered the guard, `PortsByDeclaration`, and the cleared `progress.current`). New `packages/front/test/service-port-infinite-literal.test.ts` (6 cases) + fixture `packages/front/test/fixtures/service-port-infinite-literal/` (`row1-const.ts` `Context.Service<1e999>`, `row2-typeof.ts` `Context.Service<typeof V>` with `const V = 1e999`, `row3-class.ts` `class Tag extends Context.Service<Tag, 1e999>()(...)`, `control.ts` `Context.Service<{ n: number }>`, `after.ts`; each row has innocent declarations before and after it). Step 1 re-run on this branch's base dcd3867f: row 1 `K` refused TSL-E218 (line 10, "in K"), `ok`/`before1` extracted; row 2 `KT` refused TSL-E218 (line 7, names KT) and `V` itself TSL-E218 (line 6, T-CHK-35's guard: the cause, not an innocent); row 3 `Tag` refused TSL-E218 (line 10, "in Tag"); control `KC` TSL-E403 unchanged; no throw. `adapters/effect.ts` / `types.ts` not edited (no mutation showed T-CHK-13 missing one of the three inputs).
+- Acceptance:
+  - [x] rows + control, no throw: `pnpm exec vitest run packages/front/test/service-port-infinite-literal.test.ts` exit 0, 6/6 (cases "row 1", "row 2", "row 3", "control", "extractProgram does not throw").
+  - [x] no innocent TSL-E218: same file, case "the exact outcome rows of the project" (all 20 outcome rows exact; TSL-E218 only on K, V, KT, Tag; TSL-E218 diagnostics exactly row1:10, row2:6, row2:7, row3:10; no TSL-E241).
+  - [x] mutations: see Probes.
+  - [x] `node scripts/gen-tsir-goldens.mjs --check` exit 0 (50 byte-identical); `gen-corpus-lean --check` exit 0 (135); `gen-lean-grids --check` exit 0; `gen-lean-tokens --check` exit 0; `gen-loop-examples --check` exit 0; `node scripts/check-plan.mjs` exit 0 (526 valid; only the two branch-stale tracker warnings, PROTOCOL §5). Census: not run, see Deviations 2.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `pnpm exec vitest run packages/front` exit 0 (91 files, 5988 tests; includes the regression guards `numeric-literal-range.test.ts`, `adapter-effect.test.ts`, `lower-panic.test.ts`, `panic-survivors.test.ts`, unchanged). Full `pnpm check` not required (§7: no scripts/config/schema touched).
+  - `git diff --stat main...HEAD`: 8 files, only `touches` (the test, the fixture) and this task file; no tracker edit.
+- Tree: fc00b1b1c208 (before this commit); base dcd3867f.
+- Baseline-only: n/a for the implementer (no full run; the reviewer's §9 run decides).
+- Probes (scratch script, each restored by `git checkout`; run over this file + `panic-survivors.test.ts`): M1 `serviceTable`'s `collect` rethrows every panic (guard removed): KILLED, 6/6 named cases fail (InfiniteLiteralTypeError). M3 guard on the const form only (class form read outside `collect`): KILLED, 6/6 fail. M4 guard only on a literal spelled in place (a panic from a declaration whose text holds `typeof` rethrown): KILLED, 6/6 fail. M2 `progress.current = undefined` before `serviceTable` deleted (left stale), guard intact: SURVIVED, 38/38 pass. It is an equivalent mutant under the T-CHK-13 code: `collect` catches every `CheckerPanicError` of the table, so nothing reads `progress.current` while the table is built. The only way to observe it is a panic escaping the table, i.e. M1; M1+M2 together: KILLED, 6/6 fail. Killed 3 (+1 combined), survivors 1 (equivalent, justified).
+- Regenerated artifacts: unchanged (all five `--check` byte-identical; no src change).
+- Flakes: none (load 14.03 9.35 8.33 during the front suite).
+- Evidence: commits 6ccf72f1, 706e76df on tsl/T-CHK-38-service-port-infinite-literal.
+- Deviations: 1. Test-only task as the amendment says; Instructions step 2 ("red first") cannot be red on a base that already carries T-CHK-13's fix, so I proved the test bites by mutations M1/M3/M4 instead (each reproduces the pre-T-CHK-13 whole-project throw). 2. Census `cmp` not run: the diff changes no file under `packages/*/src` (only a new test and fixture outside the census input), so `.reports/tsl/census/qadi.json` cannot change, and a census run writes into `../qadi` (T-TRK-16). For the reviewer to accept or re-run. 3. M2 survivor is equivalent (see Probes); killing it would mean testing a state the T-CHK-13 guard makes unreachable.
+- Open: none.
+- Next: the reviewer re-runs the new file and the M1/M3/M4 mutations (sed lines: `adapters/effect.ts` 227 `collect`'s catch, 238 the class-form `collect`; `types.ts` 2185).
+
