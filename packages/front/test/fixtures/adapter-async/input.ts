@@ -57,6 +57,17 @@ export async function catches(a: number): Promise<number> {
   }
 }
 
+export function tick2(a: number): number {
+  return a
+}
+
+// Only the arguments of the elements after the first are restricted (locals, parameters, literals): the first element's
+// arguments are evaluated before any element is called, as in the sequential model.
+export async function bothArgs(a: number): Promise<number> {
+  const r = await Promise.all([addOne(tick2(a) + 1), double(a), addOne(-1)])
+  return r[0] + r[1] + r[2]
+}
+
 // --- refused: a Promise outside `await` (TSL-E406) ----------------------------------------------------------------
 
 export async function floating(a: number): Promise<number> {
@@ -113,6 +124,52 @@ export async function allOfAlias(a: number): Promise<number> {
   return r[0] + r[1]
 }
 
+// F1 (review): a later element's argument that throws synchronously, or awaits a rejection, escapes before the earlier
+// element's rejection in JavaScript; the sequential model would throw the earlier one.
+export async function boomA(x: number): Promise<number> {
+  if (x < 0) throw x - 100
+  return x
+}
+
+export function check(x: number): number {
+  if (x < 0) throw x - 200
+  return x
+}
+
+export async function boomB(x: number): Promise<number> {
+  if (x < 0) throw x - 300
+  return x
+}
+
+export async function tick(x: number): Promise<number> {
+  return x
+}
+
+export async function allSyncThrow(x: number): Promise<number> {
+  const r = await Promise.all([boomA(x), tick(check(x))])
+  return r[0] + r[1]
+}
+
+export async function allArgAwaitThrow(x: number): Promise<number> {
+  const r = await Promise.all([boomA(x), tick(await boomB(x))])
+  return r[0] + r[1]
+}
+
+export async function allOfArray(xs: readonly number[]): Promise<number> {
+  const r = await Promise.all(xs)
+  return r.length
+}
+
+export class Svc {
+  async get(x: number): Promise<number> {
+    return await tick(x)
+  }
+}
+
+export async function* generated(a: number): AsyncGenerator<number> {
+  yield a
+}
+
 export function asyncLambda(xs: readonly number[]): number {
   const fs = xs.map(async (x) => x + 1)
   return fs.length
@@ -150,6 +207,21 @@ export function timer(a: number): number {
 export function microtask(a: number): number {
   queueMicrotask(() => {})
   return a
+}
+
+export function listens(target: Emitter): number {
+  target.addEventListener("x", () => {})
+  return 0
+}
+
+export function unlistens(target: Emitter): number {
+  target.removeEventListener("x", () => {})
+  return 0
+}
+
+export function dispatches(target: Emitter): number {
+  target.dispatchEvent("x")
+  return 0
 }
 
 // --- refused: shared mutable state across an `await` (TSL-E308) ---------------------------------------------------

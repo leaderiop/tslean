@@ -13,7 +13,9 @@
  * - **`Promise.all` over independent computations** (TSL-E406 otherwise): `await Promise.all([f(a), g(b)])` lowers to
  *   the tuple of the calls in order. Each element must be a call of an async function of the program whose body has no
  *   `await`: such a call runs to completion (resolved or rejected) before the next element is called, so the first
- *   rejection in time is the first in order, which is the one the sequential model throws;
+ *   rejection in time is the first in order, which is the one the sequential model throws. The arguments of every
+ *   element after the first must be locals, parameters or literals: every element is called before `Promise.all`
+ *   runs, so a later element's argument that throws or awaits would escape before an earlier element's rejection;
  * - **scheduling the model does not run** (TSL-E407): `Promise.race`/`any`/`allSettled`/`resolve`/`reject`/
  *   `withResolvers`/`try`, `new Promise`, `then`/`catch`/`finally`, the timers and `queueMicrotask`, and the event
  *   registrations, keyed by resolved origin (the ES `Promise`) or, for the host globals no ES library declares, by
@@ -356,6 +358,31 @@ function promiseAllCall(ctx: LowerContext, call: Node): Node | undefined {
   return ctx.adapter.symbolName(symbol) === "Promise" && isEsDeclaration(ctx.adapter, symbol) ? callee : undefined
 }
 
+/** An argument whose evaluation can neither throw nor await: a local or parameter of the function being lowered, or a
+ * literal (a numeric literal may be negated). */
+function isInertArgument(ctx: LowerContext, argument: Node): boolean {
+  const node = skipParentheses(argument)
+  switch (node.kind) {
+    case SyntaxKind.NumericLiteral:
+    case SyntaxKind.BigIntLiteral:
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+    case SyntaxKind.TrueKeyword:
+    case SyntaxKind.FalseKeyword:
+    case SyntaxKind.NullKeyword:
+      return true
+    case SyntaxKind.PrefixUnaryExpression: {
+      const unary = node as unknown as { operator: SyntaxKind; operand: Node }
+      const operand = skipParentheses(unary.operand)
+      return unary.operator === SyntaxKind.MinusToken && (operand.kind === SyntaxKind.NumericLiteral || operand.kind === SyntaxKind.BigIntLiteral)
+    }
+    case SyntaxKind.Identifier:
+      return localOf(ctx, node) !== undefined
+    default:
+      return false
+  }
+}
+
 function lowerPromiseAll(ctx: LowerContext, awaitNode: Node, call: Node, type: TsirType): Lowered {
   const args = (call as unknown as { arguments: readonly Node[] }).arguments
   const list = args.length === 1 ? skipParentheses(args[0]!) : undefined
@@ -380,6 +407,15 @@ function lowerPromiseAll(ctx: LowerContext, awaitNode: Node, call: Node, type: T
     }
     if (containsAwait(target)) {
       return refuseExpr(ctx, "TSL-E406", raw, `an element of Promise.all must not await: ${nameOf(callee)} awaits, so the elements interleave and the first rejection in time need not be the first in order`)
+    }
+    // Every element is called before Promise.all runs, so an earlier element's rejection is deferred while a throw or a
+    // rejected `await` in a LATER element's arguments escapes first. The sequential model binds the elements in order,
+    // so the arguments of every element after the first must neither throw nor await: locals, parameters, literals.
+    if (index > 0) {
+      const argument = (element as unknown as { arguments: readonly Node[] }).arguments.find((a) => !isInertArgument(ctx, a))
+      if (argument !== undefined) {
+        return refuseExpr(ctx, "TSL-E406", argument, `an argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in ${nameOf(callee)}'s arguments would escape before the earlier elements' rejections`)
+      }
     }
     const lowered = lowerAwaitedCall(ctx, element, type.elems[index]!)
     if ("code" in lowered) return lowered

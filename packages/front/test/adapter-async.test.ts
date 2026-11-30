@@ -44,7 +44,7 @@ function diagnosticsAt(result: ExtractResult, code: string): readonly { readonly
   return result.program.diagnostics.filter((d) => d.code === code).map((d) => ({ line: d.span.line, message: d.message }))
 }
 
-const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches"]
+const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches", "bothArgs", "boomA", "boomB", "tick"]
 
 describe("async functions are extracted with sequential semantics (await = bind)", () => {
   it.each(ADMITTED)("%s is extracted, marked async, with no diagnostic", async (name) => {
@@ -73,6 +73,13 @@ describe("async functions are extracted with sequential semantics (await = bind)
     expect(tuple.type).toEqual({ k: "tuple", elems: [{ k: "num" }, { k: "num" }], readonly: false })
     if (tuple.k !== "array") throw new Error("unreachable")
     expect(tuple.items.map((i) => (i.value.k === "call" ? String(i.value.callee).replace(/^.*#/, "") : i.value.k))).toEqual(["addOne", "double"])
+  })
+
+  it("only the arguments of a later Promise.all element are restricted: the first element's may call", async () => {
+    const result = await extracted()
+    const tuple = exprsOf(fn(result, "bothArgs")).find((e) => e.k === "array")
+    if (tuple === undefined || tuple.k !== "array") throw new Error("no tuple in bothArgs")
+    expect(tuple.items.map((i) => (i.value.k === "call" ? String(i.value.callee).replace(/^.*#/, "") : i.value.k))).toEqual(["addOne", "double", "addOne"])
   })
 
   it("a rejecting async function throws on the model's channel", async () => {
@@ -117,6 +124,12 @@ describe("a Promise outside await is refused (TSL-E406)", () => {
     ["allNotAwaited", "Promise.all is not awaited"],
     ["allOfPlain", "element of Promise.all is not a call"],
     ["allOfAlias", "not a call of a declared async function of the program (chainAlias)"],
+    // F1 (review): a later element's argument that throws or awaits escapes before an earlier element's rejection.
+    ["allSyncThrow", "argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in tick's arguments"],
+    ["allArgAwaitThrow", "argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in tick's arguments"],
+    ["allOfArray", "Promise.all takes one array literal of calls of async functions"],
+    ["Svc.get", "Svc.get is an async method: its receiver is shared state"],
+    ["generated", "generated is an async generator"],
     ["pending", "is not awaited"],
     ["asyncLambda", "async lambda"],
     ["forAwait", "for await"],
@@ -137,6 +150,9 @@ describe("scheduling the model does not run is refused (TSL-E407)", () => {
     ["resolved", "Promise.resolve"],
     ["timer", "setTimeout"],
     ["microtask", "queueMicrotask"],
+    ["listens", "addEventListener"],
+    ["unlistens", "removeEventListener"],
+    ["dispatches", "dispatchEvent"],
   ])("%s is refused with a located TSL-E407 naming %s", async (name, operation) => {
     const result = await extracted()
     expect(outcomeOf(result, name)).toEqual({ status: "refused", codes: ["TSL-E407"] })
@@ -167,7 +183,7 @@ describe("shared mutable state across an await is refused (TSL-E308)", () => {
   it("no refused body is left in the program", async () => {
     const result = await extracted()
     const names = new Set(result.program.modules.flatMap((m) => m.functions.map((f) => f.name)))
-    for (const refused of ["floating", "stored", "returnsPromise", "syncReturnsPromise", "awaitPlain", "allOfAwaiting", "allNotAwaited", "asyncLambda", "forAwait", "raced", "thenChain", "constructed", "resolved", "timer", "microtask", "readsAcrossAwait", "writesAcrossAwait", "allOfPlain", "allOfAlias", "awaitSync"]) {
+    for (const refused of ["floating", "stored", "returnsPromise", "syncReturnsPromise", "awaitPlain", "allOfAwaiting", "allNotAwaited", "asyncLambda", "forAwait", "raced", "thenChain", "constructed", "resolved", "timer", "microtask", "readsAcrossAwait", "writesAcrossAwait", "allOfPlain", "allOfAlias", "awaitSync", "allSyncThrow", "allArgAwaitThrow", "allOfArray", "get", "generated", "listens", "unlistens", "dispatches"]) {
       expect(names.has(refused), refused).toBe(false)
     }
   })
