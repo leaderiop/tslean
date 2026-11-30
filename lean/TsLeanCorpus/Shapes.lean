@@ -77,6 +77,11 @@ structure Shape_authCode_bdf0ab41 where
   authCode : TsLean.JsString
   deriving Repr, BEq
 
+structure Shape_base_fee_4ae7f271 where
+  base : TsLean.JsNum
+  fee : TsLean.JsNum
+  deriving Repr, BEq
+
 structure Shape_bound_op_1acdda18 where
   bound : TsLean.JsNum
   op : TsLean.JsString

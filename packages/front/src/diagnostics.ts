@@ -291,6 +291,13 @@ export const CODES = {
     title: "Post-state on the throw path cannot be carried to a rebinding owner",
     hint: "Rebind on both paths: return the updated value together with the failure.",
   },
+  // Spec 007 §10 realm assumption 4, enforced by the async adapter (T-P5-05, CCR-EL-246; EL-COMP-011 §11): a function
+  // that awaits and uses a module-level mutable binding.
+  "TSL-E308": {
+    block: "ownership",
+    title: "Shared mutable state is live across an `await` boundary",
+    hint: "Pass the value as a parameter, or read it before the async call and hand the copy in: an async function that awaits uses no module-level `let`/`var`.",
+  },
   // Spec 007 §10, realm assumption enforcement (T-BUG-05/T-P3-12, CCR-EL-182):
   // a reflected realm operation (Reflect.*, Object.defineProperty/
   // setPrototypeOf, Proxy), or a user data type with an accessor/valueOf
@@ -330,6 +337,17 @@ export const CODES = {
     block: "adapters",
     title: "The channels of a composed Effect do not embed",
     hint: "Make the error type of every composed effect `never` or a sub-union of the enclosing one, catch a tag only on a `_tag` union that has it, and keep a handler's success type equal to the protected effect's.",
+  },
+  // The Promise/async adapter (T-P5-05, CCR-EL-246; EL-COMP-011 §11): sequential semantics, `await` = bind.
+  "TSL-E406": {
+    block: "adapters",
+    title: "A Promise is used outside `await`",
+    hint: "Await every call of an async function where it is created (`const x = await f(a)`, `return await f(a)`), and run independent calls with `await Promise.all([f(a), g(b)])` over async functions that do not await; declare async functions at module level, not as lambdas or methods.",
+  },
+  "TSL-E407": {
+    block: "adapters",
+    title: "A scheduling operation the sequential model does not run",
+    hint: "Await calls of async functions instead of `Promise.race`/`any`/`allSettled`/`resolve`, `then`/`catch`/`finally`, `new Promise`, timers or event listeners: only `await` and `Promise.all` are modelled.",
   },
 } as const
 

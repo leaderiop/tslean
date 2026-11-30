@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-011 |
-> | Revision | 1.2 |
+> | Revision | 1.3 |
 > | Effective Date | 2026-09-28 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-11-30): CCR-EL-246 — T-P5-05 adds §11, the Promise/async adapter (ADR-EL-016, ADR-EL-012): an `async` function is extracted with sequential semantics — `await` is bind, the awaited call lowers to the call itself typed by the awaited type, the function's result is the awaited type of its `Promise<T>` and its `effects.async` is set (the DRT runner awaits it and captures the rejection as the throw); `await Promise.all([…])` over calls of async functions that do not await lowers to the tuple of the calls in order. A Promise anywhere but the operand of `await` is `TSL-E406`, a scheduling operation (`Promise.race` and every other static but `all`, `new Promise`, `then`/`catch`/`finally`, timers, `queueMicrotask`, event listeners) `TSL-E407`, a module-level `let`/`var` used by a function that awaits `TSL-E308`. Every async function carries the located assumption `a:realm.4.<name>`, "no concurrent interleaving is modelled". No Lean or translator piece is added: the `JsResult` bind is the sequential semantics. |
 > | Change History | 1.2 (2026-09-29): CCR-EL-156 — T-P5-02 implements the front-end half: §10 (new) fixes the TSIR encoding of every admitted form — the `lib` types (`pkg:effect/Effect#Effect [A, E, R]` with `never` as `lib:ts/never#type`, the services record as a record with one field per port key, `Result`/`Option`/`Layer`), the `Effect.gen` `libCall` around a `genBlock` lambda, `yield*` typed by the success channel, the data-first row `libCall`s, the port read `pkg:effect/Context#Service`, the port operation `pkg:effect/Context#Service.op`, class-form static accessors as functions and `Tag.use`/`Tag.useSync` as `flatMap`/`map` of the read, tagged data classes as records — and the gate: until the translator emits `TsLean.Lib.Effect` (T-P5-03b) an Effect computation is withheld with `TSL-E400`. §9 replaces "no new codes" by the adapter block `TSL-E400`–`TSL-E405` registered in EL-COMP-008. |
 > | Change History | 1.1 (2026-09-29): CCR-EL-154 — T-P5-01b aligns the text with the merged Lean model `TsLean.Lib.Effect` (T-P5-03a) and with the pinned runtime (`effect@4.0.0-rc.117`; every behavioural claim re-run under Node): §2 names the three failure channels (typed failure `EffFault.fail`, defect `EffFault.die (defect : TslValue)`, out-of-model `JsFault.model`), states that the last two are uncatchable, that a JavaScript exception raised inside an `Effect.gen` body or a row's callback is a defect, that interruption is not modelled and unreachable, and that a closed effect is emitted as `EffM Unit E A` (not η-collapsed); §4 gives each row its pinned data-first JavaScript spelling (`Effect.orElse` and `Effect.either` are not exports of the pinned version: those rows are spelled `Effect.catch` and `Effect.result`) and its exact Lean term (`sync` receives the services record, `catchTag` takes the selector `sel : E → Option T` built from the `_tag` discriminant and keeps `E`, `catch`/`orElse`/`result`/`option` have a free result error type `E'`, `Empty` at an emitted signature), pins `Result.Result` ↦ `TsLean.Lib.Effect.Either` and `Option.Option` ↦ `Option`, and makes `die`/`outOfModel`/`service`/`ofJs` library-internal; §7 lowers `Effect.all` over a tuple to a left-to-right `flatMapM` chain with no combinator row. |
 > | Change History | 1.0 (2026-09-28): CCR-EL-140 — T-P5-01 establishes the adapter's Lean semantics: the `EffM` carrier, typed-failure versus defect channels, `Effect.gen` block semantics, the combinator surface, service ports as `R` record fields (generalizing the legacy svc-0 ports), `Layer.succeed` as an ASSUMED binding, `Data`/`Schema` classifications, and the sequential-only assumption; every fixture-used Effect API carries a modelled/opaque/refused row. |
@@ -417,3 +418,67 @@ service class are ports (census `typeOnly`); each `static readonly op = (…) =>
 an empty body is a record (`typeOnly`). `new` of a data class stays refused
 (`TSL-E205`): a `Schema.TaggedError` constructor decodes its input and throws
 on an invalid one (a decode boundary, §6).
+
+## 11. Promise and `async` (sequential semantics)
+
+The Promise/async adapter (T-P5-05) is the second library adapter of
+ADR-EL-016. Its library is the ES `Promise`, so it is keyed on the resolved
+origin of the ES library's own declarations (ADR-EL-005), never on spelling,
+except for the host scheduling globals no ES library declares (below). It is a
+front-end adapter only: `packages/front/src/adapters/async.ts`.
+
+**Semantics.** An `async` function is the function its body computes, under
+sequential semantics:
+
+- `await f(args)` is bind: the awaited call lowers to the `call` itself,
+  typed by the awaited type, so the translator emits it as the ordinary bind
+  of a `JsResult` computation; a rejection of the awaited promise is a throw
+  on the model's channel, caught by an enclosing `try` as in JavaScript;
+- the function's TSIR `result` is the awaited type `T` of its `Promise<T>`
+  (annotated or inferred), its `return e` returns `e : T`, and its
+  `effects.async` is `true`. The DRT runner awaits the call of such a
+  function and captures its rejection as the throw (an `async` function never
+  throws synchronously);
+- `await Promise.all([f(a), g(b)])` lowers to the TSIR `array` of the calls in
+  element order, typed by the awaited tuple. Each element is a call of an
+  async function of the program whose body has no `await`: such a call runs to
+  completion (resolved or rejected) before the next element is called, so the
+  rejection `Promise.all` reports (the first in time) is the first in order,
+  the one the sequential model throws.
+
+**Admission (refusals).** The semantics above is exact only when nothing can
+run between the creation of a promise and its `await`, and nothing shared can
+change across an `await`. The adapter refuses, located:
+
+| Construct | Code |
+| --- | --- |
+| a call of an async function that is not the operand of `await` (an expression statement, a binding, `return f(x)`, an argument): its callee would run concurrently with what follows | `TSL-E406` |
+| `await` of anything but a call of an async function of the program (a plain value, a stored promise, an external's promise) | `TSL-E406` |
+| a `Promise.all` that is not awaited, whose argument is not one array literal, or whose elements are not calls of async functions that do not await | `TSL-E406` |
+| a function that returns a Promise without being `async` | `TSL-E406` |
+| an async lambda, an async method (its receiver is shared state), an async generator, `for await`, a top-level `await` | `TSL-E406` |
+| a `Promise` static other than `all` (`race`, `any`, `allSettled`, `resolve`, `reject`, `withResolvers`, `try`), `new Promise`, `then`/`catch`/`finally` | `TSL-E407` |
+| `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`, `requestAnimationFrame`, `requestIdleCallback` (a global that is no local and no declaration of the program), `addEventListener`/`removeEventListener`/`dispatchEvent` | `TSL-E407` |
+| a function that awaits and reads or writes a module-level `let`/`var` (realm assumption 4 of EL-COMP-007 §10, enforced) | `TSL-E308` |
+
+Async lambdas and methods being refused, a module-level binding is the only
+state an async body can share with another job; a parameter cannot be written
+in place (`TSL-E300`, `TSL-E313`, `TSL-E314`), and a module-level `let`/`var`
+is itself refused (`TSL-E231`), so the `TSL-E308` rule names the state the
+function relies on.
+
+**Assumption.** Every async function that survives extraction carries one
+located `realm` assumption `a:realm.4.<name>` (the realm assumption "no
+cross-`await` shared mutable state", located at the function), whose note
+states that no concurrent interleaving is modelled: ECMAScript runs the
+continuation of an `await` in a later job (the PromiseReactionJob of the
+awaited promise), and other jobs may run in between; the verified function is
+the sequential one, which is the function JavaScript computes whenever those
+jobs touch none of its state, which the refusals above guarantee for every
+state the program can name. Concurrency is out of scope (P8+).
+
+**Lean and translator.** Nothing is added: the lowered body is the sequential
+one, and the translator's `JsResult` bind is `await`. A module constant whose
+initializer calls an async function is refused by the front end (`TSL-E406`:
+the promise is not awaited), and the translator keeps its own guard
+(`TSL-E502`, "it calls …, which is asynchronous").

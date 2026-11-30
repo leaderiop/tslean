@@ -29,6 +29,7 @@ import { lowerOpaqueCall } from "./call-flows.ts"
 import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
+import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
@@ -128,7 +129,11 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
       return lowerArrayLiteral(ctx, node)
     case SyntaxKind.ArrowFunction:
     case SyntaxKind.FunctionExpression:
-      return lowerLambda(ctx, node)
+      // An async lambda's promise is a value (the async adapter, T-P5-05: TSL-E406).
+      return asyncLambdaRefusal(ctx, node) ?? lowerLambda(ctx, node)
+    case SyntaxKind.AwaitExpression:
+      // `await` is bind (the async adapter, T-P5-05, EL-COMP-011 §11): the awaited call, typed by the awaited type.
+      return lowerAwait(ctx, node)
     case SyntaxKind.AsExpression:
     case SyntaxKind.TypeAssertionExpression:
       // `<T>x` is the angle spelling of `x as T` (T-FLOW-23, D-02): the same `expression` and `type` children, the same
@@ -224,6 +229,9 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
   // aliases and re-exports), never by the identifier's text.
   const declId = resolveModuleDecl(ctx, node, shorthand)
   if (declId !== undefined) {
+    // A module-level mutable binding is shared state across an `await` (T-P5-05: TSL-E308).
+    const shared = crossAwaitStateRefusal(ctx, node)
+    if (shared !== undefined) return shared
     const type = deferredType(typeAt(ctx, node))
     return { k: "var", ref: declId, type, span: ctxSpan(ctx, node) }
   }
@@ -507,6 +515,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const origin = (isNew ? esConstructorOrigin(ctx, callee) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee)
   const ref: BuiltinRef | undefined = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
 
+  // Scheduling the sequential model does not run (the async adapter, T-P5-05): `Promise.race`, `then`, `new Promise`,
+  // the timers (TSL-E407), and a `Promise.all` that is not awaited (TSL-E406).
+  const scheduled = schedulingRefusal(ctx, node, ref, isNew)
+  if (scheduled !== undefined) return scheduled
+
   // The library's own `Object.is`, by resolved origin: a local or an import of that name is an ordinary value (T-P0-54).
   if (ref !== undefined && ref.owner === "Object" && ref.member === "is" && ref.placement === "static") {
     return refuseExpr(ctx, "TSL-E207", node, "Object.is")
@@ -655,7 +668,9 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     // call site's type-argument tuple; the callee is the instance id.
     const instance = ctx.mono?.instanceByCall.get(node)
     if (instance !== undefined) {
-      const type = deferredType(typeAt(ctx, node))
+      const typed = userCallType(ctx, node)
+      if ("refusal" in typed) return typed.refusal
+      const type = typed.type
       return { k: "call", callee: instance.id, args, type, span: ctxSpan(ctx, node) }
     }
     const named = moduleDeclId(ctx, callee)
@@ -664,12 +679,16 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     }
     const declId = resolveModuleDecl(ctx, callee)
     if (declId !== undefined) {
-      const type = deferredType(typeAt(ctx, node))
+      const typed = userCallType(ctx, node)
+      if ("refusal" in typed) return typed.refusal
+      const type = typed.type
       return shortCircuitOptionalCall(ctx, node, { k: "call", callee: declId, args, type, span: ctxSpan(ctx, node) })
     }
     const local = localOf(ctx, callee)
     if (local !== undefined) {
-      const type = deferredType(typeAt(ctx, node))
+      const typed = userCallType(ctx, node)
+      if ("refusal" in typed) return typed.refusal
+      const type = typed.type
       return shortCircuitOptionalCall(ctx, node, { k: "call", callee: local, args, type, span: ctxSpan(ctx, node) })
     }
     return refuseExpr(ctx, "TSL-E213", callee, unresolvedDetail(ctx, callee, undefined, `callee ${text}`))
@@ -682,6 +701,16 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E214", callee, `callee ${field} reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (\`const f = ${field}; f(…)\`)`)
   }
   return refuseExpr(ctx, "TSL-E213", callee, "callee does not resolve to a local or a collected declaration")
+}
+
+/** The type of a call of a user function (a declaration, an instance or a local): the call's own, deferred, except
+ * that the operand of an `await` is typed by the awaited type and a promise that is not awaited is refused (the async
+ * adapter, T-P5-05, TSL-E406). */
+function userCallType(ctx: LowerContext, node: Node): { readonly type: TsirType } | { readonly refusal: Diagnostic } {
+  const typed = typeAt(ctx, node)
+  const awaited = awaitedCallType(ctx, node, "type" in typed)
+  if (awaited === undefined) return { type: deferredType(typed) }
+  return "code" in awaited ? { refusal: awaited } : { type: awaited }
 }
 
 /** The source text of a callee that is a property or element access reading a FIELD (a property, not a method, an
@@ -1341,7 +1370,13 @@ function contextualType(ctx: LowerContext, node: Node): TsirType | undefined {
   const contextual = certain(() => ctx.adapter.contextualType(node))
   if (contextual === undefined) return undefined
   const mapped = mapType(ctx.types, contextual, node, 0)
-  return isTypeDiagnostic(mapped) ? undefined : mapped
+  if (!isTypeDiagnostic(mapped)) return mapped
+  // Inside an async function a returned value is contextually `T | PromiseLike<T>`: the type it demands is `T` (the
+  // async adapter, T-P5-05).
+  const awaited = awaitedContextualType(ctx, contextual)
+  if (awaited === undefined) return undefined
+  const value = mapType(ctx.types, awaited, node, 0)
+  return isTypeDiagnostic(value) ? undefined : value
 }
 
 /** The key JavaScript gives an object-literal property name (T-P2-50): a

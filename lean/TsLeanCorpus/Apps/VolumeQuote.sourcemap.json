@@ -1,0 +1,105 @@
+{
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.Record_Quote",
+      "leanLine": 11,
+      "spanSource": "statement",
+      "ts": {
+        "column": 1,
+        "end": 430,
+        "file": "apps/volume-quote.ts",
+        "line": 5,
+        "start": 357
+      },
+      "tsirId": "t:apps/volume-quote.ts#Quote"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.basePrice",
+      "leanLine": 29,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 559,
+        "file": "apps/volume-quote.ts",
+        "line": 10,
+        "start": 432
+      },
+      "tsirId": "v:apps/volume-quote.ts#basePrice"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.bulkTotal",
+      "leanLine": 67,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1300,
+        "file": "apps/volume-quote.ts",
+        "line": 37,
+        "start": 1100
+      },
+      "tsirId": "v:apps/volume-quote.ts#bulkTotal"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.handlingFee",
+      "leanLine": 36,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 659,
+        "file": "apps/volume-quote.ts",
+        "line": 15,
+        "start": 561
+      },
+      "tsirId": "v:apps/volume-quote.ts#handlingFee"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.quote",
+      "leanLine": 40,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 840,
+        "file": "apps/volume-quote.ts",
+        "line": 19,
+        "start": 661
+      },
+      "tsirId": "v:apps/volume-quote.ts#quote"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.total",
+      "leanLine": 46,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 960,
+        "file": "apps/volume-quote.ts",
+        "line": 24,
+        "start": 842
+      },
+      "tsirId": "v:apps/volume-quote.ts#total"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.VolumeQuote.totalOrZero",
+      "leanLine": 52,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1098,
+        "file": "apps/volume-quote.ts",
+        "line": 29,
+        "start": 962
+      },
+      "tsirId": "v:apps/volume-quote.ts#totalOrZero"
+    }
+  ],
+  "module": "apps/volume-quote.ts",
+  "refused": [],
+  "version": "tsl-map/1"
+}

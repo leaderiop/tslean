@@ -51,7 +51,8 @@
     "apps/spec-claims.ts",
     "apps/tagged-data-union.ts",
     "apps/visible-fields.ts",
-    "apps/void-and-return-record.ts"
+    "apps/void-and-return-record.ts",
+    "apps/volume-quote.ts"
   ],
   "refused": [
     {
@@ -2148,6 +2149,16 @@
         "start": 1649,
         "end": 1717,
         "line": 31,
+        "column": 1
+      }
+    },
+    {
+      "decl": "t:apps/volume-quote.ts#Quote",
+      "span": {
+        "file": "apps/volume-quote.ts",
+        "start": 357,
+        "end": 430,
+        "line": 5,
         "column": 1
       }
     }

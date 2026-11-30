@@ -37,6 +37,7 @@ import { refuseInPlaceMutation } from "./receiver-mutation.ts"
 import { isAmbientStatement, isInstantiatedNamespace, moduleInitRefusals, presentDeclarations } from "./module-init.ts"
 import { paramMutationFacts } from "../effects.ts"
 import { LAYER_TYPE, dataClassOf, effectComputationUse, serviceTable } from "../adapters/effect.ts"
+import { asyncFunctionRefusal, asyncResultType, isAsyncFunction, withAsyncFrame } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -1050,6 +1051,9 @@ function lowerFunctionLikeBound(
   if (view.body === undefined) {
     return refuseExpr(ctx, "TSL-E230", node, `function ${name} has no body`)
   }
+  // An async generator or an async method is outside the async adapter's sequential semantics (T-P5-05, TSL-E406).
+  const asyncRefusal = asyncFunctionRefusal(ctx, node, name, self !== undefined)
+  if (asyncRefusal !== undefined) return asyncRefusal
   // A function that builds a Layer is dependency-injection wiring, outside
   // every verified function (EL-COMP-011 §5, T-P5-02).
   if (view.type !== undefined) {
@@ -1059,7 +1063,9 @@ function lowerFunctionLikeBound(
     }
   }
   const before = ctx.diagnostics.length
-  const statements = lowerFunctionBody(ctx, view.body)
+  const body = view.body
+  // The async frame: `await` is admitted inside it, and a function that awaits is checked for shared state (T-P5-05).
+  const statements = withAsyncFrame(ctx, node, () => lowerFunctionBody(ctx, body))
   if (isDiagnostic(statements)) return statements
   // A receiver-mutating built-in on a non-temporary vanishes from the value
   // semantics (T-P0-47): refuse before the body is emitted as a different program.
@@ -1071,7 +1077,9 @@ function lowerFunctionLikeBound(
   // Without an annotation the result is the signature's RETURN type (the type
   // at the node is the function's own type; T-P5-02 found it on the
   // unannotated service accessors, `static readonly op = (id) => Tag.use(…)`).
-  const loweredResult = view.type === undefined ? returnTypeAt(ctx, node) : typeAt(ctx, view.type)
+  // An async function's result is the awaited type of its Promise (T-P5-05, EL-COMP-011 §11).
+  const declaredResult = isAsyncFunction(node) ? undefined : view.type === undefined ? returnTypeAt(ctx, node) : typeAt(ctx, view.type)
+  const loweredResult = asyncResultType(ctx, node, name, declaredResult)
   if ("code" in loweredResult) return loweredResult
   const result: TsirType = loweredResult
   // Safety net (TSL-S1): no unmappable type may ride into the IR inside a
@@ -1087,7 +1095,7 @@ function lowerFunctionLikeBound(
   }
   const externals = collectExternals(ctx, node, [params, statements, result])
   if ("code" in externals) return externals
-  const effects = effectSummary(statements, paramIds)
+  const effects = effectSummary(statements, paramIds, isAsyncFunction(node))
   return {
     function: {
       id: `v:${rel}#${name}`,
@@ -1430,7 +1438,7 @@ function lowerServiceClass(
  * calls of the mutating-member table; mutation through a callee is resolved
  * program-wide by `refineMutationEffects`), and lib effects from the `libCall`
  * models actually called. */
-export function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[]): TsirFunction["effects"] {
+export function effectSummary(statements: readonly TsirStmt[], paramIds: readonly LocalId[], async = false): TsirFunction["effects"] {
   let throws = false
   const mutates = new Set<LocalId>()
   let mutatesCaptures = false
@@ -1466,7 +1474,7 @@ export function effectSummary(statements: readonly TsirStmt[], paramIds: readonl
     throws,
     mutatesParams: paramIds.filter((id) => mutates.has(id)),
     mutatesCaptures,
-    async: false,
+    async,
     libEffects: [...libEffects] as LibModelId[],
   }
 }

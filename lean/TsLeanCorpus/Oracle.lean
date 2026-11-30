@@ -31,6 +31,7 @@ import TsLeanCorpus.Apps.SpecClaims.Oracle
 import TsLeanCorpus.Apps.TaggedDataUnion.Oracle
 import TsLeanCorpus.Apps.VisibleFields.Oracle
 import TsLeanCorpus.Apps.VoidAndReturnRecord.Oracle
+import TsLeanCorpus.Apps.VolumeQuote.Oracle
 
 /-! The `tsl-oracle` executable (T-P4-02, EL-COMP-009 §7): one process answers
 `{"fn": "v:<module>#<name>", "args": [tsl-value, …]}` lines on stdin with one
@@ -72,6 +73,7 @@ def table : List (String × TsLean.Oracle.Entry) :=
   ++ TsLeanCorpus.Oracle.Apps.TaggedDataUnion.table
   ++ TsLeanCorpus.Oracle.Apps.VisibleFields.table
   ++ TsLeanCorpus.Oracle.Apps.VoidAndReturnRecord.table
+  ++ TsLeanCorpus.Oracle.Apps.VolumeQuote.table
 
 /-- The entry for a TSIR declaration id. -/
 def lookup (fn : String) : Option TsLean.Oracle.Entry := table.lookup fn

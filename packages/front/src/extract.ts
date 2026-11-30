@@ -14,6 +14,7 @@ import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUn
 import { REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { realmAssumptions } from "./ownership/realm.ts"
+import { asyncAssumptions } from "./adapters/async.ts"
 import { libraryRegistry, type LibraryRegistry } from "./registry/index.ts"
 import { refineMutationEffects, refineThrowEffects } from "./effects.ts"
 import { analyzeThrownTypes, applyThrownTypes } from "./throws.ts"
@@ -182,6 +183,8 @@ export async function extractProgram(
         const assumptions = module.assumptions as unknown as Assumption[]
         pushAll(assumptions, realmAssumptions(span))
         pushAll(assumptions, records.filter((r) => own(r.decl)).map((r): Assumption => ({ id: r.id, k: "realm", span: r.span, note: r.note })))
+        // Every surviving async function: no concurrent interleaving is modelled (T-P5-05, realm assumption 4, located).
+        pushAll(assumptions, asyncAssumptions(module))
         pushAll(assumptions, module.functions.flatMap((fn) => boundaries.assumptions.get(fn.id) ?? []))
       }
       pushAll(program.diagnostics as unknown as Diagnostic[], boundaries.diagnostics)

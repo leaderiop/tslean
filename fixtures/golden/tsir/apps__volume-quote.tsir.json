@@ -1,0 +1,1403 @@
+{
+  "assumptions": [
+    {
+      "id": "a:trust-26",
+      "k": "numberInput",
+      "note": "basePrice: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 559,
+        "file": "apps/volume-quote.ts",
+        "line": 10,
+        "start": 432
+      }
+    },
+    {
+      "id": "a:trust-27",
+      "k": "numberInput",
+      "note": "bulkTotal: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 1300,
+        "file": "apps/volume-quote.ts",
+        "line": 37,
+        "start": 1100
+      }
+    },
+    {
+      "id": "a:trust-28",
+      "k": "numberInput",
+      "note": "handlingFee: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 659,
+        "file": "apps/volume-quote.ts",
+        "line": 15,
+        "start": 561
+      }
+    },
+    {
+      "id": "a:trust-29",
+      "k": "numberInput",
+      "note": "quote: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 840,
+        "file": "apps/volume-quote.ts",
+        "line": 19,
+        "start": 661
+      }
+    },
+    {
+      "id": "a:trust-30",
+      "k": "numberInput",
+      "note": "total: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 960,
+        "file": "apps/volume-quote.ts",
+        "line": 24,
+        "start": 842
+      }
+    },
+    {
+      "id": "a:trust-31",
+      "k": "numberInput",
+      "note": "totalOrZero: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 1,
+        "end": 1098,
+        "file": "apps/volume-quote.ts",
+        "line": 29,
+        "start": 962
+      }
+    },
+    {
+      "id": "a:realm.1",
+      "k": "realm",
+      "note": "builtins unmodified",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.2",
+      "k": "realm",
+      "note": "no Proxies",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.3",
+      "k": "realm",
+      "note": "no accessors/`valueOf` on data types",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4",
+      "k": "realm",
+      "note": "no cross-`await` shared mutable state",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.5",
+      "k": "realm",
+      "note": "bounded recursion depth (no `RangeError` stack overflow)",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.6",
+      "k": "realm",
+      "note": "declared properties are own, enumerable data properties",
+      "span": {
+        "column": 1,
+        "end": 0,
+        "file": "apps/volume-quote.ts",
+        "line": 1,
+        "start": 0
+      }
+    },
+    {
+      "id": "a:realm.4.basePrice",
+      "k": "realm",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "span": {
+        "column": 1,
+        "end": 559,
+        "file": "apps/volume-quote.ts",
+        "line": 10,
+        "start": 432
+      }
+    },
+    {
+      "id": "a:realm.4.bulkTotal",
+      "k": "realm",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "span": {
+        "column": 1,
+        "end": 1300,
+        "file": "apps/volume-quote.ts",
+        "line": 37,
+        "start": 1100
+      }
+    },
+    {
+      "id": "a:realm.4.handlingFee",
+      "k": "realm",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "span": {
+        "column": 1,
+        "end": 659,
+        "file": "apps/volume-quote.ts",
+        "line": 15,
+        "start": 561
+      }
+    },
+    {
+      "id": "a:realm.4.quote",
+      "k": "realm",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "span": {
+        "column": 1,
+        "end": 840,
+        "file": "apps/volume-quote.ts",
+        "line": 19,
+        "start": 661
+      }
+    },
+    {
+      "id": "a:realm.4.total",
+      "k": "realm",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "span": {
+        "column": 1,
+        "end": 960,
+        "file": "apps/volume-quote.ts",
+        "line": 24,
+        "start": 842
+      }
+    },
+    {
+      "id": "a:realm.4.totalOrZero",
+      "k": "realm",
+      "note": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)",
+      "span": {
+        "column": 1,
+        "end": 1098,
+        "file": "apps/volume-quote.ts",
+        "line": 29,
+        "start": 962
+      }
+    }
+  ],
+  "constants": [],
+  "externals": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:units",
+                "span": {
+                  "column": 7,
+                  "end": 509,
+                  "file": "apps/volume-quote.ts",
+                  "line": 11,
+                  "start": 504
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 15,
+                  "end": 513,
+                  "file": "apps/volume-quote.ts",
+                  "line": 11,
+                  "start": 512
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "k": "num",
+            "op": "lt",
+            "span": {
+              "column": 7,
+              "end": 513,
+              "file": "apps/volume-quote.ts",
+              "line": 11,
+              "start": 504
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "throw",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 24,
+                  "end": 537,
+                  "file": "apps/volume-quote.ts",
+                  "line": 11,
+                  "start": 521
+                },
+                "type": {
+                  "k": "lit",
+                  "value": "negative units"
+                },
+                "value": "negative units"
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:units",
+                "span": {
+                  "column": 10,
+                  "end": 552,
+                  "file": "apps/volume-quote.ts",
+                  "line": 12,
+                  "start": 547
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 18,
+                  "end": 557,
+                  "file": "apps/volume-quote.ts",
+                  "line": 12,
+                  "start": 555
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 10
+                },
+                "value": 10
+              }
+            ],
+            "k": "num",
+            "op": "mul",
+            "span": {
+              "column": 10,
+              "end": 557,
+              "file": "apps/volume-quote.ts",
+              "line": 12,
+              "start": 547
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": true,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/volume-quote.ts#basePrice",
+      "name": "basePrice",
+      "ownership": {
+        "borrowedLocals": [
+          "l:units"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:units",
+          "name": "units",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 559,
+        "file": "apps/volume-quote.ts",
+        "line": 10,
+        "start": 432
+      },
+      "specs": null,
+      "throws": {
+        "k": "lit",
+        "value": "negative units"
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:sum",
+          "init": {
+            "k": "lit",
+            "span": {
+              "column": 13,
+              "end": 1195,
+              "file": "apps/volume-quote.ts",
+              "line": 38,
+              "start": 1194
+            },
+            "type": {
+              "k": "lit",
+              "value": 0
+            },
+            "value": 0
+          },
+          "k": "let",
+          "mutable": true,
+          "name": "sum",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "body": [
+            {
+              "k": "assign",
+              "target": {
+                "k": "local",
+                "local": "l:sum"
+              },
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:sum",
+                    "span": {
+                      "column": 11,
+                      "end": 1252,
+                      "file": "apps/volume-quote.ts",
+                      "line": 40,
+                      "start": 1249
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "args": [
+                      {
+                        "k": "var",
+                        "ref": "l:units",
+                        "span": {
+                          "column": 36,
+                          "end": 1279,
+                          "file": "apps/volume-quote.ts",
+                          "line": 40,
+                          "start": 1274
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/volume-quote.ts#totalOrZero",
+                    "k": "call",
+                    "span": {
+                      "column": 24,
+                      "end": 1280,
+                      "file": "apps/volume-quote.ts",
+                      "line": 40,
+                      "start": 1262
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "k": "num",
+                "op": "add",
+                "span": {
+                  "column": 11,
+                  "end": 1281,
+                  "file": "apps/volume-quote.ts",
+                  "line": 40,
+                  "start": 1249
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:i",
+                "span": {
+                  "column": 19,
+                  "end": 1215,
+                  "file": "apps/volume-quote.ts",
+                  "line": 39,
+                  "start": 1214
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:orders",
+                "span": {
+                  "column": 23,
+                  "end": 1224,
+                  "file": "apps/volume-quote.ts",
+                  "line": 39,
+                  "start": 1218
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "lt",
+            "span": {
+              "column": 19,
+              "end": 1224,
+              "file": "apps/volume-quote.ts",
+              "line": 39,
+              "start": 1214
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "init": [
+            {
+              "id": "l:i",
+              "init": {
+                "k": "lit",
+                "span": {
+                  "column": 16,
+                  "end": 1212,
+                  "file": "apps/volume-quote.ts",
+                  "line": 39,
+                  "start": 1211
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              },
+              "k": "let",
+              "mutable": true,
+              "name": "i",
+              "type": {
+                "k": "num"
+              }
+            }
+          ],
+          "k": "loop",
+          "kind": "for",
+          "label": null,
+          "update": [
+            {
+              "k": "assign",
+              "target": {
+                "k": "local",
+                "local": "l:i"
+              },
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:i",
+                    "span": {
+                      "column": 35,
+                      "end": 1231,
+                      "file": "apps/volume-quote.ts",
+                      "line": 39,
+                      "start": 1230
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  },
+                  {
+                    "k": "lit",
+                    "span": {
+                      "column": 39,
+                      "end": 1235,
+                      "file": "apps/volume-quote.ts",
+                      "line": 39,
+                      "start": 1234
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  }
+                ],
+                "k": "num",
+                "op": "add",
+                "span": {
+                  "column": 35,
+                  "end": 1235,
+                  "file": "apps/volume-quote.ts",
+                  "line": 39,
+                  "start": 1230
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "var",
+            "ref": "l:sum",
+            "span": {
+              "column": 10,
+              "end": 1298,
+              "file": "apps/volume-quote.ts",
+              "line": 42,
+              "start": 1295
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": true,
+        "libEffects": [],
+        "mutatesCaptures": true,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/volume-quote.ts#bulkTotal",
+      "name": "bulkTotal",
+      "ownership": {
+        "borrowedLocals": [
+          "l:units",
+          "l:orders"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:units",
+          "name": "units",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:orders",
+          "name": "orders",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 1300,
+        "file": "apps/volume-quote.ts",
+        "line": 37,
+        "start": 1100
+      },
+      "specs": null,
+      "throws": {
+        "k": "lit",
+        "value": "negative units"
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "k": "lit",
+              "span": {
+                "column": 28,
+                "end": 657,
+                "file": "apps/volume-quote.ts",
+                "line": 16,
+                "start": 656
+              },
+              "type": {
+                "k": "lit",
+                "value": 1
+              },
+              "value": 1
+            },
+            "k": "cond",
+            "span": {
+              "column": 10,
+              "end": 657,
+              "file": "apps/volume-quote.ts",
+              "line": 16,
+              "start": 638
+            },
+            "test": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:units",
+                  "span": {
+                    "column": 10,
+                    "end": 643,
+                    "file": "apps/volume-quote.ts",
+                    "line": 16,
+                    "start": 638
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                },
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 18,
+                    "end": 649,
+                    "file": "apps/volume-quote.ts",
+                    "line": 16,
+                    "start": 646
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 100
+                  },
+                  "value": 100
+                }
+              ],
+              "k": "num",
+              "op": "gt",
+              "span": {
+                "column": 10,
+                "end": 649,
+                "file": "apps/volume-quote.ts",
+                "line": 16,
+                "start": 638
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "k": "lit",
+              "span": {
+                "column": 24,
+                "end": 653,
+                "file": "apps/volume-quote.ts",
+                "line": 16,
+                "start": 652
+              },
+              "type": {
+                "k": "lit",
+                "value": 5
+              },
+              "value": 5
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": true,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/volume-quote.ts#handlingFee",
+      "name": "handlingFee",
+      "ownership": {
+        "borrowedLocals": [
+          "l:units"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:units",
+          "name": "units",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 659,
+        "file": "apps/volume-quote.ts",
+        "line": 15,
+        "start": 561
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:parts",
+          "init": {
+            "items": [
+              {
+                "k": "item",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:units",
+                      "span": {
+                        "column": 46,
+                        "end": 772,
+                        "file": "apps/volume-quote.ts",
+                        "line": 20,
+                        "start": 767
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/volume-quote.ts#basePrice",
+                  "k": "call",
+                  "span": {
+                    "column": 36,
+                    "end": 773,
+                    "file": "apps/volume-quote.ts",
+                    "line": 20,
+                    "start": 757
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
+                "k": "item",
+                "value": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:units",
+                      "span": {
+                        "column": 66,
+                        "end": 792,
+                        "file": "apps/volume-quote.ts",
+                        "line": 20,
+                        "start": 787
+                      },
+                      "type": {
+                        "k": "num"
+                      }
+                    }
+                  ],
+                  "callee": "v:apps/volume-quote.ts#handlingFee",
+                  "k": "call",
+                  "span": {
+                    "column": 54,
+                    "end": 793,
+                    "file": "apps/volume-quote.ts",
+                    "line": 20,
+                    "start": 775
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "array",
+            "span": {
+              "column": 17,
+              "end": 795,
+              "file": "apps/volume-quote.ts",
+              "line": 20,
+              "start": 738
+            },
+            "type": {
+              "elems": [
+                {
+                  "k": "num"
+                },
+                {
+                  "k": "num"
+                }
+              ],
+              "k": "tuple",
+              "readonly": false
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "parts",
+          "type": {
+            "elems": [
+              {
+                "k": "num"
+              },
+              {
+                "k": "num"
+              }
+            ],
+            "k": "tuple",
+            "readonly": false
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "decl": "t:apps/volume-quote.ts#Quote",
+            "fields": [
+              {
+                "name": "base",
+                "value": {
+                  "arr": {
+                    "k": "var",
+                    "ref": "l:parts",
+                    "span": {
+                      "column": 18,
+                      "end": 818,
+                      "file": "apps/volume-quote.ts",
+                      "line": 21,
+                      "start": 813
+                    },
+                    "type": {
+                      "elems": [
+                        {
+                          "k": "num"
+                        },
+                        {
+                          "k": "num"
+                        }
+                      ],
+                      "k": "tuple",
+                      "readonly": false
+                    }
+                  },
+                  "index": {
+                    "k": "lit",
+                    "span": {
+                      "column": 24,
+                      "end": 820,
+                      "file": "apps/volume-quote.ts",
+                      "line": 21,
+                      "start": 819
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 0
+                    },
+                    "value": 0
+                  },
+                  "k": "index",
+                  "span": {
+                    "column": 18,
+                    "end": 821,
+                    "file": "apps/volume-quote.ts",
+                    "line": 21,
+                    "start": 813
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              },
+              {
+                "name": "fee",
+                "value": {
+                  "arr": {
+                    "k": "var",
+                    "ref": "l:parts",
+                    "span": {
+                      "column": 33,
+                      "end": 833,
+                      "file": "apps/volume-quote.ts",
+                      "line": 21,
+                      "start": 828
+                    },
+                    "type": {
+                      "elems": [
+                        {
+                          "k": "num"
+                        },
+                        {
+                          "k": "num"
+                        }
+                      ],
+                      "k": "tuple",
+                      "readonly": false
+                    }
+                  },
+                  "index": {
+                    "k": "lit",
+                    "span": {
+                      "column": 39,
+                      "end": 835,
+                      "file": "apps/volume-quote.ts",
+                      "line": 21,
+                      "start": 834
+                    },
+                    "type": {
+                      "k": "lit",
+                      "value": 1
+                    },
+                    "value": 1
+                  },
+                  "k": "index",
+                  "span": {
+                    "column": 33,
+                    "end": 836,
+                    "file": "apps/volume-quote.ts",
+                    "line": 21,
+                    "start": 828
+                  },
+                  "type": {
+                    "k": "num"
+                  }
+                }
+              }
+            ],
+            "k": "object",
+            "span": {
+              "column": 10,
+              "end": 838,
+              "file": "apps/volume-quote.ts",
+              "line": 21,
+              "start": 805
+            },
+            "type": {
+              "decl": "t:apps/volume-quote.ts#Quote",
+              "k": "ref"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": true,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/volume-quote.ts#quote",
+      "name": "quote",
+      "ownership": {
+        "borrowedLocals": [
+          "l:units"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": [
+          "l:parts"
+        ]
+      },
+      "params": [
+        {
+          "id": "l:units",
+          "name": "units",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "decl": "t:apps/volume-quote.ts#Quote",
+        "k": "ref"
+      },
+      "span": {
+        "column": 1,
+        "end": 840,
+        "file": "apps/volume-quote.ts",
+        "line": 19,
+        "start": 661
+      },
+      "specs": null,
+      "throws": {
+        "k": "lit",
+        "value": "negative units"
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "id": "l:q",
+          "init": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:units",
+                "span": {
+                  "column": 25,
+                  "end": 933,
+                  "file": "apps/volume-quote.ts",
+                  "line": 25,
+                  "start": 928
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "callee": "v:apps/volume-quote.ts#quote",
+            "k": "call",
+            "span": {
+              "column": 19,
+              "end": 934,
+              "file": "apps/volume-quote.ts",
+              "line": 25,
+              "start": 922
+            },
+            "type": {
+              "decl": "t:apps/volume-quote.ts#Quote",
+              "k": "ref"
+            }
+          },
+          "k": "let",
+          "mutable": false,
+          "name": "q",
+          "type": {
+            "decl": "t:apps/volume-quote.ts#Quote",
+            "k": "ref"
+          }
+        },
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "field",
+                "name": "base",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:q",
+                  "span": {
+                    "column": 10,
+                    "end": 945,
+                    "file": "apps/volume-quote.ts",
+                    "line": 26,
+                    "start": 944
+                  },
+                  "type": {
+                    "decl": "t:apps/volume-quote.ts#Quote",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 10,
+                  "end": 950,
+                  "file": "apps/volume-quote.ts",
+                  "line": 26,
+                  "start": 944
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "field",
+                "name": "fee",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:q",
+                  "span": {
+                    "column": 19,
+                    "end": 954,
+                    "file": "apps/volume-quote.ts",
+                    "line": 26,
+                    "start": 953
+                  },
+                  "type": {
+                    "decl": "t:apps/volume-quote.ts#Quote",
+                    "k": "ref"
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 19,
+                  "end": 958,
+                  "file": "apps/volume-quote.ts",
+                  "line": 26,
+                  "start": 953
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "add",
+            "span": {
+              "column": 10,
+              "end": 958,
+              "file": "apps/volume-quote.ts",
+              "line": 26,
+              "start": 944
+            },
+            "type": {
+              "k": "num"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": true,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/volume-quote.ts#total",
+      "name": "total",
+      "ownership": {
+        "borrowedLocals": [
+          "l:units"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:units",
+          "name": "units",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 960,
+        "file": "apps/volume-quote.ts",
+        "line": 24,
+        "start": 842
+      },
+      "specs": null,
+      "throws": {
+        "k": "lit",
+        "value": "negative units"
+      },
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "body": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "k": "var",
+                    "ref": "l:units",
+                    "span": {
+                      "column": 24,
+                      "end": 1066,
+                      "file": "apps/volume-quote.ts",
+                      "line": 31,
+                      "start": 1061
+                    },
+                    "type": {
+                      "k": "num"
+                    }
+                  }
+                ],
+                "callee": "v:apps/volume-quote.ts#total",
+                "k": "call",
+                "span": {
+                  "column": 18,
+                  "end": 1067,
+                  "file": "apps/volume-quote.ts",
+                  "line": 31,
+                  "start": 1055
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            }
+          ],
+          "catchBinding": null,
+          "finalizer": null,
+          "handler": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 1092,
+                  "file": "apps/volume-quote.ts",
+                  "line": 33,
+                  "start": 1091
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            }
+          ],
+          "k": "try"
+        }
+      ],
+      "effects": {
+        "async": true,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": true
+      },
+      "exported": true,
+      "hoisted": true,
+      "id": "v:apps/volume-quote.ts#totalOrZero",
+      "name": "totalOrZero",
+      "ownership": {
+        "borrowedLocals": [
+          "l:units"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:units",
+          "name": "units",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "num"
+      },
+      "span": {
+        "column": 1,
+        "end": 1098,
+        "file": "apps/volume-quote.ts",
+        "line": 29,
+        "start": 962
+      },
+      "specs": null,
+      "throws": {
+        "k": "lit",
+        "value": "negative units"
+      },
+      "typeParams": []
+    }
+  ],
+  "path": "apps/volume-quote.ts",
+  "types": [
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "base",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "name": "fee",
+          "optional": false,
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "id": "t:apps/volume-quote.ts#Quote",
+      "k": "record",
+      "name": "Quote"
+    }
+  ]
+}
+

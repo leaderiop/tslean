@@ -7,6 +7,7 @@ import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerExpr, recordElementKey, type Lowered } from "./expr.ts"
+import { forAwaitRefusal } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
 
@@ -674,6 +675,9 @@ const NOT_A_LABEL =
 function lowerForOf(ctx: LowerContext, node: Node): LoweredStatements {
   const view = node as unknown as { initializer: Node; expression: Node; statement: Node }
   const label = takePendingLabel(ctx)
+  // `for await` awaits each element on its own schedule (the async adapter, T-P5-05: TSL-E406).
+  const awaited = forAwaitRefusal(ctx, node)
+  if (awaited !== undefined) return awaited
   // TODO(T-P3-02): JS `for…of` iterates the array LIVE; the Lean `for` sees a
   // snapshot. When the body mutates the iterable, P3's ownership facts decide
   // refuse-vs-snapshot — the refusal diagnostic hooks in at this site.
