@@ -2275,7 +2275,7 @@
         {
           "decl": "v:packages/core/src/Policy.ts#RoleName",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
@@ -2287,7 +2287,7 @@
         {
           "decl": "v:packages/core/src/Policy.ts#ActionName",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
@@ -2299,7 +2299,7 @@
         {
           "decl": "v:packages/core/src/Policy.ts#EventName",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
@@ -2311,7 +2311,7 @@
         {
           "decl": "v:packages/core/src/Policy.ts#RelationName",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
@@ -2323,7 +2323,7 @@
         {
           "decl": "v:packages/core/src/Policy.ts#LabelName",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
@@ -4379,13 +4379,13 @@
         {
           "decl": "v:packages/core/src/SinkCodec.ts#DECISION_KEYS",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
           "decl": "v:packages/core/src/SinkCodec.ts#OBLIGATIONS_KEYS",
           "codes": [
-            "TSL-E107"
+            "TSL-E305"
           ]
         },
         {
@@ -5010,15 +5010,15 @@
         "count": 13
       },
       {
-        "code": "TSL-E107",
-        "count": 11
-      },
-      {
         "code": "TSL-E217",
         "count": 7
       },
       {
         "code": "TSL-E244",
+        "count": 7
+      },
+      {
+        "code": "TSL-E305",
         "count": 7
       },
       {
@@ -5032,6 +5032,10 @@
       {
         "code": "TSL-E116",
         "count": 5
+      },
+      {
+        "code": "TSL-E107",
+        "count": 4
       },
       {
         "code": "TSL-E205",
@@ -5448,6 +5452,7 @@
           "TSL-E111",
           "TSL-E122",
           "TSL-E205",
+          "TSL-E305",
           "TSL-E401"
         ]
       },
@@ -5750,12 +5755,12 @@
         "newRefusedCodes": [
           "TSL-E101",
           "TSL-E103",
-          "TSL-E107",
           "TSL-E108",
           "TSL-E118",
           "TSL-E213",
           "TSL-E214",
           "TSL-E303",
+          "TSL-E305",
           "TSL-E401"
         ]
       },
