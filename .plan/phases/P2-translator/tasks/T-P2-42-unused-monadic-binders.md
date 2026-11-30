@@ -3,7 +3,7 @@ id: T-P2-42
 title: "Emitted Lean binds the result of an expression statement to an unused name: Lean warns in every build of generated code"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf14-impl-T-P2-42
 claimed_at: 2026-11-30T09:43:38Z
 size: S
@@ -61,3 +61,14 @@ An expression statement whose value is discarded (`guard(i)`, `failWith(n)` as a
 - Mutations: (M0) `discardedBindings` returns the bindings unchanged → 4/5 new tests fail (the pre-fix red run, same result); (M2) the rewrite replaced by identity → 4/5 fail. (M1) the `reads.length !== 1` guard removed → SURVIVES (new test + stmt.test.ts + loops.test.ts, 36 pass): no emitter today returns a value name that another of its own bindings also reads; the guard is defensive (renaming a read name would be a loud Lean error, never a silent change). Reviewer may judge whether to keep it.
 - `git diff --stat main...HEAD`: the task file, `EmittedLoops.lean`, `stmt.ts`, the new test, `stmt.test.ts` — all inside touches; no tracker edits.
 - Open: none.
+
+### 2026-11-30T11:10Z · wf14-rev-T-P2-42 · review → done
+- Reviewer (different agent from wf14-impl-T-P2-42). Approved.
+- Diff (§9.1): `stmt.ts` (`discardedBindings`, used only by the `expr` statement case), the new `discarded-expression-statement.test.ts`, `stmt.test.ts` (2 binder expectations), `EmittedLoops.lean` (3 lines: `failWith_23`, `guard_80`, `guard_207` → `_`), task file; all inside touches. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables met (expr.ts not needed: a unit-result call already binds `_`). Deviations accepted: (1) claim-time narrowing done under the lock in plan commit 8c202d6c, `check-plan` clean; (2) `stmt.test.ts` added on the branch: no claimed/in-progress/review task in either root touches it or a glob over it (T-BLT-08, T-OUT-01, T-FLOW-05, T-CHK-36 are done; in-flight T-P0-48 merged, T-P3-16/T-PS-24/T-CHK-46/T-CHK-47/T-TRK-16/T-TRK-37/T-PS-09 do not touch translate files); (3) the nested `.lake/.lake` removal was local only, nothing committed. Nit (no bounce): the corpus and digest are listed in touches but stay byte-identical (R1 says a byte-identical task need not list them; harmless).
+- Acceptance re-run (clean branch checkout, rebased onto main 8588c7c3):
+  - `~/.elan/bin/lake build TsLean.Examples 2>&1 | grep -c "not explicitly referenced"` → 0 (build exit 0, "Build completed successfully (28 jobs)")
+  - `pnpm vitest run packages/translate/test/discarded-expression-statement.test.ts packages/translate/test/stmt.test.ts packages/translate/test/loops.test.ts` → 3 files, 36 tests pass; `pnpm vitest run packages/translate` → 1090 pass
+  - `pnpm check` (reviewer's single full run, detached, on the rebased tree) → exit 0, "run-check: all steps passed"; only failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (12086 passed, 3 failed of 12089). baseline-only: yes. Load at end 19.93 29.41 35.31.
+- R4 after rebase: `gen-tsir-goldens.mjs` → 51 written, no diff; `gen-corpus-lean.mjs` → 138 written, no diff; `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → verdict pass, 586/586 PROVEN, digest unchanged, claims part (`verdict, steps, summary, register, theorems`) byte-identical to main (the side-effect `report.json` restored, not committed). `gen-loop-examples.mjs` twice → same md5 96d8657e…, `--check` exit 0.
+- Mutations (stmt.ts, run against the new test + stmt.test.ts + loops.test.ts): KILLED M1 (rewrite disabled, 6 fail), M7 (rename binding 0 instead of the value's, 1 fail), M8 (call site reverted, 6 fail). SURVIVED, equivalent on every reachable input: M2 (`:=` form dropped), M3 (typed form not matched), M5 (replacement drops the type/arrow), M4 (reads guard removed), M9 (guard loosened), M6 (lookbehind without `.`), M10 (identifier check removed). Evidence of equivalence: an instrumented run logging every rewrite over the whole translate suite (1090 tests), `gen-corpus-lean` and `gen-loop-examples` recorded 3023 rewrites, all of the form `let <name> ← …` with exactly one read; the typed, `:=` and multi-read branches are defensive and never reached today. Any wrong rename there would be a loud Lean elaboration error, not a silent change.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 547 valid (2 stale-tracker warnings, by design); `gen-corpus-lean --check` → 138 byte-identical; `gen-tsir-goldens --check` → 51 byte-identical; `node scripts/check-lean-axioms.mjs TsLean` → clean.
