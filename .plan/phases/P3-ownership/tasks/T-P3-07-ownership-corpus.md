@@ -3,9 +3,9 @@ id: T-P3-07
 title: "Ownership corpus: positive and negative fixtures"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf9-impl-T-P3-07
+claimed_at: 2026-11-30T04:33:54Z
 size: M
 priority: normal
 depends_on: [T-P3-08]
