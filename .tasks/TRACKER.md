@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
-| [CHK](epics/CHK/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 45 | 0 | 47 | 96 % |
+| [CHK](epics/CHK/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 46 | 0 | 47 | 99 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 27 | 1 | 0 | 0 | 0 | 0 | 223 | 0 | 251 | 92 % |
+| **all** | 27 | 0 | 0 | 0 | 0 | 0 | 224 | 0 | 251 | 92 % |
 
-Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 24 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -31,6 +31,8 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 24 agent-days (S = ½, M 
 |---|---|---|---|---|---|
 | [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | soundness | M | front | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` |  | S | front | — |
+| [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration |  | S | translate | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
 | [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused |  | M | translate | — |
 
 ## 3. External waits
@@ -291,7 +293,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 24 agent-days (S = ½, M 
 | C09.46 | Planner inference differs from TypeScript's (found by the T-CHK-14 implementer; pre-exist… | T-CHK-43 (`done`) | closed |
 | C09.47 | **Crash (whole project, latent).** Nine `push(...list)` call spreads of `packages/front/s… | T-CHK-16 (`done`) | closed |
 | C09.48 | **Performance (quadratic in the declarations of a module).** `containFailure` takes a who… | T-CHK-45 (`done`) | closed |
-| C09.49 | **Crash (whole project, verify).** An overloaded function declaration (`export function f… | T-CHK-46 (`claimed`) | open |
+| C09.49 | **Crash (whole project, verify).** An overloaded function declaration (`export function f… | T-CHK-46 (`done`) | closed |
 | C09.50 | **Test evidence (latent).** The T-CHK-40 census (every `certain` wrap of `lower/call-flow… | T-CHK-47 (`done`) | closed |
 | C10.1 | `translateProgram` is close to a pass-through, and its three-file layout is not what ship… | T-OUT-01 (`done`), T-OUT-02 (`done`), T-OUT-06 (`done`), T-OUT-07 (`done`) | closed |
 | C10.2 | `sourcemap.ts` re-parses refusal comments and `def` lines out of the emitted Lean text. | T-OUT-02 (`done`) | closed |
@@ -365,7 +367,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 24 agent-days (S = ½, M 
 - **W35** — T-FLOW-23 ✓, T-BLT-32 ✓, T-BLT-36 ✓, T-CHK-38 ✓
 - **W36** — T-FLOW-24 ✓, T-BLT-34 ✓, T-CHK-39 ✓, T-CHK-42 ✓
 - **W37** — T-FLOW-25 ✓, T-FLOW-29 ✓, T-CHK-45 ✓
-- **W38** — T-FLOW-26 ✓, T-FLOW-33, T-CHK-46, T-CHK-47 ✓
+- **W38** — T-FLOW-26 ✓, T-FLOW-33, T-CHK-46 ✓, T-CHK-47 ✓
 - **W39** — T-FLOW-27 ✓, T-FLOW-34, T-CHK-EXIT
 - **W40** — T-FLOW-28 ✓, T-OUT-14 ✓
 - **W41** — T-BLT-35 ✓
@@ -660,7 +662,7 @@ T-OUT-23 → T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT �
 | [T-CHK-42](epics/CHK/tasks/T-CHK-42-field-callee-call.md) | Calling a function-typed record field directly (`h.run(n)`, `BOX.run(n)`) is refused TSL-E213 (callee does not resolve) although `const run = h.run; run(n)` extracts | `done` | wf6-impl-T-CHK-42 | S |  | W36 | T-CHK-41, T-FLOW-23, T-BLT-24, T-BLT-31, T-BLT-36 | D-09 | C09.45 | — |
 | [T-CHK-43](epics/CHK/tasks/T-CHK-43-mono-inference-agrees-with-typescript.md) | Monomorphization inference differs from TypeScript's in three places (a union argument binds nothing, `T \| undefined` binds the whole union, an inferred literal stays a literal) | `done` | wf2-impl-T-CHK-43 | M |  | W32 | T-CHK-14, T-CHK-25 | D-09 | C09.46 | — |
 | [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal | `done` | wf12-impl-T-CHK-45 | M |  | W37 | T-CHK-14, T-CHK-16, T-CHK-25, T-CHK-26, T-CHK-29, T-CHK-30, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-42, T-OUT-16, T-BLT-24, T-BLT-31, T-FLOW-23, T-P5-05, T-P0-53 | D-09 | C09.48 | — |
-| [T-CHK-46](epics/CHK/tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | `claimed` | wf14-impl-T-CHK-46 | M |  | W38 | T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45, T-P5-05 | D-09 | C09.49 | — |
+| [T-CHK-46](epics/CHK/tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | `done` | wf14-impl-T-CHK-46 | M |  | W38 | T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45, T-P5-05 | D-09 | C09.49 | — |
 | [T-CHK-47](epics/CHK/tasks/T-CHK-47-census-survivors-get-a-fixture-or-a-proof.md) | The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each | `done` | wf13-impl-T-CHK-47 | L |  | W38 | T-CHK-40, T-FLOW-29, T-P5-05 | D-09 | C09.50 | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W39 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45, T-CHK-46, T-CHK-47 | D-09, D-10 | — | — |
 
