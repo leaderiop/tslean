@@ -51,9 +51,22 @@ const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
  *    that holds it (`stripSwitchBreaks`); one that cannot be moved is
  *    `TSL-E506`.
  *  - `try`/`catch`/`finally` are `TsLean.tryCatch`/`TsLean.tryFinally` over
- *    `do` terms returning the jump outcome. An assignment to an enclosing
- *    local inside a `try` is `TSL-E505` (the throw path would lose it); a jump
- *    out of a `finally` block is `TSL-E504`.
+ *    `do` terms returning the jump outcome. A `try` that assigns locals
+ *    declared outside it CARRIES them (T-P2-33, `lean/TsLean/Loop.lean`):
+ *    its blocks are `do` terms at the error type `ε × σ` (`σ`: the tuple of
+ *    those locals) that rebind them as `let mut` copies and complete with
+ *    their values; after every statement that assigns one, a local instance
+ *    `TsLean.Carry.tag` of the new values makes every fallible step that
+ *    follows throw with them, and a `throw` of the block throws the pair; the
+ *    handler (`TsLean.tryCatch` at `ε × σ`) and the finalizer
+ *    (`TsLean.tryFinallyState`) start from the state at the throw; the
+ *    enclosing frame rebinds the locals from the final state (`Carry.run`, or
+ *    `Carry.nest` inside a block of an enclosing carrying `try`). What the
+ *    state cannot carry stays `TSL-E505`: a call of a backward function inside
+ *    the `try` (its write-back and its rethrow are emitted with the call), a
+ *    carried local assigned inside a `Loop.run` loop of the `try` (its
+ *    iteration is a `JsResult` term of its own), and any carrying `try` in a
+ *    backward function. A jump out of a `finally` block is `TSL-E504`.
  *
  * JS evaluation order is kept: the loop test is evaluated before each
  * iteration of `while`/`for` (after the body for `do … while`, which runs once
@@ -156,6 +169,18 @@ interface Frame {
   /** The jumps that leave this frame (`ret`, `brk:<n>`, `cont:<n>`), for the
    * dispatch after it. */
   readonly escapes: Set<string>
+  /** A block of a carrying `try` (T-P2-33). `null` in every other frame. */
+  readonly carry: Carried | null
+}
+
+/** The state of a carrying `try`'s blocks. */
+interface Carried {
+  /** The Lean names of the carried locals, in state order. */
+  readonly names: readonly string[]
+  /** The state tuple (`r`, `(r, q)`). */
+  readonly state: string
+  /** The line that declares the local instance lifting a fallible step with the locals' current values. */
+  readonly tag: string
 }
 
 /** A statement a `break`/`continue` can target. `frame` is the frame the
@@ -179,8 +204,16 @@ interface Flow {
   readonly retType: string
 }
 
-const newFrame = (kind: Frame["kind"], owner: Target | null = null, state = "()", tail: Frame["tail"] = null): Frame =>
-  ({ kind, owner, state, tail, escapes: new Set() })
+const newFrame = (kind: Frame["kind"], owner: Target | null = null, state = "()", tail: Frame["tail"] = null, carry: Carried | null = null): Frame =>
+  ({ kind, owner, state, tail, escapes: new Set(), carry })
+
+/** In a block of a carrying `try`, after `stmt`: the local instance of the carried locals' new values when `stmt`
+ * assigns one (the instance declared in a nested block is scoped to it, so a compound statement re-declares it). */
+function retag(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly string[] {
+  const carry = flow.frame.carry
+  if (carry === null) return []
+  return outerWrites([stmt], ctx).some((w) => carry.names.includes(mangleIdent(w))) ? [carry.tag] : []
+}
 
 /** Emit a statement list to `do` lines (a function or lambda body: a new
  * frame, loops numbered from 1). */
@@ -194,7 +227,10 @@ export function emitStmts(stmts: readonly TsirStmt[], ctx: DeclarationScope): St
 
 function emitIn(stmts: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow): StmtEmission {
   const lines: string[] = []
-  for (const stmt of stmts) pushAll(lines, flat(emitStmt(stmt, ctx, flow)))
+  for (const stmt of stmts) {
+    pushAll(lines, flat(emitStmt(stmt, ctx, flow)))
+    pushAll(lines, retag(stmt, ctx, flow))
+  }
   return { lines }
 }
 
@@ -221,6 +257,9 @@ const emitBlock = (stmts: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow
  * term as an application argument. */
 type Jump = { readonly k: "ret"; readonly value: string; readonly arg: string } | { readonly k: "brk" | "cont"; readonly target: Target }
 
+/** A block outcome `(value)`, paired with the carried locals' values in a carrying block. */
+const withState = (value: string, frame: Frame): string => (frame.carry === null ? `(${value})` : `(${value}, ${frame.carry.state})`)
+
 /** The lines that perform `jump` from the current frame. */
 function jumpLines(jump: Jump, flow: Flow): readonly string[] {
   const frame = flow.frame
@@ -233,7 +272,7 @@ function jumpLines(jump: Jump, flow: Flow): readonly string[] {
         return [`return (TsLean.Loop.Step.done (.ret ${jump.arg}) ${frame.state})`]
       case "try":
         frame.escapes.add("ret")
-        return [`return (TsLean.Loop.Ctl.ret ${jump.arg})`]
+        return [`return ${withState(`TsLean.Loop.Ctl.ret ${jump.arg}`, frame)}`]
       case "finally":
         return refuse("TSL-E504", "`return` inside a `finally` block")
       case "inline":
@@ -255,7 +294,7 @@ function jumpLines(jump: Jump, flow: Flow): readonly string[] {
       return [`return (TsLean.Loop.Step.done (.${jump.k} ${target.id}) ${frame.state})`]
     case "try":
       frame.escapes.add(`${jump.k}:${target.id}`)
-      return [`return (TsLean.Loop.Ctl.${jump.k} ${target.id})`]
+      return [`return ${withState(`TsLean.Loop.Ctl.${jump.k} ${target.id}`, frame)}`]
     case "finally":
       return refuse("TSL-E504", `\`${word}\` out of a \`finally\` block`)
     case "inline":
@@ -373,6 +412,8 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       // In a backward function the thrown value travels with the post-state: `throwJs (v, post)` (spec 007 §8 R-ThrowPath).
       const thrown = renderDoc(e.doc)
       if (ctx.backward !== null) return [...e.bindings, `throwJs ${withPost(thrown, ctx.backward, ctx)}`]
+      // In a block of a carrying `try` the thrown value travels with the carried locals' values (T-P2-33).
+      if (flow.frame.carry !== null) return [...e.bindings, `throwJs (${thrown}, ${flow.frame.carry.state})`]
       return [...e.bindings, `throwJs ${thrown.startsWith("(") ? thrown : `(${thrown})`}`]
     }
     case "try":
@@ -668,6 +709,10 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Declar
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).
   const copy = outerWrites(stmt.body, ctx).includes(name) ? [`let mut ${mangleIdent(name)} := ${mangleIdent(name)}`] : []
+  // In a block of a carrying `try`, an iteration starts from the carried locals' values the previous one left: the lift
+  // declared before the loop holds the values at its start (T-P2-33).
+  const carry = flow.frame.carry
+  if (carry !== null && outerWrites(stmt.body, ctx).some((w) => carry.names.includes(mangleIdent(w)))) copy.push(carry.tag)
   const id = flow.counter.next++
   if (stmt.label === null || !labelledJumpFromNestedLoop(stmt.body, stmt.label, false)) {
     // Lean's `for` over the list: its `break`/`continue` are the loop's own.
@@ -704,51 +749,149 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Declar
  * try / catch / finally
  * ------------------------------------------------------------------ */
 
+/** The carried locals a `Loop.run` loop inside `stmts` assigns (in a
+ * `while`/`for (;;)`/`do … while`, or a `for…of` that a labelled jump turns
+ * into `Loop.run`): the loop's iteration is a `JsResult` term of its own, so a
+ * throw from it would lose the write. A Lean `for` and a nested `try` stay in
+ * the carrying block (`Carry.nest`). */
+function loopWrites(stmts: readonly TsirStmt[], carried: ReadonlySet<string>, ctx: DeclarationScope): readonly string[] {
+  const out = new Set<string>()
+  const visit = (list: readonly TsirStmt[]): void => {
+    for (const s of list) {
+      switch (s.k) {
+        case "if":
+          visit(s.then)
+          visit(s.else)
+          break
+        case "switch":
+          for (const c of s.cases) visit(c.body)
+          if (s.default !== null) visit(s.default)
+          break
+        case "try":
+          visit(s.body)
+          if (s.handler !== null) visit(s.handler)
+          if (s.finalizer !== null) visit(s.finalizer)
+          break
+        case "forOf":
+          if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
+            for (const w of outerWrites([s], ctx)) if (carried.has(w)) out.add(w)
+          } else visit(s.body)
+          break
+        case "loop":
+          for (const w of outerWrites([s], ctx)) if (carried.has(w)) out.add(w)
+          break
+        default:
+          break
+      }
+    }
+  }
+  visit(stmts)
+  return [...out].sort()
+}
+
+/** Does a call of a backward function sit inside the `try`? Its write-back and its rethrow are emitted with the call
+ * (`emitSettledCall`), where no carried state follows them. */
+function callsBackward(stmt: TsirStmt, ctx: DeclarationScope): boolean {
+  let found = false
+  assignedOuterLocals([stmt], ctx.lean.local, (call) => {
+    const places = writeBacksOf(call, ctx.program)
+    if (places.length > 0) found = true
+    return places
+  })
+  return found
+}
+
+const quoted = (names: readonly string[]): string => names.map((w) => `\`${w}\``).join(", ")
+
 function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   // The body, the handler and the finalizer are separate `do` terms: they
-  // cannot assign the enclosing block's locals, and an assignment made before
-  // a throw would be lost on the throw path.
+  // cannot assign the enclosing block's locals. A `try` that assigns some
+  // carries them (T-P2-33): the blocks complete, and throw, with their values.
   const writes = outerWrites([stmt], ctx)
-  if (writes.length > 0) return refuse("TSL-E505", `the \`try\` statement assigns ${writes.map((w) => `\`${w}\``).join(", ")}, declared outside it`)
-  const frame = newFrame("try")
+  if (writes.length > 0) {
+    if (ctx.backward !== null) return refuse("TSL-E505", `the \`try\` statement assigns ${quoted(writes)}, declared outside it, in a function that writes back to its parameters`)
+    if (callsBackward(stmt, ctx)) return refuse("TSL-E505", `the \`try\` statement assigns ${quoted(writes)}, declared outside it, and calls a function that writes back to its arguments`)
+    const looped = loopWrites([stmt], new Set(writes), ctx)
+    if (looped.length > 0) return refuse("TSL-E505", `a loop inside the \`try\` statement assigns ${quoted(looped)}, declared outside the \`try\``)
+  }
+  const names = writes.map(mangleIdent)
+  const base = names.length > 0 ? ctx.names.fresh("try") : ""
+  const state = tuple(names)
+  const carry: Carried | null = names.length === 0
+    ? null
+    : { names, state, tag: `let _${base}_lift : TsLean.Carry.Lift ${ctx.errName} (type_of% ${state}) := TsLean.Carry.tag ${state}` }
+  const frame = newFrame("try", null, "()", null, carry)
   const inner: Flow = { ...flow, frame }
-  const bodyLines = emitBlock(stmt.body, ctx, inner).lines
+  // A carrying block rebinds the carried locals as `let mut` copies (of the enclosing values in the body, of the state
+  // at the throw in the handler and the finalizer) and declares the lift of their values.
+  const rebind = (from: string | null): readonly string[] => carry === null
+    ? []
+    : [...names.map((v, i) => `let mut ${v} := ${from === null ? v : projection(from, i, names.length)}`), carry.tag]
+  const bodyLines = [...rebind(null), ...emitBlock(stmt.body, ctx, inner).lines]
   // The catch binding is a local of the handler's scope; its type is the
   // thrown value's, which no narrowing reads.
   const handlerLines = stmt.handler === null ? null : scoped(ctx, () => {
     if (stmt.catchBinding !== null) ctx.locals.delete(String(stmt.catchBinding))
-    return emitIn(stmt.handler ?? [], ctx, inner).lines
+    return [...rebind(`${base}_s`), ...emitIn(stmt.handler ?? [], ctx, inner).lines]
   })
   // A block that always leaves (`return`/`throw`/jump) needs no closing term.
   const closed = (lines: readonly string[], stmts: readonly TsirStmt[], end: string): readonly string[] => (completesNormally(stmts) ? [...lines, end] : lines)
-  const finalizerLines = stmt.finalizer === null ? null : emitBlock(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally") }).lines
+  const finalizerLines = stmt.finalizer === null ? null : [...rebind(`${base}_s`), ...emitBlock(stmt.finalizer, ctx, { ...flow, frame: newFrame("finally", null, "()", null, carry) }).lines]
   const withCtl = frame.escapes.size > 0
-  const end = withCtl ? `pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl ${flow.retType})` : "pure ()"
+  // (a carrying block's outcome type is written at the call, `typed`)
+  const end = carry !== null ? `pure (${withCtl ? "TsLean.Loop.Ctl.normal" : "()"}, ${state})` : withCtl ? `pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl ${flow.retType})` : "pure ()"
   // `catch { … }` binds nothing: a named binder (`e`) would shadow a user
   // local of that name in the handler (`catch { return e.code }` returned the
   // THROWN value's field; reviewer finding, T-P2-32).
   // In a backward function the caught value is the `E` component of the thrown `(E, post)`; the post-state is the
   // parameters' values at the `try` (an assignment to one inside it is TSL-E505), which are still in scope.
   const caught_ = stmt.catchBinding === null ? "_" : mangleIdent(ctx.lean.local(String(stmt.catchBinding)))
-  const binding = ctx.backward === null ? caught_ : `(${caught_}, _)`
+  const binding = carry !== null ? `(${caught_}, ${base}_s)` : ctx.backward === null ? caught_ : `(${caught_}, _)`
+  // The error type of every part is written: a carrying `try` throws `(E, state)`; a `try` inside a carrying block
+  // throws `E` (the block's lift carries it), not the block's pair.
+  const result = withCtl ? `TsLean.Loop.Ctl ${flow.retType}` : "Unit"
+  const typed = carry !== null
+    ? ` (ε := ${ctx.errName} × type_of% ${state}) (α := ${result} × type_of% ${state})`
+    : flow.frame.carry !== null ? ` (ε := ${ctx.errName})` : ""
+  const typedFinally = carry !== null ? ` (ε := ${ctx.errName}) (σ := type_of% ${state}) (α := ${result})` : typed
   // `TsLean.tryCatch (do body) (fun e => do handler)`, wrapped in
   // `TsLean.tryFinally … (do finalizer)` when there is a finalizer.
   const caught: readonly string[] = handlerLines === null
     ? ["(do", ...indentBlock(closed(bodyLines, stmt.body, end), 4), "  )"]
-    : ["(TsLean.tryCatch", "  (do", ...indentBlock(closed(bodyLines, stmt.body, end), 6), "    )", `  (fun ${binding} => do`, ...indentBlock(closed(handlerLines, stmt.handler ?? [], end), 6), "    ))"]
+    : [`(TsLean.tryCatch${typed}`, "  (do", ...indentBlock(closed(bodyLines, stmt.body, end), 6), "    )", `  (fun ${binding} => do`, ...indentBlock(closed(handlerLines, stmt.handler ?? [], end), 6), "    ))"]
   let term: readonly string[]
   if (finalizerLines === null) {
     // `(TsLean.tryCatch …)` without its outer parentheses.
     term = [caught[0]!.slice(1), ...caught.slice(1, -1), caught[caught.length - 1]!.slice(0, -1)]
+  } else if (carry !== null) {
+    // The finalizer completes with the carried locals' values.
+    term = [`TsLean.tryFinallyState${typedFinally}`, ...indentBlock(caught, 2), `  (fun ${base}_s => do`, ...indentBlock([...finalizerLines, `pure ${state}`], 4), "  )"]
   } else {
-    term = ["TsLean.tryFinally", ...indentBlock(caught, 2), "  (do", ...indentBlock([...finalizerLines, "pure ()"], 4), "  )"]
+    term = [`TsLean.tryFinally${typed}`, ...indentBlock(caught, 2), "  (do", ...indentBlock([...finalizerLines, "pure ()"], 4), "  )"]
   }
+  if (carry !== null) return carriedTry(term, carry, base, withCtl, frame, ctx, flow)
   if (!withCtl) return term
   const ctl = ctx.names.fresh("try")
   // The result type is written at the `let`: a `try` whose block and handler
   // all leave (only by a loop jump) has no closing term to fix it, and the
   // dispatch `match` would otherwise pattern-match on `Loop.Ctl ?ρ` (T-CHK-36).
   return [`let ${ctl} : TsLean.Loop.Ctl ${flow.retType} ← ${term[0]}`, ...indentBlock(term.slice(1), 2), ...dispatch(ctl, frame.escapes, flow, targetMap(flow), ctx)]
+}
+
+/** A carrying `try` (T-P2-33): `term` left by `Carry.run` (a throw that escapes it is the JavaScript value again), or
+ * inside a block of an enclosing carrying `try` by `Carry.nest` (a throw that escapes it carries the enclosing state,
+ * which the enclosing handler reads); then the carried locals rebound from the final state and the jumps that left it
+ * dispatched. */
+function carriedTry(term: readonly string[], carry: Carried, base: string, withCtl: boolean, frame: Frame, ctx: DeclarationScope, flow: Flow): readonly string[] {
+  const ctlName = withCtl ? `${base}_ctl` : "_"
+  const outer = flow.frame.carry
+  const leave = outer === null
+    ? `TsLean.Carry.run (ε := ${ctx.errName})`
+    : `TsLean.Carry.nest (fun ${carry.state} => ${outer.state})`
+  const call = [`let (${ctlName}, ${base}_st) ← ${leave} (${term[0]!}`, ...indentBlock(term.slice(1), 2), "  )"]
+  const rebound = carry.names.map((v, i) => `${v} := ${projection(`${base}_st`, i, carry.names.length)}`)
+  const after = withCtl ? dispatch(`${base}_ctl`, frame.escapes, flow, targetMap(flow), ctx) : []
+  return [...call, ...rebound, ...after]
 }
 
 /** Emit a statement list as a complete LeanDoc `do` block. */

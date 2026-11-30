@@ -430,3 +430,81 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     expect(good.status).toBe(0)
   })
 })
+
+// ---------------------------------------------------------------------------
+// T-P2-33: a `try` that assigns locals declared outside it carries them (TsLean.Carry)
+// ---------------------------------------------------------------------------
+
+const TRY_DIR = "packages/translate/test/fixtures/try-state"
+const TRY_REL = `${TRY_DIR}/input.ts`
+
+const TRY_ROWS: readonly Row[] = [
+  // the task's example: `let r = 0; try { r = f() } catch { r = -1 }; return r`
+  { fn: "assignBoth", args: [0], node: -1 },
+  { fn: "assignBoth", args: [4], node: 4 },
+  // an assignment before the throw reaches the handler (`try { r = 1; g() } catch { return r }` returns 1)
+  { fn: "beforeThrow", args: [0], node: 1 },
+  { fn: "beforeThrow", args: [3], node: 2 },
+  // the handler reads both carried locals; the body ends in an explicit throw on one path
+  { fn: "inHandler", args: [1], node: 1101 },
+  { fn: "inHandler", args: [7], node: 1707 },
+  { fn: "inHandler", args: [3], node: 1003 },
+  // `finally` sees the state the body reached; a nested carrying `try` hands it to the enclosing handler
+  { fn: "inFinally", args: [0], node: 1010 },
+  { fn: "inFinally", args: [3], node: 20 },
+  // a `try` in a `for…of` carries the loop's locals; a rethrow after a write in the handler
+  { fn: "inLoop", args: [[1, 0, 2]], node: 31 },
+  { fn: "inLoop", args: [[0, 0]], node: THROWS },
+  { fn: "inLoop", args: [[]], node: 0 },
+  // a Lean `for` inside the `try`: its writes survive the throw
+  { fn: "forOfInTry", args: [[1, 2, 0, 5]], node: -3 },
+  { fn: "forOfInTry", args: [[1, 2]], node: 3 },
+  // a reassigned parameter, a `return` from the body and a `break` from the handler of a `try` in a `while`
+  { fn: "paramInTry", args: [5], node: 23 },
+  { fn: "paramInTry", args: [2], node: 1002 },
+  { fn: "paramInTry", args: [20], node: 19 },
+  // a record local replaced in the body
+  { fn: "fieldInTry", args: [0], node: 10 },
+  { fn: "fieldInTry", args: [3], node: 37 },
+]
+
+describe("a try that assigns enclosing locals, against fresh Node runs in the real Lean compiler (T-P2-33)", () => {
+  async function tryFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
+    const { program, outcomes } = await extractTypeValid(`${TRY_DIR}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${TRY_REL}#`) && o.status !== "extracted")).toEqual([])
+    const mod = program.modules.find((m) => m.path === TRY_REL) as TsirModule
+    const index = indexProgram([mod])
+    const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
+    return { mod, generic }
+  }
+
+  it("every carried local agrees with Node: before a throw, in the handler, in `finally`, in a loop, through a nested `try`", { timeout: 600000 }, async () => {
+    const { mod, generic } = await tryFixture()
+    const exports = (await import(pathToFileURL(join(REPO, TRY_REL)).href)) as Record<string, unknown>
+    const guards = TRY_ROWS.map((row) => {
+      const node = nodeOutcome(exports, row)
+      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      return guardFor(row, node, generic)
+    })
+    const emitted = moduleText(mod).join("\n")
+    // no function is refused (TSL-E505 was the refusal of every one of them)
+    expect(emitted).not.toMatch(/-- TSL-E/)
+    for (const used of ["TsLean.Carry.run", "TsLean.Carry.nest", "TsLean.Carry.tag", "TsLean.tryFinallyState"]) expect(emitted).toContain(used)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: the answers that lose the state at the throw (beforeThrow(0) = 0, inFinally(0) = 1000, forOfInTry = 0) are rejected by the same probe", { timeout: 600000 }, async () => {
+    const { mod, generic } = await tryFixture()
+    const emitted = moduleText(mod).join("\n")
+    for (const wrong of [
+      guardFor({ fn: "beforeThrow", args: [0], node: 0 }, 0, generic),
+      guardFor({ fn: "inFinally", args: [0], node: 1000 }, 1000, generic),
+      guardFor({ fn: "forOfInTry", args: [[1, 2, 0]], node: 0 }, 0, generic),
+    ]) {
+      const bad = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${wrong}\n`)
+      expect(bad.status, wrong).not.toBe(0)
+    }
+  })
+})

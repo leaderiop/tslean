@@ -694,4 +694,151 @@ theorem monotone_tryFinally {γ ε α : Type} [PartialOrder γ]
       cases f with
       | thrown e => exact MonoBind.bind_mono_left (m := Option) (a₁ := (finalizer g₁).run) (a₂ := (finalizer g₂).run) (hf g₁ g₂ hg)
       | model m => exact PartialOrder.rel_refl
+/-! ## `try` over the locals it assigns (T-P2-33)
+
+A JavaScript `try` statement whose blocks assign locals declared outside it
+(`let r = 0; try { r = f() } catch { r = -1 }; return r`) keeps those
+assignments on every path: an assignment made before a throw is visible in the
+handler, in the `finally` block and after the statement (ECMA-262 §14.15.3:
+the blocks run in the environment of the statement). A `do` term cannot
+assign the `let mut` locals of the enclosing block, and a thrown exception
+carries no state, so the translator CARRIES them:
+
+* each block of the `try` is a `do` term over `JsResult (ε × σ) (α × σ)`,
+  where `σ` is the tuple of the carried locals: a thrown value travels with
+  the locals' values at the throw, and normal completion (or an early
+  `return`/`break`/`continue` outcome `α`) with their final values;
+* the block rebinds the carried locals as `let mut` copies and, after every
+  assignment to one, declares the local instance `Carry.tag` of the new
+  values (`Carry.Lift ε σ`): every `JsResult ε` step of the block (a call
+  that may throw) lifts through the most recent one, so its throw carries the
+  values at that point. A thrown value the block raises itself is the pair;
+* the handler is `tryCatch` at the error type `ε × σ`: it receives the thrown
+  value and the state the body reached, and rebinds the locals from it;
+  `tryFinallyState` runs the finalizer from the state the body (or the
+  handler) reached and keeps the finalizer's state;
+* `Carry.run` leaves the carrying `try`: a thrown pair becomes the JavaScript
+  value again (the enclosing frame has no use for the state of a throw that
+  leaves it); `Carry.nest` instead leaves it inside a block of an enclosing
+  carrying `try`, where the state at the throw becomes the enclosing state
+  (the enclosing handler reads it).
+
+Model failures are not JavaScript exceptions: they skip the handler and the
+finalizer, as in `tryCatch` and `tryFinally`. Divergence is `none`. -/
+
+namespace Carry
+
+/-- How a block of a carrying `try` lifts a `JsResult ε` step: the class of
+the local instances `tag` (T-P2-33). -/
+abbrev Lift (ε σ : Type) := MonadLiftT (JsResult ε) (JsResult (ε × σ))
+
+/-- A step of a carrying block whose carried locals are `s`: a thrown value
+carries `s`; a value and a model failure are unchanged. -/
+@[instance_reducible] def tag {ε σ : Type} (s : σ) : Lift ε σ where
+  monadLift m := ExceptT.mk <| ExceptT.run m >>= fun r => some <|
+    match r with
+    | .ok a => .ok a
+    | .error (.thrown e) => .error (.thrown (e, s))
+    | .error (.model e) => .error (.model e)
+
+/-- Leave a carrying `try`: a thrown pair is the JavaScript value again. -/
+def run {ε σ α : Type} (c : JsResult (ε × σ) α) : JsResult ε α :=
+  ExceptT.mk <| ExceptT.run c >>= fun r => some <|
+    match r with
+    | .ok a => .ok a
+    | .error (.thrown (e, _)) => .error (.thrown e)
+    | .error (.model e) => .error (.model e)
+
+/-- Leave a carrying `try` (state `τ`) inside a block of an enclosing carrying
+`try` (state `σ`): a thrown value carries `k` of the inner state at the throw
+(`k` writes the inner locals the enclosing `try` carries into its state, the
+others at their current values). -/
+def nest {ε σ τ α : Type} (k : τ → σ) (c : JsResult (ε × τ) α) : JsResult (ε × σ) α :=
+  ExceptT.mk <| ExceptT.run c >>= fun r => some <|
+    match r with
+    | .ok a => .ok a
+    | .error (.thrown (e, t)) => .error (.thrown (e, k t))
+    | .error (.model e) => .error (.model e)
+
+@[simp] theorem run_ok {ε σ α : Type} (a : α) : TsLean.run (run (pure a : JsResult (ε × σ) α)) = some (.ok a) := rfl
+
+@[simp] theorem run_thrown {ε σ α : Type} (e : ε) (s : σ) :
+    TsLean.run (run (throwJs (e, s) : JsResult (ε × σ) α)) = some (.error (.thrown e)) := rfl
+
+/-- A throw through the lift carries the state of the instance. -/
+@[simp] theorem tag_thrown {ε σ α : Type} (s : σ) (e : ε) :
+    TsLean.run (@liftM (JsResult ε) (JsResult (ε × σ)) (tag s) α (throwJs e)) = some (.error (.thrown (e, s))) := rfl
+
+@[simp] theorem tag_model {ε σ α : Type} (s : σ) (m : ModelError) :
+    TsLean.run (@liftM (JsResult ε) (JsResult (ε × σ)) (tag s) α (failModel m)) = some (.error (.model m)) := rfl
+
+end Carry
+
+/-- JS `try { body } finally { finalizer }` over carried locals (ECMA-262
+§14.15.3): the finalizer starts from the state the body reached (after normal
+completion or a throw) and its state is the outcome's; its own throw replaces
+the outcome. A model failure skips it, as in `tryFinally`. -/
+def tryFinallyState {ε σ α : Type} (body : JsResult (ε × σ) (α × σ)) (finalizer : σ → JsResult (ε × σ) σ) :
+    JsResult (ε × σ) (α × σ) :=
+  ExceptT.mk <| ExceptT.run body >>= fun r =>
+    match r with
+    | .error (.model m) => some (.error (.model m))
+    | .ok (a, s) => ExceptT.run (finalizer s) >>= fun d =>
+      match d with
+      | .ok s' => some (.ok (a, s'))
+      | .error f => some (.error f)
+    | .error (.thrown (e, s)) => ExceptT.run (finalizer s) >>= fun d =>
+      match d with
+      | .ok s' => some (.error (.thrown (e, s')))
+      | .error f => some (.error f)
+
+@[simp] theorem run_tryFinallyState_thrown {ε σ α : Type} (e : ε) (s : σ) (finalizer : σ → JsResult (ε × σ) σ) :
+    run (tryFinallyState (throwJs (e, s) : JsResult (ε × σ) (α × σ)) finalizer) =
+      (run (finalizer s)).bind fun d =>
+        match d with
+        | .ok s' => some (.error (.thrown (e, s')))
+        | .error f => some (.error f) := rfl
+
+open Lean.Order in
+/-- A step lifted through `Carry.tag` is monotone in the step: a
+`partial_fixpoint` function may call itself from a carrying block
+(ADR-EL-010). -/
+@[partial_fixpoint_monotone]
+theorem monotone_carryTag {γ ε σ α : Type} [PartialOrder γ] (s : σ) (c : γ → JsResult ε α) (hc : monotone c) :
+    monotone (fun g => @liftM (JsResult ε) (JsResult (ε × σ)) (Carry.tag s) α (c g)) := by
+  intro g₁ g₂ hg
+  exact MonoBind.bind_mono_left (m := Option) (hc g₁ g₂ hg)
+
+open Lean.Order in
+/-- `Carry.run` is monotone in the `try` (ADR-EL-010). -/
+@[partial_fixpoint_monotone]
+theorem monotone_carryRun {γ ε σ α : Type} [PartialOrder γ] (c : γ → JsResult (ε × σ) α) (hc : monotone c) :
+    monotone (fun g => Carry.run (c g)) := by
+  intro g₁ g₂ hg
+  exact MonoBind.bind_mono_left (m := Option) (hc g₁ g₂ hg)
+
+open Lean.Order in
+/-- `Carry.nest` is monotone in the `try` (ADR-EL-010). -/
+@[partial_fixpoint_monotone]
+theorem monotone_carryNest {γ ε σ τ α : Type} [PartialOrder γ] (k : τ → σ) (c : γ → JsResult (ε × τ) α)
+    (hc : monotone c) : monotone (fun g => Carry.nest k (c g)) := by
+  intro g₁ g₂ hg
+  exact MonoBind.bind_mono_left (m := Option) (hc g₁ g₂ hg)
+
+open Lean.Order in
+/-- `tryFinallyState` is monotone in both parts (ADR-EL-010). -/
+@[partial_fixpoint_monotone]
+theorem monotone_tryFinallyState {γ ε σ α : Type} [PartialOrder γ]
+    (body : γ → JsResult (ε × σ) (α × σ)) (finalizer : γ → σ → JsResult (ε × σ) σ)
+    (hb : monotone body) (hf : monotone finalizer) :
+    monotone (fun g => tryFinallyState (body g) (finalizer g)) := by
+  intro g₁ g₂ hg
+  apply PartialOrder.rel_trans (MonoBind.bind_mono_left (m := Option) (hb g₁ g₂ hg))
+  apply MonoBind.bind_mono_right (m := Option)
+  intro r
+  match r with
+  | .ok (a, s) => exact MonoBind.bind_mono_left (m := Option) (monotone_apply s finalizer hf g₁ g₂ hg)
+  | .error (.thrown (e, s)) => exact MonoBind.bind_mono_left (m := Option) (monotone_apply s finalizer hf g₁ g₂ hg)
+  | .error (.model m) => exact PartialOrder.rel_refl
+
 end TsLean

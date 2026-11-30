@@ -134,11 +134,43 @@ describe("statement emission", () => {
     expect(finalized).toContain("  (TsLean.tryCatch")
   })
 
-  it("refuses what a try `do` term cannot carry: an enclosing write (TSL-E505), a jump out of finally (TSL-E504)", () => {
+  it("carries an enclosing write through a try (T-P2-33): the blocks complete and throw with the carried locals", () => {
+    const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
+    const setTotal = (v: number) => stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(v) })
+    const out = lines([stmt({ k: "try", body: [setTotal(1), call], catchBinding: null, handler: [setTotal(2)], finalizer: null })], { declare: ["total"] })
+    const tag = "let _try_1_lift : TsLean.Carry.Lift ε (type_of% total) := TsLean.Carry.tag total"
+    expect(out).toEqual([
+      "let (_, try_1_st) ← TsLean.Carry.run (ε := ε) (TsLean.tryCatch (ε := ε × type_of% total) (α := Unit × type_of% total)",
+      "    (do",
+      "        let mut total := total",
+      `        ${tag}`,
+      "        total := (TsLean.JsNum.int 1)",
+      // the call after the assignment throws with `total` = 1
+      `        ${tag}`,
+      expect.stringMatching(/^ {8}let f_\d+ ← TsLeanCorpus\.Input\.f$/),
+      "        pure ((), total)",
+      "      )",
+      // the handler starts from the state at the throw
+      "    (fun (_, try_1_s) => do",
+      "        let mut total := try_1_s",
+      `        ${tag}`,
+      "        total := (TsLean.JsNum.int 2)",
+      `        ${tag}`,
+      "        pure ((), total)",
+      "      )",
+      "  )",
+      "total := try_1_st",
+    ])
+  })
+
+  it("refuses what a carried try cannot carry (TSL-E505: a loop's write, a backward function), a jump out of finally (TSL-E504)", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
-    expect(refusal([tryOf([stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })])], { declare: ["total"] })).toMatch(/^TSL-E505: .*`total`/)
+    const setTotal = stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })
+    // a `while` inside the try that assigns the carried local: its iteration is a `JsResult` term of its own
+    const loop = stmt({ k: "loop", kind: "while", label: null, init: [], cond: XB, update: [], body: [setTotal] })
+    expect(refusal([tryOf([loop])], { declare: ["total"], params: { x: { k: "bool" } } })).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
     expect(refusal([tryOf([call], [stmt({ k: "return", value: lit(9) })])], RETURNS_NUM)).toMatch(/^TSL-E504: `return` inside a `finally` block/)
     const inLoop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [tryOf([call], [stmt({ k: "break", label: null })])] })
     expect(refusal([inLoop])).toMatch(/^TSL-E504: `break` out of a `finally` block/)

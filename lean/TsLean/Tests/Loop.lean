@@ -130,4 +130,74 @@ theorem findFirst_ret (xs : List Nat) (x : Nat) (rest : List Nat)
 example : Loop.run (fun (_ : Nat) => (throwJs "boom" : JsResult String (Step Nat Unit))) 0 = throwJs "boom" :=
   Loop.run_eq_throwJs_of_body _ 0 "boom" rfl
 
+/-! ### `try` over carried locals (T-P2-33) -/
+
+/-- A step that throws on 0, like the fixtures' `guard`. -/
+def guardNat (n : Nat) : JsResult String Nat := if n = 0 then throwJs "Zero" else pure n
+
+/-- `let r = 0; try { r = 1; r = guard(n) } catch { r = r + 100 }; return r`,
+as the translator emits it. -/
+def keepsBeforeThrow (n : Nat) : JsResult String Nat := do
+  let mut r := 0
+  let (_, try_st) ← Carry.run (ε := String) (tryCatch (ε := String × type_of% r) (α := Unit × type_of% r)
+    (do
+      let mut r := r
+      let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+      r := 1
+      let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+      r := (← guardNat n)
+      let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+      pure ((), r))
+    (fun (_, try_s) => do
+      let mut r := try_s
+      r := r + 100
+      pure ((), r)))
+  r := try_st
+  return r
+
+-- the assignment before the throw reaches the handler (101, not 100)
+#guard TsLean.run (keepsBeforeThrow 0) = some (.ok 101)
+#guard TsLean.run (keepsBeforeThrow 7) = some (.ok 7)
+
+-- the lift tags a throw with the most recent instance's state, and leaves values and model failures alone
+#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3) _ (guardNat 0)) =
+  some (.error (.thrown ("Zero", 3)))
+#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3) _ (guardNat 2)) = some (.ok 2)
+#guard TsLean.run (@liftM (JsResult String) (JsResult (String × Nat)) (Carry.tag 3) _ (failModel .nonIntegral : JsResult String Nat)) =
+  some (.error (.model .nonIntegral))
+-- `Carry.run` drops the state of an escaping throw; `Carry.nest` re-tags it for the enclosing `try`
+#guard TsLean.run (Carry.run (throwJs ("x", 4) : JsResult (String × Nat) Nat)) = some (.error (.thrown "x"))
+#guard TsLean.run (Carry.nest (fun t => (t, 9)) (throwJs ("x", 4) : JsResult (String × Nat) Nat)) =
+  some (.error (.thrown ("x", (4, 9))))
+
+-- `tryFinallyState`: the finalizer starts from the body's state, after a value or a throw, and its state is kept
+#guard TsLean.run (tryFinallyState (pure ((), 1) : JsResult (String × Nat) (Unit × Nat)) (fun s => pure (s * 10))) =
+  some (.ok ((), 10))
+#guard TsLean.run (tryFinallyState (throwJs ("x", 2) : JsResult (String × Nat) (Unit × Nat)) (fun s => pure (s * 10))) =
+  some (.error (.thrown ("x", 20)))
+-- its own throw replaces the outcome; a model failure skips it
+#guard TsLean.run (tryFinallyState (pure ((), 1) : JsResult (String × Nat) (Unit × Nat)) (fun s => throwJs ("fin", s))) =
+  some (.error (.thrown ("fin", 1)))
+#guard TsLean.run (tryFinallyState (failModel .nonIntegral : JsResult (String × Nat) (Unit × Nat)) (fun s => throwJs ("fin", s))) =
+  some (.error (.model .nonIntegral))
+
+-- A `partial_fixpoint` function may recurse from a carrying block (the monotonicity lemmas).
+def countViaCarry (n : Nat) : JsResult String Nat := do
+  let mut r := 0
+  let (_, st) ← Carry.run (ε := String) (tryFinallyState (tryCatch (ε := String × type_of% r) (α := Unit × type_of% r)
+      (do
+        let mut r := r
+        let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+        if n = 0 then throwJs ("zero", r)
+        let t ← countViaCarry (n - 1)
+        r := t + 1
+        pure ((), r))
+      (fun (_, s) => pure ((), s)))
+    (fun s => pure s))
+  r := st
+  return r
+  partial_fixpoint
+
+#guard TsLean.run (countViaCarry 3) = some (.ok 3)
+
 end TsLean.Tests.Loop
