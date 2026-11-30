@@ -3,7 +3,7 @@ id: T-P5-03c
 title: "DRT support for Effect functions"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf9-impl-T-P5-03c
 claimed_at: 2026-11-30T04:07:56Z
 size: M
@@ -161,3 +161,21 @@ The DRT gate must cover the Effect corpus (review I8).
 - Deviations: 1-3 remain accepted (round 1); nothing new.
 - Baseline-only: n/a (no full run on a bounce)
 - Next: implementer adds F5/F6 tests, re-runs N2/N8/N10/N11 (each killed) plus the earlier mutation sets, sets `status: review`.
+
+### 2026-11-30T06:05Z · wf9-impl-T-P5-03c · in-progress → review
+- Did: review round 2 findings F5-F6 fixed, tests only (`packages/drt/test/effect.test.ts`, within touches; `effect.ts` / `tsrunner.ts` unchanged). 4 new tests (37 → 41) and new edge exports `taggedInArray`, `taggedInMap`, `taggedInSet`:
+  - [x] F5: a script of 3 distinct replies [1, 2, 3]; `count(1..4)` returns [1, 2, 3, 3] (the 3rd call gets the 3rd reply, then repeat-last).
+  - [x] F6: a `Data.TaggedError` inside an array (`[1, new NotFound({ id })]`), as a Map value and as a Set member of a success value each comes back as `{ id, _tag: "NotFound" }` with prototype `Object.prototype`, not an `Error`; the container stays an Array / Map / Set.
+- Acceptance:
+  - `pnpm vitest run packages/drt/test/effect.test.ts` → exit 0, 41 passed
+  - `pnpm vitest run packages/drt/test` → exit 0, 10 files, 343 passed (loadavg 17.40)
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`)
+  - `node scripts/check-plan.mjs` → exit 0 (530 tasks valid; stale-tracker warning by design on a branch)
+  - full `pnpm check` not re-run: the diff since the last full run is test-only in `packages/drt/test/effect.test.ts` (§7 does not require it; the reviewer's §9 step 5 run covers the final tree)
+  - `git diff --stat main...HEAD` → only the 3 touches and this task file; no tracker change
+- Mutations (scripted, effect.test.ts as the killer, source restored after each, `git status` clean of src changes afterwards): the reviewer's round-2 survivors N8, N2, N10, N11 → all KILLED (each by exactly 1 test); the round-1 set R1, R3-R7, R19-R22 and the earlier M1-M14 → all KILLED. Survivors: none (N12 accepted by the reviewer as equivalent, not re-run).
+- Tree: 2deb4a757a811b7c08465797af466aba32f1819e (HEAD c4214106, before this entry)
+- Baseline-only: n/a (no full run; see above)
+- Deviations: none new (1-3 accepted by the reviewer).
+- Open / Next: as in the 05:45Z entry (T-P5-11 after T-P5-03b).
