@@ -3,7 +3,7 @@ id: T-FLOW-27
 title: "A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf7-impl-T-FLOW-27
 claimed_at: 2026-11-30T00:10:24Z
 size: S
@@ -106,6 +106,19 @@ export const callOmit = (n: number): number => optParam(n)
 - Reviewer mutations (`expr.ts`, test file): R1 `()` thunk restored for a local callee with omitted parameters -> killed (rows, shape). R2 no refusal -> killed (refusal test). R3 `calleeParams` ignores local or constant callee types -> killed. R5 pads only the first omitted parameter -> killed. R6 module signatures ignored -> killed (3 tests). **R4 survives**: `const fn = resolved.k === "option" ? types.resolve(resolved.some) : resolved` replaced by `const fn = resolved` passes the new test file AND the whole `pnpm vitest run packages/translate` (89 files, 1041 passed).
 - Throwaway interface probe (untracked fixture, removed): `optG = (n, g?: (x: number, k?: number) => number) => g === undefined ? n : g(n)` emits `g_some_6 n none` and agrees with Node in Lean. Under R4 it would be the short `g_some_6 n`, which Lean rejects while `translate()` reports `emitted`: the C01.21 class this task closes. Other probes: a rest parameter called with only its fixed argument gets `(TsLean.List.ofArray [])`, is not padded, and agrees with Node. The front refuses a default parameter (`k = 5`), a generic optional `y?: T`, and an optional parameter of an object-field function (`obj.f(n)`) before translation, so they are out of the translator's reach.
 - Findings:
-  - [ ] F1. Add a fixture row in `omitted-optional-argument.test.ts` (Node-vs-Lean, and an emission-shape assertion) for an **Option-typed callee**: a narrowed optional function parameter whose own trailing optional the call omits, e.g. `export const optG = (n: number, g?: (x: number, k?: number) => number): number => (g === undefined ? n : g(n))` called as `optG(n, (x, k) => (k === undefined ? x + 1 : x + k))`. Assert that the body of `optG` contains `g_some_\d+ n none`. Done when mutation R4 above fails a named test.
+  - [x] F1. Add a fixture row in `omitted-optional-argument.test.ts` (Node-vs-Lean, and an emission-shape assertion) for an **Option-typed callee**: a narrowed optional function parameter whose own trailing optional the call omits, e.g. `export const optG = (n: number, g?: (x: number, k?: number) => number): number => (g === undefined ? n : g(n))` called as `optG(n, (x, k) => (k === undefined ? x + 1 : x + k))`. Assert that the body of `optG` contains `g_some_\d+ n none`. Done when mutation R4 above fails a named test.
 - Baseline-only: not run (no full check: the outcome is not approval, §9 step 5).
 - Load: 7.66 8.90 7.07 at start.
+
+### 2026-11-30T00:34Z · wf7-impl-T-FLOW-27 · in-progress → review
+- Did: F1. Fixture `packages/translate/test/fixtures/omitted-optional-argument/input.ts` gains `optG = (n: number, g?: (x: number, k?: number) => number) => g === undefined ? n : g(n)` (an Option-typed callee: `g` narrowed from `Option (…)`, its own trailing optional `k` omitted by `g(n)`), called as `callOptG(n) = optG(n, (x, k) => (k === undefined ? x + 1 : x + k))` and `callOptGOmit(n) = optG(n)`. `omitted-optional-argument.test.ts`: 6 new Node-vs-real-Lean rows (`callOptG`, `callOptGOmit` at 3, 0, -7; 59 rows in all) and the emission-shape assertion `bodyOf(emitted, "optG")` matches `/g_some_\d+ n none\n/`. `expr.ts` unchanged.
+- Acceptance:
+  - [x] F1: `pnpm vitest run packages/translate/test/omitted-optional-argument.test.ts` -> exit 0, 5 passed. Mutation R4 (`const fn = resolved.k === "option" ? types.resolve(resolved.some) : resolved` -> `const fn = resolved`, private scratch script, file restored) -> 2 failed: "every row agrees with Node in the real Lean compiler: omitted, present and explicit `undefined`" and "the omitted parameters are `none`, after the given arguments, one per omitted parameter". Killed.
+  - `pnpm vitest run packages/translate` -> exit 0, 89 files, 1041 passed.
+  - `pnpm typecheck:packages` -> 0; `node scripts/check-front-hygiene.mjs` -> 0 (ok); `node scripts/check-plan.mjs` -> 0 (526 valid, the 2 branch-stale tracker warnings).
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` -> 0 (49 byte-identical); `gen-corpus-lean.mjs --check` -> 0 (132 byte-identical). The change is test-only (a test fixture no generator reads), so the other generators and the census are unaffected.
+  - `git diff --stat main...HEAD`: only `touches` paths and this task file; no tracker edit.
+- Baseline-only: not run (full check not required by §7; the diff touches no scripts/config/lockfile/schema).
+- Flakes: none. Load: 10.93 11.24 8.69 at start, 14.24 12.05 9.37 after the translate suite.
+- Deviations: none.
+- Open: none. Next: reviewer: re-run the test file and R4.

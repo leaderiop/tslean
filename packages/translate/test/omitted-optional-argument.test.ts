@@ -48,6 +48,8 @@ const ROWS: readonly Row[] = [
   ...[0, 1, 4].map((n) => ({ fn: "countdown", args: [n, undefined] })),
   // only an optional parameter, no argument given: a local lambda and a module function
   ...[3, 0].map((n) => ({ fn: "zeroArgs", args: [n] })),
+  // an Option-typed callee (a narrowed optional function parameter) whose own trailing optional the call omits
+  ...[3, 0, -7].flatMap((n) => ["callOptG", "callOptGOmit"].map((fn) => ({ fn, args: [n] }))),
   // text
   { fn: "greetOmit", args: ["ada"] },
   { fn: "greetPresent", args: ["ada"] },
@@ -126,6 +128,8 @@ describe("a call that omits a trailing optional parameter passes `none` for it (
     expect(bodyOf(emitted, "oddSteps")).toMatch(new RegExp(String.raw`← ${q("evenSteps")} sub_\d+ none\n`))
     expect(bodyOf(emitted, "countdown")).toMatch(new RegExp(String.raw`← ${q("countdown")} \(TsLean\.JsNum\.int 0\) none\n`))
     expect(bodyOf(emitted, "localCallee")).toMatch(/← f n none\n/)
+    // An Option-typed callee: `g` narrowed from `Option (…)`, padded from the signature under the `Option` layer.
+    expect(bodyOf(emitted, "optG")).toMatch(/g_some_\d+ n none\n/)
     // No argument at all: `none`, never the `()` of a local callee of no parameter.
     expect(bodyOf(emitted, "zeroArgs")).toMatch(/← f none\n/)
     expect(bodyOf(emitted, "zeroArgs")).toMatch(new RegExp(String.raw`← ${q("onlyOpt")} none\n`))

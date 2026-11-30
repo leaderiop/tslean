@@ -58,3 +58,9 @@ export function zeroArgs(n: number): number {
   const f = (k?: number): number => (k === undefined ? n : n * k)
   return f() + f(2) + onlyOpt() + onlyOpt(7)
 }
+
+// An Option-typed callee: the narrowed optional function parameter `g` has its own trailing optional `k`, which the
+// call `g(n)` omits (the padding reads `g`'s signature through the `Option` layer).
+export const optG = (n: number, g?: (x: number, k?: number) => number): number => (g === undefined ? n : g(n))
+export const callOptG = (n: number): number => optG(n, (x, k) => (k === undefined ? x + 1 : x + k))
+export const callOptGOmit = (n: number): number => optG(n)
