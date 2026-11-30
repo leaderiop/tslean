@@ -3,7 +3,7 @@ id: T-P3-07
 title: "Ownership corpus: positive and negative fixtures"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: wf9-impl-T-P3-07
 claimed_at: 2026-11-30T04:33:54Z
 size: M
