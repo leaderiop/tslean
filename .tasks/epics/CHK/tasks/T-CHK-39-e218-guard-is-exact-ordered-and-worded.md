@@ -3,7 +3,7 @@ id: T-CHK-39
 title: "TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause"
 phase: CHK
 lane: front
-status: review
+status: done
 owner: wf8-impl-T-CHK-39
 claimed_at: "2026-11-30T03:24:53Z"
 size: M
@@ -112,3 +112,15 @@ The guard is wider than the failure: it refuses every declaration that spells a 
 - Overlaps: spec 008 (T-P5-06, in flight) and spec/README (T-P4-13, in flight) are touched only in append-only cells (Change History, Revision) plus the E218 row and the expression-block sentence, which neither task's touches edit; on a rebase conflict keep both entries.
 - Open: none filed. Next: reviewer rebases, re-runs the generators and the census `cmp`, and the full gate once.
 
+
+### 2026-11-30T05:45Z · wf8-rev-T-CHK-39 · review → done
+- Diff vs Deliverables / Out of scope / Pitfalls / D-09: matches option (a), query-driven; all 8 changed paths are in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Out of scope respected (no service-port, sibling-declarator or `Infinity`-lowering change).
+- Acceptance re-run (rebased tree, base main b7575aec):
+  - `pnpm vitest run packages/front/test/numeric-literal-range.test.ts` -> 14 passed. Red first reproduced: the test file over main's `literal-range.ts`, `lower/module.ts`, `types.ts` -> 4 failed / 10 passed.
+  - spec: `check-registries && check-links && check-ccr` -> exit 0 (CCR-EL-250, spec/README rev 1.249, spec 008 rev 1.51).
+  - generators `--check`: gen-tsir-goldens, gen-corpus-lean, gen-lean-grids, gen-lean-tokens, gen-loop-examples -> all exit 0. The task lists no regenerated artifact (R4: nothing to regenerate; the generator checks above and in the full run are byte-identical).
+- Independent probes (throwaway `extractProgram` project, deleted): `interface J { a: 1e999 }`, `[1e999]`, `Exclude<1e999 | 2, 2>` -> E218 at the literal; `Omit<I, 1e999>` and `{ [k in 1e999 | "z"]: number }` typeOnly and their users extracted; `keyof typeof objKey` -> E218 "it depends on `objKey`, which spells `1e999`"; `const a = 1, b = 1e999, c = 4` -> only `b` refused; `class { static s = 1e999; m() }` E121; `(x = 1e999, y: 1e999 = 1e999)` E218 (a query panics before the default is refused: consistent with the spec's "the checker answered every query of that lowering"); `type L = 1e999` / `interface Q` inside a function body -> E230 (older cause); `as unknown as number` and a dead `else` branch -> E218.
+  - Deviation 1 re-judged: accepted, but its reason is out of date. On this tree `async function () { return 1 }` is **extracted** (the T-P5-05 async adapter is in the base), not E123; so `refusedAsync` has no older cause at all and E218 is right a fortiori. Deviations 2-8 checked against the diff and the probes: accepted (3: the ambient row is pinned E243 by `olderAmbient`; 5: `tsapi.ts`/`diagnostics.ts` unchanged; 7: spec edits are the append-only cells plus the E218 row and the expression-block sentence).
+- Mutations (reviewer's own script, each applied, the test file run, restored; tree clean after): R2 trial rollback dropped KILLED (2); R3 carrier recursion off KILLED (1); R5 `lowerTypeOnly` matches any E218 KILLED (3); R6 constants bypass the trial KILLED (1); R9 carrier ignores keys KILLED (1); R11 collection refuses at the statement KILLED (1); R12 classes bypass the trial KILLED (3); test mutation T1 (`OlderPick` expected E100) KILLED (2). Survivors: R1 (`every` refused -> `some`), R13 (= implementer's M6: an accepted trial outcome kept) - equivalent on every shape I could build (probed with R13 applied: local alias/interface, cast, dead branch, all unchanged); R7 (the trial catches every error, not only `InfiniteLiteralTypeError`) - not pinned: a lowering defect inside a trial would read as E218 instead of E241; needs fault injection, nit, not filed; T2 (dropping the KeyedOmit/KeyedMapped assertion) - redundant: the EXTRACTED list and the "project survives" test pin the same rows.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (530 valid, 2 branch-stale tracker warnings, §5).
+- Full run: rebased onto main b7575aec (main had moved by T-OUT-14, translate + vitest.config.ts only; clean rebase), `pnpm check` once, detached -> exit 1: 90 steps, every step ok except vitest, whose ratchet reports 3 KNOWN-FAILURE `evaluate-decision.differential` + 1 unexpected: `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored ...)" with the fake lake's empty `--version` stdout (the known load flake). Re-run alone: `pnpm vitest run packages/cli/test/oracle-build.test.ts` -> 22 passed, loadavg 17.14 17.12 19.32 (§11.10). 10960 passed of 10964. **baseline-only: yes.**
