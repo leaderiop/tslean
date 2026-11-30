@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P3-EXIT, T-P4-EXIT]
+depends_on: [T-P5-04a, T-P5-04b, T-P5-04c, T-P5-04d, T-P5-04e, T-P5-03c, T-P5-05, T-P5-06, T-P5-07, T-P5-08, T-P5-09, T-P5-10, T-P5-11, T-P3-EXIT, T-P4-EXIT]
 human_gate: null
 touches:
   - ".plan/reports/P5-exit.md"
@@ -24,7 +24,7 @@ evidence: []
 # T-P5-EXIT — P5 exit: adapters, Effect proof port, ADR-EL-016 Accepted
 
 > **Status:** `todo` · **Size:** S · **Lane:** adapters · **Priority:** normal
-> **Depends on:** [T-P5-04a](T-P5-04a-effect-proof-port-a.md), [T-P5-04b](T-P5-04b-effect-proof-port-b.md), [T-P5-04c](T-P5-04c-effect-proof-port-c.md), [T-P5-04d](T-P5-04d-effect-proof-port-d.md), [T-P5-04e](T-P5-04e-effect-proof-port-e.md), [T-P5-03c](T-P5-03c-effect-drt.md), [T-P5-05](T-P5-05-async-adapter.md), [T-P5-06](T-P5-06-json-adapter.md), [T-P5-07](T-P5-07-schema-inputs.md), [T-P5-08](T-P5-08-p508-normative.md), [T-P3-EXIT](../../P3-ownership/tasks/T-P3-EXIT-p3-exit.md), [T-P4-EXIT](../../P4-drt/tasks/T-P4-EXIT-p4-exit.md)
+> **Depends on:** [T-P5-04a](T-P5-04a-effect-proof-port-a.md), [T-P5-04b](T-P5-04b-effect-proof-port-b.md), [T-P5-04c](T-P5-04c-effect-proof-port-c.md), [T-P5-04d](T-P5-04d-effect-proof-port-d.md), [T-P5-04e](T-P5-04e-effect-proof-port-e.md), [T-P5-03c](T-P5-03c-effect-drt.md), [T-P5-05](T-P5-05-async-adapter.md), [T-P5-06](T-P5-06-json-adapter.md), [T-P5-07](T-P5-07-schema-inputs.md), [T-P5-08](T-P5-08-p508-normative.md), [T-P5-11](T-P5-11-effect-drt-gate-wiring.md), [T-P3-EXIT](../../P3-ownership/tasks/T-P3-EXIT-p3-exit.md), [T-P4-EXIT](../../P4-drt/tasks/T-P4-EXIT-p4-exit.md)
 > **Unblocks:** [T-P7-01](../../P7-cutover/tasks/T-P7-01-cutover-readiness.md)
 
 ## Goal
