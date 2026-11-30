@@ -155,6 +155,22 @@ export async function allArgAwaitThrow(x: number): Promise<number> {
   return r[0] + r[1]
 }
 
+// F3 (review): every argument of a later element is checked, not only the first, and a negation is inert only on a
+// numeric literal: `pair(x, check(x))` and `tick(-check(x))` throw before boomA's rejection in JavaScript.
+export async function pair(a: number, b: number): Promise<number> {
+  return a + b
+}
+
+export async function allSecondArgThrow(x: number): Promise<number> {
+  const r = await Promise.all([boomA(x), pair(x, check(x))])
+  return r[0] + r[1]
+}
+
+export async function allNegatedThrow(x: number): Promise<number> {
+  const r = await Promise.all([boomA(x), tick(-check(x))])
+  return r[0] + r[1]
+}
+
 export async function allOfArray(xs: readonly number[]): Promise<number> {
   const r = await Promise.all(xs)
   return r.length

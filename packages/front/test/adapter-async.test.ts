@@ -44,7 +44,7 @@ function diagnosticsAt(result: ExtractResult, code: string): readonly { readonly
   return result.program.diagnostics.filter((d) => d.code === code).map((d) => ({ line: d.span.line, message: d.message }))
 }
 
-const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches", "bothArgs", "boomA", "boomB", "tick"]
+const ADMITTED = ["addOne", "double", "chain", "arrowChain", "unannotated", "both", "rejecting", "awaitsRejection", "localState", "fee", "catches", "bothArgs", "boomA", "boomB", "tick", "pair"]
 
 describe("async functions are extracted with sequential semantics (await = bind)", () => {
   it.each(ADMITTED)("%s is extracted, marked async, with no diagnostic", async (name) => {
@@ -127,6 +127,9 @@ describe("a Promise outside await is refused (TSL-E406)", () => {
     // F1 (review): a later element's argument that throws or awaits escapes before an earlier element's rejection.
     ["allSyncThrow", "argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in tick's arguments"],
     ["allArgAwaitThrow", "argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in tick's arguments"],
+    // F3 (review): the second argument of a later element, and a negated call, are checked too.
+    ["allSecondArgThrow", "argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in pair's arguments"],
+    ["allNegatedThrow", "argument of a later element of Promise.all must be a local, a parameter or a literal: every element is called before Promise.all runs, so a throw or an await in tick's arguments"],
     ["allOfArray", "Promise.all takes one array literal of calls of async functions"],
     ["Svc.get", "Svc.get is an async method: its receiver is shared state"],
     ["generated", "generated is an async generator"],
@@ -183,7 +186,7 @@ describe("shared mutable state across an await is refused (TSL-E308)", () => {
   it("no refused body is left in the program", async () => {
     const result = await extracted()
     const names = new Set(result.program.modules.flatMap((m) => m.functions.map((f) => f.name)))
-    for (const refused of ["floating", "stored", "returnsPromise", "syncReturnsPromise", "awaitPlain", "allOfAwaiting", "allNotAwaited", "asyncLambda", "forAwait", "raced", "thenChain", "constructed", "resolved", "timer", "microtask", "readsAcrossAwait", "writesAcrossAwait", "allOfPlain", "allOfAlias", "awaitSync", "allSyncThrow", "allArgAwaitThrow", "allOfArray", "get", "generated", "listens", "unlistens", "dispatches"]) {
+    for (const refused of ["floating", "stored", "returnsPromise", "syncReturnsPromise", "awaitPlain", "allOfAwaiting", "allNotAwaited", "asyncLambda", "forAwait", "raced", "thenChain", "constructed", "resolved", "timer", "microtask", "readsAcrossAwait", "writesAcrossAwait", "allOfPlain", "allOfAlias", "awaitSync", "allSyncThrow", "allArgAwaitThrow", "allSecondArgThrow", "allNegatedThrow", "allOfArray", "get", "generated", "listens", "unlistens", "dispatches"]) {
       expect(names.has(refused), refused).toBe(false)
     }
   })

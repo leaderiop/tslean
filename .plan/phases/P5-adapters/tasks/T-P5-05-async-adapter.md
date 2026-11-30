@@ -3,7 +3,7 @@ id: T-P5-05
 title: "Promise/async adapter (sequential semantics)"
 phase: P5
 lane: adapters
-status: in-progress
+status: review
 owner: wf7-impl-T-P5-05
 claimed_at: "2026-11-30T00:10:18Z"
 size: M
@@ -159,3 +159,16 @@ Most non-Effect TS business code is `async`. Sequential semantics are sound exac
   - [ ] **F4 (nit, optional):** the argument refusal is reported under the `TSL-E406` title "A Promise is used outside `await`:", which reads oddly for an argument rule; the code is correct per EL-COMP-008, so wording only if cheap.
 - Baseline-only: n/a (no full run: changes requested before §9.5).
 - Next: the implementer adds F3's cases (F4 optional). The re-review runs `adapter-async`, mutations D and E, the cheap gates, then rebases onto `main`, applies R4 and does the one full run.
+
+### 2026-11-30T05:40Z · wf7-impl-T-P5-05 · in-progress → review
+- Did (review fixes, base `main` `a3900918`, no rebase; no implementation change):
+  - [x] F3: two `TSL-E406` regression cases in `packages/front/test/fixtures/adapter-async/input.ts`, the reviewer's shapes: `pair(a, b)` (admitted, added to `ADMITTED`), `allSecondArgThrow` (`await Promise.all([boomA(x), pair(x, check(x))])`) and `allNegatedThrow` (`await Promise.all([boomA(x), tick(-check(x))])`); both are in the E406 table of `adapter-async.test.ts` with the F1 message (naming `pair`'s and `tick`'s arguments) and in the "no refused body" list.
+  - [ ] F4 (nit, optional): not changed. The title "A Promise is used outside `await`" is the registered `TSL-E406` title in EL-COMP-008 and is shared by every E406 row (async method, generator, `for await` also read loosely under it); renaming it is a spec 008 table and change-history edit, not cheap; the per-diagnostic message states the argument rule exactly.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/adapter-async.test.ts` → exit 0, 56 passed (was 53).
+  - Mutations of `packages/front/src/adapters/async.ts` against `adapter-async.test.ts` (script patches, runs, restores; the restored file passes 56/56): **D** (`PrefixUnaryExpression` returns true for any operator/operand) → 4 failed, killed; **E** (`.arguments.slice(0, 1).find(…)`: only the first argument checked) → 4 failed, killed.
+  - `pnpm vitest run packages/front/test/adapter-async.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 239 passed (`lower-panic` is the other reader of the fixture). loadavg 2.99 3.05 4.55.
+- Cheap gates (§7): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 50 byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 135 byte-identical; `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean. No spec file changed (spec scripts not needed).
+- Full check: not run by the implementer (test and fixture only; §7). The reviewer's single full run on the rebased tree is pending (§9.5).
+- Scope: inside `touches` (no amendment). Regenerated artifacts: unchanged.
+- Open: none. Next: re-review per §9 (adapter-async, mutations D and E, cheap gates, rebase, R4, one full run).
