@@ -3,7 +3,7 @@ id: T-BLT-21
 title: "A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: wf16-impl-T-BLT-21
 claimed_at: 2026-11-30T22:09:25Z
 size: S
@@ -85,3 +85,19 @@ T-BLT-07 deleted `libcall-rows.test.ts`. Its "this entry stays `opaque`" pins we
 - Deviations: 1. The recovery command in the task (`git show 3a1b1ae3^:…`) names a commit whose parent lacks the file; the file was read from `891e1d1e^` (the deleting commit, found with the task's alternative `git log --diff-filter=D`). Accepted (same content the task means). 2. The lowering half is pinned at its decision points (registry status and `selectForm`, which `lower/expr.ts` consults before emitting an `extCall`) rather than by lowering a TS fixture: a fixture would be a file outside `touches`; `lower-expr.test.ts` already pins one real lowering (`Number.isFinite`). Reviewer to judge.
 - Open: none
 - Next: reviewer: rebase onto main, re-run the three mutations, full check once.
+
+### 2026-12-01T00:40Z · wf16-rev-T-BLT-21 · review → done
+- Did: independent review per PROTOCOL §9 (implementer's log not trusted). Diff vs Deliverables/Out of scope: only `packages/translate/test/opaque-entries.test.ts` (new), the `SPAWNING_TESTS` line in `vitest.config.ts`, and the task file; no row or form changed; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing.
+- Deviations judged: 1. Reproduced: `git cat-file -e 3a1b1ae3^:packages/translate/test/libcall-rows.test.ts` fails (3a1b1ae3 is the T-BLT-07 handoff commit); `git log --diff-filter=D` names 891e1d1e, and `891e1d1e^` holds the "an entry the facade has no faithful row for is opaque" list: the same 13 ids as `RECOVERED`, in order. Accepted. 2. The Deliverables require no-form rows, translator emission of a hand-built `extCall` and one real-Lean elaboration; lowering is not a Deliverable, and the decision-point assertions (registry status `opaque`, `selectForm` → `unmodelled`) are additive and killed by the form mutations below. Accepted.
+- Acceptance (re-run on the branch, before rebase):
+  - `pnpm vitest run packages/translate/test/opaque-entries.test.ts` → exit 0, 43 passed
+  - task mutations: (a) `instance(owner, "join", ["Array.concat"], …)` in `es/array.ts` → 2 failed (join no-form, join lowering decision): killed; (b) `expr.ts` extCall emits `TsLean.Array.includesM` for `x:es/Array#prototype.join` → 4 failed (emission, control-differs, real-Lean elaborate, no-External control): killed; (c) the `String#prototype.trim` TABLE row dropped → 1 failed (count pin): killed
+  - count pin: present (`toEqual([...RECOVERED])`, `toHaveLength(13)`), checked against `891e1d1e^`
+  - `pnpm typecheck:packages` → 0; `node scripts/check-plan.mjs` → 0 (stale-tracker warnings only, by design on a branch)
+- Probes (reviewer's own): (M4) `String#prototype.trim` given a form (removed from the formless `es/string.ts` names, added as a formed row) → 2 failed (trim no-form, trim lowering decision): killed — a non-join entry is covered per row; (M2') `expr.ts` emits a facade name for `x:es/String#prototype.trim` only → 1 failed (trim emission): killed; (M5) `externals.ts` declares `opaque ${name}Z` → 14 failed (13 emission tests + real-Lean elaborate): killed; (T1) test mutation dropping `Object#keys` from both RECOVERED and TABLE → count pin fails: killed. Total 7 mutations, 7 killed, 0 survivors; all reverted (`git status` clean).
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0; `pnpm vitest run tests/vitest-projects.test.ts` 7 passed (rule (d)); no generator input touched, so no generator `--check` applies.
+- Rebase: onto main 7c77ba89 (two plan commits: T-CHK-EXIT claim, T-CHK-48 filing; no code). R4: no regenerated artifact in touches, none regenerated.
+- Full check (once, rebased tree c2eae845 / HEAD a9d6986a): `pnpm check` → exit 0, `run-check: all steps passed`; vitest 3 failed | 12229 passed, the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests; `opaque-entries.test.ts` 43 passed in the spawning project. Load 19–28 during the run.
+- Baseline-only: yes
+- Flakes: none in this run
+- Open: none
