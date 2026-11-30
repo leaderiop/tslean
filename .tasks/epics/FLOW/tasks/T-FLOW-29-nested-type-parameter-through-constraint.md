@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M
@@ -108,3 +108,25 @@ Also corrects a premise of T-FLOW-22 and spec 007 §6: catalogue callees DO have
   - [ ] F4 (mutation survivors): R4 shows the `instantiation` substitutes (the only use of `typeArgumentsOf` in the relation) change no outcome in the task's tests: add a row whose verdict depends on an unconstrained type parameter's instantiation, or justify in the handoff why it is unreachable/equivalent (and whether the substitute then belongs in the code). R6 is covered by F2. R3 is equivalent unless a base constraint mentions an own type parameter (a recursive constraint): justify or pin.
   - Note (not a finding of this task): `Promise<T>` with `T extends Len` is accepted, as is the non-generic `Promise<Len>` on main (pre-existing).
 - Baseline-only: n/a (no full run: changes requested before §9 step 5).
+
+
+### 2026-11-30T09:10Z · wf10-impl-T-FLOW-29 · in-progress → review
+- Did (the four findings of the 07:08Z review; all inside `touches`, no amendment):
+  - [x] F1 + F2: `call-flows.ts` gains `keyedRule`, R1's Map comparison in the declared reading (active only on a type that mentions a substituted parameter, like `fieldRule`, so every T-FLOW-11/22 row is unchanged): a TSIR `map` argument against a `Map`/`ReadonlyMap` reference (key and value type arguments) or an index-signature object type (the string signature's value; keys are strings or numbers, inert), the argument's keys at `(key)` and values at `(value)`, each with the argument's own checker key/value type (`keyedSides`). Rows (`call-flows/input.ts` + the T-FLOW-29 table): `nestedMap` (`ReadonlyMap<string, T>`), `nestedMutableMap` (`Map<string, T>`), `nestedIndex` (`{ readonly [k: string]: T }`) refused at `(value)` "(the constraint of its type parameter `T`)", `nestedMapStringKeys` (`ReadonlyMap<T, string>` given string keys) refused at `(key)`; accepted controls `nestedMapLens`, `nestedMutableMapLens`, `nestedMapKeyLens`, `nestedIndexLens`; the non-generic `lenMapArrays` / `lenIndexArrays` pinned refused at `(value)` with no constraint named (parity). Node witnesses: spreading a value `[1, 2]` (or a key `"ab"`) as a `Len` reads `length` `undefined`. tsapi pin: `viaNestedIndex` (`generic-constraint/input.ts`), `mentionsTypeParameter` sees an index-signature value. Package callees `nestedMapArrays` / `nestedIndexArrays` (refused) and `nestedMapLens` / `nestedIndexLens` (extracted) in `generic-constraint/package`, pinned end to end, so the sweep reaches the three new reads (`referenceName`, `typeArguments`, `indexInfos` in `keyedSides`; the source scan failed until they were added).
+  - [x] F3 (option a): both rows pinned with their current outcome in a "pinned gap or its control, filed" test: `nestedRecord`, `nestedRecordLens` and the non-generic `lenRecordArrays` accepted. Cause found: the mapper does not map a `Readonly<Record<string, ReadonlyArray<number>>>` argument and `libraryCallFlowRefusal` skips an unmapped argument (`relationOf` throws "argument 1 does not map"); the same skip accepts a Map with record keys. Filed on main as T-FLOW-33 (C01.27), plan commit `c82bdbbe`, named in the fixture and test comments.
+  - [x] F4: R4 now killed by `eitherOnlyArrays` / `eitherOnlyExplicit` (`takesEitherOnly<T extends Len, U>(x: T | U, u: U)` with `U` = `readonly number[]`, inferred and explicit): with the instantiation the array is assignable to the `U` member and related there (accepted, as the instantiated reading); left as declared, `U` takes no argument and only the `T` member is a candidate (refused). So the substitute is reachable and stays. `eitherOnlyLen` (refused through `T`) is the control that the constraint still bites. R6 killed by `viaNestedIndex` and `nestedIndex`. R3 (substitution kept below the substituted type) still survives and is equivalent: pinned with the recursive-constraint row `nestedChain` (`T extends Sized<T>`, `Sized<T> = { length: number; next?: T }`), accepted with and without R3, because the mapper never reads `Sized<T>` (an unbound type parameter) and no other rule takes it apart, whichever substitution is applied below; the top-level form `chainTopArray` (T-FLOW-22 path, not changed here) is accepted the same way. That is a pre-existing soundness gap, filed as T-FLOW-34 (C01.28) in the same plan commit; the rows are pinned accepted with the task named.
+  - The reviewer's note (`Promise<T>` / `Promise<Len>` accepted) is not addressed here (pre-existing, not a finding of this task).
+- Acceptance (re-run on HEAD `cbef1cdb`):
+  - `pnpm vitest run packages/front/test/call-flows.test.ts packages/front/test/tsapi.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 3 files, 531 passed
+  - `pnpm vitest run packages/front` → exit 0, 92 files, 6797 passed
+  - Mutations (a script outside the repo, each applied alone, `call-flows.test.ts` + `tsapi.test.ts`, 340 tests): R4 KILLED (2: `eitherOnlyArrays`, `eitherOnlyExplicit`); R6 KILLED (2: `viaNestedIndex`, `nestedIndex`); R3 SURVIVED (equivalent, justified above); `keyedRule` off KILLED (4); key side dropped KILLED (1: `nestedMapStringKeys`); Map reference not read KILLED (3); index signature not read KILLED (1: `nestedIndex`); only `ReadonlyMap` read KILLED (1: `nestedMutableMap`)
+  - `node scripts/check-plan.mjs` → exit 0 (546 tasks valid; the two tracker warnings are the branch's by design)
+  - Full `pnpm check`: not re-run by the implementer on this HEAD (§7 does not require it: no `scripts/**`, config or schema file changed); the last full run was on `491d98bb` (exit 0, the 3 known failures only); the reviewer's §9 step 5 run is the gate.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → exit 0 each (run on `118c9a4a`; the later commit changes only tests and fixtures); exhaustive sweep `PANIC_STATIC=0 PANIC_SAMPLES=100000 PANIC_FIXTURES=generic-constraint pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0, 40 passed (65 skipped), 1387 s wall, load average 27 to 41 (on `cbef1cdb`)
+- Baseline-only: n/a (no full run by the implementer)
+- Regenerated artifacts: unchanged (`--check` byte-identical)
+- Flakes: none; load average 28 to 41 during the runs
+- Evidence: commits `118c9a4a`, `cbef1cdb`; filing `c82bdbbe` on main
+- Deviations: none new (1 to 3 of the first entry stand as accepted).
+- Open: T-FLOW-33 (C01.27, an unmapped argument is skipped), T-FLOW-34 (C01.28, a recursive constraint is not taken apart), both filed todo, ordered after this task (V8).
+- Next: reviewer per §9.
