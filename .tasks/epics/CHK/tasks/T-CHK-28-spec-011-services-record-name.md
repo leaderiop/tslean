@@ -3,7 +3,7 @@ id: T-CHK-28
 title: "Spec 011 names the synthesized services record Services<Keys>-<12 hex>, as T-CHK-11 made it"
 phase: CHK
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf7-impl-T-CHK-28
 claimed_at: 2026-11-30T02:23:18Z
 size: S
