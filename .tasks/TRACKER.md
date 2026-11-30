@@ -10,7 +10,7 @@
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 33 | 92 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
-| [BLT](epics/BLT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 33 | 0 | 38 | 94 % |
+| [BLT](epics/BLT/README.md) | 4 | 1 | 0 | 0 | 0 | 0 | 33 | 0 | 38 | 94 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 43 | 0 | 47 | 85 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 29 | 3 | 0 | 0 | 0 | 0 | 216 | 0 | 248 | 90 % |
+| **all** | 28 | 4 | 0 | 0 | 0 | 0 | 216 | 0 | 248 | 90 % |
 
 Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
 | [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal |  | M | front | — |
 
 ## 3. External waits
@@ -180,7 +179,7 @@ Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, 
 | C03.41 | Loud Lean elaboration gaps (pre-existing, reproduced on `main`; T-BLT-15 reviewer's Open … | T-BLT-34 (`done`) | closed |
 | C03.42 | Test gap (T-BLT-15 reviewer's Open 3, mutant M13). No test fails if a future pure (non-mo… | T-BLT-34 (`done`) | closed |
 | C03.43 | Loud Lean elaboration gap (pre-existing, reproduced on `main` @ fcd33bfd; found by the T-… | T-BLT-34 (`done`) | closed |
-| C03.44 | Loud Lean elaboration gap (pre-existing, found by the T-CHK-14 implementer): `const xs: n… | T-BLT-35 (`todo`) | open |
+| C03.44 | Loud Lean elaboration gap (pre-existing, found by the T-CHK-14 implementer): `const xs: n… | T-BLT-35 (`claimed`) | open |
 | C03.45 | Coverage regression of T-BLT-24 (C03.23): `Set.new:array` requires `sameType` of the arra… | T-BLT-36 (`done`) | closed |
 | C03.46 | Loud Lean elaboration gap (pre-existing, found by the T-BLT-34 implementer): `x ?? d` wit… | T-BLT-37 (`todo`) | open |
 | C04.1 | Because of B3, three consumers each patch around the codec: DRT's `unambiguousJson`, `ana… | T-BUG-03 (`done`), T-VAL-01 (`done`) | closed |
@@ -528,7 +527,7 @@ T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-BLT-32](epics/BLT/tasks/T-BLT-32-boolean-operator-with-an-option-boolean-operand.md) | `c \|\| p` with `c: boolean` and `p: boolean \| undefined` emits `if or_l_N` over an `Option Bool` that Lean rejects, and `c && p` is refused: lower both with the JavaScript value semantics | `done` | wf4-impl-T-BLT-32 | S |  | W35 | T-BLT-12, T-FLOW-16, T-FLOW-17, T-BLT-25, T-BLT-29, T-BLT-31, T-OUT-08, T-CHK-25, T-PIPE-07 | D-03 | C03.39 | — |
 | [T-BLT-33](epics/BLT/tasks/T-BLT-33-spec-notes-for-the-optional-chain-lowering.md) | Spec notes for the optional-chain lowering: the in-chain `!` is a recorded assumption that does not fail the model, and the TSL-E500 refusals of T-BLT-12 (two, for a chain call) and T-BLT-15 (two, for a nested option and an array of `T \| null`) are in the spec 008 trigger list | `done` | wf3-impl-T-BLT-33 | S |  | W34 | T-BLT-12, T-BLT-15, T-BLT-25 | D-03 | C03.40 | — |
 | [T-BLT-34](epics/BLT/tasks/T-BLT-34-option-shapes-lean-rejects.md) | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} \| undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult` | `done` | wf5-impl-T-BLT-34 | M |  | W36 | T-BLT-15, T-BLT-31, T-BLT-32 | D-03 | C03.41, C03.42, C03.43 | — |
-| [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it | `todo` | — | S |  | W41 | T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14 | D-03 | C03.44 | — |
+| [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it | `claimed` | wf12-impl-T-BLT-35 | S |  | W41 | T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14 | D-03 | C03.44 | — |
 | [T-BLT-36](epics/BLT/tasks/T-BLT-36-set-from-an-array-of-a-literal-subtype.md) | Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[])) | `done` | wf5-impl-T-BLT-36 | S |  | W35 | T-BLT-24, T-BLT-25, T-BLT-31 | D-03 | C03.45 | — |
 | [T-BLT-37](epics/BLT/tasks/T-BLT-37-nullish-never-nullish-left.md) | `x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it | `todo` | — | S |  | W46 | T-BLT-34, T-BLT-35, T-FLOW-31, T-FLOW-32, T-VAL-08, T-OUT-23 | D-03 | C03.46 | — |
 | [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W47 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34, T-BLT-35, T-BLT-36, T-BLT-37 | D-03, D-09, D-10 | — | — |

@@ -3,9 +3,9 @@ id: T-BLT-35
 title: "An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf12-impl-T-BLT-35
+claimed_at: "2026-11-30T06:40:43Z"
 size: S
 priority: normal
 depends_on: [T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14]
