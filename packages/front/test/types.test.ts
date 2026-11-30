@@ -291,6 +291,19 @@ describe("mapType through the checker adapter (T-CHK-03)", () => {
     })
   })
 
+  it("a fixed tuple parameter maps to tuple through the checker path; a rest alias stays refused (T-P0-53)", () => {
+    typesFixture(({ mapParameterType, mapDeclared }) => {
+      // `firstOf(p: [number, string])`: every member is ElementFlags.Required (1), so it is admitted.
+      expect(asType(mapParameterType("firstOf", 0))).toEqual({
+        k: "tuple",
+        elems: [{ k: "num" }, { k: "str" }],
+        readonly: false,
+      })
+      // `NoRest = [string, ...number[]]` (the alias path) keeps refusing.
+      expectDiag(mapDeclared("NoRest"), "TSL-E115")
+    })
+  })
+
   it("a type carrying the checker's Any bit is TSL-E100 whatever its intrinsic name (missing import, `intrinsic`)", () => {
     typesFixture(({ mapParameterType }) => {
       for (const name of ["takesGone", "takesIntr"]) {
