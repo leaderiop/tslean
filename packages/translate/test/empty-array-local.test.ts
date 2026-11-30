@@ -15,6 +15,9 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const DIR = "packages/translate/test/fixtures/empty-array-local"
 const REL = `${DIR}/input.ts`
 const FUNCTIONS = ["plainEmpty", "stringEmpty", "nestedEmpty", "spreadEmpty", "genericEmpty__str", "genericEmpty__bool", "useGenericString", "useGenericBool"]
+/** T-FLOW-35 (C01.29): the optional/nullable rows, all extracted, and the one ambiguous context, refused located. */
+const OPTIONAL = ["optUndefEmpty", "optNullEmpty", "optUndefOne", "optCondEmpty", "optReturnEmpty", "useOptReturn", "countOpt", "useOptParam", "useOptField"]
+const AMBIGUOUS = "optAmbiguousEmpty"
 
 async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -35,8 +38,8 @@ describe("an empty array literal bound to a typed local elaborates in Lean (T-BL
   it("every function of the fixture is extracted, the generic one as one instance per element type", async () => {
     const { outcomes } = await fixture()
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`))
-    expect(mine.filter((o) => o.status !== "extracted")).toEqual([])
-    expect(mine.map((o) => o.decl.slice(`v:${REL}#`.length)).sort()).toEqual([...FUNCTIONS].sort())
+    expect(mine.filter((o) => o.status !== "extracted").map((o) => o.decl)).toEqual([`v:${REL}#${AMBIGUOUS}`])
+    expect(mine.filter((o) => o.status === "extracted").map((o) => o.decl.slice(`v:${REL}#`.length)).sort()).toEqual([...FUNCTIONS, ...OPTIONAL].sort())
   })
 
   it("the empty literal carries the Lean type of the literal: plain, nested and per monomorphized instance", async () => {
@@ -71,6 +74,79 @@ describe("an empty array literal bound to a typed local elaborates in Lean (T-BL
   it("control: a guard that contradicts Node fails (the empty local has no element)", { timeout: 600000 }, async () => {
     const { mod } = await fixture()
     const result = await lean(program(mod, [ok(`plainEmpty (ε := Empty) ${leanNum(3)}`, leanNum(4))]))
+    expect(result.status).not.toBe(0)
+  })
+})
+
+/** T-FLOW-35 (C01.29). An empty array literal under an optional or nullable contextual type
+ * (`const xs: number[] | undefined = []`) took the WHOLE mapped contextual type, `Option (List JsNum)`: the literal's
+ * type then equalled the slot's, the one conversion point (`convert.ts#plan`) saw identity and emitted no `some`, and
+ * the ascription stated a list literal at an `Option` type (`Type mismatch`). The literal is now typed by the
+ * non-nullish constituent of its context (`List JsNum`) and the existing flow site wraps it `some …`, exactly as the
+ * checker-typed `[n]` already was (D-02 Decision 8c). An ambiguous context (`number[] | string[] | undefined`) stays
+ * the located TSL-E116 refusal. */
+describe("an empty array literal into an optional or nullable slot lands as `some …` (T-FLOW-35, C01.29)", () => {
+  const SOME_EMPTY = "(some (TsLean.List.ofArray [] : (List TsLean.JsNum)))"
+
+  it("the empty literal is typed by the non-nullish constituent and wrapped `some` at its flow site", async () => {
+    const { mod } = await fixture()
+    const body = moduleText(mod).join("\n")
+    // `| undefined` and `| null` locals
+    expect(body).toContain(`let xs := ${SOME_EMPTY}`)
+    // an optional return type
+    expect(body).toContain(`return ${SOME_EMPTY}`)
+    // an optional parameter argument
+    expect(body).toContain(`countOpt n ${SOME_EMPTY}`)
+    // an optional record field (regression guard)
+    expect(body).toContain(`{ xs := ${SOME_EMPTY} }`)
+    // the non-empty control keeps its `some`
+    expect(body).toContain("let xs := (some (TsLean.List.ofArray [n]))")
+    // never a list literal stated at an `Option` type
+    expect(body).not.toContain("ofArray [] : (Option")
+  })
+
+  it("the conditional arm `c ? [] : [n]` into an optional slot is a list on both arms, converted once", async () => {
+    const { mod } = await fixture()
+    const body = moduleText(mod).join("\n")
+    const start = body.indexOf("def optCondEmpty")
+    expect(start).toBeGreaterThanOrEqual(0)
+    const text = body.slice(start, body.indexOf("\ndef ", start + 1))
+    expect(text).toContain("(TsLean.List.ofArray [] : (List TsLean.JsNum))")
+    expect(text).not.toContain("ofArray [] : (Option")
+  })
+
+  it("an ambiguous context is refused located TSL-E116 at the literal, never typed by a silent pick", async () => {
+    const { outcomes } = await fixture()
+    const { program } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const refused = outcomes.find((o) => o.decl === `v:${REL}#${AMBIGUOUS}`)
+    expect(refused?.status).toBe("refused")
+    expect(refused?.codes).toEqual(["TSL-E116"])
+    const source = (await import("node:fs")).readFileSync(join(REPO, REL), "utf8")
+    const literal = source.indexOf("= []", source.indexOf(`function ${AMBIGUOUS}`)) + 2
+    const located = program.diagnostics.filter((d) => d.code === "TSL-E116" && d.span.file === REL)
+    expect(located.map((d) => [d.span.start, d.span.end])).toEqual([[literal, literal + 2]])
+  })
+
+  it("type-checks with the real compiler and evaluates to the Node results", { timeout: 600000 }, async () => {
+    const { mod } = await fixture()
+    const js = await node()
+    const guards: string[] = []
+    const names = ["optUndefEmpty", "optNullEmpty", "optUndefOne", "optCondEmpty", "useOptReturn", "useOptParam", "useOptField"]
+    for (const n of [0, 3, 41]) {
+      for (const name of names) guards.push(ok(`${name} (ε := Empty) ${leanNum(n)}`, leanNum(js[name]!(n) as number)))
+    }
+    // the Node values the guards pin: the empty list is present (not -1) and contributes 0; `[n]` contributes 1; the
+    // conditional takes the `[]` arm above 10
+    expect(names.map((name) => js[name]!(3))).toEqual([3, 3, 4, 4, 3, 3, 3])
+    expect(js.optCondEmpty!(41)).toBe(41)
+    const result = await lean(program(mod, guards))
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a guard that reads the empty optional local as absent fails", { timeout: 600000 }, async () => {
+    const { mod } = await fixture()
+    const result = await lean(program(mod, [ok(`optUndefEmpty (ε := Empty) ${leanNum(3)}`, "(TsLean.JsNum.int (-1))")]))
     expect(result.status).not.toBe(0)
   })
 })
