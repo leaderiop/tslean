@@ -586,11 +586,19 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
   const diagnostics: Diagnostic[] = []
   const outcomes: DeclarationOutcome[] = []
 
-  for (const statement of topLevelStatements(file)) {
+  const statements = topLevelStatements(file)
+  for (let index = 0; index < statements.length; index++) {
+    const statement = statements[index]!
     const before = ctx.diagnostics.length
     const name = declarationName(statement) ?? `<${statementKindLabel(statement)}>`
     beginDeclaration(ctx)
-    const outcome = containFailure(ctx, statement, rel, functions, constants, externals, () => lowerTopLevel(ctx, statement, rel, functions, constants, externals))
+    // An overloaded function declaration (its call signatures, then the implementation) is ONE declaration: one id, one
+    // outcome (T-CHK-46, C09.49). Its statements are consumed together here, never lowered one signature at a time.
+    const overloads = overloadSet(statements, index)
+    if (overloads.length > 1) index += overloads.length - 1
+    const outcome = overloads.length > 1
+      ? refuseOverloadSet(ctx, overloads, rel)
+      : containFailure(ctx, statement, rel, functions, constants, externals, () => lowerTopLevel(ctx, statement, rel, functions, constants, externals))
     // No binding outlives the declaration that made it (T-P0-54).
     if (ctx.locals.size !== 0) bug(`${ctx.locals.size} local binding(s) outlived the top-level declaration ${name} of ${rel}`)
     pushAll(diagnostics, ctx.diagnostics.slice(before))
@@ -598,6 +606,57 @@ function lowerModuleDeclarations(ctx: LowerContext, file: Node, rel: string): Lo
     void name
   }
   return { functions, constants, externals: oneEntryPerExternal(externals), diagnostics, outcomes }
+}
+
+/** Whether a function-like declaration (a `function` statement or a method) has a body: one without is an overload signature
+ * (or an ambient declaration). */
+function hasBody(node: Node): boolean {
+  return (node as unknown as { readonly body?: Node }).body !== undefined
+}
+
+/** The overload set that starts at `nodes[start]`: a body-less function-like declaration followed by more of the same name
+ * and kind (TypeScript requires them adjacent), up to and including the first one with a body, the implementation. Ambient
+ * and non-ambient declarations never mix in one set. A declaration that starts no set yields itself alone. `nameOf` reads a
+ * member's or a statement's name. */
+function overloadRun(nodes: readonly Node[], start: number, nameOf: (node: Node) => string | undefined, ambient: (node: Node) => boolean): readonly Node[] {
+  const first = nodes[start]!
+  if (hasBody(first)) return [first]
+  const name = nameOf(first)
+  const run = [first]
+  for (let next = start + 1; next < nodes.length; next++) {
+    const node = nodes[next]!
+    if (node.kind !== first.kind || nameOf(node) !== name || ambient(node) !== ambient(first)) break
+    run.push(node)
+    if (hasBody(node)) break
+  }
+  return run
+}
+
+/** The top-level overload set of `function` declarations that starts at `statements[start]` (T-CHK-46). */
+function overloadSet(statements: readonly Node[], start: number): readonly Node[] {
+  const first = statements[start]!
+  if (first.kind !== SyntaxKind.FunctionDeclaration) return [first]
+  return overloadRun(statements, start, declarationName, isAmbientStatement)
+}
+
+/** The located refusal of an overload set, at its first signature, naming it: the count of call signatures, whether an
+ * implementation follows, and the lines it spans. TSIR has one signature per function (T-CHK-30 refuses overloaded function
+ * TYPES with the same code), and the implementation signature is not what a caller sees, so the set is refused whole. */
+function overloadRefusal(ctx: LowerContext, label: string, run: readonly Node[]): Diagnostic {
+  const signatures = run.filter((node) => !hasBody(node)).length
+  const implemented = hasBody(run[run.length - 1]!)
+  const lines = `${span(ctx, run[0]!).line}-${span(ctx, run[run.length - 1]!).line}`
+  return refuseStmt(ctx, "TSL-E230", run[0]!, `${label} is overloaded: ${signatures} call signature${signatures === 1 ? "" : "s"} and ${implemented ? "an implementation" : "no implementation"} (lines ${lines}); an overload set is outside v0 (one signature per function)`)
+}
+
+/** One outcome for a top-level overload set (T-CHK-46, C09.49). An ambient set (`declare function`) keeps its `TSL-E243`
+ * (one refusal, at the first signature); any other is refused `TSL-E230` by `overloadRefusal`. */
+function refuseOverloadSet(ctx: LowerContext, run: readonly Node[], rel: string): DeclarationOutcome[] {
+  const first = run[0]!
+  if (isAmbientStatement(first)) return lowerAmbient(ctx, first, rel)
+  const name = declarationName(first) ?? "<anonymous>"
+  const diagnostic = overloadRefusal(ctx, `function ${name}`, run)
+  return [{ decl: `v:${rel}#${name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
 }
 
 /** Lower one top-level declaration; if its lowering throws (a node the
@@ -1446,7 +1505,14 @@ function lowerClass(
   }
   const classExported = isExported(statement)
   const methodOutcomes: DeclarationOutcome[] = []
-  for (const method of methods) {
+  const methodNodes = methods.map((method) => method.node)
+  for (const [index, method] of methods.entries()) {
+    // An overloaded method is one declaration `Class.method`, refused once at its first signature (T-CHK-46, C09.49).
+    const overloads = overloadRun(methodNodes, index, (node) => methods.find((m) => m.node === node)?.name, () => false)
+    if (overloads.length > 1) {
+      const diagnostic = overloadRefusal(ctx, `method ${name}.${method.name}`, overloads)
+      return [{ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+    }
     const lowered = lowerFunctionLike(ctx, method.node, `${name}.${method.name}`, rel, { selfId, selfType: { k: "ref", decl: typeId } }, classExported)
     if ("code" in lowered) {
       return [{ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
