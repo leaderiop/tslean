@@ -51,3 +51,10 @@ export function countdown(n: number, acc?: number): number {
   const a = acc === undefined ? 1000 : acc
   return n <= 0 ? a : n === 1 ? countdown(0) : countdown(n - 1, a + n)
 }
+
+// Only an optional parameter, called with no argument: a local lambda (not the `()` thunk) and a module function.
+export const onlyOpt = (k?: number): number => (k === undefined ? 1 : k)
+export function zeroArgs(n: number): number {
+  const f = (k?: number): number => (k === undefined ? n : n * k)
+  return f() + f(2) + onlyOpt() + onlyOpt(7)
+}

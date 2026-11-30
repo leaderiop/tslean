@@ -22,6 +22,7 @@ type Fn = (...args: unknown[]) => unknown
 
 const num = (v: number): string => (Number.isInteger(v) ? `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})` : "TsLean.JsNum.frac")
 function term(v: unknown): string {
+  if (v === undefined) return "none"
   if (typeof v === "number") return num(v)
   if (typeof v === "string") return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
   throw new Error(`no Lean term for ${String(v)}`)
@@ -43,7 +44,10 @@ const ROWS: readonly Row[] = [
   ...[5, 0].map((n) => ({ fn: "localCallee", args: [n] })),
   // a recursive group (the mutual call omits it) and a self-recursive callee (the call of itself omits it)
   ...[0, 1, 2, 5].map((n) => ({ fn: "recStart", args: [n] })),
-  ...[0, 1, 4].map((n) => ({ fn: "countdown", args: [n] })),
+  // (an entry point called from Lean passes every parameter: `countdown(n, undefined)`)
+  ...[0, 1, 4].map((n) => ({ fn: "countdown", args: [n, undefined] })),
+  // only an optional parameter, no argument given: a local lambda and a module function
+  ...[3, 0].map((n) => ({ fn: "zeroArgs", args: [n] })),
   // text
   { fn: "greetOmit", args: ["ada"] },
   { fn: "greetPresent", args: ["ada"] },
@@ -122,6 +126,10 @@ describe("a call that omits a trailing optional parameter passes `none` for it (
     expect(bodyOf(emitted, "oddSteps")).toMatch(new RegExp(String.raw`← ${q("evenSteps")} sub_\d+ none\n`))
     expect(bodyOf(emitted, "countdown")).toMatch(new RegExp(String.raw`← ${q("countdown")} \(TsLean\.JsNum\.int 0\) none\n`))
     expect(bodyOf(emitted, "localCallee")).toMatch(/← f n none\n/)
+    // No argument at all: `none`, never the `()` of a local callee of no parameter.
+    expect(bodyOf(emitted, "zeroArgs")).toMatch(/← f none\n/)
+    expect(bodyOf(emitted, "zeroArgs")).toMatch(new RegExp(String.raw`← ${q("onlyOpt")} none\n`))
+    expect(bodyOf(emitted, "zeroArgs")).not.toContain("f ()")
     // A call that passes every parameter is unchanged: no padding.
     expect(bodyOf(emitted, "callUndefined")).toMatch(new RegExp(String.raw`← ${q("optParam")} n none\n`))
     expect(bodyOf(emitted, "twoBoth")).not.toMatch(/ none\n/)

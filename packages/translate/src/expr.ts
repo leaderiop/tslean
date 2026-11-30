@@ -600,8 +600,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // A local callee is a function VALUE (a lambda, a parameter): with no
       // argument it is applied to `()` (a module function of no parameter is
       // a `def` with no binder, called as it is; T-P2-38).
-      const unit = expr.args.length === 0 && callee.startsWith("l:") ? ["()"] : []
-      const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...argDocs.map(arg), ...unit].join(" ")
+      // A trailing optional parameter the call omits is passed as `none` (T-FLOW-27): the Lean function takes every
+      // declared parameter, and a short application is a partial one Lean rejects.
+      const omitted = omittedArguments(callee, expr.args.length, ctx)
+      const unit = expr.args.length === 0 && omitted.length === 0 && callee.startsWith("l:") ? ["()"] : []
+      const applied = [unwrapped === undefined ? ctx.lean.ref(callee) : unwrapped.name, ...argDocs.map(arg), ...omitted, ...unit].join(" ")
       // A callee emitted in backward mode returns its mutated parameters: settle the call, write them back (T-OUT-03).
       if (backwardCallee(callee, ctx.program) !== undefined) {
         return emitSettledCall(applied, name, [...bindings, ...calleeBindings], writeBacksOf(expr, ctx.program), ctx)
@@ -1505,6 +1508,37 @@ function emitOptionalChainCall(
 function moduleFunctionSig(id: string, ctx: DeclarationScope): { readonly params: readonly TsirType[]; readonly result: TsirType } | undefined {
   if (!id.startsWith("v:")) return undefined
   return ctx.program.facts.functions.get(id)
+}
+
+/** The declared parameter types of a program callee: a module function's signature, or the `fn` type of a local or a
+ * module constant (unwrapped one layer when it is an `Option`, the callee {@link optionCallee} unwraps). `undefined`
+ * when the callee's declared type is not a function type the translator can read. */
+function calleeParams(id: string, ctx: DeclarationScope): readonly TsirType[] | undefined {
+  const sig = moduleFunctionSig(id, ctx)
+  if (sig !== undefined) return sig.params
+  const declared = localType(id, ctx)
+  if (declared === undefined) return undefined
+  const types = declResolver(declsOf(ctx))
+  const resolved = types.resolve(declared)
+  const fn = resolved.k === "option" ? types.resolve(resolved.some) : resolved
+  return fn.k === "fn" ? fn.params : undefined
+}
+
+/** The arguments a program call omits (T-FLOW-27, C01.21; D-02 Decision 6: padded from the callee's declared
+ * signature, nothing left to Lean's unification). TypeScript lets a call omit only trailing optional parameters, whose
+ * value is `undefined`: each is the absent value `none` of its `Option` type. A rest parameter is never omitted (the
+ * front packs the trailing arguments into its list, possibly empty). An omitted parameter of any other type cannot
+ * come from type-checked TypeScript; it is refused rather than emitted as a short (partial) application. */
+function omittedArguments(callee: string, given: number, ctx: DeclarationScope): readonly string[] {
+  const params = calleeParams(callee, ctx)
+  if (params === undefined || given >= params.length) return []
+  const types = declResolver(declsOf(ctx))
+  return params.slice(given).map((type, k) => {
+    if (types.resolve(type).k !== "option") {
+      return refuse("TSL-E500", `the call of \`${ctx.lean.local(callee)}\` omits its parameter ${given + k + 1} of ${params.length}, which is not optional (a non-optional parameter has no absent value to pass)`)
+    }
+    return "none"
+  })
 }
 
 /** A call of a backward function (T-OUT-03, `backward-mode.ts`): `TsLean.Backward.settle` turns its completion and its
