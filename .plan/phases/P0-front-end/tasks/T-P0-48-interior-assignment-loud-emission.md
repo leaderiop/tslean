@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-48 — Re-admit the unaliased interior assignment
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions), T-P2-31 (local builders)
 
 ## Why
@@ -108,3 +108,15 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
 - Regenerated artifacts: unchanged.
 - Deviations: none new (scope unchanged: every edited path is in `touches`).
 - Next: reviewer repeats §9 steps 1-4 on the new diff (F1 probes, F2 mutants), then rebases and runs the full gate once.
+
+### 2026-11-30T08:50Z · wf12-rev-T-P0-48 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P0-48-interior-assignment` at 9438b96c (base 5ab8c417), worktree `../tsl-T-P0-48`; §9 steps 1-4 on the review-fix diff. Not rebased, no full run (the outcome is a change request).
+- Step 1: diff inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1 fix (`isPlainRecordAllocation`) and the F2 tests read correctly; the claimed equivalence of the expression-held block mutant holds (`FIELD_SHAPES.expr`: only `lambda` holds a block, pinned by the new test).
+- Step 2 (acceptance, re-run): `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 52 passed; `pnpm vitest run packages/translate/test/fresh-shapes.test.ts -t T-P0-48` → exit 0, 1 passed | 7 skipped.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch); `node scripts/check-translate-imports.mjs` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical.
+- Step 3 (probes, throwaway fixtures, removed): F1 shapes `keptFrozen*` refused TSL-E314; `Object.freeze({ n: 1 }) as { n: number }` and `(c ? Object.freeze({ n: 1 }) : { n: 3 }) as { n: number }` refused TSL-E314. Node-vs-Lean `#guard`s on 12 further admitted functions (15 rows: `o.n++`, cast init, `let` inside a loop body, `{ ...q }` / `{ ...q, n: 1 }` roots with `q` read after, self-reading updates, a literal field holding another local then replaced, `const e = o.a; o.a = …`, `switch`, early `return o.n`, `while (true) … break`, optional field `{}` then `o.n = 2`) → all agree, control guard rejected. Getter/setter literal members, `__proto__`, `delete`, assignment-as-expression, `===` on `o`, computed key read: refused earlier (TSL-E214/E215/E303). Side observation (not attributed to this branch, not a finding): `let o = { n: 1 }; o.toString = () => "x"` throws `ts-lean internal error: record slot toString not found` during lowering (a loud crash, place lowering is outside this diff).
+- Mutations of `receiver-mutation.ts` (15, each against `receiver-mutation.test.ts`): killed 11 (genBlock frame, candidates out of the frame check, place exprs not visited, `o[k]` key not visited, `isFreshStorage` back, `cond` either arm, `default: return true`, no `mutable`, captures ignored, lambda body same frame, bare `o` not bad); `return o` marked bad survives that file but is KILLED by `fresh-shapes.test.ts -t T-P0-48`. Survivors: expression-held block in the enclosing frame (equivalent, pinned); no `ref` type check (plausibly equivalent: a non-record object literal is TSL-E214, a dict is refused earlier; not required); **`case "assumeCast": return true` (F3 below)**.
+- Load: 34 at start, 11-31 later (`/proc/loadavg`); no flakes.
+- Findings:
+  - [ ] **F3 (tests, soundness pin, blocking): the cast arm of the F1 fix is untested.** Mutant `case "assumeCast": return true` in `isPlainRecordAllocation` survives `receiver-mutation.test.ts` (52 passed) and with it `export const f = (): number => { let o = Object.freeze({ n: 1 }) as { n: number }; o.n = 2; return o.n }` goes from TSL-E314 to `extracted` (verified with a throwaway fixture: refused on 9438b96c, extracted under the mutant), i.e. the F1 unsoundness (Node `TypeError`, Lean 2) comes back silently. Add `keptFrozenCast` (that function) to `fixtures/receiver-mutation/input.ts` and to the TSL-E314 list in `receiver-mutation.test.ts`; check the mutant then fails. Optional: an admitted cast row (`let o = { n: 1, m: 2 } as { n: number }; o.n = 5; return o.n`, Node 5, verified to agree in Lean) in `interior/input.ts` + `INTERIOR_ROWS`, so dropping the cast case is visible too.
+- Next: the implementer adds the F3 fixture and test; the next review re-runs the receiver-mutation test, the F3 mutant and the cheap gates, then rebases and runs the full gate once.
