@@ -3,7 +3,7 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf12-impl-T-P0-48
 claimed_at: 2026-11-30T06:40:44Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-48 — Re-admit the unaliased interior assignment
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** T-P0-47 · **Related:** T-P0-36 (whole-parameter assignment), T-P3-05 (backward functions), T-P2-31 (local builders)
 
 ## Why
@@ -78,3 +78,17 @@ Same class as the receiver mutation TSL-E313 refuses. The reviewer added the sou
   3. `keptCapturedInLambdaBody` is refused earlier by TSL-E302 (a lambda writing its capture); the test pins that code. A closure created BEFORE the `let` is refused earlier by TSL-E213, so it is not a fixture; the deferred occurrence check covers it at the TSIR level.
 - Open: none filed. An index-place emission (`xs := xs.set i v`) in the translator would let the same rule re-admit `a[i] = v`; that is translator work (a T-P2 task), not this one.
 - Next: reviewer rebases onto main; R4 generators are unchanged (`fixtures/golden/**` untouched).
+
+### 2026-11-30T07:33Z · wf12-rev-T-P0-48 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P0-48-interior-assignment` at a5ddc90c (base 5ab8c417), worktree `../tsl-T-P0-48`; §9 steps 1-4. Not rebased, no full run (the outcome is a change request).
+- Step 1: diff is inside the amended `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1 (scope amendment, Lean test in `fresh-shapes.test.ts`), 2 (field places only, record roots only) and 3 (TSL-E302 / TSL-E213 earlier refusals) accepted: each only refuses more, and `check-plan` stays at exit 0.
+- Step 2 (acceptance, re-run): `pnpm vitest run packages/front/test/receiver-mutation.test.ts` → exit 0, 47 passed (the handoff says 48); `pnpm vitest run packages/translate/test/fresh-shapes.test.ts -t T-P0-48` → exit 0, 1 passed | 7 skipped. AC2 (full run) not re-run.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (534 valid, 1 warning: stale tracker on the branch); `node scripts/check-translate-imports.mjs` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical.
+- Step 3 (probes): 27 throwaway functions extracted with `extractTypeValid` (untracked probe fixture, removed). Correctly refused or correctly emitted: try/finally `return o` (TSL-E300), try/catch (TSL-E205), object-literal setter/getter/method with `this` (TSL-E214), classes (TSL-E121/E205), `Object.defineProperty(..., {writable:false})` and `new Proxy` (TSL-E310), `Object.create(frozen)` (TSL-E314); `const e = o.a; o.a = {…}; return e.n` and `{ ...q }` / `{ inner: q }` roots are extracted and their emission matches JS. One unsound admission, F1 below.
+- Mutations of `admittedInteriorAssignments` (16, each run against `receiver-mutation.test.ts`, survivors also against `fresh-shapes.test.ts -t T-P0-48`): killed 11 (frame check, capture check, lambda frame, `mutable`, `ref` type, `isFreshStorage`, bare occurrence allowed, field read not recorded, non-depth-1 place not marked, `!admitted.has` dropped, `return o` marked bad (killed by fresh-shapes only)). Survivors: genBlock body in the enclosing frame; expression-held statement blocks in the enclosing frame; candidates left out of the frame check; place index expressions not visited; the `o[k]` key not visited (F2).
+- Load: 30-32 (`/proc/loadavg`) during the probes.
+- Findings:
+  - [ ] **F1 (soundness, blocking): a frozen fresh object is admitted.** `export const f = (): number => { let o: { n: number } = Object.freeze({ n: 1 }); o.n = 2; return o.n }` is `extracted` on the branch (on main's `receiver-mutation.ts`: TSL-E314). Node: `TypeError: Cannot assign to read only property 'n'` (ES modules are strict). Emitted Lean: `let mut o := ← ext_es_ObjectConstructor_freeze … ; o := { o with n := 2 }; return o.n`, i.e. 2 whatever the extern returns. Same with a frozen conditional arm (`let o: { n: number } = c ? Object.freeze({ n: 1 }) : { n: 3 }`) and with `return o`. Cause: `isFreshStorage` follows the `is` source of `Object.freeze` (it returns its operand), so it answers "a fresh allocation nobody else holds", not "a plain writable data object". Fix: admit a root only when its initialiser reaches the allocation without passing through any call (`call`/`libCall`/`extCall`): an object literal, a spread literal, a conditional or cast of such; or otherwise exclude every value that went through a built-in or user call. Pin the three shapes above as `kept*` fixtures (TSL-E314). (`Object.seal`/`preventExtensions` keep existing fields writable; refusing them too is fine.)
+  - [ ] **F2 (tests): three soundness conditions of the doc comment are not pinned by any test.** These mutants survive both suites: `visitStmts(s.body, frame)` for a `genBlock`; `visitParts(exprParts(e), frame, () => frame)` for an expression-held statement block; `[...occurrences]` in place of `[...occurrences, ...candidates]` (an assignment in another body is no longer checked against the declaring frame). Add a TSIR-surgery unit test for each, in the style of the existing four (for example, move the `interiorCompound` assignment into a `genBlock` body, and into an expression-held block, without a capture, and expect 0 admitted). The other two survivors (place index expressions and the `o[k]` key not visited) need either a test with a bare `o` in that position or a one-line note in the handoff explaining why they are equivalent.
+  - [ ] Nit: the handoff's AC1 count is 48, the re-run gives 47 tests in `receiver-mutation.test.ts`; correct it in the next entry.
+- Next: the implementer fixes F1 and F2; the next review repeats steps 1-4 on the new diff, re-runs the F1 probes and the F2 mutants, then rebases and runs the full gate once.
