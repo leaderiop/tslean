@@ -21,10 +21,22 @@
  * desync the RPC channel (observed "name mismatch for response").
  *
  * Usage:
- *   node scripts/tsl-census.mjs [--corpus <name>] [--qadi-src <dir>]
+ *   node scripts/tsl-census.mjs [--corpus <name>] [--qadi-src <dir>] [--out <file>]
  *   node scripts/tsl-census.mjs --corpus generality [--check]              (T-P6-02: tsl-census-generality.mjs)
  *   node scripts/tsl-census.mjs --worker <tsconfig> <repoRoot> <relFile>   (internal)
  *   node scripts/tsl-census.mjs --bench                                    (delegates to bench-front.mjs)
+ *
+ * `--out <file>` writes the front census somewhere other than
+ * `.reports/tsl/census/qadi.json` (tests/tsl-census-readonly.test.ts runs it
+ * on a fixture and must not touch the tracked artifact).
+ *
+ * The qadi checkout is read-only (T-TRK-16, D-01): no mode of this script
+ * creates, modifies or deletes a file under it. The per-file tsconfigs live in
+ * a `run-*` scratch directory under the repository's `.tmp/tsl-census/`
+ * (removed when the run ends; a killed run's directory is swept by the next
+ * run once its owner process is gone), and the `--translate` cache in
+ * `.tmp/tsl-census/e2e`. Each tsconfig points back at the qadi tree with
+ * absolute `extends`/`files` paths.
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -41,6 +53,116 @@ const args = process.argv.slice(2)
 function argValue(flag) {
   const index = args.indexOf(flag)
   return index >= 0 ? args[index + 1] : undefined
+}
+
+// --- scratch directories (T-TRK-16, D-01: the qadi checkout is read-only) ---
+
+const SCRATCH_BASE = path.join(REPO_ROOT, ".tmp", "tsl-census")
+const OWNER_FILE = "owner.pid"
+/** A run directory without an owner file is left alone this long (its run may be between mkdtemp and the owner write). */
+const OWNERLESS_GRACE_MS = 60_000
+
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === "EPERM"
+  }
+}
+
+/** Remove the `run-*` directories whose owner process is gone (a run killed before its `finally`). */
+function sweepAbandonedRuns() {
+  let entries = []
+  try {
+    entries = fs.readdirSync(SCRATCH_BASE)
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (!entry.startsWith("run-")) continue
+    const dir = path.join(SCRATCH_BASE, entry)
+    let owner = null
+    try {
+      owner = Number(fs.readFileSync(path.join(dir, OWNER_FILE), "utf8").trim())
+    } catch {}
+    if (owner === null) {
+      let age = 0
+      try {
+        age = Date.now() - fs.statSync(dir).mtimeMs
+      } catch {
+        continue
+      }
+      if (age < OWNERLESS_GRACE_MS) continue
+    } else if (Number.isInteger(owner) && owner > 0 && processAlive(owner)) {
+      continue
+    }
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** The directory, inside a run's overlay root, that holds its per-file tsconfigs. */
+const TSCONFIG_DIR = ".tsl-census"
+
+/**
+ * A fresh scratch directory for this run, owned by this process, with an
+ * overlay of the qadi checkout: `<run>/root` holds one symlink per top-level
+ * entry of `qadiRoot` plus a real `.tsl-census/` directory for the per-file
+ * tsconfigs. The front end opens only a tsconfig under its repository root
+ * (TSL-E001 "Project source outside the repository root"), and the
+ * declaration ids are relative to that root, so the workers take the overlay
+ * as their root: every id, span and module path is the one a tsconfig written
+ * inside qadi gave, and nothing is written there.
+ */
+function createRun(qadiRoot) {
+  fs.mkdirSync(SCRATCH_BASE, { recursive: true })
+  sweepAbandonedRuns()
+  const dir = fs.mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+  fs.writeFileSync(path.join(dir, OWNER_FILE), `${process.pid}\n`)
+  const root = path.join(dir, "root")
+  fs.mkdirSync(root)
+  for (const entry of fs.readdirSync(qadiRoot).sort()) {
+    if (entry === TSCONFIG_DIR) throw new Error(`tsl-census: ${path.join(qadiRoot, entry)} collides with the overlay's tsconfig directory`)
+    fs.symlinkSync(path.join(qadiRoot, entry), path.join(root, entry))
+  }
+  fs.mkdirSync(path.join(root, TSCONFIG_DIR))
+  return { dir, root }
+}
+
+function removeRun(run) {
+  fs.rmSync(run.dir, { recursive: true, force: true })
+}
+
+/**
+ * One ephemeral per-file project in the run's overlay. Opening the WHOLE core
+ * as one project breaks the tsgo RPC session ("context canceled" → name
+ * mismatch) at this scale, while a single file plus its import closure opens
+ * clean. The worker lowers only its assigned file either way (onlyModule).
+ *
+ * The config extends qadi's own tsconfig.base.json — the same options
+ * tsconfig.src.json inherits — because tsconfig.src's `composite: true`
+ * (its lib/packaging bits: outDir/rootDir/tsBuildInfoFile) desyncs the
+ * checker channel on files the base config extracts cleanly (probe,
+ * 2026-09-28: Permission.ts ok via base, broken via src). The task's intent
+ * — qadi's real compiler options, EV-19 — is preserved; the deviation is
+ * recorded in the task handoff. `extends` and `files` are absolute paths
+ * through the overlay's symlinks to the read-only qadi tree.
+ */
+function writeFileTsconfig(run, relSrcDir, file) {
+  const tsconfigPath = path.join(run.root, TSCONFIG_DIR, `${file}.json`)
+  fs.writeFileSync(
+    tsconfigPath,
+    JSON.stringify(
+      {
+        extends: path.join(run.root, "tsconfig.base.json"),
+        compilerOptions: { noEmit: true, types: [] },
+        files: [path.join(run.root, relSrcDir, file)],
+      },
+      null,
+      2,
+    ) + "\n",
+  )
+  return tsconfigPath
 }
 
 // --- worker mode: one file, one fresh process -------------------------------
@@ -93,37 +215,29 @@ export async function measureQadiTimings() {
     .readdirSync(qadiSrc)
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
     .sort()
-  const tsconfigDir = path.join(qadiRoot, "node_modules", ".cache", "tsl-census")
-  fs.mkdirSync(tsconfigDir, { recursive: true })
+  const run = createRun(qadiRoot)
+  const relSrcDir = relOfAbs(qadiSrc, qadiRoot)
   let totalMs = 0
   let totalLoc = 0
   let ok = 0
-  for (const f of files) {
-    const tsconfigPath = path.join(tsconfigDir, `${f}.json`)
-    fs.writeFileSync(
-      tsconfigPath,
-      JSON.stringify(
-        {
-          extends: path.join(qadiRoot, "tsconfig.base.json"),
-          compilerOptions: { noEmit: true, types: [] },
-          files: [path.join(qadiSrc, f)],
-        },
-        null,
-        2,
-      ) + "\n",
-    )
-    const run = spawnSync(
-      process.execPath,
-      ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigPath, qadiRoot, relOfAbs(path.join(qadiSrc, f), qadiRoot)],
-      { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
-    )
-    if (run.status !== 0 || (run.stderr ?? "").includes("panic") || (run.stderr ?? "").includes("name mismatch")) continue
-    try {
-      const worker = JSON.parse(run.stdout.trim().split("\n").filter(Boolean).pop())
-      totalMs += worker.ms
-      totalLoc += worker.loc
-      ok += 1
-    } catch {}
+  try {
+    for (const f of files) {
+      const tsconfigPath = writeFileTsconfig(run, relSrcDir, f)
+      const child = spawnSync(
+        process.execPath,
+        ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigPath, run.root, relOfAbs(path.join(qadiSrc, f), qadiRoot)],
+        { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
+      )
+      if (child.status !== 0 || (child.stderr ?? "").includes("panic") || (child.stderr ?? "").includes("name mismatch")) continue
+      try {
+        const worker = JSON.parse(child.stdout.trim().split("\n").filter(Boolean).pop())
+        totalMs += worker.ms
+        totalLoc += worker.loc
+        ok += 1
+      } catch {}
+    }
+  } finally {
+    removeRun(run)
   }
   return { files, totalMs, totalLoc, ok }
 }
@@ -195,10 +309,11 @@ if (args.includes("--translate")) {
   const started = performance.now()
   const { census, problems, log } = await measureE2e({
     tsconfig: path.join(qadiRoot, project),
-    // Gitignored in the qadi checkout; the generated Lake workspace in it
-    // keeps its `.lake`: Lake's content-hash traces are the build cache (an
+    // In the repository's gitignored `.tmp/` (the qadi checkout is read-only,
+    // T-TRK-16) and kept between runs: the generated Lake workspace keeps its
+    // `.lake`, and Lake's content-hash traces are the build cache (an
     // unchanged TSIR module translates to the same Lean text, not rebuilt).
-    cacheDir: path.join(qadiRoot, "node_modules", ".cache", "tsl-census", "e2e"),
+    cacheDir: path.join(SCRATCH_BASE, "e2e"),
     namespace,
     header: {
       corpus: "qadi",
@@ -234,40 +349,7 @@ const files = fs
   .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
   .sort()
 
-// Ephemeral project file (gitignored everywhere): the whole core opens as
-// ONE project so cross-file symbols resolve; each worker then extracts only
-// its assigned module.
-const tsconfigDir = path.join(qadiRoot, "node_modules", ".cache", "tsl-census")
-fs.mkdirSync(tsconfigDir, { recursive: true })
 const relOf = (abs) => path.relative(qadiRoot, abs).split(path.sep).join("/")
-// One ephemeral per-file project: opening the WHOLE core as one project
-// breaks the tsgo RPC session ("context canceled" → name mismatch) at this
-// scale, while a single file plus its import closure opens clean. The worker
-// lowers only its assigned file either way (onlyModule).
-//
-// The config extends qadi's own tsconfig.base.json — the same options
-// tsconfig.src.json inherits — because tsconfig.src's `composite: true`
-// (its lib/packaging bits: outDir/rootDir/tsBuildInfoFile) desyncs the
-// checker channel on files the base config extracts cleanly (probe,
-// 2026-09-28: Permission.ts ok via base, broken via src). The task's intent
-// — qadi's real compiler options, EV-19 — is preserved; the deviation is
-// recorded in the task handoff.
-function tsconfigFor(file) {
-  const tsconfigPath = path.join(tsconfigDir, `${file}.json`)
-  fs.writeFileSync(
-    tsconfigPath,
-    JSON.stringify(
-      {
-        extends: path.join(qadiRoot, "tsconfig.base.json"),
-        compilerOptions: { noEmit: true, types: [] },
-        files: [path.join(qadiSrc, file)],
-      },
-      null,
-      2,
-    ) + "\n",
-  )
-  return tsconfigPath
-}
 
 // --- legacy census (comparison column) --------------------------------------
 
@@ -300,67 +382,73 @@ let totalMs = 0
 let totalLoc = 0
 let typescriptVersion = null
 
-for (const f of files) {
-  const relFile = relOf(path.join(qadiSrc, f))
-  const run = spawnSync(
-    process.execPath,
-    ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigFor(f), qadiRoot, relFile],
-    { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
-  )
-  // A failed worker is recorded with a STABLE classification, never raw
-  // stderr: the desync/panic point inside the checker varies run to run,
-  // and the canonical JSON must stay byte-identical across runs. The raw
-  // message goes to stdout only.
-  const stderrText = run.stderr ?? ""
-  const panicked =
-    run.status !== 0 || stderrText.includes("panic") || stderrText.includes("name mismatch") || stderrText.includes("context canceled")
-  if (panicked) {
-    panicTotal += 1
-    // The canonical row carries ONE stable marker. Which failure mode a
-    // worker hits (native panic vs channel desync vs nonzero exit) varies
-    // run to run — recording it made the census nondeterministic (review
-    // finding on the rebased branch). Raw detail: stdout only.
-    const stderrLines = stderrText.split("\n")
-    const detail =
-      stderrLines.find((line) => line.startsWith("Error: ")) ??
-      stderrLines.find((line) => line.includes("panic:") || line.includes("name mismatch")) ??
-      ""
-    console.log(`tsl-census: ${f} degraded (extraction-failed)${detail === "" ? "" : `: ${detail.slice(0, 140)}`}`)
-    modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "extraction-failed" })
-    continue
+const run = createRun(qadiRoot)
+const relSrcDir = relOf(qadiSrc)
+try {
+  for (const f of files) {
+    const relFile = relOf(path.join(qadiSrc, f))
+    const child = spawnSync(
+      process.execPath,
+      ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", writeFileTsconfig(run, relSrcDir, f), run.root, relFile],
+      { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
+    )
+    // A failed worker is recorded with a STABLE classification, never raw
+    // stderr: the desync/panic point inside the checker varies run to run,
+    // and the canonical JSON must stay byte-identical across runs. The raw
+    // message goes to stdout only.
+    const stderrText = child.stderr ?? ""
+    const panicked =
+      child.status !== 0 || stderrText.includes("panic") || stderrText.includes("name mismatch") || stderrText.includes("context canceled")
+    if (panicked) {
+      panicTotal += 1
+      // The canonical row carries ONE stable marker. Which failure mode a
+      // worker hits (native panic vs channel desync vs nonzero exit) varies
+      // run to run — recording it made the census nondeterministic (review
+      // finding on the rebased branch). Raw detail: stdout only.
+      const stderrLines = stderrText.split("\n")
+      const detail =
+        stderrLines.find((line) => line.startsWith("Error: ")) ??
+        stderrLines.find((line) => line.includes("panic:") || line.includes("name mismatch")) ??
+        ""
+      console.log(`tsl-census: ${f} degraded (extraction-failed)${detail === "" ? "" : `: ${detail.slice(0, 140)}`}`)
+      modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "extraction-failed" })
+      continue
+    }
+    let worker
+    try {
+      worker = JSON.parse(child.stdout.trim().split("\n").filter(Boolean).pop())
+    } catch {
+      panicTotal += 1
+      modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "worker produced no parsable output" })
+      continue
+    }
+    const extracted = worker.outcomes.filter((o) => o.status === "extracted").length
+    const typeOnly = worker.outcomes.filter((o) => o.status === "typeOnly" || o.status === "reexport").length
+    const refusedRows = worker.outcomes.filter((o) => o.status === "refused")
+    declaredTotal += worker.outcomes.length
+    extractedTotal += extracted
+    typeOnlyTotal += typeOnly
+    refusedTotal += refusedRows.length
+    advisoryTotal += worker.advisoryCount
+    totalMs += worker.ms
+    totalLoc += worker.loc
+    typescriptVersion = worker.typescriptVersion
+    for (const row of refusedRows) {
+      for (const code of row.codes) codeTally.set(code, (codeTally.get(code) ?? 0) + 1)
+    }
+    modules.push({
+      source: f,
+      declared: worker.outcomes.length,
+      extracted,
+      typeOnly,
+      refused: refusedRows.length,
+      advisory: worker.advisoryCount,
+      loc: worker.loc,
+      refusals: refusedRows.map((row) => ({ decl: row.decl, codes: row.codes })),
+    })
   }
-  let worker
-  try {
-    worker = JSON.parse(run.stdout.trim().split("\n").filter(Boolean).pop())
-  } catch {
-    panicTotal += 1
-    modules.push({ source: f, declared: null, extracted: null, typeOnly: null, refused: null, panic: "worker produced no parsable output" })
-    continue
-  }
-  const extracted = worker.outcomes.filter((o) => o.status === "extracted").length
-  const typeOnly = worker.outcomes.filter((o) => o.status === "typeOnly" || o.status === "reexport").length
-  const refusedRows = worker.outcomes.filter((o) => o.status === "refused")
-  declaredTotal += worker.outcomes.length
-  extractedTotal += extracted
-  typeOnlyTotal += typeOnly
-  refusedTotal += refusedRows.length
-  advisoryTotal += worker.advisoryCount
-  totalMs += worker.ms
-  totalLoc += worker.loc
-  typescriptVersion = worker.typescriptVersion
-  for (const row of refusedRows) {
-    for (const code of row.codes) codeTally.set(code, (codeTally.get(code) ?? 0) + 1)
-  }
-  modules.push({
-    source: f,
-    declared: worker.outcomes.length,
-    extracted,
-    typeOnly,
-    refused: refusedRows.length,
-    advisory: worker.advisoryCount,
-    loc: worker.loc,
-    refusals: refusedRows.map((row) => ({ decl: row.decl, codes: row.codes })),
-  })
+} finally {
+  removeRun(run)
 }
 
 // --- canonical output (deterministic: no wall-clock stamps) ------------------
@@ -397,9 +485,10 @@ const census = {
   },
 }
 
-const outDir = path.join(REPO_ROOT, ".reports", "tsl", "census")
-fs.mkdirSync(outDir, { recursive: true })
-fs.writeFileSync(path.join(outDir, "qadi.json"), JSON.stringify(census, null, 2) + "\n")
+const outOverride = argValue("--out")
+const outFile = outOverride === undefined ? path.join(REPO_ROOT, ".reports", "tsl", "census", "qadi.json") : path.resolve(outOverride)
+fs.mkdirSync(path.dirname(outFile), { recursive: true })
+fs.writeFileSync(outFile, JSON.stringify(census, null, 2) + "\n")
 
 // --- report ------------------------------------------------------------------
 
@@ -412,5 +501,5 @@ if (panicTotal > 0) {
 }
 console.log("refusal-code ranking:")
 for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
-console.log(`wrote ${path.relative(REPO_ROOT, path.join(outDir, "qadi.json"))}`)
+console.log(`wrote ${path.relative(REPO_ROOT, outFile)}`)
 void counted

@@ -136,6 +136,7 @@ export const SPAWNING_TESTS = [
   "tests/run-check-known-failures.test.ts",
   "tests/spec-gate.test.ts",
   "tests/tsl-census-e2e.test.ts",
+  "tests/tsl-census-readonly.test.ts",
 ]
 
 const integerEnv = (name: string, fallback: number): number => {
