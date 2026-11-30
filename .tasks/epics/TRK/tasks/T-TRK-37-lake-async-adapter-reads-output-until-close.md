@@ -3,9 +3,9 @@ id: T-TRK-37
 title: "The async lake adapter returns everything lake wrote: oracle-build.test.ts 'processProgramOracleAsync (SIGTERM ignored ...)' and drt.test.ts 'the right version but lake build tsl-oracle fails' stop seeing an empty fake-lake output under load"
 phase: TRK
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf9-impl-T-TRK-37
+claimed_at: "2026-11-30T02:52:47Z"
 size: S
 priority: normal
 depends_on: []
