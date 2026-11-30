@@ -3,7 +3,7 @@ id: T-P5-03c
 title: "DRT support for Effect functions"
 phase: P5
 lane: adapters
-status: claimed
+status: in-progress
 owner: wf9-impl-T-P5-03c
 claimed_at: 2026-11-30T04:07:56Z
 size: M
@@ -21,7 +21,7 @@ evidence: []
 
 # T-P5-03c — DRT support for Effect functions
 
-> **Status:** `todo` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P5-02](T-P5-02-effect-adapter-front.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md)
 
