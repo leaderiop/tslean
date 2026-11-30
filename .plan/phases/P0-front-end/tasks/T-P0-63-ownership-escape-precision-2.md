@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -127,3 +127,19 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
   - **F1**: binding store attributed with the binding's path instead of `null` → 1 fail.
   - Load average during the runs: about 19–29.
 - Open: unchanged from my previous entry. The parameter reassigned to an allocation should be filed for T-P3-05.
+
+### 2026-11-30T04:14Z · wf9-rev-T-P0-63 · review → in-progress (changes requested, round 2)
+- Reviewed `main...tsl/T-P0-63-ownership-escape-precision-2` at 1274e8a9 (main b7575aec). Tracker diff on the branch: empty. Files changed: only `touches` plus this task file. The F1 fix (`store()` re-records a binding store against the local the binding's `elementOf` chain resolves to, path `null`) is correct as written: 20 throwaway TS-extracted probes (nested chains `g → row → c`, `it.a = it`, `Object.assign(it, …)`, `splice`/`unshift` through a binding, a call result stored through a binding, a direct write after a binding store, if-arm and loop variants) are all TSL-E300 where Node diverges; `plainBump` and a fresh store then write are accepted.
+- Re-run: `pnpm vitest run packages/front` → 90 files, 6000 passed. `gen-tsir-goldens.mjs --check` → 50 byte-identical; `gen-corpus-lean.mjs --check` → 135 byte-identical. Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected). Full `pnpm check` not run (not approving). Load average 10–24.
+- Deviations: deduplicated messages / two-code `w.b` control: accepted (reproduced). The `date -u` timestamp: accepted (the earlier entries used local time, UTC+1, labelled Z). The loud refusal of a lone non-fresh binding store: accepted (sound direction, identical on `main`). The open param-reassignment gap: still to be filed for T-P3-05 (not this task's scope).
+- Independent mutations of the fix (`local.ts`, against `ownership-local.test.ts`, 1499 tests):
+  - attribute with the binding's path instead of `null` → 1 fail (killed);
+  - no attribution at all → 6 fail (killed);
+  - **chain walk stops after one step (`break` after the first `target = element.root`) → 0 fail (SURVIVOR)**; it makes `(p) => { const g = [[{ a: { n: 0 } }]]; for (const row of g) for (const c of row) c.a = p; for (const row of g) for (const c of row) c.a.n = 1; return g }` ACCEPTED (Node: the caller's `p.n` is 1);
+  - **binding store attributed only when `!value.unknown` → 0 fail (SURVIVOR)**; it makes `(ps) => { const xs = [{ a: { n: 0 } }]; for (const it of xs) it.a = pick(ps); for (const it of xs) it.a.n = 1; return xs }` with `pick = (xs) => xs[0] ?? { n: 0 }` ACCEPTED (Node: `ps[0].n` is 1);
+  - binding store of the target's own part not marking `selfStored` (filter the target out of `value.locals`) → 0 fail (survivor, equivalent as far as I can find: the read `xs[0].a` is itself an escape of `xs` that precedes every binding write in the loop, so the `it.a = xs[0].a` control is refused by the escape, not by `selfStored`). Not blocking; correct the handoff claim that this control pins `selfStored`.
+- Findings (blocking, tests only; no code change expected):
+  - [ ] **F3, test gap.** Add a control for a store through a NESTED binding (two chain steps: `for (const row of g) for (const c of row) c.a = p`, then a write `c.a.n = 1` through the same nested chain), expected TSL-E300, so the one-step mutation fails. Preferably one fixture extracted from TS plus the synthetic form.
+  - [ ] **F4, test gap.** Add a control for a store of a non-local (`unknown`) value through a binding (`it.a = pick(ps)`, a call result), then a deep write through a binding, expected TSL-E300, so the `!value.unknown` mutation fails.
+  - [ ] Re-run the two mutations above and record them killed.
+- baseline-only: n/a (no full run).
