@@ -602,6 +602,41 @@ declare function takesLenMap(m: ReadonlyMap<string, Len>): void
 export const lenMapArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesLenMap(m)
 declare function takesLenIndex(x: { readonly [k: string]: Len }): void
 export const lenIndexArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => takesLenIndex(x)
+// The argument's own key and value types filter a union at a Map key or value (R2: the members the argument is assignable to, a bare `T`
+// read as its constraint), so a member the relation cannot take apart (a record beside an `any` field, R9b) does not mask the flow at `T`.
+// The mapper refuses each of these parameter types as instantiated (a union of a record with another member), so the `Len` controls
+// are refused by that residual, as the non-generic `takesLenOrHolderMap` / `takesLenOrHolderIndex` are: no accepted control exists.
+declare function takesMapOrHolder<T extends Len>(m: ReadonlyMap<string, T | { readonly inner: Len; readonly tag?: any }>): void
+export const mapOrHolderArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesMapOrHolder(m)
+export const mapOrHolderLens = (m: ReadonlyMap<string, Len>): void => takesMapOrHolder(m)
+declare function takesIndexOrHolder<T extends Len>(x: { readonly [k: string]: T | { readonly inner: Len; readonly tag?: any } }): void
+export const indexOrHolderArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => takesIndexOrHolder(x)
+export const indexOrHolderLens = (x: { readonly [k: string]: Len }): void => takesIndexOrHolder(x)
+declare function takesKeyOrHolder<T extends Len>(m: ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, string>): void
+export const keyOrHolderStrings = (m: ReadonlyMap<string, string>): void => takesKeyOrHolder(m)
+// A key the relation cannot take apart (residual) beside a value with a flow: the flow decides, as in every other rule (R1, R4, R5).
+declare function takesOpaqueKeyMap<T extends Len>(m: ReadonlyMap<{ readonly length: number; readonly tag?: Len; readonly meta?: any }, T>): void
+export const opaqueKeyArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesOpaqueKeyMap(m)
+export const opaqueKeyLens = (m: ReadonlyMap<string, Len>): void => takesOpaqueKeyMap(m)
+// A string and a number index signature: the string one holds every value (`x[k]` for any key), so it is the one related.
+declare function takesTwoIndex<T extends Len>(x: { readonly [k: string]: Len; readonly [n: number]: T }): void
+export const twoIndexArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => takesTwoIndex(x)
+export const twoIndexLens = (x: { readonly [k: string]: Len }): void => takesTwoIndex(x)
+// A callback value whose type parameter occurs only where the callee PASSES it: R8 (no record reachable in a value of the type: it does not
+// look at what a callback is given) would relate the index signature vacuously, so the Map comparison runs first and finds the array the
+// callee passes as `extra` (as R6 finds it below the instantiated reading's Map).
+declare function takesIndexOfCallbacks<T extends Len>(x: { readonly [k: string]: (item: T, extra: ReadonlyArray<number>) => void }): void
+export const indexOfCallbacksLens = (x: { readonly [k: string]: (item: Len, extra: Len) => void }): void => takesIndexOfCallbacks(x)
+export const indexOfCallbacksArrays = (x: { readonly [k: string]: (item: Len, extra: ReadonlyArray<number>) => void }): void => takesIndexOfCallbacks(x)
+// With no type parameter the Map comparison of the declared reading does not run: the instantiated reading is T-FLOW-11's (the mapper
+// refuses the parameter type, R9b), even where relating the values alone would accept.
+declare function takesLenOrHolderMap(m: ReadonlyMap<string, Len | { readonly inner: Len; readonly tag?: any }>): void
+export const lenOrHolderMapLens = (m: ReadonlyMap<string, Len>): void => takesLenOrHolderMap(m)
+declare function takesLenOrHolderIndex(x: { readonly [k: string]: Len | { readonly inner: Len; readonly tag?: any } }): void
+export const lenOrHolderIndexLens = (x: { readonly [k: string]: Len }): void => takesLenOrHolderIndex(x)
+// A union of two Maps does not map, so the argument is skipped with and without the type parameter (T-FLOW-33).
+export const unionMapArrays = (m: ReadonlyMap<string, number[]> | Map<string, ReadonlyArray<number>>): void => takesNestedMap(m)
+export const unionLenMapArrays = (m: ReadonlyMap<string, number[]> | Map<string, ReadonlyArray<number>>): void => takesLenMap(m)
 // Pinned gaps (accepted, Node loses `length`), each the same with and without the type parameter, so not this reading's:
 // `Readonly<Record<string, Len>>` with array values is accepted as instantiated too (T-FLOW-33), and a recursive constraint whose base
 // constraint mentions the type parameter (`Sized<T>`) is not taken apart at the top either (T-FLOW-34).

@@ -912,6 +912,19 @@ describe("a parameter that mentions a constrained type parameter is related thro
     // The same parameters with no type parameter: refused by R1 as T-FLOW-11 relates them (no constraint is named).
     ["lenMapArrays", "takesLenMap", "m", 1, "(Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
     ["lenIndexArrays", "takesLenIndex", "x", 1, "(Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    // The argument's own key and value types filter a union at a Map key or value (R2, a bare `T` read as its constraint): the record
+    // beside an `any` field (which the relation cannot take apart, R9b) is no candidate, so it does not mask the flow at `T`. Without them
+    // every member is a candidate, the residual decides the declared reading, and the instantiated residual is reported instead.
+    ["mapOrHolderArrays", "takesMapOrHolder", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["indexOrHolderArrays", "takesIndexOrHolder", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["keyOrHolderStrings", "takesKeyOrHolder", "m", 1, `(Map<string, string>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
+    // A residual key beside a value with a flow: the flow decides (a residual-first choice reports the instantiated residual).
+    ["opaqueKeyArrays", "takesOpaqueKeyMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    // A string and a number index signature: the string one (`Len`, no type parameter) is related, so no constraint is named.
+    ["twoIndexArrays", "takesTwoIndex", "x", 1, "(Map<string, number[]>) into its parameter type Len at `(value)`: the value there is an array", xss],
+    // A callback type parameter only where the callee passes it: the Map comparison runs before R8 (which would relate the type vacuously
+    // and leave the flow to the instantiated reading, reported into `Map<string, (Len, number[]) => void>`). Node: the callee passes `[1, 2]`.
+    ["indexOfCallbacksLens", "takesIndexOfCallbacks", "x", 1, "(Map<string, (Len, Len) => void>) into its parameter type Len at `(value).(param 2)`: the value there is an array", [[1, 2]]],
     // The constrained `T` still bites beside an unconstrained `U` that stands for a `Len`.
     ["eitherOnlyLen", "takesEitherOnly", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     // The same callees with arguments the constraint already holds: accepted, and Node keeps `length`.
@@ -929,6 +942,7 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedMutableMapLens", "takesNestedMutableMap", "m", 1, undefined, lens],
     ["nestedMapKeyLens", "takesNestedMapKey", "m", 1, undefined, lens],
     ["nestedIndexLens", "takesNestedIndex", "x", 1, undefined, lens],
+    ["indexOfCallbacksArrays", "takesIndexOfCallbacks", "x", 1, undefined, []],
     // An unconstrained `U` stands for its instantiation (`readonly number[]`, inferred or explicit): `x: T | U` may be a `U`, which the
     // callee cannot take for a `Len`, so the array is related to that member (R2). Left as declared, `U` would take no argument and the
     // array would be related to the `T` member only (refused): these two rows are what the instantiation decides.
@@ -970,16 +984,42 @@ describe("a parameter that mentions a constrained type parameter is related thro
   //  - A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`): the constraint `Sized<T>` is related
   //    with no substitution below it, as at the top (`chainTopArray`, T-FLOW-22), and no rule takes `Sized<T>` apart; relating it WITH the
   //    substitution below (`T` read as `Sized<T>` again) takes it apart no further. T-FLOW-34 (C01.28).
+  //  - A union of two Maps (`unionMapArrays`, `unionLenMapArrays`) does not map, so the argument is skipped: T-FLOW-33 (C01.27).
   it.each([
     ["nestedRecord", "takesNestedRecord"],
     ["nestedRecordLens", "takesNestedRecord"],
     ["lenRecordArrays", "takesLenRecord"],
     ["nestedChain", "takesNestedChain"],
     ["chainTopArray", "takesChainTop"],
+    // A union of two Maps does not map: the argument is skipped with and without the type parameter (T-FLOW-33).
+    ["unionMapArrays", "takesNestedMap"],
+    ["unionLenMapArrays", "takesLenMap"],
   ] as const)("%s is accepted (a pinned gap or its control, filed)", async (name, callee) => {
     await callFlowsFixture(({ ctx, callOf }) => {
       expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
       expect(ctx.diagnostics).toEqual([])
+    })
+  })
+
+  // The `Len` controls of the union and two-index rows above, and the non-generic forms: the mapper refuses each parameter type as
+  // instantiated (a union of a record with another member; two index signatures), so the instantiated reading reports that residual
+  // (R9b) and no accepted control exists for these shapes. The declared reading finds no flow (Node keeps `length`) and leaves it. With
+  // no type parameter the Map comparison of the declared reading does not run (`lenOrHolderMapLens`, `lenOrHolderIndexLens`): relating
+  // the values alone would accept them, but T-FLOW-11's outcome stands.
+  it.each([
+    ["mapOrHolderLens", "takesMapOrHolder", "ReadonlyMap<string, Len | { readonly inner: Len; readonly tag?: any; }>"],
+    ["indexOrHolderLens", "takesIndexOrHolder", "{ readonly [k: string]: Len | { readonly inner: Len; readonly tag?: any; }; }"],
+    ["opaqueKeyLens", "takesOpaqueKeyMap", "ReadonlyMap<{ readonly length: number; readonly tag?: Len; readonly meta?: any; }, Len>"],
+    ["twoIndexLens", "takesTwoIndex", "{ readonly [k: string]: Len; readonly [n: number]: Len; }"],
+    ["lenOrHolderMapLens", "takesLenOrHolderMap", "ReadonlyMap<string, Len | { readonly inner: Len; readonly tag?: any; }>"],
+    ["lenOrHolderIndexLens", "takesLenOrHolderIndex", "{ readonly [k: string]: Len | { readonly inner: Len; readonly tag?: any; }; }"],
+  ] as const)("%s is refused by the instantiated residual, not by a flow (no accepted control exists)", async (name, callee, typeText) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      expect(found?.code, name).toBe("TSL-E305")
+      expect(found?.message).toContain(`the parameter type \`${typeText}\` of ${callee} (a object type the mapper refuses) cannot be related to argument 1`)
+      expect(found?.message).not.toContain("structural flow")
+      expect(lost(lens), `Node: ${name} keeps length`).toBe(false)
     })
   })
 
