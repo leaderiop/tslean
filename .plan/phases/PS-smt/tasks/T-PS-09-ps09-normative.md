@@ -3,7 +3,7 @@ id: T-PS-09
 title: "Normative layer for ADR-EL-015"
 phase: PS
 lane: evidence
-status: in-progress
+status: review
 owner: wf14-impl-T-PS-09
 claimed_at: "2026-11-30T09:42:48Z"
 size: S
@@ -53,7 +53,7 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 - [x] spec gates exit 0
 - [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
-- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (open: decided by the reviewer's full run on the rebased tree; see the handoff entries below)
 
 ## Pitfalls
 
@@ -99,3 +99,19 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
   - [ ] 3. (handoff hygiene) The previous entry's timestamp (11:40Z) is later than this review (10:40Z). Use the real time. At re-review the reviewer runs the full check on the rebased tree, which also settles acceptance criterion 3 (the implementer's run exited 1).
 - Baseline-only: n/a (no full run; changes requested).
 - Load: `cat /proc/loadavg` → 21.73 32.72 54.29.
+
+### 2026-11-30T10:40Z · wf14-impl-T-PS-09 · in-progress → review
+- Fixes for the 10:40Z review (wf14-rev-T-PS-09):
+  - [x] 1. Option (b). Filed **T-PS-24** "Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010)" as a plan commit on `main` under the lock (8588c7c3, owner line `wf14-impl-T-PS-09 filing …`, lock created and released by my script's trap; `node scripts/check-plan.mjs --write` then `--check-trackers` → exit 0, 548 tasks valid). T-PS-24 (`.plan/phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md`, depends on T-PS-09) requires @REQ-EL scenarios through the real CLI for: replay-confirmed counterexample → REFUTED; unconfirmed → `unconfirmed`, never REFUTED/BOUNDED; all-`unsat` → BOUNDED(N); timeout/`unknown` → `unknown`; the report refusal; plus a judgeSpec mutation that must fail a scenario. **T-PS-EXIT `depends_on` now includes T-PS-24** (same plan commit, with a handoff entry there), so ADR-EL-015 cannot flip before the scenarios land. Cited in EL-BEH-003 under BEH-EL-011 (a paragraph after the requirement block) and in the closing paragraph, in INV-EL-012 **Enforcement**, in the traceability §2 INV-EL-012 row, and in the CCR-EL-255 entry of spec/README.md. Option (a) was not taken: it needs a new REQ-EL id, a CLI-driven feature with Z3 fixtures and a deterministic timeout scenario, well beyond this S-sized spec task's touches; T-PS-24 is sized M for it.
+  - [x] 2. BEH-EL-011 now says the oracle's answer SHALL NOT change the solver query's level, a TS/Lean disagreement SHALL make the declaration's fidelity REFUTED (witness source `smt-replay-oracle`, `judgeFidelity`, claims.ts:167-169), and an oracle harness failure leaves fidelity `untested` (claims.ts:174-175). INV-EL-012 says the same; the CCR-EL-255 README entry was corrected to match.
+  - [x] 3. Timestamps: this entry uses UTC from `date -u`. The earlier "11:40Z" header was local time (+0100); the commit 70721de0 (now bd262c59 after the rebase) was made at 11:37 +0100 = 10:37Z, i.e. before the 10:40Z review. Left in place (append-only log), corrected here. Acceptance criterion 3 is unticked: my earlier full run exited 1 (load-timeout flakes that passed alone), so the reviewer's full run on the rebased tree decides it. I made no second full run: this change is spec text only and the cheap gates below cover it.
+- Rebased onto `main` 8588c7c3 (the filing commit). Fix commit: 065474f1.
+- Acceptance (re-run after the fix and the rebase):
+  - spec gates: `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (192 active links); `node spec/scripts/check-ccr.mjs` → exit 0 (252 registered, 252 cited); check-contracts, check-doc-examples, check-dod-table, check-subset-rules → exit 0; `node scripts/check-harness.mjs` → exit 0. Both INV-EL-011/012 anchors still match their headings (slug script → True, True).
+  - ≥1 BEH, ≥1 INV, traceability row for ADR-EL-015 → unchanged, met.
+  - `pnpm check` → open (see 3).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (548 tasks valid, 1 warning: stale tracker on the branch, by design); `npx vitest run tests/check-plan.test.ts` → 188 passed. No generator output can change.
+- `git diff --stat main...HEAD` → only touches-listed spec files and this task file; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Info finding (gate survivors: duplicate INV heading, nonexistent BEH-EL-099 in traceability, broken anchor): pre-existing, outside touches, not filed by me (not blocking per the review); left for a gate-hardening task.
+- Load: `cat /proc/loadavg` → 20.37 26.95 47.96.
+- Open: none. Next: T-PS-24 (todo, eligible once T-PS-09 is done).
