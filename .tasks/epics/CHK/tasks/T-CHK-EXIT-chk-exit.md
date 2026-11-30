@@ -3,7 +3,7 @@ id: T-CHK-EXIT
 title: "Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CHK
 lane: process
-status: in-progress
+status: blocked
 owner: wf16-impl-T-CHK-EXIT
 claimed_at: 2026-11-30T22:09:45Z
 size: S
@@ -80,26 +80,26 @@ None.
 - **Deleted:** none here. This task verifies that the ratchet cases of `front-hygiene.test.ts` and T-CHK-03's interim tuple case in `types.test.ts` are gone.
 
 ## Acceptance criteria
-- [ ] Hygiene gate: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `pnpm vitest run packages/front/test/front-hygiene.test.ts` → all pass, with one planted case per rule and the planted-import typecheck case.
-- [ ] Counts (D-09 Verification):
+- [x] Hygiene gate: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `pnpm vitest run packages/front/test/front-hygiene.test.ts` → all pass, with one planted case per rule and the planted-import typecheck case.
+- [x] Counts (D-09 Verification):
   - `rg -nE 'checker\.[a-zA-Z]+\(' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
   - `rg -nU 'as unknown as \{[^}]*\b(getTarget|getSymbol|getAliasSymbol|elementFlags|objectFlags|hasRestParameter|flags|valueDeclaration|declarations|intrinsicName)\b' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
   - `rg -nE '1 << [0-9]|flags[^&;]*& *(0[bx])?[0-9]' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match;
   - `rg -nE '\b(TypeFlags|SymbolFlags|ObjectFlags|ElementFlags|SignatureFlags|SignatureKind|NodeFlags)\.' packages/front/src | rg -v '^packages/front/src/tsapi'` → no match.
-- [ ] Only the adapter names TypeScript: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok` (its `ts-import` rule covers every syntax and every non-test source under `packages/**`; the bare `from "typescript` grep is blind to `import(`, `require(`, `typeof import(` and a quoted package name, T-CHK-15), and `rg -ln '["'"'"'`]@?typescript["'"'"'/`]' packages/*/src` → `packages/front/src/tsapi.ts` only.
-- [ ] T-P0-67 behaviour:
+- [x] Only the adapter names TypeScript: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok` (its `ts-import` rule covers every syntax and every non-test source under `packages/**`; the bare `from "typescript` grep is blind to `import(`, `require(`, `typeof import(` and a quoted package name, T-CHK-15), and `rg -ln '["'"'"'`]@?typescript["'"'"'/`]' packages/*/src` → `packages/front/src/tsapi.ts` only.
+- [x] T-P0-67 behaviour:
   - `(p: readonly [number, string]) => p[0]` extracts to TSIR `tuple`, and its Lean agrees with Node;
   - `[number, ...string[]]` is refused, naming `rest`;
   
   `pnpm vitest run packages/front/test/tuple-types.test.ts packages/translate/test/tuples.test.ts` → all pass. T-P0-67 has `status: done`.
-- [ ] Detached mapping: `rg -n 'withScratch|scratchMap' packages/front/src` → no match; `pnpm vitest run packages/front/test/types-detached.test.ts` → all pass.
+- [x] Detached mapping: `rg -n 'withScratch|scratchMap' packages/front/src` → no match; `pnpm vitest run packages/front/test/types-detached.test.ts` → all pass.
 - [ ] Panic containment exists once: `rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` lists no containment of a checker call. Any other `catch` is listed in the report with its purpose.
-- [ ] Performance: the report quotes T-CHK-07's before and after medians, both ratios ≤ 1.10.
-- [ ] `pnpm vitest run packages/front/test` → all pass on `main`.
-- [ ] The four glossary rows are present: `rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene ratchet)\*\*" .plan/GLOSSARY.md` → 4 matches.
-- [ ] `.tasks/reports/CHK-exit.md` exists with the eight sections.
+- [x] Performance: the report quotes T-CHK-07's before and after medians, both ratios ≤ 1.10.
+- [x] `pnpm vitest run packages/front/test` → all pass on `main`.
+- [x] The four glossary rows are present: `rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene ratchet)\*\*" .plan/GLOSSARY.md` → 4 matches.
+- [x] `.tasks/reports/CHK-exit.md` exists with the eight sections.
 - [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
 - A `catch` outside `tsapi.ts` may be legitimate, for example `containFailure`'s lowering rollback. The check is that none *contains a checker call*. Read each one.
@@ -113,3 +113,26 @@ Section 8 of `CHK-exit.md` ("Honest residuals") records, each with its evidence:
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T23:59Z · wf16-impl-T-CHK-EXIT · in-progress → blocked (on T-CHK-48)
+- Did: measured every D-09 CHK gate on `main` `7c77ba89` (branch `tsl/T-CHK-EXIT-chk-exit`, code identical to `main`); wrote `.tasks/reports/CHK-exit.md` (sections 1-8 as required, plus 9 CCR); appended the four glossary rows in alphabetical position; resolved the 2026-10-05 amendment (tuple limits measured, EL-COMP-016 `TupleType` row gains the missing sentence, CCR-EL-256 reserved at the claim).
+- Scope amendment (§6.3): touches += `spec/components/016-construct-coverage.md`, `spec/README.md` (the amendment's "adds the sentence" branch; no active task touches either, the README cell is append-only).
+- **Gate failed, filed (Pitfalls: "a failed gate … becomes a new finding"):** "panic containment exists once" finds four bare catch-alls around checker-reaching code that swallow every error, not only `CheckerPanicError`: `mono.ts:448` (`planMonomorphizationSafe`), `mono.ts:504` (planner call walk), `lower/module.ts:252` (planner `mapArg`), `lower/module.ts:1031` (`mapBinding`). No native panic reaches them (tsapi `contain`), every fallback is a refusal (sound), but a defect reads as a checker panic: T-CHK-41's class (C09.44). Filed as C09.51 / T-CHK-48 in plan commit `7c77ba89` under the lock (FINDINGS row, CHK README rows, T-CHK-EXIT `depends_on` += T-CHK-48; `--check-trackers` exit 0). Every other catch outside `tsapi.ts` is listed in report 1.6 with its purpose.
+- Amendment finding: limit (1) as written is stale. `filter`/`map`/`flatMap` on a tuple receiver are refused `TSL-E500` by the translator (not opaque externals that elaborate); `reverse`/`sort` on a mutable tuple are `TSL-E313` (front). Limit (2) confirmed: `[num, ShapeC] → [num, Shape]` (declaration and parameter), `[num, str] → [num, str | undefined]`, `[num, num] → num[]` all `TSL-E512`. EL-COMP-008 rev 1.34 already stated both; EL-COMP-005 §6.1 defers to it; EL-COMP-016 did not, now does (rev 1.9).
+- Acceptance:
+  - [x] hygiene: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok` exit 0; `pnpm vitest run packages/front/test/front-hygiene.test.ts` → 1 file, 625 passed, exit 0 (18 rules, self-test iterates `ruleNames()`; planted-import typecheck cases present)
+  - [x] counts: the four `rg` (as `rg -n -e`, ripgrep 15.2.0 `-E` is `--encoding`) → exit 1, exit 1, exit 1, exit 1 (no match)
+  - [x] only the adapter names TypeScript: hygiene ok; `rg -ln '["'"'"'`]@?typescript["'"'"'/`]' packages/*/src` → `packages/front/src/tsapi.ts` only
+  - [x] T-P0-67: `pnpm vitest run packages/front/test/tuple-types.test.ts packages/translate/test/tuples.test.ts` → 2 files, 33 passed (17 + 16), exit 0; `first(p: readonly [number, string])` (translate fixture :11, Node vs Lean `#guard`), `withRest(p: [number, ...string[]])` (front fixture :23, "tuple with a rest member"); T-P0-67 `status: done`; `.tasks/TRACKER.md` §4 `| T-P0-67 | done | T-CHK-06 | done |`
+  - [x] detached: `rg -n 'withScratch|scratchMap' packages/front/src` → exit 1; `pnpm vitest run packages/front/test/types-detached.test.ts` → 14 passed, exit 0
+  - [ ] panic containment: FAILED (four catch-alls), filed C09.51 / T-CHK-48 (above)
+  - [x] performance: report 1.7 and 6 quote T-CHK-07's medians: implementer 0.89 / 0.83, reviewer 0.99 / 1.06, all ≤ 1.10 (an informational re-run at load 28-53 is not a ratio)
+  - [x] `pnpm vitest run packages/front/test` → 95 files, 7073 passed, exit 0 (312 s)
+  - [x] glossary: `rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene ratchet)\*\*" .plan/GLOSSARY.md` → 4 matches (lines 12, 17, 22, 35)
+  - [x] report exists with the eight sections (+ section 9, CCR)
+  - [ ] `pnpm check`: not run; deferred to the final tree after T-CHK-48 (this branch changes no code, test, script or config; T-CHK-48 does)
+  - [x] `node .tasks/tracker.mjs` on `main` → "252 tasks, 261 findings, 12 decisions valid" exit 0; `node scripts/check-plan.mjs` (branch) → 550 valid, 2 stale-tracker warnings (by design), exit 0
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `node spec/scripts/check-registries.mjs` → 5 OK; `check-links` → 192 OK; `check-ccr` → 253 registered, 253 cited, OK (`main`: 252; CCR-EL-256 registered in `spec/README.md` and cited in EL-COMP-016).
+- Diff: `git diff --stat main...HEAD` → `.plan/GLOSSARY.md`, `.tasks/epics/CHK/tasks/T-CHK-EXIT-chk-exit.md`, `.tasks/reports/CHK-exit.md`, `spec/README.md`, `spec/components/016-construct-coverage.md`; no tracker.
+- Unblocking condition: T-CHK-48 `done`. Then rebase onto `main`, re-run report 1.6 (`rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'`, every checker-failure catcher outside `tsapi.ts` catches `CheckerPanicError` only), tick that box, run the full `pnpm check` once, set `status: review`.
+- Open: none else. Probe fixture under `.tmp/` (ignored) only.
