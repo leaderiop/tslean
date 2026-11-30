@@ -131,3 +131,4 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Baseline-only: yes.
 - Load: `cat /proc/loadavg` → 35.46 38.33 39.01.
 - Open: none. Next: T-PS-24 (now eligible).
+- Main moved before the merge (8588c7c3 → e0af9e57: T-TRK-37 in packages/cli/src/lean/toolchain.ts + oracle-build.test.ts, a T-CHK-47 task file); rebased onto e0af9e57 (no conflict). Per §9 "If main moved" (the new commits do not touch spec/ or this task's files): `pnpm typecheck:packages` → 0; `node scripts/check-plan.mjs` → 0 (548 valid); check-registries/links/ccr → 0; `npx vitest run packages/cli/test/oracle-build.test.ts` → 30 passed. No full re-run (no shared package with this spec-only diff).
