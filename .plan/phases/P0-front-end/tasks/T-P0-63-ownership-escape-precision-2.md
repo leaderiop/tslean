@@ -103,7 +103,7 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
   - [ ] After the fix, re-run the five mutation probes above plus the F2 mutation and record them.
 - baseline-only: n/a (no full run).
 
-### 2026-11-30T05:40Z · wf9-impl-T-P0-63 · in-progress → review
+### 2026-11-30T04:03Z · wf9-impl-T-P0-63 · in-progress → review (date -u at writing; the two entries above carry later clock times)
 - Did (review F1, F2). `store()` in `collect` (`packages/front/src/ownership/local.ts`) now also attributes a store made THROUGH a `for...of` binding (an assign target or a mutating-call operand rooted at the binding: `it.a = p`, `row.push(p)`, `it.a.k = p`) to the local that the binding's `elementOf` chain resolves to, with path `null` (any slot). It goes through the same `record` as a direct store, so `contents` (and `holdsShared` in `argumentOwnershipOracle`) and `selfStored` see it too: a binding store of a part of the array (`it.a = xs[0].a`) marks `xs` self-stored. The binding's own store is kept as before. A binding's `elementOf` is set before its loop body is walked, and mutating calls are recorded after the whole scan, so the chain is always known at the store.
 - Tests (`ownership-local.test.ts`, block "ownership escape precision II (T-P0-63)"):
   - six new fixture functions extracted from TS in `fixtures/ownership-local/input.ts`, all TSL-E300: the five F1 shapes (`storeThenWriteViaBinding`, `storeAndWriteViaBinding`, `pushThenWriteViaBinding`, `storeLocalTwiceViaBinding`, `storeDeepViaBinding`) and the F2 shape (`pushFieldThenWriteViaBinding`).
