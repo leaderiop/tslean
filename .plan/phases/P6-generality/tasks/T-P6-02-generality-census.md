@@ -3,9 +3,9 @@ id: T-P6-02
 title: "Generality census and construct-gap ranking"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf9-impl-T-P6-02
+claimed_at: 2026-11-30T04:55:35Z
 size: M
 priority: normal
 depends_on: [T-P6-01, T-P2-12]
