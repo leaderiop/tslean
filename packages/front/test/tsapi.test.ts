@@ -509,6 +509,8 @@ describe("typeArgumentsOf and mentionsTypeParameter (T-FLOW-29)", () => {
     ["viaNestedMaker", 0, true],
     ["viaNestedBox", 0, true],
     ["viaNestedObject", 0, true],
+    // Only through an index signature's value (no property, no signature).
+    ["viaNestedIndex", 0, true],
     ["viaConstrained", 0, true],
     // A mapped type is taken to mention one (its template is not expanded).
     ["viaPartial", 0, true],

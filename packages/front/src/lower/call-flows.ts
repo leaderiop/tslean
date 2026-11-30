@@ -194,7 +194,7 @@ function relate(walk: Walk, site: Site, param: CheckerType, depth: number): Sett
     const verdict = relate({ ...walk, substitution: undefined }, site, substitute.type, depth + 1)
     return substitute.k === "constraint" && verdict.k === "flow" ? { ...verdict, through: substitute.name } : verdict
   }
-  for (const rule of [mappedRule, unionRule, intersectionRule, libContainerRule, tupleRule, signatureRule, indexRule, fieldRule, inertRule]) {
+  for (const rule of [mappedRule, unionRule, intersectionRule, libContainerRule, tupleRule, signatureRule, indexRule, keyedRule, fieldRule, inertRule]) {
     const verdict = rule(walk, site, param, depth)
     if (verdict !== NOT_APPLICABLE) return verdict
   }
@@ -538,6 +538,38 @@ function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     if (verdict.k === "residual") residual ??= verdict
   }
   return residual ?? related("R1")
+}
+
+/** R1's Map comparison in the declared reading (T-FLOW-29): a Map or index-signature parameter type that mentions a substituted type
+ * parameter (`ReadonlyMap<string, T>`, `{ readonly [k: string]: T }`), which the mapper therefore does not read, against a Map argument
+ * (a `Map`, a `ReadonlyMap` or an index-signature object): the argument's keys against the parameter's key type and its values against
+ * the value type, as R1 compares two mapped Maps (at `(key)`, `(value)`). An index signature's keys are strings or numbers (inert). */
+function keyedRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
+  if (!mentionsSubstituted(walk, param)) return NOT_APPLICABLE
+  const arg = unaliased(site.mapped, decls(walk))
+  if (arg.k !== "map") return NOT_APPLICABLE
+  const sides = keyedSides(walk, param)
+  if (sides === undefined) return NOT_APPLICABLE
+  const source = keyedSides(walk, site.source)
+  const verdicts: Settled[] = []
+  if (sides.key !== undefined) verdicts.push(below(relate(walk, { mapped: arg.key, source: source?.key }, sides.key, depth + 1), "(key)"))
+  verdicts.push(below(relate(walk, { mapped: arg.value, source: source?.value }, sides.value, depth + 1), "(value)"))
+  const flow = verdicts.find((verdict) => verdict.k === "flow")
+  return flow ?? verdicts.find((verdict) => verdict.k === "residual") ?? related("R1")
+}
+
+/** The key and value types of a `Map` / `ReadonlyMap` reference (its type arguments), or the value type of an object type's index
+ * signature (the string one first; no key type: an index key is a string or a number). */
+function keyedSides(walk: Walk, type: CheckerType | undefined): { readonly key: CheckerType | undefined; readonly value: CheckerType } | undefined {
+  if (type === undefined || walk.adapter.typeFacts(type).has("union")) return undefined
+  const name = certain(() => walk.adapter.referenceName(type))
+  if (name === "Map" || name === "ReadonlyMap") {
+    const [key, value] = certain(() => walk.adapter.typeArguments(type)) ?? []
+    return key === undefined || value === undefined ? undefined : { key, value }
+  }
+  const infos = certain(() => walk.adapter.indexInfos(type))
+  const info = infos.find((candidate) => candidate.key === "string") ?? infos[0]
+  return info === undefined ? undefined : { key: undefined, value: info.value }
 }
 
 /** True in the declared reading when `type` mentions a type parameter the substitution replaces. */

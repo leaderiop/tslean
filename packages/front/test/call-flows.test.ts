@@ -904,6 +904,16 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedBox", "takesNestedBox", "b", 1, `(RecordValue-<digest>) into its parameter type Len${through("T")} at \`value\`: the value there is an array`, [[1, 2]]],
     ["eitherArray", "takesEither", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     ["lenOrHolderArray", "takesLenOrHolder", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
+    // A Map's values and keys, an index signature's values (`m.values()`, `m.keys()`, `x[k]`): R1's Map comparison in the declared reading.
+    ["nestedMap", "takesNestedMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["nestedMutableMap", "takesNestedMutableMap", "m", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["nestedMapStringKeys", "takesNestedMapKey", "m", 1, `(Map<string, string>) into its parameter type Len${through("T")} at \`(key)\`: the value there is a string`, ["ab"]],
+    ["nestedIndex", "takesNestedIndex", "x", 1, `(Map<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    // The same parameters with no type parameter: refused by R1 as T-FLOW-11 relates them (no constraint is named).
+    ["lenMapArrays", "takesLenMap", "m", 1, "(Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    ["lenIndexArrays", "takesLenIndex", "x", 1, "(Map<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    // The constrained `T` still bites beside an unconstrained `U` that stands for a `Len`.
+    ["eitherOnlyLen", "takesEitherOnly", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
     // The same callees with arguments the constraint already holds: accepted, and Node keeps `length`.
     ["nestedLens", "takesNestedBound", "ls", 1, undefined, lens],
     ["nestedMutableLens", "takesNestedMutable", "ls", 1, undefined, lens],
@@ -915,6 +925,15 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedVisitorLens", "takesNestedVisitor", "ls", 1, undefined, lens],
     ["eitherLen", "takesEither", "l", 1, undefined, [lens[0]]],
     ["lenOrHolderLen", "takesLenOrHolder", "l", 1, undefined, [lens[0]]],
+    ["nestedMapLens", "takesNestedMap", "m", 1, undefined, lens],
+    ["nestedMutableMapLens", "takesNestedMutableMap", "m", 1, undefined, lens],
+    ["nestedMapKeyLens", "takesNestedMapKey", "m", 1, undefined, lens],
+    ["nestedIndexLens", "takesNestedIndex", "x", 1, undefined, lens],
+    // An unconstrained `U` stands for its instantiation (`readonly number[]`, inferred or explicit): `x: T | U` may be a `U`, which the
+    // callee cannot take for a `Len`, so the array is related to that member (R2). Left as declared, `U` would take no argument and the
+    // array would be related to the `T` member only (refused): these two rows are what the instantiation decides.
+    ["eitherOnlyArrays", "takesEitherOnly", "xs", 1, undefined, []],
+    ["eitherOnlyExplicit", "takesEitherOnly", "xs", 1, undefined, []],
     // A constraint that holds no declared record (`{}`) finds nothing: inferred, the instantiated reading accepts; explicit (`<Len>`), it
     // refuses as T-FLOW-11 did (no constraint is named).
     ["nestedLooseInferred", "takesNestedLoose", "xss", 1, undefined, []],
@@ -942,6 +961,25 @@ describe("a parameter that mentions a constrained type parameter is related thro
       expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
       expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
       expect(lost(value), `Node: ${name} loses length`).toBe(true)
+    })
+  })
+
+  // Pinned gaps, NOT this reading's: each is accepted with and without the type parameter, while Node loses `length` in the callee.
+  //  - `Readonly<Record<string, T>>` (`nestedRecord`) is accepted as the non-generic `Readonly<Record<string, Len>>` is (`lenRecordArrays`):
+  //    T-FLOW-33 (C01.27).
+  //  - A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`): the constraint `Sized<T>` is related
+  //    with no substitution below it, as at the top (`chainTopArray`, T-FLOW-22), and no rule takes `Sized<T>` apart; relating it WITH the
+  //    substitution below (`T` read as `Sized<T>` again) takes it apart no further. T-FLOW-34 (C01.28).
+  it.each([
+    ["nestedRecord", "takesNestedRecord"],
+    ["nestedRecordLens", "takesNestedRecord"],
+    ["lenRecordArrays", "takesLenRecord"],
+    ["nestedChain", "takesNestedChain"],
+    ["chainTopArray", "takesChainTop"],
+  ] as const)("%s is accepted (a pinned gap or its control, filed)", async (name, callee) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
+      expect(ctx.diagnostics).toEqual([])
     })
   })
 

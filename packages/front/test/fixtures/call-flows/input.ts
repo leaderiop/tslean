@@ -584,6 +584,34 @@ export const nestedBoxLen = (b: Box<Len>): void => takesNestedBox(b)
 declare function takesNestedRecord<T extends Len>(r: Readonly<Record<string, T>>): void
 export const nestedRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesNestedRecord(r)
 export const nestedRecordLens = (r: Readonly<Record<string, Len>>): void => takesNestedRecord(r)
+// A Map's values and keys, and an index signature's values, are what the callee reads there (`m.values()`, `m.keys()`, `x[k]`): the
+// non-generic `ReadonlyMap<string, Len>` and `{ readonly [k: string]: Len }` are refused by R1 at `(value)` (the controls below).
+declare function takesNestedMap<T extends Len>(m: ReadonlyMap<string, T>): void
+export const nestedMap = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesNestedMap(m)
+export const nestedMapLens = (m: ReadonlyMap<string, Len>): void => takesNestedMap(m)
+declare function takesNestedMutableMap<T extends Len>(m: Map<string, T>): void
+export const nestedMutableMap = (m: Map<string, ReadonlyArray<number>>): void => takesNestedMutableMap(m)
+export const nestedMutableMapLens = (m: Map<string, Len>): void => takesNestedMutableMap(m)
+declare function takesNestedMapKey<T extends Len>(m: ReadonlyMap<T, string>): void
+export const nestedMapStringKeys = (m: ReadonlyMap<string, string>): void => takesNestedMapKey(m)
+export const nestedMapKeyLens = (m: ReadonlyMap<Len, string>): void => takesNestedMapKey(m)
+declare function takesNestedIndex<T extends Len>(x: { readonly [k: string]: T }): void
+export const nestedIndex = (x: { readonly [k: string]: ReadonlyArray<number> }): void => takesNestedIndex(x)
+export const nestedIndexLens = (x: { readonly [k: string]: Len }): void => takesNestedIndex(x)
+declare function takesLenMap(m: ReadonlyMap<string, Len>): void
+export const lenMapArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => takesLenMap(m)
+declare function takesLenIndex(x: { readonly [k: string]: Len }): void
+export const lenIndexArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => takesLenIndex(x)
+// Pinned gaps (accepted, Node loses `length`), each the same with and without the type parameter, so not this reading's:
+// `Readonly<Record<string, Len>>` with array values is accepted as instantiated too (T-FLOW-33), and a recursive constraint whose base
+// constraint mentions the type parameter (`Sized<T>`) is not taken apart at the top either (T-FLOW-34).
+declare function takesLenRecord(r: Readonly<Record<string, Len>>): void
+export const lenRecordArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesLenRecord(r)
+export interface Sized<T> { readonly length: number; readonly next?: T }
+declare function takesNestedChain<T extends Sized<T>>(xs: ReadonlyArray<T>): void
+export const nestedChain = (xss: Xss): void => takesNestedChain(xss)
+declare function takesChainTop<T extends Sized<T>>(x: T): void
+export const chainTopArray = (xs: ReadonlyArray<number>): void => takesChainTop(xs)
 // The callee PASSES values of the type parameter to the argument (a callback's parameter): they are the caller's own values (the
 // instantiation), which the instantiated reading already relates; the constraint says nothing about them.
 declare function takesNestedVisitor<T extends Len>(items: ReadonlyArray<T>, visit: (item: T) => void): void
@@ -593,6 +621,12 @@ export const nestedVisitorLens = (ls: ReadonlyArray<Len>): void => takesNestedVi
 declare function takesEither<T extends Len, U>(x: T | U, t: T, u: U): void
 export const eitherArray = (xs: ReadonlyArray<number>, l: Len): void => takesEither(xs, xs, l)
 export const eitherLen = (l: Len): void => takesEither(l, l, l)
+// Only an unconstrained type parameter's instantiation relates these: `U` is `readonly number[]` (inferred or explicit), so `x` may be
+// a `U` the callee cannot take for a `Len`; with `U` left as declared, the array would be assignable only to the `T` member (refused).
+declare function takesEitherOnly<T extends Len, U>(x: T | U, u: U): void
+export const eitherOnlyArrays = (xs: ReadonlyArray<number>): void => takesEitherOnly(xs, xs)
+export const eitherOnlyExplicit = (xs: ReadonlyArray<number>): void => takesEitherOnly<Len, ReadonlyArray<number>>(xs, xs)
+export const eitherOnlyLen = (xs: ReadonlyArray<number>, l: Len): void => takesEitherOnly(xs, l)
 // A union member the argument is assignable to only as what the type parameter stands for (`T` is known as a `Len`): the member
 // the relation cannot take apart (a record beside an `any` field, R9b) is not a candidate, so it does not mask the flow at `T`.
 declare function takesLenOrHolder<T extends Len>(x: T | { readonly inner: Len; readonly tag?: any }): void

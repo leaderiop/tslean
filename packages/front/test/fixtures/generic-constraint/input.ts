@@ -37,6 +37,7 @@ declare function nestedOption<T extends Len>(x: T | undefined): void
 declare function nestedMaker<T extends Len>(make: () => T): void
 declare function nestedBox<T extends Len>(box: Box<T>): void
 declare function nestedObject<T extends Len>(o: { readonly inner: T }): void
+declare function nestedIndex<T extends Len>(x: { readonly [k: string]: T }): void
 declare function either<T extends Len, U>(x: T | U, t: T, u: U): void
 declare function hidden<T>(n: number): void
 declare function optionalFree<T>(x: T | undefined): void
@@ -49,6 +50,7 @@ export const viaNestedOption = (l: Len | undefined): void => nestedOption(l)
 export const viaNestedMaker = (l: Len): void => nestedMaker(() => l)
 export const viaNestedBox = (b: Box<Len>): void => nestedBox(b)
 export const viaNestedObject = (o: { readonly inner: Len }): void => nestedObject(o)
+export const viaNestedIndex = (x: { readonly [k: string]: Len }): void => nestedIndex(x)
 export const viaEither = (xs: ReadonlyArray<number>, l: Len): void => either(xs, xs, l)
 export const viaHidden = (): void => hidden(1)
 export const viaHiddenExplicit = (): void => hidden<Len>(1)
