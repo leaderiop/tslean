@@ -3,9 +3,9 @@ id: T-P0-48
 title: "Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf12-impl-T-P0-48
+claimed_at: 2026-11-30T06:40:44Z
 size: S
 priority: normal
 depends_on: [T-P0-47]
