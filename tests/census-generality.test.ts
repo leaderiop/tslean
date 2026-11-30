@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { constructOf, generalityCensus, isConsequence, renderGeneralityReport, topConstructGaps } from "../scripts/lib/census-generality.mjs"
+import { censusCheck, constructOf, generalityCensus, isConsequence, programNames, projectNamesIn, renderGeneralityReport, topConstructGaps } from "../scripts/lib/census-generality.mjs"
 
 /** T-P6-02: the pure half of `tsl-census.mjs --corpus generality` (grouping by
  * code then construct, the idiom/consequence classes, the ranking, determinism). */
@@ -7,7 +7,7 @@ import { constructOf, generalityCensus, isConsequence, renderGeneralityReport, t
 const span = (file: string, start: number, end: number) => ({ file, start, end })
 const refused = (decl: string, file: string, start: number, end: number, codes: string[]) => ({ decl, status: "refused", codes, span: span(file, start, end) })
 const extracted = (decl: string, file: string, start: number) => ({ decl, status: "extracted", codes: [], span: span(file, start, start + 10) })
-const diag = (code: string, message: string, file: string, start: number) => ({ code, category: "error", message, span: { file, start } })
+const diag = (code: string, message: string, file: string, start: number, category = "error") => ({ code, category, message, span: { file, start } })
 
 function lib(name: string, rows: { outcomes: object[]; diagnostics: object[]; translation?: object[] | null }) {
   return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation: rows.translation ?? [] }
@@ -71,6 +71,75 @@ describe("constructOf", () => {
   })
 })
 
+/** A library whose refusal key names its own declaration `Widget`: the key stays project-specific. */
+function idiomLib() {
+  return lib("i@1", {
+    outcomes: [refused("v:i.ts#make", "i.ts", 0, 10, ["TSL-E205"]), refused("t:i.ts#Widget", "i.ts", 20, 40, ["TSL-E107"]), refused("v:i.ts#re", "i.ts", 50, 60, ["TSL-E205"])],
+    diagnostics: [
+      diag("TSL-E205", "Constructor call is outside the registry: new Widget: no facade row models this call", "i.ts", 1),
+      diag("TSL-E107", "Class types are outside the verified subset: class Widget (classes are outside v0 records)", "i.ts", 20),
+      diag("TSL-E205", "Constructor call is outside the registry: new RegExp: no facade row models this call", "i.ts", 51),
+    ],
+  })
+}
+
+describe("the idiom class (ADR-EL-001: a key that still names the program's own declarations)", () => {
+  it("reads the program's top-level declaration names from its outcome ids, re-exports excluded", () => {
+    const names = programNames([
+      { decl: "v:src/a.ts#parse", status: "extracted" },
+      { decl: "v:src/c.ts#C.m", status: "refused" },
+      { decl: "t:src/c.ts#Opts", status: "typeOnly" },
+      { decl: "v:src/i.ts#Reexported", status: "reexport" },
+      { decl: "v:src/s.js#top-level@109", status: "refused" },
+    ])
+    expect([...names].sort()).toEqual(["C", "Opts", "parse"])
+  })
+
+  it("reads code slots only, never English words, keywords, placeholders or a built-in member's name", () => {
+    const names = new Set(["literal", "union", "string", "Widget", "any", "name", "clear", "Cache"])
+    expect(projectNamesIn("new Widget", names)).toEqual(["Widget"])
+    expect(projectNamesIn("regular expression literal", names)).toEqual([])
+    // An English word after a keyword ("type parameter", "class member") is not a name slot, even when the program declares it.
+    expect(projectNamesIn("unresolved substitution or type parameter", new Set(["parameter", "member"]))).toEqual([])
+    expect(projectNamesIn("class member must be a readonly field declaration or a method", new Set(["parameter", "member"]))).toEqual([])
+    expect(projectNamesIn("union of primitive members", names)).toEqual([])
+    expect(projectNamesIn("`any`", names)).toEqual([])
+    expect(projectNamesIn("module-level `let <name>` is mutable state", names)).toEqual([])
+    expect(projectNamesIn("`Map#clear` mutates its receiver, the module constant `<name>`", names)).toEqual([])
+    expect(projectNamesIn("`Cache#clear` mutates its receiver", names)).toEqual(["Cache"])
+    expect(projectNamesIn("callee Cache names an ambient declaration", names)).toEqual(["Cache"])
+  })
+
+  it("classes a key naming a program declaration as an idiom, the same code's built-in key as a construct", () => {
+    const doc = generalityCensus({ libraries: [idiomLib()], header: {} })
+    const byKey = new Map(doc.gaps.map((g: { code: string; construct: string }) => [`${g.code} ${g.construct}`, g]))
+    expect(byKey.get("TSL-E205 new Widget")).toMatchObject({ class: "idiom", projectNames: ["Widget"] })
+    expect(byKey.get("TSL-E205 new RegExp")).toMatchObject({ class: "construct" })
+    expect(byKey.get("TSL-E205 new RegExp")).not.toHaveProperty("projectNames")
+    // The class name is placeholdered, so the class type itself is a construct.
+    expect(byKey.get("TSL-E107 class <name>")).toMatchObject({ class: "construct" })
+    expect(topConstructGaps(doc).map((g: { construct: string }) => g.construct)).not.toContain("new Widget")
+  })
+
+  it("classes both spellings of the RegExp constructor (TSL-E205 `new RegExp`, TSL-E213 callee `RegExp`) as constructs", () => {
+    const k213 = constructOf("TSL-E213", "Identifier does not resolve to a local or a collected declaration: callee RegExp names an ambient declaration (a .d.ts value the host provides): its value is not in the program")
+    expect(k213).toBe("callee RegExp names an ambient declaration")
+    expect(projectNamesIn(k213, new Set(["parse", "Duration"]))).toEqual([])
+    expect(isConsequence("TSL-E213", k213)).toBe(false)
+  })
+})
+
+describe("censusCheck (--check)", () => {
+  const files = { "out/census.json": "{}\n", "out/report.md": "# r\n" }
+  it("is fresh (exit 0) when every file matches", () => {
+    expect(censusCheck(files, (rel: string) => (files as Record<string, string>)[rel])).toEqual({ stale: [], exitCode: 0 })
+  })
+  it("names a differing or missing file and exits 1", () => {
+    expect(censusCheck(files, (rel: string) => (rel === "out/report.md" ? "# r\nx" : "{}\n"))).toEqual({ stale: ["out/report.md"], exitCode: 1 })
+    expect(censusCheck(files, () => null)).toEqual({ stale: ["out/census.json", "out/report.md"], exitCode: 1 })
+  })
+})
+
 describe("isConsequence", () => {
   it("classes another declaration's refusal, never an ambient built-in", () => {
     expect(isConsequence("TSL-E217", "")).toBe(true)
@@ -102,13 +171,15 @@ describe("generalityCensus", () => {
     ])
   })
 
-  it("groups by code then construct: a construct in two libraries is a candidate, one library's is an idiom, a cascade is a consequence", () => {
+  it("groups by code then construct: a construct is a candidate in however many libraries it appears, a cascade is a consequence", () => {
     const byKey = new Map(census.gaps.map((g: { code: string; construct: string }) => [`${g.code} ${g.construct}`, g]))
     expect(byKey.get("TSL-E208 regular expression literal")).toMatchObject({ class: "construct", declarations: 2, diagnostics: 3, libraries: { "a@1": 1, "b@2": 1 } })
     expect(byKey.get("TSL-E107 class <name>")).toMatchObject({ class: "construct", declarations: 2 })
-    expect(byKey.get("TSL-E122 <name> is generic")).toMatchObject({ class: "idiom", declarations: 1 })
+    // A checker type shape seen in ONE library is still a construct (ADR-EL-001), never an idiom by library count.
+    expect(byKey.get("TSL-E122 <name> is generic")).toMatchObject({ class: "construct", declarations: 1, libraries: { "a@1": 1 } })
     expect(byKey.get("TSL-E217 use uses <decl>, and it is refused")).toMatchObject({ class: "consequence" })
-    expect(byKey.get("TSL-E502 its initialiser calls an external library operation that has no model")).toMatchObject({ stage: "translate", class: "idiom" })
+    expect(byKey.get("TSL-E502 its initialiser calls an external library operation that has no model")).toMatchObject({ stage: "translate", class: "construct" })
+    expect(census.gaps.some((g: { class: string }) => g.class === "idiom")).toBe(false)
     // A diagnostic outside every refused declaration is counted, and its declaration is unattributed.
     expect(census.libraries[0].unattributedDiagnostics).toBe(1)
   })
@@ -117,7 +188,73 @@ describe("generalityCensus", () => {
     expect(topConstructGaps(census, 10).map((g: { rank: number; code: string }) => [g.rank, g.code])).toEqual([
       [1, "TSL-E208"],
       [2, "TSL-E107"],
+      [3, "TSL-E122"],
+      [4, "TSL-E502"],
     ])
+    expect(topConstructGaps(census, 2).map((g: { code: string }) => g.code)).toEqual(["TSL-E208", "TSL-E107"])
+  })
+
+  it("breaks a declaration tie by the number of libraries before the diagnostics count and the code", () => {
+    // TSL-E101 (one library, 3 diagnostics, the smaller code) ties TSL-E901 (two libraries, 2 diagnostics) on 2 declarations:
+    // breadth decides, so TSL-E901 ranks first although the diagnostics count and the code favour TSL-E101.
+    const doc = generalityCensus({
+      libraries: [
+        lib("p@1", {
+          outcomes: [refused("v:p.ts#a", "p.ts", 0, 10, ["TSL-E101"]), refused("v:p.ts#b", "p.ts", 20, 30, ["TSL-E101"]), refused("v:p.ts#c", "p.ts", 40, 50, ["TSL-E901"])],
+          diagnostics: [diag("TSL-E101", "T: shape one", "p.ts", 1), diag("TSL-E101", "T: shape one", "p.ts", 2), diag("TSL-E101", "T: shape one", "p.ts", 21), diag("TSL-E901", "T: shape two", "p.ts", 41)],
+        }),
+        lib("q@1", { outcomes: [refused("v:q.ts#d", "q.ts", 0, 10, ["TSL-E901"])], diagnostics: [diag("TSL-E901", "T: shape two", "q.ts", 1)] }),
+      ],
+      header: {},
+    })
+    expect(topConstructGaps(doc).map((g: { rank: number; code: string; declarations: number }) => [g.rank, g.code, g.declarations])).toEqual([
+      [1, "TSL-E901", 2],
+      [2, "TSL-E101", 2],
+    ])
+  })
+
+  it("counts error diagnostics only: a warning or a suggestion is never a refusal", () => {
+    const doc = generalityCensus({
+      libraries: [
+        lib("w@1", {
+          outcomes: [refused("v:w.ts#a", "w.ts", 0, 10, ["TSL-E208"])],
+          diagnostics: [diag("TSL-E208", REGEX, "w.ts", 1), diag("TSL-W001", "Note: a warning shape", "w.ts", 2, "warning"), diag("TSL-E900", "Hint: a suggestion shape", "w.ts", 3, "suggestion")],
+        }),
+      ],
+      header: {},
+    })
+    expect(doc.gaps.map((g: { code: string }) => g.code)).toEqual(["TSL-E208"])
+    expect(doc.libraries[0]).toMatchObject({ errorDiagnostics: 1, unattributedDiagnostics: 0 })
+  })
+
+  it("totals every outcome and translation count over the libraries", () => {
+    const two = [
+      lib("s@1", {
+        outcomes: [extracted("v:s.ts#f", "s.ts", 0), { decl: "t:s.ts#T", status: "typeOnly", codes: [], span: span("s.ts", 20, 30) }, { decl: "v:s.ts#r", status: "reexport", codes: [], span: span("s.ts", 40, 50) }, refused("v:s.ts#x", "s.ts", 60, 70, ["TSL-E208"])],
+        diagnostics: [diag("TSL-E208", REGEX, "s.ts", 61)],
+        translation: [{ id: "v:s.ts#f", kind: "function", status: "emitted" }, { id: "t:s.ts#T", kind: "type", status: "emitted" }],
+      }),
+      lib("t@1", {
+        outcomes: [extracted("v:t.ts#g", "t.ts", 0), { decl: "t:t.ts#U", status: "typeOnly", codes: [], span: span("t.ts", 20, 30) }, { decl: "t:t.ts#V", status: "typeOnly", codes: [], span: span("t.ts", 40, 50) }],
+        diagnostics: [],
+        translation: [{ id: "v:t.ts#g", kind: "function", status: "refused", code: "TSL-E502", detail: "x: y" }, { id: "t:t.ts#U", kind: "type", status: "refused", code: "TSL-E501", detail: "x: z" }],
+      }),
+    ]
+    const { summary } = generalityCensus({ libraries: two, header: {} })
+    const { codeRanking: _ranking, ...totals } = summary
+    expect(totals).toEqual({
+      libraries: 2,
+      measured: 2,
+      declarations: 7,
+      extracted: 2,
+      typeOnly: 3,
+      reexport: 1,
+      refused: 1,
+      values: { extracted: 2, emitted: 1, refused: 1 },
+      types: { typeOnly: 3, emitted: 1, refused: 1 },
+      extractionRate: 0.2857,
+      valueTranslationRate: 0.5,
+    })
   })
 
   it("is deterministic: the input order of libraries, outcomes and diagnostics never reaches the document", () => {
@@ -138,6 +275,16 @@ describe("generalityCensus", () => {
       })
     const doc = generalityCensus({ libraries: [nested("x@1"), nested("y@2")], header: {} })
     expect(doc.gaps[0].examples).toEqual({ "x@1": { decl: "v:src/c.ts#C.m", message: REGEX }, "y@2": { decl: "v:src/c.ts#C.m", message: REGEX } })
+  })
+
+  it("renders the three gap tables, each with its rows, and marks an empty one", () => {
+    const report = renderGeneralityReport(census)
+    const section = (title: string) => report.split(`### ${title}`)[1]?.split("\n### ")[0] ?? ""
+    expect(section("Construct-shaped (task candidates, ranked)")).toContain("| 1 | extract | TSL-E208 | regular expression literal | 2 | 3 | 2 | 1 | 1 |")
+    expect(section("Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)")).toContain("None.")
+    expect(section("Consequences (another declaration's refusal)")).toContain("| extract | TSL-E217 | use uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 |")
+    const withIdiom = renderGeneralityReport(generalityCensus({ libraries: [idiomLib()], header: {} }))
+    expect(withIdiom.split("### Idiom-shaped")[1]?.split("\n### ")[0]).toContain("| extract | TSL-E205 | new Widget (names `Widget`) | 1 | 1 | 1 | 1 |")
   })
 
   it("records a refused project without measuring it", () => {

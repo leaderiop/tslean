@@ -23,7 +23,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { generalityCensus, renderGeneralityReport, topConstructGaps } from "./lib/census-generality.mjs"
+import { censusCheck, generalityCensus, renderGeneralityReport, topConstructGaps } from "./lib/census-generality.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
 const OUT_DIR = ".reports/tsl/census/generality"
@@ -129,12 +129,12 @@ export async function runGeneralityCensus({ repoRoot, check }) {
   console.log("top construct gaps:")
   for (const g of topConstructGaps(census)) console.log(`  #${g.rank} ${g.code} ${g.construct}: ${g.declarations} declarations in ${Object.keys(g.libraries).length} libraries`)
   if (check) {
-    const stale = Object.entries(files).filter(([rel, text]) => {
+    const { stale, exitCode } = censusCheck(files, (rel) => {
       const abs = path.join(repoRoot, rel)
-      return !fs.existsSync(abs) || fs.readFileSync(abs, "utf8") !== text
+      return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null
     })
-    for (const [rel] of stale) console.error(`tsl-census --corpus generality --check: ${rel} is stale (run node scripts/tsl-census.mjs --corpus generality)`)
-    return stale.length === 0 ? 0 : 1
+    for (const rel of stale) console.error(`tsl-census --corpus generality --check: ${rel} is stale (run node scripts/tsl-census.mjs --corpus generality)`)
+    return exitCode
   }
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(repoRoot, rel)), { recursive: true })

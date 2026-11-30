@@ -5,7 +5,7 @@
   "tsconfig": "tsconfig.ts-lean.json",
   "leanRoot": "TsLeanGenerality",
   "extraction": "each library is one project through the CLI (ts-lean extract --json), as a user runs it; its TSIR is translated as one program (no Lean build)",
-  "constructRule": "a construct group is a task candidate when it is not a consequence of another refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) and appears in at least 2 libraries; a group of one library is that library's idiom (ADR-EL-001)",
+  "constructRule": "a construct group is a task candidate when it is not a consequence of another refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) and its construct key, after placeholdering, names none of the program's own declarations; a key that still names one is that project's idiom (ADR-EL-001: an idiom is a recognizer for one project's names, statement sequence or algorithm; a language construct, checker type shape or built-in is not one, in however many libraries it appears). The library count is reported and breaks ties, never the class",
   "libraries": [
     {
       "name": "compare-versions@497a7e0",
@@ -323,7 +323,7 @@
       "stage": "extract",
       "code": "TSL-E122",
       "construct": "<name> is generic",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 87,
       "diagnostics": 88,
       "libraries": {
@@ -334,7 +334,8 @@
           "decl": "t:src/ZodError.ts#ZodFormattedError",
           "message": "Generic declaration is outside the verified subset: ZodFormattedError is generic — monomorphization lands in T-P0-19 (its type parameter default U = string does not make it instantiable)"
         }
-      }
+      },
+      "rank": 2
     },
     {
       "stage": "extract",
@@ -357,7 +358,7 @@
           "message": "Class types are outside the verified subset: class ZodError (classes are outside v0 records)"
         }
       },
-      "rank": 2
+      "rank": 3
     },
     {
       "stage": "extract",
@@ -380,7 +381,7 @@
           "message": "Class is outside the v0 record+methods shape: class ZodError has heritage — v0 supports only standalone record classes"
         }
       },
-      "rank": 3
+      "rank": 4
     },
     {
       "stage": "extract",
@@ -425,7 +426,7 @@
       "stage": "extract",
       "code": "TSL-E103",
       "construct": "no common string-literal tag property",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 28,
       "diagnostics": 28,
       "libraries": {
@@ -436,7 +437,8 @@
           "decl": "t:src/ZodError.ts#ZodErrorMap",
           "message": "The union is not discriminated: no common string-literal tag property (tried _tag, kind, type)"
         }
-      }
+      },
+      "rank": 5
     },
     {
       "stage": "extract",
@@ -464,13 +466,13 @@
           "message": "Regular expressions are outside the verified subset: regular expression literal"
         }
       },
-      "rank": 4
+      "rank": 6
     },
     {
       "stage": "extract",
       "code": "TSL-E105",
       "construct": "unresolved conditional type",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 20,
       "diagnostics": 20,
       "libraries": {
@@ -481,7 +483,8 @@
           "decl": "t:src/ZodError.ts#allKeys",
           "message": "This conditional type does not resolve to a supported shape: unresolved conditional type"
         }
-      }
+      },
+      "rank": 7
     },
     {
       "stage": "extract",
@@ -504,7 +507,7 @@
           "message": "interface ZodInvalidDateIssue is refused, field path: The union is not discriminated: string | number"
         }
       },
-      "rank": 5
+      "rank": 8
     },
     {
       "stage": "extract",
@@ -527,13 +530,13 @@
           "message": "Class is outside the v0 record+methods shape: class Class member is neither a readonly field nor a method"
         }
       },
-      "rank": 6
+      "rank": 9
     },
     {
       "stage": "extract",
       "code": "TSL-E111",
       "construct": "unresolved substitution or type parameter",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 10,
       "diagnostics": 10,
       "libraries": {
@@ -544,7 +547,8 @@
           "decl": "t:src/ZodError.ts#inferFlattenedErrors",
           "message": "This type parameter is not instantiated: unresolved substitution or type parameter"
         }
-      }
+      },
+      "rank": 10
     },
     {
       "stage": "extract",
@@ -567,7 +571,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 7
+      "rank": 11
     },
     {
       "stage": "extract",
@@ -595,7 +599,7 @@
       "stage": "extract",
       "code": "TSL-E103",
       "construct": "union of intersection members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 6,
       "diagnostics": 6,
       "libraries": {
@@ -606,13 +610,14 @@
           "decl": "t:src/ZodError.ts#ZodInvalidArgumentsIssue",
           "message": "interface ZodInvalidArgumentsIssue is refused, field argumentsError: The union is not discriminated: ZodCustomIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidArgumentsIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidDateIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidEnumValueIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidIntersectionTypesIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidLiteralIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidReturnTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidStringIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionDiscriminatorIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionIssue & { fatal?: boolean | undefined; message: string; } | ZodNotFiniteIssue & { fatal?: boolean | undefined; message: string; } | ZodNotMultipleOfIssue & { fatal?: boolean | undefined; message: string; } | ZodTooBigIssue & { fatal?: boolean | undefined; message: string; } | ZodTooSmallIssue & { fatal?: boolean | undefined; message: string; } | ZodUnrecognizedKeysIssue & { fatal?: boolean | undefined; message: string; }"
         }
-      }
+      },
+      "rank": 12
     },
     {
       "stage": "extract",
       "code": "TSL-E108",
       "construct": "intersection with a non-object member",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 6,
       "diagnostics": 6,
       "libraries": {
@@ -623,13 +628,14 @@
           "decl": "t:src/ZodError.ts#IssueData",
           "message": "This intersection is not a merge of object types: intersection with a non-object member"
         }
-      }
+      },
+      "rank": 13
     },
     {
       "stage": "extract",
       "code": "TSL-E106",
       "construct": "unresolved mapped type",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 5,
       "diagnostics": 5,
       "libraries": {
@@ -640,13 +646,14 @@
           "decl": "t:src/types.ts#Values",
           "message": "This mapped type does not resolve to a supported shape: unresolved mapped type"
         }
-      }
+      },
+      "rank": 14
     },
     {
       "stage": "extract",
       "code": "TSL-E213",
       "construct": "callee RegExp names an ambient declaration",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 5,
       "diagnostics": 5,
       "libraries": {
@@ -657,13 +664,14 @@
           "decl": "v:src/impl/regexParser.js#isoTimeExtensionRegex",
           "message": "Identifier does not resolve to a local or a collected declaration: callee RegExp names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
-      }
+      },
+      "rank": 15
     },
     {
       "stage": "extract",
       "code": "TSL-E115",
       "construct": "tuple with a rest member",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 3,
       "diagnostics": 3,
       "libraries": {
@@ -674,13 +682,14 @@
           "decl": "t:src/types.ts#EnumValues",
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with a rest member (member index 1)"
         }
-      }
+      },
+      "rank": 16
     },
     {
       "stage": "extract",
       "code": "TSL-E116",
       "construct": "unresolved indexed-access type",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 3,
       "diagnostics": 3,
       "libraries": {
@@ -691,13 +700,14 @@
           "decl": "t:src/types.ts#TypeOf",
           "message": "This type reference does not resolve to a declared type: unresolved indexed-access type"
         }
-      }
+      },
+      "rank": 17
     },
     {
       "stage": "extract",
       "code": "TSL-E123",
       "construct": "optional field `<name>` also admits null",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 3,
       "diagnostics": 3,
       "libraries": {
@@ -708,13 +718,14 @@
           "decl": "v:src/types.ts#datetimeRegex",
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
         }
-      }
+      },
+      "rank": 18
     },
     {
       "stage": "extract",
       "code": "TSL-E242",
       "construct": "the namespace <name> runs its body when the module loads, and the model does not run it",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 3,
       "diagnostics": 3,
       "libraries": {
@@ -725,7 +736,8 @@
           "decl": "v:src/helpers/errorUtil.ts#errorUtil",
           "message": "Module-level code the model does not run: the namespace errorUtil runs its body when the module loads, and the model does not run it"
         }
-      }
+      },
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -748,7 +760,7 @@
           "message": "Constructor call is outside the registry: new RegExp: no facade row models this call"
         }
       },
-      "rank": 8
+      "rank": 20
     },
     {
       "stage": "extract",
@@ -771,13 +783,13 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee parseInt names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 9
+      "rank": 21
     },
     {
       "stage": "extract",
       "code": "TSL-E104",
       "construct": "Index signatures are outside `Record<string, V>`",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -788,13 +800,14 @@
           "decl": "t:src/types.ts#ZodStringCheck",
           "message": "union ZodStringCheck is refused, member regex, field regex: Index signatures are outside `Record<string, V>`: index signature mixed with properties"
         }
-      }
+      },
+      "rank": 22
     },
     {
       "stage": "extract",
       "code": "TSL-E108",
       "construct": "intersection has no mergeable properties",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -805,13 +818,14 @@
           "decl": "t:src/types.ts#ZodDiscriminatedUnionOption",
           "message": "This intersection is not a merge of object types: intersection has no mergeable properties"
         }
-      }
+      },
+      "rank": 23
     },
     {
       "stage": "extract",
       "code": "TSL-E116",
       "construct": "`never` is unresolvable in v0",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -822,13 +836,14 @@
           "decl": "v:src/helpers/parseUtil.ts#EMPTY_PATH",
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
-      }
+      },
+      "rank": 24
     },
     {
       "stage": "extract",
       "code": "TSL-E117",
       "construct": "union mixes literal and object members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -839,13 +854,14 @@
           "decl": "t:src/ZodError.ts#StringValidation",
           "message": "This union mixes literal and object members: union mixes literal and object members"
         }
-      }
+      },
+      "rank": 25
     },
     {
       "stage": "extract",
       "code": "TSL-E123",
       "construct": "union of null, primitive, undefined members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -856,13 +872,14 @@
           "decl": "t:src/ZodError.ts#ZodInvalidUnionDiscriminatorIssue",
           "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true"
         }
-      }
+      },
+      "rank": 26
     },
     {
       "stage": "extract",
       "code": "TSL-E205",
       "construct": "new TypeError",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -873,13 +890,14 @@
           "decl": "v:src/compare.ts#assertValidOperator",
           "message": "Constructor call is outside the registry: new TypeError: no facade row models this call"
         }
-      }
+      },
+      "rank": 27
     },
     {
       "stage": "extract",
       "code": "TSL-E213",
       "construct": "identifier Intl names an ambient declaration",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
@@ -890,13 +908,14 @@
           "decl": "v:src/impl/util.js#hasLocaleWeekInfo",
           "message": "Identifier does not resolve to a local or a collected declaration: identifier Intl names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
-      }
+      },
+      "rank": 28
     },
     {
       "stage": "extract",
       "code": "TSL-E305",
       "construct": "spread construction on <decl>, whose runtime key set is not provably the static type",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 2,
       "libraries": {
@@ -907,13 +926,14 @@
           "decl": "v:src/duration.js#lowOrderMatrix",
           "message": "A reflective operation on a value that is not exact: spread construction on v:src/duration.js#lowOrderMatrix, whose runtime key set is not provably the static type (spec 007 R-Exact); realm assumption 6 does not admit it: the spread is not in first position (an excess own key of its value would override an earlier explicit field)"
         }
-      }
+      },
+      "rank": 29
     },
     {
       "stage": "extract",
       "code": "TSL-E101",
       "construct": "`unknown`",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -924,13 +944,14 @@
           "decl": "t:src/ZodError.ts#ZodInvalidLiteralIssue",
           "message": "interface ZodInvalidLiteralIssue is refused, field expected: A value typed `unknown` cannot be verified in v0: `unknown`"
         }
-      }
+      },
+      "rank": 30
     },
     {
       "stage": "extract",
       "code": "TSL-E103",
       "construct": "union of array, object, primitive members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -941,13 +962,14 @@
           "decl": "v:src/utils.ts#compareSegments",
           "message": "The union is not discriminated: string | string[] | RegExpMatchArray"
         }
-      }
+      },
+      "rank": 31
     },
     {
       "stage": "extract",
       "code": "TSL-E103",
       "construct": "union of object, primitive members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -958,13 +980,14 @@
           "decl": "t:src/types.ts#ArrayKeys",
           "message": "The union is not discriminated: number | \"at\" | \"concat\" | \"copyWithin\" | \"entries\" | \"every\" | \"fill\" | \"filter\" | \"find\" | \"findIndex\" | \"findLast\" | \"findLastIndex\" | \"flat\" | \"flatMap\" | \"forEach\" | \"includes\" | \"indexOf\" | \"join\" | \"keys\" | \"lastIndexOf\" | \"length\" | \"map\" | \"pop\" | \"push\" | \"reduce\" | \"reduceRight\" | \"reverse\" | \"shift\" | \"slice\" | \"some\" | \"sort\" | \"splice\" | \"toLocaleString\" | \"toReversed\" | \"toSorted\" | \"toSpliced\" | \"toString\" | \"unshift\" | \"values\" | \"with\" | unique symbol | unique symbol"
         }
-      }
+      },
+      "rank": 32
     },
     {
       "stage": "extract",
       "code": "TSL-E104",
       "construct": "index signature mixed with properties",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -975,13 +998,14 @@
           "decl": "v:src/impl/regexParser.js#isoExtendedZone",
           "message": "Index signatures are outside `Record<string, V>`: index signature mixed with properties"
         }
-      }
+      },
+      "rank": 33
     },
     {
       "stage": "extract",
       "code": "TSL-E111",
       "construct": "This type parameter is not instantiated",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -992,13 +1016,14 @@
           "decl": "t:src/types.ts#Effect",
           "message": "union Effect is refused, member refinement, field refinement: This type parameter is not instantiated: unresolved substitution or type parameter"
         }
-      }
+      },
+      "rank": 34
     },
     {
       "stage": "extract",
       "code": "TSL-E115",
       "construct": "tuple with rest or optional member",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1009,13 +1034,14 @@
           "decl": "t:src/types.ts#ZodTupleItems",
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
-      }
+      },
+      "rank": 35
     },
     {
       "stage": "extract",
       "code": "TSL-E121",
       "construct": "class <name> member must be a readonly field declaration or a method",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1026,13 +1052,14 @@
           "decl": "t:src/helpers/parseUtil.ts#ParseStatus",
           "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
         }
-      }
+      },
+      "rank": 36
     },
     {
       "stage": "extract",
       "code": "TSL-E122",
       "construct": "class <name> is generic",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1043,13 +1070,14 @@
           "decl": "t:src/types.ts#ZodType",
           "message": "Generic declaration is outside the verified subset: class ZodType is generic — monomorphization lands in T-P0-19 (its type parameter defaults Output = any, Def = ZodTypeDef, Input = Output do not make it instantiable)"
         }
-      }
+      },
+      "rank": 37
     },
     {
       "stage": "extract",
       "code": "TSL-E123",
       "construct": "union of array, null, primitive, undefined members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1060,13 +1088,14 @@
           "decl": "t:src/helpers/typeAliases.ts#Scalars",
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true | Primitive[]"
         }
-      }
+      },
+      "rank": 38
     },
     {
       "stage": "extract",
       "code": "TSL-E123",
       "construct": "union of function, null, object, undefined members",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1077,13 +1106,14 @@
           "decl": "t:src/helpers/parseUtil.ts#AsyncParseReturnType",
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | (value: SyncParseReturnType<T>) => TResult1 | PromiseLike<TResult1>"
         }
-      }
+      },
+      "rank": 39
     },
     {
       "stage": "extract",
       "code": "TSL-E205",
       "construct": "new Intl.DateTimeFormat",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1094,13 +1124,14 @@
           "decl": "v:src/impl/locale.js#systemLocale",
           "message": "Constructor call is outside the registry: new Intl.DateTimeFormat"
         }
-      }
+      },
+      "rank": 40
     },
     {
       "stage": "extract",
       "code": "TSL-E213",
       "construct": "callee Symbol names an ambient declaration",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1111,13 +1142,14 @@
           "decl": "v:src/types.ts#BRAND",
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
-      }
+      },
+      "rank": 41
     },
     {
       "stage": "extract",
       "code": "TSL-E214",
       "construct": "callee <name> reads a function-typed record field, and a call names a declaration or a local only",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1128,13 +1160,14 @@
           "decl": "v:src/types.ts#coerce",
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
-      }
+      },
+      "rank": 42
     },
     {
       "stage": "extract",
       "code": "TSL-E214",
       "construct": "element access key on a record whose value is not fixed by the program's constants",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1145,13 +1178,14 @@
           "decl": "v:src/compare.ts#compare",
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these"
         }
-      }
+      },
+      "rank": 43
     },
     {
       "stage": "extract",
       "code": "TSL-E230",
       "construct": "destructuring declarations bind several names",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1162,13 +1196,14 @@
           "decl": "v:src/utils.ts#compareStrings",
           "message": "This statement form is outside the verified subset: destructuring declarations bind several names — declare each binding separately"
         }
-      }
+      },
+      "rank": 44
     },
     {
       "stage": "extract",
       "code": "TSL-E230",
       "construct": "parameter `<name>` has a default value",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1179,13 +1214,14 @@
           "decl": "v:src/info.js#Info.hasDST",
           "message": "This statement form is outside the verified subset: parameter `zone` has a default value: the initializer is not modelled, so an omitted or `undefined` argument would not select it"
         }
-      }
+      },
+      "rank": 45
     },
     {
       "stage": "extract",
       "code": "TSL-E230",
       "construct": "parameter of <name> has no simple name",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1196,13 +1232,14 @@
           "decl": "v:src/impl/digits.js#digitRegex",
           "message": "This statement form is outside the verified subset: parameter of digitRegex has no simple name"
         }
-      }
+      },
+      "rank": 46
     },
     {
       "stage": "extract",
       "code": "TSL-E242",
       "construct": "a statement",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1213,7 +1250,8 @@
           "decl": "v:src/settings.js#top-level@109",
           "message": "Module-level code the model does not run: a statement (SyntaxKind 345) at module level runs when the module loads, and the model does not run it"
         }
-      }
+      },
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1253,7 +1291,7 @@
       "stage": "extract",
       "code": "TSL-E303",
       "construct": "identity comparison on non-primitive operand(s)",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1264,13 +1302,14 @@
           "decl": "v:src/compareVersions.ts#compareVersions",
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): undefined — compare a primitive field or restructure the check"
         }
-      }
+      },
+      "rank": 48
     },
     {
       "stage": "extract",
       "code": "TSL-E305",
       "construct": "reflective operation on <decl>, whose runtime key set is not provably the static type",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1281,13 +1320,14 @@
           "decl": "v:src/compare.ts#allowedOperators",
           "message": "A reflective operation on a value that is not exact: reflective operation on v:src/compare.ts#operatorResMap, whose runtime key set is not provably the static type (spec 007 R-Exact)"
         }
-      }
+      },
+      "rank": 49
     },
     {
       "stage": "extract",
       "code": "TSL-E313",
       "construct": "`Map#clear` mutates its receiver, the module constant `<name>`",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1298,13 +1338,14 @@
           "decl": "v:src/impl/digits.js#resetDigitRegexCache",
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `Map#clear` mutates its receiver, the module constant `digitRegexCache`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call"
         }
-      }
+      },
+      "rank": 50
     },
     {
       "stage": "extract",
       "code": "TSL-E313",
       "construct": "`RegExp#test` mutates its receiver, the module constant `<name>`",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1315,13 +1356,14 @@
           "decl": "v:src/types.ts#isValidIP",
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
-      }
+      },
+      "rank": 51
     },
     {
       "stage": "translate",
       "code": "TSL-E502",
       "construct": "its initialiser calls an external library operation that has no model",
-      "class": "idiom",
+      "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
       "libraries": {
@@ -1332,7 +1374,8 @@
           "decl": "v:src/impl/tokenParser.js#NBSP",
           "message": "has a fallible initialiser (not a pure term): its initialiser calls an external library operation that has no model: `es/StringConstructor#fromCharCode` (it has no value Lean can compute)"
         }
-      }
+      },
+      "rank": 52
     },
     {
       "stage": "translate",

@@ -43,78 +43,77 @@
 
 ## Construct gaps
 
-Rule: a construct group is a task candidate when it is not a consequence of another refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) and appears in at least 2 libraries; a group of one library is that library's idiom (ADR-EL-001). Declarations are counted once per group (a declaration with several refusals counts in each of its groups).
+Rule: a construct group is a task candidate when it is not a consequence of another refusal (TSL-E217, TSL-E507, TSL-E244, TSL-E213 on a program name) and its construct key, after placeholdering, names none of the program's own declarations; a key that still names one is that project's idiom (ADR-EL-001: an idiom is a recognizer for one project's names, statement sequence or algorithm; a language construct, checker type shape or built-in is not one, in however many libraries it appears). The library count is reported and breaks ties, never the class. Declarations are counted once per group (a declaration with several refusals counts in each of its groups).
 
 ### Construct-shaped (task candidates, ranked)
 
-| Rank | Stage | Code | Construct | Declarations | Diagnostics | compare-versions@497a7e0 | luxon@4262a38 | zod@ca42965 |
-|---:|---|---|---|---:|---:|---:|---:|---:|
-| 1 | extract | TSL-E100 | `any` | 162 | 162 | 0 | 146 | 16 |
-| 2 | extract | TSL-E107 | class <name> | 66 | 66 | 0 | 25 | 41 |
-| 3 | extract | TSL-E121 | class <name> has heritage | 50 | 50 | 0 | 12 | 38 |
-| 4 | extract | TSL-E208 | regular expression literal | 25 | 27 | 4 | 11 | 10 |
-| 5 | extract | TSL-E103 | union of primitive members | 17 | 17 | 1 | 0 | 16 |
-| 6 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 13 | 13 | 0 | 12 | 1 |
-| 7 | extract | TSL-E231 | module-level `let <name>` is mutable state | 9 | 16 | 0 | 7 | 2 |
-| 8 | extract | TSL-E205 | new RegExp | 2 | 2 | 0 | 1 | 1 |
-| 9 | extract | TSL-E213 | callee parseInt names an ambient declaration | 2 | 2 | 1 | 0 | 1 |
+| Rank | Stage | Code | Construct | Declarations | Diagnostics | Libraries | compare-versions@497a7e0 | luxon@4262a38 | zod@ca42965 |
+|---:|---|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | extract | TSL-E100 | `any` | 162 | 162 | 2 | 0 | 146 | 16 |
+| 2 | extract | TSL-E122 | <name> is generic | 87 | 88 | 1 | 0 | 0 | 87 |
+| 3 | extract | TSL-E107 | class <name> | 66 | 66 | 2 | 0 | 25 | 41 |
+| 4 | extract | TSL-E121 | class <name> has heritage | 50 | 50 | 2 | 0 | 12 | 38 |
+| 5 | extract | TSL-E103 | no common string-literal tag property | 28 | 28 | 1 | 0 | 0 | 28 |
+| 6 | extract | TSL-E208 | regular expression literal | 25 | 27 | 3 | 4 | 11 | 10 |
+| 7 | extract | TSL-E105 | unresolved conditional type | 20 | 20 | 1 | 0 | 0 | 20 |
+| 8 | extract | TSL-E103 | union of primitive members | 17 | 17 | 2 | 1 | 0 | 16 |
+| 9 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 13 | 13 | 2 | 0 | 12 | 1 |
+| 10 | extract | TSL-E111 | unresolved substitution or type parameter | 10 | 10 | 1 | 0 | 0 | 10 |
+| 11 | extract | TSL-E231 | module-level `let <name>` is mutable state | 9 | 16 | 2 | 0 | 7 | 2 |
+| 12 | extract | TSL-E103 | union of intersection members | 6 | 6 | 1 | 0 | 0 | 6 |
+| 13 | extract | TSL-E108 | intersection with a non-object member | 6 | 6 | 1 | 0 | 0 | 6 |
+| 14 | extract | TSL-E106 | unresolved mapped type | 5 | 5 | 1 | 0 | 0 | 5 |
+| 15 | extract | TSL-E213 | callee RegExp names an ambient declaration | 5 | 5 | 1 | 0 | 5 | 0 |
+| 16 | extract | TSL-E115 | tuple with a rest member | 3 | 3 | 1 | 0 | 0 | 3 |
+| 17 | extract | TSL-E116 | unresolved indexed-access type | 3 | 3 | 1 | 0 | 0 | 3 |
+| 18 | extract | TSL-E123 | optional field `<name>` also admits null | 3 | 3 | 1 | 0 | 0 | 3 |
+| 19 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 3 |
+| 20 | extract | TSL-E205 | new RegExp | 2 | 2 | 2 | 0 | 1 | 1 |
+| 21 | extract | TSL-E213 | callee parseInt names an ambient declaration | 2 | 2 | 2 | 1 | 0 | 1 |
+| 22 | extract | TSL-E104 | Index signatures are outside `Record<string, V>` | 2 | 2 | 1 | 0 | 0 | 2 |
+| 23 | extract | TSL-E108 | intersection has no mergeable properties | 2 | 2 | 1 | 0 | 0 | 2 |
+| 24 | extract | TSL-E116 | `never` is unresolvable in v0 | 2 | 2 | 1 | 0 | 0 | 2 |
+| 25 | extract | TSL-E117 | union mixes literal and object members | 2 | 2 | 1 | 0 | 0 | 2 |
+| 26 | extract | TSL-E123 | union of null, primitive, undefined members | 2 | 2 | 1 | 0 | 0 | 2 |
+| 27 | extract | TSL-E205 | new TypeError | 2 | 2 | 1 | 2 | 0 | 0 |
+| 28 | extract | TSL-E213 | identifier Intl names an ambient declaration | 2 | 2 | 1 | 0 | 2 | 0 |
+| 29 | extract | TSL-E305 | spread construction on <decl>, whose runtime key set is not provably the static type | 1 | 2 | 1 | 0 | 1 | 0 |
+| 30 | extract | TSL-E101 | `unknown` | 1 | 1 | 1 | 0 | 0 | 1 |
+| 31 | extract | TSL-E103 | union of array, object, primitive members | 1 | 1 | 1 | 1 | 0 | 0 |
+| 32 | extract | TSL-E103 | union of object, primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 33 | extract | TSL-E104 | index signature mixed with properties | 1 | 1 | 1 | 0 | 1 | 0 |
+| 34 | extract | TSL-E111 | This type parameter is not instantiated | 1 | 1 | 1 | 0 | 0 | 1 |
+| 35 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 36 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 1 | 0 | 0 | 1 |
+| 37 | extract | TSL-E122 | class <name> is generic | 1 | 1 | 1 | 0 | 0 | 1 |
+| 38 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 39 | extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 40 | extract | TSL-E205 | new Intl.DateTimeFormat | 1 | 1 | 1 | 0 | 1 | 0 |
+| 41 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
+| 42 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
+| 43 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 1 | 1 | 1 | 1 | 0 | 0 |
+| 44 | extract | TSL-E230 | destructuring declarations bind several names | 1 | 1 | 1 | 1 | 0 | 0 |
+| 45 | extract | TSL-E230 | parameter `<name>` has a default value | 1 | 1 | 1 | 0 | 1 | 0 |
+| 46 | extract | TSL-E230 | parameter of <name> has no simple name | 1 | 1 | 1 | 0 | 1 | 0 |
+| 47 | extract | TSL-E242 | a statement | 1 | 1 | 1 | 0 | 1 | 0 |
+| 48 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 1 | 0 | 0 |
+| 49 | extract | TSL-E305 | reflective operation on <decl>, whose runtime key set is not provably the static type | 1 | 1 | 1 | 1 | 0 | 0 |
+| 50 | extract | TSL-E313 | `Map#clear` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 1 | 0 |
+| 51 | extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
+| 52 | translate | TSL-E502 | its initialiser calls an external library operation that has no model | 1 | 1 | 1 | 0 | 1 | 0 |
 
-### Idiom-shaped (one library; not a task, ADR-EL-001)
+### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)
 
-| Stage | Code | Construct | Declarations | Diagnostics | compare-versions@497a7e0 | luxon@4262a38 | zod@ca42965 |
-|---|---|---|---:|---:|---:|---:|---:|
-| extract | TSL-E122 | <name> is generic | 87 | 88 | 0 | 0 | 87 |
-| extract | TSL-E103 | no common string-literal tag property | 28 | 28 | 0 | 0 | 28 |
-| extract | TSL-E105 | unresolved conditional type | 20 | 20 | 0 | 0 | 20 |
-| extract | TSL-E111 | unresolved substitution or type parameter | 10 | 10 | 0 | 0 | 10 |
-| extract | TSL-E103 | union of intersection members | 6 | 6 | 0 | 0 | 6 |
-| extract | TSL-E108 | intersection with a non-object member | 6 | 6 | 0 | 0 | 6 |
-| extract | TSL-E106 | unresolved mapped type | 5 | 5 | 0 | 0 | 5 |
-| extract | TSL-E213 | callee RegExp names an ambient declaration | 5 | 5 | 0 | 5 | 0 |
-| extract | TSL-E115 | tuple with a rest member | 3 | 3 | 0 | 0 | 3 |
-| extract | TSL-E116 | unresolved indexed-access type | 3 | 3 | 0 | 0 | 3 |
-| extract | TSL-E123 | optional field `<name>` also admits null | 3 | 3 | 0 | 0 | 3 |
-| extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 0 | 0 | 3 |
-| extract | TSL-E104 | Index signatures are outside `Record<string, V>` | 2 | 2 | 0 | 0 | 2 |
-| extract | TSL-E108 | intersection has no mergeable properties | 2 | 2 | 0 | 0 | 2 |
-| extract | TSL-E116 | `never` is unresolvable in v0 | 2 | 2 | 0 | 0 | 2 |
-| extract | TSL-E117 | union mixes literal and object members | 2 | 2 | 0 | 0 | 2 |
-| extract | TSL-E123 | union of null, primitive, undefined members | 2 | 2 | 0 | 0 | 2 |
-| extract | TSL-E205 | new TypeError | 2 | 2 | 2 | 0 | 0 |
-| extract | TSL-E213 | identifier Intl names an ambient declaration | 2 | 2 | 0 | 2 | 0 |
-| extract | TSL-E305 | spread construction on <decl>, whose runtime key set is not provably the static type | 1 | 2 | 0 | 1 | 0 |
-| extract | TSL-E101 | `unknown` | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E103 | union of array, object, primitive members | 1 | 1 | 1 | 0 | 0 |
-| extract | TSL-E103 | union of object, primitive members | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E104 | index signature mixed with properties | 1 | 1 | 0 | 1 | 0 |
-| extract | TSL-E111 | This type parameter is not instantiated | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E122 | class <name> is generic | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E205 | new Intl.DateTimeFormat | 1 | 1 | 0 | 1 | 0 |
-| extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 1 | 1 | 1 | 0 | 0 |
-| extract | TSL-E230 | destructuring declarations bind several names | 1 | 1 | 1 | 0 | 0 |
-| extract | TSL-E230 | parameter `<name>` has a default value | 1 | 1 | 0 | 1 | 0 |
-| extract | TSL-E230 | parameter of <name> has no simple name | 1 | 1 | 0 | 1 | 0 |
-| extract | TSL-E242 | a statement | 1 | 1 | 0 | 1 | 0 |
-| extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 0 | 0 |
-| extract | TSL-E305 | reflective operation on <decl>, whose runtime key set is not provably the static type | 1 | 1 | 1 | 0 | 0 |
-| extract | TSL-E313 | `Map#clear` mutates its receiver, the module constant `<name>` | 1 | 1 | 0 | 1 | 0 |
-| extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 0 | 0 | 1 |
-| translate | TSL-E502 | its initialiser calls an external library operation that has no model | 1 | 1 | 0 | 1 | 0 |
+None.
 
 ### Consequences (another declaration's refusal)
 
-| Stage | Code | Construct | Declarations | Diagnostics | compare-versions@497a7e0 | luxon@4262a38 | zod@ca42965 |
-|---|---|---|---:|---:|---:|---:|---:|
-| extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 44 | 49 | 0 | 44 | 0 |
-| extract | TSL-E213 | identifier <name> does not resolve to a local or a collected declaration | 36 | 36 | 0 | 1 | 35 |
-| extract | TSL-E213 | callee does not resolve to a local or a collected declaration | 6 | 6 | 0 | 1 | 5 |
-| extract | TSL-E244 | <name> holds module state that the class <name>, which is not extracted | 1 | 1 | 0 | 0 | 1 |
-| extract | TSL-E244 | <name> holds module state that the initializer of <name>, which is not extracted | 1 | 1 | 1 | 0 | 0 |
-| translate | TSL-E507 | uses NBSP, which the translator refused | 1 | 1 | 0 | 1 | 0 |
+| Stage | Code | Construct | Declarations | Diagnostics | Libraries | compare-versions@497a7e0 | luxon@4262a38 | zod@ca42965 |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 44 | 49 | 1 | 0 | 44 | 0 |
+| extract | TSL-E213 | identifier <name> does not resolve to a local or a collected declaration | 36 | 36 | 2 | 0 | 1 | 35 |
+| extract | TSL-E213 | callee does not resolve to a local or a collected declaration | 6 | 6 | 2 | 0 | 1 | 5 |
+| extract | TSL-E244 | <name> holds module state that the class <name>, which is not extracted | 1 | 1 | 1 | 0 | 0 | 1 |
+| extract | TSL-E244 | <name> holds module state that the initializer of <name>, which is not extracted | 1 | 1 | 1 | 1 | 0 | 0 |
+| translate | TSL-E507 | uses NBSP, which the translator refused | 1 | 1 | 1 | 0 | 1 | 0 |
 

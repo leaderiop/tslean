@@ -15,22 +15,28 @@
  *   - the construct-gap ranking: each refusal diagnostic is grouped by code,
  *     then by CONSTRUCT ({@link constructOf}: the diagnostic's detail with the
  *     program's own names taken out), and every group is classed as
- *       `construct`   — seen in at least two libraries: a language construct;
- *       `idiom`       — seen in one library only: one library's pattern, which
- *                       ADR-EL-001 forbids growing the extractor for;
  *       `consequence` — the refusal reports that ANOTHER declaration was
  *                       refused (TSL-E217, TSL-E507, a reference to a program
- *                       declaration that was not collected), never a construct.
+ *                       declaration that was not collected), never a construct;
+ *       `idiom`       — the construct key is still project-specific after
+ *                       placeholdering: it names one of the program's own
+ *                       declarations ({@link projectNamesIn}). Growing the
+ *                       extractor for it would match that project's names,
+ *                       which ADR-EL-001 forbids;
+ *       `construct`   — everything else: a TypeScript language construct, a
+ *                       checker type shape or a built-in (ADR-EL-001 §Decision
+ *                       names all three as the permitted growth).
+ *     The number of libraries a group appears in is NOT the class: this corpus
+ *     has one checked TypeScript library with types of its own (luxon is
+ *     unchecked JavaScript, compare-versions 245 lines), so a library-count rule
+ *     would class every type-level construct as an idiom. It is reported (the
+ *     per-library columns) and breaks ties in the ranking.
  *     Only `construct` groups are task candidates (T-P6-02 Instructions 1).
  *
  * Determinism: no clock, no absolute path, every list sorted by a total order.
  */
 
 export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/0"
-
-/** The minimum number of libraries a construct group must appear in to be a
- * construct (and not one library's idiom, ADR-EL-001). */
-export const CONSTRUCT_MIN_LIBRARIES = 2
 
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -155,6 +161,40 @@ export function constructOf(code, message) {
   return detail === "" ? text : detail
 }
 
+/** The program's own declaration names, from its outcome ids
+ * (`v:src/a.ts#parse`, `t:src/c.ts#C`, `v:src/c.ts#C.m` → `parse`, `C`): the
+ * top-level name of every declaration it defines (a re-export defines none). */
+export function programNames(outcomes) {
+  const names = new Set()
+  for (const o of outcomes) {
+    if (o.status === "reexport") continue
+    const hash = String(o.decl).indexOf("#")
+    if (hash < 0) continue
+    const top = String(o.decl).slice(hash + 1).split(".")[0]
+    if (new RegExp(`^${NAME}$`).test(top)) names.add(top)
+  }
+  return names
+}
+
+/**
+ * The program declaration names a construct key still holds after
+ * placeholdering, sorted: the key is then project-specific, one project's
+ * idiom (ADR-EL-001). Only CODE slots are read (a backticked text, the name
+ * after `new`, `callee`, `identifier`, `class`, `type`, … and the receiver of
+ * a built-in member `X#y`), never the key's English words: zod declares
+ * `string`, `literal`, `union`, which are also words of construct keys. A
+ * keyword is never a program name.
+ */
+export function projectNamesIn(construct, names) {
+  const slots = []
+  const key = String(construct).replace(/<[^<>]*>/g, " ")
+  // In a backticked text a built-in member `X#y` counts by its receiver only.
+  for (const m of key.matchAll(/`([^`]*)`/g)) slots.push(...m[1].replace(new RegExp(`(${NAME})#${NAME}`, "g"), "$1").split(/[^\w$]+/))
+  for (const m of key.matchAll(new RegExp(`\\b(?:new|callee|identifier|class|type|interface|enum|namespace|function|module-level) (${NAME}(?:\\.${NAME})*)`, "g"))) slots.push(...m[1].split("."))
+  for (const m of key.matchAll(new RegExp(`(${NAME})#${NAME}`, "g"))) slots.push(m[1])
+  return [...new Set(slots.filter((w) => w !== "" && !KEYWORDS.has(w) && !NOT_NAMES.has(w) && names.has(w)))].sort(byString)
+}
+
 /** The refused outcome a diagnostic belongs to: the refused declaration of the
  * same file whose span holds the diagnostic's start (the innermost when spans
  * nest). `null` when none holds it (a diagnostic outside every declaration). */
@@ -195,6 +235,7 @@ export function generalityCensus({ libraries, header }) {
   }
   const codeRows = new Map()
   const libraryRows = []
+  const namesByLib = new Map()
   const totals = { declarations: 0, extracted: 0, typeOnly: 0, reexport: 0, refused: 0, values: { extracted: 0, emitted: 0, refused: 0 }, types: { typeOnly: 0, emitted: 0, refused: 0 } }
 
   for (const lib of libs) {
@@ -202,6 +243,7 @@ export function generalityCensus({ libraries, header }) {
       libraryRows.push({ name: lib.name, project: lib.project, problem: lib.problem })
       continue
     }
+    namesByLib.set(lib.name, programNames(lib.outcomes))
     const count = (s) => lib.outcomes.filter((o) => o.status === s).length
     const refusedRows = lib.outcomes.filter((o) => o.status === "refused")
     const refusedByFile = new Map()
@@ -286,13 +328,15 @@ export function generalityCensus({ libraries, header }) {
 
   const gapRows = [...groups.values()].map((g) => {
     const perLib = [...g.decls.entries()].sort((a, b) => byString(a[0], b[0]))
-    const libraryCount = perLib.length
-    const cls = g.consequence ? "consequence" : libraryCount >= CONSTRUCT_MIN_LIBRARIES ? "construct" : "idiom"
+    // Project-specific: the key names a declaration of a library the group appears in.
+    const projectNames = [...new Set(perLib.flatMap(([name]) => projectNamesIn(g.construct, namesByLib.get(name) ?? new Set())))].sort(byString)
+    const cls = g.consequence ? "consequence" : projectNames.length > 0 ? "idiom" : "construct"
     return {
       stage: g.stage,
       code: g.code,
       construct: g.construct,
       class: cls,
+      ...(projectNames.length > 0 ? { projectNames } : {}),
       declarations: perLib.reduce((n, [, s]) => n + s.size, 0),
       diagnostics: g.diagnostics,
       libraries: Object.fromEntries(perLib.map(([name, s]) => [name, s.size])),
@@ -314,7 +358,7 @@ export function generalityCensus({ libraries, header }) {
     censusVersion: GENERALITY_CENSUS_VERSION,
     corpus: "generality",
     ...header,
-    constructRule: `a construct group is a task candidate when it is not a consequence of another refusal (${CONSEQUENCE_CODES.join(", ")}, TSL-E244, TSL-E213 on a program name) and appears in at least ${CONSTRUCT_MIN_LIBRARIES} libraries; a group of one library is that library's idiom (ADR-EL-001)`,
+    constructRule: `a construct group is a task candidate when it is not a consequence of another refusal (${CONSEQUENCE_CODES.join(", ")}, TSL-E244, TSL-E213 on a program name) and its construct key, after placeholdering, names none of the program's own declarations; a key that still names one is that project's idiom (ADR-EL-001: an idiom is a recognizer for one project's names, statement sequence or algorithm; a language construct, checker type shape or built-in is not one, in however many libraries it appears). The library count is reported and breaks ties, never the class`,
     libraries: libraryRows,
     summary: {
       libraries: libraryRows.length,
@@ -331,6 +375,18 @@ export function generalityCensus({ libraries, header }) {
 /** The top `n` construct gaps of a census document, in rank order. */
 export function topConstructGaps(census, n = 10) {
   return census.gaps.filter((g) => g.class === "construct").slice(0, n)
+}
+
+/**
+ * The `--check` comparison (pure): which of the generated `files` (path →
+ * text) differ from what `readFile(path)` returns (`null` for a missing file),
+ * sorted, and the exit code (0 fresh, 1 stale).
+ */
+export function censusCheck(files, readFile) {
+  const stale = Object.keys(files)
+    .sort(byString)
+    .filter((rel) => readFile(rel) !== files[rel])
+  return { stale, exitCode: stale.length === 0 ? 0 : 1 }
 }
 
 const pct = (r) => `${(r * 100).toFixed(2)} %`
@@ -371,15 +427,20 @@ export function renderGeneralityReport(census) {
   out.push(`Rule: ${census.constructRule}. Declarations are counted once per group (a declaration with several refusals counts in each of its groups).`)
   out.push("")
   const table = (rows, ranked) => {
-    out.push(`| ${ranked ? "Rank | " : ""}Stage | Code | Construct | Declarations | Diagnostics | ${names.map(cell).join(" | ")} |`)
-    out.push(`|${ranked ? "---:|" : ""}---|---|---|---:|---:|${names.map(() => "---:").join("|")}|`)
-    for (const g of rows) out.push(`| ${ranked ? `${g.rank} | ` : ""}${g.stage} | ${g.code} | ${cell(g.construct)} | ${g.declarations} | ${g.diagnostics} | ${names.map((nm) => g.libraries[nm] ?? 0).join(" | ")} |`)
+    if (rows.length === 0) {
+      out.push("None.")
+      out.push("")
+      return
+    }
+    out.push(`| ${ranked ? "Rank | " : ""}Stage | Code | Construct | Declarations | Diagnostics | Libraries | ${names.map(cell).join(" | ")} |`)
+    out.push(`|${ranked ? "---:|" : ""}---|---|---|---:|---:|---:|${names.map(() => "---:").join("|")}|`)
+    for (const g of rows) out.push(`| ${ranked ? `${g.rank} | ` : ""}${g.stage} | ${g.code} | ${cell(g.construct)}${g.projectNames === undefined ? "" : ` (names ${g.projectNames.map((n) => `\`${n}\``).join(", ")})`} | ${g.declarations} | ${g.diagnostics} | ${Object.keys(g.libraries).length} | ${names.map((nm) => g.libraries[nm] ?? 0).join(" | ")} |`)
     out.push("")
   }
   out.push("### Construct-shaped (task candidates, ranked)")
   out.push("")
   table(census.gaps.filter((g) => g.class === "construct"), true)
-  out.push("### Idiom-shaped (one library; not a task, ADR-EL-001)")
+  out.push("### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)")
   out.push("")
   table(census.gaps.filter((g) => g.class === "idiom"), false)
   out.push("### Consequences (another declaration's refusal)")
