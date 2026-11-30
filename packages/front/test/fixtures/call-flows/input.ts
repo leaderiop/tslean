@@ -559,3 +559,49 @@ export const allArray = (xs: Promise<ReadonlyArray<number>>[]): Promise<Readonly
 export const allTuple = (a: Promise<Len>, b: Promise<string>): Promise<[Len, string]> => Promise.all([a, b])
 export const raceArray = (xs: Promise<ReadonlyArray<number>>[]): Promise<ReadonlyArray<number>> => Promise.race(xs)
 export const createParam = (l: Len): unknown => Object.create(l)
+// T-FLOW-29: a parameter that MENTIONS a constrained type parameter of the callee below its top is related through the constraint at
+// each place the type parameter occurs (the callee knows those values only as its constraint); an unconstrained one stands for its
+// instantiation. One declaration per shape, each with an accepted control.
+export const nestedLens = (ls: ReadonlyArray<Len>): void => takesNestedBound(ls)
+declare function takesNestedMutable<T extends Len>(xs: T[]): void
+export const nestedMutable = (xss: number[][]): void => takesNestedMutable(xss)
+export const nestedMutableLens = (ls: Len[]): void => takesNestedMutable(ls)
+declare function takesNestedSet<T extends Len>(s: ReadonlySet<T>): void
+export const nestedSet = (s: ReadonlySet<ReadonlyArray<number>>): void => takesNestedSet(s)
+export const nestedSetLens = (s: ReadonlySet<Len>): void => takesNestedSet(s)
+declare function takesNestedPair<T extends Len>(pair: readonly [T, T]): void
+export const nestedPair = (pair: readonly [Len, ReadonlyArray<number>]): void => takesNestedPair(pair)
+export const nestedPairLens = (pair: readonly [Len, Len]): void => takesNestedPair(pair)
+declare function takesNestedOption<T extends Len>(x: T | undefined): void
+export const nestedOption = (xs: ReadonlyArray<number> | undefined): void => takesNestedOption(xs)
+export const nestedOptionLen = (l: Len | undefined): void => takesNestedOption(l)
+declare function takesNestedMaker<T extends Len>(make: () => T): void
+export const nestedMaker = (xs: ReadonlyArray<number>): void => takesNestedMaker(() => xs)
+export const nestedMakerLen = (l: Len): void => takesNestedMaker(() => l)
+declare function takesNestedBox<T extends Len>(box: Box<T>): void
+export const nestedBox = (b: Box<ReadonlyArray<number>>): void => takesNestedBox(b)
+export const nestedBoxLen = (b: Box<Len>): void => takesNestedBox(b)
+declare function takesNestedRecord<T extends Len>(r: Readonly<Record<string, T>>): void
+export const nestedRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesNestedRecord(r)
+export const nestedRecordLens = (r: Readonly<Record<string, Len>>): void => takesNestedRecord(r)
+// The callee PASSES values of the type parameter to the argument (a callback's parameter): they are the caller's own values (the
+// instantiation), which the instantiated reading already relates; the constraint says nothing about them.
+declare function takesNestedVisitor<T extends Len>(items: ReadonlyArray<T>, visit: (item: T) => void): void
+export const nestedVisitorLens = (ls: ReadonlyArray<Len>): void => takesNestedVisitor(ls, (l: Len) => { void l })
+// An unconstrained type parameter beside a constrained one stands for its instantiation (`U` is `Len` here): `x` is a `T` (known as a
+// `Len`) or a `U` (a `Len`), so an array at `x` is refused; read as `unknown`, the `U` member would relate it vacuously.
+declare function takesEither<T extends Len, U>(x: T | U, t: T, u: U): void
+export const eitherArray = (xs: ReadonlyArray<number>, l: Len): void => takesEither(xs, xs, l)
+export const eitherLen = (l: Len): void => takesEither(l, l, l)
+// A constraint looser than the explicit type argument finds nothing: the instantiated reading decides, as at the top (T-FLOW-22).
+declare function takesNestedLoose<T extends {}>(xs: ReadonlyArray<T>): void
+export const nestedLooseExplicit = (xss: Xss): void => takesNestedLoose<Len>(xss)
+export const nestedLooseInferred = (xss: Xss): void => takesNestedLoose(xss)
+// A nested occurrence of a type parameter whose constraint the checker cannot answer: related by the type parameter itself (R9b).
+// @ts-expect-error `T` and `U` constrain each other
+declare function takesNestedCircular<T extends U, U extends T>(xs: ReadonlyArray<T>): void
+export const nestedCircular = (xss: Xss): void => takesNestedCircular(xss)
+// A parameter that mentions only an UNCONSTRAINED type parameter is related as instantiated (T-FLOW-11 unchanged).
+declare function takesNestedFree<T>(xs: ReadonlyArray<T>): void
+export const nestedFree = (xss: Xss): void => takesNestedFree(xss)
+export const nestedFreeExplicit = (xss: Xss): void => takesNestedFree<Len>(xss)

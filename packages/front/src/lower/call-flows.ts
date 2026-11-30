@@ -32,7 +32,9 @@ import type { Lowered } from "./expr.ts"
  * relation is TOTAL, so every parameter type is related by a named rule,
  * refused (R9b) or vacuous (R9a): none is silently "unrelated" (T-FLOW-11, C01.7).
  * A parameter whose DECLARED type is a type parameter of the callee's own signature is related through its base constraint, not
- * through the instantiated type (the argument's own: `parameterThrough`, T-FLOW-22, C01.16).
+ * through the instantiated type (the argument's own: `parameterThrough`, T-FLOW-22, C01.16). A parameter whose declared type MENTIONS a
+ * constrained one below its top (`ReadonlyArray<T>`, `Box<T>`, `() => T`) is related as declared with a substitution: the constrained
+ * type parameter becomes its base constraint, an unconstrained one its instantiation (`Substitution`, T-FLOW-29, C01.23).
  * A finding refuses the call with a located `TSL-E305` at the argument. */
 
 // ---------------------------------------------------------------------------
@@ -61,7 +63,7 @@ export type Rule = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8" | "R9a"
  * declaration by R9b, so no residual kind is justified and there is no producer. */
 export type Relation =
   | { readonly k: "related"; readonly rule: Rule }
-  | { readonly k: "flow"; readonly to: TsirType; readonly path: string; readonly kind: string }
+  | { readonly k: "flow"; readonly to: TsirType; readonly path: string; readonly kind: string; readonly through?: string }
   | { readonly k: "residual"; readonly kind: string; readonly typeText: string }
 
 /** What a rule answers: its verdict, or `NOT_APPLICABLE` when the parameter type
@@ -82,7 +84,22 @@ interface Walk {
   readonly types: TypeMapContext
   readonly scratch: DetachedMapper
   readonly at: Node
+  /** The declared reading (T-FLOW-29): what each own type parameter of the callee stands for, by type id; `undefined` elsewhere. */
+  readonly substitution: Substitution | undefined
 }
+
+/** What an own type parameter of the callee stands for where the declared parameter type mentions it (T-FLOW-29, C01.23):
+ *  - `constraint`: its base constraint (the callee knows a value it RECEIVES there only as that); `name` is the type parameter's;
+ *  - `instantiation`: an unconstrained one, the type the call gives it (the explicit or the inferred type argument, `typeArgumentsOf`);
+ *  - `unanswered`: a declared constraint the checker cannot answer (`T extends U, U extends T`): the type parameter itself, a residual. */
+export type Substitute =
+  | { readonly k: "constraint"; readonly parameter: CheckerType; readonly type: CheckerType; readonly name: string }
+  | { readonly k: "instantiation"; readonly parameter: CheckerType; readonly type: CheckerType }
+  | { readonly k: "unanswered"; readonly parameter: CheckerType }
+export type Substitution = ReadonlyMap<number, Substitute>
+
+/** The residual kind of an own type parameter whose declared constraint the checker cannot answer. */
+const UNANSWERED = "type parameter whose constraint the checker cannot answer"
 
 const MAX_DEPTH = 8
 const related = (rule: Rule): Settled => ({ k: "related", rule })
@@ -167,10 +184,17 @@ function residualKind(walk: Walk, type: CheckerType): string {
 
 const residualOf = (walk: Walk, type: CheckerType, kind: string = residualKind(walk, type)): Settled => ({ k: "residual", kind, typeText: certain(() => walk.adapter.typeText(type, walk.at)) })
 
-/** Relate `site` to the parameter type `param`: the rules in order; the first that applies decides. */
+/** Relate `site` to the parameter type `param`: the rules in order; the first that applies decides. In the declared reading a substituted
+ * type parameter is related as what it stands for (with no substitution below: a constraint is related as declared, as at the top). */
 function relate(walk: Walk, site: Site, param: CheckerType, depth: number): Settled {
   if (depth > MAX_DEPTH) return residualOf(walk, param, `type nested deeper than ${MAX_DEPTH} levels`)
-  for (const rule of [mappedRule, unionRule, intersectionRule, libContainerRule, tupleRule, signatureRule, indexRule, inertRule]) {
+  const substitute = walk.substitution?.get(walk.adapter.typeId(param))
+  if (substitute !== undefined) {
+    if (substitute.k === "unanswered") return residualOf(walk, param, UNANSWERED)
+    const verdict = relate({ ...walk, substitution: undefined }, site, substitute.type, depth + 1)
+    return substitute.k === "constraint" && verdict.k === "flow" ? { ...verdict, through: substitute.name } : verdict
+  }
+  for (const rule of [mappedRule, unionRule, intersectionRule, libContainerRule, tupleRule, signatureRule, indexRule, fieldRule, inertRule]) {
     const verdict = rule(walk, site, param, depth)
     if (verdict !== NOT_APPLICABLE) return verdict
   }
@@ -198,6 +222,8 @@ function containerMismatch(argument: TsirType, param: TsirType, table: ReadonlyM
  * different kinds (a Map given where a Set is taken: it iterates entries, not elements) are not related by
  * their element types: a residual (R9b, or vacuous by R9a). */
 function mappedRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
+  // A declared type that mentions a substituted type parameter is not the type the call passes: the mapper must not read it.
+  if (mentionsSubstituted(walk, param)) return NOT_APPLICABLE
   const mapped = walk.scratch.map(param, walk.at)
   if (mapped === undefined) return NOT_APPLICABLE
   const found = nonRecordFlow(site.mapped, mapped, decls(walk))
@@ -243,7 +269,7 @@ function argumentConstituents(walk: Walk, site: Site): readonly Site[] {
 /** One constituent of the argument against the constituents of a union parameter. */
 function relateToUnion(walk: Walk, site: Site, parts: readonly CheckerType[], depth: number): Settled {
   const checker = site.source
-  const assignable = checker === undefined ? [] : parts.filter((part) => certain(() => walk.adapter.isAssignable(checker, part)) !== false)
+  const assignable = checker === undefined ? [] : parts.filter((part) => certain(() => walk.adapter.isAssignable(checker, standsFor(walk, part))) !== false)
   let flow: Settled | undefined
   let residual: Settled | undefined
   for (const part of assignable.length > 0 ? assignable : parts) {
@@ -440,6 +466,8 @@ function signatureRule(walk: Walk, site: Site, param: CheckerType, depth: number
       if (targets.length === 0) continue
       const passed = i < passedCount ? certain(() => walk.adapter.parameterType(signature, i)) : undefined
       if (passed === undefined) continue
+      // A value of a type parameter the callee PASSES is the caller's own (its instantiation), which the instantiated reading relates.
+      if (mentionsSubstituted(walk, passed)) continue
       const supplied = walk.scratch.map(passed, walk.at)
       if (supplied === undefined) {
         // An unmapped value the callee passes could be anything, at any depth below it (`any`, `unknown`, a value in an array,
@@ -492,6 +520,38 @@ function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): V
     }
   }
   return residual ?? related("R7")
+}
+
+/** R1 in the declared reading (T-FLOW-29): an object type that mentions a substituted type parameter (`Box<T>`), which the mapper
+ * therefore does not read, is related as R1 relates a mapped record: each field of the record argument against the parameter's property
+ * of that name. */
+function fieldRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
+  if (!mentionsSubstituted(walk, param)) return NOT_APPLICABLE
+  const records = recordsOf(unaliased(site.mapped, decls(walk)), decls(walk))
+  if (records.length === 0) return NOT_APPLICABLE
+  const properties = certain(() => walk.adapter.properties(param))
+  let residual: Settled | undefined
+  for (const field of records.flatMap((record) => record.fields)) {
+    const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
+    const type = property === undefined ? undefined : certain(() => walk.adapter.typeOfSymbol(property))
+    if (type === undefined) continue
+    const verdict = relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name) }, type, depth + 1)
+    if (verdict.k === "flow") return below(verdict, field.name)
+    if (verdict.k === "residual") residual ??= verdict
+  }
+  return residual ?? related("R1")
+}
+
+/** True in the declared reading when `type` mentions a type parameter the substitution replaces. */
+function mentionsSubstituted(walk: Walk, type: CheckerType): boolean {
+  const substitution = walk.substitution
+  return substitution !== undefined && certain(() => walk.adapter.mentionsTypeParameter(type, [...substitution.values()].map((substitute) => substitute.parameter))) !== false
+}
+
+/** What a member of a union parameter is assignable from: in the declared reading, a substituted type parameter is what it stands for. */
+function standsFor(walk: Walk, part: CheckerType): CheckerType {
+  const substitute = walk.substitution?.get(walk.adapter.typeId(part))
+  return substitute === undefined || substitute.k === "unanswered" ? part : substitute.type
 }
 
 /** R8: a parameter type no declared record is reachable in is related vacuously, so no
@@ -575,10 +635,11 @@ function nonRecordWithin(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl
  * §6 (R1 to R8), then R9 for a parameter type none of them takes apart:
  *  - (a) the argument holds no non-record value at any depth: related vacuously;
  *  - (b) otherwise a `residual`, refused by the caller (TSL-E305).
- * `scratch` is the open detached-mapper session `argMapped` was mapped in. The
+ * `scratch` is the open detached-mapper session `argMapped` was mapped in. With a `substitution`, `param` is a DECLARED parameter type
+ * and each own type parameter it mentions is related as what the substitution says it stands for (T-FLOW-29). The
  * answer is total: a parameter is never silently unrelated. */
-export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType, param: CheckerType, at: Node): Relation {
-  const walk: Walk = { adapter, types, scratch, at }
+export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType, param: CheckerType, at: Node, substitution?: Substitution): Relation {
+  const walk: Walk = { adapter, types, scratch, at, substitution }
   const settled = relate(walk, { mapped: argMapped, source: arg }, param, 0)
   if (settled.k !== "residual") return settled
   const table = declarations(types)
@@ -590,28 +651,55 @@ export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, s
  * own signature (`<T extends Iterable<Len>>(x: T)`) is instantiated at the argument's own type, so the instantiated parameter type
  * would relate the argument to itself (R1) and say nothing about what the callee can do with it: the callee only knows the value as
  * its constraint, so the argument is related to the base constraint as declared.
- *  - `instantiated`: the checker's instantiated parameter type (every parameter that is no type parameter of the callee's own, an
- *    unconstrained one, a class's or an enclosing function's: T-FLOW-11 unchanged);
+ *  - `instantiated`: the checker's instantiated parameter type (every parameter that mentions no constrained type parameter of the
+ *    callee's own: an unconstrained one, a class's or an enclosing function's: T-FLOW-11 unchanged);
  *  - `constraint`: the base constraint of the callee's type parameter;
  *    The constraint only ADDS flows: unless it finds a flow, the instantiated reading decides (so a constraint the relation cannot take
  *    apart, or one that is looser than an explicit type argument, never lifts a refusal T-FLOW-11 gave);
  *  - `unanswered`: the type parameter declares a constraint the checker cannot answer (a circular `T extends U, U extends T`): the
  *    declared type parameter is related instead, which is a residual (R9b) unless the argument holds no non-record value (R9a),
- *    never the instantiated type. */
+ *    never the instantiated type;
+ *  - `substituted` (T-FLOW-29, C01.23): the declared parameter MENTIONS a constrained (or unanswered) own type parameter below its top
+ *    (`ReadonlyArray<T>`, `T | undefined`, `() => T`): it is related as declared, each own type parameter replaced as the substitution
+ *    says (a constrained one by its base constraint, an unconstrained one by its instantiation). Like the constraint it only adds flows
+ *    (and the residual of an unanswered one); otherwise the instantiated reading decides. */
 type Through =
   | { readonly k: "instantiated"; readonly param: CheckerType }
   | { readonly k: "constraint"; readonly param: CheckerType; readonly typeParameter: string }
   | { readonly k: "unanswered"; readonly param: CheckerType }
+  | { readonly k: "substituted"; readonly param: CheckerType; readonly substitution: Substitution }
 
-function parameterThrough(adapter: CheckerAdapter, signature: SignatureRef, index: number, instantiated: CheckerType): Through {
+function parameterThrough(adapter: CheckerAdapter, call: Node, signature: SignatureRef, index: number, instantiated: CheckerType): Through {
   const declared = certain(() => adapter.declaredSignature(signature))
   const declaredParam = declared === undefined ? undefined : certain(() => adapter.parameterType(declared, index))
   if (declared === undefined || declaredParam === undefined) return { k: "instantiated", param: instantiated }
   const id = adapter.typeId(declaredParam)
-  if (!certain(() => adapter.signatureShape(declared).typeParameters).some((own) => adapter.typeId(own) === id)) return { k: "instantiated", param: instantiated }
+  const own = certain(() => adapter.signatureShape(declared).typeParameters)
+  if (!own.some((parameter) => adapter.typeId(parameter) === id)) return substitutedThrough(adapter, call, signature, own, declaredParam, instantiated)
   const constraint = certain(() => adapter.baseConstraint(declaredParam))
   if (constraint !== undefined) return { k: "constraint", param: constraint, typeParameter: certain(() => adapter.typeText(declaredParam)) }
   return certain(() => adapter.declaresConstraint(declaredParam)) === true ? { k: "unanswered", param: declaredParam } : { k: "instantiated", param: instantiated }
+}
+
+/** The declared reading of a parameter that is no own type parameter itself (T-FLOW-29): `substituted` when it mentions a constrained or
+ * unanswered own type parameter, else `instantiated`. An unconstrained one stands for its instantiation; when the call does not say
+ * what that is (`typeArgumentsOf` misses), it is left as it is declared (a type parameter the relation cannot take apart: no flow). */
+function substitutedThrough(adapter: CheckerAdapter, call: Node, signature: SignatureRef, own: readonly CheckerType[], declaredParam: CheckerType, instantiated: CheckerType): Through {
+  const plain: Through = { k: "instantiated", param: instantiated }
+  if (own.length === 0) return plain
+  const bound = new Map<number, Substitute>()
+  for (const parameter of own) {
+    const constraint = certain(() => adapter.baseConstraint(parameter))
+    if (constraint !== undefined) bound.set(adapter.typeId(parameter), { k: "constraint", parameter, type: constraint, name: certain(() => adapter.typeText(parameter)) })
+    else if (certain(() => adapter.declaresConstraint(parameter)) === true) bound.set(adapter.typeId(parameter), { k: "unanswered", parameter })
+  }
+  const parameters = [...bound.values()].map((substitute) => substitute.parameter)
+  if (parameters.length === 0 || certain(() => adapter.mentionsTypeParameter(declaredParam, parameters)) === false) return plain
+  const substitution = new Map(bound)
+  for (const { parameter, argument } of certain(() => adapter.typeArgumentsOf(signature, call))) {
+    if (argument !== undefined && !substitution.has(adapter.typeId(parameter))) substitution.set(adapter.typeId(parameter), { k: "instantiation", parameter, type: argument })
+  }
+  return { k: "substituted", param: declaredParam, substitution }
 }
 
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
@@ -629,10 +717,13 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       if (argType === undefined || paramType === undefined) continue
       const argMapped = scratch.map(argType, at)
       if (argMapped === undefined) continue
-      const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, signature, i, paramType)
-      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at)
-      let via = through.k === "constraint" ? ` (the constraint of its type parameter \`${through.typeParameter}\`)` : ""
-      if (through.k !== "instantiated" && relation.k !== "flow" && !(through.k === "unanswered" && relation.k === "residual")) {
+      const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
+      let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : undefined)
+      const named = through.k === "constraint" ? through.typeParameter : relation.k === "flow" ? relation.through : undefined
+      let via = named === undefined ? "" : ` (the constraint of its type parameter \`${named}\`)`
+      // An unanswered constraint is related by the type parameter itself: its residual decides (at the top, or where the declared type mentions it).
+      const unanswered = relation.k === "residual" && (through.k === "unanswered" || (through.k === "substituted" && relation.kind === UNANSWERED))
+      if (through.k !== "instantiated" && relation.k !== "flow" && !unanswered) {
         // The constraint finds nothing (it relates the argument, or it is a residual the relation cannot take apart: `Effect<any, any, any>`,
         // `object`, a second type parameter of the callee as in `Object.freeze`'s `{ [idx: string]: U | null | undefined | object }`), so the
         // reading T-FLOW-11 gave decides: the constraint adds FLOWS and never lifts a refusal. It is not the argument's own type when the
@@ -645,7 +736,7 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
         return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, declarations(ctx.types))}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
       }
       if (relation.k === "residual") {
-        const kind = through.k === "unanswered" ? "type parameter whose constraint the checker cannot answer" : relation.kind
+        const kind = through.k === "unanswered" ? UNANSWERED : relation.kind
         return { at, message: `the parameter type \`${relation.typeText}\` of ${callee} (a ${kind}) cannot be related to argument ${i + 1}: a non-record value could land at a declared record there (spec 007 §6)` }
       }
     }

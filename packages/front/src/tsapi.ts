@@ -61,6 +61,7 @@
  *   resolvedSignature             lower/module.ts external declarations, lower/call-flows.ts
  *   signatureShape / parameterType  lower/module.ts external declarations, mono.ts, types.ts
  *   declaredSignature / baseConstraint / declaresConstraint  lower/call-flows.ts (T-FLOW-22): the opaque-site relation reads a type-parameter parameter through its constraint
+ *   typeArgumentsOf / mentionsTypeParameter  lower/call-flows.ts (T-FLOW-29): the opaque-site relation reads a parameter that mentions a constrained type parameter through a substitution
  *   nodeText / parentOf / sourceFileOf  lower/context.ts, lower/module-init.ts
  *   typeParameterDefault          mono.ts (T-CHK-14): a type parameter's declared default (the AST names it `defaultType`)
  *   bindingKind                   lower/stmt.ts (`let`/`const`), lower/module.ts and lower/module-init.ts (module bindings)
@@ -82,7 +83,7 @@ import type {
   TypeParameter,
 } from "typescript/unstable/sync"
 import { NodeFlags } from "typescript/unstable/ast"
-import type { Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
+import type { CallExpression, Expression, Node, SourceFile, TypeParameterDeclaration, VariableDeclarationList } from "typescript/unstable/ast"
 
 export { DiagnosticCategory } from "typescript/unstable/sync"
 export type {
@@ -241,6 +242,18 @@ export interface CheckerAdapter {
    * answer it (`T extends U, U extends T` is declared and circular: `baseConstraint` is `undefined` for it, as for an unconstrained
    * `T`). `undefined` = the checker panicked or the declaration is not readable. */
   declaresConstraint(type: TypeRef): boolean | undefined
+  /** What each own type parameter of the signature a resolved (instantiated) one was made from stands for at that call (T-FLOW-29):
+   * the explicit type argument `call` writes for it, else the type the resolved signature has where the declared one has the type
+   * parameter (its parameter and return types matched through the type arguments of a reference, the union members the two do not
+   * share, the call signatures and the properties of an anonymous object type). `argument` is `undefined` when no place answers (a
+   * typed miss: the type parameter occurs nowhere a match reaches, or only in a union the instantiation merged); `[]` for a signature
+   * with no type parameters of its own. A panic leaves the answer partial: callers ask through `certain`. */
+  typeArgumentsOf(signature: SignatureRef, call?: Node): readonly { readonly parameter: TypeRef; readonly argument: TypeRef | undefined }[]
+  /** True when `type` mentions one of `parameters` (T-FLOW-29): it is one, or a union or intersection member, a type argument of a
+   * reference (whose members mention only its type arguments), or a parameter, result, property or index value of an anonymous object
+   * type mentions one. A mapped, conditional, indexed-access, `keyof`, template, string-mapping or substitution type, and a type nested
+   * deeper than the bound, are taken to mention one. `undefined` = the checker panicked. */
+  mentionsTypeParameter(type: TypeRef, parameters: readonly TypeRef[]): boolean | undefined
   // node escapes the typed AST does not cover
   nodeText(node: Node): string
   parentOf(node: Node): Node | undefined
@@ -364,6 +377,9 @@ export function certain<A>(query: () => A): A {
 }
 
 const has = (flags: number, bit: number): boolean => (flags & bit) !== 0
+
+/** How deep `typeArgumentsOf` matches a declared type against its instantiation, and `mentionsTypeParameter` looks for a type parameter. */
+const MATCH_DEPTH = 8
 
 /** An object type that is a type reference (`Array<T>`, a tuple, a generic instantiation): the only handles `getTypeArguments` answers. */
 const isReference = (type: Type): boolean => has(view(type).flags, TypeFlags.Object) && has(view(type).objectFlags ?? 0, ObjectFlags.Reference)
@@ -683,6 +699,108 @@ function checkerAdapter(checker: TsChecker): CheckerAdapter {
       }, undefined)
     },
     typeParameterDefault: (typeParameter) => contain(() => (typeParameter as TypeParameterDeclaration).defaultType, undefined),
+    typeArgumentsOf: (ref, call) => {
+      const resolved = unwrapSignature(ref)
+      const declared = contain(() => resolved.getTarget() ?? resolved, undefined)
+      const own = declared === undefined ? [] : contain(() => declared.getTypeParameters(), [])
+      if (declared === undefined || own.length === 0) return []
+      const found = new Map<number, Type>()
+      const ownIds = new Set(own.map((parameter) => parameter.id))
+      // An explicit type argument is the instantiation, whatever the parameter types say.
+      const written = call === undefined ? undefined : contain(() => (call as CallExpression).typeArguments, undefined)
+      written?.forEach((node, i) => {
+        const parameter = own[i]
+        const argument = parameter === undefined ? undefined : contain(() => checker.getTypeFromTypeNode(node), undefined)
+        if (parameter !== undefined && argument !== undefined) found.set(parameter.id, argument)
+      })
+      const seen = new Set<string>()
+      const match = (d: Type, i: Type, depth: number): void => {
+        if (d.id === i.id || depth > MATCH_DEPTH || seen.has(`${d.id}:${i.id}`)) return
+        seen.add(`${d.id}:${i.id}`)
+        if (ownIds.has(d.id)) {
+          if (!found.has(d.id)) found.set(d.id, i)
+          return
+        }
+        const dv = view(d)
+        if (has(dv.flags, TypeFlags.Union)) {
+          // The members the two share are not where the type parameter is; the one declared member left stands for what is left.
+          const declaredParts = dv.getTypes() ?? []
+          const resolvedParts = has(view(i).flags, TypeFlags.Union) ? view(i).getTypes() ?? [] : [i]
+          const shared = new Set(declaredParts.map((part) => part.id).filter((id) => resolvedParts.some((part) => part.id === id)))
+          const declaredLeft = declaredParts.filter((part) => !shared.has(part.id))
+          const resolvedLeft = resolvedParts.filter((part) => !shared.has(part.id))
+          if (declaredLeft.length === 1 && resolvedLeft.length === 1) match(declaredLeft[0] as Type, resolvedLeft[0] as Type, depth + 1)
+          return
+        }
+        if (isReference(d) && isReference(i)) {
+          if (view(d).getTarget?.()?.id !== view(i).getTarget?.()?.id) return
+          const declaredArgs = checker.getTypeArguments(d as never)
+          const resolvedArgs = checker.getTypeArguments(i as never)
+          if (declaredArgs.length !== resolvedArgs.length) return
+          declaredArgs.forEach((arg, k) => match(arg, resolvedArgs[k] as Type, depth + 1))
+          return
+        }
+        if (!has(dv.flags, TypeFlags.Object) || !has(dv.objectFlags ?? 0, ObjectFlags.Anonymous) || !has(view(i).flags, TypeFlags.Object)) return
+        for (const kind of [SignatureKind.Call, SignatureKind.Construct]) {
+          const declaredSignatures = checker.getSignaturesOfType(d, kind)
+          const resolvedSignatures = checker.getSignaturesOfType(i, kind)
+          if (declaredSignatures.length !== resolvedSignatures.length) continue
+          declaredSignatures.forEach((signature, k) => matchSignatures(signature, resolvedSignatures[k] as Signature, depth + 1))
+        }
+        for (const property of checker.getPropertiesOfType(d)) {
+          const twin = checker.getPropertyOfType(i, property.name)
+          const declaredType = twin === undefined ? undefined : checker.getTypeOfSymbol(property)
+          const resolvedType = twin === undefined ? undefined : checker.getTypeOfSymbol(twin)
+          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth + 1)
+        }
+      }
+      const matchSignatures = (d: Signature, i: Signature, depth: number): void => {
+        const count = Math.min(d.getParameters().length, i.getParameters().length)
+        for (let k = 0; k < count; k++) {
+          const declaredType = checker.getParameterType(d, k)
+          const resolvedType = checker.getParameterType(i, k)
+          if (declaredType !== undefined && resolvedType !== undefined) match(declaredType, resolvedType, depth)
+        }
+        const declaredResult = checker.getReturnTypeOfSignature(d)
+        const resolvedResult = checker.getReturnTypeOfSignature(i)
+        if (declaredResult !== undefined && resolvedResult !== undefined) match(declaredResult, resolvedResult, depth)
+      }
+      contain(() => matchSignatures(declared, resolved, 0), undefined)
+      return own.map((parameter) => ({ parameter: wrapType(parameter), argument: wrapType(found.get(parameter.id)) }))
+    },
+    mentionsTypeParameter: (ref, parameters) => {
+      const ids = new Set(parameters.map((parameter) => unwrapType(parameter).id))
+      const seen = new Set<number>()
+      const UNRESOLVED = TypeFlags.Conditional | TypeFlags.IndexedAccess | TypeFlags.Index | TypeFlags.TemplateLiteral | TypeFlags.StringMapping | TypeFlags.Substitution
+      const mentions = (type: Type, depth: number): boolean => {
+        if (ids.has(type.id)) return true
+        if (depth > MATCH_DEPTH) return true
+        if (seen.has(type.id)) return false
+        seen.add(type.id)
+        const v = view(type)
+        if (has(v.flags, UNRESOLVED)) return true
+        if (has(v.flags, TypeFlags.Union) || has(v.flags, TypeFlags.Intersection)) return (v.getTypes() ?? []).some((part) => mentions(part, depth + 1))
+        if (!has(v.flags, TypeFlags.Object)) return false
+        if (has(v.objectFlags ?? 0, ObjectFlags.Mapped)) return true
+        if (isReference(type)) return checker.getTypeArguments(type as never).some((arg) => mentions(arg, depth + 1))
+        if (!has(v.objectFlags ?? 0, ObjectFlags.Anonymous)) return false
+        const signatures = [...checker.getSignaturesOfType(type, SignatureKind.Call), ...checker.getSignaturesOfType(type, SignatureKind.Construct)]
+        const inSignature = (signature: Signature): boolean => {
+          const result = checker.getReturnTypeOfSignature(signature)
+          return signature.getParameters().some((_, k) => {
+            const parameter = checker.getParameterType(signature, k)
+            return parameter !== undefined && mentions(parameter, depth + 1)
+          }) || (result !== undefined && mentions(result, depth + 1))
+        }
+        if (signatures.some(inSignature)) return true
+        if (checker.getPropertiesOfType(type).some((property) => {
+          const member = checker.getTypeOfSymbol(property)
+          return member !== undefined && mentions(member, depth + 1)
+        })) return true
+        return checker.getIndexInfosOfType(type).some((info) => mentions(info.valueType, depth + 1))
+      }
+      return contain<boolean | undefined>(() => mentions(unwrapType(ref), 0), undefined)
+    },
   }
   adapters.set(checker, adapter)
   return adapter

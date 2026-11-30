@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M

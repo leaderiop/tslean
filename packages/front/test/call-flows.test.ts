@@ -813,8 +813,7 @@ describe("a parameter that is a type parameter is related through its constraint
     ["classParam", "includes", "l", 1, undefined, lens],
     // A class's constrained type parameter is fixed by the receiver's type (`Pile<Xss>`), not a parameter of the method's own signature.
     ["classConstrained", "add", "xss", 1, undefined, []],
-    // A parameter that merely mentions the type parameter is not one (`ReadonlyArray<T>`): the instantiated reading stays (a gap, T-FLOW-23).
-    ["nestedBound", "takesNestedBound", "xss", 1, undefined, []],
+    // A parameter that merely mentions the type parameter (`ReadonlyArray<T>`) is related through it below its top: T-FLOW-29 (the block below).
     // A constraint the relation cannot take apart is a residual, not a finding: related as instantiated (T-FLOW-11), never newly refused.
     ["undecomposableBound", "takesObjectBound", "w", 1, undefined, []],
     // A recursive constraint answers (its base constraint mentions the parameter): the argument holds only records.
@@ -874,6 +873,89 @@ describe("a parameter that is a type parameter is related through its constraint
     await callFlowsFixture(({ ctx, callOf }) => {
       const found = libraryCallFlowRefusal(ctx, callOf("mapSet"), "set")
       expect(found?.message).not.toContain("the constraint of its type parameter")
+    })
+  })
+})
+
+/** T-FLOW-29 (C01.23): a callee parameter that MENTIONS a constrained type parameter of the callee's own below its top
+ * (`ReadonlyArray<T>`, `T[]`, `ReadonlySet<T>`, `readonly [T, T]`, `T | undefined`, `() => T`, `Box<T>`) is related through the declared
+ * parameter with a substitution: a constrained type parameter becomes its base constraint, an unconstrained one its instantiation. As at
+ * the top (T-FLOW-22) the substituted reading only ADDS flows: unless it finds one, the instantiated reading decides.
+ *
+ * Every row has a Node witness, as above: `value` is what the callee reads at the places the type parameter occurs (the elements, the
+ * pair's members, the option's payload, the maker's result, the box's value), and a callee that spreads one as its constraint (`{ ...l }`)
+ * loses `length` exactly in the refused rows. */
+describe("a parameter that mentions a constrained type parameter is related through its constraint where it occurs (T-FLOW-29, C01.23)", () => {
+  const spreadLengths = (value: Iterable<unknown>): unknown[] => [...value].map((element) => ({ ...(element as object) } as { length?: number }).length)
+  const lens = [{ length: 1 }, { length: 2 }]
+  const xss = [[1, 2], [3]]
+  const lost = (value: Iterable<unknown>): boolean => spreadLengths(value).some((length) => length === undefined)
+  const through = (typeParameter: string): string => ` (the constraint of its type parameter \`${typeParameter}\`)`
+
+  // [declaration, callee, argument text, argument number, flow fragment (undefined: accepted), what the callee reads where `T` occurs]
+  const rows: ReadonlyArray<readonly [string, string, string, number, string | undefined, Iterable<unknown>]> = [
+    // Related to themselves (R1) as instantiated, so accepted before T-FLOW-29.
+    ["nestedBound", "takesNestedBound", "xss", 1, `(number[][]) into its parameter type Len${through("T")} at \`[]\`: the value there is an array`, xss],
+    ["nestedMutable", "takesNestedMutable", "xss", 1, `(number[][]) into its parameter type Len${through("T")} at \`[]\`: the value there is an array`, xss],
+    ["nestedSet", "takesNestedSet", "s", 1, `(Set<number[]>) into its parameter type Len${through("T")} at \`[]\`: the value there is an array`, new Set(xss)],
+    ["nestedPair", "takesNestedPair", "pair", 1, `([Len, number[]]) into its parameter type Len${through("T")} at \`[]\`: the value there is an array`, [lens[0], [1]]],
+    ["nestedOption", "takesNestedOption", "xs", 1, `(number[] | undefined) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
+    ["nestedMaker", "takesNestedMaker", "() => xs", 1, `(() => number[]) into its parameter type Len${through("T")} at \`(result)\`: the value there is an array`, [[1, 2]]],
+    ["nestedBox", "takesNestedBox", "b", 1, `(RecordValue-<digest>) into its parameter type Len${through("T")} at \`value\`: the value there is an array`, [[1, 2]]],
+    ["eitherArray", "takesEither", "xs", 1, `(number[]) into its parameter type Len${through("T")}: the value there is an array`, [[1, 2]]],
+    // The same callees with arguments the constraint already holds: accepted, and Node keeps `length`.
+    ["nestedLens", "takesNestedBound", "ls", 1, undefined, lens],
+    ["nestedMutableLens", "takesNestedMutable", "ls", 1, undefined, lens],
+    ["nestedSetLens", "takesNestedSet", "s", 1, undefined, new Set(lens)],
+    ["nestedPairLens", "takesNestedPair", "pair", 1, undefined, lens],
+    ["nestedOptionLen", "takesNestedOption", "l", 1, undefined, [lens[0]]],
+    ["nestedMakerLen", "takesNestedMaker", "() => l", 1, undefined, [lens[0]]],
+    ["nestedBoxLen", "takesNestedBox", "b", 1, undefined, [lens[0]]],
+    ["nestedVisitorLens", "takesNestedVisitor", "ls", 1, undefined, lens],
+    ["eitherLen", "takesEither", "l", 1, undefined, [lens[0]]],
+    // A constraint that holds no declared record (`{}`) finds nothing: inferred, the instantiated reading accepts; explicit (`<Len>`), it
+    // refuses as T-FLOW-11 did (no constraint is named).
+    ["nestedLooseInferred", "takesNestedLoose", "xss", 1, undefined, []],
+    ["nestedLooseExplicit", "takesNestedLoose", "xss", 1, "(number[][]) into its parameter type Len[] at `[]`: the value there is an array", xss],
+    // Only an unconstrained type parameter: the instantiated reading, unchanged (T-FLOW-11).
+    ["nestedFree", "takesNestedFree", "xss", 1, undefined, []],
+    ["nestedFreeExplicit", "takesNestedFree", "xss", 1, "(number[][]) into its parameter type Len[] at `[]`: the value there is an array", xss],
+  ]
+
+  it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      if (flow === undefined) {
+        expect(found, name).toBeUndefined()
+        expect(ctx.diagnostics).toEqual([])
+        expect(lost(value), `Node: ${name} keeps length`).toBe(false)
+        return
+      }
+      expect(found?.code, name).toBe("TSL-E305")
+      // An anonymous record's name ends in the digest of its structural identity (T-CHK-11).
+      const expected = `structural flow of argument ${number} of ${callee} ${flow}`.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("<digest>", "[0-9a-f]{12}")
+      expect(found?.message).toMatch(new RegExp(expected))
+      if (!flow.includes("the constraint of")) expect(found?.message).not.toContain("the constraint of its type parameter")
+      // Located at the argument, not at the call.
+      expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
+      expect(lost(value), `Node: ${name} loses length`).toBe(true)
+    })
+  })
+
+  it("a nested occurrence of a type parameter whose constraint the checker cannot answer is related by the type parameter itself (R9b)", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf("nestedCircular"), "takesNestedCircular")
+      expect(found?.code).toBe("TSL-E305")
+      expect(found?.message).toContain("the parameter type `T` of takesNestedCircular (a type parameter whose constraint the checker cannot answer) cannot be related to argument 1")
+    })
+  })
+
+  it("the unconstrained type parameter beside a constrained one is its instantiation, not `unknown`: the `U` member of `T | U` does not absorb the flow", async () => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      // As instantiated, `x` is `readonly number[] | Len` and the array is related to its own member (R2): only the substituted reading
+      // (`Len | Len`) refuses. A `U` read as `unknown` would relate it vacuously (R8) and accept the call.
+      expect(libraryCallFlowRefusal(ctx, callOf("eitherArray"), "takesEither")?.message).toContain("the constraint of its type parameter `T`")
     })
   })
 })
