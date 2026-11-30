@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/convert.test.ts"
   - "packages/translate/test/void-discards-option-void.test.ts"
   - "packages/translate/test/fixtures/void-discards-option-void/**"
+  - "vitest.config.ts"          # §6.3 scope amendment: void-discards-option-void.test.ts reaches the Lean toolchain, so it is listed in SPAWNING_TESTS (tests/vitest-projects.test.ts rule (d))
 kpis: []
 adrs: []
 evidence: []
