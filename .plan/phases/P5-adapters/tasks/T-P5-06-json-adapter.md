@@ -3,9 +3,9 @@ id: T-P5-06
 title: "JSON adapter"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf9-impl-T-P5-06
+claimed_at: "2026-11-30T02:52:59Z"
 size: M
 priority: normal
 depends_on: [T-P1-08, T-P3-04, T-P4-05, T-P2-10]
@@ -20,6 +20,7 @@ touches:
 kpis: [TSL-C1]
 adrs: [ADR-EL-016]
 evidence: []
+ccr: CCR-EL-248
 ---
 
 # T-P5-06 — JSON adapter
