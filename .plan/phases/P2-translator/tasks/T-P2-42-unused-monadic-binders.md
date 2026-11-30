@@ -3,19 +3,19 @@ id: T-P2-42
 title: "Emitted Lean binds the result of an expression statement to an unused name: Lean warns in every build of generated code"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf14-impl-T-P2-42
+claimed_at: 2026-11-30T09:43:38Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
-  - "packages/translate/src/expr.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/test/discarded-expression-statement.test.ts"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLean/Examples/EmittedLoops.lean"
+  - "packages/cli/test/golden/corpus.report.digest.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-007]
 evidence: []
