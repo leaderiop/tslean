@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 
-import type { TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { Node, SourceFile } from "../src/tsapi.ts"
 import {
   checkpointTypeMap,
@@ -86,7 +86,7 @@ describe("the type mapper's checkpoint is a journal position (T-CHK-45)", () => 
     fixture((f) => {
       const ctx = f.context(true)
       const live = declarations(ctx)
-      const plainId = [...live.keys()].find((id) => id.endsWith("#Plain"))!
+      const plainId = [...live.keys()].find((id) => id.endsWith("#Plain"))! as TypeId
       const atA = snapshot(ctx)
       const a = checkpointTypeMap(ctx)
       registerDeclaration(ctx, enumDecl("X1"))
@@ -141,7 +141,7 @@ describe("the type mapper's checkpoint is a journal position (T-CHK-45)", () => 
     fixture((f) => {
       const ctx = f.context(false)
       const plainId = [...declarations(f.context(true)).keys()].find((id) => id.endsWith("#Plain"))!
-      const mapTreeId = plainId.replace(/#Plain$/, "#MapTree")
+      const mapTreeId = plainId.replace(/#Plain$/, "#MapTree") as TypeId
       // Registered before the checkpoint, in this order: the collection overwrites MapTree, then refuses it (TSL-E109) and
       // deletes it; the rollback must put it back BEFORE `Late`, where the copy put it, not after.
       registerDeclaration(ctx, enumDecl("Early"))
@@ -161,7 +161,7 @@ describe("the type mapper's checkpoint is a journal position (T-CHK-45)", () => 
   it("the union tag index follows registrations, overwrites and rollbacks", () => {
     fixture((f) => {
       const ctx = f.context(true)
-      const plainId = [...declarations(ctx).keys()].find((id) => id.endsWith("#Plain"))!
+      const plainId = [...declarations(ctx).keys()].find((id) => id.endsWith("#Plain"))! as TypeId
       expect([...variantTagFields(ctx, plainId)]).toEqual([])
       const outer = checkpointTypeMap(ctx)
       registerDeclaration(ctx, { k: "union", id: "t:x#U", name: "U", tagField: "kind", variants: [{ tag: "p", record: plainId }] })
