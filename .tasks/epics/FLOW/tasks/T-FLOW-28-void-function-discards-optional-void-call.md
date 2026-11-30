@@ -3,7 +3,7 @@ id: T-FLOW-28
 title: "A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512)"
 phase: FLOW
 lane: translate
-status: blocked
+status: done
 owner: wf7-impl-T-FLOW-28
 claimed_at: "2026-11-30T00:10:11Z"
 size: S
@@ -117,3 +117,15 @@ The front extracts both; `translate()` refuses both `TSL-E512` "result at body[0
 - Blocker: T-FLOW-27, which is `in-progress` on its branch at 135e0c9d after two review rounds (`claimed` on main).
 - Unblocking condition: T-FLOW-27 is `done` on `main`. Then: rebase this branch onto `main`. `vitest.config.ts` gets both SPAWNING_TESTS lines, which sit at different sorted positions. Re-run the two test files of this task, `tests/vitest-projects.test.ts`, the translate suite, the generators' `--check`, and `node scripts/check-plan.mjs`. Re-run the full gate, because T-FLOW-27 touches the same package (`packages/translate`, §9), then set `status: done` and merge. No code change is needed. The review findings above (8 mutations, 0 survivors; full check exit 0, baseline-only: yes on 2283cd9e) remain valid for the T-FLOW-28 diff.
 - Alternative, a plan decision this reviewer does not take: a plan commit reverses the edge (T-FLOW-27 depends on T-FLOW-28), since T-FLOW-28 had been approved first.
+
+### 2026-11-30T03:05Z · wf7-rev2-T-FLOW-28 · blocked → done
+- Unblocked: T-FLOW-27 is `done` on `main` (a3900918). This agent (wf7-rev2-T-FLOW-28) is a different agent from the implementer. It rebased the branch onto `main` a3900918. The rebase was clean: `vitest.config.ts` SPAWNING_TESTS now holds both `packages/translate/test/omitted-optional-argument.test.ts` (T-FLOW-27) and `packages/translate/test/void-discards-option-void.test.ts` (this task). `git diff --stat main...HEAD` → 7 files, all in touches. No tracker changed on the branch.
+- Re-verified on the rebased tree (HEAD 4f326506 before this entry):
+  - `pnpm typecheck:packages` → 0. `node scripts/check-front-hygiene.mjs` → 0. `node scripts/check-plan.mjs` → 0, 526 tasks valid (2 stale-tracker warnings, expected on a branch). `node scripts/check-lean-axioms.mjs TsLeanCorpus` → 0.
+  - Generators `--check` (gen-tsir-goldens, gen-corpus-lean, gen-lean-grids, gen-lean-tokens, gen-loop-examples) → 0 each. R4: the task lists no regenerated artifact.
+  - `pnpm exec vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 91 files, 1060 tests (this covers T-FLOW-27's new test beside this task's tests).
+  - Mutations (reviewer's own, `convert.ts` restored after each): Q1, the void-payload guard replaced by `true`, was killed by the refusal row "number | undefined into void". Q2, the rule disabled (`false &&`), was killed by 3 `void-discards-option-void.test.ts` tests and the term row "void | undefined into void is discarded". 2 run, 0 survivors.
+- Full `pnpm check`, run once on the rebased tree (HEAD 4f326506), detached → exit 1. All steps ran and every step except `vitest` passed. Ratchet: `10882 tests, 1 unexpected failure(s), 3 known failure(s)`. The 3 known failures are the `evaluate-decision.differential` KNOWN-FAILURE lines. The unexpected one is `packages/cli/test/oracle-build.test.ts` › "processProgramOracleAsync (SIGTERM ignored …)": the fake lake's `lake env lean --version` reported `""`. This is the documented fake-lake flake (same symptom in the T-BLT/T-CHK/T-OUT handoffs), in a package this diff does not touch.
+  - Re-run of that file alone: the first run failed the same test again (loadavg 4.81 6.77 6.63; the concurrent T-P5-05 agent was active). The next 4 consecutive runs alone → 22/22 passed each (loadavg 2.89 5.83 6.31 to 4.29 5.56 6.17). Explained as the known intermittent fake-lake race, not related to the T-FLOW-28 diff (`packages/translate` only, plus one SPAWNING_TESTS line).
+- Baseline-only: no (the 3 known failures plus 1 known fake-lake flake in `oracle-build.test.ts`, which passes alone 4/4).
+- The earlier review's findings (8 mutations, 0 survivors) still hold. No code change since that review.
