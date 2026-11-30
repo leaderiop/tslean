@@ -17,9 +17,9 @@
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 46 | 0 | 47 | 99 % |
-| [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
+| [OUT](epics/OUT/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 27 | 0 | 0 | 0 | 0 | 0 | 224 | 0 | 251 | 92 % |
+| **all** | 26 | 1 | 0 | 0 | 0 | 0 | 224 | 0 | 251 | 92 % |
 
 Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -33,7 +33,6 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, 
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` |  | S | front | — |
 | [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration |  | S | translate | — |
 | [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
-| [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused |  | M | translate | — |
 
 ## 3. External waits
 
@@ -314,7 +313,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 22.5 agent-days (S = ½, 
 | C10.17 | **Soundness (silent).** A module constant that READS an arrow `const` function declared a… | T-OUT-20 (`done`) | closed |
 | C10.18 | **Coverage (loud).** A function whose body holds about a hundred sequential statements (`… | T-OUT-21 (`done`) | closed |
 | C10.19 | **Performance.** `translate()` is quadratic in two places: `bind` (`scoped-names.ts`) cop… | T-OUT-22 (`done`) | closed |
-| C10.20 | **Coverage (loud).** An `else if` ladder of 68 or more branches, or a ` | T-OUT-23 (`todo`) | open |
+| C10.20 | **Coverage (loud).** An `else if` ladder of 68 or more branches, or a ` | T-OUT-23 (`claimed`) | open |
 | C10.21 | **Coverage (loud).** A function with 12 or more sequential `while` loops (`while (s < k) … | T-OUT-24 (`todo`) | open |
 | C10.22 | **Documentation.** Spec 008's `TSL-E500` trigger list does not name the function-body dep… | T-OUT-25 (`done`) | closed |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
@@ -692,7 +691,7 @@ T-OUT-23 → T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT �
 | [T-OUT-20](epics/OUT/tasks/T-OUT-20-constant-reads-later-const-function.md) | A constant that reads a function declared with `const` after it (`export const H = laterArrow; export const laterArrow = (x) => x + 1`) is emitted although Node throws a ReferenceError at module load | `done` | impl-T-OUT-20 | S | soundness | W31 | T-OUT-16, T-OUT-18, T-PIPE-07 | D-05 | C10.17 | — |
 | [T-OUT-21](epics/OUT/tasks/T-OUT-21-long-function-body-recursion-depth.md) | A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def) | `done` | wf3-impl-T-OUT-21 | M |  | W33 | T-OUT-17, T-OUT-16, T-OUT-19, T-OUT-20 | D-05 | C10.18 | — |
 | [T-OUT-22](epics/OUT/tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying) | `done` | wf4-impl-T-OUT-22 | M |  | W34 | T-OUT-21 | D-05 | C10.19 | — |
-| [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) ★ | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `todo` | — | M |  | W42 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-22, T-OUT-14, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-P5-10 | D-05 | C10.20 | — |
+| [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) ★ | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `claimed` | wf16-impl-T-OUT-23 | M |  | W42 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-22, T-OUT-14, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-P5-10 | D-05 | C10.20 | — |
 | [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | A function with a dozen sequential while loops times out Lean's heartbeats at its def | `todo` | — | M |  | W43 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-23 | D-05 | C10.21 | — |
 | [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 | `done` | wf4-impl-T-OUT-25 | S |  | W34 | T-OUT-21 | D-05 | C10.22 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W44 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-22, T-OUT-23, T-OUT-24, T-OUT-25 | D-05, D-10 | — | — |

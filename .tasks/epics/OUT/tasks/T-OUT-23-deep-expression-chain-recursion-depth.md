@@ -3,9 +3,9 @@ id: T-OUT-23
 title: "A long else-if ladder or || chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf16-impl-T-OUT-23
+claimed_at: 2026-11-30T22:09:20Z
 size: M
 priority: normal
 depends_on: [T-P2-33, T-P2-42, T-OUT-21, T-OUT-22, T-OUT-14, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-P5-10]

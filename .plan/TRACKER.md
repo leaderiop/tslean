@@ -370,3 +370,11 @@ Sizes: S = 110, M = 144, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
+
+## Active in .tasks
+
+> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
+
+| ID | Task | Status | Owner | Touches |
+|---|---|---|---|---|
+| [T-OUT-23](../.tasks/epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `claimed` | wf16-impl-T-OUT-23 | `packages/translate/src/stmt.ts`, `packages/translate/src/expr.ts`, `packages/translate/test/expression-chain-depth.test.ts`, `packages/translate/test/fixtures/expression-chain-depth/**` |
