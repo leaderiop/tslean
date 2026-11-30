@@ -3,7 +3,7 @@ id: T-TRK-37
 title: "The async lake adapter returns everything lake wrote: oracle-build.test.ts 'processProgramOracleAsync (SIGTERM ignored ...)' and drt.test.ts 'the right version but lake build tsl-oracle fails' stop seeing an empty fake-lake output under load"
 phase: TRK
 lane: evidence
-status: in-progress
+status: review
 owner: wf9-impl-T-TRK-37
 claimed_at: "2026-11-30T02:52:47Z"
 size: S
@@ -77,12 +77,12 @@ Observed this session (all on `main` or on rebased task trees, the failing test 
 - **Kept unchanged (regression guards):** every T-RUN-09 case of `oracle-build.test.ts` (bounded build, SIGKILL escalation, abort, `LeanToolchainTimeout`), the T-RUN-14 clamp case, and every toolchain case of `drt.test.ts`.
 
 ## Acceptance criteria
-- [ ] The regression test fails on `main` and passes with the fix; the mutation of Instructions 4 is killed (recorded in the handoff).
-- [ ] `pnpm vitest run packages/cli/test/oracle-build.test.ts` → 200 consecutive solo runs green, under load (load average recorded).
-- [ ] `pnpm vitest run packages/cli/test/drt.test.ts` → 200 consecutive solo runs green, under load (load average recorded).
-- [ ] 3 full `pnpm check` runs (load average recorded) with no failure of `oracle-build.test.ts` or `drt.test.ts`; baseline-only otherwise (the 3 KNOWN-FAILURE `evaluate-decision.differential` tests).
-- [ ] `pnpm typecheck:packages` exits 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-lean-seam.mjs` exits 0 (the adapter stays the only spawner of `lake`).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] The regression test fails on `main` and passes with the fix; the mutation of Instructions 4 is killed (recorded in the handoff).
+- [x] `pnpm vitest run packages/cli/test/oracle-build.test.ts` → 200 consecutive solo runs green, under load (load average recorded).
+- [x] `pnpm vitest run packages/cli/test/drt.test.ts` → 200 consecutive solo runs green, under load (load average recorded).
+- [x] 3 full `pnpm check` runs (load average recorded) with no failure of `oracle-build.test.ts` or `drt.test.ts`; baseline-only otherwise (the 3 KNOWN-FAILURE `evaluate-decision.differential` tests).
+- [x] `pnpm typecheck:packages` exits 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-lean-seam.mjs` exits 0 (the adapter stays the only spawner of `lake`).
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - Settling on `close` alone can hang when a process the lake left behind holds the pipe open (a `lean` server, a backgrounded child): the timeout and abort paths must still settle, so keep the timer armed until the promise settles and let a killed group's pipes be destroyed as today.
@@ -96,3 +96,26 @@ Observed this session (all on `main` or on rebased task trees, the failing test 
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T06:45Z · wf9-impl-T-TRK-37 · in-progress → review
+- Did: hypothesis **confirmed** (Instructions 1). `packages/cli/src/lean/toolchain.ts`: `runAsync` settles on the child's `close` event (lake exited and both pipes ended), never on `exit`; a killed run (timeout, abort, maxBuffer) settles as soon as lake exited, its pipes destroyed as before (`settleIfKilled`, called from `exit` and from each kill path, so a child that holds the pipes after lake exited cannot keep a killed call open); the timer stays armed until the call settles; `LakeChild` gains `close`. Callers and the `LeanToolchain` port unchanged (D-07). `packages/cli/test/oracle-build.test.ts`: new describe "reads lake's output until the pipes close (T-TRK-37)", 4 cases at the adapter interface with a fake lake whose output is written by a background child 0.2 s after lake exited: `versionAsync` returns the version; `buildAsync` returns exit 1 and the build error diagnostic; the bound still fires (LeanToolchainTimeout, child killed) and an abort still rejects when a left-behind child holds the pipes after lake exited (Pitfall 1 guards). `drt.test.ts` unchanged (Deliverable 3: no change needed).
+- Reproduction (Instructions 1, on main's adapter in this worktree, load 10.4 → 18.7): `pnpm vitest run packages/cli/test/oracle-build.test.ts -t 'SIGTERM ignored'` ×30 → **11 failures**, each `lake env lean --version reports ""` (the version-mismatch reason instead of the timeout). Probe (reverted; logged out/err lengths and how many pipes had ended at `exit`): 11 version calls `out=0 err=0 pipesEndedBeforeExit=0/2` (exactly the failures), 19 `out=63`; i.e. `exit` arrived before the version line was read, and `destroy()` dropped it.
+- Acceptance:
+  - regression red on main: `pnpm vitest run packages/cli/test/oracle-build.test.ts -t T-TRK-37` at c585d4af (old adapter) → exit 1, 4 failed (version `''`, diagnostics `[]`, timeout case resolved instead of rejecting, abort case `resolved`); with the fix → 4 passed; whole file → exit 0, 26 passed.
+  - mutation (Instructions 4, `exit` back as the settling event: `finish(code, exitSignal, null)` in the `exit` listener) → 4/4 new tests fail; killed. Restored.
+  - `pnpm vitest run packages/cli/test/drt.test.ts` ×200 consecutive solo → 200/200 green (2026-11-30T03:00Z–03:36Z; load at start 18.12, at 100: 38.38, end 22.47).
+  - `pnpm vitest run packages/cli/test/oracle-build.test.ts` ×200 consecutive solo → 200/200 green (03:36Z–05:21Z; load at start 22.47, at 100: 28.84, end 56.39).
+  - 3 full `pnpm check` (worktree, sequential): #1 05:22Z load 66.20 → exit 1; #2 05:52Z load 30.93 → exit 0 (ratchet OK, baseline-only); #3 06:16Z load 33.35 → exit 1. `oracle-build.test.ts` (26) and `drt.test.ts` (30) passed in all three. The only unexpected failures of #1 and #3 were `packages/translate/test/scale-translate.test.ts` timing cases ("5,000 methods of one class" in #1; "5,000 top-level functions" in #3: `ratio 3.44 ≥ 3`) — not in this diff (translate package); re-run alone → exit 0, 5/5 passed, load 30.21 (§11.10).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-lean-seam.mjs` → exit 0 `ok (1254 source files; 1 frozen exemptions)`.
+  - `node scripts/check-plan.mjs` → exit 0 (527 tasks valid; stale-tracker warnings by design on a branch).
+  - affected vitest: `pnpm vitest run packages/cli/test/drt.test.ts packages/cli/test/lean-toolchain.test.ts packages/cli/test/analyze-lean-replay.test.ts` → exit 0, 105 passed.
+- Tree: db60cb29 (before this entry); base 2d193c25.
+- Baseline-only: yes for full check #2; #1 and #3 baseline + one `scale-translate` timing flake each (passes alone at load 30).
+- Probes: mutation `exit` as settling event → killed (4/4). Survivors, noted: removing `settleIfKilled()` from the timer or abort path survives, because the group SIGKILL closes every pipe a group member holds and `close` follows; those calls only matter for a pipe held by a process outside lake's group (setsid), which a portable POSIX-sh fake cannot create (`setsid` is not on macOS).
+- Regenerated artifacts: none touched.
+- Flakes: `scale-translate.test.ts` timing ratio (outside this diff) in full checks #1/#3, passed alone, load 30.21.
+- Evidence: commits c585d4af (red tests), 9e587e7c (fix); logs in the worktree `.tmp/` (stability.log, full-checks.summary, full-check-{1,2,3}.log, probe.log).
+- Deviations: none for the task. Process note: the orchestrator's prompt said up to 10 agents share the machine, while PROTOCOL §14 caps concurrent agents at 5 (protocol wins; reported, not acted on); load reached 56–66 during this run.
+- Open: the orchestrator's baseline list should drop "oracle-build.test.ts / drt.test.ts fake-lake empty output" as a known load flake once this merges. `scale-translate.test.ts`'s ratio bound flakes under load ~30–60 (not filed here; outside touches).
+- Next: reviewer re-runs the `-t T-TRK-37` red/green against main's `toolchain.ts` and the mutation; the 200-run loops take ~35 min (drt) and ~105 min (oracle-build) at load 20–55.
+
