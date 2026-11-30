@@ -1068,7 +1068,15 @@ describe("an argument the mapper does not map is related by its checker type, no
     ["visitsArrayList", "visitsArrayRecordList", "(rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length", "((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number) into its parameter type Len at `(param 1).(type argument 1).(value)`: the value there is an array", xss],
     // A type argument the callee writes: the array it hands `accept` lands at the caller's `Len` (the reverse direction of the type argument).
     ["sinkOfLens", "feedsArrays", "sink", "(Sink<Len>) into its parameter type Len at `(type argument 1)`: the value there is an array", xss],
+    // A callback's result the mapper does not map: the record of arrays it returns is read as a record of `Len`s (R6 at `(result)`).
+    ["makesArrayRecord", "makesLenRecord", "() => r", "(() => Readonly<Record<string, readonly number[]>>) into its parameter type Len at `(result).(value)`: the value there is an array", xss],
+    // A union with a member the mapper maps and one it does not: the flow of either member refuses (the checker lists the record member
+    // first in both, so the flow is in the second member, then in the first).
+    ["mapMemberFlows", "takesLenMapOrRecord", "m", "(Readonly<Record<string, Len>> | ReadonlyMap<string, readonly number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    ["recordMemberFlows", "takesLenMapOrRecord", "m", "(Readonly<Record<string, readonly number[]>> | ReadonlyMap<string, Len>) into its parameter type Len at `(value)`: the value there is an array", xss],
     // The controls: the same callees with `Len` values (and keys), accepted.
+    ["sameTagged", "takesTagged", "", undefined, lens],
+    ["logsRecord", "logsAnything", "", undefined, []],
     ["sinkOfArrays", "feedsArrays", "", undefined, lens],
     ["lenRecordLens", "takesLenRecord", "r", undefined, lens],
     ["nestedRecordLens", "takesNestedRecord", "r", undefined, lens],

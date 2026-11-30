@@ -720,3 +720,17 @@ export const sinkOfArrays = (sink: Sink<ReadonlyArray<number>>): void => feedsAr
 // An index signature beside a property (the mapper refuses it): the property holds a value the index signature does not name, so the
 // argument is not read by its index values alone (`extra` lands at the parameter's `Len` as an array): a residual (R9b).
 export const lenIndexWithArrayField = (r: { readonly [k: string]: Len; readonly extra: ReadonlyArray<number> }): void => takesLenRecord(r)
+// A non-generic type the mapper does not map, handed to a parameter of that very type: related to itself (R1).
+export interface Tagged { readonly tags: Readonly<Record<string, Len>> }
+declare function takesTagged(t: Tagged): void
+export const sameTagged = (t: Tagged): void => takesTagged(t)
+// A parameter type that holds no declared record (`unknown`): related vacuously (R8) whatever the argument is.
+declare function logsAnything(x: unknown): void
+export const logsRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => logsAnything(r)
+// A callback's result the mapper does not map, against the result the callee reads (R6 at `(result)`).
+declare function makesLenRecord(make: () => Readonly<Record<string, Len>>): void
+export const makesArrayRecord = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => makesLenRecord(() => r)
+// A union argument with one member the mapper maps and one it does not: a flow in EITHER member refuses.
+declare function takesLenMapOrRecord(m: ReadonlyMap<string, Len> | Readonly<Record<string, Len>>): void
+export const mapMemberFlows = (m: ReadonlyMap<string, ReadonlyArray<number>> | Readonly<Record<string, Len>>): void => takesLenMapOrRecord(m)
+export const recordMemberFlows = (m: ReadonlyMap<string, Len> | Readonly<Record<string, ReadonlyArray<number>>>): void => takesLenMapOrRecord(m)
