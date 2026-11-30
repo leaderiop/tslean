@@ -3,9 +3,9 @@ id: T-P5-10
 title: "JSON.stringify of exact records: the runtime key order"
 phase: P5
 lane: adapters
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf12-impl-T-P5-10
+claimed_at: 2026-11-30T06:40:53Z
 size: M
 priority: normal
 depends_on: [T-P5-06]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-C1]
 adrs: [ADR-EL-016]
 evidence: []
+ccr: CCR-EL-254
 ---
 
 # T-P5-10 — JSON.stringify of exact records: the runtime key order
