@@ -3,7 +3,7 @@ id: T-BLT-21
 title: "A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: wf16-impl-T-BLT-21
 claimed_at: 2026-11-30T22:09:25Z
 size: S
@@ -57,12 +57,31 @@ T-BLT-07 deleted `libcall-rows.test.ts`. Its "this entry stays `opaque`" pins we
 - **New:** `opaque-entries.test.ts`. **Deleted:** none. **Kept:** `facade.test.ts`, `lower-expr.test.ts` untouched.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run packages/translate/test/opaque-entries.test.ts` exit 0, with the three mutations above each turning it red.
-- [ ] Every entry of the deleted file's opaque list appears in the table — the count is asserted in the test.
-- [ ] `pnpm typecheck:packages`, `node scripts/check-plan.mjs` exit 0.
+- [x] `pnpm vitest run packages/translate/test/opaque-entries.test.ts` exit 0, with the three mutations above each turning it red.
+- [x] Every entry of the deleted file's opaque list appears in the table — the count is asserted in the test.
+- [x] `pnpm typecheck:packages`, `node scripts/check-plan.mjs` exit 0.
 
 ## Out of scope
 - Re-adding `libcall-rows.test.ts`; changing any row or form.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T23:58Z · wf16-impl-T-BLT-21 · in-progress → review
+- Did: `packages/translate/test/opaque-entries.test.ts` (new, 43 tests). The table is the 13-id opaque list of the deleted file, recovered with `git show 891e1d1e^:packages/translate/test/libcall-rows.test.ts` (the task's `3a1b1ae3^` does not contain the file; `git log --diff-filter=D` names 891e1d1e, the T-BLT-07 commit): Array#prototype.join, Number#isFinite/isInteger/isNaN, Object#entries/hasOwn/keys, String#prototype.endsWith/includes/indexOf/slice/startsWith/trim. Each row today: `forms: []`, registry status `opaque` (shown by a throwaway probe before the test was written). Per entry: (1) `builtinRow(builtinRef(lib)).forms` is `[]`, and the lowered `x:` id (spelled owner, e.g. `x:es/NumberConstructor#isFinite`) canonicalises to the same row, also formless; (2) the lowering's decision: `libraryRegistry` status `opaque` and `selectForm` returns `unmodelled` (so `lower/expr.ts` emits an `extCall`); (3) a hand-built `extCall` through `translate()` (`translateOne`) is emitted as `TsLeanCorpus.External.<externalSignature(...).name>`, contains no `facadeNames()` name, and `External.lean` declares the `opaque`. Real Lean: a module with `joinProbe` (the join `extCall`) and `includesControl` (a `libCall` of the modelled `Array#prototype.includes`, form `Array.includes:num`, same member-call shape) elaborates with the program's own External/Shapes files (`#check` of the external); the control emits a facade name (`TsLean.Array.includesM`) and no external; a second control drops the External declarations and Lean rejects the module with `Unknown identifier TsLeanCorpus.External.ext_es_Array_prototype_join_a9a7eda5`. `vitest.config.ts`: the file is added to `SPAWNING_TESTS` (it reaches `support/lean-probe.ts`; rule (d)), after `nullish-non-option-left`.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/opaque-entries.test.ts` → exit 0, 43 passed (spawning project)
+  - mutations: (a) `instance(owner, "join", ["Array.concat"], …)` added in `packages/tsir/src/builtins/es/array.ts` → 2 failed (no-form + lowering-decision tests of Array#prototype.join): killed; (b) `expr.ts` extCall emits `TsLean.Array.includesM` for `x:es/Array#prototype.join` → 4 failed (emission, control-differs, real-Lean elaborate, no-External control): killed; (c) the `String#prototype.trim` row dropped from the table → 1 failed (`expected [ Array(12) ] to deeply equal [ Array(13) ]`): killed. Survivors: none. All mutations reverted (`git status` clean).
+  - count pin: `TABLE.map(e => e.lib)` equals the 13 recovered ids, `toHaveLength(13)`
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warnings only, by design on a branch)
+  - `node scripts/check-front-hygiene.mjs` → exit 0; `pnpm vitest run tests/vitest-projects.test.ts` → exit 0 (rule (d) green)
+  - full `pnpm check` (required by §7: the diff touches `vitest.config.ts`), on dbe63531 → exit 1: failures = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests + `packages/cli/test/drt-gate.test.ts > the real oracle behind a mutating proxy (T-P4-05) > a request that never answers is div? (outside)…` (timing, load 38/41/32 during the run); that test re-run alone → 1 passed (load 24.41 before, 35.46 after). Every other step of the 91-step summary ok.
+- Tree: 040a29b0081b2407792c80120399d162675bdf95 (HEAD dbe63531); base c24ec1ca (main has since moved to 7c77ba89, not rebased)
+- Baseline-only: yes, modulo the drt-gate timing flake (passed alone, §11.10)
+- Probes: 3 mutations, 3 killed, 0 survivors
+- Regenerated artifacts: unchanged (test-only diff; no generator input touched)
+- Flakes: drt-gate.test.ts "a request that never answers is div?" failed in the full run at load ~38-41, passed alone at load 24-35
+- Evidence: commit dbe63531
+- Deviations: 1. The recovery command in the task (`git show 3a1b1ae3^:…`) names a commit whose parent lacks the file; the file was read from `891e1d1e^` (the deleting commit, found with the task's alternative `git log --diff-filter=D`). Accepted (same content the task means). 2. The lowering half is pinned at its decision points (registry status and `selectForm`, which `lower/expr.ts` consults before emitting an `extCall`) rather than by lowering a TS fixture: a fixture would be a file outside `touches`; `lower-expr.test.ts` already pins one real lowering (`Number.isFinite`). Reviewer to judge.
+- Open: none
+- Next: reviewer: rebase onto main, re-run the three mutations, full check once.
