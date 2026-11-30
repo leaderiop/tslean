@@ -19,6 +19,7 @@ touches:
   - "scripts/grids/string.mjs"
   - "lean/TsLeanCorpus/**"
   - "fixtures/golden/**"
+  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-S2, TSL-S3]
 adrs: [ADR-EL-008]
 evidence: []
@@ -57,6 +58,7 @@ Found by T-P4-07 (the DRT mutation check), 2026-09-30. `emitIndex` (`packages/tr
 - [ ] grid rows for the new facade functions agree with Node
 - [ ] `node scripts/drt-mutation.mjs` exits 0 (equivalence register updated)
 - [ ] `pnpm check` exits 0
+- [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
 
@@ -69,3 +71,7 @@ Found by T-P4-07 (the DRT mutation check), 2026-09-30. `emitIndex` (`packages/tr
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T08:54Z · wf13-hygiene · todo (plan amendment, PROTOCOL §6.3)
+- Scope: `.reports/tsl/drt/pr.json` added to `touches`, and one acceptance criterion (the re-pin). Reason: T-P4-14 pin freshness: re-pin after changing corpus TSIR. Since T-P4-14 (EL-COMP-009 revision 1.12 §8.6, CCR-EL-251) `ts-lean drt --pin` (check-step 80) and the drt-gate freshness test fail on a pin whose `modules` (`{path, tsirHash}`) differ from the run's; this task changes corpus TSIR (its `touches` include the TSIR goldens or a new corpus module), so it re-pins in the same change.
+- `pr.json` is not a D-11 regenerated artifact (D-11 lists it as excluded; T-P4-14 decision (3) keeps it outside the closed class), so it is listed here and concurrent re-pinning tasks do not run together (§3.4). No ordering edge is added: V8 binds `.tasks` pairs only. On a rebase onto a `main` that re-pinned, regenerate the pin on the rebased tree; never merge it by hand.
