@@ -352,11 +352,3 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-FLOW-28](../.tasks/epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `claimed` | wf7-impl-T-FLOW-28 | `packages/translate/src/convert.ts`, `packages/translate/test/convert.test.ts`, `packages/translate/test/void-discards-option-void.test.ts`, `packages/translate/test/fixtures/void-discards-option-void/**`, `vitest.config.ts` |
