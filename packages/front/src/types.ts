@@ -23,7 +23,7 @@ import type {
   VariableStatement,
 } from "./tsapi.ts"
 import type { TupleElementKind, TypeNode } from "./tsapi.ts"
-import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain, infinitePanicCount } from "./tsapi.ts"
+import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "./literal-range.ts"
 import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
@@ -1990,18 +1990,6 @@ export function collectTypeDecls(
 /** The declaration the collection is working on, so a panic out of a pass names the one to set aside. */
 interface CollectProgress {
   current: { readonly statement: Node; readonly file: SourceFile } | undefined
-  /** `infinitePanicCount()` when `current` was entered. */
-  infinite?: number
-}
-
-/** Move the collection to the next declaration (or to none). A contained infinite-literal panic since the current one was
- * entered decides it even when no `certain` read saw the panic (a direct read turned it into "nothing there", and what the
- * collection built on that miss is not the declaration's type): it is thrown here, while the culprit is still current, so the
- * retry loop sets that declaration aside and refuses it `TSL-E218` (T-CHK-39, C09.40). */
-function enter(progress: CollectProgress, next: CollectProgress["current"]): void {
-  if (progress.current !== undefined && progress.infinite !== undefined && infinitePanicCount() !== progress.infinite) throw new InfiniteLiteralTypeError()
-  progress.current = next
-  progress.infinite = infinitePanicCount()
 }
 
 const declarationKey = (statement: Node, file: SourceFile): string => `${file.fileName}:${statement.getStart(file)}:${statement.getEnd()}`
@@ -2055,10 +2043,11 @@ function collectTypeDeclsOnce(
         kind === SyntaxKind.TypeAliasDeclaration ? (statement as TypeAliasDeclaration) :
         undefined
       if (declaration === undefined) continue
-      // The checker cannot answer for a type that spells `1e999` (T-CHK-35): the lowering refuses the statement `TSL-E218`
-      // (`nonFiniteDeclaration`), and asking `typeAt` of its name ended the extraction of the whole project.
+      // A declaration that spells `1e999` is asked like any other (T-CHK-39, C09.40): the checker answers for a literal in a key
+      // position it reads (`Omit<I, 1e999>`, `{ [k in 1e999]: X }`), and a query it cannot answer is an `InfiniteLiteralTypeError`
+      // out of `certain`, which sets the declaration aside below and refuses it `TSL-E218` at the literal.
       if (asideKeys.has(declarationKey(statement, file))) continue
-      enter(progress, { statement, file })
+      progress.current = { statement, file }
       const nameNode = declaration.name
       if (nameNode === undefined) continue
       const nameSymbol = certain(() => ctx.adapter.symbolAt(nameNode))
@@ -2084,7 +2073,7 @@ function collectTypeDeclsOnce(
     }
   }
 
-  enter(progress, undefined)
+  progress.current = undefined
 
   // Pass 1 — names: every interface and enum enters the symbol cache before
   // any mapping, so references from other declarations and alias targets
@@ -2092,7 +2081,7 @@ function collectTypeDeclsOnce(
   // interfaces cache their refusal instead, and classes are refused.
   const namedAliases = caches(ctx).namedAliases
   for (const entry of gathered) {
-    enter(progress, { statement: entry.declaration, file: entry.file })
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind === SyntaxKind.TypeAliasDeclaration && !isGenericDeclaration(entry.declaration)) {
       namedAliases.add(entry.name)
     }
@@ -2138,7 +2127,7 @@ function collectTypeDeclsOnce(
   // Non-string enums register their name and member names as refused so a
   // member-literal value type re-refuses at the field site.
   for (const entry of gathered) {
-    enter(progress, { statement: entry.declaration, file: entry.file })
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.EnumDeclaration) continue
     // The gathered union is narrowed by the kind guard above.
     const enumDecl = entry.declaration as EnumDeclaration
@@ -2178,7 +2167,7 @@ function collectTypeDeclsOnce(
   // alias name (collection-position refusals surface as diagnostics and
   // cache entries). Aliases are transparent: they never become decls.
   for (const entry of gathered) {
-    enter(progress, { statement: entry.declaration, file: entry.file })
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
     // The gathered union is narrowed by the kind guard above.
     const aliasDecl = entry.declaration as TypeAliasDeclaration
@@ -2198,10 +2187,10 @@ function collectTypeDeclsOnce(
   // (ports, not value types; EL-COMP-011 §5/§6, T-P5-02).
   // The table is the whole project's (not one declaration's), so no declaration is "current" while it is built: a panic reading
   // a port is kept against that port (`byDeclaration` throws for it), and the class asking about it below is the one set aside.
-  enter(progress, undefined)
+  progress.current = undefined
   const services = serviceTable(ctx.adapter, ctx.sourceFiles)
   for (const entry of gathered) {
-    enter(progress, { statement: entry.declaration, file: entry.file })
+    progress.current = { statement: entry.declaration, file: entry.file }
     if (entry.kind === SyntaxKind.ClassDeclaration) {
       if (dataClassOf(ctx.adapter, entry.declaration) !== undefined || services.byDeclaration.has(entry.declaration)) continue
       caches(ctx).diagnostics.push(
@@ -2217,7 +2206,7 @@ function collectTypeDeclsOnce(
   const refused = new Map<TypeId, Diagnostic>()
   const interfaces: Gathered[] = []
   for (const entry of gathered) {
-    enter(progress, { statement: entry.declaration, file: entry.file })
+    progress.current = { statement: entry.declaration, file: entry.file }
     const data = entry.kind === SyntaxKind.ClassDeclaration ? dataClassOf(ctx.adapter, entry.declaration) : undefined
     if (entry.kind !== SyntaxKind.InterfaceDeclaration && (data === undefined || data.hasMembers)) continue
     if (isGenericDeclaration(entry.declaration)) continue
@@ -2264,7 +2253,7 @@ function collectTypeDeclsOnce(
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
   }
 
-  enter(progress, undefined)
+  progress.current = undefined
 
   // Strict positivity of recursive groups (T-P0-29): a reference that closes
   // a cycle through a Map/Set value or a function type refuses the

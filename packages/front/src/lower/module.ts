@@ -18,7 +18,7 @@ import type {
   TsirTypeDecl,
 } from "@ts-lean/tsir"
 import { pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
-import { certain, infinitePanicCount, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
@@ -771,10 +771,12 @@ function nonFiniteValueLiteral(statement: Node): Node | undefined {
 
 /** The outcome of a declaration that spells a non-finite literal (T-CHK-39, C09.41). The declaration is lowered on trial: when
  * the lowering refuses it for another cause (a class outside the v0 shape `TSL-E121`, a generator `TSL-E238`, an Effect value
- * `TSL-E401`, an ambient `TSL-E243`, …) and the checker answered every query of the trial (no infinite-literal panic, contained
- * or thrown), that older cause decides it and is reported alone: it is what the user must change, whichever literal the
- * declaration holds. Otherwise (the lowering accepted it, a query could not be answered, or the trial threw) everything the
- * trial did is rolled back and the declaration is refused `TSL-E218` at the literal: the literal is the reason. */
+ * `TSL-E401`, an ambient `TSL-E243`, …), that older cause decides it and is reported alone: it is what the user must change,
+ * whichever literal the declaration holds. A query the checker cannot answer is an `InfiniteLiteralTypeError` out of `certain`
+ * (every read of the lowering is one, `lower-panic.test.ts` pins it), which ends the trial, or a `TSL-E218` refusal of a nested
+ * boundary (`contained`), which is not an older cause. Otherwise (the lowering accepted it, a query could not be answered, or
+ * the trial threw) everything the trial did is rolled back and the declaration is refused `TSL-E218` at the literal: the literal
+ * is the reason. Any other throw is left to the enclosing boundary. */
 function olderCauseOrNonFinite(
   ctx: LowerContext,
   literal: Node,
@@ -786,15 +788,16 @@ function olderCauseOrNonFinite(
   lower: () => DeclarationOutcome[],
 ): DeclarationOutcome[] {
   const restore = checkpointLowering(ctx, functions, constants, externals)
-  const before = infinitePanicCount()
   let outcomes: DeclarationOutcome[] | undefined
   try {
     outcomes = lower()
-  } catch {
+  } catch (error) {
+    // Only the checker's failure on the literal ends the trial here; any other throw is the enclosing boundary's (`contained`:
+    // `TSL-E241` naming it), so a defect of the lowering is not reported as the literal.
+    if (!(error instanceof InfiniteLiteralTypeError)) throw error
     outcomes = undefined
   }
-  const answered = infinitePanicCount() === before
-  if (answered && outcomes !== undefined && outcomes.length > 0 && outcomes.every(isOlderCause)) return outcomes
+  if (outcomes !== undefined && outcomes.length > 0 && outcomes.every(isOlderCause)) return outcomes
   restore()
   return [{ decl, status: "refused", codes: [refuseNonFiniteLiteral(ctx, literal, declared).code as DiagnosticCode] }]
 }

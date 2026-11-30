@@ -6,7 +6,8 @@ import { CheckerPanicError, SyntaxKind, certain } from "./tsapi.ts"
  * of such a literal: the type's `value` is `+Inf`, which its JSON response cannot carry, so every query that
  * returns the type (`typeAt` of the literal, of a `const` holding it, of an alias, a parameter or a member typed by
  * it) panics. The answer is unobtainable, not "nothing there", so the front end refuses the declaration that
- * spells the literal, by name at the literal, before it asks the checker anything about it (`TSL-E218`).
+ * spells the literal, by name at the literal (`TSL-E218`), and no wider (T-CHK-39): an interface, alias or enum only when
+ * the checker could not answer for it, a constant, function or class only when no older cause refuses it.
  *
  * The test is syntactic and uses no checker query. A literal that is the NAME of a property (`{ 1e999: 1 }`,
  * `interface I { 1e999: number }`) is a key, not a value: the checker answers for it today (the key is the

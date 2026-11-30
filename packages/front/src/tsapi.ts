@@ -315,13 +315,6 @@ function queryOfPanic(): string {
 /** How many of `panics` were the native checker failing to write a type whose literal value is infinite. */
 let infinitePanics = 0
 
-/** The running count of contained infinite-literal panics (T-CHK-39, C09.40): a caller that owns a declaration compares it
- * before and after the declaration's queries, so a panic that a direct (not `certain`) read turned into "nothing there"
- * still decides the declaration (`TSL-E218`) instead of an answer built on the miss. */
-export function infinitePanicCount(): number {
-  return infinitePanics
-}
-
 /** The native checker cannot answer ANY query that returns the type of a numeric literal whose value is not a finite
  * double (`1e999`, `2e308`; also a `const`, alias, parameter or member typed by one): its JSON response cannot carry
  * `+Inf`, so the server panics writing it (`json: cannot marshal from Go float64 … unsupported value: +Inf`). The
