@@ -3,7 +3,7 @@ id: T-FLOW-28
 title: "A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf7-impl-T-FLOW-28
 claimed_at: "2026-11-30T00:10:11Z"
 size: S
@@ -67,12 +67,34 @@ The front extracts both; `translate()` refuses both `TSL-E512` "result at body[0
 - **Kept unchanged (regression guards):** `callee-option-unwrap.test.ts` (`voidArg`, `voidNone`, `voidKept`), `flow-conversions.test.ts`.
 
 ## Acceptance criteria
-- [ ] Both shapes are emitted, elaborate in real Lean and agree with Node (present and absent); `void | undefined -> number` is still refused.
-- [ ] Mutations as in step 2 each fail a named test.
-- [ ] Goldens, corpus and census unchanged or justified; generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
+- [x] Both shapes are emitted, elaborate in real Lean and agree with Node (present and absent); `void | undefined -> number` is still refused.
+- [x] Mutations as in step 2 each fail a named test.
+- [x] Goldens, corpus and census unchanged or justified; generators `--check` exit 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Out of scope
 - A module constant initialised by an optional call (`export const R0 = OPTF?.(4)`, `TSL-E502`): spec 008 specifies that every fallible constant initialiser is refused ("Make it a function"), `dbl(4)` is refused the same way, so this is not a hole of `?.()`; no task.
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T00:35Z · wf7-impl-T-FLOW-28 · in-progress → review
+- Did: `packages/translate/src/convert.ts` `plan()` gains the catalogue rule `void | undefined` → `void` (source `option` with `none: "undef"` and a `void` payload through aliases, target `void`): the term `(_root_.Function.const _ () <v>)`, `absent: []`; the optional call's bindings (the `isNone` test, the callee run in the present arm) stay, only the value is discarded. A `void` target only: `void | undefined` into `num`, `str`, `num | undefined`, `num | undefined` into `void`, `void | null` into `void` stay `TSL-E512`. The callback case (`() => void | undefined` at a `() => void` slot) needs nothing more: `etaFunction` converts the result covariantly by the same rule. The catalogue's doc comment lists the rule. `convert.test.ts`: 2 term rows (the rule, the fn-result case) and 6 refusal rows. New `void-discards-option-void.test.ts` + `fixtures/void-discards-option-void/` (both shapes of the finding, the union spelling, a declared-`void` callback and an inferred one passed to a function that calls it, a loop around the call, the callee present at one iteration only, `return cb?.()` inside a loop and inside `try … finally`, a `try … catch` around the call): 4 tests, 29 Node-vs-real-Lean rows (present returning, present throwing, absent), a wrong-guard control, and the non-`void` refusal control on the same bodies (the extracted TSIR with the declared result replaced by `num`, `num | undefined`, `str`). `vitest.config.ts` lists the new test in SPAWNING_TESTS.
+- Acceptance:
+  - [x] 1 (both shapes emitted, real Lean, Node present/absent; `void | undefined -> number` refused): `pnpm exec vitest run packages/translate/test/void-discards-option-void.test.ts` → exit 0, 4 passed (`exprBody`, `blockBody`, `unionParam`, `returnInLoop`, `returnInTry` emitted with result `JsResult _ Unit` and the `Function.const _ () cond_N` discard; 29 `#guard` rows elaborate and pass; `exprBody`/`blockBody` at `num`, `num | undefined`, `str` → refused TSL-E512 "result at body[0].value: void | undefined → … has no conversion"). Red first on this branch before the rule: the first test failed `exprBody` refused TSL-E512, as in the finding. `pnpm exec vitest run packages/translate/test/convert.test.ts` → exit 0, 106 passed.
+  - [x] 2 (mutations, script `mutate-T-FLOW-28.py` in the implementer's scratchpad, each restores `convert.ts`): M1 rule for every target (`dst.k === "void"` dropped) → killed by 4 `convert.test.ts` refusal rows + "the rule is for a void target only"; M2 rule dropped → killed by the 2 term rows, "every declaration … emitted", the Lean row test, the control test; M3 the callee not run when present (`applyConversion` drops the bindings of the discard) → killed by "every entry point agrees with Node in the real Lean compiler" (the present callee's throw is gone); M4 the callee's absence observed as a run (the discard replaced by the `getDM` unwrap, a model failure on `none`) → killed by the Lean row test (every `…Absent` row), the term row and 2 refusal rows. 4/4 killed, 0 survivors.
+  - [x] 3 (generators, census, plan): `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 49 goldens byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 132 corpus files byte-identical; `gen-lean-grids.mjs --check`, `gen-lean-tokens.mjs --check`, `gen-loop-examples.mjs --check` → exit 0 each; census `node --experimental-strip-types scripts/tsl-census.mjs` on the branch and on the branch with `main`'s `convert.ts` → both exit 0, `cmp` of the two `qadi.json` identical (the committed file restored with `git checkout -- .reports`); `node scripts/check-plan.mjs` → exit 0, 526 tasks valid (2 warnings: the trackers are stale on a branch by design).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `pnpm exec vitest run packages/translate` → exit 0, 89 files, 1048 tests; `pnpm exec vitest run tests/vitest-projects.test.ts` → exit 0, 7 passed.
+  - Full `pnpm check` (required by §7: the diff touches `vitest.config.ts`), detached in the worktree at HEAD 77863bc2 → exit 0, "run-check: all steps passed"; ratchet `10877 tests, 0 unexpected failure(s), 3 known failure(s)` (the 3 `evaluate-decision.differential` KNOWN-FAILURE lines); vitest 622 s.
+  - `git diff --stat main...HEAD` → 7 files, all in touches (task file, convert.ts, convert.test.ts, the new test, the fixture's 2 files, vitest.config.ts); no tracker changed on the branch.
+- Tree: b5c9d0572fa07412e83f62988238045699e38edf (before this handoff commit); base 4794cb5f.
+- Baseline-only: yes
+- Probes: 4 mutations, 4 killed, 0 survivors (above).
+- Regenerated artifacts: unchanged (goldens and corpus byte-identical; no digest input changed).
+- Flakes: none (loadavg 7.31 10.51 8.98 after the full run).
+- Evidence: this entry; commits 657aa429, 77863bc2.
+- Deviations:
+  1. Scope amendment (§6.3): `vitest.config.ts` (SPAWNING_TESTS: the new test reaches the Lean toolchain, `tests/vitest-projects.test.ts` rule (d)). Open tasks T-TRK-16, T-TRK-29, T-BLT-21 also touch it (V8), so plan commit 4794cb5f on `main` added the path to this task's touches and T-FLOW-28 to their `depends_on` (the T-FLOW-24 precedent, 0c428f34). That made the full check mandatory (§7), run above.
+  2. The term is `Function.const _ () v`, not a bare `()`: it keeps the value referenced (no unused-binding warning for the optional call's result) and type-checked. The emitter ascribes the option (`(none : (Option Unit))`), so the `_` is always inferred.
+  3. Fixture: the absent callee is passed as `undefined` explicitly; `exprBody()` (an omitted trailing optional argument) is T-FLOW-27's gap (in flight), not this one. A loop counter bumped from the callback was dropped (a closure that writes a captured local is refused at extraction, unrelated); the per-iteration run is observed by `loopAt` (the callee present at iteration 2 only) and `loopThrows` instead.
+- Open: none.
+- Next: the reviewer re-runs the two vitest files, the 4 mutations (they target the rule block in `plan()`, the `term` case of `applyConversion` and the `planned` line of `conversion()`), the generator `--check`s, the census cmp and the full gate per §9.
