@@ -14,7 +14,7 @@ touches:
   - "packages/drt/src/run.ts"
   - "packages/cli/src/commands/drt.ts"
   - "packages/drt/test/run.test.ts"
-  - "packages/cli/test/drt-pin.test.ts"
+  - "packages/cli/test/drt-gate.test.ts"
   - ".reports/tsl/drt/pr.json"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"
@@ -48,7 +48,7 @@ Found by the review of T-P4-13 (finding F4). The outside pin (EL-COMP-009 §8.6)
 
 ## Acceptance criteria
 
-- [ ] a pin whose `modules[].tsirHash` differs from the run's for a module fails `ts-lean drt --pin` with exit 1 and names the module — `pnpm vitest run packages/drt/test/run.test.ts packages/cli/test/drt-pin.test.ts` → exit 0
+- [ ] a pin whose `modules[].tsirHash` differs from the run's for a module fails `ts-lean drt --pin` with exit 1 and names the module — `pnpm vitest run packages/drt/test/run.test.ts packages/cli/test/drt-gate.test.ts` → exit 0
 - [ ] check-step 80 passes on the unmodified corpus after any needed re-pin
 - [ ] the consequence for other tasks is stated: which open tasks change TSIR goldens and must now re-pin `pr.json` (they gain it in `touches` by a plan commit, or the policy makes the re-pin part of the golden regeneration)
 - [ ] `pnpm check` exits 0
