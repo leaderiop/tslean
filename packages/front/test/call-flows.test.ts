@@ -84,8 +84,8 @@ async function callFlowsFixture<A>(use: (fixture: Fixture) => A): Promise<A> {
           const arg = adapter.typeAt(argument)
           const param = signature === undefined ? undefined : adapter.parameterType(signature, index)
           if (arg === undefined || param === undefined) throw new Error(`${name}: argument ${index + 1} has no checker type`)
+          // An argument the mapper does not map is related by its checker type (T-FLOW-33): `argMapped` is then undefined.
           const argMapped = supplied ?? scratch.map(arg, argument)
-          if (argMapped === undefined) throw new Error(`${name}: argument ${index + 1} does not map`)
           return relateArgument(adapter, types, scratch, arg, argMapped, param, argument)
         })
       }
@@ -984,21 +984,13 @@ describe("a parameter that mentions a constrained type parameter is related thro
   })
 
   // Pinned gaps, NOT this reading's: each is accepted with and without the type parameter, while Node loses `length` in the callee.
-  //  - `Readonly<Record<string, T>>` (`nestedRecord`) is accepted as the non-generic `Readonly<Record<string, Len>>` is (`lenRecordArrays`):
-  //    T-FLOW-33 (C01.27).
+  // (`Readonly<Record<string, T>>` and a union of two Maps were pinned here until T-FLOW-33 related an argument the mapper does not map.)
   //  - A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`): the constraint `Sized<T>` is related
   //    with no substitution below it, as at the top (`chainTopArray`, T-FLOW-22), and no rule takes `Sized<T>` apart; relating it WITH the
   //    substitution below (`T` read as `Sized<T>` again) takes it apart no further. T-FLOW-34 (C01.28).
-  //  - A union of two Maps (`unionMapArrays`, `unionLenMapArrays`) does not map, so the argument is skipped: T-FLOW-33 (C01.27).
   it.each([
-    ["nestedRecord", "takesNestedRecord"],
-    ["nestedRecordLens", "takesNestedRecord"],
-    ["lenRecordArrays", "takesLenRecord"],
     ["nestedChain", "takesNestedChain"],
     ["chainTopArray", "takesChainTop"],
-    // A union of two Maps does not map: the argument is skipped with and without the type parameter (T-FLOW-33).
-    ["unionMapArrays", "takesNestedMap"],
-    ["unionLenMapArrays", "takesLenMap"],
   ] as const)("%s is accepted (a pinned gap or its control, filed)", async (name, callee) => {
     await callFlowsFixture(({ ctx, callOf }) => {
       expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
@@ -1043,6 +1035,64 @@ describe("a parameter that mentions a constrained type parameter is related thro
       // As instantiated, `x` is `readonly number[] | Len` and the array is related to its own member (R2): only the substituted reading
       // (`Len | Len`) refuses. A `U` read as `unknown` would relate it vacuously (R8) and accept the call.
       expect(libraryCallFlowRefusal(ctx, callOf("eitherArray"), "takesEither")?.message).toContain("the constraint of its type parameter `T`")
+    })
+  })
+})
+
+/** T-FLOW-33 (C01.27): an argument the detached mapper does not map (`Readonly<Record<string, X>>`, a mapped type; a Map whose keys are
+ * records; a union of two Maps) is related by its checker type, never skipped: a union by each member, a Map or an object whose only
+ * member is one index signature by its keys and values against the parameter's (as R1 compares two Maps), and anything else is a residual
+ * (R9b) unless the parameter holds no declared record (R8). A member the mapper maps is related as any mapped argument is (R1 to R9).
+ *
+ * Every row has a Node witness: `value` is what the callee reads at the record-typed place (the record's values, the Map's keys), and a
+ * callee that spreads one as a `Len` loses `length` exactly in the refused rows. */
+describe("an argument the mapper does not map is related by its checker type, not skipped (T-FLOW-33, C01.27)", () => {
+  const spreadLengths = (value: Iterable<unknown>): unknown[] => [...value].map((element) => ({ ...(element as object) } as { length?: number }).length)
+  const lens = [{ length: 1 }, { length: 2 }]
+  const xss = [[1, 2], [3]]
+  const lost = (value: Iterable<unknown>): boolean => spreadLengths(value).some((length) => length === undefined)
+  const through = (typeParameter: string): string => ` (the constraint of its type parameter \`${typeParameter}\`)`
+
+  // [declaration, callee, argument text, flow fragment (undefined: accepted), what the callee reads at the record-typed place]
+  const rows: ReadonlyArray<readonly [string, string, string, string | undefined, Iterable<unknown>]> = [
+    ["lenRecordArrays", "takesLenRecord", "r", "(Readonly<Record<string, readonly number[]>>) into its parameter type Len at `(value)`: the value there is an array", xss],
+    ["nestedRecord", "takesNestedRecord", "r", `(Readonly<Record<string, readonly number[]>>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["lenKeyMapArrays", "takesLenKeyMap", "m", "(ReadonlyMap<readonly number[], string>) into its parameter type Len at `(key)`: the value there is an array", xss],
+    // A union of two Maps: each member maps and is related as a mapped argument is (R1, or the Map comparison of the declared reading).
+    ["unionMapArrays", "takesNestedMap", "m", `(Map<string, readonly number[]> | ReadonlyMap<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
+    ["unionLenMapArrays", "takesLenMap", "m", "(Map<string, readonly number[]> | ReadonlyMap<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    // The controls: the same callees with `Len` values (and keys), accepted.
+    ["lenRecordLens", "takesLenRecord", "r", undefined, lens],
+    ["nestedRecordLens", "takesNestedRecord", "r", undefined, lens],
+    ["lenKeyMapLens", "takesLenKeyMap", "m", undefined, lens],
+  ]
+
+  it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, flow, value) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      if (flow === undefined) {
+        expect(found, name).toBeUndefined()
+        expect(ctx.diagnostics).toEqual([])
+        expect(lost(value), `Node: ${name} keeps length`).toBe(false)
+        return
+      }
+      expect(found?.code, name).toBe("TSL-E305")
+      expect(found?.message).toContain(`structural flow of argument 1 of ${callee} ${flow}`)
+      if (!flow.includes("the constraint of")) expect(found?.message).not.toContain("the constraint of its type parameter")
+      // Located at the argument, not at the call.
+      expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
+      expect(lost(value), `Node: ${name} loses length`).toBe(true)
+    })
+  })
+
+  it("relateArgument relates an argument it is given unmapped: a flow, or the rule that relates it", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      expect(relationOf("lenRecordArrays")).toMatchObject({ k: "flow", path: "(value)", kind: "an array" })
+      expect(relationOf("lenKeyMapArrays")).toMatchObject({ k: "flow", path: "(key)", kind: "an array" })
+      expect(relationOf("lenRecordLens")).toEqual({ k: "related", rule: "R1" })
+      expect(relationOf("lenKeyMapLens")).toEqual({ k: "related", rule: "R1" })
+      expect(relationOf("unionLenMapArrays")).toMatchObject({ k: "flow", path: "(value)", kind: "an array" })
     })
   })
 })

@@ -641,14 +641,20 @@ declare function takesLenOrHolderMap(m: ReadonlyMap<string, Len | { readonly inn
 export const lenOrHolderMapLens = (m: ReadonlyMap<string, Len>): void => takesLenOrHolderMap(m)
 declare function takesLenOrHolderIndex(x: { readonly [k: string]: Len | { readonly inner: Len; readonly tag?: any } }): void
 export const lenOrHolderIndexLens = (x: { readonly [k: string]: Len }): void => takesLenOrHolderIndex(x)
-// A union of two Maps does not map, so the argument is skipped with and without the type parameter (T-FLOW-33).
+// An argument the mapper does not map is related by its checker type (T-FLOW-33, C01.27): a union of two Maps by each Map.
 export const unionMapArrays = (m: ReadonlyMap<string, number[]> | Map<string, ReadonlyArray<number>>): void => takesNestedMap(m)
 export const unionLenMapArrays = (m: ReadonlyMap<string, number[]> | Map<string, ReadonlyArray<number>>): void => takesLenMap(m)
-// Pinned gaps (accepted, Node loses `length`), each the same with and without the type parameter, so not this reading's:
-// `Readonly<Record<string, Len>>` with array values is accepted as instantiated too (T-FLOW-33), and a recursive constraint whose base
-// constraint mentions the type parameter (`Sized<T>`) is not taken apart at the top either (T-FLOW-34).
+// `Readonly<Record<string, X>>` (a mapped type) does not map, as an argument or as a parameter: the argument is related by its checker
+// type, its index signature's values against the parameter's (T-FLOW-33, C01.27), with and without the type parameter (`nestedRecord`).
 declare function takesLenRecord(r: Readonly<Record<string, Len>>): void
 export const lenRecordArrays = (r: Readonly<Record<string, ReadonlyArray<number>>>): void => takesLenRecord(r)
+export const lenRecordLens = (r: Readonly<Record<string, Len>>): void => takesLenRecord(r)
+// A Map whose keys are records does not map (a Map key is a scalar): its keys and values against the parameter's (T-FLOW-33).
+declare function takesLenKeyMap(m: ReadonlyMap<Len, string>): void
+export const lenKeyMapArrays = (m: ReadonlyMap<ReadonlyArray<number>, string>): void => takesLenKeyMap(m)
+export const lenKeyMapLens = (m: ReadonlyMap<Len, string>): void => takesLenKeyMap(m)
+// A pinned gap (accepted, Node loses `length`), the same with and without the type parameter, so not this reading's: a recursive
+// constraint whose base constraint mentions the type parameter (`Sized<T>`) is not taken apart at the top either (T-FLOW-34).
 export interface Sized<T> { readonly length: number; readonly next?: T }
 declare function takesNestedChain<T extends Sized<T>>(xs: ReadonlyArray<T>): void
 export const nestedChain = (xss: Xss): void => takesNestedChain(xss)
