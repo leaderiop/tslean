@@ -3,7 +3,7 @@ id: T-CHK-39
 title: "TSL-E218 refuses only a declaration the checker cannot answer for: not a literal key type it can read, and not in front of an older refusal cause"
 phase: CHK
 lane: front
-status: claimed
+status: in-progress
 owner: wf8-impl-T-CHK-39
 claimed_at: "2026-11-30T03:24:53Z"
 size: M
