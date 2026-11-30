@@ -3,7 +3,7 @@ id: T-FLOW-27
 title: "A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused)"
 phase: FLOW
 lane: translate
-status: review
+status: in-progress
 owner: wf7-impl-T-FLOW-27
 claimed_at: 2026-11-30T00:10:24Z
 size: S
@@ -96,3 +96,16 @@ export const callOmit = (n: number): number => optParam(n)
 - Deviations: 1. Scope amendment (§6.3): `packages/translate/test/wellformed.test.ts` added to `touches`. Its hand-built TSIR ("closes the throw effect over the call graph") calls `inner()` with no argument while `inner` takes `x: number`: exactly the short (ill-typed) application this task refuses, so it became `TSL-E500`. The call now passes `x`; the test's subject (throw-effect closure) is unchanged. No claimed/in-progress/review task touches that file (§3.4 checked: only `todo` tasks list `packages/translate/test/**`). 2. No `fixtures/README.md` row: the fixture lives under `packages/translate/test/fixtures/`, like every sibling translate-test fixture (none has a row).
 - Open: none new (the e2e census failure is T-CHK-46). A trailing `void`-typed parameter (TypeScript lets a call omit it) is not `Option` in the model and would be refused with the new `TSL-E500` rather than emitted short; not probed.
 - Next: reviewer: rebase, re-run the test file, M1-M4, the five generators `--check`, the translate suite; the corpus is byte-identical, so R4 is a no-op.
+
+### 2026-11-30T01:40Z · wf7-rev-T-FLOW-27 · review → in-progress (changes requested)
+- Reviewed: tip aaf83edb against main 4794cb5f (merge-base 514e0fe6), from the task worktree. Tracker diff on the branch is empty. `git diff --stat main...HEAD` shows only `touches` paths and this file. Deviation 1 (`wellformed.test.ts` amendment) is justified: the hand-built `inner()` call omitted the non-optional `x`. Deviation 2 holds: none of the 56 fixtures under `packages/translate/test/fixtures/` has a `fixtures/README.md` row.
+- Re-run (reviewer):
+  - `pnpm vitest run packages/translate/test/omitted-optional-argument.test.ts` -> exit 0, 5 passed (the wrong-value control is rejected, so real Lean ran).
+  - `pnpm typecheck:packages` -> 0. `node scripts/check-front-hygiene.mjs` -> 0. `node scripts/check-plan.mjs` -> 0 (526 valid, 2 branch-stale warnings).
+  - The `--check` form of `gen-tsir-goldens` (49 byte-identical), `gen-corpus-lean` (132 byte-identical), `gen-loop-examples`, `gen-lean-grids` and `gen-lean-tokens` -> each 0.
+- Reviewer mutations (`expr.ts`, test file): R1 `()` thunk restored for a local callee with omitted parameters -> killed (rows, shape). R2 no refusal -> killed (refusal test). R3 `calleeParams` ignores local or constant callee types -> killed. R5 pads only the first omitted parameter -> killed. R6 module signatures ignored -> killed (3 tests). **R4 survives**: `const fn = resolved.k === "option" ? types.resolve(resolved.some) : resolved` replaced by `const fn = resolved` passes the new test file AND the whole `pnpm vitest run packages/translate` (89 files, 1041 passed).
+- Throwaway interface probe (untracked fixture, removed): `optG = (n, g?: (x: number, k?: number) => number) => g === undefined ? n : g(n)` emits `g_some_6 n none` and agrees with Node in Lean. Under R4 it would be the short `g_some_6 n`, which Lean rejects while `translate()` reports `emitted`: the C01.21 class this task closes. Other probes: a rest parameter called with only its fixed argument gets `(TsLean.List.ofArray [])`, is not padded, and agrees with Node. The front refuses a default parameter (`k = 5`), a generic optional `y?: T`, and an optional parameter of an object-field function (`obj.f(n)`) before translation, so they are out of the translator's reach.
+- Findings:
+  - [ ] F1. Add a fixture row in `omitted-optional-argument.test.ts` (Node-vs-Lean, and an emission-shape assertion) for an **Option-typed callee**: a narrowed optional function parameter whose own trailing optional the call omits, e.g. `export const optG = (n: number, g?: (x: number, k?: number) => number): number => (g === undefined ? n : g(n))` called as `optG(n, (x, k) => (k === undefined ? x + 1 : x + k))`. Assert that the body of `optG` contains `g_some_\d+ n none`. Done when mutation R4 above fails a named test.
+- Baseline-only: not run (no full check: the outcome is not approval, §9 step 5).
+- Load: 7.66 8.90 7.07 at start.
