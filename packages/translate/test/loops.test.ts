@@ -466,6 +466,18 @@ const TRY_ROWS: readonly Row[] = [
   // a record local replaced in the body
   { fn: "fieldInTry", args: [0], node: 10 },
   { fn: "fieldInTry", args: [3], node: 37 },
+  // a carried local assigned inside an `if` branch / a `switch` case / a bare block, and a fallible call AFTER that
+  // compound statement in the same block: the throw carries the branch's write (review F1, mutant M7)
+  { fn: "afterIf", args: [1], node: 11 },
+  { fn: "afterIf", args: [2], node: 1 },
+  { fn: "afterIf", args: [0], node: 0 },
+  { fn: "afterSwitch", args: [1], node: 156 },
+  { fn: "afterSwitch", args: [3], node: 78 },
+  // a non-carrying `try` (with its own `throw`) inside a carrying block (review F4, the `(ε := E)` pin)
+  { fn: "innerPlain", args: [7], node: 11 },
+  { fn: "innerPlain", args: [1], node: 2 },
+  { fn: "innerPlain", args: [3], node: 12 },
+  { fn: "innerPlain", args: [6], node: 2 },
 ]
 
 describe("a try that assigns enclosing locals, against fresh Node runs in the real Lean compiler (T-P2-33)", () => {

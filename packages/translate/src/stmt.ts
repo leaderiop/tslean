@@ -848,7 +848,8 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   const caught_ = stmt.catchBinding === null ? "_" : mangleIdent(ctx.lean.local(String(stmt.catchBinding)))
   const binding = carry !== null ? `(${caught_}, ${base}_s)` : ctx.backward === null ? caught_ : `(${caught_}, _)`
   // The error type of every part is written: a carrying `try` throws `(E, state)`; a `try` inside a carrying block
-  // throws `E` (the block's lift carries it), not the block's pair.
+  // throws `E` (the block's lift carries it), not the block's pair: without the pin its own `throwJs v` would have to
+  // be the pair (`innerPlain` in test/fixtures/try-state, review F4).
   const result = withCtl ? `TsLean.Loop.Ctl ${flow.retType}` : "Unit"
   const typed = carry !== null
     ? ` (ε := ${ctx.errName} × type_of% ${state}) (α := ${result} × type_of% ${state})`

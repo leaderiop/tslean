@@ -5,7 +5,8 @@ import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { assignedOuterLocals } from "../src/loops.ts"
 import { indexProgram } from "../src/program.ts"
 import type { OneOptions } from "./support/translate-one.ts"
-import { functionOf, translateOne } from "./support/translate-one.ts"
+import * as bw from "./support/backward-module.ts"
+import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 
 const NUM: TsirType = { k: "num" }
 const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
@@ -163,7 +164,7 @@ describe("statement emission", () => {
     ])
   })
 
-  it("refuses what a carried try cannot carry (TSL-E505: a loop's write, a backward function), a jump out of finally (TSL-E504)", () => {
+  it("refuses what a carried try cannot carry (TSL-E505: a loop's write, in a `while` or a labelled `for…of`), a jump out of finally (TSL-E504)", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
@@ -171,11 +172,37 @@ describe("statement emission", () => {
     // a `while` inside the try that assigns the carried local: its iteration is a `JsResult` term of its own
     const loop = stmt({ k: "loop", kind: "while", label: null, init: [], cond: XB, update: [], body: [setTotal] })
     expect(refusal([tryOf([loop])], { declare: ["total"], params: { x: { k: "bool" } } })).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
+    // a labelled `for…of` whose label a nested loop jumps to is a `Loop.run` too (review F2); the same `for…of` without
+    // the labelled jump is a Lean `for`, which the carrying block keeps
+    const xs = expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } })
+    const labelled = (jump: TsirStmt | null) => stmt({
+      k: "forOf", binding: "l:i", iterable: xs, label: "outer",
+      body: [stmt({ k: "forOf", binding: "l:j", iterable: xs, label: null, body: [setTotal, call, ...(jump === null ? [] : [stmt({ k: "if", cond: XB, then: [jump], else: [] })])] })],
+    })
+    const loopFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, xs: { k: "array", elem: NUM, readonly: true } as TsirType } }
+    expect(refusal([tryOf([labelled(stmt({ k: "continue", label: "outer" }))])], loopFrame)).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
+    expect(refusal([tryOf([labelled(null)])], loopFrame)).toBe("emitted")
     expect(refusal([tryOf([call], [stmt({ k: "return", value: lit(9) })])], RETURNS_NUM)).toMatch(/^TSL-E504: `return` inside a `finally` block/)
     const inLoop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [tryOf([call], [stmt({ k: "break", label: null })])] })
     expect(refusal([inLoop])).toMatch(/^TSL-E504: `break` out of a `finally` block/)
     // A local declared inside the try is its own.
     expect(refusal([tryOf([stmt({ k: "let", id: "l:t", name: "t", type: NUM, mutable: true, init: lit(0) }), stmt({ k: "assign", target: { k: "local", local: "l:t" }, value: lit(1) })])])).toBe("emitted")
+  })
+
+  it("refuses a carrying try in a backward function (TSL-E505, review F3); the same try in a forward function is carried", () => {
+    // `r` is a local of the function, assigned in the try; the backward function also writes its parameter `c`
+    const body = (bump: boolean): readonly TsirStmt[] => [
+      ...(bump ? [bw.bumpCounter("c")] : []),
+      bw.let_("r", NUM, bw.lit(0), true),
+      bw.attempt([bw.assign(bw.at("r"), bw.lit(1)), bw.run(bw.call("fail", [], NUM))], null, [bw.ret(bw.local("r", NUM))]),
+      bw.ret(bw.local("r", NUM)),
+    ]
+    const fail = bw.fn("fail", [], NUM, [bw.thr(bw.lit("y"))], { throws: bw.STR })
+    const outcome = (bump: boolean) =>
+      translateOne({ module: moduleOf(bw.REL, { types: bw.TYPES, functions: [bw.fn("bumpTry", bw.C, NUM, body(bump), bump ? { mutates: ["c"] } : {}), fail] }) }).outcome
+    const backward = outcome(true)
+    expect(backward.status === "refused" && `${backward.code}: ${backward.detail}`).toMatch(/^TSL-E505: the `try` statement assigns `r`, declared outside it, in a function that writes back to its parameters/)
+    expect(outcome(false).status).toBe("emitted")
   })
 
   it("emits forOf as Lean for with the loop body indented", () => {

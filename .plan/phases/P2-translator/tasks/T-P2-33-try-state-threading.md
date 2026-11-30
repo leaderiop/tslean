@@ -3,7 +3,7 @@ id: T-P2-33
 title: "Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf10-impl-T-P2-33
 claimed_at: 2026-11-30T05:06:54Z
 size: M
@@ -88,3 +88,18 @@ T-P2-32 emits `try` as `TsLean.tryCatch (do …) (fun e => do …)` (and `tryFin
   - [ ] F4 (nit): M9: test or document the `(ε := E)` pin on a non-carrying `try` in a carrying block (no shape I tried needs it).
   - [ ] F5 (process, §6 step 5): the open items "ADR-EL-010 (`spec/decisions/010-loop-lowering.md` line 22) still states the blanket `TSL-E505` refusal", "`refusal.ts` E505 title" and "a `Loop.run` loop inside a carrying `try`" are left in the handoff only. File them as a follow-up task (plan commit on `main` under the lock), or say which existing task owns them, so the stale ADR text is tracked.
 
+
+### 2026-11-30T07:40Z · wf10-impl-T-P2-33 · in-progress → review
+- Did (review findings F1 to F5):
+  - [x] F1: `try-state/input.ts` gains `afterIf` (a carried local assigned in an `if` branch, `guard(n - 1)` after it in the same block) and `afterSwitch` (assigned in a `switch` case, then in a bare block, then a fallible call); TRY_ROWS `afterIf(1) = 11`, `afterIf(2) = 1`, `afterIf(0) = 0`, `afterSwitch(1) = 156`, `afterSwitch(3) = 78`. M7 (`if (carry === null || stmt.k !== "assign") return []` in `retag`) → killed: `afterIf (JsNum.int 1) = 11` guard fails.
+  - [x] F2: `stmt.test.ts` refusal test: a labelled `for…of` whose nested `for…of` assigns the carried `total` and jumps `continue outer`, inside a carrying `try` → `TSL-E505: a loop inside the \`try\` statement assigns \`total\``; control: the same loop without the labelled jump (a Lean `for`) is emitted. M13 (`forOf` branch of `loopWrites` → `visit(s.body)`) → killed (1 failed).
+  - [x] F3: new `stmt.test.ts` case "refuses a carrying try in a backward function": a hand-built backward function (`mutates: ["c"]`, built with `test/support/backward-module.ts`, read-only import, no touches change) with a `try` assigning its local `r` → `TSL-E505: the \`try\` statement assigns \`r\`, declared outside it, in a function that writes back to its parameters`; control: the same function forward is emitted. M14 (the `ctx.backward !== null` refusal removed) → killed (1 failed).
+  - [x] F4: the pin is needed, not defensive: `innerPlain` (a non-carrying `try` with its own `throw` inside a carrying block, its handler's throw escaping to the outer handler) with rows `innerPlain(7) = 11`, `(1) = 2`, `(3) = 12`, `(6) = 2`; the comment at `typed` in `stmt.ts` now names the shape. M9 (pin dropped) → killed: `Application type mismatch` at the inner `throwJs`, `innerPlain` does not elaborate.
+  - [x] F5: filed T-P2-61 "Carried `try` follow-ups" (plan commit 58b1d274 on main under the lock, both trackers regenerated, `--check-trackers` exit 0): ADR-EL-010 "V1 refuses" paragraph and the `refusal.ts` E505 title to state the narrowed refusal, and carrying a `Loop.run` loop inside a carrying `try` (refusal 1, with the reviewer's M13 example as a target row). T-P2-EXIT (which accepts ADR-EL-010) now depends on T-P2-61.
+- Acceptance / tests:
+  - `pnpm vitest run packages/translate/test/loops.test.ts -t "T-P2-33"` → exit 0, 2 passed (28 Node-vs-Lean rows)
+  - `pnpm vitest run packages/translate/test/loops.test.ts packages/translate/test/stmt.test.ts packages/translate/test/backward-mode.test.ts packages/translate/test/switch-default-only.test.ts packages/translate/test/name-capture.test.ts` → 5 files, 88 passed
+  - mutants M7, M9, M13, M14 applied one at a time to `stmt.ts` and reverted from a copy (`git diff` of `stmt.ts` after each: only the comment edit) → all killed as above
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 531 tasks valid (3 warnings: both trackers stale on the branch by design, T-P4-14 `spec/README.md` append-only overlap); `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `node scripts/check-lean-axioms.mjs TsLean` → clean; `check-registries && check-links && check-ccr` → 248 registered, 248 cited. No Lean change in this round. Full `pnpm check` not re-run (implementer not required, §7; the diff touches no `scripts/**` or config); the previous full run was green, baseline-only: yes. Load average 40.04 42.90 43.56.
+- Scope: changed `stmt.ts` (comment only), `loops.test.ts`, `stmt.test.ts`, `fixtures/try-state/input.ts`: all inside touches; no tracker change on the branch.
+- Open: none (follow-ups in T-P2-61).

@@ -131,3 +131,63 @@ export const fieldInTry = (n: number): number => {
   }
   return p.a * 10 + p.b
 }
+
+/** A carried local assigned inside an `if` branch, then a fallible call in the same block: the throw carries the
+ * value the branch wrote (the lift is re-declared after the compound statement, not only after a direct assignment). */
+export const afterIf = (n: number): number => {
+  let r = 0
+  try {
+    if (n > 0) {
+      r = 1
+    }
+    guard(n - 1)
+  } catch {
+    return r + 10
+  }
+  return r
+}
+
+/** The same through a `switch` case and a bare block. */
+export const afterSwitch = (n: number): number => {
+  let r = 0
+  let q = 0
+  try {
+    switch (n) {
+      case 1:
+        r = 5
+        break
+      default:
+        r = 7
+    }
+    {
+      q = r + 1
+    }
+    guard(n - 1)
+  } catch {
+    return r * 10 + q + 100
+  }
+  return r * 10 + q
+}
+
+/** A `try` that assigns no enclosing local, inside a carrying block: its own `throw` is the JavaScript value (its
+ * error type is pinned to the function's, not the enclosing block's pair), and the throw it lets through still carries
+ * the enclosing state. */
+export const innerPlain = (n: number): number => {
+  let r = 0
+  try {
+    r = 1
+    try {
+      if (n > 5) {
+        throw { _tag: "Zero" } as Zero
+      }
+      guard(n - 1)
+    } catch {
+      guard(n - 7)
+    }
+    r = 2
+    guard(n - 3)
+  } catch {
+    return r + 10
+  }
+  return r
+}
