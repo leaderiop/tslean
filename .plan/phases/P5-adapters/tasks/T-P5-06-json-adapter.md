@@ -3,7 +3,7 @@ id: T-P5-06
 title: "JSON adapter"
 phase: P5
 lane: adapters
-status: review
+status: done
 owner: wf9-impl-T-P5-06
 claimed_at: "2026-11-30T02:52:59Z"
 size: M
@@ -48,7 +48,7 @@ ccr: CCR-EL-248
 
 # T-P5-06 — JSON adapter
 
-> **Status:** `review` · **Size:** M · **Lane:** adapters · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** adapters · **Priority:** normal
 > **Depends on:** [T-P1-08](../../P1-lean-core/tasks/T-P1-08-map-set-math-object.md), [T-P3-04](../../P3-ownership/tasks/T-P3-04-exactness.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-P2-10](../../P2-translator/tasks/T-P2-10-cli-verify-report.md)
 > **Unblocks:** [T-P5-EXIT](T-P5-EXIT-p5-exit.md), [T-P6-03a](../../P6-generality/tasks/T-P6-03a-generality-proofs-a.md), [T-P6-03b](../../P6-generality/tasks/T-P6-03b-generality-proofs-b.md), [T-P6-03c](../../P6-generality/tasks/T-P6-03c-generality-proofs-c.md)
 
@@ -113,3 +113,18 @@ JSON is the most common trust boundary in business code. The legacy pipeline gre
   4. `spec/components/008-tsl-diagnostics.md` is in touches but unchanged: no new refusal code (an unmodelled shape stays the opaque external, a non-exact value keeps `TSL-E305`).
 - Open: T-P5-09 (JSON.parse boundary), T-P5-10 (records / key order). Risk: DRT never draws `null` for a `T | null` parameter (no tsl-value/0 encoding), so the corpus routes `null` through `x ?? null`.
 - Next: the reviewer rebases and re-runs the generators (TSIR goldens → Lean corpus → digest); T-P0-50 touches the goldens too, and any new corpus module shifts the `a:trust-N` ids again.
+
+### 2026-11-30T05:25Z · wf9-rev-T-P5-06 · review → done (reviewer)
+- Review (§9.1): diff read against Goal, Deliverables, Instructions, Pitfalls, Out of scope; `git diff --name-only main...tsl/T-P5-06-json-adapter -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; every changed path is in `touches` (as amended, §6.3). Instruction 1 holds (R-Exact runs before the form: `refusedParamRecord`/`refusedParamArray`/`refusedMap` → `TSL-E305`). Pitfall (lone surrogates `\uXXXX`, lowercase) modelled and pinned by `#guard`s and DRT.
+- Deviations judged: (1) `JSON.parse` not delivered: accepted. There is no `unknown` TSIR type kind (`packages/tsir/src/schema.ts` `TsirType` has none), so a guarded result needs a schema change outside this task; the boundary stays refused (`TSL-E101`/`TSL-E100`, tested), filed as T-P5-09 (on main, in T-P5-EXIT `depends_on`). (2) records not modelled: accepted. The key-order argument is correct (a record's JSON follows runtime insertion order, the TSIR record carries only the declared order), so modelling it now would be a silent wrong translation; aliases/enums need the declaration table in the facade row, i.e. `packages/translate/src/expr.ts`, claimed by T-OUT-14 (`wf8-impl-T-OUT-14`). Filed as T-P5-10 (on main, in T-P5-EXIT `depends_on`). (3) placement as a catalogue form + facade row: consistent with D-03. (4) 008 untouched: no new code, correct.
+- Acceptance re-run (§9.2, reviewer's own runs):
+  - `pnpm vitest run packages/front/test/adapter-json.test.ts packages/translate/test/adapter-json.test.ts` → exit 0, 35 passed
+  - `pnpm ts-lean drt --profile pr --only v:apps/json-keys.ts --out .tmp/rev-drt-json` → exit 0, PASS: 9 functions, 1800 cases, agree 1500, outside the model 300 (nonIntegral 173, unsafeNumber 127), divergences 0
+  - `pnpm ts-lean verify --gate --report … --digest packages/cli/test/golden/corpus.report.digest.json` (after rebase) → verdict pass, 345 declarations, 270 translated, 0 refused by the translator, 586 PROVEN
+- Mutations (§9.3), killed: Lean `quoteUnits` copies a leading surrogate without checking the trailing one (DRT: tabbedLabel divergence, minimal input `[0xD800]`); form `args.max` 1 → 3 (front, 1 failed); `ref` admitted (2 failed); top-level `undefined` admitted (1 failed); `lit` rejected (14 failed); translator literal boolean → `num` (1 failed); array element flag false (1 failed); tuple cons order swapped (1 failed); model-run string unquoted (2 failed); model-run `-Infinity` not `null` (1 failed). Survivors (nits, not soundness): removing the `none === "both"` rejection inside an element (unreachable: the type mapper refuses `T | null | undefined` with `TSL-E123`, probe below); model-run boolean always `"true"` (no `false` case in the reference-run table; the reference run decides emission only, a wrong value stays loud in Lean's `rfl`).
+- Probes at the interface (throwaway `extract` + `translate` of a scratch module): `[x, , x]` → `TSL-E214`; `const s = JSON.stringify` → `TSL-E213`; `JSON["stringify"]` → `TSL-E213`; `JSON.stringify(...a)` → `TSL-E214`; `[x]` with `x: number | null | undefined` → `TSL-E123`; `JSON.stringify(x, undefined)` → the opaque external; `globalThis.JSON.stringify(x)` → the form; `[-0, 1e21]` → the form (`1e21` fails `unsafeNumber` in Lean, outside the model). No silent mis-translation found.
+- Cheap gates (§9.4, before rebase): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/check-lean-axioms.mjs TsLean` → clean; `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `node scripts/check-builtin-ids.mjs` → ok; spec `check-registries && check-links && check-ccr` → 0.
+- Rebase onto main `3256a8c6` (new commits: T-CHK-38 front test + fixtures, plan commits): clean. R4: `gen-tsir-goldens.mjs`, `gen-corpus-lean.mjs`, then the digest generator → no change (byte-identical). Digest claims part vs main: `register` + `a:trust-32/33/34` (numberInput, the new module's numeric parameters), `summary` declarations 336 → 345, extracted/translated/built 261 → 270; `verdict`, `steps`, `theorems` unchanged; matches the implementer's justification.
+- Full run (§9.5, once, tree `2139d9a0`): `pnpm check` → exit 1, vitest only: 10991 tests, the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored …)" (listed load flake); every other step ok (49–53, 72–85, 90 included). Re-run alone: `pnpm vitest run packages/cli/test/oracle-build.test.ts` → 22 passed (loadavg 10.89 before, 9.94 after).
+- Baseline-only: yes
+- Open (nits, no task filed): a `false` row in the model-run reference table of `packages/translate/test/adapter-json.test.ts`. Follow-ups T-P5-09, T-P5-10 are filed.
