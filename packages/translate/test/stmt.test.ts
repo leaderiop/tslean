@@ -138,7 +138,7 @@ describe("statement emission", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
     const setTotal = (v: number) => stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(v) })
     const out = lines([stmt({ k: "try", body: [setTotal(1), call], catchBinding: null, handler: [setTotal(2)], finalizer: null })], { declare: ["total"] })
-    const tag = "let _try_1_lift : TsLean.Carry.Lift ε (type_of% total) := TsLean.Carry.tag total"
+    const tag = "let try_1_lift : TsLean.Carry.Lift ε (type_of% total) := TsLean.Carry.tag total"
     expect(out).toEqual([
       "let (_, try_1_st) ← TsLean.Carry.run (ε := ε) (TsLean.tryCatch (ε := ε × type_of% total) (α := Unit × type_of% total)",
       "    (do",

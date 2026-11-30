@@ -819,7 +819,7 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   const state = tuple(names)
   const carry: Carried | null = names.length === 0
     ? null
-    : { names, state, tag: `let _${base}_lift : TsLean.Carry.Lift ${ctx.errName} (type_of% ${state}) := TsLean.Carry.tag ${state}` }
+    : { names, state, tag: `let ${base}_lift : TsLean.Carry.Lift ${ctx.errName} (type_of% ${state}) := TsLean.Carry.tag ${state}` }
   const frame = newFrame("try", null, "()", null, carry)
   const inner: Flow = { ...flow, frame }
   // A carrying block rebinds the carried locals as `let mut` copies (of the enclosing values in the body, of the state

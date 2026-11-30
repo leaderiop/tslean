@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/loops.test.ts"
   - "packages/translate/test/stmt.test.ts"
   - "packages/translate/test/switch-default-only.test.ts"
+  - "packages/translate/test/fixtures/try-state/**"
   - "lean/TsLean/Loop.lean"
   - "lean/TsLean/Tests/Loop.lean"
   - "spec/components/008-tsl-diagnostics.md"
