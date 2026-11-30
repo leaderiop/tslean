@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M
@@ -197,3 +197,14 @@ Also corrects a premise of T-FLOW-22 and spec 007 §6: catalogue callees DO have
 - Deviations: none new. The branch is not rebased onto the current `main` (base `6ccb5138`); the rebase is left to the reviewer's §9 step.
 - Open: none new.
 - Next: reviewer per §9.
+
+### 2026-11-30T10:40Z · wf13-rev-T-FLOW-29 · review → done (approved)
+- Reviewed branch HEAD `4810c893` (base `6ccb5138`), round-4 diff `aee6fe0a..4810c893` (tests and fixtures only: `call-flows.test.ts`, `fixtures/call-flows/input.ts`; `call-flows.ts` unchanged since `cbef1cdb`), in the task worktree. Tracker diff vs main: empty. Files changed vs main: all 10 inside `touches`. F7 and F8 resolved as claimed.
+- Re-run (branch, before rebase):
+  - `pnpm vitest run packages/front/test/call-flows.test.ts packages/front/test/tsapi.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 3 files, 549 passed (188 s, load average 3.7 to 7.5)
+- Reviewer mutations (private script, each alone, `call-flows.test.ts` + `tsapi.test.ts`, 358 tests, source restored, `git status` clean after): K11 (key side given the value's source) KILLED (1: `keyOrHolderNumbers`); K13 (no `?? infos[0]`) KILLED (1: `numberIndexArrays`); K14 (number index signature preferred over the string one) KILLED (1: `twoIndexArrays`); K15 (key side given no source) KILLED (2: `keyOrHolderStrings`, `keyOrHolderNumbers`). Test mutations: TM1 `numberIndexArrays` argument values made `Len` KILLED (1); TM2 `numberIndexLens` residual type text altered KILLED (1); TM3 `keyOrHolderNumbers` location `m` → `x` KILLED (1). No survivors.
+- Cheap gates (branch): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (531 tasks valid, 2 tracker warnings by design); `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → exit 0 each.
+- Deviations: no re-claim (continuation of wf10-impl's claim) accepted; rebase left to the reviewer done here; "no accepted control" for the number-only index shape reproduced (`numberIndexLens` pinned refused by the instantiated mapper residual, TM2 shows the type text is asserted). Deviations 1 to 3 of the first entry stand as accepted.
+- Rebase onto main `fdf5e44e`: clean (13 commits, no conflict), rebased HEAD `75361d21`. R4: the task lists no regenerated artifact (all `--check` byte-identical), nothing to regenerate.
+- Full `pnpm check` on the rebased tree (`75361d21`, detached, load average 9 to 11): exit 1, only the vitest step failed: `Tests 5 failed | 12063 passed (12068)`; the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus 2 in `packages/cli/test/oracle-build.test.ts` (T-RUN-09 SIGKILL escalation, T-RUN-14 clamped bound) with `lake env lean --version` reporting "" (the known empty-stdout load flake). Every other step ok (91 steps). Re-run alone: `pnpm vitest run packages/cli/test/oracle-build.test.ts` → exit 0, 22 passed (load average 6.1 to 4.9).
+- Baseline-only: yes (3 known evaluate-decision failures + the oracle-build load flake, passing alone).
