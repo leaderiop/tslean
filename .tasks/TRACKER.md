@@ -27,7 +27,9 @@ Sizes: S = 147, M = 80, L = 23 · remaining effort ≈ 32 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-16](epics/TRK/tasks/T-TRK-16-census-read-only-qadi.md) | The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run |  | S | process | — |
 
 ## 3. External waits
 
@@ -35,7 +37,6 @@ _None._
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P0-64 | `claimed` | wf10-impl-T-P0-64 | T-TRK-16, T-TRK-29 |
 | T-P2-33 | `claimed` | wf10-impl-T-P2-33 | T-OUT-23, T-OUT-24 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
