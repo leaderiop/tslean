@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: review
+status: in-progress
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M
@@ -165,3 +165,18 @@ Also corrects a premise of T-FLOW-22 and spec 007 §6: catalogue callees DO have
 - Deviations: none new.
 - Open: none new (the union-of-Maps skip is the T-FLOW-33 class, already filed).
 - Next: reviewer per §9.
+
+### 2026-11-30T10:05Z · wf10-rev-T-FLOW-29 · review → in-progress (changes requested, round 3)
+- Reviewed branch HEAD `a8e30383` (base `6ccb5138`), round-3 diff `fffa22bd..a8e30383` (tests and fixtures only; `call-flows.ts` unchanged since `cbef1cdb`), in the task worktree. Tracker diff vs main: empty. Files changed: all inside `touches`. F5 and F6 are resolved as claimed: the "no accepted control" claim is reproduced (a throwaway non-generic `ReadonlyMap<string, Len | { readonly inner: Len }>`, with no `any` field, is refused by the mapper residual too), and the K5 justification is accepted.
+- Re-run:
+  - `pnpm vitest run packages/front/test/call-flows.test.ts packages/front/test/tsapi.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 3 files, 546 passed (178 s)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (531 tasks valid, 2 tracker warnings by design); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- Reviewer mutations (each alone, `call-flows.test.ts` + `tsapi.test.ts`, 355 tests): the implementer's results are reproduced: K3 KILLED (1), K4 KILLED (3), K5 SURVIVED (equivalent, accepted), K6 KILLED (6), K7 KILLED (1), K10 KILLED (1). New: K12 (the value side given the key's source type) KILLED (1, `indexOrHolderArrays`). SURVIVED: K11 (the key side given the VALUE's source type, `{ mapped: arg.key, source: source?.value }`): 355 passed; K13 (no `infos[0]` fallback in `keyedSides`: only a string index signature is read): 355 passed.
+- Probes (throwaway rows through `libraryCallFlowRefusal`, not committed):
+  - `declare function rvNumIdx<T extends Len>(x: { readonly [n: number]: T }): void` given `x: { readonly [k: string]: ReadonlyArray<number> }`: refused at `(value)` "(the constraint of its type parameter `T`)". Under K13 it is ACCEPTED (`undefined`): a silent soundness miss that no committed row catches. (Given a number-indexed argument it is accepted with and without K13: that argument does not map, the T-FLOW-33 class already noted in round 2.)
+  - `declare function rvKeyNum<T extends Len>(m: ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, number>): void` given `ReadonlyMap<string, number>`: refused at `(key)` through `T`; under K11 the instantiated residual "parameter type `ReadonlyMap<string | {...}, number>` ... the mapper refuses" is reported instead. `keyOrHolderStrings` cannot see K11 because its key and value types are both `string`.
+- Findings (fix, then back to review):
+  - [ ] F7 (K13, soundness-relevant survivor): pin the number-only index signature parameter. Add a row `{ readonly [n: number]: T }` with `T extends Len`, given a string-indexed argument with array values, refused TSL-E305 at `(value)` with the constraint named (exact message), a Node witness (a value `[1, 2]` spread as a `Len` reads `length` `undefined`), and its `Len` control pinned with whatever outcome it has (accepted, or the instantiated residual as in the "no accepted control exists" test), so dropping the `infos[0]` fallback fails a test.
+  - [ ] F8 (K11): the key side's source is not pinned on its own. Add a Map-key row whose key and value types differ (e.g. the `rvKeyNum` shape above: `ReadonlyMap<T | { readonly inner: Len; readonly tag?: any }, number>` given `ReadonlyMap<string, number>`, refused at `(key)` through `T`, exact message, Node witness `"ab"`), so passing the value's source to the key side fails a test.
+- Deviations: 1 to 3 stand as accepted; the round-3 note (no accepted control for the union shapes) is accepted with the reproduced evidence above.
+- Baseline-only: n/a (no full run: changes requested before §9 step 5).
