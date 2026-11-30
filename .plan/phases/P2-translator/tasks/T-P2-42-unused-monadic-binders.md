@@ -3,7 +3,7 @@ id: T-P2-42
 title: "Emitted Lean binds the result of an expression statement to an unused name: Lean warns in every build of generated code"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf14-impl-T-P2-42
 claimed_at: 2026-11-30T09:43:38Z
 size: S
