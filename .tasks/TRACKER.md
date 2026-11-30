@@ -38,7 +38,6 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 30.5 agent-days (S = ½, 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
-| T-P4-13 | `claimed` | wf9-impl-T-P4-13 | T-RUN-07, T-PIPE-11 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
 
