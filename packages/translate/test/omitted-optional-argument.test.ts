@@ -79,7 +79,7 @@ function bodyOf(emitted: string, name: string): string {
 /** `mod` with the arguments of every call in function `fn` cut to their first `keep`: hand-built TSIR that type-checked
  * TypeScript never produces when the parameter cut is not optional. */
 function withArgsCut(mod: TsirModule, fn: string, keep: number): TsirModule {
-  const copy = structuredClone(mod) as { functions: { name: string; body: unknown }[] }
+  const copy = structuredClone(mod) as unknown as { functions: { name: string; body: unknown }[] }
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit)
     if (node === null || typeof node !== "object") return
