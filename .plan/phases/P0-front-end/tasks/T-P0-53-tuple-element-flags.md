@@ -3,7 +3,7 @@ id: T-P0-53
 title: "The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf10-impl-T-P0-53
 claimed_at: 2026-11-30T05:04:17Z
 size: S
@@ -47,9 +47,9 @@ A fixed-length tuple type (`[number, string]`, `readonly [A, B]`) maps to TSIR `
 
 ## Acceptance criteria
 
-- [ ] `[number, string]` maps to `tuple`; `[number, ...string[]]`, `[number, string?]`, `[...T]` refuse `TSL-E115` — unit tests in `packages/front/test/types.test.ts`
-- [ ] every newly extracted declaration builds and its Lean agrees with Node (a `#guard` probe)
-- [ ] `pnpm check` exits 0
+- [x] `[number, string]` maps to `tuple`; `[number, ...string[]]`, `[number, string?]`, `[...T]` refuse `TSL-E115` — unit tests in `packages/front/test/types.test.ts`
+- [x] every newly extracted declaration builds and its Lean agrees with Node (a `#guard` probe)
+- [x] `pnpm check` exits 0 (baseline-only, see the handoff)
 
 ## Out of scope
 
@@ -58,3 +58,16 @@ A fixed-length tuple type (`[number, string]`, `readonly [A, B]`) maps to TSIR `
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T06:40Z · wf10-impl-T-P0-53 · in-progress → review
+- Finding (§10, local deviation, Goal and Instructions kept): the defect is already fixed on `main`. T-P0-67 (same title, filed by the T-P3-15 reviewer) was delivered by T-CHK-06 (`fulfils: [T-P0-67]`, both `done`): `tupleKind` in `packages/front/src/tsapi.ts` decodes `ElementFlags` by the enum (Variadic, Rest, Optional; else required), and `mapTuple` refuses any non-required member `TSL-E115` naming kind and index. Instruction 1 is therefore met (the alias path's syntactic check is unchanged); Instruction 2 is measured by `packages/translate/test/tuples.test.ts` (literal, index read, narrowed optional reads, refused positions, real Lean + Node agreement); Instruction 3 produces no change (goldens and corpus byte-identical, so no status changes and no corpus re-measure). `adapter-effect.test.ts` already pins `allRow` as extracted. No production code changed; the reviewer may prefer to treat this task as a duplicate of T-P0-67.
+- Did: one regression test in `packages/front/test/types.test.ts` (the file the acceptance names): `firstOf(p: [number, string])` maps through the checker path to `tuple [num, str]`, and `NoRest = [string, ...number[]]` (alias path) stays `TSL-E115`. `[number, string?]`, `[number, ...string[]]`, `[...T]` (checker path) are covered by `packages/front/test/tuple-types.test.ts` (withOptional, withRest, withLeadingRest, withVariadic, withInnerVariadic); `lastOf` (`[number, string?, ...boolean[]]`) in types.test.ts. Not duplicated (the types fixture is outside touches).
+- Plan commit: the claim (6d7ebfa4) added T-P0-53 to T-CHK-45's `depends_on` (V10: T-CHK-45 touches `packages/front/src/types.ts`), as in e0d15160.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/types.test.ts packages/front/test/tuple-types.test.ts` → exit 0, 55 passed
+  - `pnpm vitest run packages/translate/test/tuples.test.ts packages/front/test/adapter-effect.test.ts` → exit 0, 78 passed (real Lean compiler + Node agreement rows)
+  - `pnpm check` (detached, worktree) → exit 1, baseline-only: yes. Failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus 2 known load flakes: `packages/cli/test/drt.test.ts` "the right version but `lake build tsl-oracle` fails" (fake lake printed empty `lean --version`) and `packages/cli/test/oracle-build.test.ts` "processProgramOracleAsync (SIGTERM ignored ...)". Both re-run alone: drt.test.ts 30 passed, oracle-build.test.ts 22 passed; loadavg 69.31 71.36 58.37 at the re-run (68-71 during the full run). Every check-step ran ok.
+- Mutation: reintroducing `(flag & 0b11) !== 0 → "rest"` in `tupleKind` makes 2 types.test.ts tests fail (the new one and the T-CHK-06 one); reverted.
+- Gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 (ok); `node scripts/check-plan.mjs` → 0 (531 valid, 2 stale-tracker warnings, by design on a branch); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; digest not touched.
+- `git diff --stat main...HEAD`: the task file and `packages/front/test/types.test.ts` only; no tracker edits.
+- Open: none.
