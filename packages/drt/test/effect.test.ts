@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
@@ -53,6 +54,16 @@ export const pushes = (xs: number[]) => Effect.sync(() => { xs.push(9); return x
 export const CounterTen = Layer.succeed(Counter, { next: (by: number) => Effect.succeed(10 + by) })
 export const notALayer = 3
 export const symbolKeyed = Effect.sync(() => ({ [Symbol("s")]: 1, a: 2 }))
+export interface SinkShape { readonly put: (x: unknown) => Effect.Effect<number> }
+export const Sink = Context.Service<SinkShape>("Sink")
+export const putsTagged = (id: string) => Effect.gen(function* () { const s = yield* Sink; return yield* s.put(new NotFound({ id })) })
+export const putsPlain = (v: number) => Effect.gen(function* () { const s = yield* Sink; yield* s.put(v); return yield* s.put(new Plain(v)) })
+export const leavesTagged = (box: { e?: unknown }) => Effect.sync(() => { box.e = new NotFound({ id: "left" }); return 1 })
+export const leavesPlain = (n: number, box: { p?: unknown }) => Effect.sync(() => { box.p = new Plain(n); return n })
+export const diesTagged = (id: string) => Effect.die({ e: new NotFound({ id }) })
+export const throwsAfterPlain = (box: { p?: unknown }): Effect.Effect<number> => { box.p = new Plain(5); throw new RangeError("after plain") }
+export const overflowsBefore = (n: number): Effect.Effect<number> => Effect.succeed(deep(n))
+export const throwingLayer = (n: number): Layer.Layer<never> => { throw new Error("no layer " + n) }
 `,
 )
 
@@ -249,6 +260,14 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
     expect(exitOf(died).portCalls.length).toBe(2)
   })
 
+  it("the reply to a call past the script is the LAST reply, not the script cycled from its start (T-P5-03c review F1)", async () => {
+    const counter: PortStub = { key: "Counter", ops: { next: [{ k: "succeed", value: 1 }, { k: "succeed", value: 2 }] } }
+    // count(3) returns the reply to the 3rd call: repeat-last gives 2, cycling would give 1.
+    const [three] = await runner.runEffect([run("count", [3], stubs(counter))])
+    expect(three).toMatchObject({ k: "exit", exit: { k: "success", value: 2 } })
+    expect(exitOf(three).portCalls.length).toBe(3)
+  })
+
   it("a module Layer binds a port declared in the same module, and stubs never leak from one run into the next", async () => {
     const [layered, unbound] = await runner.runEffect([run("count", [2], { layers: [{ exportName: "CounterTen" }], stubs: [] }), run("count", [1])])
     expect(layered).toMatchObject({ k: "exit", exit: { k: "success", value: 11 } })
@@ -259,6 +278,95 @@ describe("Effect DRT: the three channels and what stays out of them", () => {
     const [s, p] = await runner.runEffect([run("sum", [[1, 2, 3]], NONE, { rest: true }), run("pushes", [[1]])])
     expect(s).toMatchObject({ k: "exit", exit: { k: "success", value: 6 }, argsAfter: [[1, 2, 3]] })
     expect(p).toMatchObject({ k: "exit", exit: { k: "success", value: 2 }, argsAfter: [[1, 9]] })
+  })
+})
+
+describe("Effect DRT: tagged data is a record wherever it leaves an Effect run (T-P5-03c review F2)", () => {
+  const runner = open(edges)
+  const sink: PortStub = { key: "Sink", ops: { put: [{ k: "succeed", value: 7 }] } }
+  const isRecord = (v: unknown): void => {
+    expect(v).not.toBeInstanceOf(Error)
+    expect(Object.getPrototypeOf(v)).toBe(Object.prototype)
+  }
+
+  it("a tagged error passed to a stub operation is recorded as its record", async () => {
+    const [o] = await runner.runEffect([run("putsTagged", ["p1"], stubs(sink))])
+    expect(o).toEqual({ k: "exit", exit: { k: "success", value: 7 }, others: 0, portCalls: [{ key: "Sink", op: "put", args: [{ id: "p1", _tag: "NotFound" }] }], argsAfter: ["p1"], erased: [] })
+    isRecord(exitOf(o).portCalls[0]?.args[0])
+  })
+
+  it("a tagged error the effect leaves in an argument is read back as its record", async () => {
+    const [o] = await runner.runEffect([run("leavesTagged", [{}])])
+    expect(o).toEqual({ k: "exit", exit: { k: "success", value: 1 }, others: 0, portCalls: [], argsAfter: [{ e: { id: "left", _tag: "NotFound" } }], erased: [] })
+    isRecord((exitOf(o).argsAfter[0] as { e: unknown }).e)
+  })
+
+  it("a tagged error inside a die value is its record", async () => {
+    const [o] = await runner.runEffect([run("diesTagged", ["d1"])])
+    expect(o).toEqual({ k: "exit", exit: { k: "defect", defect: { k: "value", value: { e: { id: "d1", _tag: "NotFound" } } } }, others: 0, portCalls: [], argsAfter: ["d1"], erased: [] })
+    const e = exitOf(o).exit
+    isRecord(e.k === "defect" && e.defect.k === "value" ? (e.defect.value as { e: unknown }).e : undefined)
+  })
+})
+
+describe("Effect DRT: the erased facts of arguments and port calls (T-P5-03c review F3)", () => {
+  const runner = open(edges)
+  const sink: PortStub = { key: "Sink", ops: { put: [{ k: "succeed", value: 0 }] } }
+
+  it("a class instance the effect leaves in an argument is erased at $arg<i>", async () => {
+    const [o] = await runner.runEffect([run("leavesPlain", [4, {}])])
+    expect(o).toMatchObject({ k: "exit", exit: { k: "success", value: 4 } })
+    expect(exitOf(o).erased).toEqual([{ path: "$arg1.p", what: "instance", detail: "Plain" }])
+  })
+
+  it("a class instance passed to a stub operation is erased at $port<i>.arg<j> (i the recorded call)", async () => {
+    const [o] = await runner.runEffect([run("putsPlain", [3], stubs(sink))])
+    expect(exitOf(o).portCalls.map((c) => c.op)).toEqual(["put", "put"])
+    expect(exitOf(o).erased).toEqual([{ path: "$port1.arg0", what: "instance", detail: "Plain" }])
+  })
+
+  it("a throw before an Effect exists still reports the class instance it left in its argument at $arg<i>", async () => {
+    const [o] = await runner.runEffect([run("throwsAfterPlain", [{}])])
+    expect(o).toMatchObject({ k: "threw", thrown: { k: "error", error: { ctor: "RangeError", message: "after plain" } } })
+    expect(o?.k === "threw" ? o.erased : null).toEqual([{ path: "$arg0.p", what: "instance", detail: "Plain" }])
+  })
+})
+
+describe("Effect DRT: the runner verdicts outside the three channels (T-P5-03c review F4)", () => {
+  it("a Layer builder that throws is runner: not-effect naming the builder", async () => {
+    const runner = open(edges)
+    const [o] = await runner.runEffect([constant("constant", { layers: [{ exportName: "throwingLayer", args: [1] }], stubs: [] })])
+    expect(o).toMatchObject({ k: "runner", cause: "not-effect" })
+    expect(messageOf(o)).toContain("throwingLayer")
+    expect(messageOf(o)).toContain("no layer 1")
+  })
+
+  it("a module whose effect package cannot be loaded is runner: effect-runtime", async () => {
+    // Outside the repository, so no `effect` of the repository is in reach; a shadowing package that throws on load
+    // keeps the case deterministic wherever the temporary directory is (TMPDIR may point inside the repository).
+    const outside = mkdtempSync(path.join(os.tmpdir(), "drt-effect-noeffect-"))
+    try {
+      mkdirSync(path.join(outside, "node_modules", "effect"), { recursive: true })
+      writeFileSync(path.join(outside, "node_modules", "effect", "package.json"), JSON.stringify({ name: "effect", version: "0.0.0", type: "module", exports: "./index.js" }))
+      writeFileSync(path.join(outside, "node_modules", "effect", "index.js"), `throw new Error("this effect cannot load")\n`)
+      const file = path.join(outside, "no-effect.ts")
+      writeFileSync(file, "export const one = 1\nexport const inc = (n: number) => n + 1\n")
+      const runner = open(file)
+      const [a, b] = await runner.runEffect([constant("one"), run("inc", [1])])
+      expect(a).toMatchObject({ k: "runner", cause: "effect-runtime" })
+      expect(messageOf(a)).toContain("effect runtime")
+      expect(b).toMatchObject({ k: "runner", cause: "effect-runtime" })
+      runner.close()
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it("a call-stack overflow in the call itself, before any Effect exists, is `stack`", async () => {
+    const runner = open(edges)
+    const [o, next] = await runner.runEffect([run("overflowsBefore", [0]), constant("constant")])
+    expect(o).toEqual({ k: "stack" })
+    expect(next).toMatchObject({ k: "exit", exit: { k: "success", value: 42 } })
   })
 })
 
