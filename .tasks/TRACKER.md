@@ -32,6 +32,7 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28 agent-days (S = ½, M 
 | [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | soundness | M | front | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` |  | S | front | — |
 | [T-BLT-21](epics/BLT/tasks/T-BLT-21-opaque-entries-pin.md) | A catalogue-level pin that the formerly pinned opaque built-ins stay opaque: no form, an opaque external from the facade/translator, one real-Lean elaboration |  | S | translate | — |
+| [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused |  | M | translate | — |
 
 ## 3. External waits
 
@@ -39,7 +40,6 @@ Sizes: S = 148, M = 80, L = 23 · remaining effort ≈ 28 agent-days (S = ½, M 
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P2-42 | `claimed` | wf14-impl-T-P2-42 | T-OUT-23, T-OUT-24 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger
