@@ -109,6 +109,21 @@ export function renderDoc(doc: LeanDoc): string {
   return print(doc)
 }
 
+/** The bindings of an expression statement, whose value is discarded (T-P2-42). When the value is a name one of the
+ * bindings binds (`let g_1 ← g n`, `let cond_3 ← if …`, `let try_4 : T ← …`) and nothing else reads it, that binder
+ * becomes `_`: the binding still runs (its call and its throw are the statement's effect), but Lean's
+ * `linter.unusedVariables` no longer warns about a name no one references. Any other value is left as it is. */
+function discardedBindings(e: Emission): readonly string[] {
+  const value = renderDoc(e.doc)
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) return e.bindings
+  const head = new RegExp(`^let ${value}((?: : [^\\n]*?)? (?:←|:=) )`)
+  const at = e.bindings.findIndex((b) => head.test(b))
+  if (at < 0) return e.bindings
+  const reads = e.bindings.join("\n").match(new RegExp(`(?<![A-Za-z0-9_'.])${value}(?![A-Za-z0-9_'])`, "g")) ?? []
+  if (reads.length !== 1) return e.bindings
+  return e.bindings.map((b, i) => (i === at ? b.replace(head, "let _$1") : b))
+}
+
 /** Split multi-line strings into physical lines. */
 const flat = (lines: readonly string[]): readonly string[] => lines.flatMap((l) => l.split("\n"))
 
@@ -370,10 +385,9 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       const e = emitExpr(stmt.value, ctx)
       return [...e.bindings, assignPlace(stmt.target, renderDoc(e.doc), ctx)]
     }
-    case "expr": {
+    case "expr":
       // A discarded value: only its (fallible) bindings have an effect.
-      return emitExpr(stmt.expr, ctx).bindings
-    }
+      return discardedBindings(emitExpr(stmt.expr, ctx))
     case "if": {
       const tested = emitExpr(stmt.cond, ctx)
       const cond: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }

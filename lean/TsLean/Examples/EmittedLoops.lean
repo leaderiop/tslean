@@ -189,7 +189,7 @@ def catchShadow (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Trans
     let e := ({ _tag := (TsLean.JsString.ofUtf16 "Err"), code := neg_22 } : TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Err)
     let try_24 : TsLean.Loop.Ctl TsLean.JsNum ← TsLean.tryCatch
         (do
-            let failWith_23 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failWith n
+            let _ ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.failWith n
             pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl TsLean.JsNum)
           )
         (fun _ => do
@@ -406,7 +406,7 @@ def finallyThrows (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Tra
           )
         (do
           let sub_79 ← TsLean.JsNum.sub n (TsLean.JsNum.int 1)
-          let guard_80 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard sub_79
+          let _ ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard sub_79
           pure ()
         )
     match try_81 with
@@ -991,7 +991,7 @@ def tryInLoop (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Transla
                 if and_205 then
                   let mul_206 ← TsLean.JsNum.mul s (TsLean.JsNum.int 100)
                   return (TsLean.Loop.Ctl.ret mul_206)
-                let guard_207 ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard i
+                let _ ← TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.guard i
                 pure (TsLean.Loop.Ctl.normal : TsLean.Loop.Ctl TsLean.JsNum)
               )
             (fun _ => do
