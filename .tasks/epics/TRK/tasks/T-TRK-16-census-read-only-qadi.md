@@ -3,7 +3,7 @@ id: T-TRK-16
 title: "The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf14-impl-T-TRK-16
 claimed_at: 2026-11-30T09:42:45Z
 size: S
