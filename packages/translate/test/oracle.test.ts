@@ -223,13 +223,16 @@ function contextOf(modules: readonly TsirModule[]): ValueCodec {
   return valueCodec(programTypeTable(modules))
 }
 
-function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry, args: readonly TslValue[], codec: ValueCodec): Outcome {
+/** Node's outcome. `awaited`: the function is `async` (its TSIR `effects.async`, T-P5-05): it rejects instead of
+ * throwing, so its promise is awaited and the rejection is its throw (EL-COMP-011 §11). */
+async function nodeOutcome(exports: Record<string, unknown>, entry: OracleEntry, args: readonly TslValue[], codec: ValueCodec, awaited = false): Promise<Outcome> {
   const target = exports[entry.name]
   let value: unknown
   try {
-    value = entry.kind === "constant"
+    const result = entry.kind === "constant"
       ? target
       : (target as (...xs: unknown[]) => unknown)(...args.map((a, i) => codec.decode(a, entry.params[i]!)))
+    value = awaited ? await result : result
   } catch (error) {
     if (error instanceof RangeError && /call stack/.test(error.message)) return { k: "nodeStack" }
     const thrownType = entry.throws !== null && entry.throws !== "opaque" ? entry.throws : null
@@ -440,6 +443,8 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     const table = translate(modules, { root: DEFAULT_LEAN_ROOT }).oracle.filter((e) => e.exported && e.refused === null)
     const verdicts: { key: string; verdict: Verdict; args: unknown; node: Outcome; lean: Outcome }[] = []
     const illTyped: string[] = []
+    // The async functions of the corpus (T-P5-05): Node awaits them.
+    const asyncFunctions = new Set<string>(modules.flatMap((m) => m.functions.filter((f) => f.effects.async).map((f) => f.id as string)))
     for (const mod of modules) {
       const entries = table.filter((e) => e.module === mod.path)
       if (entries.length === 0) continue
@@ -467,7 +472,7 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
           // in-process, so a request that timed out twice (5 s, then 20 s) is not agreement: stop here, not 24 x 25 s later.
           if (line === null) throw new Error(`${entry.key} #${c}: the oracle gave no answer in ${FIRST_BUDGET_MS} ms nor in the retry's ${RETRY_BUDGET_MS} ms`)
           const lean = leanOutcome(line)
-          const node = nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), codec)
+          const node = await nodeOutcome(exports, entry, values.map((v) => fromJson(toJson(v))), codec, asyncFunctions.has(entry.key))
           verdicts.push({ key: entry.key, verdict: classify(node, lean), args, node, lean })
         }
       }
@@ -498,6 +503,10 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
       expect(count(key, "agree"), key).toBeGreaterThan(0)
     }
     expect(verdicts.filter((v) => v.verdict === "outside:fail:nonIntegral").length).toBeGreaterThan(0)
+    // The async corpus module (T-P5-05): Node's awaited value, and its rejection as the throw, agree with Lean.
+    expect(asyncFunctions.size).toBeGreaterThan(0)
+    for (const key of asyncFunctions) expect(count(key, "agree"), key).toBeGreaterThan(0)
+    expect(verdicts.some((v) => v.key === "v:apps/volume-quote.ts#basePrice" && v.verdict === "agree" && v.node.k === "throw")).toBe(true)
     expect(verdicts.filter((v) => v.verdict === "outside:none:external").length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.verdict === "agree").length).toBeGreaterThan(verdicts.length / 2)
   }, 300000)
@@ -593,7 +602,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
   /** Node in-process: an engine stack overflow is visible as a RangeError. */
   const compareInProcess = async (name: string, args: readonly unknown[]) => {
     const { entry, lean, values } = await run(name, args)
-    const node = nodeOutcome(exports, entry, values, codec)
+    const node = await nodeOutcome(exports, entry, values, codec)
     return { lean, node, verdict: classify(node, lean) }
   }
 

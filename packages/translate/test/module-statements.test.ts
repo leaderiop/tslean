@@ -122,7 +122,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["disposal.ts#log", ["TSL-E244"]],
       ["disposal.ts#logVal", ["TSL-E217"]],
       ["disposal.ts#res", ["TSL-E242"]],
-      ["dyn.ts#mod", ["TSL-E214"]],
+      // a top-level `await` (T-P5-05: the async adapter refuses it, TSL-E406)
+      ["dyn.ts#mod", ["TSL-E406"]],
       ["dyn.ts#top-level@3", ["TSL-E242"]],
       ["dynkey.ts#XS", ["TSL-E244"]],
       ["dynkey.ts#YS", ["TSL-E244"]],

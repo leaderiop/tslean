@@ -20,11 +20,11 @@
       "leanLine": 29,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 559,
+        "column": 26,
+        "end": 562,
         "file": "apps/volume-quote.ts",
         "line": 10,
-        "start": 432
+        "start": 457
       },
       "tsirId": "v:apps/volume-quote.ts#basePrice"
     },
@@ -34,11 +34,11 @@
       "leanLine": 67,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 1300,
+        "column": 26,
+        "end": 1307,
         "file": "apps/volume-quote.ts",
-        "line": 37,
-        "start": 1100
+        "line": 35,
+        "start": 1129
       },
       "tsirId": "v:apps/volume-quote.ts#bulkTotal"
     },
@@ -48,11 +48,11 @@
       "leanLine": 36,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 659,
+        "column": 28,
+        "end": 654,
         "file": "apps/volume-quote.ts",
         "line": 15,
-        "start": 561
+        "start": 591
       },
       "tsirId": "v:apps/volume-quote.ts#handlingFee"
     },
@@ -62,11 +62,11 @@
       "leanLine": 40,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 840,
+        "column": 22,
+        "end": 838,
         "file": "apps/volume-quote.ts",
-        "line": 19,
-        "start": 661
+        "line": 17,
+        "start": 677
       },
       "tsirId": "v:apps/volume-quote.ts#quote"
     },
@@ -76,11 +76,11 @@
       "leanLine": 46,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 960,
+        "column": 22,
+        "end": 961,
         "file": "apps/volume-quote.ts",
-        "line": 24,
-        "start": 842
+        "line": 22,
+        "start": 861
       },
       "tsirId": "v:apps/volume-quote.ts#total"
     },
@@ -90,11 +90,11 @@
       "leanLine": 52,
       "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 1098,
+        "column": 28,
+        "end": 1102,
         "file": "apps/volume-quote.ts",
-        "line": 29,
-        "start": 962
+        "line": 27,
+        "start": 990
       },
       "tsirId": "v:apps/volume-quote.ts#totalOrZero"
     }

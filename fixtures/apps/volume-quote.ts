@@ -7,26 +7,24 @@ export interface Quote {
   readonly fee: number
 }
 
-export async function basePrice(units: number): Promise<number> {
+export const basePrice = async (units: number): Promise<number> => {
   if (units < 0) throw "negative units"
   return units * 10
 }
 
-export async function handlingFee(units: number): Promise<number> {
-  return units > 100 ? 5 : 1
-}
+export const handlingFee = async (units: number): Promise<number> => (units > 100 ? 5 : 1)
 
-export async function quote(units: number): Promise<Quote> {
+export const quote = async (units: number): Promise<Quote> => {
   const parts = await Promise.all([basePrice(units), handlingFee(units)])
   return { base: parts[0], fee: parts[1] }
 }
 
-export async function total(units: number): Promise<number> {
+export const total = async (units: number): Promise<number> => {
   const q = await quote(units)
   return q.base + q.fee
 }
 
-export async function totalOrZero(units: number): Promise<number> {
+export const totalOrZero = async (units: number): Promise<number> => {
   try {
     return await total(units)
   } catch {
@@ -34,7 +32,7 @@ export async function totalOrZero(units: number): Promise<number> {
   }
 }
 
-export async function bulkTotal(units: number, orders: number): Promise<number> {
+export const bulkTotal = async (units: number, orders: number): Promise<number> => {
   let sum = 0
   for (let i = 0; i < orders; i = i + 1) {
     sum = sum + (await totalOrZero(units))
