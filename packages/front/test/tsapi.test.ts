@@ -444,6 +444,116 @@ describe("declaredSignature and baseConstraint (T-FLOW-22)", () => {
   })
 })
 
+/** T-FLOW-29 (C01.23): what a call's own type parameters stand for, and whether a declared type mentions one, on a real project. */
+describe("typeArgumentsOf and mentionsTypeParameter (T-FLOW-29)", () => {
+  function withCalls<A>(use: (fixture: { readonly adapter: CheckerAdapter; readonly callOf: (name: string) => Node }) => A): A {
+    return withProject({ repoRoot: repositoryRoot(), tsconfig: "packages/front/test/fixtures/generic-constraint/tsconfig.json" }, ({ adapter, sourceFiles, errors }) => {
+      expect(errors).toEqual([])
+      const input = sourceFiles.find(({ fileName }) => fileName.endsWith("/generic-constraint/input.ts"))!
+      const callOf = (name: string): Node => {
+        let call: Node | undefined
+        input.forEachChild(function visit(node) {
+          if (call !== undefined) return
+          if (node.kind === SyntaxKind.VariableDeclaration && node.getText(input).startsWith(`${name} =`)) {
+            node.forEachChild(function find(inner) {
+              if (call !== undefined) return
+              if (inner.kind === SyntaxKind.CallExpression) call = inner
+              else inner.forEachChild(find)
+            })
+          } else node.forEachChild(visit)
+        })
+        if (call === undefined) throw new Error(`no call in ${name}`)
+        return call
+      }
+      return use({ adapter, callOf })
+    })
+  }
+
+  /** `name of the type parameter: text of what it stands for` for every own type parameter of the call in `name` (`?` for a miss). */
+  const instantiation = (adapter: CheckerAdapter, call: Node): readonly string[] =>
+    certain(() => adapter.typeArgumentsOf(adapter.resolvedSignature(call)!, call)).map(({ parameter, argument }) => `${adapter.typeText(parameter)}: ${argument === undefined ? "?" : adapter.typeText(argument)}`)
+
+  it.each([
+    // [declaration, what each own type parameter stands for]
+    ["viaNested", ["T: Len"]],
+    ["viaNestedPair", ["T: Len", "U: string"]],
+    // The union member both sides share (`undefined`) is not where `T` is.
+    ["viaNestedOption", ["T: Len"]],
+    ["viaNestedMaker", ["T: Len"]],
+    ["viaNestedBox", ["T: Len"]],
+    ["viaNestedObject", ["T: Len"]],
+    ["viaEither", ["T: readonly number[]", "U: Len"]],
+    // Explicit type arguments are the instantiation.
+    ["viaConstrainedExplicit", ["T: Xss"]],
+    ["viaHiddenExplicit", ["T: Len"]],
+    // A type parameter that occurs nowhere a match reaches, or only in a union the instantiation merged with another member: a typed miss.
+    ["viaHidden", ["T: ?"]],
+    ["viaOptionalFree", ["T: ?"]],
+    // A signature with no type parameters of its own.
+    ["viaPlain", []],
+    ["viaFill", []],
+  ] as const)("%s: the own type parameters stand for %j", (name, expected) => {
+    withCalls(({ adapter, callOf }) => {
+      expect(instantiation(adapter, callOf(name))).toEqual(expected)
+    })
+  })
+
+  it.each([
+    // [declaration, parameter index, mentions an own type parameter of the declared signature]
+    ["viaNested", 0, true],
+    ["viaNestedPair", 0, true],
+    ["viaNestedOption", 0, true],
+    ["viaNestedMaker", 0, true],
+    ["viaNestedBox", 0, true],
+    ["viaNestedObject", 0, true],
+    ["viaConstrained", 0, true],
+    // A mapped type is taken to mention one (its template is not expanded).
+    ["viaPartial", 0, true],
+    ["viaHidden", 0, false],
+    ["viaPlain", 0, false],
+  ] as const)("%s: the declared parameter %i mentions an own type parameter: %s", (name, index, expected) => {
+    withCalls(({ adapter, callOf }) => {
+      const declared = adapter.declaredSignature(adapter.resolvedSignature(callOf(name))!)!
+      const own = adapter.signatureShape(declared).typeParameters
+      const param = adapter.parameterType(declared, index)!
+      expect(certain(() => adapter.mentionsTypeParameter(param, own))).toBe(expected)
+      // Only the type parameters it is asked about: none is mentioned when the list is empty.
+      expect(adapter.mentionsTypeParameter(param, [])).toBe(name === "viaPartial")
+    })
+  })
+
+  it("the instantiated parameter mentions no own type parameter: they are replaced there", () => {
+    withCalls(({ adapter, callOf }) => {
+      const resolved = adapter.resolvedSignature(callOf("viaNestedBox"))!
+      const own = adapter.signatureShape(adapter.declaredSignature(resolved)!).typeParameters
+      expect(adapter.mentionsTypeParameter(adapter.parameterType(resolved, 0)!, own)).toBe(false)
+    })
+  })
+
+  it("a contained panic is a typed miss for the adapter and a throw through `certain`", () => {
+    withCalls(({ adapter, callOf }) => {
+      const call = callOf("viaNestedBox")
+      const resolved = adapter.resolvedSignature(call)!
+      const declared = adapter.declaredSignature(resolved)!
+      const own = adapter.signatureShape(declared).typeParameters
+      const param = adapter.parameterType(declared, 0)!
+      const checker = Checker.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+      const original = checker.getTypeArguments!
+      checker.getTypeArguments = () => {
+        throw new Error("injected checker panic")
+      }
+      try {
+        expect(adapter.typeArgumentsOf(resolved, call).map(({ argument }) => argument)).toEqual([undefined])
+        expect(() => certain(() => adapter.typeArgumentsOf(resolved, call))).toThrow(/checker panicked/)
+        expect(adapter.mentionsTypeParameter(param, own)).toBeUndefined()
+        expect(() => certain(() => adapter.mentionsTypeParameter(param, own))).toThrow(/checker panicked/)
+      } finally {
+        checker.getTypeArguments = original
+      }
+    })
+  })
+})
+
 /** The brands are closed (D-09 enforcement i, T-CHK-15): each ref carries a REQUIRED, unique brand key, so nothing weak (`{}`, a Symbol-shaped object, another kind of ref) is assignable. Asserted by `pnpm typecheck:packages`: an optional brand makes an `@ts-expect-error` below unused or a conditional type below wrong. */
 describe("the ref brands are closed (type level)", () => {
   it("each brand is a required property, and the three are distinct", () => {

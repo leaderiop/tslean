@@ -81,6 +81,7 @@ const FIXTURES: readonly Target[] = [
   // T-CHK-13 (T-CHK-18 amendment): an empty tuple rest and a union-of-tuples rest on an external, in a package materialized in a temporary directory.
   { fixture: "panic-packages", package: "rest" },
   // T-FLOW-22: a package callee whose parameters are constrained, unconstrained and circularly constrained type parameters, so a lost `declaredSignature`, `baseConstraint` or `declaresConstraint` read is never accepted.
+  // T-FLOW-29: and package callees whose parameters MENTION one (`ReadonlyArray<T>`, `Box<T>`, `() => T`, `T | U`), so a lost `typeArgumentsOf` or `mentionsTypeParameter` read, or one of the declared reading's walk, is never accepted.
   { fixture: "generic-constraint", package: "package" },
   // T-CHK-13: the type collection and the service-port table (a port the checker cannot read is refused alone).
   { fixture: "panic-collect" },
@@ -307,7 +308,7 @@ function picks(keys: readonly string[]): Map<string, string[]> {
 }
 
 /** Every line of the three swept files that asks the adapter for a contained read or wraps one in `certain`. */
-const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint"
+const QUERIES = "symbolAt|symbolsAt|shorthandValueSymbol|canonicalSymbol|primaryDeclaration|declarationsOf|parentSymbol|typeAt|typesAt|typeOfSymbol|contextualType|nonNullable|typeText|literalValue|unionParts|intersectionParts|properties|typeArguments|tupleElements|indexInfos|referenceName|aliasDeclaration|typeSymbol|aliasSymbol|stringLiteralText|literalTypeIds|isAssignable|callSignatures|constructSignatures|resolvedSignature|parameterType|nodeText|parentOf|sourceFileOf|declaredSignature|baseConstraint|declaresConstraint|typeArgumentsOf|mentionsTypeParameter"
 /** Lazy reads too: a signature shape's fields and the `tuple`/`array` facts cost a native round trip when first asked for. */
 const LAZY = String.raw`\bshape\.(?:parameters|typeParameters|rest|returnType)\b|\bsignatureShape\([^)]*\)\.(?:parameters|typeParameters|rest|returnType)\b|\.has\("(?:tuple|array)"\)`
 const READ = new RegExp(`\\badapter\\.(?:${QUERIES})\\(|${LAZY}`)

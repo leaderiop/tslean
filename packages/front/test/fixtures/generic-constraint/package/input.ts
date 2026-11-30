@@ -21,3 +21,12 @@ export const manyLens = (ls: ReadonlyArray<Len>): void => s.manyLens(ls, ls)
 export const circularArray = (xss: Xss): void => s.circularArray(xss)
 export const explicitEmpty = (xs: ReadonlyArray<number>): number => s.explicitEmpty<Len>(xs).length
 export const explicitUnknown = (xs: ReadonlyArray<number>): number => s.explicitUnknown<Len>(xs).length
+export const nestedArrays = (xss: Xss): void => s.nestedArrays(xss)
+export const nestedLens = (ls: ReadonlyArray<Len>): void => s.nestedLens(ls)
+export const nestedBoxArray = (b: { readonly value: ReadonlyArray<number> }): void => s.nestedBoxArray(b)
+export const nestedBoxLen = (b: { readonly value: Len }): void => s.nestedBoxLen(b)
+export const nestedMakerArray = (xs: ReadonlyArray<number>): void => s.nestedMakerArray(() => xs)
+export const nestedVisitorLens = (ls: ReadonlyArray<Len>): void => s.nestedVisitorLens(ls, (l: Len) => l.length)
+export const eitherArray = (xs: ReadonlyArray<number>, l: Len): void => s.eitherArray(xs, xs, l)
+export const eitherLen = (l: Len): void => s.eitherLen(l, l, l)
+export const nestedCircular = (xss: Xss): void => s.nestedCircular(xss)

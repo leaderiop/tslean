@@ -19,3 +19,14 @@ export declare function circularArray<T extends U, U extends T>(x: T): void
 // An explicit type argument makes the instantiated parameter differ from the argument; a constraint that finds nothing (`{}`, `unknown`) must not lift the refusal the instantiated reading gives (reviewer probe).
 export declare function explicitEmpty<T extends {}>(x: T): T
 export declare function explicitUnknown<T extends unknown>(x: T): T
+// T-FLOW-29: a parameter that mentions a constrained type parameter below its top is related through the constraint where it occurs.
+export interface Box<T> { readonly value: T }
+export declare function nestedArrays<T extends { readonly length: number }>(xs: ReadonlyArray<T>): void
+export declare function nestedLens<T extends { readonly length: number }>(xs: ReadonlyArray<T>): void
+export declare function nestedBoxArray<T extends { readonly length: number }>(box: Box<T>): void
+export declare function nestedBoxLen<T extends { readonly length: number }>(box: Box<T>): void
+export declare function nestedMakerArray<T extends { readonly length: number }>(make: () => T): void
+export declare function nestedVisitorLens<T extends { readonly length: number }>(items: ReadonlyArray<T>, visit: (item: T) => void): void
+export declare function eitherArray<T extends { readonly length: number }, U>(x: T | U, t: T, u: U): void
+export declare function eitherLen<T extends { readonly length: number }, U>(x: T | U, t: T, u: U): void
+export declare function nestedCircular<T extends U, U extends T>(xs: ReadonlyArray<T>): void
