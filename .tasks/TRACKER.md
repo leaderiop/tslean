@@ -39,7 +39,7 @@ Sizes: S = 145, M = 78, L = 23 · remaining effort ≈ 32.5 agent-days (S = ½, 
 |---|---|---|---|
 | T-P0-64 | `todo` | — | T-TRK-16 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
-| T-P5-05 | `todo` | — | T-CHK-28 |
+| T-P5-05 | `claimed` | wf7-impl-T-P5-05 | T-CHK-28 |
 | T-P6-02 | `todo` | — | T-TRK-16 |
 
 ## 4. Fulfils ledger

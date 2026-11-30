@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 75 |
-| `claimed` | 0 |
+| `todo` | 74 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -316,7 +316,7 @@ Sizes: S = 107, M = 134, L = 39 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-04c](phases/P5-adapters/tasks/T-P5-04c-effect-proof-port-c.md) | Effect proof port: LedgerAccounting, TransferSafety | adapters | M |  | T-P5-03b |  | `todo` | — |
 | [T-P5-04d](phases/P5-adapters/tasks/T-P5-04d-effect-proof-port-d.md) | Effect proof port: SchemaAliasWidening, SchemaStructWidening, SchemaUnionWidening | adapters | M |  | T-P5-03b |  | `todo` | — |
 | [T-P5-04e](phases/P5-adapters/tasks/T-P5-04e-effect-proof-port-e.md) | Effect proof port: CrossModuleTaggedError, TaggedDataUnion, MatcherUnion | adapters | L |  | T-P5-03b |  | `todo` | — |
-| [T-P5-05](phases/P5-adapters/tasks/T-P5-05-async-adapter.md) | Promise/async adapter (sequential semantics) | adapters | M |  | T-P3-06, T-P2-06, T-P4-05, T-P2-10, T-P5-01 |  | `todo` | — |
+| [T-P5-05](phases/P5-adapters/tasks/T-P5-05-async-adapter.md) | Promise/async adapter (sequential semantics) | adapters | M |  | T-P3-06, T-P2-06, T-P4-05, T-P2-10, T-P5-01 |  | `claimed` | wf7-impl-T-P5-05 |
 | [T-P5-06](phases/P5-adapters/tasks/T-P5-06-json-adapter.md) | JSON adapter | adapters | M |  | T-P1-08, T-P3-04, T-P4-05, T-P2-10 |  | `todo` | — |
 | [T-P5-07](phases/P5-adapters/tasks/T-P5-07-schema-inputs.md) | Effect Schema as input domains (DRT arbitraries and assumption discharge) | adapters | M |  | T-P5-02, T-P4-03, T-P4-05 |  | `todo` | — |
 | [T-P5-08](phases/P5-adapters/tasks/T-P5-08-p508-normative.md) | Normative layer for ADR-EL-016 | adapters | S |  | T-P5-04a |  | `todo` | — |
