@@ -1,6 +1,10 @@
 // T-CHK-13 (T-CHK-18 amendment): an empty tuple rest (`...a: []`) and a union-of-tuples rest on an external, with siblings of every other rest shape.
 // One function per call, so a refused call refuses only its own function.
 import * as s from "tsl-shapes"
+// T-CHK-47: a local alias named `Set` for the ES global `Map` (`new Set<string, number>()` constructs a Map): the constructor origin is the
+// canonical symbol's name, never the alias's (a lost `canonicalSymbol` read would record `Set#constructor`).
+import Set = globalThis.Map
+import MapAlias = globalThis.Map
 
 export function callEmptyRest(): void {
   s.emptyRest()
@@ -107,3 +111,37 @@ export function callTakesLenOrTag(h: Len1 | undefined): void {
 export function callTakesLenOrTagList(h: readonly number[] | undefined): void {
   s.takesLenOrTag(h)
 }
+
+// T-CHK-47: the rest shapes above (module.ts `externalParameters`).
+export function callTupleOrArrayRest(): void {
+  s.tupleOrArrayRest(1, 2)
+}
+export function callBrandedTupleOrArrayRest(): void {
+  s.brandedTupleOrArrayRest(1, 2)
+}
+export function callTupleAndArrayRest(): void {
+  s.tupleAndArrayRest(1, 2)
+}
+// T-CHK-47: an array where a tuple parameter the mapper refuses declares a record (refused TSL-E305 each).
+export function callTakesLenAnyPair(): void {
+  s.takesLenAnyPair([[1, 2], 1])
+}
+export function callTakesLenRest(): void {
+  s.takesLenRest([[1, 2], 1])
+}
+export function callTakesOptLen(): void {
+  s.takesOptLen([1, [1, 2]])
+}
+// T-CHK-47: external results (module.ts `signatureShape(signature).returnType`).
+export const callIdOf = (n: number): number => s.idOf(n)
+export const callMaybeTwice = (n: number): number | undefined => s.maybeTwice?.(n)
+export const callOverNum = (n: string): string => s.overNum(n)
+export const callLiteralOf = (): string => s.literalOf()
+// T-CHK-47: callable object types (types.ts `callableShape` and `declaredInterfaceName`): an interface of another module with one call
+// signature, and a call signature beside an index signature; each is refused TSL-E230.
+export const applyNumFn = (f: s.NumFn): number => f(1)
+export type CallIdx = { (n: number): number; readonly [k: string]: number }
+export const applyCallIdx = (f: CallIdx): number => f(1)
+// T-CHK-47: the ES `Map` constructed under a local alias named `Set`, and under another name.
+export const mkSetNamed = (): ReadonlyMap<string, number> => new Set<string, number>()
+export const mkMapAlias = (): ReadonlyMap<string, number> => new MapAlias<string, number>()

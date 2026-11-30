@@ -45,3 +45,26 @@ export declare class Maker {
 // T-CHK-40: a union parameter the mapper refuses (one member has an `any` property), given an argument whose own type is a union: the
 // relation splits the argument into its constituents (`argumentConstituents`) before relating each to the parameter's members (R2).
 export declare function takesLenOrTag(x: { readonly length: number } | { readonly tag?: any } | undefined): void
+// T-CHK-47: rest shapes whose recorded list must stay `array<opaque>` (a union with a tuple member, branded or not) or be refused (a tuple
+// intersected with an array), although the rest's element type maps (`number`): a lost part list, intersection list or array fact would
+// record `array<num>` or the tuple's positions instead.
+export declare function tupleOrArrayRest(...a: [number, number] | number[]): void
+export declare function brandedTupleOrArrayRest(...a: ([number, number] & { readonly brand: 1 }) | number[]): void
+export declare function tupleAndArrayRest(...a: [number, number] & readonly number[]): void
+// T-CHK-47: a tuple parameter the mapper refuses (an `any` slot) whose first slot is a declared record (R5, `tupleRule`): a lost slot list
+// relates the argument by the tuple's index signature (`Len | any`, which is `any`) and the call is extracted. Siblings: a rest slot, an optional slot.
+export declare function takesLenAnyPair(p: readonly [{ readonly length: number }, any]): void
+export declare function takesLenRest(p: readonly [{ readonly length: number }, ...number[]]): void
+export declare function takesOptLen(p: readonly [number, { readonly length: number }?]): void
+// T-CHK-47: counter-inputs to the proof of an external's result read (module.ts `signatureShape(signature).returnType`): a generic, an
+// optional call of a possibly-undefined function, an overload, a literal result.
+export declare function idOf<T>(x: T): T
+export declare const maybeTwice: ((n: number) => number) | undefined
+export declare function overNum(x: number): number
+export declare function overNum(x: string): string
+export declare function literalOf(): "a"
+// T-CHK-47: an interface of another module with one call signature and nothing else: read as a record wherever it is mapped (refused
+// TSL-E230), never as a plain function type.
+export interface NumFn {
+  (n: number): number
+}

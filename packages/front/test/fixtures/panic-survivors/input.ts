@@ -91,3 +91,28 @@ export const useInterTwice = (i: InterTwice): number => i.a.a
 // expr.ts:849 (`esConstructorOrigin`): ES constructors called with type arguments and with an iterable argument.
 export const mkMap = (): ReadonlyMap<string, Opt> => new Map<string, Opt>()
 export const mkSet = (xs: readonly number[]): ReadonlySet<number> => new Set(xs)
+// T-CHK-47 (types.ts, the refused-enum check of a union, T-CHK-26): a union of string members of an enum that is refused (a numeric member):
+// refused TSL-E114, never the synthesized string enum of the two values.
+enum Mixed {
+  A = "a",
+  B = "b",
+  C = 1,
+}
+export const idMixed = (m: Mixed.A | Mixed.B): number => (m === "a" ? 1 : 2)
+// T-CHK-47, counter-inputs to proofs (each lowers the same with the wrap removed and every read of its line faulted):
+// types.ts `symbolAt(typeName)` of an alias member's reference (a refused enum, the library containers, a union alias).
+export type RefMembers = { readonly m: Mixed; readonly r: ReadonlyArray<number>; readonly a: Array<string> }
+export const useRefMembers = (x: RefMembers): number => x.r.length
+export type RefMembers2 = { readonly r: ReadonlyArray<number>; readonly a: Array<string>; readonly set: ReadonlySet<number>; readonly o: NoTag }
+export const useRefMembers2 = (x: RefMembers2): number => x.r.length + x.set.size
+// types.ts `referenceName(type)` of `mapObject`: the library containers and `Record` at a parameter.
+export const sizeOfMap = (m: ReadonlyMap<string, number>): number => m.size
+export const sizeOfSet = (m: ReadonlySet<string>): number => m.size
+export const recAB = (r: Record<"a" | "b", number>): number => r.a
+// types.ts `aliasSymbol(type)` of a union: a union alias met through an inferred result type, not a reference node.
+export type Color = "r" | "g"
+export const passColor = (c: Color) => c
+export const pickColor = (b: boolean) => (b ? passColor("r") : passColor("g"))
+// types.ts `typeAt(signature.type)` of an alias's type literal member: leaf members of every primitive kind and a nested reference.
+export type Pt = { readonly x: number; readonly label: string; readonly on: boolean; readonly o: Opt }
+export const ptX = (p: Pt): number => p.x
