@@ -3,9 +3,9 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf9-impl-T-P0-63
+claimed_at: 2026-11-30T02:52:48Z
 size: M
 priority: normal
 depends_on: [T-P0-44]
