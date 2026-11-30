@@ -3,9 +3,9 @@ id: T-FLOW-33
 title: "An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`)"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf16-impl-T-FLOW-33
+claimed_at: 2026-11-30T22:09:21Z
 size: M
 priority: critical-path
 depends_on: [T-FLOW-29]
