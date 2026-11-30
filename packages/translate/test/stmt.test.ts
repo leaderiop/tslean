@@ -172,6 +172,23 @@ describe("statement emission", () => {
     // a `while` inside the try that assigns the carried local: its iteration is a `JsResult` term of its own
     const loop = stmt({ k: "loop", kind: "while", label: null, init: [], cond: XB, update: [], body: [setTotal] })
     expect(refusal([tryOf([loop])], { declare: ["total"], params: { x: { k: "bool" } } })).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
+    // the same `while` nested in a compound statement of the carrying try, alone in one arm each (review F6, mutants
+    // M20, M17, M18): an `if`'s `then` branch, its `else` branch, a `switch` case, the `switch` default
+    const N = expr({ k: "var", ref: "l:n" })
+    const caseOf = (body: readonly TsirStmt[]) => ({ match: { k: "literal", values: [1] }, body, fallsThrough: false })
+    const nested: Readonly<Record<string, TsirStmt>> = {
+      then: stmt({ k: "if", cond: XB, then: [loop], else: [call] }),
+      else: stmt({ k: "if", cond: XB, then: [call], else: [loop] }),
+      case: stmt({ k: "switch", scrutinee: N, cases: [caseOf([loop])], default: [call] }),
+      default: stmt({ k: "switch", scrutinee: N, cases: [caseOf([call])], default: [loop] }),
+    }
+    const nestedFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, n: NUM } }
+    for (const [arm, compound] of Object.entries(nested)) {
+      expect(refusal([tryOf([compound])], nestedFrame), arm).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
+      // control: the arm without the loop (a direct assignment) is carried
+      const direct = JSON.parse(JSON.stringify(compound).replaceAll(JSON.stringify(loop), JSON.stringify(setTotal))) as TsirStmt
+      expect(refusal([tryOf([direct])], nestedFrame), `${arm} without the loop`).toBe("emitted")
+    }
     // a labelled `for…of` whose label a nested loop jumps to is a `Loop.run` too (review F2); the same `for…of` without
     // the labelled jump is a Lean `for`, which the carrying block keeps
     const xs = expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } })

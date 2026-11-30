@@ -3,7 +3,7 @@ id: T-P2-33
 title: "Carry assignments to enclosing locals through `try` (narrow TSL-E505): a throw path that keeps the post-state"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf10-impl-T-P2-33
 claimed_at: 2026-11-30T05:06:54Z
 size: M
@@ -114,3 +114,15 @@ T-P2-32 emits `try` as `TsLean.tryCatch (do …) (fun e => do …)` (and `tryFin
 - Findings (to fix before the next review):
   - [ ] F6 (test gap, soundness): add `stmt.test.ts` refusal assertions for refusal (1) with the `Loop.run` loop nested inside a compound statement of the carrying `try`: a `while` that assigns the carried local in an `if`'s `then` branch, in its `else` branch, and in a `switch` case (and/or default) → `TSL-E505: a loop inside the \`try\` statement assigns …`. They must kill M20 (`case "if": visit(s.else)` only), M17 (`visit(s.then)` only) and M18 (no `switch` visit in `loopWrites`).
   - [ ] F7 (nit): make `afterSwitch` test the switch's re-tag on its own (a fallible call right after the `switch`, before the bare block, e.g. `guard(n - 1)` between them, or a separate row), so M15 (no re-tag after a `switch`) is killed.
+
+### 2026-11-30T08:30Z · wf10-impl-T-P2-33 · in-progress → review
+- Did (review round 2 findings F6, F7):
+  - [x] F6: `stmt.test.ts` ("refuses what a carried try cannot carry"): the `while` that assigns the carried `total` nested alone in one arm of a compound statement of the carrying `try`: an `if`'s `then` branch, its `else` branch, a `switch` case, the `switch` default; each → `TSL-E505: a loop inside the \`try\` statement assigns \`total\``. Control per arm: the same compound with the loop replaced by the direct assignment is emitted (carried). Mutants applied one at a time to `stmt.ts` (restored from a copy after each; `git diff -- stmt.ts` empty afterwards), runner `stmt.test.ts`: M20 (`case "if": visit(s.else)` only) → killed ("then: expected 'emitted'"); M17 (`visit(s.then)` only) → killed ("else: …"); M18 (no `switch` visit) → killed ("case: …"); also M18a (cases not visited) → killed, M18b (default not visited) → killed.
+  - [x] F7: new fixture function `afterSwitchOnly` in `try-state/input.ts` (a `switch` assigning `r`, the fallible `guard(n - 1)` directly after it, no bare block) with TRY_ROWS `afterSwitchOnly(1) = 105`, `afterSwitchOnly(3) = 7` (Node values checked by the test against a fresh import). `afterSwitch` kept unchanged. M15 (`retag` returns `[]` for a `switch` statement) → killed: the `afterSwitchOnly (JsNum.int 1)` guard fails.
+- Tests:
+  - `pnpm vitest run packages/translate/test/stmt.test.ts` → 20 passed
+  - `pnpm vitest run packages/translate/test/loops.test.ts -t "T-P2-33"` → exit 0, 2 passed (30 Node-vs-Lean rows)
+  - `pnpm vitest run packages/translate/test/loops.test.ts packages/translate/test/stmt.test.ts packages/translate/test/backward-mode.test.ts packages/translate/test/switch-default-only.test.ts packages/translate/test/name-capture.test.ts` → 5 files, 88 passed
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 531 tasks valid (3 warnings: both trackers stale on the branch by design, T-P4-14 `spec/README.md` append-only overlap); `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `node scripts/check-lean-axioms.mjs TsLean` → clean; `check-registries && check-links && check-ccr` → 248 registered, 248 cited. No Lean or `src/` change in this round. Full `pnpm check` not re-run (implementer not required, §7: test-only diff, no `scripts/**` or config); the earlier full run was green, baseline-only: yes. Load average 35.03 33.85 36.83.
+- Scope: changed `stmt.test.ts`, `loops.test.ts`, `fixtures/try-state/input.ts` (plus this task file): all inside touches; no tracker change on the branch.
+- Open: none (follow-ups in T-P2-61).

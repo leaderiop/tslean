@@ -169,6 +169,25 @@ export const afterSwitch = (n: number): number => {
   return r * 10 + q
 }
 
+/** The `switch` alone: the fallible call directly follows it, so the throw carries the case's write only if the
+ * state is re-tagged after the `switch` itself (review F7, mutant M15). */
+export const afterSwitchOnly = (n: number): number => {
+  let r = 0
+  try {
+    switch (n) {
+      case 1:
+        r = 5
+        break
+      default:
+        r = 7
+    }
+    guard(n - 1)
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
 /** A `try` that assigns no enclosing local, inside a carrying block: its own `throw` is the JavaScript value (its
  * error type is pinned to the function's, not the enclosing block's pair), and the throw it lets through still carries
  * the enclosing state. */

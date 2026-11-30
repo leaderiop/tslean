@@ -473,6 +473,9 @@ const TRY_ROWS: readonly Row[] = [
   { fn: "afterIf", args: [0], node: 0 },
   { fn: "afterSwitch", args: [1], node: 156 },
   { fn: "afterSwitch", args: [3], node: 78 },
+  // the fallible call directly after the `switch` (review F7, mutant M15)
+  { fn: "afterSwitchOnly", args: [1], node: 105 },
+  { fn: "afterSwitchOnly", args: [3], node: 7 },
   // a non-carrying `try` (with its own `throw`) inside a carrying block (review F4, the `(ε := E)` pin)
   { fn: "innerPlain", args: [7], node: 11 },
   { fn: "innerPlain", args: [1], node: 2 },
