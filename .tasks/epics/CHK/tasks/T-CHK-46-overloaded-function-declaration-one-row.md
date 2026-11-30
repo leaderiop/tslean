@@ -3,7 +3,7 @@ id: T-CHK-46
 title: "An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id"
 phase: CHK
 lane: front
-status: review
+status: in-progress
 owner: wf14-impl-T-CHK-46
 claimed_at: 2026-11-30T09:42:46Z
 size: M
@@ -118,3 +118,19 @@ Reproduced on `main` `f83f54bd` with a three-line project: `extract` reports `3 
 - Cheap gates (after the rebase onto `main` `c00361c7`): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (before the rebase; `module.ts` unchanged by it); `node scripts/check-plan.mjs` exit 0; the five `scripts/gen-*.mjs --check` exit 0; `npx vitest run` of `overloaded-declaration`, `receiver-mutation`, `overloaded-function-types` → 3 files, 84 passed (load 40).
 - `git diff --stat main...HEAD`: `module.ts`, `overloaded-declaration.test.ts`, `.reports/tsl/census/qadi.json`, this task file: all inside `touches`; tracker diff empty.
 - `pnpm check`: not run by the implementer (§7: the diff touches none of the full-run paths); the reviewer's §9 step 5 run on the rebased tree remains.
+
+### 2026-11-30T12:45Z · wf14-rev-T-CHK-46 · review → in-progress (changes requested)
+- Review §9 steps 1-4 on a05b95d7 (based on main c00361c7):
+  - F1/F2/F3 of the previous round: verified. `qadi.json` diff = exactly the collapsed rows (`createPermissionGroup` E122+E401 → one E230; `tabulatePorts` E122+E230+E230 → one E230; totals 989/694 → 986/691). My own `node --experimental-strip-types scripts/tsl-census.mjs` at qadi a3ac039a: a first run degraded `EncodeRefusalReport.ts` (native-checker "context canceled" panic, load 36); re-run alone → byte-identical to the committed file (load 41). Plan commit 721318be on main (T-TRK-29 depends_on T-CHK-46) present; `node scripts/check-plan.mjs` exit 0 (548 valid, 2 stale-tracker warnings by design). Tracker diff empty; `git diff --stat main...HEAD` inside touches.
+  - Acceptance re-run: `npx vitest run packages/front/test/overloaded-declaration.test.ts` → 10 passed; with main's `module.ts` → 8 failed, 2 passed. `tsl-census.mjs --translate` → exit 0, 46/991 (4.64 %), 73/73 Lean modules, verdict pass; `qadi-e2e.json` restored; ../qadi `git status --porcelain` unchanged. Five `scripts/gen-*.mjs --check` → exit 0.
+  - Mutations (`rev-chk46-mutate.py`, 10, re-run on this tree): 9 KILLED, 1 SURVIVED (M8 run continues past the implementation: equivalent, TS2393 → TSL-E001). `module.ts` restored.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0.
+- Full `pnpm check` on a05b95d7 (load 40 → 18) → exit 1. baseline-only: **no**. Steps 70-90 all passed (71-census-freshness: "fresh, 47/986"). vitest: 4 failed / 12090 passed: the 3 known evaluate-decision KNOWN-FAILUREs plus
+  `ratchet: UNEXPECTED FAILURE tests/vitest-projects.test.ts > vitest project classification > (d) a test file outside the list must not reach a child-process API (classify it as spawning)`:
+  `"packages/front/test/overloaded-declaration.test.ts (reaches a child-process API via packages/front/test/overloaded-declaration.test.ts): add it to SPAWNING_TESTS in vitest.config.ts"`.
+  Re-run alone (`npx vitest run tests/vitest-projects.test.ts`, load 18.33) → same failure: deterministic, caused by this task (the new test's `execFileSync` of the CLI). Neither the implementer's `npx vitest run packages/front packages/cli` nor the cheap gates cover `tests/`, and the previous full run aborted at step 71 before vitest.
+- Findings (to do):
+  - [ ] F4 (blocking): the new test spawns (`import { execFileSync } from "node:child_process"`, line 1/43) but is not classified as spawning. Fix it one of two ways, and say which in the handoff:
+    (a) add `"packages/front/test/overloaded-declaration.test.ts"` to `SPAWNING_TESTS` in `vitest.config.ts` (keep its sort order). This is a §6.3 scope amendment (`touches += vitest.config.ts`). T-TRK-16, which held that file, is now done on main (552cbf5b), but the open tasks that touch `vitest.config.ts` (at least T-BLT-21 and T-TRK-29, both todo) need a V8 order: add the edges with a plan commit on main under the lock, as for F2, until `node scripts/check-plan.mjs` exits 0. Under §7 a diff that touches `vitest.config.*` needs the implementer's own full `pnpm check`.
+    (b) or drive the verify-level case in process, with no child-process API reachable through relative imports. Do not hide a spawn from the detector (for example behind a package-alias import): that weakens the gate (§11.4).
+  - [ ] F5: rebase onto the current main (1a3273af or later). It now includes T-TRK-16 (`scripts/tsl-census.mjs`, `vitest.config.ts`) and T-P2-42. After the rebase, re-run check-step 71 alone and `npx vitest run tests/vitest-projects.test.ts tests/tsl-census-readonly.test.ts packages/front/test/overloaded-declaration.test.ts`. If the census replay moved, regenerate `qadi.json` and explain the change.
