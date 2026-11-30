@@ -127,6 +127,26 @@ describe("tsl-census leaves the qadi checkout untouched (T-TRK-16)", () => {
     expect(treeState(qadi)).toEqual(before)
   })
 
+  it("a run sweeps the scratch directory of a killed run (owner process gone) and keeps a live one's", () => {
+    const qadi = makeQadiFixture("qadi-d")
+    mkdirSync(SCRATCH_BASE, { recursive: true })
+    const deadPid = spawnSync(process.execPath, ["-e", ""]).pid
+    const dead = mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+    writeFileSync(path.join(dead, "owner.pid"), `${deadPid}\n`)
+    const live = mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+    writeFileSync(path.join(live, "owner.pid"), `${process.pid}\n`)
+    const fresh = mkdtempSync(path.join(SCRATCH_BASE, "run-"))
+    try {
+      const run = runNode([CENSUS, "--out", path.join(scratch, "d.json")], qadi)
+      expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
+      expect(existsSync(dead), "the killed run's directory is swept").toBe(false)
+      expect(existsSync(live), "a live owner's directory is kept").toBe(true)
+      expect(existsSync(fresh), "a just-created directory without an owner file yet is kept").toBe(true)
+    } finally {
+      for (const dir of [dead, live, fresh]) rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("measureQadiTimings (bench-front.mjs's import) leaves the read-only qadi checkout untouched", () => {
     const qadi = makeQadiFixture("qadi-c")
     const before = treeState(qadi)
