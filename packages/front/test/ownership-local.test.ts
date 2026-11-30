@@ -895,6 +895,49 @@ describe("interior aliases of a held value (T-P0-44)", () => {
     expect(run([{ k: "loop", kind: "while", init: [], cond: lit(1), update: [], body: [writeO, rebindO], label: null }], [{ name: "o" }, { name: "p" }]).violations.map((x) => x.code)).toEqual(["TSL-E300"])
   })
 
+  /** T-P3-16: a whole-parameter reassignment to an ALLOCATION is a rebinding too. After it the parameter names the
+   * fresh value, so a write no longer reaches the caller's argument, or reaches only the part the rebuild kept while a
+   * backward function would hand back the whole rebuilt value (Node: `function reset(p) { p = { n: 0 }; p.n = 1 }`,
+   * `const a = { n: 5 }; reset(a); a.n` is 5). Refused, and the parameter is not pending for that write. */
+  it("a write through a parameter reassigned to an allocation: TSL-E300, and the parameter is not pending (T-P3-16)", () => {
+    const P = "l:f_p"
+    const INNER: TsirType = { k: "ref", decl: "t:input.ts#Inner" as never }
+    const asP = (value: TsirExpr): TsirStmt => ({ k: "assign", target: { k: "local", local: P as never }, value })
+    const writeP: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: P as never }, name: "n" }, value: lit(1) }
+    const writeInner: TsirStmt = { k: "assign", target: { k: "field", base: { k: "field", base: { k: "local", local: P as never }, name: "inner" }, name: "n" }, value: lit(1) }
+    const innerOfP: TsirExpr = { k: "field", obj: v(P), name: "inner", optionalChain: false, type: INNER, span }
+    const run = (body: readonly TsirStmt[], params: ReadonlyArray<{ name: string; type?: TsirType }> = [{ name: "p" }]) => {
+      const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params, body }]))
+      return { codes: analysis.violations.map((x) => x.code), pending: analysis.pendingParams.get("v:input.ts#f" as never) ?? [] }
+    }
+    const refused = { codes: ["TSL-E300"], pending: [] }
+    // 1. `p = { n: 0 }; p.n = 1`: the write is to a fresh object, the caller's argument is untouched in JS.
+    expect(run([asP(obj([{ name: "n", value: lit(0) }])), writeP])).toEqual(refused)
+    // 2. a rebuild that keeps part of the argument: the deep write reaches the caller's `a.inner`, but the
+    //    backward function would hand back the rebuilt object.
+    expect(run([asP(obj([{ name: "inner", value: innerOfP }, { name: "tag", value: lit(0) }])), writeInner])).toEqual(refused)
+    expect(run([asP(obj([{ name: "inner", value: innerOfP }])), writeInner])).toEqual(refused)
+    expect(run([asP({ k: "spreadUpdate", base: v(P), fields: [], type: REF, span }), writeInner])).toEqual(refused)
+    // 3. `p = []; p.push(1)` (a mutating built-in, kept at the analysis level as under `keepReceiverMutation`).
+    const pushP: TsirStmt = { k: "expr", expr: ext("x:es/Array#prototype.push", v(P, ARR), [obj()], { k: "num" }) }
+    expect(run([asP({ k: "array", items: [], type: ARR, span }), pushP], [{ name: "p", type: ARR }])).toEqual(refused)
+    // 4. through a `for...of` binding over the parameter.
+    const bump: TsirStmt = { k: "forOf", binding: "l:f_it" as never, iterable: v(P, ARR), body: [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:f_it" as never }, name: "n" }, value: lit(1) }], label: null }
+    expect(run([asP({ k: "array", items: [{ k: "item", value: obj() }], type: ARR, span }), bump], [{ name: "p", type: ARR }])).toEqual(refused)
+    // Controls: the reassignment follows the write (accepted, pending); inside a loop it precedes the next pass;
+    // in the other arm of an `if` it never precedes the write (T-P0-63 arm exclusivity).
+    const fresh = asP(obj([{ name: "n", value: lit(0) }]))
+    expect(run([writeP, fresh])).toEqual({ codes: [], pending: [P] })
+    expect(run([{ k: "loop", kind: "while", init: [], cond: lit(1), update: [], body: [writeP, fresh], label: null }]).codes).toEqual(["TSL-E300"])
+    expect(run([{ k: "if", cond: lit(1), then: [fresh], else: [writeP] }])).toEqual({ codes: [], pending: [P] })
+    // Control: a `let` local reassigned to an allocation stays owned and writable (T-P0-44 / T-P0-63).
+    const O = "l:f_o"
+    const letO: TsirStmt = { k: "let", id: O as never, name: "o", type: REF, mutable: true, init: obj([{ name: "n", value: lit(0) }]) }
+    const asO: TsirStmt = { k: "assign", target: { k: "local", local: O as never }, value: obj([{ name: "n", value: lit(2) }]) }
+    const writeO: TsirStmt = { k: "assign", target: { k: "field", base: { k: "local", local: O as never }, name: "n" }, value: lit(1) }
+    expect(run([letO, asO, writeO, ret(O)], [])).toEqual({ codes: [], pending: [] })
+  })
+
   it("a for-of over a live view of a local is live iteration: TSL-E306 for a structural write of the receiver", () => {
     const loop = (iterable: TsirExpr, body: readonly TsirStmt[]): TsirStmt => ({ k: "forOf", binding: "l:f_x" as never, iterable, body, label: null })
     const values = ext("x:es/Array#prototype.values", v(XS, ARR), [], { k: "ref", decl: "t:es#ArrayIterator" as never })
