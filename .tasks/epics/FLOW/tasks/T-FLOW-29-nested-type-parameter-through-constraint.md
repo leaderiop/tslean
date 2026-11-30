@@ -3,7 +3,7 @@ id: T-FLOW-29
 title: "The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`)"
 phase: FLOW
 lane: front
-status: review
+status: in-progress
 owner: wf10-impl-T-FLOW-29
 claimed_at: 2026-11-30T05:03:33Z
 size: M
@@ -92,3 +92,19 @@ Also corrects a premise of T-FLOW-22 and spec 007 §6: catalogue callees DO have
 - Open: none filed. Noted: `mentionsTypeParameter` is conservative for mapped/conditional types, so the declared reading also runs (harmlessly: only flows count) for parameters like `Partial<X>` that do not mention a bound type parameter.
 - Next: reviewer per §9; no regenerated artifact to re-run beyond the `--check` forms.
 
+
+### 2026-11-30T07:08Z · wf10-rev-T-FLOW-29 · review → in-progress (changes requested)
+- Reviewed branch HEAD `2730226e` (base `6ccb5138`), in the task worktree. Tracker diff vs main: empty. Files changed: all inside `touches`.
+- Re-run:
+  - `pnpm vitest run packages/front/test/call-flows.test.ts packages/front/test/tsapi.test.ts` → exit 0, 321 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0
+- Reviewer mutations (call-flows.test.ts + tsapi.test.ts, each alone): fieldRule disabled KILLED (2); flow's `through` name dropped KILLED (10); unanswered constraint not bound KILLED (2); explicit type arguments ignored in `typeArgumentsOf` KILLED (1); nested unanswered residual not decisive KILLED (2). SURVIVED: R3 the substituted type related WITH the substitution below (`relate(walk, …)` for `relate({ ...walk, substitution: undefined }, …)`); R4 no `instantiation` substitute ever added in `substitutedThrough` (`if (false && argument !== undefined …)`): 321 passed; R6 `mentionsTypeParameter` ignores index-signature values (`return false`): 321 passed.
+- Probes (throwaway rows in `call-flows/input.ts`, through `libraryCallFlowRefusal`; not committed): `ReadonlyArray<ReadonlyArray<T>>`, `Iterable<T>`, `{ readonly inner: T }`, `{ get(): T }`, `ReadonlyArray<T & {…}>`, explicit `<ReadonlyArray<number>>`, an alias `Pair2<T>`, `T | null | undefined`, `ReadonlyArray<string>`, `(n) => ReadonlyArray<T>`, `ReadonlyArray<T | undefined>` are all refused through the constraint, as expected. Misses below.
+- Deviations: 1 (`fieldRule`, code-only extension of R1) acceptable; 2 (nested circular constraint refuses every array argument) acceptable as conservative; 3 (equivalent M5 gate removed) acceptable.
+- Findings (fix, then back to review):
+  - [ ] F1 (soundness miss, in scope): `declare function pMap<T extends Len>(m: ReadonlyMap<string, T>): void` called with `ReadonlyMap<string, ReadonlyArray<number>>` is ACCEPTED (same for `Map<string, T>`), while the non-generic `bMap(m: ReadonlyMap<string, Len>)` with the same argument is refused TSL-E305 at `(value)`. The declared reading gates `mappedRule` off for a type that mentions a substituted parameter, and no other rule relates a TSIR `map` argument (libContainerRule takes single-element iterables only), so the walk finds no flow and the instantiated reading accepts. Node witness: a callee `for (const v of m.values()) ({ ...v }).length` reads `undefined`. Relate the map's values (and keys) in the declared reading; add a refused row with an accepted control (`ReadonlyMap<string, Len>`).
+  - [ ] F2 (soundness miss, in scope): `declare function pIdx<T extends Len>(x: { readonly [k: string]: T }): void` called with `{ readonly [k: string]: ReadonlyArray<number> }` is ACCEPTED, while the non-generic `{ readonly [k: string]: Len }` is refused at `(value)`. The argument maps to a TSIR `map`, which `indexRule` returns NOT_APPLICABLE for and `mappedRule` is gated off. Fix with F1; add a refused row and a control; a `mentionsTypeParameter` pin for an index-signature value (kills R6).
+  - [ ] F3: the fixture declarations `takesNestedRecord`, `nestedRecord`, `nestedRecordLens` (`Readonly<Record<string, T>>`) were added to `call-flows/input.ts` but no test reads them; `nestedRecord` is ACCEPTED. The non-generic `Readonly<Record<string, Len>>` / `Record<string, Len>` with array values is ALSO accepted on main (pre-existing, not this task's), so either pin both rows with their current outcome and file a follow-up task under §6.5 for the `Record<string, Len>` gap (naming it in the row's comment), or remove the dead declarations.
+  - [ ] F4 (mutation survivors): R4 shows the `instantiation` substitutes (the only use of `typeArgumentsOf` in the relation) change no outcome in the task's tests: add a row whose verdict depends on an unconstrained type parameter's instantiation, or justify in the handoff why it is unreachable/equivalent (and whether the substitute then belongs in the code). R6 is covered by F2. R3 is equivalent unless a base constraint mentions an own type parameter (a recursive constraint): justify or pin.
+  - Note (not a finding of this task): `Promise<T>` with `T extends Len` is accepted, as is the non-generic `Promise<Len>` on main (pre-existing).
+- Baseline-only: n/a (no full run: changes requested before §9 step 5).
