@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - ".reports/tsl/census/qadi.json"
   - "scripts/check-steps/*-census-freshness.mjs"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
