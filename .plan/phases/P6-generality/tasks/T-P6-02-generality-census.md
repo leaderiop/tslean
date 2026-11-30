@@ -3,7 +3,7 @@ id: T-P6-02
 title: "Generality census and construct-gap ranking"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf9-impl-T-P6-02
 claimed_at: 2026-11-30T04:55:35Z
 size: M
@@ -100,3 +100,32 @@ Data-driven prioritization replaces guesswork. The ranking shows which language 
   - [ ] **F3: the `--check` path has no test (R1 survives) and no gate runs it.** Move the stale-file comparison into the pure module (e.g. `staleFiles(files, readFile)`) and unit-test it, so the `--check` exit code is guarded. The missing check-step is already noted in the handoff as a follow-up. That stays acceptable.
 - Deviations judged: (1) 9 instead of 10: rejected, see F1. (2) Touches amendment (§6.3): accepted. The three new paths overlap no in-flight task, and the 10-line edit to `scripts/tsl-census.mjs` is the right call given T-TRK-16 and T-TRK-29. (3) T-TRK-29 `depends_on` edge in the claim commit f6e18fd7: accepted. It is a required V10 edge, and T-TRK-29's text asks for it. (4) P6 README static table not updated: accepted (outside touches, the tracker lists the tasks).
 - baseline-only: n/a (no full run; changes requested).
+
+### 2026-11-30T06:20Z · wf9-impl-T-P6-02 · in-progress → review
+- Did (findings of wf9-rev-T-P6-02):
+  - [x] **F1** (6bfafb69, 04f21ee0). `CONSTRUCT_MIN_LIBRARIES` is gone. A group is an `idiom` only when its construct key, after placeholdering, still names one of the program's own declarations. That is `projectNamesIn(construct, programNames(outcomes))`. It reads code slots only: backticked text, the name after `new`/`callee`/`identifier`/`class`/`type`/…, and the receiver of `X#y`. It never reads the key's English words, keywords or placeholders. The test for this declares zod-like names `literal`, `union`, `string`. The library count is now a reported `Libraries` column and the existing rank tie-break, never the class. `constructRule` in census.json and report.md states the rule. An idiom row lists the names it holds (`projectNames`). With this corpus the idiom class is empty ("None."): every key placeholders cleanly. The census is regenerated and its top 10 equals the reviewer's probe: E100 `any` 162, E122 generic 87, E107 class 66, E121 heritage 50, E103 no common tag 28, E208 regex literal 25, E105 conditional 20, E103 primitive unions 17, E121 class members 13, E111 type parameter 10.
+    - Filed the real top 10. Kept T-P6-04 (#1), T-P6-05 (#2→#3), T-P6-06 (#3→#4), T-P6-07 (#4→#6), T-P6-08 (#5→#8) and T-P6-09 (#6→#9); their "Filed by" rank and ordinal were updated, and T-P6-08's out-of-scope now points to T-P6-14.
+    - New: **T-P6-13** generic type declarations by named instantiation (#2; depends on T-P0-31, todo, which introduces instantiation-keyed declarations). **T-P6-14** unions discriminated by any common literal-typed property (#5). The zod unions are tagged by `code`, `status` and boolean `success`; the mapper tries only `_tag`/`kind`/`type`. **T-P6-15** conditional types (#7; depends on T-P6-13, since every row is conditional on an uninstantiated parameter of its own alias). **T-P6-16** type parameters in bodies (#10; depends on T-P6-13). T-P6-15 and T-P6-16 start by re-measuring after T-P6-13 and close with evidence if their group empties.
+    - **Removed T-P6-10/11/12** (never on `main`). They are ranks 11 (E231 9), 20 (E205 `new RegExp` 2) and 21 (E213 `parseInt` 2), all below rank 10. They were removed rather than renumbered, so the new tasks take fresh ids T-P6-13…16 and no id is reused (PROTOCOL §2). T-P6-EXIT `depends_on` = 03a/b/c + 04…09 + 13…16, and its header line explains the gap.
+    - **RegExp**: both spellings are now class `construct` (E213 *callee RegExp* rank 15, 5 luxon decls; E205 *new RegExp* rank 20, 2 decls). luxon calls bare `RegExp(…)` (`src/impl/regexParser.js:27,73,74`), so the callee resolves to the ambient declaration before the registry sees it. `new RegExp` reaches the constructor registry. T-P6-07's out-of-scope explains the split, and why 7 declarations combined stay below rank 10. A test pins both as constructs.
+  - [x] **F2**. New tests: tie-break by library count over diagnostics and code (M6); the three gap sections with their rows, and the idiom table with a `(names …)` row (M7); warnings and suggestions excluded from gaps and `errorDiagnostics` (M8); every `summary` total by `toEqual` (`typeOnly`, `reexport`, `types.*`, `values.*`, rates) (M12).
+  - [x] **F3**. `censusCheck(files, readFile) → {stale, exitCode}` is in the pure module, and the runner only prints and returns its `exitCode`. Unit tests cover fresh → 0, differing → 1, missing → 1.
+- Mutations (`tests/census-generality.test.ts`, script outside the repo, each restored, `git status` clean): **all 15 killed**.
+  - The reviewer's survivors: M6 (tie-break removed), M7 (idiom table dropped), M7b (consequence table dropped), M8 (warnings counted), M12 (`typeOnly` total), M12b (`reexport`), M12c (`types.refused`), R1 (`exitCode: 0`), R1b (only missing counts as stale).
+  - The new rule: I1 (idiom never), I2 (library-count rule restored), I3 (English words after a keyword read as names; survived first, killed after adding the `type parameter`/`class member` case), I4 (member name of `X#y` read), I5 (re-export names kept), I6 (placeholders read).
+- Acceptance:
+  - `node scripts/tsl-census.mjs --corpus generality`, twice → identical sha256 (census.json a77e5ca9…, report.md 5b40656e…)
+  - `--check` → exit 0; one byte appended to report.md → exit 1; census.json removed → exit 1
+  - `node scripts/check-plan.mjs` → exit 0, "541 tasks valid" (2 stale-tracker warnings, by design on a branch)
+  - `pnpm check` (full, detached, in this worktree, on 04f21ee0) → **exit 0**, "run-check: all steps passed", 90 steps. Vitest: 3 failed / 11741 passed; the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. Load 43.6 / 40.6 / 43.0 mid-run, 35.9 / 40.0 / 42.4 at the end. **baseline-only: yes**.
+- Cheap gates (load 30.5 / 36.4 / 44.6):
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"
+  - `node scripts/check-extract-callers.mjs` → ok
+  - `pnpm vitest run tests/census-generality.test.ts tests/vitest-projects.test.ts` → 24 + 7 passed (30 at the gate run, then 1 case added for I3)
+  - no `packages/**` edit, so no TSIR/Lean/digest `--check` applies
+- Scope: `git diff --name-only main...HEAD` → 20 paths, all inside touches (`.plan/phases/P6-generality/tasks/*` covers the new and removed task files). Tracker diff is empty. No spec/ change, no CCR.
+- For the reviewer:
+  - `main` moved since the branch base f6e18fd7 (68 files, now 58b1d274). None of them is a path of this diff; the only related ones are the T-TRK-29 and T-P0-64 task files.
+  - A front-end change on `main` can move census counts. After the rebase, re-run `node scripts/tsl-census.mjs --corpus generality --check`, and regenerate if stale. No check-step covers it yet; the follow-up from the first handoff, item (c), stands.
+- Open: items (a)–(c) of the first handoff stand: luxon `checkJs: false` (carried by T-P6-04), the strict flags ADR-EL-006 names, and the missing census check-step.
