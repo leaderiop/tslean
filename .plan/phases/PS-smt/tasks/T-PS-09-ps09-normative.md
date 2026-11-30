@@ -3,7 +3,7 @@ id: T-PS-09
 title: "Normative layer for ADR-EL-015"
 phase: PS
 lane: evidence
-status: review
+status: in-progress
 owner: wf14-impl-T-PS-09
 claimed_at: "2026-11-30T09:42:48Z"
 size: S
@@ -84,3 +84,18 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Open: none.
 - Next: T-PS-EXIT can flip ADR-EL-015 to Accepted (CC-P3 precondition met by this layer).
 
+
+### 2026-11-30T10:40Z · wf14-rev-T-PS-09 · review → in-progress (changes requested)
+- Reviewed: branch tsl/T-PS-09-ps09-normative at 70721de0 (base 70852c5e; main at 721318be), PROTOCOL §9 steps 1–4. The full gate was not run (§9 step 5 runs only when approving).
+- Step 1 (diff, §7): only touches-listed files and the own task file changed; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Ids are contiguous (BEH-EL-010..012, INV-EL-011/012, EL-BEH-003, CCR-EL-255 reserved in the claim commit), and nothing else on main uses them. Every cited symbol, test, format and gate exists: the claims.ts judges, `theoremBoundaries`, `FIDELITY_REFUTED_BOUNDARY`, `claimInvariants` (verify.ts:644, analyze.ts:1112, report.ts:158), `queryEvidence`, `ReplayTarget`, check-step 90 → `scripts/check-report-claims.mjs`, the verify.test.ts sorryAx test (l.627), the analyze.test.ts replayStatus test (l.502), replay-rules.test.ts, and the smt-analyze/4, tsl-drt-report/1 and tsl-claims/0 formats. The new anchors match their headings (checked by hand, because check-links does not check anchors). The requirement text matches judgeSpec, judgeTheorem and headline.
+- Step 2 (acceptance, re-run): check-registries → 0 (5 OK); check-links → 0 (192); check-ccr → 0 (252/252); check-harness → 0; check-doc-examples, check-dod-table, check-contracts, check-subset-rules → 0. Criterion "≥1 BEH, ≥1 INV, traceability row" → met. Criterion "Deliverables: entries + scenarios" and the Goal "@REQ-EL scenarios where user-visible" → NOT met (finding 1). `pnpm check`: the reviewer did not run it (bounce).
+- Step 3 (mutations of the new text against the spec gates): killed: index.yaml entry removed (check-registries 1), the ADR link broken (check-links 1), CCR-EL-255 uncited outside README (check-ccr 1), the README register row removed (check-ccr 1). Survivors, all pre-existing gate gaps outside this task's touches: a duplicate `## INV-EL-010` heading, a traceability row naming a nonexistent BEH-EL-099, and a broken `#inv-el-012-…` anchor all leave every spec gate at 0.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (547 valid, 1 stale-tracker warning, expected on a branch); `npx vitest run tests/check-plan.test.ts` → 188 passed.
+- Findings (fix, then back to review):
+  - [ ] 1. (blocking: Deliverables, Goal, harness CC-P3/T-5, PROTOCOL §6 step 5) BEH-EL-011, and the analyze and report half of BEH-EL-010, have no @REQ-EL acceptance scenario. BDD-S41, S43 and S45 cover only `ts-lean verify` PROVEN/UNPROVEN, which is BEH-EL-012. Users see `ts-lean analyze`'s REFUTED, unconfirmed, BOUNDED(N) and unknown rows, and `ts-lean report`'s refusal of a forged level, through the CLI. CC-P3 accepts an ADR only when its behavior, invariant and scenario have landed. T-PS-EXIT's acceptance does not re-check that, so ADR-EL-015 would be flipped without its scenario. Deviation 1 names this gap, says "not filed", and so breaks §6 step 5 ("File it"). Fix with either (a) or (b):
+    - (a) Amend touches (§6.3, after the §3.4 overlap check) with a new `features/ts_lean_analyze.feature` and steps file. Add @REQ-EL scenarios for at least these cases: a replay-confirmed counterexample is REFUTED; a counterexample the replay does not confirm is `unconfirmed`, never REFUTED or BOUNDED; an all-unsat spec is BOUNDED(N); a timeout or unknown answer stays `unknown`. Cite them from BEH-EL-011, INV-EL-012's Enforcement and traceability §2/§4.
+    - (b) File a follow-up task as a plan commit on main under the lock, covering the analyze/report claim-level scenarios. Add it to T-PS-EXIT's `depends_on` so the flip waits for it. Name it in EL-BEH-003 (under BEH-EL-011 and in the closing paragraph) and in the handoff.
+  - [ ] 2. (minor, accuracy) INV-EL-012 says "the Lean oracle's answer on a replay never changes the level", and BEH-EL-011 calls a TS/Lean disagreement "a translation-divergence finding". Both are imprecise. `judgeFidelity` (claims.ts:167-169) turns such a disagreement into the declaration's fidelity REFUTED (witness `smt-replay-oracle`); only the solver query's level stays unchanged. State that in both places.
+  - [ ] 3. (handoff hygiene) The previous entry's timestamp (11:40Z) is later than this review (10:40Z). Use the real time. At re-review the reviewer runs the full check on the rebased tree, which also settles acceptance criterion 3 (the implementer's run exited 1).
+- Baseline-only: n/a (no full run; changes requested).
+- Load: `cat /proc/loadavg` → 21.73 32.72 54.29.
