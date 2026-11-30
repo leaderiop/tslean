@@ -734,12 +734,14 @@ describe("order-sensitive escape (T-P0-44)", () => {
     expect(analyzeLocalMutation(syntheticProgram([keeper, caller])).violations.filter((x) => x.decl === "v:input.ts#f").map((x) => x.code)).toEqual(["TSL-E300"])
   })
 
-  it("an element write through a binding of a non-local iterable, or of a local array, stays TSL-E300", () => {
+  it("an element write through a binding of a non-local iterable, or of a local array holding one value twice, stays TSL-E300", () => {
     const write = (binding: string): TsirStmt => ({ k: "assign", target: { k: "field", base: { k: "local", local: binding as never }, name: "n" }, value: lit(1) })
     const call: TsirExpr = { k: "call", callee: "v:input.ts#make" as never, args: [], type: ARR, span }
     expect(codesOf([{ k: "forOf", binding: "l:f_it" as never, iterable: call, body: [write("l:f_it")], label: null }])).toEqual(["TSL-E300"])
+    // A local array whose elements may be one value (T-P0-63 accepts one of fresh elements, its D2).
     const letXs: TsirStmt = { k: "let", id: "l:f_xs" as never, name: "xs", type: ARR, mutable: false, init: { k: "array", items: [{ k: "item", value: obj() }], type: ARR, span } }
-    expect(codesOf([letXs, { k: "forOf", binding: "l:f_it" as never, iterable: v("l:f_xs", ARR), body: [write("l:f_it")], label: null }])).toEqual(["TSL-E300"])
+    const twice: TsirStmt = { k: "expr", expr: { k: "extCall", ext: "x:es/Array#prototype.push" as never, receiver: v("l:f_xs", ARR), args: [{ k: "index", arr: v("l:f_xs", ARR), index: lit(0), type: REF, span }], ...meta } }
+    expect(codesOf([letXs, twice, { k: "forOf", binding: "l:f_it" as never, iterable: v("l:f_xs", ARR), body: [write("l:f_it")], label: null }])).toEqual(["TSL-E300"])
     // A binding rebound inside the body no longer names the element.
     const rebound: TsirStmt = { k: "assign", target: { k: "local", local: "l:f_it" as never }, value: v("l:f_q") }
     const analysis = analyzeLocalMutation(syntheticProgram([{ name: "f", params: [{ name: "xs", type: ARR }, { name: "q" }], body: [{ k: "forOf", binding: "l:f_it" as never, iterable: v("l:f_xs", ARR), body: [rebound, write("l:f_it")], label: null }] }]))
@@ -1042,6 +1044,18 @@ describe("ownership escape precision II (T-P0-63)", () => {
   const letO = letOf(O, obj([{ name: "a", value: obj() }, { name: "b", value: obj() }]))
   const writeO = assign(placeOf(O, "n"), lit(1))
 
+  it.each([
+    ["publishOrBump", []],
+    ["publishOrBumpInLoop", ["TSL-E300"]],
+    ["bumpLocal", []],
+    ["bumpLocalTwice", ["TSL-E300"]],
+    ["writeOtherField", []],
+    ["writeReadField", ["TSL-E300"]],
+  ] as const)("fixture %s, extracted from TypeScript: %j", async (name, codes) => {
+    const { program, analysis } = await analyzed()
+    expect(fnResult(program, analysis, name).violations.map((x) => x.code)).toEqual(codes)
+  })
+
   it("D1: an escape in one arm of an if / switch does not precede a write in another arm", () => {
     expect(codesOf([letO, ifElse([pushBag(v(O))], [writeO]), ret(O)])).toEqual([])
     const switchOf = (cases: ReadonlyArray<readonly TsirStmt[]>, fallback: readonly TsirStmt[] | null): TsirStmt => ({
@@ -1117,7 +1131,8 @@ describe("ownership escape precision II (T-P0-63)", () => {
     expect(codesOf([letXs, assign(placeOf(XS, 0), v(P)), assign(placeOf(XS, 1, "n"), lit(1)), ret(XS, ARR)])).toEqual(["TSL-E300"])
     expect(codesOf([letO, assign(placeOf(O, "b"), field(v(O), "a")), assign(placeOf(O, "a", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
     expect(codesOf([letO, assign(placeOf(O, "b"), field(v(O), "a")), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
-    expect(codesOf([letO, ext("x:es/Object#assign", v(O), [obj([{ name: "a", value: v(P) }])], REF), assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
+    const assignB: TsirStmt = { k: "expr", expr: { k: "extCall", ext: "x:es/Object#assign" as never, args: [v(O), obj([{ name: "b", value: v(P) }])], type: REF, span } as TsirExpr }
+    expect(codesOf([letO, assignB, assign(placeOf(O, "b", "n"), lit(1)), ret(O)])).toEqual(["TSL-E300"])
   })
 
   it("D4: a self-copying rebuild holds the old elements once: a later deep write is accepted", () => {

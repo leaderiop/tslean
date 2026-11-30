@@ -43,8 +43,9 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * region is a fresh value on every iteration: the back-edge does not reach it.
  * A function value's body runs at an unknown time after its creation: an escape
  * in it counts from the creation, a mutation in it from +infinity (whatever the
- * capture list says). Order is source order over both arms of a branch, which
- * over-approximates "some execution" (loud). The root move (`return out`)
+ * capture list says). Two events in different arms of one `if` / `switch` never
+ * run in one pass of it (T-P0-63): only a repeated region or a function value
+ * around the branch (the cases above) orders them. The root move (`return out`)
  * transfers ownership at the return (nothing executes after it) — except a
  * `finally` block, which runs after the move: a mutation there is refused. A
  * rebinding of the local to another value and a store of a shared value into
@@ -59,10 +60,13 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * is never fresh — the same element may come round again. An element write
  * whose root is a parameter is marked pending (the parameter's interior,
  * T-P3-05's backward functions, `mutatesParams` of T-P0-40); one whose root is
- * a local array, a function value's parameter, or a binding over an iterable
- * with no local root (a call result, a copy) stays refused (TSL-E300), and so
- * does any write through a parameter that a rebinding to another value can
- * precede (reviewer of T-P0-44). A live view (`xs.values()`, `m.keys()`) is
+ * a local array is checked like a write below that array's slots (T-P0-63):
+ * accepted when the array was allocated here, holds no value twice and nothing
+ * shared, and no escape of it or of an element can precede the write. One whose
+ * root is a function value's parameter, or a binding over an iterable with no
+ * local root (a call result, a copy), stays refused (TSL-E300), and so does any
+ * write through a parameter that a rebinding to another value can precede
+ * (reviewer of T-P0-44). A live view (`xs.values()`, `m.keys()`) is
  * the receiver's storage, not a copy: kept, it is a whole escape; iterated by a
  * `for...of`, it is live iteration over the receiver (TSL-E306).
  *
@@ -101,7 +105,18 @@ type OwnershipCode = "TSL-E300" | "TSL-E306"
  * which another name holds too: refused (TSL-E300, spec 007 §2 "including the
  * values it contains by reference"). A `let` reassigned to anything but an
  * allocation is not locally allocated (spec 007 §1: EVERY reaching definition
- * allocates). */
+ * allocates).
+ *
+ * Slots are told apart where that is sound (T-P0-63). A store fills the field
+ * of the root it names (`w.a = p`, a literal's fields; an element or a whole-value
+ * writer fills any slot), and a write below one field reaches only the stores
+ * into that field. A part read (`const e = o.a`, `xs[i]`) escapes only what is
+ * below that slot: a write into the root's own slots or below another field is
+ * not seen through it. That needs the root's slots to hold distinct values, so a
+ * part read of a parameter, a binding, or a local that may hold one value twice
+ * (a self store, `fill`, `copyWithin`) is a whole escape. A rebuild from the
+ * root's own value (`out = [...out, x]`, `o = { ...o, b: x }`) carries each old
+ * slot over once: it is not a self store. */
 
 export interface LocalMutationViolation {
   readonly decl: DeclId
@@ -237,6 +252,31 @@ function operandDepth(expr: TsirExpr): number {
   return 0
 }
 
+/** The first step below a root (T-P0-63): a field name, or `null` for an element
+ * (an index key) or a step the analysis does not name. */
+type Slot = string | null
+
+/** The first step of a place-shaped expression (`o.a.b` is `a`, `xs[0].n` is `null`). */
+function exprStep(expr: TsirExpr): Slot {
+  for (let cursor = expr; ; ) {
+    const inner = cursor.k === "field" ? cursor.obj : cursor.k === "index" ? cursor.arr : undefined
+    if (inner === undefined) return null
+    if (inner.k === "var") return cursor.k === "field" ? cursor.name : null
+    cursor = inner
+  }
+}
+
+/** The first step of an assignment target (`o.a.n = v` is `a`). */
+function placeStep(place: unknown): Slot {
+  for (let cursor = place as { k: string; name?: string; base?: unknown } | undefined; cursor !== undefined; ) {
+    const base = cursor.base as { k: string } | undefined
+    if (cursor.k !== "field" && cursor.k !== "index") return null
+    if (base?.k === "local") return cursor.k === "field" ? (cursor.name ?? null) : null
+    cursor = base as typeof cursor
+  }
+  return null
+}
+
 /** A region of the body that changes what "precedes" means (T-P0-44): a
  * REPEATED region (a loop's condition, body and update; a `for...of` body) runs
  * again after its own later statements; a function value's body runs at an
@@ -253,6 +293,26 @@ interface Frame {
 interface Occurrence {
   readonly at: number
   readonly frames: readonly Frame[]
+  /** The branch arms around it, outermost first (T-P0-63): two occurrences
+   * in different arms of one `if` / `switch` never run in one pass of it. */
+  readonly arms: readonly Arm[]
+}
+
+/** One arm of a branch statement: `then` is 0 and `else` 1; a `switch` case is
+ * its index and `default` the number of cases (TSIR cases never fall through). */
+interface Arm {
+  readonly branch: object
+  readonly arm: number
+}
+
+/** Whether two arm paths diverge at one branch statement (T-P0-63). */
+function exclusiveArms(a: readonly Arm[], b: readonly Arm[]): boolean {
+  for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
+    const [x, y] = [a[index] as Arm, b[index] as Arm]
+    if (x.branch !== y.branch) return false
+    if (x.arm !== y.arm) return true
+  }
+  return false
 }
 
 /** The evaluation-order map of a function body (T-P0-44). */
@@ -276,10 +336,17 @@ function timeline(fn: TsirFunction): Timeline {
   const occurrences = new Map<object, Occurrence[]>()
   const declared = new Map<LocalId, readonly Frame[]>()
   const moves: { local: LocalId; finalizers: ReadonlySet<Frame> }[] = []
+  let arms: readonly Arm[] = []
+  const inArm = (branch: object, arm: number, run: () => void): void => {
+    const outer = arms
+    arms = [...outer, { branch, arm }]
+    run()
+    arms = outer
+  }
   const note = (node: object, frames: readonly Frame[]): number => {
     const at = clock++
     const list = occurrences.get(node) ?? []
-    list.push({ at, frames })
+    list.push({ at, frames, arms })
     occurrences.set(node, list)
     return at
   }
@@ -320,6 +387,21 @@ function timeline(fn: TsirFunction): Timeline {
         block(statement.update, inner, finals)
         break
       }
+      case "if":
+        // The test runs once; exactly one arm follows it (T-P0-63).
+        expr(statement.cond, frames, finals)
+        inArm(statement, 0, () => block(statement.then, frames, finals))
+        inArm(statement, 1, () => block(statement.else, frames, finals))
+        break
+      case "switch":
+        // Literal cases, none falling through: exactly one body runs.
+        expr(statement.scrutinee, frames, finals)
+        statement.cases.forEach((c, index) => inArm(statement, index, () => block(c.body, frames, finals)))
+        if (statement.default !== null) {
+          const fallback = statement.default
+          inArm(statement, statement.cases.length, () => block(fallback, frames, finals))
+        }
+        break
       case "try": {
         const finalizer: Frame | undefined = statement.finalizer === null ? undefined : { role: "finally", at: clock }
         const guarded = finalizer === undefined ? finals : [...finals, finalizer]
@@ -382,17 +464,22 @@ interface Facts {
    * binding (or of a built-in's callback parameter) is an INTERIOR escape of
    * the locals its values come from: only a write below their own slots
    * reaches what escaped. */
-  readonly escapes: ReadonlyArray<{ readonly local: LocalId; readonly interior: boolean } & Anchored>
+  readonly escapes: ReadonlyArray<{ readonly local: LocalId; readonly interior: boolean; readonly part?: Slot } & Anchored>
   /** Deep mutation sites: assign targets rooted at a local with a
    * field/index step, and calls of the mutating-member table whose operand is
    * rooted at a local (T-P0-49). */
-  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call"; readonly depth: number } & Anchored>
+  readonly deepMutations: ReadonlyArray<{ readonly root: LocalId; readonly via: "assign" | "call"; readonly depth: number; readonly step: Slot } & Anchored>
   /** What each local's storage can hold by reference (T-P0-42): the values
    * stored into it by its initializer, by stores into its places, by
    * reassignments and by mutating calls. Flow-insensitive. */
   readonly contents: ReadonlyMap<LocalId, Contents>
-  /** The same stores, each at its node (T-P0-44). */
-  readonly stores: ReadonlyArray<{ readonly root: LocalId; readonly value: Contents } & Anchored>
+  /** The same stores, each at its node (T-P0-44) and the field of the root it
+   * fills (T-P0-63; `null`: any slot). */
+  readonly stores: ReadonlyArray<{ readonly root: LocalId; readonly value: Contents; readonly path: Slot } & Anchored>
+  /** Locals whose storage may hold one value in two slots, or itself (a store of
+   * the local's own value or part into it, `fill`, `copyWithin`): a part of
+   * one may be any part of it (T-P0-63). */
+  readonly selfStored: ReadonlySet<LocalId>
   /** Whole-local reassignments to a value that is not an allocation. */
   readonly rebinds: ReadonlyArray<{ readonly root: LocalId } & Anchored>
   /** Every for-of whose iterable is rooted at a local. */
@@ -423,27 +510,52 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
   const locals = new Set<LocalId>()
   const allocated = new Set<LocalId>()
   const escaped = new Set<LocalId>()
-  const escapes: { local: LocalId; anchor: object; interior: boolean }[] = []
+  const escapes: { local: LocalId; anchor: object; interior: boolean; part?: Slot }[] = []
   /** `interior`: only values the local holds escape (an element, a copy's
    * contents), not the local's own storage: a write into its own slots
-   * (`xs.push(y)`, `xs[0] = y`) is not seen by the other holder. */
-  const escape = (local: LocalId, anchor: object, interior = false): void => {
+   * (`xs.push(y)`, `xs[0] = y`) is not seen by the other holder. `part`: the
+   * value read is a part of the local (`o.a`, `xs[i]`, T-P0-63), what is below
+   * that slot escapes; `escapeFinding` widens it to the whole local when the
+   * local's slots may share a value. */
+  const escape = (local: LocalId, anchor: object, interior = false, part?: Slot): void => {
     escaped.add(local)
-    escapes.push({ local, anchor, interior })
+    escapes.push(part === undefined ? { local, anchor, interior } : { local, anchor, interior, part })
   }
-  const deepMutations: { root: LocalId; via: "assign" | "call"; depth: number; anchor: object }[] = []
+  const deepMutations: { root: LocalId; via: "assign" | "call"; depth: number; step: Slot; anchor: object }[] = []
   const contents = new Map<LocalId, Contents>()
-  const stores: { root: LocalId; value: Contents; anchor: object }[] = []
-  const store = (root: LocalId, value: Contents, anchor: object): void => {
+  const stores: { root: LocalId; value: Contents; path: Slot; anchor: object }[] = []
+  const selfStored = new Set<LocalId>()
+  const store = (root: LocalId, value: Contents, anchor: object, path: Slot = null): void => {
     const own = new Set([...value.locals].filter((l) => l !== root))
     // A value built from the root's own parts (`w.b = w.a`, `xs.push(xs[0])`,
-    // `out = [...out, x]`) may put one held value in two of its slots: a write
-    // through one is seen through the other (T-P0-44), like an outside value.
+    // `out = [...out, out[0]]`) may put one held value in two of its slots: a
+    // write through one is seen through the other (T-P0-44), like an outside
+    // value. It fills no one slot: the source slot is shared too (T-P0-63).
     const self = value.locals.has(root)
+    if (self) selfStored.add(root)
     if (own.size === 0 && !value.unknown && !self) return
     const held: Contents = { locals: own, unknown: value.unknown || self }
     contents.set(root, joinContents([contents.get(root) ?? NO_CONTENTS, held]))
-    stores.push({ root, value: held, anchor })
+    stores.push({ root, value: held, path: self ? null : path, anchor })
+  }
+  /** The stores of an allocation into `root` (T-P0-63): an object literal fills
+   * each field with its own value; a rebuild from the root's own value
+   * (`out = [...out, x]`, `o = { ...o, b: x }`) carries the old slots over, each
+   * once, and adds the rest; anything else fills unnamed slots. */
+  const storeAllocation = (root: LocalId, value: TsirExpr, anchor: object): void => {
+    const isRoot = (expr: TsirExpr): boolean => expr.k === "var" && String(expr.ref) === root
+    if (value.k === "object" || (value.k === "spreadUpdate" && isRoot(value.base))) {
+      for (const f of value.fields) store(root, valueContents(f.value), anchor, f.name)
+      return
+    }
+    if (value.k === "array") {
+      const spreads = value.items.filter((item) => item.k === "spread" && isRoot(item.value))
+      if (spreads.length === 1) {
+        store(root, joinContents(value.items.filter((item) => !spreads.includes(item)).map((item) => valueContents(item.value))), anchor)
+        return
+      }
+    }
+    store(root, valueContents(value), anchor)
   }
   /** Locals reassigned (a whole-local assignment) to something that does not
    * allocate: not every reaching definition allocates (spec 007 §1). */
@@ -482,7 +594,10 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     // place are still examined (`store(item).inner`, `xs[f(y)]`). A part of a value that is not a place of a
     // local (`find(xs).inner`, `pick(o)[0]`) is kept, so whatever that value may alias is kept with it (T-P0-44).
     if (expr.k === "var" || ((expr.k === "field" || expr.k === "index") && exprRoot(expr) !== undefined)) {
-      for (const root of everyRoot(valueRoots(expr))) if (root !== except) escape(root, anchor ?? expr)
+      // A part (`o.a`, `xs[i]`) hands out what is below one slot of its root (T-P0-63).
+      const placed = exprRoot(expr)
+      const part = expr.k === "var" ? undefined : exprStep(expr)
+      for (const root of everyRoot(valueRoots(expr))) if (root !== except) escape(root, anchor ?? expr, false, root === placed ? part : undefined)
       if (expr.k !== "var") scanCalls(expr, except)
       return
     }
@@ -630,7 +745,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         if (allocatesStorage(statement.init)) {
           allocated.add(statement.id)
           allocatedInit.add(statement.id)
-          store(statement.id, valueContents(statement.init), statement)
+          storeAllocation(statement.id, statement.init, statement)
         }
         // A binding of another name aliases its initializer: whatever
         // flows by reference into the init is now stored in this
@@ -644,12 +759,13 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
       if (root !== undefined) {
         const depth = placeDepth(statement.target)
         if (depth > 0) {
-          deepMutations.push({ root, via: "assign", depth, anchor: statement })
-          store(root, valueContents(statement.value), statement)
+          const step = placeStep(statement.target)
+          deepMutations.push({ root, via: "assign", depth, step, anchor: statement })
+          store(root, valueContents(statement.value), statement, step)
         } else {
           reassigned.add(root)
           if (allocatesStorage(statement.value)) {
-            store(root, valueContents(statement.value), statement)
+            storeAllocation(root, statement.value, statement)
           } else {
             reboundElsewhere.add(root)
             rebinds.push({ root, anchor: statement })
@@ -742,18 +858,21 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
         // what it was built from.
         if (call.indirect === true || call.operand === null || isFreshStorage(call.operand)) return
         for (const reached of valueContents(call.operand).locals) {
-          deepMutations.push({ root: reached, via: "call", depth: 2, anchor: expr })
+          deepMutations.push({ root: reached, via: "call", depth: 2, step: null, anchor: expr })
         }
         return
       }
       // Writing the operand's own storage is one step below its value: `xs.push(x)`
       // is like `xs[i] = x`, `w.inner.push(x)` like `w.inner[i] = x`.
-      deepMutations.push({ root, via: "call", depth: operandDepth(call.operand as TsirExpr) + 1, anchor: expr })
+      const operand = call.operand as TsirExpr
+      const step = operandDepth(operand) > 0 ? exprStep(operand) : null
+      deepMutations.push({ root, via: "call", depth: operandDepth(operand) + 1, step, anchor: expr })
       // The call may store any other operand into the operand's storage; a
       // writer that puts one value in several slots (`fill`) or copies slots
       // onto slots (`copyWithin`) makes the operand hold one value twice.
       const stored = joinContents(exprParts(expr).filter((p) => !Array.isArray(p) && p !== call.operand).map((p) => valueContents(p as TsirExpr)))
-      store(root, call.duplicatesSlots ? { locals: stored.locals, unknown: true } : stored, expr)
+      if (call.duplicatesSlots === true) selfStored.add(root)
+      store(root, call.duplicatesSlots ? { locals: stored.locals, unknown: true } : stored, expr, step)
     },
   })
   for (const local of reboundElsewhere) allocated.delete(local)
@@ -817,6 +936,7 @@ function collect(fn: TsirFunction, retains: RetentionOracle, excluded?: Excluded
     reassigned,
     contents,
     stores,
+    selfStored,
     rebinds,
     timeline: timeline(fn),
   }
@@ -832,7 +952,9 @@ function canPrecede(before: Occurrence, write: Occurrence, declared: readonly Fr
   const later = (frame: Frame): boolean => frame.role === "lambda" && !declared.includes(frame)
   const since = before.frames.find(later)?.at ?? before.at
   const until = write.frames.some(later) ? Number.POSITIVE_INFINITY : write.at
-  if (since < until) return true
+  // Exclusive arms of one branch never both run in one pass of it (T-P0-63): only
+  // a repeated region or a function value around the branch runs it again.
+  if (since < until && !exclusiveArms(before.arms, write.arms)) return true
   return before.frames.some((frame) => frame.role !== "finally" && !declared.includes(frame) && write.frames.includes(frame))
 }
 
@@ -944,22 +1066,35 @@ function escapeFinding(
 ): string | undefined {
   const { occurrences, declared, moves } = facts.timeline
   // A node the timeline missed is taken at its most conservative position.
-  const writes = occurrences.get(mutation.anchor) ?? [{ at: Number.POSITIVE_INFINITY, frames: [] }]
+  const writes = occurrences.get(mutation.anchor) ?? [{ at: Number.POSITIVE_INFINITY, frames: [], arms: [] }]
   const precedes = (local: LocalId, anchors: readonly object[]): boolean => {
     const home = declared.get(local) ?? []
     return anchors.some((anchor) =>
-      (occurrences.get(anchor) ?? [{ at: -1, frames: [] }]).some((before) => writes.some((write) => canPrecede(before, write, home))),
+      (occurrences.get(anchor) ?? [{ at: -1, frames: [], arms: [] }]).some((before) => writes.some((write) => canPrecede(before, write, home))),
     )
   }
-  /** The escapes of `local` a write `depth` steps below it can reach. */
-  const escapesOf = (local: LocalId, below: number): object[] =>
-    facts.escapes.filter((e) => e.local === local && (!e.interior || below >= 2)).map((e) => e.anchor)
+  /** Whether the slots of `local` hold distinct values (T-P0-63): it is allocated
+   * here by every definition and nothing stored one value in two of its slots
+   * or the local in itself. A parameter's, a binding's or a catch binding's
+   * slots may be one value (`f({ a: s, b: s })`): a part of it may be any part. */
+  const distinctSlots = (local: LocalId): boolean => facts.allocated.has(local) && !facts.selfStored.has(local)
+  /** The escapes of `local` a write `depth` steps below it, under slot `step`, can reach. */
+  const escapesOf = (local: LocalId, below: number, step: Slot = null): object[] =>
+    facts.escapes
+      .filter((e) => {
+        if (e.local !== local) return false
+        if (e.part === undefined || !distinctSlots(local)) return !e.interior || below >= 2
+        // A part read reaches what is below its slot: not the root's own slots, nor another field.
+        return below >= 2 && (e.part === null || step === null || e.part === step)
+      })
+      .map((e) => e.anchor)
 
   // Resolve element bindings to the local whose storage they name.
   const chain: LocalId[] = []
   const chainDepth: number[] = []
   let root = mutation.root
   let depth = mutation.depth
+  let step = mutation.step
   let attributed = true
   while (facts.loopBindings.has(root) && !chain.includes(root)) {
     chain.push(root)
@@ -971,6 +1106,8 @@ function escapeFinding(
     }
     root = element.root
     depth += element.depth + 1
+    // An element of the iterated value: which slot of the root is not named.
+    step = null
   }
 
   // A parameter's interior is written: pending for T-P3-05 whatever the verdict.
@@ -1017,21 +1154,26 @@ function escapeFinding(
   if (facts.lambdaParams.has(root)) {
     return `mutation through ${root}, a parameter of a function value: it writes the value the function is called with, which the caller still holds (spec 007 R-Escape)`
   }
-  // An element of a local array: the elements' own sharing (a value stored
-  // twice, `fill`, a copy's elements) is not tracked per element: loud.
-  if (chain.length > 0) return `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
-  if (!facts.locals.has(root)) return undefined // captures: T-P3-06
-  if (!facts.allocatedInit.has(root) || precedes(root, rebound)) {
-    return `mutation of ${root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
+  if (!facts.locals.has(root)) {
+    return chain.length > 0 ? `mutation of ${mutation.root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)` : undefined // captures: T-P3-06
   }
-  if (precedes(root, escapesOf(root, depth))) return `mutation of ${root} after the value escaped (spec 007 R-Escape)`
+  // An element of a local array (T-P0-63) is written below the array's slots: the
+  // array's own checks follow. It is accepted when the array was allocated here,
+  // no escape of the array or of an element can precede the write, and nothing
+  // stored one value twice or a shared value into it (the held-contents rule below).
+  if (!facts.allocatedInit.has(root) || precedes(root, rebound)) {
+    return `mutation of ${chain.length > 0 ? mutation.root : root} through a name bound to a value allocated elsewhere (spec 007 R-Escape)`
+  }
+  if (precedes(root, escapesOf(root, depth, step))) return `mutation of ${root} after the value escaped (spec 007 R-Escape)`
   // A write BELOW the root's own slots (`w.inner.n = 5`, `arr[0].n = 5`,
   // `w.inner.push(x)`) reaches a value the root holds by reference; when
   // that value came from another name or from outside the function before the
   // write, the other holder observes it (spec 007 §2: no escape of the rooted
   // value, "including the values it contains by reference", T-P0-42).
   if (depth < 2) return undefined
-  const held = joinContents(facts.stores.filter((st) => st.root === root && precedes(root, [st.anchor])).map((st) => st.value))
+  // A store under another field of the root is not below this write (T-P0-63).
+  const below = (path: Slot): boolean => path === null || step === null || path === step
+  const held = joinContents(facts.stores.filter((st) => st.root === root && below(st.path) && precedes(root, [st.anchor])).map((st) => st.value))
   if (held.locals.size === 0 && !held.unknown) return undefined
   const from = held.locals.size > 0 ? [...held.locals].sort().join(", ") : "a value from outside the function"
   return `mutation through ${root} reaches a value it holds by reference (${from}): the other holder observes the write (spec 007 R-Escape)`

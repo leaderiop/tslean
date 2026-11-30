@@ -503,3 +503,65 @@ export const elementsPublishedThenBumped = (xs: Item[], out: Item[]): void => {
     it.n = 0;
   }
 };
+
+/** T-P0-63 D1, accepted: the publication and the write are in exclusive arms. */
+export const publishOrBump = (flag: boolean, out: Item[]): Item => {
+  const o: Item = { n: 0 };
+  if (flag) {
+    out.push(o);
+  } else {
+    o.n = 1;
+  }
+  return o;
+};
+
+/** T-P0-63 D1, refused: a loop runs both arms, the write after the publication (Node: `out[0].n` is 1). */
+export const publishOrBumpInLoop = (flags: boolean[], out: Item[]): Item => {
+  const o: Item = { n: 0 };
+  for (const flag of flags) {
+    if (flag) {
+      out.push(o);
+    } else {
+      o.n = 1;
+    }
+  }
+  return o;
+};
+
+/** T-P0-63 D2, accepted: a local array of fresh elements written through a binding. */
+export const bumpLocal = (): Item[] => {
+  const xs: Item[] = [{ n: 0 }, { n: 1 }];
+  for (const it of xs) {
+    it.n = it.n + 1;
+  }
+  return xs;
+};
+
+/** T-P0-63 D2, refused: one element is in two slots (Node: `xs[0].n` is 2). */
+export const bumpLocalTwice = (): Item[] => {
+  const xs: Item[] = [{ n: 0 }];
+  xs.push(xs[0] as Item);
+  for (const it of xs) {
+    it.n = it.n + 1;
+  }
+  return xs;
+};
+
+export type Two = { a: Item; b: Item };
+
+/** T-P0-63 D3 and D5, accepted: `item` and `e` are below `a`; the write is below `b`. */
+export const writeOtherField = (item: Item): Item => {
+  const w: Two = { a: { n: 0 }, b: { n: 0 } };
+  w.a = item;
+  const e = w.a;
+  w.b.n = 5;
+  return e;
+};
+
+/** T-P0-63 D5, refused: the write is below the field `e` reads (Node: `e.n` is 5). */
+export const writeReadField = (): Item => {
+  const w: Two = { a: { n: 0 }, b: { n: 0 } };
+  const e = w.a;
+  w.a.n = 5;
+  return e;
+};
