@@ -26,6 +26,8 @@ touches:
   - "packages/front/src/extract.ts"             # the located `a:realm.4.<name>` assumption of every surviving async function
   - "packages/front/src/diagnostics.ts"         # TSL-E308 (registered in spec 008 since CCR-EL-132), TSL-E406, TSL-E407
   - "packages/front/test/fixtures/adapter-async/**"
+  - "packages/front/test/lower-panic.test.ts"   # the panic sweep reaches the adapter's contained reads through the adapter-async fixture
+  - "packages/front/test/ownership-exact.test.ts" # `Promise.resolve<Len>(xs)` (nrExtPromise) is now TSL-E407, refused before its argument is related
   # the DRT acceptance ("a translated async example builds and passes DRT"): a corpus module and its regenerated artifacts (D-11, R1/R3)
   - "fixtures/apps/volume-quote.ts"
   - "fixtures/README.md"

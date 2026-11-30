@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-CHK-40, T-FLOW-29]
+depends_on: [T-CHK-40, T-FLOW-29, T-P5-05]
 human_gate: null
 touches:
   - "packages/front/test/lower-panic.test.ts"
