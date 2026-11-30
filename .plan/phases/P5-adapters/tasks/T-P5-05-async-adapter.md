@@ -36,6 +36,11 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  # the corpus gains a module: the tests that pin the corpus's composition, and the in-process Node side of the oracle test, which awaits an async function (the task's Pitfall)
+  - "packages/cli/test/verify.test.ts"
+  - "packages/translate/test/sourcemap.test.ts"
+  - "packages/translate/test/oracle.test.ts"
+  - "packages/translate/test/module-statements.test.ts" # `const mod = await import(…)` at module level is now TSL-E406 (a top-level await), was TSL-E214
 kpis: [TSL-C3]
 adrs: [ADR-EL-016, ADR-EL-012]
 evidence: []
