@@ -43,6 +43,10 @@
     "a:trust-32": "numberInput",
     "a:trust-33": "numberInput",
     "a:trust-34": "numberInput",
+    "a:trust-35": "numberInput",
+    "a:trust-36": "numberInput",
+    "a:trust-37": "numberInput",
+    "a:trust-38": "numberInput",
     "a:trust-4": "any",
     "a:trust-5": "any",
     "a:trust-6": "any",
@@ -54,9 +58,9 @@
     "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
   },
   "report": {
-    "bytes": 1125497,
+    "bytes": 1132833,
     "format": "tsl-report/1",
-    "sha256": "8ad302f2d639cf46ec3158134cb9b18dbb93dec452914abbb043cdf6f1b5ca32"
+    "sha256": "3a7ad657cb5677274de294b0ac82c56d52057de65643928500f8d58ef0594913"
   },
   "steps": {
     "audit": "pass",
@@ -66,16 +70,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 270,
-    "declarations": 345,
+    "built": 277,
+    "declarations": 352,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 270,
+    "extracted": 277,
     "extractionRefused": 75,
     "proven": 586,
     "theorems": 586,
     "theoremsAboutNoDeclaration": 116,
     "theoremsWithExternalHypotheses": 20,
-    "translated": 270,
+    "translated": 277,
     "translationRefused": 0,
     "unproven": 0
   },
