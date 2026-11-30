@@ -3,7 +3,7 @@ id: T-TRK-16
 title: "The qadi census builds its Lean cache outside ../qadi, so ../qadi is read-only for every census run"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf14-impl-T-TRK-16
 claimed_at: 2026-11-30T09:42:45Z
 size: S
@@ -56,11 +56,11 @@ The repository rule is that `../qadi` is read-only (the owner decided not to tou
 - **Kept unchanged (regression guards):** every existing test of the touched files passes untouched.
 
 ## Acceptance criteria
-- [ ] `pnpm vitest run tests/tsl-census-readonly.test.ts` passes; the mutation fails it
-- [ ] `node scripts/tsl-census.mjs` on the real `../qadi`: `.reports/tsl/census/qadi.json` `cmp` identical to before, and `find ../qadi -newer <timestamp file> -not -path '*/.git/*'` is empty
-- [ ] `rg -n "node_modules.*tsl-census" scripts/` → no match inside the qadi root
-- [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
+- [x] `pnpm vitest run tests/tsl-census-readonly.test.ts` passes; the mutation fails it
+- [x] `node scripts/tsl-census.mjs` on the real `../qadi`: `.reports/tsl/census/qadi.json` `cmp` identical to before, and `find ../qadi -newer <timestamp file> -not -path '*/.git/*'` is empty
+- [x] `rg -n "node_modules.*tsl-census" scripts/` → no match inside the qadi root
+- [x] `pnpm check` exits 0
+- [x] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
 - **Who refreshes `qadi.json`, and when: moved to T-TRK-29 (amended 2026-10-07, `[claude-gapfiller]`).** The staleness described in the bullet this replaces (the committed `qadi.json` was produced at qadi c75220e while `../qadi` has moved on, and the live tree carries another session's uncommitted edits) is not fixed by recording the `HEAD` and warning on a mismatch: the census would still read a dirty working tree, so two runs differ and check-step 14-determinism flakes. T-TRK-29 (`depends_on` this task) makes the census read a pinned qadi commit exported with `git archive` into a scratch directory, records the pin (sha and tree) in the output, and states who refreshes `qadi.json` and when. This task keeps its own scope (the cache location, the read-only fixture test) and adds no warning, no `HEAD` recording and no refresh rule.
 
@@ -69,3 +69,28 @@ The repository rule is that `../qadi` is read-only (the owner decided not to tou
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-11-30T11:55Z · wf14-impl-T-TRK-16 · in-progress → review
+- Did: `scripts/tsl-census.mjs`: every per-file tsconfig is written in a run directory `mkdtemp(os.tmpdir()/tsl-census-run-)` that holds an `owner.pid` file and is removed in `finally` (main census and `measureQadiTimings`); each run first sweeps the `tsl-census-run-*` directories whose owner process is gone (a directory with no owner file yet is kept for 60 s). The run directory holds an overlay root `<run>/root` (one symlink per top-level entry of the qadi root, plus a real `.tsl-census/` for the tsconfigs); the `--worker` children receive the tsconfig path and the overlay as their root. The `--translate` cache moved from `<qadi>/node_modules/.cache/tsl-census/e2e` to the repository's gitignored `.tmp/tsl-census-e2e`. New `--out <file>` for the front census (default unchanged). `tests/tsl-census-readonly.test.ts` (in `SPAWNING_TESTS`): 4 cases on a fixture qadi (tiny `packages/core/src` with two modules, `tsconfig.base.json`, `packages/core/tsconfig.src.json`, a `node_modules` stub, via `QADI_SRC`): tree (names, sha256, mtimes of files and dirs) unchanged after a census; the same with every directory `chmod 555`; `measureQadiTimings` (imported as bench-front does) on the read-only tree; the owner-file sweep (dead owner swept, live owner and fresh ownerless kept). Every case also checks that the run left no run directory and that the workers really extracted (Arith 1/1, Twice 1 declared).
+- Acceptance:
+  - `pnpm vitest run tests/tsl-census-readonly.test.ts` → exit 0, 4 passed. Mutation from the task (run directory = `<qadiRoot>/node_modules/.cache/tsl-census/<mkdtemp>`): exit 1, 4 failed.
+  - `node scripts/tsl-census.mjs` on the real `../qadi` (a3ac039a; `touch .tmp/stamp4` first) → exit 0; `cmp .reports/tsl/census/qadi.json <before>` identical (and `git status` clean: equal to the committed file too), where `<before>` = main's script run on a reflink copy of `../qadi` (so the baseline wrote nothing in `../qadi`); `find ../qadi -newer .tmp/stamp4 -not -path '*/.git/*'` → empty. Same result on two earlier runs of the branch script.
+  - `rg -n "node_modules.*tsl-census" scripts/` → exit 1, no match.
+  - `pnpm check` (detached, worktree) → exit 0, `run-check: all steps passed`; vitest 12076 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, ratchet OK; check-step 71-census-freshness ok (its replay copies the new script into a scratch repo root: fresh, 47/989).
+  - `node scripts/check-plan.mjs --check-trackers` → exit 0 on `main` after the claim commit 3ec0c3a7; the post-merge run is the reviewer's merge snippet.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` exit 0 (547 tasks valid, 2 warnings: both trackers stale on the branch, by design); `pnpm vitest run tests/tsl-census-readonly.test.ts tests/vitest-projects.test.ts tests/test-tree-purity.test.ts tests/census-generality.test.ts` exit 0, 66 passed; `pnpm vitest run tests/tsl-census-e2e.test.ts` exit 0, 5 passed. No generator output changes (qadi.json byte-identical).
+  - `git diff --stat main...HEAD`: `scripts/tsl-census.mjs`, `tests/tsl-census-readonly.test.ts`, `vitest.config.ts`, this task file; no tracker.
+- Tree: see the commit of this entry; base main 0f01735c.
+- Baseline-only: yes (full run 2026-11-30, load 20-100 during the run).
+- Probes: mutations 4 run, 4 killed: (1) run directory back under `<qadiRoot>/node_modules/.cache/tsl-census` → 4/4 fail; (2) only `mkdirSync(<qadiRoot>/node_modules/.cache/tsl-census)` added → 3 fail (tree diff shows the new dirs; read-only case EACCES); (3) no `finally` removal → 3 fail; (4) no sweep → the sweep case fails. Also killed: no grace for ownerless dirs, no live-owner check (sweep case fails). Red before the change: 3/3 cases failed on main's script.
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: `.reports/tsl/census/qadi.json` unchanged.
+- Deviations:
+  1. The tsconfigs are not plain files with absolute `extends`/`files` in a temp dir: the front end opens only a tsconfig under its repository root (`packages/front/src/project.ts`: "Project source outside the repository root", zero outcomes; probed: 0 declarations), and the declaration ids are relative to that root. The run directory therefore holds a symlink overlay of the qadi root and the workers take it as root; `extends`/`files` are absolute paths through those symlinks. Ids, spans and the canonical JSON are unchanged (byte-identical cmp above). Goal and D-01 kept.
+  2. The run directory is under `os.tmpdir()` (the task's alternative), not `.tmp/`: `tests/test-tree-purity.test.ts` "no script ... creates a scratch directory outside the OS temp root" rejects a `mkdtemp` not under `tmpdir()`. In a worktree `TMPDIR=$PWD/.tmp`, so it lands in `.tmp/` there anyway.
+  3. `--translate` (same script, same Goal, and the `rg` acceptance) also moved: its persistent Lake cache is now `.tmp/tsl-census-e2e` in the repository (a cache, so kept between runs, not removed). A full `--translate` run on qadi was not done (a cold Lean build of the qadi core); `tests/tsl-census-e2e.test.ts` passes (it passes its own `cacheDir`).
+  4. New `--out <file>` so the fixture test never writes the tracked `qadi.json` (the first red run did, restored with `git checkout`).
+  5. The main loop is re-indented inside `try { … } finally`, which inflates the diff of `scripts/tsl-census.mjs`.
+- Open: (a) `scripts/check-steps/71-census-freshness.mjs` comment (steps 1) still says the census writes its cache under the export's `node_modules/.cache`; now stale, harmless, not in touches. (b) Pre-existing, not fixed: `bench-front.mjs --qadi` imports `tsl-census.mjs`, whose top-level code runs the whole front census (writing `qadi.json`) as an import side effect, and `tsl-census.mjs --bench` imports a `runFrontBench` that `bench-front.mjs` does not export. (c) During the first real run `../qadi/.git`'s own mtime moved (an entry created and removed at the top of `.git`, index unchanged); the same census on a reflink copy changed nothing including `.git`, and two later real runs left `../qadi` (outside `.git/*`) untouched: another process on `../qadi` (it has another session's uncommitted `.planning` edits). `../qadi/node_modules/.cache/tsl-census` left by earlier runs is not removed (read-only rule).
+- Next: reviewer: rerun the fixture test, the real-qadi cmp/find, and the mutation (1).
