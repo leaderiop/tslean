@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 38 | 73 % |
+| [TRK](epics/TRK/README.md) | 9 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 39 | 71 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 33 | 92 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 43 | 0 | 47 | 85 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 29 | 2 | 0 | 0 | 0 | 0 | 216 | 0 | 247 | 90 % |
+| **all** | 30 | 2 | 0 | 0 | 0 | 0 | 216 | 0 | 248 | 90 % |
 
-Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 147, M = 78, L = 23 · remaining effort ≈ 29.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -29,6 +29,7 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
+| [T-TRK-38](epics/TRK/tasks/T-TRK-38-scale-translate-ratio-deterministic-under-load.md) | scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails |  | S | evidence | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
 
 ## 3. External waits
@@ -101,6 +102,7 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 | T35 | Test gap, residue of T34. The 4 default-stack child cases `claims.theorems`, `claims.decl… | T-TRK-35 (`done`) | closed |
 | T36 | Test stability: the T-TRK-03 late-answer verdict of `packages/translate/test/oracle.test.… | T-TRK-36 (`done`) | closed |
 | T37 | Test stability, possibly a real adapter defect: `packages/cli/test/oracle-build.test.ts` … | T-TRK-37 (`claimed`) | open |
+| T38 | Test stability: `packages/translate/test/scale-translate.test.ts` `linearIn` (T-OUT-22) a… | T-TRK-38 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -325,7 +327,7 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 
 > wave(t) = 0 without `.tasks` dependencies, else 1 + the highest wave among them. `.plan` dependencies appear under External waits.
 
-- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
+- **W0** — T-TRK-01 ✓, T-TRK-02 ✓, T-TRK-04 ✓, T-TRK-05 ✓, T-TRK-07 ✓, T-TRK-11 ✓, T-TRK-17 ✓, T-TRK-36 ✓, T-TRK-37, T-TRK-38, T-BUG-01 ✓, T-BUG-02 ✓, T-BUG-04 ✓, T-BUG-05 ✓, T-FLOW-15 ✓, T-PIPE-01 ✓, T-CHK-35 ✓, T-SRC-01 ✓
 - **W1** — T-TRK-06 ✓, T-TRK-08 ✓, T-TRK-13 ✓, T-TRK-18 ✓, T-BUG-03 ✓, T-BUG-06 ✓, T-REF-01 ✓, T-BLT-01 ✓, T-PIPE-02 ✓
 - **W2** — T-TRK-24 ✓, T-BUG-EXIT ✓, T-FLOW-01 ✓, T-REF-EXIT ✓, T-VAL-01 ✓, T-PIPE-03 ✓, T-CLAIM-01 ✓
 - **W3** — T-TRK-33 ✓, T-FLOW-02 ✓, T-BLT-04 ✓, T-VAL-02 ✓, T-CHK-01 ✓, T-SRC-02 ✓
@@ -429,7 +431,8 @@ T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-TRK-35](epics/TRK/tasks/T-TRK-35-report-default-stack-children-fail-on-internal-error.md) | The report F6 default-stack child programs fail on a CLAIMS_INTERNAL violation (a swallowed RangeError), pin their expected violations, and the spawn hang detector gets killSignal in the node typings and more headroom | `done` | wf4-impl-T-TRK-35 | S |  | W32 | T-TRK-34, T-CLAIM-09, T-CLAIM-10 | D-01 | T35 | — |
 | [T-TRK-36](epics/TRK/tasks/T-TRK-36-oracle-late-answer-verdict-is-not-a-wall-clock-race.md) | The oracle late-answer verdict (T-TRK-03) does not race a 20 s wall clock: sumUpTo(+Inf) answers a model failure after about 16 s of CPU, so the test fails on an idle machine and passes only when the machine is slow | `done` | wf3-impl-T-TRK-36 | S |  | W0 | — | D-01 | T36 | — |
 | [T-TRK-37](epics/TRK/tasks/T-TRK-37-lake-async-adapter-reads-output-until-close.md) | The async lake adapter returns everything lake wrote: oracle-build.test.ts 'processProgramOracleAsync (SIGTERM ignored ...)' and drt.test.ts 'the right version but lake build tsl-oracle fails' stop seeing an empty fake-lake output under load | `claimed` | wf9-impl-T-TRK-37 | S |  | W0 | — | D-01, D-07 | T37 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W53 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-38](epics/TRK/tasks/T-TRK-38-scale-translate-ratio-deterministic-under-load.md) | scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails | `todo` | — | S |  | W0 | — | D-01 | T38 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W53 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
