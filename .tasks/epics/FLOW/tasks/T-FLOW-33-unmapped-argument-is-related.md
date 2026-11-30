@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/call-flows.ts"
   - "packages/front/test/call-flows.test.ts"
   - "packages/front/test/fixtures/call-flows/**"
+  - "packages/front/test/fixtures/generic-constraint/package/**"
 kpis: []
 adrs: []
 evidence: []

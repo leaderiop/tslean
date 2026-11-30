@@ -34,3 +34,12 @@ export const nestedMapArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): 
 export const nestedMapLens = (m: ReadonlyMap<string, Len>): void => s.nestedMapLens(m)
 export const nestedIndexArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => s.nestedIndexArrays(x)
 export const nestedIndexLens = (x: { readonly [k: string]: Len }): void => s.nestedIndexLens(x)
+// T-FLOW-33: a callback the detached mapper does not map, related by its checker type (refused where the callee passes arrays as `Len`s).
+export const visitsArrayRecord = (): void => s.visitsArrayRecord((r: Readonly<Record<string, Len>>) => (r === undefined ? 0 : 1))
+export const visitsLenRecord = (): void => s.visitsLenRecord((r: Readonly<Record<string, Len>>) => (r === undefined ? 0 : 1))
+export const visitsArrayRecordOrNone = (): void => s.visitsArrayRecordOrNone((r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1))
+export const visitsLenRecordOrNone = (): void => s.visitsLenRecordOrNone((r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1))
+export const visitsArrayRecordPair = (): void => s.visitsArrayRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
+export const visitsLenRecordPair = (): void => s.visitsLenRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
+export const visitsArrayRecordList = (): void => s.visitsArrayRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
+export const visitsLenRecordList = (): void => s.visitsLenRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)

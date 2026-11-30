@@ -692,3 +692,21 @@ export const nestedCircular = (xss: Xss): void => takesNestedCircular(xss)
 declare function takesNestedFree<T>(xs: ReadonlyArray<T>): void
 export const nestedFree = (xss: Xss): void => takesNestedFree(xss)
 export const nestedFreeExplicit = (xss: Xss): void => takesNestedFree<Len>(xss)
+// A callback the mapper does not map (its parameter is a mapped type): what the callee passes against its own parameter (T-FLOW-33), through
+// an index signature's values, a union's members, a tuple's slots and a reference's type arguments.
+declare function visitsArrayRecord(visit: (r: Readonly<Record<string, ReadonlyArray<number>>>) => number): void
+declare function visitsLenRecord(visit: (r: Readonly<Record<string, Len>>) => number): void
+export const visitsArrays = (): void => visitsArrayRecord((r: Readonly<Record<string, Len>>) => Object.keys(r).length)
+export const visitsLens = (): void => visitsLenRecord((r: Readonly<Record<string, Len>>) => Object.keys(r).length)
+declare function visitsArrayRecordOrNone(visit: (r: Readonly<Record<string, ReadonlyArray<number>>> | undefined) => number): void
+declare function visitsLenRecordOrNone(visit: (r: Readonly<Record<string, Len>> | undefined) => number): void
+export const visitsArraysOrNone = (): void => visitsArrayRecordOrNone((r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1))
+export const visitsLensOrNone = (): void => visitsLenRecordOrNone((r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1))
+declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Record<string, ReadonlyArray<number>>>, number]) => number): void
+declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<string, Len>>, number]) => number): void
+export const visitsArrayPair = (): void => visitsArrayRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
+export const visitsLenPair = (): void => visitsLenRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
+declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, ReadonlyArray<number>>>>) => number): void
+declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number): void
+export const visitsArrayList = (): void => visitsArrayRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
+export const visitsLenList = (): void => visitsLenRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)

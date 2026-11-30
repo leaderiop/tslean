@@ -1,6 +1,6 @@
 import { fieldValueType, recordsOf, unaliased, type Diagnostic, type TsirExpr, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { libTypeFacts } from "@ts-lean/tsir/builtins"
-import { certain, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
+import { certain, SyntaxKind, type CheckerAdapter, type Node, type SignatureRef, type TypeFact } from "../tsapi.ts"
 import { declarations, withDetachedMapper, type CheckerType, type DetachedMapper, type TypeMapContext } from "../types.ts"
 import { describeType, nonRecordFlow } from "../ownership/exact.ts"
 import { spanOf } from "../span.ts"
@@ -660,21 +660,154 @@ function nonRecordWithin(type: TsirType, table: ReadonlyMap<string, TsirTypeDecl
   return nonRecordFlow(value, { k: "ref", decl: PROBE }, probeTable)?.kind ?? null
 }
 
+/** True when a mapped value holds no non-record value at any depth (R9a). */
+function holdsOnlyRecords(types: TypeMapContext, mapped: TsirType): boolean {
+  const table = declarations(types)
+  const probeTable = new Map(table).set(PROBE, { k: "record", id: PROBE, name: "NonRecord", fields: [], exact: false })
+  return nonRecordWithin(mapped, table, probeTable) === null
+}
+
+/** The rule table for a mapped argument, then R9a: a residual is related vacuously when the argument holds no non-record value. */
+function relateSite(walk: Walk, site: Site, param: CheckerType, depth: number): Settled {
+  const settled = relate(walk, site, param, depth)
+  return settled.k === "residual" && holdsOnlyRecords(walk.types, site.mapped) ? related("R9a") : settled
+}
+
+/** The residual kind of a parameter type an argument the mapper does not map cannot be related to. */
+const UNMAPPED = "type an argument the mapper does not map cannot be related to"
+
+/** Relate an argument the detached mapper does NOT map (T-FLOW-33, C01.27: it used to be skipped unrelated) by its checker type `arg`:
+ *  - a type the mapper maps (a member, a key, a value of it) is related as any mapped argument is (`relateSite`: R1 to R9);
+ *  - the parameter type itself (outside the declared reading: the instantiated parameter of `Promise.all(xs)` is the argument's own type)
+ *    is related (R1): a value lands where its own type is, so no non-record value lands at a record that type does not already hold;
+ *  - a union argument (two Maps) by each member: a flow when any has one, else a residual when any has one;
+ *  - a union parameter by the members the argument is assignable to (as R2 relates a constituent, `relateToUnion`);
+ *  - a Map, or an object whose only member is one index signature (`Readonly<Record<string, X>>`, a mapped type), against a parameter of
+ *    the same kind: its keys against the parameter's key type and its values against the value type, as R1 compares two Maps (`(key)`,
+ *    `(value)`); the declared reading reads a substituted type parameter there as what it stands for (`Readonly<Record<string, T>>`);
+ *  - a function value (the generator function of `Effect.gen`) against a parameter type with call signatures (R6): what each signature
+ *    passes against the function's own parameters (in the instantiated reading only: the declared reading's type parameters are the
+ *    callee's, and what it passes there is the caller's own value), the function's result against each signature's result;
+ *  - two references to one generic declaration (`Generator<Y, R, N>`, `Effect<A, E, R>`) type argument by type argument, in BOTH
+ *    directions in the instantiated reading (a type argument may be read or written by the callee: read invariantly, whatever its variance);
+ *  - a catalogue container (`MapIterator<Len>` into `Iterable<Len>`, `Promise<X>[]` into `ArrayLike<Promise<X>>`) by its element type
+ *    against the parameter's element argument (R4, at `[]`);
+ *  - a tuple against a tuple parameter of the same slots (the literal `[a, b]` of `Promise.all([a, b])`) slot by slot (R5, at `[]`);
+ *  - a parameter type that holds no declared record (R8, outside the declared reading: a substituted type parameter holds one);
+ *  - anything else is a residual (R9b): the checker type does not say that no value in it is a non-record, so R9a never relates it. */
+function relateUnmapped(walk: Walk, arg: CheckerType, param: CheckerType, depth: number): Settled {
+  if (depth > MAX_DEPTH) return residualOf(walk, param, `type nested deeper than ${MAX_DEPTH} levels`)
+  const mapped = walk.scratch.map(arg, walk.at)
+  if (mapped !== undefined) return relateSite(walk, { mapped, source: arg }, param, depth)
+  const substitute = walk.substitution?.get(walk.adapter.typeId(param))
+  if (substitute !== undefined) {
+    if (substitute.k === "unanswered") return residualOf(walk, param, UNANSWERED)
+    const verdict = relateUnmapped({ ...walk, substitution: undefined }, arg, substitute.type, depth + 1)
+    return substitute.k === "constraint" && verdict.k === "flow" ? { ...verdict, through: substitute.name } : verdict
+  }
+  if (walk.substitution === undefined && walk.adapter.typeId(arg) === walk.adapter.typeId(param)) return related("R1")
+  if (walk.adapter.typeFacts(arg).has("union")) return firstOf(certain(() => walk.adapter.unionParts(arg)).map((part) => relateUnmapped(walk, part, param, depth + 1)), "R2")
+  if (walk.adapter.typeFacts(param).has("union")) {
+    const parts = certain(() => walk.adapter.unionParts(param))
+    const assignable = parts.filter((part) => certain(() => walk.adapter.isAssignable(arg, standsFor(walk, part))) !== false)
+    const verdicts = (assignable.length > 0 ? assignable : parts).map((part) => relateUnmapped(walk, arg, part, depth + 1))
+    return assignable.length > 0 && verdicts.some((verdict) => verdict.k === "related") ? related("R2") : firstOf(verdicts, "R2", true)
+  }
+  const given = keyedArgument(walk, arg)
+  const taken = given === undefined || given.map !== isMapReference(walk, param) ? undefined : keyedSides(walk, param)
+  if (given !== undefined && taken !== undefined) {
+    const verdicts: Settled[] = []
+    if (given.sides.key !== undefined && taken.key !== undefined) verdicts.push(below(relateUnmapped(walk, given.sides.key, taken.key, depth + 1), "(key)"))
+    verdicts.push(below(relateUnmapped(walk, given.sides.value, taken.value, depth + 1), "(value)"))
+    return firstOf(verdicts, "R1")
+  }
+  const slots = certain(() => walk.adapter.tupleElements(arg))
+  const paramSlots = slots === undefined ? undefined : certain(() => walk.adapter.tupleElements(param))
+  if (slots !== undefined && paramSlots?.length === slots.length && slots.every((slot, i) => slot.kind === paramSlots[i]?.kind)) {
+    return firstOf(slots.map((slot, i) => below(relateUnmapped(walk, slot.type, (paramSlots[i] as typeof slot).type, depth + 1), "[]")), "R5")
+  }
+  const own = certain(() => walk.adapter.callSignatures(arg))
+  const signatures: readonly SignatureRef[] = own.length === 1 ? certain(() => walk.adapter.callSignatures(param)) : []
+  if (own.length === 1 && signatures.length > 0) return firstOf(signatures.map((signature) => relateSignature(walk, own[0] as SignatureRef, signature, depth)), "R6")
+  const pairs = sameReference(walk, arg, param)
+  if (pairs !== undefined) {
+    const instantiated = walk.substitution === undefined
+    return firstOf(pairs.flatMap(([given, declared], i) => [
+      below(relateUnmapped(walk, given, declared, depth + 1), `(type argument ${i + 1})`),
+      ...(instantiated ? [below(relateUnmapped(walk, declared, given, depth + 1), `(type argument ${i + 1})`)] : []),
+    ]), "R1")
+  }
+  const element = elementArgument(walk, param)
+  const supplied = element === NOT_APPLICABLE ? undefined : elementSource(walk, arg)
+  if (element !== NOT_APPLICABLE && supplied !== undefined) return below(relateUnmapped(walk, supplied, element, depth + 1), "[]")
+  if (!mentionsSubstituted(walk, param) && holdsNoRecord(walk, param)) return related("R8")
+  return residualOf(walk, param, UNMAPPED)
+}
+
+/** R6 for a function value the mapper does not map: each parameter `taken` passes against the function's own at that position (the
+ * instantiated reading only), the function's result against the signature's result. */
+function relateSignature(walk: Walk, own: SignatureRef, taken: SignatureRef, depth: number): Settled {
+  const verdicts: Settled[] = []
+  if (walk.substitution === undefined) {
+    const passedCount = certain(() => walk.adapter.signatureShape(taken).parameters.length)
+    for (let i = 0; i < passedCount; i++) {
+      const passed = certain(() => walk.adapter.parameterType(taken, i))
+      const receives = certain(() => walk.adapter.parameterType(own, i))
+      if (passed !== undefined && receives !== undefined) verdicts.push(below(relateUnmapped(walk, passed, receives, depth + 1), `(param ${i + 1})`))
+    }
+  }
+  const result = certain(() => walk.adapter.signatureShape(own).returnType)
+  const expected = certain(() => walk.adapter.signatureShape(taken).returnType)
+  if (result !== undefined && expected !== undefined) verdicts.push(below(relateUnmapped(walk, result, expected, depth + 1), "(result)"))
+  return firstOf(verdicts, "R6")
+}
+
+/** The type arguments of `arg` and `param`, pair by pair, when both are references to one generic declaration (one symbol). */
+function sameReference(walk: Walk, arg: CheckerType, param: CheckerType): readonly (readonly [CheckerType, CheckerType])[] | undefined {
+  const given = certain(() => walk.adapter.typeArguments(arg))
+  const declared = given === undefined || given.length === 0 ? undefined : certain(() => walk.adapter.typeArguments(param))
+  if (given === undefined || declared?.length !== given.length) return undefined
+  const target = certain(() => walk.adapter.typeSymbol(arg))
+  const other = target === undefined ? undefined : certain(() => walk.adapter.typeSymbol(param))
+  if (target === undefined || other === undefined) return undefined
+  // A type's own symbol is its declaration's (never an import alias), so the ids compare the declarations.
+  return walk.adapter.symbolId(target) === walk.adapter.symbolId(other) ? given.map((type, i) => [type, declared[i] as CheckerType] as const) : undefined
+}
+
+/** The first flow of `verdicts`, else the first residual, else related by `rule` (`residualFirst`: the first residual, else the first flow). */
+function firstOf(verdicts: readonly Settled[], rule: Rule, residualFirst = false): Settled {
+  const flow = verdicts.find((verdict) => verdict.k === "flow")
+  const residual = verdicts.find((verdict) => verdict.k === "residual")
+  return (residualFirst ? residual ?? flow : flow ?? residual) ?? related(rule)
+}
+
+/** True when `type` is a `Map` or a `ReadonlyMap` reference. */
+function isMapReference(walk: Walk, type: CheckerType): boolean {
+  const name = certain(() => walk.adapter.referenceName(type))
+  return name === "Map" || name === "ReadonlyMap"
+}
+
+/** The key and value sides of an argument all of whose values are one of them: a Map, or an object type whose only member is one index
+ * signature (a property or a second index signature would hold values the sides do not name). */
+function keyedArgument(walk: Walk, arg: CheckerType): { readonly map: boolean; readonly sides: NonNullable<ReturnType<typeof keyedSides>> } | undefined {
+  const map = isMapReference(walk, arg)
+  const sole = map || (certain(() => walk.adapter.properties(arg)).length === 0 && certain(() => walk.adapter.indexInfos(arg)).length === 1)
+  const sides = sole ? keyedSides(walk, arg) : undefined
+  return sides === undefined ? undefined : { map, sides }
+}
+
 /** Relate an argument of checker type `arg` (mapped: `argMapped`) to the parameter
  * type `param` of a callee the program does not contain: the rule table of spec 007
  * §6 (R1 to R8), then R9 for a parameter type none of them takes apart:
  *  - (a) the argument holds no non-record value at any depth: related vacuously;
  *  - (b) otherwise a `residual`, refused by the caller (TSL-E305).
+ * An argument the mapper does not map (`argMapped` undefined) is related by its checker type (`relateUnmapped`, T-FLOW-33).
  * `scratch` is the open detached-mapper session `argMapped` was mapped in. With a `substitution`, `param` is a DECLARED parameter type
  * and each own type parameter it mentions is related as what the substitution says it stands for (T-FLOW-29). The
  * answer is total: a parameter is never silently unrelated. */
-export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType, param: CheckerType, at: Node, substitution?: Substitution): Relation {
+export function relateArgument(adapter: CheckerAdapter, types: TypeMapContext, scratch: DetachedMapper, arg: CheckerType, argMapped: TsirType | undefined, param: CheckerType, at: Node, substitution?: Substitution): Relation {
   const walk: Walk = { adapter, types, scratch, at, substitution }
-  const settled = relate(walk, { mapped: argMapped, source: arg }, param, 0)
-  if (settled.k !== "residual") return settled
-  const table = declarations(types)
-  const probeTable = new Map(table).set(PROBE, { k: "record", id: PROBE, name: "NonRecord", fields: [], exact: false })
-  return nonRecordWithin(argMapped, table, probeTable) === null ? related("R9a") : settled
+  return argMapped === undefined ? relateUnmapped(walk, arg, param, 0) : relateSite(walk, { mapped: argMapped, source: arg }, param, 0)
 }
 
 /** What a callee parameter is related through (T-FLOW-22, C01.16). A parameter whose DECLARED type is a type parameter of the callee's
@@ -732,6 +865,10 @@ function substitutedThrough(adapter: CheckerAdapter, call: Node, signature: Sign
   return { k: "substituted", param: declaredParam, substitution }
 }
 
+/** True when `node` is an inline generator function expression (`function* () { … }`). */
+const isGeneratorFunction = (node: Node): boolean =>
+  node.kind === SyntaxKind.FunctionExpression && (node as unknown as { readonly asteriskToken?: unknown }).asteriskToken !== undefined
+
 /** A located `TSL-E305` when a library, external or adapter call (or a `new`
  * on a library constructor) hands a non-record value to a parameter whose
  * resolved type is a declared record (at any depth), or undefined. */
@@ -745,8 +882,12 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       const argType = certain(() => ctx.adapter.typeAt(at))
       const paramType = certain(() => (signature === undefined ? ctx.adapter.contextualType(at) : ctx.adapter.parameterType(signature, i)))
       if (argType === undefined || paramType === undefined) continue
+      // An inline `function*` lowers only as the body of a registered block owner (`Effect.gen`, `lowerGeneratorFunction`; E251 refuses it
+      // anywhere else): its returns are the flow sites of the block at the owner's success channel (T-FLOW-18) and its yields are checked
+      // against the requirement channel (E405), so the program relates them there, each at its own position, not here at the call.
+      if (isGeneratorFunction(at)) continue
+      // An argument the mapper does not map is related by its checker type, never skipped (T-FLOW-33, C01.27).
       const argMapped = scratch.map(argType, at)
-      if (argMapped === undefined) continue
       const through: Through = signature === undefined ? { k: "instantiated", param: paramType } : parameterThrough(ctx.adapter, node, signature, i, paramType)
       let relation = relateArgument(ctx.adapter, ctx.types, scratch, argType, argMapped, through.param, at, through.k === "substituted" ? through.substitution : undefined)
       const named = through.k === "constraint" ? through.typeParameter : relation.k === "flow" ? relation.through : undefined
@@ -763,7 +904,8 @@ function libraryCallFlowRefusal(ctx: LowerContext, node: Node, callee: string): 
       }
       if (relation.k === "flow") {
         const where = relation.path === "" ? "" : ` at \`${relation.path}\``
-        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${describeType(argMapped, declarations(ctx.types))}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
+        const given = argMapped === undefined ? certain(() => ctx.adapter.typeText(argType, at)) : describeType(argMapped, declarations(ctx.types))
+        return { at, message: `structural flow of argument ${i + 1} of ${callee} (${given}) into its parameter type ${describeType(relation.to, declarations(ctx.types))}${via}${where}: the value there is ${relation.kind}, not an object record, so the record's declared fields are not its own enumerable data properties (a spread copies none of them) (spec 007 R-Exact, T-P3-15)` }
       }
       if (relation.k === "residual") {
         const kind = through.k === "unanswered" ? UNANSWERED : relation.kind

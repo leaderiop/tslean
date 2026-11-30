@@ -35,3 +35,14 @@ export declare function nestedMapArrays<T extends { readonly length: number }>(m
 export declare function nestedMapLens<T extends { readonly length: number }>(m: ReadonlyMap<string, T>): void
 export declare function nestedIndexArrays<T extends { readonly length: number }>(x: { readonly [k: string]: T }): void
 export declare function nestedIndexLens<T extends { readonly length: number }>(x: { readonly [k: string]: T }): void
+// T-FLOW-33: a callback the detached mapper does not map (its parameter is a `Readonly<Record<string, X>>`, a mapped type) is related by its
+// checker type, not skipped: what the callee passes against the callback's own parameter, through an index signature's values, a union's
+// members, a tuple's slots and a reference's type arguments. (A declaration's own `Readonly<Record<…>>` parameter is refused TSL-E106 first.)
+export declare function visitsArrayRecord(visit: (r: Readonly<Record<string, ReadonlyArray<number>>>) => number): void
+export declare function visitsLenRecord(visit: (r: Readonly<Record<string, { readonly length: number }>>) => number): void
+export declare function visitsArrayRecordOrNone(visit: (r: Readonly<Record<string, ReadonlyArray<number>>> | undefined) => number): void
+export declare function visitsLenRecordOrNone(visit: (r: Readonly<Record<string, { readonly length: number }>> | undefined) => number): void
+export declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Record<string, ReadonlyArray<number>>>, number]) => number): void
+export declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<string, { readonly length: number }>>, number]) => number): void
+export declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, ReadonlyArray<number>>>>) => number): void
+export declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, { readonly length: number }>>>) => number): void

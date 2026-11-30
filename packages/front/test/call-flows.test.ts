@@ -1061,10 +1061,19 @@ describe("an argument the mapper does not map is related by its checker type, no
     // A union of two Maps: each member maps and is related as a mapped argument is (R1, or the Map comparison of the declared reading).
     ["unionMapArrays", "takesNestedMap", "m", `(Map<string, readonly number[]> | ReadonlyMap<string, number[]>) into its parameter type Len${through("T")} at \`(value)\`: the value there is an array`, xss],
     ["unionLenMapArrays", "takesLenMap", "m", "(Map<string, readonly number[]> | ReadonlyMap<string, number[]>) into its parameter type Map<string, Len> at `(value)`: the value there is an array", xss],
+    // A callback the mapper does not map: what the callee passes (the record's values, arrays) against the callback's own parameter (R6).
+    ["visitsArrays", "visitsArrayRecord", "(r: Readonly<Record<string, Len>>) => Object.keys(r).length", "((r: Readonly<Record<string, Len>>) => number) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
+    ["visitsArraysOrNone", "visitsArrayRecordOrNone", "(r: Readonly<Record<string, Len>> | undefined) => (r === undefined ? 0 : 1)", "((r: Readonly<Record<string, Len>> | undefined) => 0 | 1) into its parameter type Len at `(param 1).(value)`: the value there is an array", xss],
+    ["visitsArrayPair", "visitsArrayRecordPair", "(p: readonly [Readonly<Record<string, Len>>, number]) => p[1]", "((p: readonly [Readonly<Record<string, Len>>, number]) => number) into its parameter type Len at `(param 1).[].(value)`: the value there is an array", xss],
+    ["visitsArrayList", "visitsArrayRecordList", "(rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length", "((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => number) into its parameter type Len at `(param 1).(type argument 1).(value)`: the value there is an array", xss],
     // The controls: the same callees with `Len` values (and keys), accepted.
     ["lenRecordLens", "takesLenRecord", "r", undefined, lens],
     ["nestedRecordLens", "takesNestedRecord", "r", undefined, lens],
     ["lenKeyMapLens", "takesLenKeyMap", "m", undefined, lens],
+    ["visitsLens", "visitsLenRecord", "", undefined, lens],
+    ["visitsLensOrNone", "visitsLenRecordOrNone", "", undefined, lens],
+    ["visitsLenPair", "visitsLenRecordPair", "", undefined, lens],
+    ["visitsLenList", "visitsLenRecordList", "", undefined, lens],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, flow, value) => {
@@ -1119,10 +1128,16 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     const found = await outcomes()
     const refused = ["iterArrays", "iterTupleArray", "boundArray", "boundString", "chainedArrays", "secondArrays", "manyArrays", "circularArray", "explicitEmpty", "explicitUnknown",
       // T-FLOW-29: through the constraint where the declared parameter mentions the type parameter.
-      "nestedArrays", "nestedBoxArray", "nestedMakerArray", "eitherArray", "nestedCircular", "nestedMapArrays", "nestedIndexArrays"]
+      "nestedArrays", "nestedBoxArray", "nestedMakerArray", "eitherArray", "nestedCircular", "nestedMapArrays", "nestedIndexArrays",
+      // T-FLOW-33: a callback the detached mapper does not map is related by its checker type, not skipped.
+      "visitsArrayRecord", "visitsArrayRecordOrNone", "visitsArrayRecordPair", "visitsArrayRecordList"]
     const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen", "nestedMapLens", "nestedIndexLens"]
+    // T-FLOW-33's controls: the relation accepts them (`call-flows.test.ts` rows above), and the external's signature is then refused by the
+    // mapper (its callback parameter is an unresolved mapped type), so no control of these shapes is extracted end to end.
+    const unmappedSignature = ["visitsLenRecord", "visitsLenRecordOrNone", "visitsLenRecordPair", "visitsLenRecordList"]
     expect(Object.fromEntries(refused.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(refused.map((name) => [name, "refused:TSL-E305"])))
     expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "extracted:"])))
-    expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted].sort())
+    expect(Object.fromEntries(unmappedSignature.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(unmappedSignature.map((name) => [name, "refused:TSL-E106"])))
+    expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted, ...unmappedSignature].sort())
   })
 })
