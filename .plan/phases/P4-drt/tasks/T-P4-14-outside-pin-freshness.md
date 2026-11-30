@@ -3,7 +3,7 @@ id: T-P4-14
 title: "DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate)"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf10-impl-T-P4-14
 claimed_at: 2026-11-30T05:03:33Z
 size: S
@@ -85,3 +85,22 @@ Found by the review of T-P4-13 (finding F4). The outside pin (EL-COMP-009 §8.6)
 - Deviations: none from the Goal/ADR; acceptance 3 is met by stating the list and the recommendation, not by the plan commit (it edits other tasks' files: a plan decision for the orchestrator).
 - Open: the follow-up plan commit / superseding D-11 decision above; T-P0-53 (claimed, touches TSIR goldens) must re-pin when it lands after this.
 - Next: reviewer: after rebasing, if main moved corpus TSIR, `drt: STALE PIN` will fail check-step 80 and the freshness test: re-pin (`pnpm ts-lean drt --profile pr --out <tmp>`, copy pr.json) and commit `T-P4-14: re-pin pr.json after rebase`.
+
+### 2026-11-30T06:25Z · wf10-rev-T-P4-14 · review → done
+- Reviewed (§9, reviewer distinct from the implementer, nothing taken from the implementer's log): diff vs Deliverables / Out of scope / Pitfalls and §7; files changed = touches exactly (`git diff --stat main...HEAD`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Acceptance re-run (clean branch tree):
+  - `pnpm vitest run packages/drt/test/run.test.ts packages/cli/test/drt-gate.test.ts` → exit 0, 82 passed.
+  - check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0, "103 declaration(s) held ..., 0 rise(s), 0 stale module(s), 0 unpinned", PASS.
+  - Independent re-pin `pnpm ts-lean drt --profile pr --no-build --out .tmp/rev-repin` → exit 0; `cmp` with the committed `.reports/tsl/drt/pr.json` → byte-identical (determinism and pin correctness).
+  - The hole was real: the new code against main's pin (`--pin` = `git show main:.reports/tsl/drt/pr.json`) → exit 1, 8 STALE PIN lines (apps/json-keys.ts new; ledger-service, number-guard-erasure, payment-service, policy-trees, predicate-agreement, predicate-tree, volume-quote changed), 61 held, 42 unpinned.
+  - Re-pin justification checked: old→new pin per declaration: 94 same (cases/ok/throw/outside identical), 9 new (json-keys), 0 removed, 0 rises.
+  - Acceptance 3: the 12-task list reproduced independently (open tasks whose touches include TSIR goldens, fixtures/apps, the Lean corpus or the digest: T-P0-27, T-P0-31, T-P0-45, T-P0-53, T-P0-57, T-P2-25, T-P2-26, T-P2-31, T-P2-42, T-P2-60, T-P5-03b, T-OUT-24) → matches.
+- Deviations judged: (1) acceptance 3 asks for the consequence to be stated; it is, with a list that matches; the plan commit / superseding D-11 decision is correctly left to the orchestrator (it edits other tasks' files) — accepted, follow-up stays Open. (2) new and removed modules also fail, no waiving flag: within "decide and document", documented in §8.6 and the help — accepted. (3) the implementer's "pnpm check" box rested on a baseline-only run; superseded by the reviewer run below. (4) rebase: fine; re-rebased by the reviewer.
+- Mutations (independent; 9 run, 8 killed, 1 survivor):
+  - run.ts: R2 stale only when both hashes set (new/removed missed) → killed; R3 only new modules → killed; R4 swap pinned/now → killed; R1 drop `.sort()` on the union of paths → SURVIVED (nit: the run.test "Sorted by path, whatever order the lists are in" input [pin a,b; run c,a] is already in sorted insertion order; a new module that sorts before a pinned one, e.g. apps/0.ts together with a changed module, would kill it. Output ordering only, no gate effect; not a bounce).
+  - drt.ts: C1 exit code ignores stale → killed; C2 printed PASS/FAIL ignores stale → killed; C3 `pinHolds` ignores stale → killed; C4 swap the new/removed messages → killed.
+  - tests: T1 the "changed" fixture keeps the real hash → the stale test fails (killed); T2 put main's old ledger-service hash back into pr.json → "the committed pin is fresh" fails (killed).
+- Cheap gates (branch): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (warnings: stale tracker on a branch, T-P2-33 spec/README.md append-only overlap); `node spec/scripts/check-registries.mjs && check-links.mjs && check-ccr.mjs` exit 0 (248 registered, 248 cited).
+- Rebase: onto main 9e03513b (T-PS-23: plan files only). R4: the task lists no D-11 artifact; `pr.json` (outside D-11) verified byte-identical by the independent re-pin, and the main delta moves no corpus input.
+- Full run (rebased tree, once, detached): `pnpm check` → exit 1; vitest 4 failed / 11878 passed: the 3 KNOWN-FAILURE evaluate-decision.differential + `packages/translate/test/scale-translate.test.ts` "20,000 locals in one function" (ratio 3.18 > 3, a timing test in a package this diff does not touch); re-run alone → 5/5 passed (loadavg 20.43 31.45 38.63; during the full run ~44). Every other of the 90 steps ok, including 80-drt-pr (103 held, 0 rise, 0 stale, 0 unpinned). baseline-only: yes.
+- Open: the orchestrator's follow-up (pr.json into the 12 tasks' touches with ordering, or a superseding D-11 decision); T-P0-53 (claimed) must re-pin when it lands. Nit: the R1 sort survivor above.
