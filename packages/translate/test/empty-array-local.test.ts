@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
@@ -19,7 +20,7 @@ const FUNCTIONS = ["plainEmpty", "stringEmpty", "nestedEmpty", "spreadEmpty", "g
 const OPTIONAL = ["optUndefEmpty", "optNullEmpty", "optUndefOne", "optCondEmpty", "optReturnEmpty", "useOptReturn", "countOpt", "useOptParam", "useOptField"]
 const AMBIGUOUS = "optAmbiguousEmpty"
 
-async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string }[] }> {
+async function fixture(): Promise<{ mod: TsirModule; outcomes: readonly { decl: string; status: string; codes?: readonly string[] }[] }> {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
   return { mod: program.modules.find((m) => m.path === REL) as TsirModule, outcomes }
 }
@@ -121,7 +122,7 @@ describe("an empty array literal into an optional or nullable slot lands as `som
     const refused = outcomes.find((o) => o.decl === `v:${REL}#${AMBIGUOUS}`)
     expect(refused?.status).toBe("refused")
     expect(refused?.codes).toEqual(["TSL-E116"])
-    const source = (await import("node:fs")).readFileSync(join(REPO, REL), "utf8")
+    const source = readFileSync(join(REPO, REL), "utf8")
     const literal = source.indexOf("= []", source.indexOf(`function ${AMBIGUOUS}`)) + 2
     const located = program.diagnostics.filter((d) => d.code === "TSL-E116" && d.span.file === REL)
     expect(located.map((d) => [d.span.start, d.span.end])).toEqual([[literal, literal + 2]])
