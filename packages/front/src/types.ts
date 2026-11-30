@@ -2244,6 +2244,18 @@ function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file:
   if (typeof name === "string" && !(panic instanceof InfiniteLiteralTypeError)) {
     caches(ctx).aliases.set(name, diagnostic)
     caches(ctx).unreadable.add(name)
+    // T-CHK-47 (C09.50): a set-aside enum never reached pass 3, so its members are in no refused-enum key, and a type that
+    // names them (`Mixed.A`, `Mixed.A | Mixed.B`, `Mixed.A | "z"`) would map as the bare string literals. Its keys are
+    // recorded as pass 3 records a refused enum's, from the syntax alone (no checker read: this runs after the pass succeeded).
+    if (statement.kind === SyntaxKind.EnumDeclaration) {
+      caches(ctx).refusedEnums.add(name)
+      for (const member of (statement as EnumDeclaration).members) {
+        const memberName = (member.name as unknown as { readonly text?: unknown }).text
+        if (typeof memberName !== "string") continue
+        caches(ctx).refusedEnums.add(memberName)
+        caches(ctx).refusedEnums.add(`${name}.${memberName}`)
+      }
+    }
   }
 }
 

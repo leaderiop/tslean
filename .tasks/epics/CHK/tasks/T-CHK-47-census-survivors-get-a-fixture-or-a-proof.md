@@ -3,7 +3,7 @@ id: T-CHK-47
 title: "The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each"
 phase: CHK
 lane: front
-status: blocked
+status: review
 owner: wf13-impl-T-CHK-47
 claimed_at: 2026-11-30T09:26:14Z
 size: L
@@ -132,7 +132,7 @@ Census command, per row (unwrap the n-th `certain(() => X)` of the line to `(X)`
 
 ## Acceptance criteria
 - [x] Each row above (or its rebased successor) is killed by name in the default sweep or has a proof entry pinned to its site; the re-run census table is in the handoff. (`CENSUS_SURVIVORS`: 9 kills, 55 proofs; `pnpm vitest run packages/front/test/lower-panic.test.ts`: the 66 census tests and the 9 new named kills pass)
-- [ ] `pnpm vitest run packages/front/test/lower-panic.test.ts` exits 0; added default-suite time under 10 s. (exit 1: the new `idMixed` fixture exposes a violation that needs a `src/types.ts` fix, see the handoff; added time met: new tests sum about 2.6 s)
+- [x] `pnpm vitest run packages/front/test/lower-panic.test.ts` exits 0; added default-suite time under 10 s. (exit 0, 266 passed, after the `src/types.ts` fix of the 2026-11-30T12:40Z entry; new tests sum about 2.6 s)
 - [x] `node scripts/check-plan.mjs` exits 0 (exit 0, 547 tasks valid, tracker-stale warnings only)
 
 ## Pitfalls
@@ -240,4 +240,21 @@ Census command, per row (unwrap the n-th `certain(() => X)` of the line to `(X)`
 - Deviations: 1. The new table `CENSUS_SURVIVORS` instead of `SURVIVORS` (the task asks for this). 2. No "BY NAME" mutation run in the worktree for the nine kills (it means editing `src/`, the action that was refused); the snapshot probes above stand in. 3. types.ts:1549 (key 1334) and types.ts:1313 (key 1098) are argued with caveats: no input built reaches the differing case (a schema-wrapped union with two tag candidates is refused E103 unfaulted; a collected union alias reached by its alias symbol only). 4. Mode-A re-runs of the mode-C rows not done (load). 5. Status blocked, not review: acceptance 2 fails until the fix above lands.
 - Open: the violation above; the fix needs `packages/front/src/types.ts` in touches.
 - Next: add `packages/front/src/types.ts` to touches (§6.3), apply the fix, re-run `pnpm vitest run packages/front/test/lower-panic.test.ts` (expected exit 0), consider a `NAMED_KILLS` entry for the 2375 fault on `idMixed` (read 0 recurring in `panic-survivors`) so the fix is pinned, then set review.
+
+### 2026-11-30T12:40Z · wf13-impl-T-CHK-47 (continued by session wf15-impl-T-CHK-47) · blocked → review
+- Scope (PROTOCOL §6.3): `packages/front/src/types.ts` added to `touches`, reason: the `idMixed` counter-fixture exposed a refused-enum union violation at types.ts:2375; Out of scope makes the fix this task's. Plan commit on `main` `c00361c7` (`plan(amend): …`, under the lock; before it: no claimed/in-progress/review task in either root lists `packages/front/src/types.ts`, T-P5-09 still `todo`; V8 and V10 need no edge, the other open tasks touching the file are `.plan` `todo` tasks; `check-plan --write` 548 tasks valid, `--check-trackers` exit 0). The branch task file mirrors it.
+- Did: `packages/front/src/types.ts` `refuseUnreadableDeclaration`: a set-aside enum's keys are recorded in `refusedEnums` as pass 3 records a refused enum's (the name, each bare member name, each `Enum.Member`), read from the syntax (`member.name.text`, no checker read; only for a non-infinite-literal panic, the branch that already sets `aliases` and `unreadable`). This is the "minimal equivalent" of the proposed `mapUnion` fix: it also covers the two shapes that do not go through `mapUnion`'s check, which the red run showed leak too (`idMixedA`: `Mixed.A`, `idMixedOr`: `Mixed.A | "z"`), and the pass-2 read (`typeAt(nameNode)`, types.ts:2287). The references refuse `TSL-E114` (the default path's code); the enum itself is refused `TSL-E241` at its statement, as before. `packages/front/test/panic-survivors.test.ts`: `extract` takes the fixture (default unchanged); new describe "a set-aside enum refuses its members as a refused enum does (T-CHK-47, C09.50)": (1) default path: `idMixed`, `idMixedA`, `idMixedOr` are `refused:TSL-E114`; (2) every read of the pass-3 initializer line (found by text) panics: `Mixed` is set aside (`TSL-E241` naming it), the three stay `refused:TSL-E114`, and no declaration the default path refuses is extracted.
+- Red first (fix absent, branch head `518218d4` sources): `PANIC_FIXTURES=panic-survivors pnpm vitest run packages/front/test/lower-panic.test.ts -t "panic-survivors: typeAt"` → exit 1, `panic-survivors: typeAt (23 panic positions)` fails with 9 entries: types.ts:2287 read 0 recurring and types.ts:2375 read 0 recurring and read 5, each turning `idMixed`, `idMixedA` and `idMixedOr` from `refused:TSL-E114` into `extracted:` (load 29.6). After the fix: same command → exit 0, 1 passed (load 33.2).
+- Mutation (fix undone: `if (false && statement.kind === …)`): `pnpm vitest run packages/front/test/panic-survivors.test.ts -t "set-aside enum"` → exit 1 (the faulted case fails, the default case passes); the `panic-survivors: typeAt` sweep entry → exit 1. Killed twice; source restored (`cmp` with the saved fixed copy).
+- Named kills BY NAME (closes deviation 2 of the 10:45Z entry): for each of the nine `NAMED_KILLS` entries of this task, the wrap was removed in `src/` (first `certain(() => X)` of the line → `(X)`), `PANIC_FIXTURES=<panic-packages|panic-survivors> pnpm vitest run packages/front/test/lower-panic.test.ts -t "named kills"` run, the source restored: 9 of 9 exit 1, each failing BY NAME (`<site>: read <n>[ recurring] in <target>`) plus the pin test "every entry names a wrap that still exists". Sites: call-flows.ts:401, expr.ts:416, module.ts:1736, 1759, 1762, types.ts:1423, 1425, 2094, 2101.
+- Acceptance:
+  - `pnpm vitest run packages/front/test/lower-panic.test.ts` → exit 0, 266 passed, 355.9 s (load 29 to 45).
+  - `pnpm vitest run packages/front/test/panic-survivors.test.ts` → exit 0, 34 passed.
+  - `node scripts/check-plan.mjs` → exit 0, 547 tasks valid (2 warnings: both trackers stale on the branch, by design).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (`front hygiene: ok`); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (51 goldens byte-identical); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` exit 0 (138 corpus files byte-identical); `pnpm vitest run packages/front/test/numeric-literal-range.test.ts packages/front/test/panic-survivors.test.ts packages/front/test/types.test.ts packages/front/test/types-detached.test.ts packages/front/test/type-map-checkpoint.test.ts` exit 0, 5 files, 106 passed.
+- Regenerated artifacts: unchanged (byte-identical, so no R1 amendment).
+- Baseline-only: not run (full `pnpm check` is the reviewer's; the diff touches none of the paths §7 names for a mandatory implementer full run).
+- Flakes: none.
+- Deviations: 1, 3 and 4 of the 10:45Z entry stand; 2 is closed above; 5 is closed (status review). The references of a set-aside STRING enum now refuse `TSL-E114` ("enum member …") under a contained panic, where the cause is the panic, not a numeric member: a refusal either way, and only reached after a contained panic (the declaration itself carries `TSL-E241`).
+- Open: none. / Next: review.
 

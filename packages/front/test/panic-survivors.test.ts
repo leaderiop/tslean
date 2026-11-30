@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import { extractProgram } from "../src/extract.ts"
 import { moduleInitRefusals, presentDeclarations } from "../src/lower/module-init.ts"
@@ -22,7 +23,7 @@ interface Outcome {
 }
 
 /** Extract the fixture; `fault` is asked before every contained read with the stack of the asker and returns whether to make that read panic. */
-async function extract(fault?: (stack: string, index: number) => boolean): Promise<Outcome> {
+async function extract(fault?: (stack: string, index: number) => boolean, fixture: string = FIXTURE): Promise<Outcome> {
   const faults: string[] = []
   let index = 0
   probeNativeReads(
@@ -37,11 +38,11 @@ async function extract(fault?: (stack: string, index: number) => boolean): Promi
         },
   )
   try {
-    const result = await extractProgram(FIXTURE, { repoRoot: root })
+    const result = await extractProgram(fixture, { repoRoot: root })
     const items = new Map<string, string>()
     for (const m of result.program.modules) for (const item of [...m.functions, ...m.constants, ...m.types]) items.set(item.id, JSON.stringify(item))
     return {
-      outcomes: Object.fromEntries(result.outcomes.map((o) => [o.decl.split("fixtures/panic-collect/")[1]!, `${o.status}:${o.codes.join("+")}`])),
+      outcomes: Object.fromEntries(result.outcomes.map((o) => [o.decl.split(`${fixture.replace(/tsconfig\.json$/, "")}`)[1]!, `${o.status}:${o.codes.join("+")}`])),
       items,
       diagnostics: result.program.diagnostics.map((d) => ({ code: d.code, message: d.message, file: d.span.file.split("/").pop()!, line: d.span.line })),
       faults,
@@ -280,4 +281,33 @@ describe("the trust analysis reads a contained panic as the widest answer and th
       }, 240_000)
     }
   }
+})
+
+describe("a set-aside enum refuses its members as a refused enum does (T-CHK-47, C09.50)", async () => {
+  const SURVIVORS = "packages/front/test/fixtures/panic-survivors/tsconfig.json"
+  const base = await extract(undefined, SURVIVORS)
+  // The pass-3 read of an enum member's initializer; found by its text, so the test follows the line when it moves.
+  const types = readFileSync(`${root}/packages/front/src/types.ts`, "utf8").split("\n")
+  const pass3 = types.findIndex((line) => line.includes("const initType = certain(() => ctx.adapter.typeAt(initializer))")) + 1
+  const asker = (stack: string): string =>
+    stack.split("\n").slice(1).find((l) => /\/src\//.test(l) && !l.includes("/src/tsapi.ts")) ?? ""
+
+  it("the default path: a member union, a member and a member beside a literal of a refused enum are TSL-E114", () => {
+    expect(pass3).toBeGreaterThan(0)
+    expect(base.outcomes["input.ts#idMixed"]).toBe("refused:TSL-E114")
+    expect(base.outcomes["input.ts#idMixedA"]).toBe("refused:TSL-E114")
+    expect(base.outcomes["input.ts#idMixedOr"]).toBe("refused:TSL-E114")
+  })
+
+  it("a panic at the enum's initializer read sets `Mixed` aside, and `Mixed.A | Mixed.B`, `Mixed.A` and `Mixed.A | \"z\"` stay TSL-E114, never the bare string literals", async () => {
+    const faulty = await extract((stack) => new RegExp(`/src/types\\.ts:${pass3}:`).test(asker(stack)), SURVIVORS)
+    expect(faulty.faults.length).toBeGreaterThan(0)
+    expect(faulty.diagnostics.some((d) => d.code === "TSL-E241" && d.message.includes("Mixed"))).toBe(true)
+    expect(faulty.outcomes["input.ts#idMixed"]).toBe("refused:TSL-E114")
+    expect(faulty.outcomes["input.ts#idMixedA"]).toBe("refused:TSL-E114")
+    expect(faulty.outcomes["input.ts#idMixedOr"]).toBe("refused:TSL-E114")
+    // Nothing the default path refuses is accepted.
+    const accepted = Object.entries(base.outcomes).filter(([decl, outcome]) => outcome.startsWith("refused") && faulty.outcomes[decl] === "extracted:")
+    expect(accepted).toEqual([])
+  })
 })
