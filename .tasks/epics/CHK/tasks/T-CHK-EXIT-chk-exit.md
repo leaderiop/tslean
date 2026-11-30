@@ -3,9 +3,9 @@ id: T-CHK-EXIT
 title: "Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CHK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf16-impl-T-CHK-EXIT
+claimed_at: 2026-11-30T22:09:45Z
 size: S
 priority: normal
 depends_on: [T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45, T-CHK-46, T-CHK-47]
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-256
 decision: [D-09, D-10]
 findings: []
 fulfils: []
