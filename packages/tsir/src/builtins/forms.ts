@@ -810,8 +810,8 @@ export function deriveLibCallForm(expr: LibCall, types: TypeResolver): ReturnTyp
   const args = expr.args.map((a) => a.type)
   const call: FormCall =
     payload === null
-      ? { receiver: expr.receiver === null ? null : expr.receiver.type, args, result: expr.type }
-      : { receiver: payload, args, result: memberResultOf({ ref }, payload, args, expr.type, types) }
+      ? { receiver: expr.receiver === null ? null : expr.receiver.type, args, result: expr.type, argExprs: expr.args }
+      : { receiver: payload, args, result: memberResultOf({ ref }, payload, args, expr.type, types), argExprs: expr.args }
   return selectForm(builtinRow(ref), call, types)
 }
 
