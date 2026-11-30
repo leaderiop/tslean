@@ -3,7 +3,7 @@ id: T-P0-63
 title: "Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf9-impl-T-P0-63
 claimed_at: 2026-11-30T02:52:48Z
 size: M
@@ -162,3 +162,22 @@ Today the lowering refuses every in-place write (TSL-E313/E314, T-P0-47). `local
 - Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 527 valid, 1 warning (the tracker is stale on the branch, as expected). No tracker edits. The diff touches only `touches` and this task file.
 - Protocol conflict (reported, not resolved): the task text for this run says up to 10 agents share the machine, but PROTOCOL §14 caps concurrent task agents at 5. The protocol wins. This agent ran one heavy command at a time.
 - Open: unchanged. The parameter reassigned to an allocation should be filed for T-P3-05.
+
+### 2026-11-30T04:33Z · wf9-rev-T-P0-63 · review → in-progress (changes requested, round 3)
+- Reviewed `main...tsl/T-P0-63-ownership-escape-precision-2` at 9f408d00 (main 544d89ff; not rebased, not approving). Round-3 diff: tests only (`input.ts` +2 fixtures, `ownership-local.test.ts`); `local.ts` unchanged. Tracker diff on the branch: empty. Files changed: only `touches` plus this task file.
+- Re-run: `pnpm vitest run packages/front` → 90 files, 6002 passed. Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 527 valid, 1 warning (stale tracker on the branch, expected); `gen-tsir-goldens.mjs --check` → 50 byte-identical; `gen-corpus-lean.mjs --check` → 135 byte-identical. Full `pnpm check` not run (not approving). Load average 18–25.
+- Deviations: the nit (selfStored mutation equivalent) accepted: I found no distinguishing shape either. The §14 agent-cap conflict: noted, the protocol wins.
+- Independent mutations of `local.ts` against `ownership-local.test.ts` (1501 tests), each alone, file restored after:
+  - `break` after `seen.add(target)` (F3) → 2 fail (killed);
+  - binding store attributed only when `!value.unknown` (F4) → 2 fail (killed);
+  - binding store attributed with `path` instead of `null` → 1 fail (killed);
+  - `record`: `unknown: value.unknown` (drop `|| self`) → 4 fail (killed);
+  - `below`: drop `path === null` → 5 fail (killed);
+  - held-contents filter without `precedes(root, [st.anchor])` → 3 fail (killed);
+  - `stores.push` keeps `path` for a self store → 4 fail (killed);
+  - **binding store attributed only when `value.locals.size > 0` → 0 fail (SURVIVOR).** The F4 control's value `firstOr(ps)` carries the local `ps` as well as `unknown`, so no test stores an unknown-only value through a binding. Under this mutation these TS-extracted shapes become ACCEPTED (TSL-E300 on the branch as written):
+    `const shared: Item = { n: 0 }; const mk = (): Item => shared;` then `() => { const xs: Boxed[] = [{ a: { n: 0 } }]; for (const it of xs) it.a = mk(); for (const it of xs) it.a.n = 1; return xs }`, and the same with `it.a = shared`. Node: `shared.n` is 1 after one call (a later `mk()` sees it; value semantics: 0).
+- Public-interface probes (TS-extracted, branch as written): a three-level nested binding store then write → TSL-E300; an `if` / `else` store and write through one binding inside the loop → TSL-E300 (back-edge joins the arms); a fresh literal stored through a binding then written → accepted.
+- Findings (blocking, test only; no code change expected):
+  - [ ] **F5, test gap (mutation survivor).** Add a control that stores a value with unknown contents and NO locals through a binding (a module-level constant, or a call with no local arguments such as `mk()` above), then writes below it through a binding, expected TSL-E300; preferably one fixture extracted from TS plus the synthetic form. Re-run the `value.locals.size > 0` mutation and record it killed.
+- baseline-only: n/a (no full run).
