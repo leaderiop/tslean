@@ -1022,8 +1022,8 @@ describe("a package callee whose parameter is a constrained type parameter, end 
     const found = await outcomes()
     const refused = ["iterArrays", "iterTupleArray", "boundArray", "boundString", "chainedArrays", "secondArrays", "manyArrays", "circularArray", "explicitEmpty", "explicitUnknown",
       // T-FLOW-29: through the constraint where the declared parameter mentions the type parameter.
-      "nestedArrays", "nestedBoxArray", "nestedMakerArray", "eitherArray", "nestedCircular"]
-    const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen"]
+      "nestedArrays", "nestedBoxArray", "nestedMakerArray", "eitherArray", "nestedCircular", "nestedMapArrays", "nestedIndexArrays"]
+    const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen", "nestedMapLens", "nestedIndexLens"]
     expect(Object.fromEntries(refused.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(refused.map((name) => [name, "refused:TSL-E305"])))
     expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "extracted:"])))
     expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted].sort())

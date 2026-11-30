@@ -81,7 +81,7 @@ const FIXTURES: readonly Target[] = [
   // T-CHK-13 (T-CHK-18 amendment): an empty tuple rest and a union-of-tuples rest on an external, in a package materialized in a temporary directory.
   { fixture: "panic-packages", package: "rest" },
   // T-FLOW-22: a package callee whose parameters are constrained, unconstrained and circularly constrained type parameters, so a lost `declaredSignature`, `baseConstraint` or `declaresConstraint` read is never accepted.
-  // T-FLOW-29: and package callees whose parameters MENTION one (`ReadonlyArray<T>`, `Box<T>`, `() => T`, `T | U`), so a lost `typeArgumentsOf` or `mentionsTypeParameter` read, or one of the declared reading's walk, is never accepted.
+  // T-FLOW-29: and package callees whose parameters MENTION one (`ReadonlyArray<T>`, `Box<T>`, `() => T`, `T | U`, `ReadonlyMap<string, T>`, `{ [k: string]: T }`), so a lost `typeArgumentsOf` or `mentionsTypeParameter` read, or one of the declared reading's walk, is never accepted.
   { fixture: "generic-constraint", package: "package" },
   // T-CHK-13: the type collection and the service-port table (a port the checker cannot read is refused alone).
   { fixture: "panic-collect" },

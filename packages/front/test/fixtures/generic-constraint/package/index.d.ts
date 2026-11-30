@@ -30,3 +30,8 @@ export declare function nestedVisitorLens<T extends { readonly length: number }>
 export declare function eitherArray<T extends { readonly length: number }, U>(x: T | U, t: T, u: U): void
 export declare function eitherLen<T extends { readonly length: number }, U>(x: T | U, t: T, u: U): void
 export declare function nestedCircular<T extends U, U extends T>(xs: ReadonlyArray<T>): void
+// A Map's values and an index signature's values (R1's Map comparison in the declared reading).
+export declare function nestedMapArrays<T extends { readonly length: number }>(m: ReadonlyMap<string, T>): void
+export declare function nestedMapLens<T extends { readonly length: number }>(m: ReadonlyMap<string, T>): void
+export declare function nestedIndexArrays<T extends { readonly length: number }>(x: { readonly [k: string]: T }): void
+export declare function nestedIndexLens<T extends { readonly length: number }>(x: { readonly [k: string]: T }): void

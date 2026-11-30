@@ -30,3 +30,7 @@ export const nestedVisitorLens = (ls: ReadonlyArray<Len>): void => s.nestedVisit
 export const eitherArray = (xs: ReadonlyArray<number>, l: Len): void => s.eitherArray(xs, xs, l)
 export const eitherLen = (l: Len): void => s.eitherLen(l, l, l)
 export const nestedCircular = (xss: Xss): void => s.nestedCircular(xss)
+export const nestedMapArrays = (m: ReadonlyMap<string, ReadonlyArray<number>>): void => s.nestedMapArrays(m)
+export const nestedMapLens = (m: ReadonlyMap<string, Len>): void => s.nestedMapLens(m)
+export const nestedIndexArrays = (x: { readonly [k: string]: ReadonlyArray<number> }): void => s.nestedIndexArrays(x)
+export const nestedIndexLens = (x: { readonly [k: string]: Len }): void => s.nestedIndexLens(x)
