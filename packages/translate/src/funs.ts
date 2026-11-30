@@ -221,7 +221,10 @@ export function elaborationDepth(block: readonly string[]): number {
   const lines = block.flatMap((l) => l.split("\n")).filter((l) => l.trim() !== "")
   const indent = (l: string): number => l.length - l.trimStart().length
   let deepest = 0
-  const walk = (from: number, to: number, base: number): void => {
+  // `items`: the block is the items of a list literal (the element that holds it ends with `[`, T-OUT-23's flat chains,
+  // `thunkList` in `expr.ts`): Lean elaborates a list literal as a balanced tree, so each item starts at the block's
+  // base instead of after the items before it.
+  const walk = (from: number, to: number, base: number, items = false): void => {
     const level = indent(lines[from]!)
     let depth = base
     // the flat chain the element belongs to: the depth of its `if` and how many `else if` rungs came so far
@@ -245,8 +248,8 @@ export function elaborationDepth(block: readonly string[]): number {
         inner = at + NEST_COST
       }
       deepest = Math.max(deepest, at)
-      if (end > i + 1) walk(i + 1, end, inner)
-      depth += cost
+      if (end > i + 1) walk(i + 1, end, inner, text.endsWith("["))
+      depth = items ? base : depth + cost
       i = end
     }
     deepest = Math.max(deepest, depth)

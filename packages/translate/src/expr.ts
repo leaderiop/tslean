@@ -462,6 +462,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       return { bindings: inner.bindings, doc: raw(`(!${arg(testDoc(inner.doc, expr.arg.type, ctx))})`) }
     }
     case "logic": {
+      // T-OUT-23: a long chain of one operator is emitted flat (`flatChain`), not one nesting level per operand.
+      const chain = flatChain(expr, ctx)
+      if (chain !== undefined) return chain
       if (expr.op === "nullish") {
         const optionRight = isOptionType(expr.r.type) || isNilType(expr.r.type)
         // `a ?? b` with a left operand that is never `null`/`undefined` (`(a, x) => x ?? a` over `number` elements, whose
@@ -510,13 +513,7 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
       }
       if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, ctx)
-      if (r.bindings.length === 0) {
-        return { bindings: l.bindings, doc: paren(binop(expr.op === "and" ? "&&" : "||", l.doc, r.doc)) }
-      }
-      const bound = bindMonadic(expr.op, "", ctx)
-      const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
-      const [thenLines, elseLines] = expr.op === "and" ? [rLines, ["pure false"]] : [["pure true"], rLines]
-      return { bindings: [...l.bindings, ...conditionalBinding(bound, render(l.doc), thenLines, elseLines)], doc: ident(bound.name) }
+      return boolLogic(expr.op, l, r, ctx)
     }
     case "cond": {
       const tested = emitExpr(expr.test, ctx)
@@ -1102,8 +1099,11 @@ function presentPayloads(list: string, ctx: DeclarationScope): string {
  * element read `xs[i]` over `(W | undefined)[]` is already `Option W`, T-BLT-15): an absent `a` and an absent `b` are
  * one `none`, never `some none`. `b`'s bindings run inside the `none` arm only. */
 function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission {
-  const l = emitExpr(expr.l, ctx)
-  const r = emitExpr(expr.r, ctx)
+  return nullishOf(emitExpr(expr.l, ctx), emitExpr(expr.r, ctx), ctx)
+}
+
+/** `a ?? b` over option operands at an option result, from the operands' emissions. */
+function nullishOf(l: Emission, r: Emission, ctx: DeclarationScope): Emission {
   const v = ctx.names.fresh("present")
   if (r.bindings.length === 0) {
     return { bindings: l.bindings, doc: raw(`(match ${render(l.doc)} with | some ${v} => some ${v} | none => ${render(r.doc)})`) }
@@ -1119,6 +1119,105 @@ function optionNullish(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: De
     ],
     doc: ident(bound.name),
   }
+}
+
+/** `a || b` / `a && b` over boolean operands, from the operands' emissions: `b` runs only on the path that reaches it. */
+function boolLogic(op: "and" | "or", l: Emission, r: Emission, ctx: DeclarationScope): Emission {
+  if (r.bindings.length === 0) {
+    return { bindings: l.bindings, doc: paren(binop(op === "and" ? "&&" : "||", l.doc, r.doc)) }
+  }
+  const bound = bindMonadic(op, "", ctx)
+  const rLines = [...r.bindings, `pure ${arg(r.doc)}`]
+  const [thenLines, elseLines] = op === "and" ? [rLines, ["pure false"]] : [["pure true"], rLines]
+  return { bindings: [...l.bindings, ...conditionalBinding(bound, render(l.doc), thenLines, elseLines)], doc: ident(bound.name) }
+}
+
+/** T-OUT-23 (C10.20, D-05): from how many operands a chain of one logical operator (or rungs an `else if` ladder,
+ * `stmt.ts`) is emitted flat. Lean elaborates the nested emission one level per operand: a left-nested `||` / `&&` / `??`
+ * term (`((a || b) || c)`, `match (match a with …) with …`) fails with `maximum recursion depth has been reached` at
+ * about 200 operands, the bind chain of fallible operands (`let or_N ← if or_M then … else do …`) at about 250, and an
+ * `else if` ladder (each `else` holding the next test and `if`) at about 65 rungs; the module fails whole. Real code is
+ * far below this bound (qadi's longest `||` chain is 3, its longest ladder 4), so every chain under it keeps the nested
+ * emission byte for byte. */
+export const FLAT_CHAIN_MIN = 8
+
+/** Does a binding line write a local (an assignment, a backward call's write-back, `xs := xs.push …`)? Such lines must
+ * stay in the enclosing `do` block, where the local is `let mut`: in a thunk ({@link thunkList}) Lean rejects them. The
+ * test is on the text and conservative: any `name := …` that is not a `let`. */
+export function writesLocal(lines: readonly string[]): boolean {
+  return lines.some((line) => line.split("\n").some((l) => /^\s*(?!let\b)[^\s|(]+ := /.test(l)))
+}
+
+/** A flat chain's evaluation: `head [thunk, …]`, one `fun (_ : Unit) => do` per item, its bindings, then `pure <value>`.
+ * The list is an argument of a core combinator that runs the thunks left to right and stops at the first decisive one
+ * (`List.anyM`, `List.allM`, `List.findSomeM?`), so each item runs exactly when the nested emission would have run it.
+ * Lean elaborates a list literal of any length as a balanced tree, so the depth no longer grows with the items; the
+ * depth estimate (`elaborationDepth`, `funs.ts`) reads the items of a line ending in `[` side by side. */
+export function thunkList(head: string, items: readonly { readonly bindings: readonly string[]; readonly value: string }[]): readonly string[] {
+  const lines = [`${head} [`]
+  items.forEach((item, i) => {
+    lines.push("    fun (_ : Unit) => do")
+    pushAll(lines, indentBlock([...item.bindings, `pure ${item.value}${i === items.length - 1 ? "]" : ","}`], 6))
+  })
+  return lines
+}
+
+/** The operands of the chain of `expr`'s operator that `expr` heads (both sides: `||`, `&&` and `??` are associative in
+ * value and in evaluation order), or `undefined` when the chain is shorter than {@link FLAT_CHAIN_MIN} or `expr` is not a
+ * chain the flat form covers: boolean `||` / `&&`, and `??` over options at an option result (the {@link optionNullish}
+ * case). An inner node joins the chain only when its flow site, if it is one, converts by the identity (a conversion of its
+ * own would be skipped). */
+function chainOperands(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): readonly TsirExpr[] | undefined {
+  const joins = (e: TsirExpr): e is Extract<TsirExpr, { readonly k: "logic" }> => {
+    if (e.k !== "logic" || e.op !== expr.op) return false
+    if (e.op !== "nullish") return isBoolType(e.l.type) && isBoolType(e.r.type)
+    return !neverNullish(e.l.type, ctx) && (isOptionType(e.r.type) || isNilType(e.r.type)) && e.l.type.k === "option" && e.type.k === "option"
+  }
+  if (!joins(expr)) return undefined
+  const operands: TsirExpr[] = []
+  const collect = (e: TsirExpr, top: boolean): void => {
+    if (joins(e) && (top || identitySite(e, ctx))) {
+      collect(e.l, false)
+      collect(e.r, false)
+    } else operands.push(e)
+  }
+  collect(expr, true)
+  return operands.length >= FLAT_CHAIN_MIN ? operands : undefined
+}
+
+/** Is `e` no flow site, or one whose conversion is the identity (`emitExpr` would leave its emission as it is)? */
+function identitySite(e: TsirExpr, ctx: DeclarationScope): boolean {
+  const site = siteOf(ctx.flows, e)
+  if (site === undefined) return true
+  const converted = conversion(e.type, site.to, { rule: site.rule, path: site.path, calling: true }, ctx)
+  return !(converted instanceof TranslatorRefusal) && converted.k === "identity"
+}
+
+/** T-OUT-23: a long `||` / `&&` / `??` chain ({@link chainOperands}), flat. Its operands are emitted in source order.
+ *  - Every operand after the first is a pure term: the chain is one pure term over a list, `List.or` / `List.and` /
+ *    `List.findSome?` (the first's bindings run first, as before; a pure term has no effect, so evaluating every item
+ *    gives the same value as stopping at the first decisive one).
+ *  - Otherwise one binding runs the operands as thunks, left to right, stopping at the first `true` (`||`), the first
+ *    `false` (`&&`) or the first present value (`??`): `JavaScript`'s short circuit, each operand evaluated at most once.
+ *  - An operand whose bindings write a local cannot move into a thunk ({@link writesLocal}): the chain keeps the nested
+ *    emission. */
+function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: DeclarationScope): Emission | undefined {
+  const operands = chainOperands(expr, ctx)
+  if (operands === undefined) return undefined
+  const emitted = operands.map((o) => emitExpr(o, ctx))
+  const rest = emitted.slice(1)
+  const op = expr.op
+  if (rest.some((e) => writesLocal(e.bindings))) {
+    return rest.reduce((acc, r) => (op === "nullish" ? nullishOf(acc, r, ctx) : boolLogic(op, acc, r, ctx)), emitted[0]!)
+  }
+  if (rest.every((e) => e.bindings.length === 0)) {
+    const items = emitted.map((e) => render(e.doc)).join(", ")
+    const term = op === "nullish" ? `(_root_.List.findSome? (fun o => o) [${items}])` : `(_root_.List.${op} [${items}])`
+    return { bindings: emitted[0]!.bindings, doc: raw(term) }
+  }
+  const combinator = op === "nullish" ? "findSomeM?" : op === "and" ? "allM" : "anyM"
+  const bound = bindMonadic(op, "", ctx)
+  return { bindings: thunkList(`${bound.binding}_root_.List.${combinator} (fun t => t ())`, emitted.map((e) => ({ bindings: e.bindings, value: arg(e.doc) }))), doc: ident(bound.name) }
 }
 
 /** `a || b` / `a && b` over non-boolean operands (ECMA-262 §13.13): the value

@@ -3,7 +3,7 @@ id: T-OUT-23
 title: "A long else-if ladder or || chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf16-impl-T-OUT-23
 claimed_at: 2026-11-30T22:09:20Z
 size: M
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/expr.ts"
+  - "packages/translate/src/funs.ts"
   - "packages/translate/test/expression-chain-depth.test.ts"
   - "packages/translate/test/fixtures/expression-chain-depth/**"
 kpis: []

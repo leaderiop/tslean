@@ -5,7 +5,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
-import { emitExpr, emitIndex, indentBlock, declsOf, iterableList, testDoc, tupleProjection, tyOf } from "./expr.ts"
+import { FLAT_CHAIN_MIN, emitExpr, emitIndex, indentBlock, declsOf, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -389,6 +389,8 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       // A discarded value: only its (fallible) bindings have an effect.
       return discardedBindings(emitExpr(stmt.expr, ctx))
     case "if": {
+      const ladder = ladderOf(stmt)
+      if (ladder.rungs.length >= FLAT_CHAIN_MIN && flow.frame.carry === null) return emitLadder(ladder, ctx, flow)
       const tested = emitExpr(stmt.cond, ctx)
       const cond: Emission = { bindings: tested.bindings, doc: testDoc(tested.doc, stmt.cond.type, ctx) }
       const thenLines = emitBlock(stmt.then, ctx, flow).lines
@@ -437,6 +439,73 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
     default:
       return assertNever(stmt, "TSIR statement")
   }
+}
+
+/** An `if … else if … else if … [else …]` ladder: the rungs (each test and its block, the `if` statements that each `else`
+ * holds alone, in order) and the final `else` block (empty when there is none). */
+interface Ladder {
+  readonly rungs: readonly { readonly cond: TsirExpr; readonly then: readonly TsirStmt[] }[]
+  readonly last: readonly TsirStmt[]
+}
+
+function ladderOf(stmt: Extract<TsirStmt, { readonly k: "if" }>): Ladder {
+  const rungs: { readonly cond: TsirExpr; readonly then: readonly TsirStmt[] }[] = []
+  let at = stmt
+  for (;;) {
+    rungs.push({ cond: at.cond, then: at.then })
+    const next = at.else.length === 1 ? at.else[0]! : undefined
+    if (next === undefined || next.k !== "if") return { rungs, last: at.else }
+    at = next
+  }
+}
+
+/** T-OUT-23 (C10.20, D-05): an `else if` ladder of at least {@link FLAT_CHAIN_MIN} rungs, flat. The nested emission puts
+ * each test and `if` in the `else` of the one before, and Lean's `do` elaborator fails at about 65 rungs; the flat form
+ * has a depth that does not grow with the rungs:
+ *
+ *     let sel_N ← _root_.List.findSomeM? (fun t => t ()) [
+ *         fun (_ : Unit) => do
+ *           <test 0's bindings>
+ *           pure (if <test 0> then some 0 else none),
+ *         …]
+ *     match sel_N with
+ *     | some 0 =>
+ *         <block 0>
+ *     …
+ *     | _ =>
+ *         <the final else, or pure ()>
+ *
+ * `findSomeM?` runs the tests left to right and stops at the first true one, so each test runs exactly when the nested
+ * emission would have run it (once, and only after every earlier test was false), and the `match` runs the one block the
+ * nested `if`s would have run. Tests and blocks are emitted in the nested emission's order (test 0, block 0, test 1, …).
+ * Kept nested: a ladder in a carrying `try` block (whose nested `else` blocks re-declare the carried locals' instance),
+ * and a ladder with a test whose bindings write a local ({@link writesLocal}), which cannot move into a thunk. */
+function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly string[] {
+  const rungs = ladder.rungs.map((rung) => {
+    const tested = emitExpr(rung.cond, ctx)
+    const test = renderDoc(testDoc(tested.doc, rung.cond.type, ctx))
+    return { bindings: tested.bindings, test, then: emitBlock(rung.then, ctx, flow).lines }
+  })
+  const last = ladder.last.length === 0 ? [] : emitBlock(ladder.last, ctx, flow).lines
+  if (rungs.some((rung) => writesLocal(rung.bindings))) {
+    // The nested emission, from the same pieces.
+    const nested = (k: number): readonly string[] => {
+      const rung = rungs[k]!
+      const rest = k + 1 < rungs.length ? nested(k + 1) : last
+      return [...rung.bindings, `if ${rung.test} then`, ...block(rung.then), ...(k + 1 < rungs.length || ladder.last.length > 0 ? ["else", ...block(rest)] : [])]
+    }
+    return nested(0)
+  }
+  const selected = ctx.names.fresh("sel")
+  const lines = [...thunkList(`let ${selected} ← _root_.List.findSomeM? (fun t => t ())`, rungs.map((rung, k) => ({ bindings: rung.bindings, value: `(if ${rung.test} then some ${k} else none)` })))]
+  lines.push(`match ${selected} with`)
+  rungs.forEach((rung, k) => {
+    lines.push(`| some ${k} =>`)
+    pushAll(lines, block(rung.then, 4))
+  })
+  lines.push("| _ =>")
+  pushAll(lines, block(last, 4))
+  return lines
 }
 
 /** The `Option` an index read keeps for `const x = a[i]` (`declaredIndexKeepsOption`), at the declared element type. */
