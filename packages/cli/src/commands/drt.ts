@@ -5,8 +5,8 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { moduleHash } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
-import { isObservabilityWarning, mergeReports, runDrt } from "@ts-lean/drt"
-import type { DrtReport } from "@ts-lean/drt"
+import { isObservabilityWarning, mergeReports, outsideDrift, runDrt } from "@ts-lean/drt"
+import type { DrtReport, OutsideDrift } from "@ts-lean/drt"
 import { readTsirGoldens } from "../corpus.ts"
 import { NIGHTLY_MIN_TOTAL, ORACLE_BUILD_TIMEOUT_ENV, ORACLE_BUILD_TIMEOUT_SECONDS, PR_CASES, boundedToolchain, buildOracleAsync, corpusFunctions, isOracleCommand, oracleBuildTimeoutSeconds, parseOracleBuildTimeout, profileCases, toolchainProblem } from "../pipeline/drt-corpus.ts"
 import { CORPUS } from "../pipeline/layout.ts"
@@ -23,10 +23,19 @@ import type { InterruptGuard } from "../pipeline/oracle-build.ts"
  * deterministic for a given seed (no timings; `--bench` writes the timing
  * record separately).
  *
+ * `--pin <report>` (T-P4-13, EL-COMP-009 §8.6) holds the run to a committed
+ * report of the same run parameters: a declaration whose outside count of a
+ * reason rises above the pinned one fails the gate (`outsideDrift`), so a
+ * translation defect whose only effect is a model failure is not "outside the
+ * model" silently. The check step pins `.reports/tsl/drt/pr.json`; a change
+ * that legitimately raises an outside count re-pins by regenerating that
+ * report (`ts-lean drt --profile pr`) and says why in its handoff.
+ *
  * Exit codes: 0 the gate passes (no divergence, no flaky divergence, no
- * harness error, and the nightly case floor is met); 1 it fails; 2 usage
- * error, unreadable TSIR, or the oracle does not build (or its build outlived
- * the bound: `oracle build timed out after <N>s`).
+ * harness error, no outside count above the pin, and the nightly case floor
+ * is met); 1 it fails; 2 usage error, unreadable TSIR or pin, a pin of other
+ * run parameters, or the oracle does not build (or its build outlived the
+ * bound: `oracle build timed out after <N>s`).
  *
  * SIGINT and SIGTERM (T-RUN-13, as `analyze` since T-RUN-09): the oracle build
  * is asynchronous, so the handler runs while `lake` does; it kills that lake
@@ -51,6 +60,8 @@ export interface DrtArgs {
   /** `--oracle-build-timeout`: the bound on each `lake` call of the oracle build, in seconds; `null`: the environment
    * variable `TSL_ORACLE_BUILD_TIMEOUT`, else the default (`ORACLE_BUILD_TIMEOUT_SECONDS`). */
   oracleBuildTimeout: number | null
+  /** `--pin`: the committed report whose outside counts this run may not exceed (EL-COMP-009 §8.6); `null`: no pin. */
+  pin: string | null
   help: boolean
 }
 
@@ -66,7 +77,7 @@ const parseInteger = (v: string | undefined): number | null => {
 export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
   const args: DrtArgs = {
     profile: "pr", seed: DEFAULT_SEED, cases: null, only: [], jobs: 1, timeoutMs: 5000, oracle: null, build: true,
-    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, help: false,
+    out: ".reports/tsl/drt", root: ".", tsir: CORPUS.goldens, bench: false, verbose: false, shard: null, oracleBuildTimeout: null, pin: null, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]!
@@ -104,6 +115,10 @@ export function parseDrtArgs(argv: readonly string[]): DrtArgs | string {
       const seconds = v === undefined ? null : parseOracleBuildTimeout(v)
       if (seconds === null) return "--oracle-build-timeout needs a positive number of seconds"
       args.oracleBuildTimeout = seconds
+    } else if (a === "--pin") {
+      const v = value()
+      if (v === undefined || v === "") return "--pin needs a report file (a tsl-drt-report/1 of the same run parameters)"
+      args.pin = v
     } else if (a === "--no-build") args.build = false
     else if (a === "--out") {
       const v = value()
@@ -154,13 +169,20 @@ Options:
   --tsir <dir>          TSIR goldens (default ${CORPUS.goldens})
   --verbose             per-function progress on stderr
   --shard <i>/<n>       run shard i of n and write its raw report (used by --jobs)
+  --pin <report>        fail when a declaration's outside count of a reason rises above
+                        this committed report of the same run parameters (the outside
+                        pin, EL-COMP-009 §8.6; the check step pins .reports/tsl/drt/pr.json;
+                        re-pin by regenerating it); timeouts, crashes and Node stack
+                        overflows are not held
   --bench               also measure throughput (cases/s per lane, TSL-P4) into <out>/bench.json
   --help, -h            Show this help
 
 Exit codes:
-  0  pass: 0 divergences, 0 flaky, 0 harness errors (nightly: the case floor met)
+  0  pass: 0 divergences, 0 flaky, 0 harness errors, no outside count above
+     the --pin (nightly: the case floor met)
   1  fail
-  2  usage error, unreadable TSIR, or the oracle does not build (or timed out)
+  2  usage error, unreadable TSIR or --pin, a --pin of other run parameters,
+     or the oracle does not build (or timed out)
 
 SIGINT/SIGTERM kill the lake build and the --jobs shard processes, remove the
 run's temporary directory and end the process with the signal.`
@@ -201,6 +223,21 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   } catch (error) {
     console.error(`drt: TSIR refused: ${error instanceof Error ? error.message : String(error)}`)
     return 2
+  }
+  // The pin is read before the run, and never overwritten by it (a run that rewrote its own pin would re-pin itself).
+  let pin: DrtReport | null = null
+  if (args.pin !== null && args.shard === null) {
+    const pinPath = resolve(root, args.pin)
+    if (pinPath === resolve(root, args.out, `${args.profile}.json`)) {
+      console.error(`drt: --pin ${args.pin} is the report this run writes: pass another --out (re-pin by running without --pin)`)
+      return 2
+    }
+    try {
+      pin = JSON.parse(readFileSync(pinPath, "utf8")) as DrtReport
+    } catch (error) {
+      console.error(`drt: --pin ${args.pin}: ${error instanceof Error ? error.message : String(error)}`)
+      return 2
+    }
   }
   let oracle = args.oracle === null ? null : resolve(args.oracle)
   if (oracle === null) {
@@ -274,7 +311,16 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
   mkdirSync(out, { recursive: true })
   writeFileSync(join(out, `${args.profile}.json`), `${JSON.stringify(report, null, 2)}\n`)
   writeFileSync(join(out, "divergences.json"), `${JSON.stringify({ format: "tsl-drt-divergences/0", profile: report.profile, seed: report.seed, divergences: report.divergences, harness: report.harness }, null, 2)}\n`)
-  printSummary(report, floorMet)
+  let drift: OutsideDrift | null = null
+  if (pin !== null) {
+    const d = outsideDrift(pin, report)
+    if (typeof d === "string") {
+      console.error(`drt: --pin ${args.pin}: ${d}`)
+      return 2
+    }
+    drift = d
+  }
+  printSummary(report, floorMet, drift === null ? null : { file: args.pin!, drift })
   const rate = report.totals.cases / Math.max(seconds, 1e-9)
   console.log(`drt: ${report.totals.cases} cases in ${seconds.toFixed(1)} s (${Math.round(rate)} cases/s, ${Math.round(rate / args.jobs)} per process)`)
   if (args.bench) {
@@ -292,7 +338,7 @@ async function drtRun(args: DrtArgs, argv: readonly string[], timeoutSeconds: nu
     writeFileSync(join(out, "bench.json"), `${JSON.stringify(bench, null, 2)}\n`)
     console.log(`drt bench: ${bench.casesPerSecondPerProcess} cases/s per process (${bench.processes} process(es))`)
   }
-  return report.verdict === "pass" && floorMet ? 0 : 1
+  return report.verdict === "pass" && floorMet && (drift === null || drift.rises.length === 0) ? 0 : 1
 }
 
 /** `--jobs N`: N child processes of this command, one shard of the modules
@@ -312,7 +358,7 @@ async function runShards(args: DrtArgs, argv: readonly string[], root: string, o
     const forwarded: string[] = []
     for (let i = 0; i < argv.length; i += 1) {
       const a = argv[i]!
-      if (a === "--jobs" || a === "--out" || a === "--oracle" || a === "--root" || a === "--shard") i += 1
+      if (a === "--jobs" || a === "--out" || a === "--oracle" || a === "--root" || a === "--shard" || a === "--pin") i += 1
       else if (a !== "--bench" && a !== "--no-build") forwarded.push(a)
     }
     const main = join(import.meta.dirname, "..", "main.ts")
@@ -351,7 +397,15 @@ export function summaryLine(report: DrtReport): string {
   return `drt: ${t.functions} functions, ${t.cases} cases: agree ${t.agree} (ok ${t.ok}, throw ${t.throw}), outside the model ${t.outOfModel} ${JSON.stringify(t.outside)}, divergences ${t.divergences}${runnerFaults === 0 ? "" : ` (+ ${runnerFaults} runner fault(s): module behaviour that belongs to no case, a record beside the counts)`}, flaky ${t.flaky}, harness ${t.harness}${pendingModules === 0 ? "" : ` (${pendingModules} module(s) still hold pending timers past the settle bound: later faults are not observable)`}`
 }
 
-function printSummary(report: DrtReport, floorMet: boolean): void {
+/** The outside pin's lines (EL-COMP-009 §8.6): what it held, each rise, and the declarations it could not hold. */
+export function pinLines(file: string, drift: OutsideDrift): string[] {
+  const lines = [`drt: outside pin ${file}: ${drift.compared} declaration(s) held to their pinned outside counts, ${drift.rises.length} rise(s), ${drift.unpinned.length} unpinned`]
+  for (const r of drift.rises) lines.push(`drt: OUTSIDE DRIFT ${r.key}: ${r.reason} pinned ${r.pinned}, now ${r.now} (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate ${file})`)
+  for (const u of drift.unpinned) lines.push(`drt: unpinned: ${u.key}: ${u.why}`)
+  return lines
+}
+
+function printSummary(report: DrtReport, floorMet: boolean, pinned: { readonly file: string; readonly drift: OutsideDrift } | null): void {
   console.log(summaryLine(report))
   const t = report.totals
   for (const n of report.notRun) console.log(`drt: not run: ${n.key}: ${n.reason}`)
@@ -367,7 +421,9 @@ function printSummary(report: DrtReport, floorMet: boolean): void {
   }
   for (const h of report.harness.slice(0, 20)) console.log(`drt: HARNESS ${h.key} #${h.caseIndex}: ${h.detail}`)
   if (!floorMet) console.log(`drt: FAIL: the nightly profile needs at least ${NIGHTLY_MIN_TOTAL} cases, ran ${t.cases}`)
-  console.log(`drt: ${report.verdict === "pass" && floorMet ? "PASS" : "FAIL"} (seed ${report.seed})`)
+  if (pinned !== null) for (const line of pinLines(pinned.file, pinned.drift)) console.log(line)
+  const drifted = pinned !== null && pinned.drift.rises.length > 0
+  console.log(`drt: ${report.verdict === "pass" && floorMet && !drifted ? "PASS" : "FAIL"} (seed ${report.seed})`)
 }
 
 /** Canonical CLI entry point (see main.ts dispatcher). */

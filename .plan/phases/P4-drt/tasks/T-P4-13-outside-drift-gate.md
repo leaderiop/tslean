@@ -15,6 +15,7 @@ touches:
   - "packages/cli/src/commands/drt.ts"
   - "scripts/check-steps/80-drt-pr.mjs"
   - "scripts/drt-mutation.mjs"
+  - "scripts/drt-mutation.d.mts"
   - ".reports/tsl/drt/**"
   - "spec/components/009-drt-encoding.md"
   - "spec/README.md"

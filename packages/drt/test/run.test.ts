@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { FORM_REFUSALS, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TypeId } from "@ts-lean/tsir"
 import type { LeanAnswer, NodeCapture } from "../src/compare.ts"
-import { captureNode, classifyCase, makeCase, mergeReports, placeFaults, runDrt, signatureOf } from "../src/run.ts"
-import type { CallLedger, DrtCase, DrtFunction, DrtOptions } from "../src/run.ts"
+import { OUTSIDE_PIN_EXEMPT, captureNode, classifyCase, makeCase, mergeReports, outsideDrift, placeFaults, runDrt, signatureOf } from "../src/run.ts"
+import type { CallLedger, DrtCase, DrtFunction, DrtOptions, DrtReport, FunctionReport } from "../src/run.ts"
 
 /* T-P4-05: Node-side observations against a hand-written fake oracle, and
  * `captureNode`. Nothing here needs the corpus or the real `tsl-oracle`; the
@@ -520,5 +520,75 @@ describe("placeFaults: a fault is placed on the case of the call after the one w
     expect(placeFaults(ledger, [{ message: "boom", afterCall: 0 }])[0]).toMatchObject({ message: "boom", afterCall: 0 })
     expect(placeFaults(undefined, [{ message: "m", afterCall: 0 }])).toEqual([])
     expect(placeFaults({ issued: 0, spans: [] }, [{ message: "m", afterCall: 0 }])).toEqual([])
+  })
+})
+
+describe("outsideDrift: the outside pin (T-P4-13, EL-COMP-009 §8.6)", () => {
+  const H = (c: string) => c.repeat(64)
+  const fr = (key: string, outside: Record<string, number>, cases = 10): FunctionReport => {
+    const out = Object.values(outside).reduce((a, b) => a + b, 0)
+    return { key, seed: 1, cases, distinctInputs: cases, ok: cases - out, throw: 0, outOfModel: out, outside, outOfModelRatio: out / cases, divergences: 0, harness: 0 }
+  }
+  const report = (functions: FunctionReport[], over: Partial<DrtReport> = {}): DrtReport => ({
+    format: "tsl-drt-report/1", modules: [{ path: "apps/a.ts", tsirHash: H("a") }, { path: "apps/b.ts", tsirHash: H("b") }],
+    profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
+    totals: { functions: functions.length, cases: 0, agree: 0, ok: 0, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    functions, notRun: [], warnings: [], blindSpots: [], divergences: [], harness: [], ...over,
+  })
+  const pin = report([fr("v:apps/a.ts#f", {}), fr("v:apps/a.ts#g", { "fail:nonIntegral": 3 }), fr("v:apps/b.ts#h", { "none:external": 10 })])
+
+  it("the unmodified run against its own pin: no rise, every declaration compared", () => {
+    const d = outsideDrift(pin, pin)
+    expect(d).toEqual({ compared: 3, rises: [], unpinned: [] })
+  })
+
+  it("a model failure where the pinned run answered is a rise, named by declaration and reason", () => {
+    const now = report([fr("v:apps/a.ts#f", { "fail:unsupported": 4 }), fr("v:apps/a.ts#g", { "fail:nonIntegral": 3, "fail:unsupported": 1 }), fr("v:apps/b.ts#h", { "none:external": 10 })])
+    expect(outsideDrift(pin, now)).toEqual({
+      compared: 3,
+      rises: [
+        { key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 0, now: 4 },
+        { key: "v:apps/a.ts#g", reason: "fail:unsupported", pinned: 0, now: 1 },
+      ],
+      unpinned: [],
+    })
+  })
+
+  it("a rise of a pinned reason counts; a fall, or a reason trading places with a lower count, does not", () => {
+    const up = report([fr("v:apps/a.ts#f", {}), fr("v:apps/a.ts#g", { "fail:nonIntegral": 4 }), fr("v:apps/b.ts#h", { "none:external": 10 })])
+    expect(outsideDrift(pin, up)).toMatchObject({ rises: [{ key: "v:apps/a.ts#g", reason: "fail:nonIntegral", pinned: 3, now: 4 }] })
+    const down = report([fr("v:apps/a.ts#f", {}), fr("v:apps/a.ts#g", { "fail:nonIntegral": 2 }), fr("v:apps/b.ts#h", { "none:external": 9 })])
+    expect(outsideDrift(pin, down)).toMatchObject({ rises: [] })
+  })
+
+  it("the time- and engine-limit reasons are exempt: a timeout, a crash or a Node stack overflow under load is not drift", () => {
+    expect([...OUTSIDE_PIN_EXEMPT]).toEqual(["crash", "div?", "node-stack"])
+    const now = report([fr("v:apps/a.ts#f", { "div?": 1, crash: 1, "node-stack": 1 }), fr("v:apps/a.ts#g", { "fail:nonIntegral": 3 }), fr("v:apps/b.ts#h", { "none:external": 10 })])
+    expect(outsideDrift(pin, now)).toMatchObject({ rises: [] })
+  })
+
+  it("a declaration whose module TSIR changed, that is new, or whose case count differs is unpinned, never compared", () => {
+    const now = report(
+      [fr("v:apps/a.ts#f", { "fail:unsupported": 4 }), fr("v:apps/a.ts#g", { "fail:nonIntegral": 3 }), fr("v:apps/b.ts#h", { "none:external": 1 }, 1), fr("v:apps/b.ts#k", { "fail:unsupported": 10 })],
+      { modules: [{ path: "apps/a.ts", tsirHash: H("c") }, { path: "apps/b.ts", tsirHash: H("b") }] },
+    )
+    expect(outsideDrift(pin, now)).toEqual({
+      compared: 0,
+      rises: [],
+      unpinned: [
+        { key: "v:apps/a.ts#f", why: "its module's TSIR changed since the pin" },
+        { key: "v:apps/a.ts#g", why: "its module's TSIR changed since the pin" },
+        { key: "v:apps/b.ts#h", why: "10 cases in the pin, 1 now" },
+        { key: "v:apps/b.ts#k", why: "not in the pin" },
+      ],
+    })
+  })
+
+  it("a pin of another run (profile, seed, cases per function, timeout, report format) is refused with the difference", () => {
+    expect(outsideDrift(report([], { seed: 8 }), pin)).toBe("the pin is of another run: seed 8, this run 7")
+    expect(outsideDrift(report([], { profile: "nightly" }), pin)).toBe("the pin is of another run: profile nightly, this run pr")
+    expect(outsideDrift(report([], { casesPerFunction: 3 }), pin)).toBe("the pin is of another run: casesPerFunction 3, this run 10")
+    expect(outsideDrift(report([], { timeoutMs: 100 }), pin)).toBe("the pin is of another run: timeoutMs 100, this run 5000")
+    expect(outsideDrift({ ...pin, format: "tsl-drt-report/0" } as unknown as DrtReport, pin)).toBe("the pin is not a tsl-drt-report/1 report")
   })
 })

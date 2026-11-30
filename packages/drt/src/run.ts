@@ -1199,5 +1199,68 @@ export function mergeReports(parts: readonly DrtReport[]): DrtReport {
   return finalizeReport(first, functions, notRun, divergences, harness, parts.flatMap((p) => p.warnings.filter(isObservabilityWarning)))
 }
 
+/* ---------------- the outside pin (T-P4-13) ---------------- */
+
+/** The outside reasons the pin does not hold (EL-COMP-009 §8.6): a timeout (`div?`), a dead oracle (`crash`) and a
+ * Node stack overflow (`node-stack`) depend on the machine's load and on engine limits, not only on the seed and the
+ * corpus, so a rise of one is not a signal. Sorted. */
+export const OUTSIDE_PIN_EXEMPT: ReadonlySet<string> = new Set(["crash", "div?", "node-stack"])
+
+/** One declaration's outside count of one reason above its pin. */
+export interface OutsideRise {
+  readonly key: string
+  readonly reason: string
+  readonly pinned: number
+  readonly now: number
+}
+
+/** A run's outside counts against its pin: `compared` declarations were held to their pinned counts, `rises` are the
+ * counts above them (in report order, then by reason), `unpinned` the declarations of the run the pin cannot speak for. */
+export interface OutsideDrift {
+  readonly compared: number
+  readonly rises: readonly OutsideRise[]
+  readonly unpinned: readonly { readonly key: string; readonly why: string }[]
+}
+
+/** The module path of a declaration key (`v:<path>#<name>`). */
+const moduleOfKey = (key: string): string => key.slice(key.indexOf(":") + 1, key.indexOf("#"))
+
+/** EL-COMP-009 §8.6, the outside pin: a translation defect whose only effect is a model failure where the translator
+ * used to answer (a narrowing that falls through to `failModel unsupported`) changes nothing but the outside counts,
+ * which §8.1 does not compare. The report is deterministic for a seed and corpus, so the committed report of the same
+ * run parameters (`pin`) is a baseline: a declaration whose outside count of a reason RISES above it is drift, and the
+ * gate fails on it. A declaration is held to the pin only when the pin has it, at the same case count, and its module's
+ * TSIR hash is the pinned one (a changed module draws other inputs, so its counts are not comparable: it is unpinned
+ * until the report is regenerated). The {@link OUTSIDE_PIN_EXEMPT} reasons are not held. A pin of other run parameters
+ * is refused (the string says why). */
+export function outsideDrift(pin: DrtReport, report: DrtReport): OutsideDrift | string {
+  if (pin.format !== "tsl-drt-report/1") return "the pin is not a tsl-drt-report/1 report"
+  for (const field of ["profile", "seed", "casesPerFunction", "timeoutMs"] as const) {
+    if (pin[field] !== report[field]) return `the pin is of another run: ${field} ${String(pin[field])}, this run ${String(report[field])}`
+  }
+  const pinnedHash = new Map(pin.modules.map((m) => [m.path, m.tsirHash] as const))
+  const hash = new Map(report.modules.map((m) => [m.path, m.tsirHash] as const))
+  const pinned = new Map(pin.functions.map((f) => [f.key, f] as const))
+  const rises: OutsideRise[] = []
+  const unpinned: { key: string; why: string }[] = []
+  let compared = 0
+  for (const f of report.functions) {
+    const p = pinned.get(f.key)
+    const module = moduleOfKey(f.key)
+    if (p === undefined) unpinned.push({ key: f.key, why: "not in the pin" })
+    else if (pinnedHash.get(module) === undefined || pinnedHash.get(module) !== hash.get(module)) unpinned.push({ key: f.key, why: "its module's TSIR changed since the pin" })
+    else if (p.cases !== f.cases) unpinned.push({ key: f.key, why: `${p.cases} cases in the pin, ${f.cases} now` })
+    else {
+      compared += 1
+      for (const reason of Object.keys(f.outside).sort()) {
+        const now = f.outside[reason]!
+        const before = p.outside[reason] ?? 0
+        if (!OUTSIDE_PIN_EXEMPT.has(reason) && now > before) rises.push({ key: f.key, reason, pinned: before, now })
+      }
+    }
+  }
+  return { compared, rises, unpinned }
+}
+
 /** The one-line label of a verdict (re-exported for the CLI table). */
 export { verdictLabel }

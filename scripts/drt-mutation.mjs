@@ -61,6 +61,11 @@
  *   the hole the exit exists to show. The `0 targets` line names the shape the
  *   class needs. A test pins it (`tests/drt-mutation-post-state.test.ts`).
  *
+ * A corpus mutant is killed by a confirmed divergence or, since T-P4-13, by
+ * the outside pin (EL-COMP-009 §8.6, kind `outside-drift`): a declaration
+ * whose outside count of a reason rises above the unmutated run's, the check
+ * check-step 80 makes against the committed PR report (`judgeCorpusRun`).
+ *
  * A mutant whose target does not occur in the corpus is `unreachable` (the
  * DRT gate can only see the corpus); one that does not compile is
  * `stillborn`. A surviving mutant is either listed in `EQUIVALENT` below with
@@ -94,6 +99,7 @@ import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { resolveLake } from "../packages/cli/src/lean/index.ts"
 import * as program from "../packages/cli/test/support/drt-post-state-program.ts"
+import { outsideDrift } from "../packages/drt/src/run.ts"
 
 const lakeBin = resolveLake().path
 const APPS = "lean/TsLeanCorpus/Apps"
@@ -932,6 +938,55 @@ function modulesOf(mutant, reach) {
   return reach(mutant.file)
 }
 
+/** The status of a corpus mutant from the DRT report of its run (`report`, on `modules`) and of the unmutated run
+ * (`baseline`, the same run parameters; `null` when no corpus mutant needed one). The gate decides, in its order: a
+ * confirmed divergence kills; a flaky or harness record is an `error`; an outside count above the unmutated run's is the
+ * outside pin's drift (EL-COMP-009 §8.6, `outsideDrift`, the function check-step 80 applies against the committed PR
+ * report) and kills too (T-P4-13: kind `outside-drift`, the first rise in report order). What survives is split by the
+ * baseline: `uncompared` (no case of the modules that can reach the mutant is compared there: every case outside the
+ * model, e.g. `none:external`, or no runnable declaration: the gate cannot see it whatever the inputs), `outside-only`
+ * (the outside counts moved but rose for no held reason: a fall, or a rise of a reason the pin exempts, timeouts and
+ * crashes) or `survived`. */
+export function judgeCorpusRun(report, baseline, modules) {
+  const t = report.totals
+  const confirmed = report.divergences.filter((d) => d.status === "confirmed")
+  const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }
+  if (confirmed.length > 0) {
+    const first = [...confirmed].sort((a, b) => a.caseIndex - b.caseIndex || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
+    return {
+      status: "killed",
+      modules,
+      run: summary,
+      killedBy: { key: first.key, kind: first.kind, casesToDetect: first.caseIndex + 1, occurrences: first.occurrences, minimalInput: first.minimal?.input ?? first.input, node: first.minimal?.node ?? null, lean: first.minimal?.lean ?? null },
+    }
+  }
+  if (t.flaky > 0 || t.harness > 0) return { status: "error", modules, run: summary, detail: `the gate failed on flaky/harness records only (not a confirmed divergence): ${[...report.harness.map((h) => h.detail), ...report.divergences.map((d) => `${d.status} ${d.kind}`)].slice(0, 2).join("; ")}` }
+  if (baseline === null) return { status: "error", modules, run: summary, detail: "no unmutated run to judge the outside counts against" }
+  const drift = outsideDrift(baseline, report)
+  if (typeof drift === "string") return { status: "error", modules, run: summary, detail: `the outside pin refused the unmutated run: ${drift}` }
+  const first = drift.rises[0]
+  if (first !== undefined) {
+    return {
+      status: "killed",
+      modules,
+      run: summary,
+      killedBy: { key: first.key, kind: "outside-drift", casesToDetect: null, occurrences: first.now - first.pinned, minimalInput: null, node: null, lean: null },
+      detail: drift.rises.map((x) => `${x.key}: ${x.reason} ${x.pinned} -> ${x.now}`).join("; "),
+    }
+  }
+  const before = modules.flatMap((m) => baseline.functions.filter((f) => f.key.startsWith(`v:${m}#`)))
+  if (before.every((f) => f.ok + f.throw === 0)) {
+    const reasons = [...new Set([...before.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => modules.some((m) => n.key.startsWith(`v:${m}#`))).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)])]
+    return { status: "uncompared", modules, run: summary, detail: `no case of the modules that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
+  }
+  const after = new Map(report.functions.map((f) => [f.key, f]))
+  const shifted = before.filter((f) => JSON.stringify(after.get(f.key)?.outside) !== JSON.stringify(f.outside))
+  if (shifted.length > 0) {
+    return { status: "outside-only", modules, run: summary, detail: shifted.map((f) => `${f.key}: outside ${JSON.stringify(f.outside)} -> ${JSON.stringify(after.get(f.key)?.outside)}`).join("; ") }
+  }
+  return { status: "survived", modules, run: summary }
+}
+
 /** Run one mutant in scratch tree `dir`; the tree is restored afterwards. */
 async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline) {
   const edits = editsOf(mutant, byFile)
@@ -947,40 +1002,11 @@ async function runMutant(repo, root, dir, mutant, byFile, reach, args, baseline)
     }
     const r = await drt(repo, root, dir, modules, args)
     if (r.report === null) return { status: "error", modules, detail: `drt exited ${r.code} without a report: ${r.log.slice(-600)}` }
-    const t = r.report.totals
-    const confirmed = r.report.divergences.filter((d) => d.status === "confirmed")
-    const summary = { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }
-    if (mutant.kind === "post-state") return { modules, run: summary, ...judgePost(mutant, r.report) }
-    if (confirmed.length > 0) {
-      const first = [...confirmed].sort((a, b) => a.caseIndex - b.caseIndex || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))[0]
-      return {
-        status: "killed",
-        modules,
-        run: summary,
-        killedBy: { key: first.key, kind: first.kind, casesToDetect: first.caseIndex + 1, occurrences: first.occurrences, minimalInput: first.minimal?.input ?? first.input, node: first.minimal?.node ?? null, lean: first.minimal?.lean ?? null },
-      }
+    if (mutant.kind === "post-state") {
+      const t = r.report.totals
+      return { modules, run: { cases: t.cases, agree: t.agree, outside: t.outOfModel, divergences: t.divergences, flaky: t.flaky, harness: t.harness }, ...judgePost(mutant, r.report) }
     }
-    if (t.flaky > 0 || t.harness > 0) return { status: "error", modules, run: summary, detail: `the gate failed on flaky/harness records only (not a confirmed divergence): ${[...r.report.harness.map((h) => h.detail), ...r.report.divergences.map((d) => `${d.status} ${d.kind}`)].slice(0, 2).join("; ")}` }
-    // Survivors are split by what the UNMUTATED run (`baseline`) shows:
-    // - `uncompared`: no case of the modules that can reach the mutant was
-    //   compared in the baseline (every case outside the model, e.g.
-    //   `none:external`, or no runnable declaration): the gate cannot see it
-    //   whatever the inputs;
-    // - `outside-only`: the mutant changed which cases fall outside the model
-    //   (a model failure where the original answered, or the reverse) and
-    //   nothing else: the gate observed it but, by EL-COMP-009 §8.1, counts
-    //   outside cases without comparing them.
-    const before = modules.flatMap((m) => baseline.functions.filter((f) => f.key.startsWith(`v:${m}#`)))
-    if (before.every((f) => f.ok + f.throw === 0)) {
-      const reasons = [...new Set([...before.map((f) => `${f.key}: ${Object.keys(f.outside).join("+") || "no case"}`), ...baseline.notRun.filter((n) => modules.some((m) => n.key.startsWith(`v:${m}#`))).map((n) => `${n.key}: ${n.reason.replace(/:.*/, "")}`)])]
-      return { status: "uncompared", modules, run: summary, detail: `no case of the modules that can reach it is compared in the unmutated run (${reasons.join("; ")})` }
-    }
-    const after = new Map(r.report.functions.map((f) => [f.key, f]))
-    const shifted = before.filter((f) => JSON.stringify(after.get(f.key)?.outside) !== JSON.stringify(f.outside))
-    if (shifted.length > 0) {
-      return { status: "outside-only", modules, run: summary, detail: shifted.map((f) => `${f.key}: outside ${JSON.stringify(f.outside)} -> ${JSON.stringify(after.get(f.key)?.outside)}`).join("; ") }
-    }
-    return { status: "survived", modules, run: summary }
+    return judgeCorpusRun(r.report, baseline, modules)
   } finally {
     for (const e of edits) writeFileSync(join(dir, e.file), byFile.get(e.file))
   }
@@ -1043,7 +1069,7 @@ export async function main(argv, deps = {}) {
   const record = (m, r) => {
     results.set(m.id, r)
     finished += 1
-    console.log(`drt-mutation: [${finished}/${selected.length}] ${m.id}: ${r.status}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
+    console.log(`drt-mutation: [${finished}/${selected.length}] ${m.id}: ${r.status}${r.killedBy ? ` (${r.killedBy.key} ${r.killedBy.kind}, case ${r.killedBy.casesToDetect ?? "-"})` : ""}${r.detail ? ` — ${r.detail}` : ""}`)
   }
   let baseline = null
   let syntheticBaseline = null

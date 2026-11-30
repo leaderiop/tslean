@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { enumerateFile, enumerateModel, MODEL_MUTANTS, MUTANT_LEAN, reachers } from "../../../scripts/drt-mutation.mjs"
+import { enumerateFile, enumerateModel, judgeCorpusRun, MODEL_MUTANTS, MUTANT_LEAN, reachers } from "../../../scripts/drt-mutation.mjs"
+import type { DrtReport, FunctionReport } from "../src/run.ts"
 
 /* T-P4-07: the mutant enumeration of `scripts/drt-mutation.mjs` (the run
  * itself rebuilds the oracle per mutant and is the P4-EXIT measurement, not
@@ -99,5 +100,37 @@ describe("drt-mutation: model mutants and reachability (T-P4-07)", () => {
     ])
     expect(reach("lean/TsLeanCorpus/Apps/A.lean")).toEqual(["apps/a.ts", "apps/b.ts", "apps/c.ts"])
     expect(reach("lean/TsLeanCorpus/Apps/D.lean")).toEqual(["apps/d.ts"])
+  })
+})
+
+describe("drt-mutation: judging a corpus mutant's run (T-P4-13)", () => {
+  const fr = (key: string, outside: Record<string, number>, cases = 10): FunctionReport => {
+    const out = Object.values(outside).reduce((a, b) => a + b, 0)
+    return { key, seed: 1, cases, distinctInputs: cases, ok: cases - out, throw: 0, outOfModel: out, outside, outOfModelRatio: out / cases, divergences: 0, harness: 0 }
+  }
+  const report = (functions: FunctionReport[]): DrtReport => ({
+    format: "tsl-drt-report/1", modules: [{ path: "apps/s.ts", tsirHash: "a".repeat(64) }], profile: "pr", seed: 7, casesPerFunction: 10, timeoutMs: 5000, verdict: "pass",
+    totals: { functions: functions.length, cases: 10, agree: 10, ok: 10, throw: 0, outOfModel: 0, outside: {}, divergences: 0, flaky: 0, harness: 0 },
+    functions, notRun: [], warnings: [], blindSpots: [], divergences: [], harness: [],
+  })
+  const baseline = report([fr("v:apps/s.ts#simplify", {}), fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })])
+  const M = ["apps/s.ts"]
+
+  it("a mutant whose only effect is a model failure where the original answered is KILLED by the outside pin (it was outside-only)", () => {
+    const j = judgeCorpusRun(report([fr("v:apps/s.ts#simplify", { "fail:unsupported": 46 }), fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })]), baseline, M)
+    expect(j).toMatchObject({ status: "killed", killedBy: { key: "v:apps/s.ts#simplify", kind: "outside-drift", casesToDetect: null, occurrences: 46 }, detail: "v:apps/s.ts#simplify: fail:unsupported 0 -> 46" })
+  })
+
+  it("an outside count that only falls, or rises only for an exempt reason (a timeout), stays outside-only; no change is survived", () => {
+    expect(judgeCorpusRun(report([fr("v:apps/s.ts#simplify", {}), fr("v:apps/s.ts#other", { "fail:nonIntegral": 1 })]), baseline, M)).toMatchObject({ status: "outside-only" })
+    expect(judgeCorpusRun(report([fr("v:apps/s.ts#simplify", { "div?": 1 }), fr("v:apps/s.ts#other", { "fail:nonIntegral": 2 })]), baseline, M)).toMatchObject({ status: "outside-only" })
+    expect(judgeCorpusRun(baseline, baseline, M)).toMatchObject({ status: "survived" })
+  })
+
+  it("a confirmed divergence still kills first; a module with no compared case in the baseline is uncompared when nothing rose", () => {
+    const diverged = { ...report([fr("v:apps/s.ts#simplify", { "fail:unsupported": 3 })]), divergences: [{ key: "v:apps/s.ts#simplify", kind: "value", status: "confirmed", caseIndex: 4, occurrences: 1, input: [], minimal: null } as unknown as DrtReport["divergences"][number]] }
+    expect(judgeCorpusRun(diverged, baseline, M)).toMatchObject({ status: "killed", killedBy: { kind: "value", casesToDetect: 5 } })
+    const external = report([fr("v:apps/s.ts#simplify", { "none:external": 10 })])
+    expect(judgeCorpusRun(external, external, M)).toMatchObject({ status: "uncompared" })
   })
 })

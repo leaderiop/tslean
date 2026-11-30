@@ -12,13 +12,23 @@ export const title = "ts-lean drt --profile pr (DRT gate: Node vs the Lean oracl
  * protocol violation, a module that does not load). Outcomes outside the
  * model are counted, never passed. The command builds `tsl-oracle` itself
  * (incremental after step 75). The reports go to a temporary directory:
- * a check step writes no tracked file. */
+ * a check step writes no tracked file.
+ *
+ * T-P4-13 (EL-COMP-009 §8.6): the run is held to the committed PR report
+ * (`--pin`): a declaration whose outside count of a reason rises above it
+ * fails the gate, so a translation defect whose only effect is a model
+ * failure is caught. A change that legitimately raises an outside count
+ * re-pins by regenerating the report (`ts-lean drt --profile pr`, then commit
+ * `.reports/tsl/drt/pr.json`) and justifies the rise in its handoff. */
+/** The committed PR report the run is held to (the outside pin). */
+export const PIN = ".reports/tsl/drt/pr.json"
+
 export function run() {
   const out = mkdtempSync(path.join(tmpdir(), "tsl-drt-pr-"))
   try {
     const result = spawnSync(
       process.execPath,
-      ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr", "--out", out],
+      ["--experimental-strip-types", "packages/cli/src/main.ts", "drt", "--profile", "pr", "--pin", PIN, "--out", out],
       { stdio: ["ignore", "inherit", "inherit"] },
     )
     if (result.error !== undefined) throw result.error

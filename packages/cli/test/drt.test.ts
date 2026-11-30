@@ -7,7 +7,7 @@ import type { DrtFunction } from "@ts-lean/drt"
 import { TslValueError } from "@ts-lean/tsir"
 import type { TsirType } from "@ts-lean/tsir"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_SEED, parseDrtArgs, runDrtCommand } from "../src/commands/drt.ts"
+import { DEFAULT_SEED, parseDrtArgs, pinLines, runDrtCommand } from "../src/commands/drt.ts"
 import { readTsirGoldens } from "../src/corpus.ts"
 import { LeanToolchainError, toolchainVersion } from "../src/lean/index.ts"
 import type { LeanRun, LeanToolchain } from "../src/lean/index.ts"
@@ -40,6 +40,13 @@ describe("ts-lean drt arguments", () => {
     const a = parseDrtArgs(["--profile", "nightly", "--seed", "0x10", "--cases", "7", "--only", "v:apps/x.ts#f", "--only", "v:apps/y.ts", "--jobs", "3", "--timeout", "900", "--oracle", "o", "--no-build", "--out", "d", "--root", "r", "--tsir", "t", "--bench", "--verbose", "--shard", "1/3"])
     expect(a).toMatchObject({ profile: "nightly", seed: 16, cases: 7, only: ["v:apps/x.ts#f", "v:apps/y.ts"], jobs: 3, timeoutMs: 900, oracle: "o", build: false, out: "d", root: "r", tsir: "t", bench: true, verbose: true, shard: { index: 1, count: 3 } })
     expect(parseDrtArgs(["--seed", "42"])).toMatchObject({ seed: 42 })
+  })
+
+  it("--pin names the report the run is held to (T-P4-13); no pin by default, and --pin needs a file", () => {
+    expect(parseDrtArgs([])).toMatchObject({ pin: null })
+    expect(parseDrtArgs(["--pin", ".reports/tsl/drt/pr.json"])).toMatchObject({ pin: ".reports/tsl/drt/pr.json" })
+    expect(typeof parseDrtArgs(["--pin"])).toBe("string")
+    expect(typeof parseDrtArgs(["--pin", ""])).toBe("string")
   })
 
   it("refuses bad input with a message (exit 2 in the command)", () => {
@@ -567,5 +574,101 @@ describe("ts-lean drt: the oracle build is bounded and an interrupt cleans up (T
     expect(r.code).toBeNull()
     for (const pid of shardPids) expect(await gone(pid), `shard ${pid} is still running`).toBe(true)
     expect(readdirSync(r.home)).toEqual([])
+  })
+})
+
+describe("runDrtCommand --pin: the outside pin is a gate (T-P4-13, EL-COMP-009 §8.6)", { timeout: 120000 }, () => {
+  const scratch: string[] = []
+  afterEach(() => {
+    vi.restoreAllMocks()
+    for (const d of scratch.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const temp = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), "tsl-drt-pin-"))
+    scratch.push(dir)
+    return dir
+  }
+  /** An oracle that leaves the model on every call (`fail: unsupported`), as a translated narrowing that falls
+   * through to `failModel unsupported` does, and answers the runner's sync probes. */
+  const failingOracle = (dir: string): string => {
+    const js = join(dir, "oracle.mjs")
+    writeFileSync(js, `let buf = ""
+process.stdin.setEncoding("utf8")
+process.stdin.on("data", (chunk) => {
+  buf += chunk
+  let nl
+  while ((nl = buf.indexOf("\\n")) >= 0) {
+    const req = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1)
+    process.stdout.write(JSON.stringify(req.fn.startsWith("v:tsl-drt-sync#") ? { error: "unknown declaration " + req.fn } : { fail: "unsupported" }) + "\\n")
+  }
+})
+`)
+    const exe = join(dir, "oracle")
+    writeFileSync(exe, `#!/bin/sh\nexec '${(globalThis as unknown as { process: { execPath: string } }).process.execPath}' '${js}'\n`)
+    execFileSync("chmod", ["755", exe])
+    return exe
+  }
+  const KEY = "v:apps/field-path-shape.ts#shapeOf"
+  const run = async (dir: string, extra: string[]): Promise<{ code: number; stdout: string; stderr: string; out: string }> => {
+    const out = join(dir, `out-${scratch.length}-${Math.random().toString(36).slice(2)}`)
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    try {
+      const code = await runDrtCommand(["--root", REPO, "--oracle", failingOracle(dir), "--only", KEY, "--cases", "4", "--out", out, ...extra])
+      return { code, stdout: log.mock.calls.map((c) => c.join(" ")).join("\n"), stderr: err.mock.calls.map((c) => c.join(" ")).join("\n"), out }
+    } finally {
+      err.mockRestore()
+      log.mockRestore()
+    }
+  }
+
+  it("a run whose outside count rises above the pin fails (exit 1, OUTSIDE DRIFT named), the same run against its own report passes", async () => {
+    const dir = temp()
+    const first = await run(dir, [])
+    // Every case is outside the model: §8.1 counts them, so without a pin the gate passes, which is the hole.
+    expect(first.code).toBe(0)
+    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    expect(report.functions[0]).toMatchObject({ key: KEY, outside: { "fail:unsupported": 4 } })
+    const same = join(dir, "same.json")
+    writeFileSync(same, JSON.stringify(report))
+    const held = await run(dir, ["--pin", same])
+    expect(held.code).toBe(0)
+    expect(held.stdout).toContain(`drt: outside pin ${same}: 1 declaration(s) held to their pinned outside counts, 0 rise(s), 0 unpinned`)
+    expect(held.stdout).toMatch(/drt: PASS/)
+    // The pinned run answered every case: the translator change under test turned the answers into model failures.
+    const answered = join(dir, "answered.json")
+    writeFileSync(answered, JSON.stringify({ ...report, functions: report.functions.map((f: { cases: number }) => ({ ...f, ok: f.cases, outOfModel: 0, outside: {}, outOfModelRatio: 0 })) }))
+    const drifted = await run(dir, ["--pin", answered])
+    expect(drifted.code).toBe(1)
+    expect(drifted.stdout).toContain(`drt: OUTSIDE DRIFT ${KEY}: fail:unsupported pinned 0, now 4`)
+    expect(drifted.stdout).toMatch(/drt: FAIL/)
+  })
+
+  it("a pin of other run parameters, an unreadable pin, and a pin the run would overwrite are refused (exit 2)", async () => {
+    const dir = temp()
+    const first = await run(dir, [])
+    const report = JSON.parse(readFileSync(join(first.out, "pr.json"), "utf8"))
+    const other = join(dir, "other.json")
+    writeFileSync(other, JSON.stringify({ ...report, seed: report.seed + 1 }))
+    const r = await run(dir, ["--pin", other])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain(`drt: --pin ${other}: the pin is of another run: seed ${report.seed + 1}, this run ${report.seed}`)
+    const missing = await run(dir, ["--pin", join(dir, "no-such.json")])
+    expect(missing.code).toBe(2)
+    expect(missing.stderr).toContain("drt: --pin ")
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    const out = join(dir, "self")
+    const self = await runDrtCommand(["--root", REPO, "--oracle", failingOracle(dir), "--only", KEY, "--out", out, "--pin", join(out, "pr.json")])
+    expect(self).toBe(2)
+    expect(err.mock.calls.map((c) => c.join(" ")).join("\n")).toContain("is the report this run writes")
+  })
+
+  it("pinLines: the summary, each rise, and why a declaration is unpinned", () => {
+    expect(pinLines("p.json", { compared: 2, rises: [{ key: "v:apps/a.ts#f", reason: "fail:unsupported", pinned: 1, now: 3 }], unpinned: [{ key: "v:apps/b.ts#g", why: "not in the pin" }] })).toEqual([
+      "drt: outside pin p.json: 2 declaration(s) held to their pinned outside counts, 1 rise(s), 1 unpinned",
+      "drt: OUTSIDE DRIFT v:apps/a.ts#f: fail:unsupported pinned 1, now 3 (a model failure where the pinned run answered; re-pin only for a documented model change: regenerate p.json)",
+      "drt: unpinned: v:apps/b.ts#g: not in the pin",
+    ])
   })
 })

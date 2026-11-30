@@ -133,3 +133,17 @@ export function leanCorpus(files: readonly CorpusFile[]): CorpusFile[]
 export function corpusOracleFiles(root: string): CorpusFile[]
 /** The report's `corpus` digest of `files`. */
 export function digest(files: readonly CorpusFile[]): string
+/** The status of a corpus mutant from the DRT report of its run and of the unmutated run (T-P4-13): a confirmed
+ * divergence kills; a flaky or harness record is an error; an outside count above the unmutated run's kills
+ * (`outside-drift`, the outside pin of EL-COMP-009 §8.6); the rest is uncompared, outside-only or survived. */
+export function judgeCorpusRun(
+  report: import("../packages/drt/src/run.ts").DrtReport,
+  baseline: import("../packages/drt/src/run.ts").DrtReport | null,
+  modules: readonly string[],
+): {
+  readonly status: "killed" | "error" | "uncompared" | "outside-only" | "survived"
+  readonly modules: readonly string[]
+  readonly run: { readonly cases: number; readonly agree: number; readonly outside: number; readonly divergences: number; readonly flaky: number; readonly harness: number }
+  readonly killedBy?: { readonly key: string; readonly kind: string; readonly casesToDetect: number | null; readonly occurrences: number; readonly minimalInput: unknown; readonly node: string | null; readonly lean: string | null }
+  readonly detail?: string
+}
