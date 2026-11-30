@@ -3,7 +3,7 @@ id: T-CHK-EXIT
 title: "Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CHK
 lane: process
-status: claimed
+status: in-progress
 owner: wf16-impl-T-CHK-EXIT
 claimed_at: 2026-11-30T22:09:45Z
 size: S
@@ -13,6 +13,8 @@ human_gate: null
 touches:
   - ".tasks/reports/CHK-exit.md"
   - ".plan/GLOSSARY.md"
+  - "spec/components/016-construct-coverage.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
