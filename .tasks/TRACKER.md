@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 8 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 38 | 73 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 29 | 0 | 33 | 92 % |
+| [FLOW](epics/FLOW/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 29 | 0 | 33 | 92 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 5 | 0 | 0 | 0 | 0 | 0 | 33 | 0 | 38 | 94 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 43 | 0 | 47 | 85 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 0 | 26 | 87 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 30 | 1 | 0 | 0 | 0 | 0 | 216 | 0 | 247 | 90 % |
+| **all** | 29 | 2 | 0 | 0 | 0 | 0 | 216 | 0 | 247 | 90 % |
 
 Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | soundness | M | front | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it |  | S | translate | — |
 | [T-CHK-45](epics/CHK/tasks/T-CHK-45-lowering-linear-in-declarations.md) | Lowering is linear in the number of declarations of a module: containFailure's whole-mapper checkpoint becomes a journal |  | M | front | — |
 
@@ -127,7 +126,7 @@ Sizes: S = 146, M = 78, L = 23 · remaining effort ≈ 29 agent-days (S = ½, M 
 | C01.20 | **Ill-typed Lean, no refusal (loud); breaks D-02 Decision 6.** In `emitSpreadMerge`, the … | T-FLOW-26 (`done`) | closed |
 | C01.21 | **Ill-typed Lean, no refusal (loud).** A call that omits a trailing optional parameter (`… | T-FLOW-27 (`done`) | closed |
 | C01.22 | **Completeness (sound refusal at translate).** A function declared `void` whose body retu… | T-FLOW-28 (`done`) | closed |
-| C01.23 | **Relation gap (soundness, package callees; also the catalogue's constrained callees).** … | T-FLOW-29 (`todo`) | open |
+| C01.23 | **Relation gap (soundness, package callees; also the catalogue's constrained callees).** … | T-FLOW-29 (`claimed`) | open |
 | C01.24 | **Completeness (sound refusal).** A callback that returns an exact fresh value and lands … | T-FLOW-30 (`done`) | closed |
 | C01.25 | **Loud failure (ill-typed Lean).** `libraryArgTypes` reads a library callback's calling t… | T-FLOW-31 (`todo`) | open |
 | C01.26 | **Completeness refusal and a loud failure (ill-typed Lean).** `c && p` (`c: boolean`, `p:… | T-FLOW-32 (`todo`) | open |
@@ -475,7 +474,7 @@ T-FLOW-29 → T-CHK-47 → T-CHK-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-FLOW-26](epics/FLOW/tasks/T-FLOW-26-optional-spread-source-converts-at-slot.md) | An optional spread source's field is not converted to the merged slot in `emitSpreadMerge` (ill-typed Lean, 0 refused) | `done` | wf6-impl-T-FLOW-26 | S |  | W38 | T-FLOW-20, T-FLOW-24, T-FLOW-25 | D-02 | C01.20 | — |
 | [T-FLOW-27](epics/FLOW/tasks/T-FLOW-27-omitted-trailing-optional-argument.md) | A call that omits a trailing optional parameter passes `none` for it (ill-typed Lean, 0 refused) | `done` | wf7-impl-T-FLOW-27 | S |  | W39 | T-FLOW-26, T-FLOW-17 | D-02 | C01.21 | — |
 | [T-FLOW-28](epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `done` | wf7-impl-T-FLOW-28 | S |  | W40 | T-FLOW-26, T-FLOW-17, T-FLOW-27 | D-02 | C01.22 | — |
-| [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) ★ | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | `todo` | — | M | soundness | W37 | T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40, T-P5-05 | D-02, D-09 | C01.23 | — |
+| [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) ★ | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | `claimed` | wf10-impl-T-FLOW-29 | M | soundness | W37 | T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40, T-P5-05 | D-02, D-09 | C01.23 | — |
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `done` | wf3-impl-T-FLOW-30 | M |  | W33 | T-FLOW-21, T-CHK-25, T-BLT-24 | D-02 | C01.24 | — |
 | [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `todo` | — | S |  | W44 | T-FLOW-30, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-OUT-14, T-OUT-23, T-VAL-08, T-P5-05 | D-02 | C01.25 | — |
 | [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at | `todo` | — | S |  | W45 | T-BLT-32, T-BLT-34, T-BLT-35, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-31, T-VAL-08, T-OUT-14, T-OUT-23 | D-02 | C01.26 | — |
