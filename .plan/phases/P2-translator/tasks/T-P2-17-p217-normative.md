@@ -87,7 +87,7 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
   - M1 `writeLeanTree` hand-written guard off (`packages/cli/src/corpus.ts:343` `if (false && foreign.length > 0)`) → BDD-S60 fails (exit status). killed
   - M2 `emitForOf` always through `Loop.run` (`stmt.ts:800` `if (false)`) → BDD-S57 fails (the `rfl` theorem no longer checks: exit 1). killed
   - M3 `return` in `finally` emitted instead of `TSL-E504` (`stmt.ts:292` → ``[`return ${jump.value}`]``) → BDD-S59 fails. killed
-  - M4 `judgeTheorem` ignores disallowed axioms (`claims.ts:112` `if (false && …)`) → BDD-S61 fails (theorem not UNPROVEN). killed
+  - M4 `judgeTheorem` ignores disallowed axioms (`claims.ts:113` `if (false && …)`) → BDD-S61 fails (theorem not UNPROVEN). killed
   - T1 (test) S59 expects `TSL-E505` → fails; T2 (test) S58 expects a Lean `for` for `forever` → fails on the lowering assertion; T3 (test) S57 expects `Loop.run` for `firstAbove` → fails on the lowering assertion (so S57's lowering step bites on its own, not only through the proof). killed
   - Spec gates: the EL-BEH-005 registry entry removed → check-registries exit 1 (orphan document); CCR-EL-267 → CCR-EL-299 in the four non-README docs → check-ccr exit 1.
   - Survivors: none.
