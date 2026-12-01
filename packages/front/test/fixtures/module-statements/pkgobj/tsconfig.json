@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "skipLibCheck": true,
+    "types": [],
+    "erasableSyntaxOnly": false,
+    "lib": [
+      "es2022",
+      "esnext.disposable",
+      "esnext.decorators"
+    ]
+  },
+  "include": [
+    "input.ts"
+  ]
+}

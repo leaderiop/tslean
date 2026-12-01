@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -44,6 +46,25 @@ async function fixture(dir: string, onlyModule?: string) {
       .map((d): Located => [d.span.file.slice(dir.length + 1), d.code, d.span.line, d.span.column])
       .sort((a, b) => a[0].localeCompare(b[0]) || a[2] - b[2] || a[3] - b[3] || a[1].localeCompare(b[1]))
   return { program, moduleOf, status, located }
+}
+
+/** `module-statements/pkgobj` with its package installed as `node_modules/tsl-box` in a temporary
+ * directory: the outcome of each declaration of `input.ts` and Node's `hVal(0)`. */
+async function packageObjectFixture(): Promise<{ readonly status: Readonly<Record<string, string>>; readonly hVal: number }> {
+  const source = join(REPO, DIR, "pkgobj")
+  const dir = mkdtempSync(join(tmpdir(), "tsl-pkgobj-"))
+  try {
+    mkdirSync(join(dir, "node_modules/tsl-box"), { recursive: true })
+    writeFileSync(join(dir, "node_modules/tsl-box/package.json"), JSON.stringify({ name: "tsl-box", version: "1.0.0", type: "module", types: "index.d.ts", main: "index.js" }))
+    for (const file of ["index.d.ts", "index.js"]) writeFileSync(join(dir, "node_modules/tsl-box", file), readFileSync(join(source, file), "utf8"))
+    for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(join(source, file), "utf8"))
+    const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
+    const status = Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
+    const js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as { readonly hVal: (n: number) => number }
+    return { status, hVal: js.hVal(0) }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 /** Load the whole fixture program in Node, every module that writes first,
@@ -468,20 +489,22 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     const { moduleOf, status } = await fixture(dir)
     expect(status.get("tables.ts#TABLE")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("tables.ts#tableVal")).toEqual({ status: "extracted", codes: [] })
+    // A bare lib global function is a callee user code cannot substitute (realm assumption, EL-COMP-007 §10).
+    expect([status.get("tables.ts#T_STR"), status.get("tables.ts#strVal")]).toEqual([{ status: "extracted", codes: [] }, { status: "extracted", codes: [] }])
     // A member of a package namespace import is a callee user code cannot substitute (EL-COMP-007 §9).
     expect([status.get("pkg.ts#PTABLE"), status.get("pkg.ts#ptableVal")]).toEqual([{ status: "extracted", codes: [] }, { status: "extracted", codes: [] }])
     expect([status.get("pkg.ts#PSINK"), status.get("pkg.ts#psinkVal")]).toEqual([{ status: "refused", codes: ["TSL-E244"] }, { status: "refused", codes: ["TSL-E217"] }])
     const pkg = (await import(pathToFileURL(join(REPO, dir, "pkg.ts")).href)) as Record<string, (n: number) => number>
     expect([pkg.ptableVal!(0), pkg.psinkVal!(0)]).toEqual([2, 4])
     // Every table some code can hand to a write stays refused, and so does its reader (Node differs from the initializer).
-    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"]] as const) {
+    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"], ["T_EH", "ehVal"]] as const) {
       expect(status.get(`tables.ts#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
       expect(status.get(`tables.ts#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }
     await import(pathToFileURL(join(REPO, dir, "ns.ts")).href)
     const js = (await import(pathToFileURL(join(REPO, dir, "tables.ts")).href)) as Record<string, (n: number) => number>
-    const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal", "arVal", "mpVal"]
-    expect(diverging.map((fn) => js[fn]!(0))).toEqual([39, 5, 6, 9, 7, 8, 8, 2, 0, 3, 4, 3, 2, 3, 12, 11, 2, 3])
+    const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal", "arVal", "mpVal", "ehVal"]
+    expect(diverging.map((fn) => js[fn]!(0))).toEqual([55, 5, 6, 9, 7, 8, 8, 2, 0, 3, 4, 3, 2, 3, 12, 11, 2, 3, 5])
     // T_KEY (a table used as a key) is refused conservatively: Node keeps its initializer.
     expect(js.keyVal!(0)).toBe(1)
     // A table holding a function or a method is refused by the lowering today (TSL-E211, TSL-E214), and so are its readers.
@@ -495,6 +518,10 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       expect(status.get(`${file}#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
       expect(status.get(`${file}#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }
+    // A member of a package export OBJECT (not a namespace) is user-assignable: `pkgobj` stays refused (Node: hVal(0) = 2).
+    const pkgobj = await packageObjectFixture()
+    expect([pkgobj.status.T_H, pkgobj.status.hVal]).toEqual(["refused:TSL-E244", "refused:TSL-E217"])
+    expect(pkgobj.hVal).toBe(2)
     const module = moduleOf("tables.ts")
     const guards = [0, 1, 2].map((n) => `-- ${lineCommentText(`tables.ts#tableVal(${n})`)} — Node: ${js.tableVal!(n)}\n#guard (match (${namespacePrefix(`${dir}/tables.ts`)}.tableVal (ε := Empty) ${num(n)}).run with | some (.ok v) => decide (v = ${num(js.tableVal!(n))}) | _ => false)`)
     const result = await lean(`${HEADER([module])}\n${moduleText(module).join("\n")}\n${guards.join("\n")}\n`)

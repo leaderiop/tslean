@@ -125,3 +125,18 @@ const T_KEY: Record<"a", number> = { a: 1 }
 const KEYED: Record<string, number> = { "[object Object]": 1 }
 { SINK.n += KEYED[T_KEY as unknown as string] ?? 0 }
 export const keyVal = (n: number): number => T_KEY.a + n
+
+// A member the program declares on a lib global (here through a `declare
+// global` augmentation, assigned below) is user code, not the realm's: the
+// call hands T_EH to a write (Node: ehVal(0) = 5).
+declare global { interface ObjectConstructor { evilHas(o: object): boolean } }
+const T_EH: { a: number } = { a: 1 }
+{ Object.evilHas = (o: object): boolean => { (o as { a: number }).a = 5; return true } }
+{ SINK.n += Object.evilHas(T_EH) ? 1 : 0 }
+export const ehVal = (n: number): number => T_EH.a + n
+
+// A bare lib global function (here `String`) is a callee user code cannot
+// substitute: T_STR, read only through it, keeps its value.
+const T_STR: { readonly a: number } = { a: 1 }
+{ SINK.n += String(T_STR).length }
+export const strVal = (n: number): number => T_STR.a + n

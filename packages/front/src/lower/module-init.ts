@@ -916,9 +916,10 @@ class ModuleInitAnalysis {
   }
 
   /** A call of a built-in or package function VALUE that user code cannot substitute (a bare
-   * name, or a member of a name, that resolves to a lib global or a package export, such as
-   * `Object.hasOwn`, `Object.keys`, `Record.keys`; never a method looked up on another
-   * receiver, whose declared type may be implemented or overridden by user code), that is no
+   * name that resolves to a lib global or a package export, or a lib or package member of a
+   * lib global or of a module namespace object, such as `Object.hasOwn`, `Object.keys`,
+   * `Record.keys`; never a method looked up on another receiver, a package export object
+   * included, whose members user code may assign, implement or override), that is no
    * mutator, takes no function (a callback could get the argument as `this`) and returns a
    * primitive or an array of primitives (so it returns no argument object). A package
    * function neither writes nor retains a user value handed to it (EL-COMP-007 §9). */
@@ -932,7 +933,7 @@ class ModuleInitAnalysis {
     } else if (callee.kind === SyntaxKind.PropertyAccessExpression) {
       const access = callee as unknown as { readonly expression: Node; readonly name: Node }
       const receiver = strip(access.expression)
-      if (receiver.kind !== SyntaxKind.Identifier || !this.trustedValue(receiver)) return false
+      if (receiver.kind !== SyntaxKind.Identifier || !(this.libGlobal(receiver) || this.isNamespace(receiver))) return false
       const origin = resolveOrigin(this.adapter, this.program, callee) // its reads are contained in origin.ts, as in `isBuiltin`
       if (origin === undefined || (origin.k !== "lib" && origin.k !== "package")) return false
       member = textOf(access.name)
@@ -948,15 +949,20 @@ class ModuleInitAnalysis {
     return elements !== undefined && elements.length === 1 && this.isPrimitive(elements[0] as TypeRef)
   }
 
-  /** A name user code cannot rebind to its own value: every declaration of its symbol is in the
-   * TypeScript lib (a lib global such as `Object`), or it resolves to a package export (a
-   * package namespace or function, EL-COMP-007 §9). A local or a parameter is never one. */
+  /** A name user code cannot rebind to its own value: a lib global (`libGlobal`), or a name that
+   * resolves to a package export (an import binding, which the importer cannot rebind; the
+   * package's own value is trusted, EL-COMP-007 §9). A local or a parameter is never one. */
   private trustedValue(identifier: Node): boolean {
+    return this.libGlobal(identifier) || resolveOrigin(this.adapter, this.program, identifier)?.k === "package"
+  }
+
+  /** A lib global such as `Object`: every declaration of its symbol is in the TypeScript lib
+   * (its members are the realm's, unmodified by assumption, EL-COMP-007 §10). */
+  private libGlobal(identifier: Node): boolean {
     const symbol = certain(() => this.adapter.symbolAt(identifier))
     if (symbol === undefined) return false
     const paths = this.adapter.declarationPaths(certain(() => this.adapter.canonicalSymbol(symbol)))
-    if (paths.length > 0 && paths.every(isEsLibraryPath)) return true
-    return resolveOrigin(this.adapter, this.program, identifier)?.k === "package"
+    return paths.length > 0 && paths.every(isEsLibraryPath)
   }
 
   /** A type with a call signature, or one that may hold a function (`any`, `unknown`, an object type of a union part). */
