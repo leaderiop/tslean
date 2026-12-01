@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 34 | 0 | 37 | 96 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 97 % |
-| [VAL](epics/VAL/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
+| [VAL](epics/VAL/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 9 | 0 | 10 | 97 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 27 | 91 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 21 | 1 | 0 | 0 | 0 | 0 | 234 | 0 | 256 | 94 % |
+| **all** | 21 | 0 | 0 | 0 | 0 | 0 | 235 | 0 | 256 | 95 % |
 
-Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 15.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -30,6 +30,9 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure |  | M | process | — |
+| [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) |  | S | translate | — |
+| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
+| [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | A function with a dozen sequential while loops times out Lean's heartbeats at its def |  | M | translate | — |
 
 ## 3. External waits
 
@@ -37,7 +40,6 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P2-61 | `claimed` | wf23-impl-T-P2-61 | T-OUT-24, T-OUT-26 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger
@@ -194,7 +196,7 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 | C04.6 | The TS codec and the generated Lean oracle decoders agree only as far as real-Lean tests … | T-VAL-02 (`done`), T-VAL-05 (`done`) | closed |
 | C04.7 | Latent codec defects confirmed by probe, none of which changes a corpus result today: a M… | T-VAL-03 (`done`) | closed |
 | C04.8 | The T-VAL-05 throw-values fixture and test still state that tuples are refused until T-CH… | T-VAL-07 (`done`) | closed |
-| C04.9 | Gap against the T-VAL-EXIT alias criterion and D-10's "one alias resolver" (behaviour-pre… | T-VAL-08 (`claimed`) | open |
+| C04.9 | Gap against the T-VAL-EXIT alias criterion and D-10's "one alias resolver" (behaviour-pre… | T-VAL-08 (`done`) | closed |
 | C04.10 | Gate wording and one name. D-04's deletion grep (`SENTINEL_SPELLINGS\ | T-VAL-09 (`done`) | closed |
 | C05.1 | A `var` reference to another module's declaration is printed unqualified through `refLean… | T-NAME-01 (`done`) | closed |
 | C05.2 | `layout.ts` holds a module-global `leanRoot` that `namespacePrefix`, `isEmitterVocabulary… | T-NAME-01 (`done`) | closed |
@@ -374,7 +376,7 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 - **W40** — T-FLOW-28 ✓, T-FLOW-36 ✓, T-OUT-14 ✓
 - **W41** — T-BLT-35 ✓
 - **W42** — T-TRK-16 ✓, T-FLOW-35 ✓, T-OUT-23 ✓
-- **W43** — T-BLT-21 ✓, T-VAL-08, T-OUT-24
+- **W43** — T-BLT-21 ✓, T-VAL-08 ✓, T-OUT-24
 - **W44** — T-TRK-29, T-FLOW-31, T-VAL-EXIT, T-OUT-26
 - **W45** — T-FLOW-32, T-OUT-EXIT
 - **W46** — T-FLOW-EXIT, T-BLT-37
@@ -388,9 +390,9 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 
 ## 7. Critical path
 
-> Longest open chain by size weight: **9.5 agent-days** (★ in the tables).
+> Longest open chain by size weight: **8.5 agent-days** (★ in the tables).
 
-T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
+T-OUT-24 → T-OUT-26 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT → T-TRK-10 → T-TRK-20 → T-TRK-EXIT
 
 ## 8. Epics
 
@@ -486,8 +488,8 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 | [T-FLOW-28](epics/FLOW/tasks/T-FLOW-28-void-function-discards-optional-void-call.md) | A function declared `void` may discard the value of an optional void call (`(cb?: () => void): void => cb?.()` is refused TSL-E512) | `done` | wf7-impl-T-FLOW-28 | S |  | W40 | T-FLOW-26, T-FLOW-17, T-FLOW-27 | D-02 | C01.22 | — |
 | [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | `done` | wf10-impl-T-FLOW-29 | M | soundness | W37 | T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40, T-P5-05 | D-02, D-09 | C01.23 | — |
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `done` | wf3-impl-T-FLOW-30 | M |  | W33 | T-FLOW-21, T-CHK-25, T-BLT-24 | D-02 | C01.24 | — |
-| [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) ★ | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `todo` | — | S |  | W44 | T-FLOW-30, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-OUT-14, T-OUT-23, T-VAL-08, T-P5-05, T-P5-10, T-P2-36 | D-02 | C01.25 | — |
-| [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) ★ | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at | `todo` | — | S |  | W45 | T-BLT-32, T-BLT-34, T-BLT-35, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-31, T-VAL-08, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36 | D-02 | C01.26 | — |
+| [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `todo` | — | S |  | W44 | T-FLOW-30, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-OUT-14, T-OUT-23, T-VAL-08, T-P5-05, T-P5-10, T-P2-36 | D-02 | C01.25 | — |
+| [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at | `todo` | — | S |  | W45 | T-BLT-32, T-BLT-34, T-BLT-35, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-31, T-VAL-08, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36 | D-02 | C01.26 | — |
 | [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | `done` | wf16-impl-T-FLOW-33 | M | soundness | W38 | T-FLOW-29 | D-02, D-09 | C01.27 | — |
 | [T-FLOW-34](epics/FLOW/tasks/T-FLOW-34-recursive-constraint-taken-apart.md) | A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation | `done` | wf17-impl-T-FLOW-34 | M | soundness | W39 | T-FLOW-29, T-FLOW-33 | D-02, D-09 | C01.28 | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` | `done` | wf16-impl-T-FLOW-35 | S |  | W42 | T-BLT-35 | D-02 | C01.29 | — |
@@ -541,8 +543,8 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 | [T-BLT-34](epics/BLT/tasks/T-BLT-34-option-shapes-lean-rejects.md) | Valid TypeScript that translates but Lean rejects: `xs[i] ?? d` with `d: number \| undefined`, `reduce<number \| undefined>((a, x) => x ?? a, undefined)` (TSL-E512) and `xs.filter(x => x !== undefined)` (inferred type predicate) lower with the JavaScript semantics, with Node-vs-Lean rows; an optional chain over a literal `undefined`/`null` receiver (`(undefined as {n: number} \| undefined)?.n`) gets a typed `none`; and a new element-reading FACADE row cannot forget `elementResult` | `done` | wf5-impl-T-BLT-34 | M |  | W36 | T-BLT-15, T-BLT-31, T-BLT-32 | D-03 | C03.41, C03.42, C03.43 | — |
 | [T-BLT-35](epics/BLT/tasks/T-BLT-35-typed-empty-array-local.md) | An empty array literal bound to a typed local is emitted as an untyped `[]`: Lean cannot elaborate `xs.length` on it | `done` | wf12-impl-T-BLT-35 | S |  | W41 | T-BLT-34, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-OUT-14 | D-03 | C03.44 | — |
 | [T-BLT-36](epics/BLT/tasks/T-BLT-36-set-from-an-array-of-a-literal-subtype.md) | Set.new:array accepts an array whose element type is a literal subtype with the same Lean carrier (new Set<string>(Lit[]), new Set<Lit>(readonly 'a'[]), new Set<Lit3>(Lit[])) | `done` | wf5-impl-T-BLT-36 | S |  | W35 | T-BLT-24, T-BLT-25, T-BLT-31 | D-03 | C03.45 | — |
-| [T-BLT-37](epics/BLT/tasks/T-BLT-37-nullish-never-nullish-left.md) ★ | `x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it | `todo` | — | S |  | W46 | T-BLT-34, T-BLT-35, T-FLOW-31, T-FLOW-32, T-VAL-08, T-OUT-23, T-P5-10, T-P2-36 | D-03 | C03.46 | — |
-| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) ★ | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W47 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34, T-BLT-35, T-BLT-36, T-BLT-37 | D-03, D-09, D-10 | — | — |
+| [T-BLT-37](epics/BLT/tasks/T-BLT-37-nullish-never-nullish-left.md) | `x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it | `todo` | — | S |  | W46 | T-BLT-34, T-BLT-35, T-FLOW-31, T-FLOW-32, T-VAL-08, T-OUT-23, T-P5-10, T-P2-36 | D-03 | C03.46 | — |
+| [T-BLT-EXIT](epics/BLT/tasks/T-BLT-EXIT-blt-exit.md) | Close BLT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W47 | T-BLT-01, T-BLT-02, T-BLT-03, T-BLT-04, T-BLT-05, T-BLT-06, T-BLT-07, T-BLT-08, T-BLT-09, T-BLT-10, T-BLT-11, T-BLT-12, T-BLT-13, T-BLT-14, T-BLT-15, T-BLT-16, T-BLT-17, T-BLT-18, T-BLT-19, T-BLT-20, T-BLT-21, T-BLT-22, T-BLT-23, T-BLT-24, T-BLT-25, T-BLT-26, T-BLT-27, T-BLT-28, T-BLT-29, T-BLT-30, T-BLT-31, T-BLT-32, T-BLT-33, T-BLT-34, T-BLT-35, T-BLT-36, T-BLT-37 | D-03, D-09, D-10 | — | — |
 
 ### [VAL — Round-trip-safe tsl-value/0 codec](epics/VAL/README.md)
 
@@ -555,7 +557,7 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 | [T-VAL-05](epics/VAL/tasks/T-VAL-05-lean-codecs-from-forms.md) | Lean codecs rendered from value forms; thrown values of every encodable type go through them | `done` | impl-VAL-05 | L |  | W11 | T-VAL-04, T-FLOW-05, T-RUN-01, T-P2-55 | D-04, D-10, D-11 | C04.2, C04.5, C04.6 | — |
 | [T-VAL-06](epics/VAL/tasks/T-VAL-06-drt-generator-through-forms.md) | The DRT generator derives inputs through value forms; a declaration without a form is not run, with its oracle refusal text | `done` | impl-T-VAL-06 | M |  | W14 | T-VAL-05, T-CLAIM-04, T-P4-07 | D-04, D-10 | C04.2 | — |
 | [T-VAL-07](epics/VAL/tasks/T-VAL-07-throw-values-admit-tuples.md) | throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06) | `done` | impl-T-VAL-07 | S |  | W31 | T-VAL-05, T-CHK-06, T-PIPE-07 | D-04 | C04.8 | — |
-| [T-VAL-08](epics/VAL/tasks/T-VAL-08-translator-alias-walks-through-lens.md) ★ | The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist | `claimed` | wf23-impl-T-VAL-08 | M |  | W43 | T-VAL-05, T-VAL-07, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36 | D-04, D-10 | C04.9 | — |
+| [T-VAL-08](epics/VAL/tasks/T-VAL-08-translator-alias-walks-through-lens.md) | The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist | `done` | wf23-impl-T-VAL-08 | M |  | W43 | T-VAL-05, T-VAL-07, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36 | D-04, D-10 | C04.9 | — |
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped | `done` | wf2-impl-T-VAL-09 | S |  | W32 | T-VAL-05, T-VAL-07 | D-04, D-09 | C04.10 | — |
 | [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W44 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07, T-VAL-08, T-VAL-09 | D-04, D-09, D-10 | — | — |
 
@@ -699,10 +701,10 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 | [T-OUT-21](epics/OUT/tasks/T-OUT-21-long-function-body-recursion-depth.md) | A function with about a hundred sequential statements fails to elaborate in Lean (maximum recursion depth at its own def) | `done` | wf3-impl-T-OUT-21 | M |  | W33 | T-OUT-17, T-OUT-16, T-OUT-19, T-OUT-20 | D-05 | C10.18 | — |
 | [T-OUT-22](epics/OUT/tasks/T-OUT-22-translate-linear-in-locals-and-declarations.md) | translate() is linear in the locals of a function and in the declarations of a module (name binding and reserved-name sets stop copying) | `done` | wf4-impl-T-OUT-22 | M |  | W34 | T-OUT-21 | D-05 | C10.19 | — |
 | [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `done` | wf16-impl-T-OUT-23 | M |  | W42 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-22, T-OUT-14, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-P5-10 | D-05 | C10.20 | — |
-| [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | A function with a dozen sequential while loops times out Lean's heartbeats at its def | `todo` | — | M |  | W43 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-23, T-P2-36, T-P2-61 | D-05 | C10.21 | — |
+| [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) ★ | A function with a dozen sequential while loops times out Lean's heartbeats at its def | `todo` | — | M |  | W43 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-23, T-P2-36, T-P2-61 | D-05 | C10.21 | — |
 | [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 | `done` | wf4-impl-T-OUT-25 | S |  | W34 | T-OUT-21 | D-05 | C10.22 | — |
-| [T-OUT-26](epics/OUT/tasks/T-OUT-26-long-switch-flat-ladder.md) | A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases) | `todo` | — | S |  | W44 | T-OUT-23, T-OUT-24, T-P2-36, T-P2-61 | D-05 | C10.23 | — |
-| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W45 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-22, T-OUT-23, T-OUT-24, T-OUT-25, T-OUT-26 | D-05, D-10 | — | — |
+| [T-OUT-26](epics/OUT/tasks/T-OUT-26-long-switch-flat-ladder.md) ★ | A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases) | `todo` | — | S |  | W44 | T-OUT-23, T-OUT-24, T-P2-36, T-P2-61 | D-05 | C10.23 | — |
+| [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) ★ | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W45 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-22, T-OUT-23, T-OUT-24, T-OUT-25, T-OUT-26 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
 
