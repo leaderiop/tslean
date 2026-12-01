@@ -7,9 +7,11 @@ import { extractTypeValid } from "../pipeline/extract.ts"
 import { projectLayout } from "../pipeline/layout.ts"
 
 /** Exit codes (part of the BDD contract, REQ-EL-011):
- * 0 — all declarations extracted; 1 — some refused; 2 — project refused
- * (an error-category TypeScript diagnostic, TSL-E001; `strict` missing,
- * TSL-E002; two modules in one TSIR document, TSL-E510), nothing written.
+ * 0 — all declarations extracted; 1 — some refused, or an internal error
+ * (`ts-lean internal error: <message>` on stderr, nothing written, T-P6-34);
+ * 2 — project refused (an error-category TypeScript diagnostic, TSL-E001;
+ * `strict` missing, TSL-E002; two modules in one TSIR document, TSL-E510), or
+ * an output directory holding files extract did not write; nothing written.
  *
  * `--out` receives one canonical module document per module,
  * `program.tsir.json` (the program index) and `manifest.json`, the
@@ -61,7 +63,8 @@ Options:
 
 Exit codes:
   0  all declarations extracted
-  1  some declarations refused
+  1  some declarations refused, or an internal error (ts-lean internal error:
+     <message> on stderr; nothing written)
   2  project refused (ill-typed: TSL-E001; strict missing: TSL-E002;
      bad options), with the located diagnostics; nothing written`
 
@@ -92,8 +95,10 @@ export async function runExtract(argv: readonly string[]): Promise<number> {
       console.error(`extract: ${error.what}: ${error.diagnostics.length} error diagnostic(s); nothing written`)
       return 2
     }
-    console.error(`extract: project refused: ${error instanceof Error ? error.message : String(error)}`)
-    return 2
+    // Anything else is a defect of ts-lean, not of the project: an internal error (exit 1, nothing written), the
+    // convention of `analyze` and `claims` (spec 010 §7), so a crash is never counted as an honest refusal (T-P6-34).
+    console.error(`ts-lean internal error: ${error instanceof Error ? error.message : String(error)}`)
+    return 1
   }
 
   // A module document of an earlier run that this program no longer has
