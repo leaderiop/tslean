@@ -3,9 +3,9 @@ id: T-P3-09
 title: "Normative layer for ADR-EL-012"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf19-impl-T-P3-09
+claimed_at: 2026-12-01T06:12:29Z
 size: S
 priority: normal
 depends_on: [T-P3-07]
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-012]
 evidence: []
+ccr: CCR-EL-263
 ---
 
 # T-P3-09 — Normative layer for ADR-EL-012
