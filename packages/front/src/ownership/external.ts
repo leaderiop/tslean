@@ -223,7 +223,8 @@ function handedToCallback(
     case "index":
       return undefined
     case "receiver":
-      return receiver !== undefined && holdsWritable(typeOf(receiver), types) ? { k: "itself", of: receiver } : undefined
+      // Every catalogue row whose callback receives its receiver is an `Array`, typed-array, `Map` or `Set` member.
+      return receiver !== undefined ? { k: "itself", of: receiver } : undefined
     case "element":
     case "key":
     case "value":

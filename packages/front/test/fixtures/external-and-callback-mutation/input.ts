@@ -122,6 +122,15 @@ export function keptCbKnownFunction(xss: number[][]): number[] {
 export function keptCbString(s: string, f: (m: string) => string): string {
   return s.replace("a", f)
 }
+export function keptCbFromString(s: string, f: (c: string) => number): number[] {
+  return Array.from(s, f)
+}
+export function keptCbGroupBy(xs: readonly number[], f: (n: number, i: number) => string): number {
+  return Map.groupBy(xs, f).size
+}
+export function refusedCbGroupByRecords(xs: readonly Box[], f: (b: Box, i: number) => string): number {
+  return Map.groupBy(xs, f).size
+}
 
 // Non-ES receivers the lib reaches through DOM: each is refused upstream with a registered code
 // (the decision of T-P3-10: refuse as unmodelled, no table row).

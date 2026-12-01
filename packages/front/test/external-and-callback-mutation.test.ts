@@ -76,6 +76,11 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   keptCbLambda: null,
   keptCbKnownFunction: null,
   keptCbString: null,
+  // A string's elements are strings.
+  keptCbFromString: null,
+  // `groupBy` hands its callback an element and an index, never the collection itself.
+  keptCbGroupBy: null,
+  refusedCbGroupByRecords: ["`MapConstructor.groupBy`", "the elements of the parameter `xs`"],
 }
 
 /** Non-ES receivers the lib reaches through DOM (Goal item 2): refused upstream with registered codes,
@@ -159,6 +164,44 @@ describe("R-External: known function values and writable types (hand-built TSIR)
     expect(messages(program([bind("l:g", lambda), bind("l:g", lambda), ret(call("l:g", [xs()]))]))).toHaveLength(1)
     // A local bound to itself never loops.
     expect(messages(program([bind("l:g", v("l:g", fnType)), ret(call("l:g", [xs()]))]))).toHaveLength(1)
+  })
+
+  it("a module constant bound to a known function value is known; one bound to a writer of its parameters is not", () => {
+    const withConstant = (target: string) => {
+      const p = program([ret(call("v:input.ts#alias", [xs()]))])
+      ;(p.modules[0] as { constants: unknown }).constants = [{ id: "v:input.ts#alias", name: "alias", exported: false, type: fnType, value: v(target, fnType), span: span(5) }]
+      return messages(p)
+    }
+    expect(withConstant("v:input.ts#calm")).toEqual([])
+    expect(withConstant("v:input.ts#touch")).toHaveLength(1)
+  })
+
+  it("a static built-in hands its callback the contents of its collection operand: writable exactly when an element, key or value is", () => {
+    const str: TsirType = { k: "str" }
+    const rec: TsirType = { k: "ref", decl: "t:input.ts#Rec" as never }
+    const fromWith = (type: TsirType) => {
+      const from: TsirExpr = { k: "extCall", ext: "x:es/ArrayConstructor#from" as never, args: [v("l:probe_a", type), v("l:probe_f", fnType)], type: arr, span: span(30) }
+      const p = syntheticProgram([{ name: "probe", exported: true, params: [{ name: "a", type }, { name: "f", type: fnType }], body: [ret(from)] }])
+      ;(p.modules[0] as { types: unknown }).types = [
+        { k: "alias", id: "t:input.ts#Strs", name: "Strs", target: { k: "array", elem: str, readonly: true } },
+        { k: "alias", id: "t:input.ts#Recs", name: "Recs", target: { k: "array", elem: rec, readonly: true } },
+        { k: "record", id: "t:input.ts#Rec", name: "Rec", fields: [], exact: true },
+      ]
+      return messages(p)
+    }
+    expect(fromWith({ k: "tuple", elems: [str, { k: "num" }], readonly: true })).toEqual([])
+    expect(fromWith({ k: "tuple", elems: [str, rec], readonly: true })).toHaveLength(1)
+    expect(fromWith({ k: "map", key: str, value: { k: "num" } })).toEqual([])
+    expect(fromWith({ k: "map", key: str, value: rec })).toHaveLength(1)
+    expect(fromWith({ k: "map", key: rec, value: str })).toHaveLength(1)
+    expect(fromWith({ k: "set", elem: str })).toEqual([])
+    expect(fromWith({ k: "option", some: { k: "set", elem: str }, none: "undef" })).toEqual([])
+    expect(fromWith({ k: "option", some: { k: "set", elem: rec }, none: "undef" })).toHaveLength(1)
+    expect(fromWith({ k: "ref", decl: "t:input.ts#Strs" as never })).toEqual([])
+    expect(fromWith({ k: "ref", decl: "t:input.ts#Recs" as never })).toHaveLength(1)
+    // A record, a library or an opaque type: what it iterates is not known, so it is writable.
+    expect(fromWith(rec)).toHaveLength(1)
+    expect(fromWith({ k: "lib", model: "lib:es/Iterable#type" as never, args: [str] })).toHaveLength(1)
   })
 
   it("a callee that names a declaration the program no longer holds is not this rule's (its caller is TSL-E217)", () => {
