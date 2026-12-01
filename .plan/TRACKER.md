@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 82 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 232 |
+| `done` | 233 |
 | `dropped` | 4 |
 | **total** | **325** |
 
@@ -188,7 +188,7 @@ Sizes: S = 120, M = 156, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-13](phases/P2-translator/tasks/T-P2-13-proofs-scaffold.md) | TsLeanProofs scaffold and proof gates | translate | M |  | T-P2-09, T-P2-07 |  | `done` | omp-lean-p1-04 |
 | [T-P2-14](phases/P2-translator/tasks/T-P2-14-lean-determinism.md) | Lean output determinism gate | translate | S |  | T-P2-09 |  | `done` | omp-translate-08 |
 | [T-P2-16](phases/P2-translator/tasks/T-P2-16-mutation-gate.md) | Mutation-testing gate for tsir, front and translate | translate | M |  | T-P2-06, T-M0-16 |  | `done` | wf21-impl-T-P2-16 |
-| [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `claimed` | wf19-impl-T-P2-17 |
+| [T-P2-17](phases/P2-translator/tasks/T-P2-17-p217-normative.md) | Normative layer for P2 ADRs | translate | S |  | T-P2-12 |  | `done` | wf19-impl-T-P2-17 |
 | [T-P2-18](phases/P2-translator/tasks/T-P2-18-math-namespace-callees.md) | Front-end: resolve Math.max / Math.min member calls (unblocks security-label join/meet and their proofs) | front | M |  | T-P2-11b |  | `done` | omp-front-18 |
 | [T-P2-19](phases/P2-translator/tasks/T-P2-19-proof-port-e-rerun.md) | Proof port E re-run: RolePermissions, RulePolicyMutual, ChainSafety over the emitted recursive corpus | translate | M |  | T-P2-11e, T-P0-29 |  | `done` | omp-proof-19 |
 | [T-P2-20](phases/P2-translator/tasks/T-P2-20-math-remaining-members.md) | Register Math#ceil/trunc/round/sign/pow in the library registry and the translator table | front | S |  | T-P2-18 |  | `done` | omp-proof-22 |
