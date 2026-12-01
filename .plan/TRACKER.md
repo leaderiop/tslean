@@ -6,17 +6,17 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 72 |
-| `claimed` | 3 |
+| `todo` | 81 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 221 |
 | `dropped` | 3 |
-| **total** | **299** |
+| **total** | **307** |
 
-Sizes: S = 110, M = 145, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -337,9 +337,9 @@ Sizes: S = 110, M = 145, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 |---|---|---|---|---|---|---|---|---|
 | [T-P6-01](phases/P6-generality/tasks/T-P6-01-generality-select.md) | Select and vendor the generality corpus | process | M |  | T-M0-03 | H-4 | `done` | omp-proc-m0-06 |
 | [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `done` | wf9-impl-T-P6-02 |
-| [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `claimed` | wf17-impl-T-P6-03a |
-| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
-| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06 |  | `todo` | — |
+| [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-07, T-P6-08, T-P2-31, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22 |  | `todo` | — |
+| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04 |  | `todo` | — |
+| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18 |  | `todo` | — |
 | [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-05](phases/P6-generality/tasks/T-P6-05-class-type-positions.md) | A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today) | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-06](phases/P6-generality/tasks/T-P6-06-class-heritage.md) | Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members | front | L |  | T-P6-02 |  | `todo` | — |
@@ -350,7 +350,15 @@ Sizes: S = 110, M = 145, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16 |  | `todo` | — |
+| [T-P6-17](phases/P6-generality/tasks/T-P6-17-error-constructors.md) | `new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-19](phases/P6-generality/tasks/T-P6-19-destructuring-declarations.md) | Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-20](phases/P6-generality/tasks/T-P6-20-string-relational-comparison.md) | Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string \| number` operands (the ECMA-262 IsLessThan algorithm) | front | M |  | T-P6-02, T-P6-08, T-P6-18 |  | `todo` | — |
+| [T-P6-21](phases/P6-generality/tasks/T-P6-21-number-literal-unions.md) | A union of number literal types (`0 \| 1 \| -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 "non-string literal union has no enum form" | front | S |  | T-P6-02 |  | `todo` | — |
+| [T-P6-22](phases/P6-generality/tasks/T-P6-22-string-or-array-unions.md) | A union of `string` and string arrays (`string \| string[] \| RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it | front | M |  | T-P6-02, T-P6-07, T-P6-08 |  | `todo` | — |
+| [T-P6-23](phases/P6-generality/tasks/T-P6-23-literal-union-keyed-record-access.md) | Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' \| '>=' \| …`) lowers to a match on the key (TSL-E214 today) | front | S |  | T-P6-02 |  | `todo` | — |
+| [T-P6-24](phases/P6-generality/tasks/T-P6-24-reflection-on-const-object-literals.md) | `Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 "runtime key set is not provably the static type" today) | front | S |  | T-P6-02 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 

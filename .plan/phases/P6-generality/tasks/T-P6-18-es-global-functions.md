@@ -1,0 +1,96 @@
+---
+id: T-P6-18
+title: "The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 \"names an ambient declaration\" today)"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-02]
+human_gate: null
+touches:
+  - "packages/tsir/src/builtins/es/globals.ts"
+  - "packages/tsir/src/builtins/es/index.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/**"
+  - "packages/front/test/**"
+  - "packages/translate/test/**"
+  - "lean/TsLean/**"
+  - "scripts/grids/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - ".reports/tsl/census/generality/**"
+kpis: [TSL-C3]
+adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008, ADR-EL-009]
+evidence: []
+ccr: null
+---
+
+# T-P6-18 — The ES global functions and the primitive conversion calls get built-in catalogue rows
+
+> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
+> **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from the end-to-end measurement of generality library A: `TSL-E213` *callee parseInt names an ambient declaration* (census rank 21: 2 declarations, compare-versions 1, zod 1), on the path to `compareSegments`/`compareVersions`.
+> **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
+
+## Goal
+
+A call of the global functions `parseInt(s, radix?)`, `parseFloat(s)`, `isNaN(x)`, `isFinite(x)` (ECMA-262 §19.2) on a `string`/`number` argument, and of `String(x)`, `Number(x)`, `Boolean(x)` (§22.1.1.1, §21.1.1.1, §20.3.1.1) on a primitive argument, resolves to a catalogue row of the ES built-in catalogue and translates to a `TsLean` function with a Node-checked grid, instead of being refused as an ambient declaration.
+
+## Why
+
+The catalogue (`packages/tsir/src/builtins/es/`) lists the members of the built-in owners (`Number.parseInt` is a static row of `number.ts`), but no area lists the **global** function bindings, so the front end resolves `parseInt` to the ambient `.d.ts` declaration and refuses it (`TSL-E213`). These are the standard way JavaScript code converts between strings and numbers.
+
+Evidence (`ts-lean extract --project <lib>/tsconfig.ts-lean.json --json`, spans in the library):
+
+- `compare-versions@497a7e0` `v:src/utils.ts#tryParse` (L26): `TSL-E213` callee parseInt names an ambient declaration (a .d.ts value the host provides); the same function calls `isNaN(n)` next. `tryParse` is called by `compareStrings`, which `compareSegments` and `compareVersions` call.
+- `compare-versions@497a7e0` `v:src/utils.ts#forceType` calls `String(a)`: a probe (`(n: number) => String(n)`, scratch copy under `.tmp/`) is refused `TSL-E213` callee String names an ambient declaration.
+- `zod@ca42965` `v:src/types.ts#floatSafeRemainder` (L1253): `TSL-E213` callee parseInt; `ZodString#_parse` and the other coercing parsers call `String(input.data)` / `Number(…)`.
+
+## Read first
+
+- `packages/tsir/src/builtins/es/number.ts` (the `Number.parseInt`/`isNaN` static rows, `opaque` today) and `catalogue.ts` (`registerArea`, placements)
+- `packages/front/src/lower/expr.ts` (where an ambient callee is refused, the message "names an ambient declaration")
+- `lean/TsLean/Num.lean` (`JsNum` carries `nan` and the infinities; `JsNum.isNaN`), `lean/TsLean/String.lean` (the `String()` conversion row of `JsNum`)
+- [T-P2-26](../../P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) (interprets `Number.isNaN`/`isFinite`/`isInteger` through the library: the global `isNaN`/`isFinite` differ, they run ToNumber first)
+- [ADR-EL-008](../../../../spec/decisions/008-jsnum-checked-safe-integers.md), [ADR-EL-009](../../../../spec/decisions/009-jsstring-utf16-code-units.md)
+- [ADR-EL-001](../../../../spec/decisions/001-grow-by-constructs-not-idioms.md): the fix is the construct, for every program; no library-shaped recognizer
+
+## Deliverables
+
+- a new catalogue area `packages/tsir/src/builtins/es/globals.ts` (one import line appended to `es/index.ts`, PROTOCOL §8 append-only) with the seven rows and their facts
+- Lean definitions: `parseInt` (StringToNumber prefix grammar, radix 2–36 or absent, `nan` on no digits; a fractional or unsafe result follows ADR-EL-008), `parseFloat` (or a stated refusal if the decimal model cannot carry it), global `isNaN`/`isFinite` (ToNumber then the `JsNum` predicate), `String`/`Number`/`Boolean` on primitives
+- a Node grid (`scripts/grids/<area>.mjs`, append-only) over adversarial strings (leading whitespace, signs, `0x`, trailing junk, empty, non-BMP, `"Infinity"`), and tests
+- the regenerated census
+
+## Instructions
+
+1. Add the area with `owner: "globalThis"` (or the catalogue's existing spelling for global bindings, if one exists) and the seven names; resolve a call whose callee symbol is the lib's global declaration to its row (by declaration origin, ADR-EL-005, never by the identifier text).
+2. Model each on primitive arguments only: `String(o)`/`Number(o)` on an object runs user `toString`/`valueOf` and stays refused, located (T-P0-41 relies on that refusal for throw paths).
+3. Write the Lean functions and the grid; the grid's expected values come from Node.
+4. Re-measure compare-versions and zod and list in the handoff the next refusal of `tryParse`, `forceType` and `floatSafeRemainder` (expected: `TSL-E103` `string | number`, T-P6-08).
+
+## Acceptance criteria
+
+- [ ] the seven calls extract and translate on primitive arguments; an object argument stays refused — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [ ] the Node grid agrees — `node scripts/gen-lean-grids.mjs --check` (or the grid's own command) → exit 0, and `lake build` of the grid module passes
+- [ ] `v:src/utils.ts#tryParse` (compare-versions) and `v:src/types.ts#floatSafeRemainder` (zod) no longer carry `TSL-E213` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/<lib>/tsconfig.ts-lean.json --json --out .tmp/t18` (codes listed in the handoff)
+- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- Global `isNaN("abc")` is `true` (ToNumber first); `Number.isNaN("abc")` is `false`. Do not route one to the other.
+- `parseInt("0x1f")` is 31, `parseInt("1e3")` is 1, `parseInt("")` is NaN, `parseInt("  12abc")` is 12; leading/trailing whitespace is the ECMA-262 WhiteSpace + LineTerminator set, not ASCII only.
+- A result outside the safe-integer range is a model failure under ADR-EL-008, never a silent rounding.
+
+## Out of scope
+
+- `Number.parseInt`/`Number.isNaN` as interpreted calls (T-P2-26), `encodeURI*`/`decodeURI*`, `eval`
+- `RegExp(…)` called without `new` (TSL-E213, T-P6-07 out of scope)
+- `Intl` (TSL-E213 in luxon; host-locale dependent)
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->

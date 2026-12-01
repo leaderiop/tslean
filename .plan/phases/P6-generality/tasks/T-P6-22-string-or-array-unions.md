@@ -1,0 +1,87 @@
+---
+id: T-P6-22
+title: "A union of `string` and string arrays (`string | string[] | RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it"
+phase: P6
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: M
+priority: normal
+depends_on: [T-P6-02, T-P6-07, T-P6-08]
+human_gate: null
+touches:
+  - "packages/front/src/types.ts"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/translate/src/**"
+  - "packages/front/test/**"
+  - "packages/translate/test/**"
+  - "lean/TsLean/**"
+  - "spec/components/008-tsl-diagnostics.md"
+  - ".reports/tsl/census/generality/**"
+kpis: [TSL-C3]
+adrs: [ADR-EL-001, ADR-EL-009]
+evidence: []
+ccr: null
+---
+
+# T-P6-22 — A union of `string` and string arrays maps to a sum, and the members its kinds share lower to a match over it
+
+> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P6-07](T-P6-07-regex-literal.md) (the `RegExpMatchArray` value), [T-P6-08](T-P6-08-primitive-unions.md) (the primitive sum and its `typeof` match)
+> **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from the end-to-end measurement of generality library A: `TSL-E103` *union of array, object, primitive members* (census rank 31: 1 declaration, compare-versions 1), not covered by T-P6-08 (primitive members only).
+> **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
+
+## Goal
+
+A union whose members are `string` and array types of `string` (including `RegExpMatchArray`, an array of strings with extra fields, once T-P6-07 models it) maps to a sum discriminated at run time by `typeof`/`Array.isArray`, and a read the members share — `.length` and an index read `x[i]` — lowers to a match over the sum that applies each member's own read (`JsString` code-unit index, array element), with the result type the checker gives.
+
+## Why
+
+T-P6-08 covers unions of distinct primitive kinds. A parameter that accepts "a string or its already-split segments" is common, and the code reads it through the members both kinds have without narrowing first.
+
+Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under `.tmp/`):
+
+- `compare-versions@497a7e0` `v:src/utils.ts#compareSegments` (L42): `TSL-E103` The union is not discriminated: `string | string[] | RegExpMatchArray`. Its body reads `a.length` and `a[i] || '0'` on the union. `compareVersions` calls it with the `RegExpMatchArray` of `validateAndParse` and with `p1.split('.')`; `satisfies` with `string[]` slices.
+- Probe `segUnion(a: string | string[]) => a.length` → `TSL-E103` The union is not discriminated: `string | string[]`.
+- Probe `segP(a: string[], b: string[])`, the same loop over `string[]` only, extracts once its callee does (T-P6-21): the loop, `Math.max`, `a[i] || '0'` and the early `return` inside the `for` are already admitted.
+
+## Read first
+
+- `packages/front/src/types.ts` (union mapping, `TSL-E103` sites), [T-P6-08](T-P6-08-primitive-unions.md) (its sum form, which this task extends with array members)
+- `packages/front/src/lower/expr.ts` (property and element reads; `length` of a string and of an array)
+- `lean/TsLean/String.lean`, `lean/TsLean/Array.lean`
+- [ADR-EL-009](../../../../spec/decisions/009-jsstring-utf16-code-units.md) (a string index read is a code unit)
+
+## Deliverables
+
+- the union mapping for `string` + string-array members, the shared-member lowering, and the narrowing by `typeof x === "string"` / `Array.isArray(x)`
+- tests (extraction, Node agreement), the narrowed `TSL-E103` detail, the regenerated census
+
+## Instructions
+
+1. Extend T-P6-08's sum with an array constructor per distinct array member type; `RegExpMatchArray` maps to the array it is (its extra `index`/`input`/`groups` fields are read only through narrowing to it, refused otherwise) — decide with T-P6-07's model whether it is a separate constructor or the same `string[]` constructor, and record it.
+2. A member read on the union is admitted when every member has it with a compatible type (`length: number`; `[i]: string`, an `undefined` past the end handled as for each member today); lower it to a match. Any other read keeps `TSL-E103`/its existing code.
+3. Conversions at a call site from a member type to the union go through the conversion catalogue (TSL-E512 rules), as in T-P6-08.
+
+## Acceptance criteria
+
+- [ ] `compareSegments`-shaped fixtures (written in the test) extract and agree with Node for string, array and mixed arguments — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [ ] `v:src/utils.ts#compareSegments` (compare-versions) no longer carries `TSL-E103` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t22` (codes listed in the handoff)
+- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
+- [ ] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
+- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+
+## Pitfalls
+
+- `"ab"[5]` is `undefined` and `["a"][5]` is `undefined`: the existing rule for each member's out-of-range read decides the shared read; do not invent a third.
+- A string's `length` counts UTF-16 code units (ADR-EL-009).
+
+## Out of scope
+
+- Unions of object types (T-P6-14) and of other array element types unless free
+- Members not shared by every member type
+
+## Handoff log
+
+<!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
