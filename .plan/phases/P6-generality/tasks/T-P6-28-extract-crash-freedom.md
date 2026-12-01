@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -183,3 +183,20 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - Pre-review gate: `npx vitest run packages/front` → exit 0 (99 files, 7208 tests; load 8.35). The check-steps are not re-run: the diff changes no refusal code, extraction outcome, TSIR or translator input (test file only); the earlier runs stand. `packages/cli` is untouched by this round.
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0.
 - Open: unchanged ((a) extract.ts catch-all, (b) global id uniqueness), not filed.
+
+### 2026-12-01T09:05Z · wf18-rev-T-P6-28 · review → in-progress (changes requested, round 3)
+- Reviewed the head `ad0f1955` (based on main `90c61118`; main is now `5f24b53a`. The new commits touch `packages/front/src/types.ts` and `vitest.config.ts` (T-P2-52), so the approving round must re-run the whole front suite and 71-census-freshness after the rebase).
+- Step 1: this round's diff is one entry in `distinct` (`packages/front/test/instance-id-schema.test.ts`) plus this file. `mono.ts` is unchanged, the diff to either tracker is empty, and every path is in `touches`. No deviation claimed.
+- Step 2, re-run: `npx vitest run` instance-id-schema, valita-instance-id, mono, hardening, mono-defaults, `tests/vitest-projects.test.ts`, `packages/cli/test/extract-crash-freedom.test.ts` → 7 files, 57 passed.
+- Step 3, mutations of `packages/front/src/mono.ts`, run against the 5 front test files (`mono.ts` restored and `cmp`-equal after each):
+  - F3 re-checked: P9 (`local` drops `origin.name`) is killed by "distinct type arguments get distinct keys" (1 failed, 41 passed).
+  - Also killed: P20 (`keyAtom` does not escape `%`) and P32 (`fn` rest marker `r` dropped).
+  - **Survived: P18, P25, P31, P33, P34.** Each is a real collision: a scratch test (deleted afterwards) showed that each pair below has distinct keys on the branch and the same key under its mutation.
+- Step 4: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0.
+- Findings: the implementation is correct; the injectivity test does not pin the separators and escapes it relies on. Add the left-hand type of each pair to `distinct` (its partner is already there):
+  - [ ] **F4 (P18).** Mutation: drop the `;` before `throws` in the `fn` case. Pair: `{ k: "fn", params: [], result: str, throws: num }` vs `{ k: "fn", params: [num], result: str, throws: null }`, both `fn(num);str`.
+  - [ ] **F5 (P25).** Mutation: `)` not escaped by `keyAtom` (`/[%#(,;]/g`). Pair: `tuple[tuple[ref "t:a.ts#X)", ref "t:a.ts#Y"]]` vs `tuple[tuple[ref "t:a.ts#X"], ref "t:a.ts#Y)"]` (both `readonly: false`; add both, neither is in `distinct`). Both give `tup(tup(ref(t:a.ts%23X)),ref(t:a.ts%23Y)))`. This corrects round 1's judgement: `(` and `,` alone are equivalent, but `)` is not.
+  - [ ] **F6 (P31).** Mutation: drop the `;` between a `lib` model and its args. Pair: `{ k: "lib", model: "pkg:effect/Effect#Effectnum", args: [] }` vs the existing `{ model: "pkg:effect/Effect#Effect", args: [num] }`.
+  - [ ] **F7 (P33, P34).** Mutation: `originAtoms` joins with `""` instead of `";"`. Pairs: `local` `{ module: "a.t", name: "sC" }` vs the existing `{ module: "a.ts", name: "C" }` (`opaque(locala.tsC)`); `package` `{ pkg: "p", module: "mE", export: "" }` vs the existing `{ pkg: "p", module: "m", export: "E" }` (`opaque(packagepmE)`).
+  - To avoid another round: before returning to review, run every separator and escape mutation of `encodeTypeInstance` / `originAtoms` / `keyAtom`, one character at a time: each join string set to `""`, each `;` prefix dropped, and each escaped character removed from the regex on its own. Record each one as killed or as equivalent with a reason.
+- Not run: the full `pnpm check` (this review does not approve, §9 step 5).
