@@ -3,7 +3,7 @@ id: T-FLOW-34
 title: "A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf17-impl-T-FLOW-34
 claimed_at: 2026-12-01T01:33:31Z
 size: M
@@ -50,7 +50,7 @@ The base constraint `Sized<T>` mentions `T`: the type mapper refuses a type that
 ## Acceptance criteria
 - [x] `chainTopArray` and `nestedChain` are refused TSL-E305 at the argument, with a Node witness
 - [x] The T-FLOW-22 recursive-constraint record rows stay accepted; every other T-FLOW-11/22/29 row unchanged
-- [ ] `node scripts/check-plan.mjs` exits 0 (implementer: exit 0); the full `pnpm check` exits 0 with the known baseline failures only (deferred to §9 step 5: the reviewer's)
+- [x] `node scripts/check-plan.mjs` exits 0 (implementer: exit 0); the full `pnpm check` exits 0 with the known baseline failures only (deferred to §9 step 5: the reviewer's; ticked by wf17-rev-T-FLOW-34 from its single run)
 
 ## Out of scope
 - Constraints that are mapped or conditional types (residual by design).
@@ -128,3 +128,21 @@ The base constraint `Sized<T>` mentions `T`: the type mapper refuses a type that
 - Flakes: none (load average 11.2-15.5).
 - Tree: base 8b463913 (not rebased; main is now 7e727997).
 - Open: none. Next: reviewer re-runs F1/F2 checks and the single full run (§9 step 5).
+
+### 2026-12-01T03:25Z · wf17-rev-T-FLOW-34 · review → done (approved)
+- Reviewed: tsl/T-FLOW-34-recursive-constraint at b41fbd7e (base 8b463913), from its worktree; §9 steps 1 to 5. Rebased onto main 7e727997 for step 5 (no conflict; main's 32 commits touch none of the four task files).
+- Step 1: `git diff --stat main...HEAD` → 4 files, all in `touches` (call-flows.ts, call-flows.test.ts, fixtures/call-flows/input.ts, the task file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1 done: rows `emptyTop`, `emptyFixed` (T-FLOW-22 table), `emptyBox` (T-FLOW-29 table), accepted with the Node `lost` witness false. F2 done: `shapeFlow` keeps only the `lib` exclusion; reachability argument checked (`rg '"opaque"'`: no producer in the type mapper). The M10 correction in a new entry instead of editing the old line: accepted (the log is append-only). Earlier deviations 1 to 4: accepted as in the previous review. Nit (not blocking): the previous review entry's timestamp reads 03:55Z, the commit was made at 02:41Z.
+- Step 2: `npx vitest run packages/front/test/call-flows.test.ts packages/front/test/opaque-call-guard.test.ts` → exit 0, 372 passed (AC1: chainTopArray, nestedChain refused TSL-E305 at the argument with the Node witness; AC2: linkedRecord, boxedRecord and every other T-FLOW-11/22/29/33 row unchanged and green).
+- Step 3, reviewer mutations (call-flows + opaque-call-guard + adapter-effect + effect-adapter-golden, 436 tests; independent of the implementer's list):
+  - V1 `recursive` = any constraint (drop `mentionsSubstituted`) → survives; equivalent: a constraint that mentions no substituted type parameter contains no type the substitution can match, so keeping it below is unobservable.
+  - V2 `recordShape` without the `object` fact → killed (conditionalChain).
+  - V3 `shapeFlow` names the probe instead of the checker's text → killed (chainTopArray, chainTopString, sliceableTop, nestedChain, indexedChain).
+  - V6 `lib` check on `site.mapped` without `unaliased` → survives; equivalent as far as visible: the front type mapper produces no `alias` declaration (`rg 'k: "alias"' packages/front/src` finds only consumers), and a wrong miss would over-refuse (safe direction).
+  - V7 `found === undefined` → flow for any non-ref → survives (the implementer's M12 argument, agreed).
+  - T1 (test) `interface Empty<T> { readonly tag?: T }` → killed (emptyTop, emptyFixed, emptyBox).
+  - Throwaway probes (reverted): a function `(a: number) => number` at `takesChainTop` refused TSL-E305 at the argument (a true flow: a spread drops `length`); the same at `takesEmpty` accepted.
+- Step 4: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (ok); `node scripts/check-plan.mjs` exit 0 (551 valid, 2 stale-tracker warnings, by design on a branch); fixture `tsc --noEmit` → the same 4 pre-existing errors (lines 272, 273, 322, 469).
+- Step 5: R4: the task lists no regenerated artifact; none changed (`git status` clean after the run). Full `pnpm check` once on the rebased tree (code tree = b41fbd7e's on main 7e727997) → exit 0, `run-check: all steps passed`; vitest 3 failed | 12322 passed: only the 3 known `evaluate-decision.differential` tests. Load 10.6-11.5.
+- Baseline-only: yes.
+- Outcome: approved; status done; merged by the reviewer under the §9 merge snippet.
+
