@@ -3,7 +3,7 @@ id: T-OUT-23
 title: "A long else-if ladder or || chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused"
 phase: OUT
 lane: translate
-status: review
+status: in-progress
 owner: wf16-impl-T-OUT-23
 claimed_at: 2026-11-30T22:09:20Z
 size: M
@@ -126,3 +126,16 @@ Real programs are far below it (qadi, read-only census of `packages/`: longest `
   - `git diff --stat main...HEAD` → 11 files, all in `touches`; trackers untouched.
 - Baseline-only: yes (last full run, unchanged implementation).
 - Open: the `switch` ≥ ~67 cases follow-up (reviewer agrees it is fair) is not filed in this round; it does not block this task.
+
+### 2026-12-01T02:05Z · wf16-rev-T-OUT-23 · review → in-progress (changes requested, round 2)
+- Reviewed from the worktree, HEAD 9658540a on main 64293282 (main now f28b538a, plan-only; not rebased, no full check: the outcome is a bounce, §9.2.5).
+- §9.1: round diff is test-only (`expression-chain-depth.test.ts` +3 rows, `fixtures/expression-chain-depth/input.ts` regenerated, task file); `git diff --stat main...HEAD` → 11 files, all in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1, F2, F3 of round 1 are addressed as described (rows `tailAfterIf`, `pureNullish8`, `secondBindsOr10`). Not re-running the full check this round is consistent with §7 (no source changed), and the reviewer's full run belongs to the approving round anyway.
+- §9.2 acceptance re-run: `pnpm vitest run packages/translate/test/expression-chain-depth.test.ts tests/vitest-projects.test.ts` → exit 0, 23 passed (57 s).
+- §9.3 mutations (reviewer, `<scratchpad>/wf16-rev-T-OUT-23/rev-mutate2.py`, each judged by the whole new test file, sources restored, `git status` clean): 11 run, 8 KILLED, 3 SURVIVED.
+  - KILLED: R1 `ladderOf` `at.else.length === 1` → `>= 1` (now by the `tailAfterIf` `#guard`, row shape, nested-emission tests); R3 pure path from `emitted.slice(2)`; R3b pure path from `rest.slice(1)` (`secondBindsOr10` `#guard`); R9 pure items reversed (now also the `pureNullish8` `#guard`); R13 pure `??` takes the last present operand; R2 thunk items reversed; R10 operands collected right to left.
+  - SURVIVED: **R21** `ladderOf` returns `last: at.else.slice(0, 1)` (a flat ladder's final `else` keeps only its first statement) and **R22** `rungs.push({ cond: at.cond, then: at.then.slice(0, 1) })` (each flat rung's block keeps only its first statement): silent wrong values, the same class as round-1 R1. Every flat ladder row has one-statement arms and a one-statement final `else`. Evidence: with a throwaway row `armsLadder8` (8 rungs, arms `r = k + 1; r = r * 2`, final `else` `r = 99; r = r + 100`, `let r = 0 … return r`, inputs x ∈ [-1, 9], shape `flat`, fixture regenerated), the unmutated suite passes (16 passed) and R21 and R22 each fail the "agrees with Node" `#guard` at `armsLadder8`; probe `<scratchpad>/wf16-rev-T-OUT-23/probe-arms.py`, branch restored after. R20 (write-back check from `emitted.slice(2)`, skipping operand 2) survives too, but it is loud (Lean rejects `x := …` in a thunk).
+- §9.4 cheap gates (green): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (550 valid, 2 stale-tracker warnings by design); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `pnpm vitest run tests/vitest-projects.test.ts packages/translate/test/{long-function-body,elaboration-depth-spec,name-capture,conversion-point-guard}.test.ts packages/cli/test/scale-bound.test.ts` → 59 passed (load 4.50 5.38 9.45).
+- Findings (changes requested):
+  - [ ] F4 (required, soundness-bearing): pin multi-statement blocks in the flat ladder. Add a `flat` row with ≥ 8 rungs whose arms and final `else` each hold ≥ 2 statements (e.g. `armsLadder8` above), Node vs Lean on every branch, fixture regenerated; it must kill R21 and R22.
+  - [ ] F5 (nit, optional): a chain where only operand 2 has a write-back operand (kills R20; loud today).
+- Baseline-only: n/a (no full check run on a bounce).
