@@ -14,6 +14,7 @@ touches:
   - "packages/tsir/src/builtins/forms.ts"
   - "packages/tsir/src/builtins/es/number.ts"
   - "packages/front/test/externals-params.test.ts"
+  - "packages/front/test/fixtures/externals-params/input.ts"
   - "packages/translate/src/facade.ts"
   - "packages/translate/test/number-predicates-interpreted.test.ts"
   - "packages/translate/test/fixtures/number-predicates-interpreted/**"

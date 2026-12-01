@@ -86,9 +86,9 @@ describe("Number.isInteger/isFinite/isNaN are interpreted library calls (T-P2-26
 
   it("the translator emits the pure predicates, no external, no bind", async () => {
     const mod = await fixture()
-    expect(emittedBody(mod, "isInt")).toMatch(/return \(?TsLean\.JsNum\.isInteger x\)?\n/)
-    expect(emittedBody(mod, "isFin")).toMatch(/return \(?TsLean\.JsNum\.isFinite x\)?\n/)
-    expect(emittedBody(mod, "isNan")).toMatch(/return \(?TsLean\.JsNum\.isNaN x\)?\n/)
+    expect(emittedBody(mod, "isInt")).toMatch(/return \(TsLean\.JsNum\.isInteger x\)\s*$/)
+    expect(emittedBody(mod, "isFin")).toMatch(/return \(TsLean\.JsNum\.isFinite x\)\s*$/)
+    expect(emittedBody(mod, "isNan")).toMatch(/return \(TsLean\.JsNum\.isNaN x\)\s*$/)
     const guarded = emittedBody(mod, "positiveInt")
     expect(guarded).toContain("TsLean.JsNum.isInteger x")
     expect(guarded).not.toMatch(/← TsLean\.JsNum\.isInteger/)

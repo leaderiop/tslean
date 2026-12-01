@@ -40,6 +40,9 @@ export const FORM_IDS = [
   "Math.abs",
   "Math.sign",
   "Math.pow",
+  "Number.isInteger",
+  "Number.isFinite",
+  "Number.isNaN",
   "Set.has",
   "Map.new",
   "Map.new:copy",
@@ -590,6 +593,12 @@ const FORMS: Record<FormId, CallForm> = {
   "Math.abs": { id: "Math.abs", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Math.abs` argument that is not a plain number") },
   "Math.sign": { id: "Math.sign", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Math.sign` argument that is not a plain number") },
   "Math.pow": { id: "Math.pow", args: { min: 2, max: 2 }, accepts: (call) => (call.args.every(isNumType) ? undefined : "a `Math.pow` argument that is not a plain number") },
+  // `Number.isInteger` / `isFinite` / `isNaN` (ECMA-262 §21.1.2.10/.2/.4) over a plain number: total predicates (T-P2-26).
+  // The parameter is `unknown` and the predicate does not coerce (`Number.isFinite("5")` is `false`): any other argument
+  // type stays opaque.
+  "Number.isInteger": { id: "Number.isInteger", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isInteger` argument that is not a plain number") },
+  "Number.isFinite": { id: "Number.isFinite", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isFinite` argument that is not a plain number") },
+  "Number.isNaN": { id: "Number.isNaN", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isNaN` argument that is not a plain number") },
   "Set.has": {
     id: "Set.has",
     args: { min: 1, max: 1 },

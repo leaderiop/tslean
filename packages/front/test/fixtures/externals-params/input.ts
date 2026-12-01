@@ -5,8 +5,8 @@ export function sliceIt(s: string): string {
   return s.slice(1)
 }
 
-export function isInt(n: number): boolean {
-  return Number.isInteger(n)
+export function isSafeInt(n: number): boolean {
+  return Number.isSafeInteger(n)
 }
 
 export function concatMany(s: string, a: string, b: string): string {

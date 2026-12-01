@@ -2,23 +2,26 @@ import { registerArea } from "../catalogue.ts"
 import type { RowSeed } from "../catalogue.ts"
 import { classified, THROWS_ALWAYS, VALUE_OF_OPERAND } from "./members.ts"
 
-// `Number`, `BigInt`, `Boolean`: no member of these owners is modelled by the
-// translator facade today (`front/src/registry/es.ts`'s `Number.isInteger` /
-// `isFinite` / `isNaN` entries are `status: "opaque"`, and they never match: the
-// resolved origin is `es/NumberConstructor#isInteger`, which this catalogue
-// already canonicalizes to `Number#isInteger` static — C03.8, the "six dead
-// rows" the parity test lists as an allowed difference). Every lib member is
-// still listed (D-03 §3: "each owner lists its lib members exhaustively"); the
-// facts of a listed member come from the cross-cutting tables of `catalogue.ts`
-// (`THROWING_READS`, `NON_RETAINING_OWNERS`, …). The numeric constants
-// (`Number.NaN`, `Number.EPSILON`, …) are rows of `constants.ts`.
-const rows: RowSeed[] = []
+// `Number`, `BigInt`, `Boolean`. The three `Number` predicates `isInteger`, `isFinite`, `isNaN` have forms (T-P2-26):
+// the translator emits the total `TsLean.JsNum` predicates of `lean/TsLean/Num.lean` (ECMA-262 §21.1.2.10/.2/.4) for a
+// plain number argument (the resolved origin `es/NumberConstructor#isInteger` canonicalizes to the `Number#isInteger`
+// static row). `isSafeInteger` has none yet (no corpus site). Every other lib member is still listed (D-03 §3: "each
+// owner lists its lib members exhaustively"); the facts of a listed member come from the cross-cutting tables of
+// `catalogue.ts` (`THROWING_READS`, `NON_RETAINING_OWNERS`, …). The numeric constants (`Number.NaN`,
+// `Number.EPSILON`, …) are rows of `constants.ts`.
+const predicate = (member: string, spec: string): RowSeed => ({ owner: "Number", member, placement: "static", facts: {}, forms: [`Number.${member}`], spec })
+
+const rows: RowSeed[] = [
+  predicate("isInteger", "ECMA-262 §21.1.2.10 Number.isInteger"),
+  predicate("isFinite", "ECMA-262 §21.1.2.2 Number.isFinite"),
+  predicate("isNaN", "ECMA-262 §21.1.2.4 Number.isNaN"),
+]
 
 registerArea(
   classified(rows, [
     { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3 Properties of the Number Prototype Object", names: "toExponential toFixed toLocaleString toPrecision toString" },
     { owner: "Number", placement: "instance", spec: "ECMA-262 §21.1.3.7 Number.prototype.valueOf", names: "valueOf", facts: VALUE_OF_OPERAND },
-    { owner: "Number", placement: "static", spec: "ECMA-262 §21.1.2 Properties of the Number Constructor", names: "MAX_VALUE MIN_VALUE isFinite isInteger isNaN isSafeInteger parseFloat parseInt" },
+    { owner: "Number", placement: "static", spec: "ECMA-262 §21.1.2 Properties of the Number Constructor", names: "MAX_VALUE MIN_VALUE isSafeInteger parseFloat parseInt" },
     // The constructors and `BigInt.asIntN` / `asUintN` (a RangeError for a bad bit count) are not pure
     // reads: the old `THROWING_READS` lists `new` for `NumberConstructor` / `BooleanConstructor` and
     // `asIntN` / `asUintN` for `BigIntConstructor`.

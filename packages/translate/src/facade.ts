@@ -175,6 +175,11 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Math.abs": math("abs"),
   "Math.sign": math("sign"),
   "Math.pow": math("pow"),
+  // `Number.isInteger` / `isFinite` / `isNaN` over a number (ECMA-262 §21.1.2.10/.2/.4, T-P2-26): the total, pure
+  // `JsNum` predicates (`lean/TsLean/Num.lean`); no fault, no bind.
+  "Number.isInteger": pureFirst("TsLean.JsNum.isInteger"),
+  "Number.isFinite": pureFirst("TsLean.JsNum.isFinite"),
+  "Number.isNaN": pureFirst("TsLean.JsNum.isNaN"),
   // `s.has(v)`: the set holds `JsKey`s, so the argument is wrapped in the key the element type names. A set of
   // numbers uses the fallible `hasM` (two erased `frac` keys cannot be told apart, T-P1-21); strings and booleans
   // keep the pure `has` (SameValueZero, ECMA-262 §24.2.3.7).
