@@ -3,9 +3,9 @@ id: T-P2-65
 title: "Raise the Stryker mutation score of @ts-lean/translate to ≥ 80 (DoD merge-gate 45)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf29-impl-T-P2-65
+claimed_at: 2026-12-01T10:30:13Z
 size: L
 priority: normal
 depends_on: [T-P2-16]
