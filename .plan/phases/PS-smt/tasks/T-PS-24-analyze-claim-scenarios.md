@@ -3,7 +3,7 @@ id: T-PS-24
 title: "Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010)"
 phase: PS
 lane: smt
-status: claimed
+status: in-progress
 owner: wf17-impl-T-PS-24
 claimed_at: 2026-12-01T01:35:52Z
 size: M
@@ -15,7 +15,7 @@ touches:
   - "features/ts_lean_analyze.steps.test.ts"
   - "features/step-definitions/AnalyzeSteps.ts"
   - "features/README.md"
-  - "fixtures/apps/analyze-claims/**"
+  - "fixtures/analyze-claims/**"
   - "fixtures/README.md"
   - "spec/behaviors/003-claim-levels.md"
   - "spec/invariants.md"
