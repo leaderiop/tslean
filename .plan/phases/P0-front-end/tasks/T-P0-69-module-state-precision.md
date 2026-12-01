@@ -3,8 +3,8 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: in-progress
-owner: wf19-impl-T-P0-69
+status: review
+owner: wf28-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
 priority: normal
@@ -205,3 +205,22 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
   - [ ] Non-blocking: for M12/M13/M14/M17 either pin a row or state in the handoff the equivalence argument above (the lowering refuses those tables today; `inertTable` is the defence that keeps the analysis sound if the lowering widens).
 - Not run (bounce before step 5): rebase (not needed: base = main), R4 (no regenerated artifact listed except the census, fresh), pre-merge gate, full `pnpm check`.
 - Load during review: 1-min 10–21.
+
+### 2026-12-01T11:20Z · wf28-impl-T-P0-69 · in-progress → review
+- Did (review findings of `de5e5627`):
+  - [x] **Blocking, the object-literal write-target case of `primitiveRead` (M18)** — `module-statements/tables/tables.ts` gains the reviewer's probe `T_DS`/`dsVal` (`({ a: T_DS.a } = { a: 9 })`); `module-statements.test.ts` asserts `T_DS` TSL-E244, `dsVal` TSL-E217, and Node `dsVal(0)` = 9 in `diverging`. Fixture `tsc --noEmit -p …/tables/tsconfig.json` 0. No source change. Shorthand/spread forms: not reachable as a write target of a primitive read — a shorthand property binds a name, never a property access, and an object or array rest target (`{ ...T.x }`, `[...T.x]`) receives an object, so `T.x` must have an object type and `primitiveRead` already refuses it on its type; those three cases stay as conservative refusals (a non-destructuring object literal `{ k: T.a }` is a read and refusing it only narrows).
+  - [x] **Non-blocking, M12/M13/M14/M17**:
+    - M17 (`inertOrPanic` returns `true` on a panic) is **killed** by the pre-review suite: `packages/front/test/panic-survivors.test.ts` (4 failed: "all modules"/"two modules" × `symbolAt`/`canonicalSymbol` — `module-statements/victim.ts#V4:TSL-E244 is no longer refused`). The reviewer ran only the acceptance file.
+    - M12 (`let` accepted by `inertTable`), M13 (any property kind accepted), M14 (no non-callable test of the values): equivalent on every input the lowering accepts today, so no row can kill them; argument: a `let` module binding is refused by the lowering (probe `T_LET` TSL-E231), and any rebinding of it is an assignment/destructuring/`for` target use of the identifier, which `inertUse` never counts as inert; every table holding a function or accessor is refused by the lowering (probes: function expression TSL-E211 `T_FN`, method TSL-E214 `T_MD`, getter TSL-E214 `T_G`, a named function value `T_FR`/`T_AF` TSL-E217, a lib function value `Array.prototype.push`/`Math.max`/`Object.prototype.toString` TSL-E213 `T_PU`/`T_MX`/`T_ST`), and a spread table is refused (TSL-E244 `T_SP`, TSL-E305 `T_SP2`); under each mutant the probe outcomes are byte-identical to the branch (`.tmp/impl10`, `.tmp/impl11`, `node --experimental-strip-types .tmp/revprobe/run.mts <dir>`, diffed). `inertTable` is the defence that keeps the analysis sound if the lowering widens (Node `puVal(0)` = 1 against the initializer's 0 shows what it would guard).
+- Mutations (`npx vitest run packages/translate/test/module-statements.test.ts` unless noted; each applied to `module-init.ts` and restored, `git status` clean after):
+  - M18 (drop the 5 cases `ObjectLiteralExpression`/`PropertyAssignment`/`ShorthandPropertyAssignment`/`SpreadElement`/`SpreadAssignment` of `primitiveRead`) → killed (1 failed: `T_DS: expected extracted … to deeply equal refused`).
+  - M18pa (drop only `PropertyAssignment`) → killed (same assertion).
+  - M17 → survives the acceptance file (8 passed), killed by `npx vitest run packages/front/test/panic-survivors.test.ts` (4 failed, above).
+  - M12, M13, M14 → 8 passed: equivalent today, argued above.
+- Acceptance:
+  - [x] probes refused or agreeing with Node: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed.
+  - [x] qadi rows: unchanged (no source change since the previous entry); `71-census-freshness` fresh 49/986.
+  - [ ] `pnpm check` exits 0 — deferred to §9 step 5 (no §7 exception).
+- Pre-review gate (branch on main `d3fa4486`, no rebase needed): `npx vitest run packages/front` → exit 0, 99 files, 7209 passed; `npx vitest run packages/translate` → exit 0, 98 files, 1154 passed; check-steps one at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): 71-census-freshness 0 (fresh 49/986, qadi @ a3ac039a), 71-tsir-determinism 0, 72-tsir-goldens 0 (51 byte-identical), 73-assumptions 0 (50 modules, 0 undeclared). Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 "front hygiene: ok"; `node scripts/check-plan.mjs` 0 (584 valid, 10 warnings: stale trackers by design, other tasks' overlap warnings). No spec change this round. No tracker diff on the branch; diff inside `touches`.
+- Flakes: none. Load 1-min 14–32 during the runs.
+- Next: reviewer re-runs §9.
