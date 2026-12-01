@@ -258,6 +258,7 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
     // T-OUT-26: Lean's match compiler recurses once per arm, so the k-th arm sits ⌈4k/7⌉ below the `match` (900 arms fail)
     ["a `match`'s k-th arm sits ⌈4k/7⌉ below it", ["match c with", ...Array.from({ length: 14 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 8],
     ["a `match` of 700 arms is at the budget", ["match c with", ...Array.from({ length: 700 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 400],
+    ["the arms of a `match` its element ends with count from that element's nested block", ["let a ← match c with", ...Array.from({ length: 14 }, (_, k) => `    | some ${k} => pure ${k}`), "pure a"], 15],
     ["a `match` of 701 arms is over the budget", ["match c with", ...Array.from({ length: 701 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 401],
     ["a nested block starts 5 below its element, after the element's cost", ["let a ← (do", "    let b ← f x", "    pure b", "  )", "pure a"], 10],
     ["a nested block is not on the chain of the block that holds it", ["if b then", "  let a ← f x", "  let c ← f a", "  s := c", "pure s"], 12],
