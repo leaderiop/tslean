@@ -49,7 +49,8 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // unions; the FULL tag set is the alias's union only.
     const full = unions.filter((u) => u.k === "union" && u.variants.length === 4)
     expect(full.map((u) => [u.id, u.k === "union" ? u.variants.map((v) => v.tag) : []])).toEqual([[`t:${INPUT}#TU`, ["\uD800", "B", "\uFEFFc", "a\"b,c"]]])
-    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
+    expect(status.get(`t:${INPUT}#WU`)?.status).toBe("typeOnly")
+    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade", "wuOf"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     const index = indexProgram([mod])
     const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
     const exports = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...xs: unknown[]) => unknown>
@@ -67,11 +68,12 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     expect(result.status).toBe(0)
     // Outside the subset stays refused at the alias, located: a non-literal
     // tag (identifier, concatenation), a spread or computed field object, a
-    // member that is neither Struct nor TaggedStruct.
+    // member that is neither Struct nor TaggedStruct, a TaggedStruct whose
+    // fields carry their own `_tag`.
     const refusedTypes = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("t:")).map((o) => [o.decl.split("#")[1], o.codes])
-    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]]])
+    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]], ["XU", ["TSL-E103"]]])
     const located = (program.diagnostics as readonly { code: string; message: string; span: { file: string; line: number } }[])
       .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message.includes("Schema.Union without literal _tag members")])
-    expect(located.sort()).toEqual([[33, true], [38, true], [42, true], [46, true], [50, true]])
+    expect(located.sort()).toEqual([[33, true], [38, true], [42, true], [46, true], [50, true], [55, true]])
   })
 })

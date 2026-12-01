@@ -48,3 +48,19 @@ export type OU = typeof OU.Type
 const MA = Schema.TaggedStruct("M" + "1", { n: Schema.Number })
 const MU = Schema.Union([MA, NB])
 export type MU = typeof MU.Type
+
+// A TaggedStruct whose fields carry their own `_tag`: ambiguous, refused.
+const XA = Schema.TaggedStruct("X", { _tag: Schema.Literal("Z"), n: Schema.Number })
+const XU = Schema.Union([XA, NB])
+export type XU = typeof XU.Type
+
+// A TaggedStruct as a FIELD of a member (the field's record keeps its tag).
+// Readers that narrow `WU` are left out: a nested schema record's identity
+// differs between the text and checker paths for Struct fields too (filed).
+const TW = Schema.TaggedStruct("W", { inner: TB, v: Schema.Number })
+const WU = Schema.Union([TW, NB])
+export type WU = typeof WU.Type
+export const wuOf = (n: number): WU => {
+  if (n === 0) return { _tag: "W", inner: { _tag: "B", m: "hey" }, v: n + 2 }
+  return { _tag: "Y", m: n }
+}
