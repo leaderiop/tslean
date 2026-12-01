@@ -3,7 +3,7 @@ id: T-P2-26
 title: "Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf19-impl-T-P2-26
 claimed_at: 2026-12-01T05:02:10Z
 size: S
@@ -34,6 +34,9 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/cli/test/verify.test.ts"
+  - "packages/cli/test/fixtures/lean/**"
+  - "packages/cli/test/lean-scenarios.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
   - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-011]
@@ -106,3 +109,12 @@ ccr: CCR-EL-265
 - Findings (to fix before the next review):
   - [ ] **1. check-step 81 (`node scripts/lean-scenarios.mjs --check`) fails: the recorded Lean scenarios in `packages/cli/test/fixtures/lean/` use the corpus' `ext_es_NumberConstructor_isNaN_0da01d74` / `NumberGuardErasure.clampDepth` external, which this task deletes.** Differences: `audit-source-token` (call #1 elaborate: recorded `TSL_DECL {"deps":["TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"],…,"opaques":[…]}`, real `{"deps":[],…,"opaques":[]}`); `broken-proof` (diagnostic line recorded 9, real 8); `external-hypothesis`, `project-external-hypothesis`, `skip-kernel`, `sorry-proof` (call #0 build: recorded exit 0, real exit 1, the driver stops after 1 call). The handoff's claim "lean-scenarios/pipeline pass unchanged: they replay their own recorded projects" is true of the vitest replay but not of the gate, which re-checks against the real toolchain. Fix: retarget the scenarios that need an external (`external-hypothesis`, `project-external-hypothesis`, `skip-kernel`, `sorry-proof`, and the `audit-source-token` opaque dep) to an external that still exists (e.g. a project-local `Number.isSafeInteger` call, as done for the oracle), re-record with `node scripts/lean-scenarios.mjs --write <names>` (and `broken-proof` for the line shift), then `node scripts/lean-scenarios.mjs --check` → exit 0, and re-run `npx vitest run packages/cli` (the scenario replays in `lean-scenarios`/`pipeline` tests). Amend touches per §6.3 with `packages/cli/test/fixtures/lean/**` (and any driver/script the retarget needs), after the §3.4 check.
   - [ ] **2. Pre-review gate gap:** add `81-lean-scenarios` (and `80-lake-oracle`) to the check-steps run for a diff that changes the Lean corpus or proofs, and cite it in the handoff.
+
+### 2026-12-01T08:10Z · wf19-impl-T-P2-26 · in-progress → review (review findings fixed)
+- Finding 1 (check-step 81): the six scenarios re-targeted, then re-recorded with `node scripts/lean-scenarios.mjs --write audit-source-token broken-proof external-hypothesis project-external-hypothesis skip-kernel sorry-proof` → exit 0 (6 recorded). Causes and fixes: `skip-kernel`, `sorry-proof`, `broken-proof` failed to elaborate their statement because `clampDepth` is now generic in `ε` (no external pins it): each statement gains `(ε := TslValue)`, the meaning is unchanged (`broken-proof`'s error is back on the `rfl` line, 9); `audit-source-token`: re-recorded only (its `TSL_DECL` for `clampDepth` now has `deps: []`, `opaques: []`); `external-hypothesis`: the corpus has no external left, so the scenario carries a small generated-layout library `ScratchCorpus` (`External.lean` with the opaque `ext_es_NumberConstructor_isSafeInteger_0da01d74`, `Apps/Guard.lean` with `safeOrZero` calling it; `root: ScratchCorpus`, a second `[[lean_lib]]`), and the hypothesis constrains that external; `project-external-hypothesis`: the project calls `Number.isSafeInteger` (form-less, stays opaque) instead of `Number.isNaN`, the proofs' `EV` names `TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74`. Descriptions updated. Tests: the expected external constant in `packages/cli/test/lean-scenarios.test.ts` ("external-hypothesis: …") and `packages/cli/test/pipeline.test.ts` ("project-external-hypothesis: …") follows; every other assertion unchanged.
+- Scope amendment (§6.3): `packages/cli/test/fixtures/lean/**`, `packages/cli/test/lean-scenarios.test.ts`, `packages/cli/test/pipeline.test.ts` added to touches (the recorded scenarios name the deleted external; no driver or script change needed). §3.4 checked: no claimed/in-progress/review task (T-P0-69, T-P2-52, T-P2-16, T-P6-25, T-P6-28) touches them; `node scripts/check-plan.mjs` → exit 0 (575 valid, 2 warnings not of this task).
+- Finding 2 (pre-review gate): check-steps run one at a time with the `m.run()` form: `80-lake-oracle` → exit 0 (182 jobs, oracle audit clean, smoke request answered); `81-lean-scenarios` → exit 0 (12 scenarios equal the real toolchain's answers); `82-lean-seam` → exit 0. Also `node scripts/lean-scenarios.mjs --check` → exit 0 (12 equal). The earlier steps 60-79 results of the previous entry stand (no corpus, proof or source change since).
+- Whole suite: `npx vitest run packages/cli` → exit 0 (26 files, 836 passed).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0.
+- Mutations: none new; this round changes test fixtures and two expected constants only (no guard, branch, refusal or fallback added). The previous entry's mutation list stands.
+- AC3 `pnpm check` → deferred to §9 step 5. Load during runs 17-24 (`/proc/loadavg`). Branch not rebased onto the newer `main` (264bbb1d: protocol-only commits). No tracker edited on the branch.
