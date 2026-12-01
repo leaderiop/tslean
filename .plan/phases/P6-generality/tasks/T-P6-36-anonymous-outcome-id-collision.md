@@ -3,7 +3,7 @@ id: T-P6-36
 title: "Two destructuring declarations in one module produce two outcome rows with the same id `v:<rel>#anonymous`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf31-impl-T-P6-36
 claimed_at: 2026-12-01T18:43:53Z
 size: S
@@ -24,7 +24,7 @@ ccr: null
 
 # T-P6-36 — every outcome row has a distinct declaration id
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-35's review (wf27, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -41,7 +41,7 @@ No two outcome rows of one program share a `DeclId`. Today a declaration with no
 
 - [x] `npx vitest run packages/front/test/anonymous-outcome-id.test.ts` → exit 0, and fails on main
 - [x] `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, check-steps 71-census-freshness and 88 → pass
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -106,3 +106,9 @@ No two outcome rows of one program share a `DeclId`. Today a declaration with no
 - Baseline-only: n/a (no full check by the reviewer: merge train).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T22:20Z · wf31-train-1 · review → done
+- Train: wf31-train-1 (§9.1), carried alone; boarded on main 40e87f3c after train wf30-train-3 cleared `.git/tsl-train`. Stack applied cleanly; no regenerated artifact listed (R4: nothing to regenerate).
+- full gate: train wf31-train-1, `pnpm check` on stack 13179b62 (main 40e87f3c + T-P6-36) → exit 1, baseline-only: yes. vitest 12896 tests: the 3 known `evaluate-decision.differential` failures plus 3 load-timing failures, each passing alone (§11 rule 10): `packages/front/test/scale-sweep.test.ts` "10,000 interfaces … within 20 s" (34249 ms in the gate) → 1 passed alone, load 39.52; `packages/drt/test/tsrunner.test.ts` "a nested timer (20 ms then 20 ms)" → 1 passed alone, load 37.04; `packages/cli/test/drt-gate.test.ts` "leakySpin" → 2 passed alone, load 38.64. Load during the gate 16–98 (1-min). All 92 check-steps ok (71-census-freshness, 72-tsir-goldens, 74-corpus-lean, 88-census-generality-fresh, 90-report-claims, …).
+- Main moved during the gate (40e87f3c → 25208cbe: T-TRK-29, scripts/census only, plus plan commits; no package the train touches). §9.1 step 6: rebased onto 25208cbe (clean) and re-ran what those commits can affect: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 71-census-freshness 0, 88-census-generality-fresh 0, 72-tsir-goldens 0, 74-corpus-lean 0; `pnpm typecheck:packages` 0; `npx vitest run tests/qadi-snapshot.test.ts packages/front/test/anonymous-outcome-id.test.ts packages/front/test/sibling-declarators.test.ts` → 151 passed.
+- Acceptance: `pnpm check` exits 0 ticked from the train gate (baseline-only).
