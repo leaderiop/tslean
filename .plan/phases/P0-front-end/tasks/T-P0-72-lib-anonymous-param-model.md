@@ -3,7 +3,7 @@ id: T-P0-72
 title: "`ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf30-impl-T-P0-72
 claimed_at: 2026-12-01T15:10:23Z
 size: S
@@ -52,7 +52,7 @@ export function keyCount(): number {
 ## Acceptance criteria
 - [x] `ts-lean extract --project fixtures/ownership/tsconfig.json` exits normally (refusals allowed), and the program above extracts `keyCount`
 - [x] a test that decodes the extraction and fails before the change
-- [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
+- [x] `pnpm check` exits 0 (reviewer, §9 step 5; full gate: train wf30-train-1)
 
 ## Out of scope
 - monomorphic instance ids (T-P0-65, T-P6-28)
@@ -97,3 +97,8 @@ export function keyCount(): number {
 - Loads: 31–68 (1-min) during review; front suite run at ~20–24. No flake seen. baseline-only: n/a (full gate is the train's).
 - Verdict: approved (train). `pnpm check exits 0` stays for the train's full gate (§9.1 step 4).
 train: ready
+
+### 2026-12-01T16:50Z · wf30-train-1 · review → done
+- full gate: train wf30-train-1, `pnpm check` exit 0 (baseline-only: yes; `Test Files 1 failed | 360 passed (361)`, `Tests 3 failed | 12627 passed (12630)`, the 3 failures the KNOWN-FAILURE `evaluate-decision.differential` tests; `run-check: all steps passed`), on the stack top 20fd5278 = main a35d649a (T-P0-71 merged by wf23-train-7) + this branch's 5 commits, applied cleanly. Load 1-min 5–22 during the run.
+- R4: no regenerated artifact listed; `gen-tsir-goldens --check` → 51 byte-identical.
+- Main moved during the gate (T-P6-29, solo: `scripts/lib/census-generality.mjs`, `scripts/tsl-census*.mjs`, `tests/census-generality.test.ts`, the generality census; no `packages/**`). §9 step 3 rule: rebased onto main 0e2f8cb0 (clean) and re-ran what those commits can affect: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` and `--step 88-census-generality-fresh` → each `all steps passed`, exit 0; `npx vitest run tests/census-generality.test.ts` → 36 passed; `pnpm typecheck:packages` exit 0; `node scripts/check-plan.mjs` → 589 tasks valid, exit 0.
