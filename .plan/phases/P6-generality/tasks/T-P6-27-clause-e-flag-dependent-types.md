@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
