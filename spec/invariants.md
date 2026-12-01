@@ -214,6 +214,6 @@ intended refutation of `fixtures/apps/spec-claims.ts`; REQ-EL-013 scenarios
 `fixtures/analyze-claims/`) BDD-S46 (a replay-confirmed counterexample is
 REFUTED with its witness), BDD-S47 (an unreproduced havoc counterexample is
 `unconfirmed`, never REFUTED or BOUNDED), BDD-S48 (every planned query `unsat`:
-BOUNDED at the depth), BDD-S49 (a solver timeout is `unknown`, never BOUNDED)
+BOUNDED at the depth; the judged BOUNDED(3) headline is asserted in BDD-S51), BDD-S49 (a solver timeout is `unknown`, never BOUNDED)
 and BDD-S50 (a reachable model escape is `unknown`).
 **Related**: [BEH-EL-011](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)

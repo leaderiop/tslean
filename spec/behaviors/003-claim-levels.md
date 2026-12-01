@@ -89,7 +89,8 @@ The user-visible contract of this behavior is REQ-EL-013
 the real TypeScript confirms is REFUTED with its witness (BDD-S46); a havoc
 counterexample the real TypeScript does not reproduce is `unconfirmed` with its
 reason, never REFUTED and never BOUNDED (BDD-S47); a function whose every planned
-query is `unsat` is BOUNDED at the analysis depth (BDD-S48); a solver timeout is
+query is `unsat` is BOUNDED at the analysis depth (BDD-S48: each query's row;
+BDD-S51: the judged BOUNDED(3) headline in `ts-lean report`); a solver timeout is
 `unknown`, never BOUNDED, for a function that is BOUNDED without it (BDD-S49);
 a reachable model escape is `unknown` (BDD-S50). The Lean-oracle requirement
 has no scenario (the scenarios run with `--lean-replay off`); the tests

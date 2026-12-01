@@ -3,8 +3,12 @@
  * (REQ-EL-013, BDD-S46..S51; BEH-EL-010, BEH-EL-011). Steps invoke the real CLI
  * as a child process on `fixtures/analyze-claims/` and assert on the exit code,
  * the text summary and the documents it writes (`smt-analyze/4`, `tsl-claims/0`).
- * Nothing here judges a level: every level asserted is the one the CLI wrote,
- * so a wrong judgement in `packages/cli/src/claims.ts` fails a scenario.
+ * Nothing here judges a level: every level asserted is the one the CLI wrote.
+ * The judged per-function level (`judgeSpec` in `packages/cli/src/claims.ts`)
+ * is asserted where the user sees it: the analyze summary counts and the
+ * combined report's spec headline of every fixture function (BDD-S51),
+ * including the N of BOUNDED(N); the analyze rows assert the per-query
+ * solver facts (verdict, depth, reason, replay record).
  *
  * Every output goes to a fresh temp directory per scenario (removed by the next
  * Given, and by `removeAnalyzeScratch` after the last one): the fixture tree is
@@ -42,7 +46,7 @@ interface ClaimsReport {
   readonly verdict: string
   readonly verdictReasons: readonly string[]
   readonly summary: Readonly<Record<string, number>>
-  readonly declarations: readonly { readonly id: string; readonly spec: { readonly headline: { readonly level: string } } | null }[]
+  readonly declarations: readonly { readonly id: string; readonly spec: { readonly headline: { readonly level: string; readonly depth?: number } } | null }[]
 }
 interface Run {
   readonly status: number
@@ -116,6 +120,13 @@ function combined(): ClaimsReport {
   assert.ok(reportRun !== undefined, "report did not run")
   assert.ok(reportRun.doc !== null, `no combined report written; stdout: ${reportRun.stdout.slice(0, 1000)} stderr: ${reportRun.stderr.slice(0, 1000)}`)
   return reportRun.doc
+}
+
+function specHeadline(fn: string): { readonly level: string; readonly depth?: number } {
+  const decl = combined().declarations.find((d) => d.id === `v:${MODULE}#${fn}`)
+  assert.ok(decl !== undefined, `no declaration v:${MODULE}#${fn}`)
+  assert.ok(decl.spec !== null, `no spec claim for v:${MODULE}#${fn}`)
+  return decl.spec.headline
 }
 
 export const analyzeSteps = defineSteps<World>(({ Given, When, Then }) => {
@@ -259,10 +270,15 @@ export const analyzeSteps = defineSteps<World>(({ Given, When, Then }) => {
     assert.ok(reportRun!.stdout.includes(`report: FAIL: ${reason}`), reportRun!.stdout)
   })
 
-  Then("the combined spec level of {string} is unconfirmed", function* (fn: string) {
-    const decl = combined().declarations.find((d) => d.id === `v:${MODULE}#${fn}`)
-    assert.ok(decl !== undefined, `no declaration v:${MODULE}#${fn}`)
-    assert.equal(decl.spec?.headline.level, "unconfirmed", JSON.stringify(decl.spec))
+  Then("the combined spec level of {string} is {word}", function* (fn: string, level: string) {
+    assert.ok(["REFUTED", "unconfirmed", "unknown"].includes(level), `use the BOUNDED-at-depth step for ${level}`)
+    assert.equal(specHeadline(fn).level, level, JSON.stringify(specHeadline(fn)))
+  })
+
+  Then("the combined spec level of {string} is BOUNDED at depth {int}", function* (fn: string, depth: number) {
+    // The judged N of BOUNDED(N) (`judgeSpec` in packages/cli/src/claims.ts): the analyze rows carry only each
+    // query's solver depth, so the combined report is where the judged depth is user-visible.
+    assert.deepEqual(specHeadline(fn), { level: "BOUNDED", depth })
   })
 
   Then("the combined report counts {int} REFUTED spec", function* (n: number) {

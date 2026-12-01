@@ -48,6 +48,9 @@ Feature: Claim levels of the `ts-lean analyze` and `ts-lean report` CLIs
       And the TSL-S8 count is 1 unconfirmed counterexample of 6 answered queries
 
   Rule: an unsat answer is at most BOUNDED(N), and only when every planned query is bounded
+    # The rows carry each query's solver depth; the judged level of the function,
+    # BOUNDED(N) at the smallest depth, is user-visible in `ts-lean report` and is
+    # asserted there (BDD-S51, the combined spec headline of every fixture function).
     @BDD-S48 @UC-TOOL @cmd:analyze @verdict:VERIFIED @EV:cli-analyze @criticality:high @oracle:cli
     Scenario: A function whose every planned query is unsat is BOUNDED at the analysis depth
       Given the analyze-claims fixture project
@@ -84,7 +87,11 @@ Feature: Claim levels of the `ts-lean analyze` and `ts-lean report` CLIs
       And analyze runs on the project
       And report combines the verify report, the analyze report and a DRT report that ran nothing
       Then no report failure names the smt input
+      And the combined spec level of "grantIgnoringRevocation" is REFUTED
       And the combined spec level of "squareIsNonNegative" is unconfirmed
+      And the combined spec level of "flagAsBit" is BOUNDED at depth 3
+      And the combined spec level of "countIsNonNegative" is BOUNDED at depth 3
+      And the combined spec level of "firstIsBoolean" is unknown
       When the analyze summary is forged to count the unconfirmed function as REFUTED
       And report combines the verify report, the analyze report and a DRT report that ran nothing
       Then the report exit status is 1
