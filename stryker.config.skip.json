@@ -1,0 +1,13 @@
+{
+  "tsir": [
+    "no input-sized array is spread into a call in a package source (T-CHK-16, C09.14) > every call that still spreads an array is listed as bounded, and every listed call still exists"
+  ],
+  "front": [
+    "a contained checker panic never accepts what the lowering refuses (T-CHK-04) > every contained read of the swept files is certain, or a listed message-only read",
+    "a contained checker panic never accepts what the lowering refuses (T-CHK-04) > every contained read and certain wrap of the swept files is reached by the fixtures"
+  ],
+  "translate": [
+    "the unwrap has one home (T-FLOW-17) > `optionCallee(` and `assertCalleeApplicable(` are each defined once and called once, both inside `case \"call\"`",
+    "the acceptance grep > no termination synthesis markers exist in the translator source"
+  ]
+}

@@ -17,6 +17,7 @@ touches:
   - "scripts/check-steps/65-mutation.mjs"
   - "spec/process/definitions-of-done.md"
   - "spec/README.md"
+  - "tests/mutation-gate.test.ts"
 kpis: []
 adrs: []
 evidence: []
