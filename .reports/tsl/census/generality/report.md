@@ -22,19 +22,20 @@
 | TSL-E103 | 109 | 2 | 0 | 34 | 25 | 48 |
 | TSL-E122 | 87 | 0 | 0 | 0 | 0 | 87 |
 | TSL-E121 | 64 | 0 | 24 | 0 | 0 | 40 |
-| TSL-E213 | 59 | 1 | 10 | 4 | 2 | 42 |
+| TSL-E213 | 58 | 1 | 10 | 4 | 2 | 41 |
 | TSL-E244 | 55 | 1 | 49 | 1 | 3 | 1 |
 | TSL-E230 | 51 | 1 | 11 | 4 | 34 | 1 |
 | TSL-E123 | 35 | 0 | 0 | 0 | 29 | 6 |
 | TSL-E208 | 33 | 4 | 13 | 2 | 4 | 10 |
-| TSL-E214 | 16 | 1 | 0 | 9 | 5 | 1 |
 | TSL-E231 | 16 | 0 | 14 | 0 | 0 | 2 |
-| TSL-E205 | 15 | 2 | 2 | 6 | 4 | 1 |
+| TSL-E214 | 15 | 1 | 0 | 9 | 4 | 1 |
+| TSL-E205 | 14 | 2 | 2 | 6 | 3 | 1 |
 | TSL-E104 | 9 | 0 | 1 | 0 | 6 | 2 |
 | TSL-E117 | 8 | 0 | 0 | 0 | 6 | 2 |
 | TSL-E305 | 7 | 1 | 2 | 2 | 2 | 0 |
 | TSL-E101 | 6 | 0 | 0 | 5 | 0 | 1 |
-| TSL-E115 | 6 | 0 | 0 | 0 | 4 | 2 |
+| TSL-E246 | 5 | 0 | 0 | 0 | 4 | 1 |
+| TSL-E115 | 4 | 0 | 0 | 0 | 2 | 2 |
 | TSL-E242 | 4 | 0 | 1 | 0 | 0 | 3 |
 | TSL-E116 | 3 | 0 | 0 | 1 | 0 | 2 |
 | TSL-E108 | 2 | 0 | 0 | 0 | 0 | 2 |
@@ -82,46 +83,46 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 24 | extract | TSL-E230 | an object type with 3 call signatures | 6 | 6 | 1 | 0 | 0 | 0 | 6 | 0 |
 | 25 | extract | TSL-E213 | callee RegExp names an ambient declaration | 5 | 5 | 1 | 0 | 5 | 0 | 0 | 0 |
 | 26 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 0 | 0 | 1 | 3 |
-| 27 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 4 | 4 | 2 | 1 | 0 | 0 | 3 | 0 |
+| 27 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 4 | 4 | 2 | 0 | 0 | 0 | 3 | 1 |
 | 28 | extract | TSL-E305 | the parameter type `{ [Symbol.match](string | 4 | 4 | 2 | 0 | 0 | 2 | 2 | 0 |
 | 29 | extract | TSL-E116 | `never` is unresolvable in v0 | 3 | 3 | 2 | 0 | 0 | 1 | 0 | 2 |
 | 30 | extract | TSL-E205 | new TypeError | 3 | 3 | 2 | 2 | 0 | 1 | 0 | 0 |
-| 31 | extract | TSL-E116 | unresolved indexed-access type | 3 | 3 | 1 | 0 | 0 | 0 | 0 | 3 |
-| 32 | extract | TSL-E205 | new Date | 3 | 3 | 1 | 0 | 0 | 0 | 3 | 0 |
-| 33 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 0 | 0 | 3 |
-| 34 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 0 | 0 | 3 | 0 |
-| 35 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 0 | 0 | 3 | 0 |
-| 36 | extract | TSL-E213 | callee parseInt names an ambient declaration | 2 | 2 | 2 | 1 | 0 | 0 | 0 | 1 |
+| 31 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 3 | 3 | 2 | 1 | 0 | 0 | 2 | 0 |
+| 32 | extract | TSL-E116 | unresolved indexed-access type | 3 | 3 | 1 | 0 | 0 | 0 | 0 | 3 |
+| 33 | extract | TSL-E205 | new Date | 3 | 3 | 1 | 0 | 0 | 0 | 3 | 0 |
+| 34 | extract | TSL-E242 | the namespace <name> runs its body when the module loads, and the model does not run it | 3 | 3 | 1 | 0 | 0 | 0 | 0 | 3 |
+| 35 | extract | TSL-E260 | `<name>` | 3 | 3 | 1 | 0 | 0 | 0 | 3 | 0 |
+| 36 | extract | TSL-E261 | no declaration follows the `<name>` block | 3 | 3 | 1 | 0 | 0 | 0 | 3 | 0 |
 | 37 | extract | TSL-E230 | parameter of <name> has no simple name | 2 | 5 | 1 | 0 | 2 | 0 | 0 | 0 |
 | 38 | extract | TSL-E104 | Index signatures are outside `Record<string, V>` | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
 | 39 | extract | TSL-E108 | intersection has no mergeable properties | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
 | 40 | extract | TSL-E115 | tuple with a rest member | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
-| 41 | extract | TSL-E115 | tuple with an optional member | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
-| 42 | extract | TSL-E123 | union of null, primitive, undefined members | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
-| 43 | extract | TSL-E213 | callee Number names an ambient declaration | 2 | 2 | 1 | 0 | 0 | 2 | 0 | 0 |
-| 44 | extract | TSL-E213 | callee String names an ambient declaration | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
-| 45 | extract | TSL-E213 | identifier Intl names an ambient declaration | 2 | 2 | 1 | 0 | 2 | 0 | 0 | 0 |
-| 46 | extract | TSL-E214 | object literal without a mapped record type | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
-| 47 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
-| 48 | extract | TSL-E305 | spread construction on <decl>, whose runtime key set is not provably the static type | 1 | 2 | 1 | 0 | 1 | 0 | 0 | 0 |
-| 49 | extract | TSL-E103 | non-string literal union has no enum <name> in v0 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
-| 50 | extract | TSL-E103 | type alias Range is refused because it depends on t:semver/types.ts#Comparator, which is refused | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| 51 | extract | TSL-E103 | union of array, object, primitive members | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
-| 52 | extract | TSL-E111 | This type parameter is not instantiated | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 53 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 54 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 55 | extract | TSL-E122 | class <name> is generic | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 56 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 57 | extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 58 | extract | TSL-E205 | new Intl.DateTimeFormat | 1 | 1 | 1 | 0 | 1 | 0 | 0 | 0 |
-| 59 | extract | TSL-E205 | new Intl.NumberFormat | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
-| 60 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 61 | extract | TSL-E213 | callee isNaN names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| 62 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| 63 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| 64 | extract | TSL-E216 | object spread of a value that is not a record | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
-| 65 | extract | TSL-E230 | destructuring declarations bind several names | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
-| 66 | extract | TSL-E242 | a statement | 1 | 1 | 1 | 0 | 1 | 0 | 0 | 0 |
+| 41 | extract | TSL-E123 | union of null, primitive, undefined members | 2 | 2 | 1 | 0 | 0 | 0 | 0 | 2 |
+| 42 | extract | TSL-E213 | callee Number names an ambient declaration | 2 | 2 | 1 | 0 | 0 | 2 | 0 | 0 |
+| 43 | extract | TSL-E213 | callee String names an ambient declaration | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
+| 44 | extract | TSL-E213 | identifier Intl names an ambient declaration | 2 | 2 | 1 | 0 | 2 | 0 | 0 | 0 |
+| 45 | extract | TSL-E214 | object literal without a mapped record type | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
+| 46 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 0 | 0 | 2 | 0 |
+| 47 | extract | TSL-E305 | spread construction on <decl>, whose runtime key set is not provably the static type | 1 | 2 | 1 | 0 | 1 | 0 | 0 | 0 |
+| 48 | extract | TSL-E103 | non-string literal union has no enum <name> in v0 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
+| 49 | extract | TSL-E103 | type alias Range is refused because it depends on t:semver/types.ts#Comparator, which is refused | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
+| 50 | extract | TSL-E103 | union of array, object, primitive members | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 51 | extract | TSL-E111 | This type parameter is not instantiated | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 52 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 53 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 54 | extract | TSL-E122 | class <name> is generic | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 55 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 56 | extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 57 | extract | TSL-E205 | new Intl.DateTimeFormat | 1 | 1 | 1 | 0 | 1 | 0 | 0 | 0 |
+| 58 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 59 | extract | TSL-E213 | callee isNaN names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
+| 60 | extract | TSL-E213 | callee parseInt names an ambient declaration | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 61 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
+| 62 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
+| 63 | extract | TSL-E216 | object spread of a value that is not a record | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 |
+| 64 | extract | TSL-E230 | destructuring declarations bind several names | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
+| 65 | extract | TSL-E242 | a statement | 1 | 1 | 1 | 0 | 1 | 0 | 0 | 0 |
+| 66 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
 | 67 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | 68 | extract | TSL-E305 | reflective operation on <decl>, whose runtime key set is not provably the static type | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | 69 | extract | TSL-E313 | `Map#clear` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 1 | 0 | 0 | 0 |

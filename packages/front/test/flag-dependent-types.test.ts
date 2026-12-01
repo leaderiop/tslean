@@ -58,6 +58,17 @@ export interface RK { readonly kind: "r"; readonly b: number }
 export interface ZK { readonly kind: "z"; readonly z?: number }
 //@ exact p
 export function keysOfUnion(p: RK | ZK): number { return Object.keys(p).length }
+//@ exact p
+export function namesOfOptional(p: P): number { return Object.getOwnPropertyNames(p).length }
+//@ exact p
+export function propertyIsEnumerableOfOptional(p: P): boolean { return p.propertyIsEnumerable("a") }
+export function mapNeedsValue(o: { [k: string]: number }, k: string): number { return o[k] }
+export function mapOption(o: { [k: string]: number }, k: string): number | undefined { return o[k] }
+export function arrayLiteralItem(xs: number[], i: number): (number | undefined)[] { return [xs[i]] }
+export interface Q { readonly a?: number }
+export function objectLiteralItem(xs: number[], i: number): Q { return { a: xs[i] } }
+export function conditionalBranch(c: boolean, xs: number[], i: number): number | undefined { return c ? xs[i] : undefined }
+export const arrowBodyOption = (xs: number[], i: number): number | undefined => xs[i]
 `
 
 /** Refused `TSL-E246` with the flag off (the located diagnostic's line), and the flag-on outcome's codes: extracted (`[]`), or
@@ -82,6 +93,18 @@ const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: read
   nullishRight: [39, []],
   // The optional property is declared by a later member of the union only (the checker orders the members by name).
   keysOfUnion: [43, []],
+  // Two more observations of which keys exist (review F2): extracted with the flag on (an exact P), refused with it off.
+  namesOfOptional: [45, []],
+  propertyIsEnumerableOfOptional: [47, []],
+  // An index-signature read lowers as a map read through the same element access (review F4): refused where the use
+  // needs the value.
+  mapNeedsValue: [48, []],
+  // A contextual type that admits `undefined` does not reach an item of an enclosing literal or a conditional branch
+  // (review F5): the checker types the enclosing expression from the weakened element (`[xs[i]]` is `number[]`), so an
+  // option-typed item would sit inside a weakened TSIR type. Refused at the read instead.
+  arrayLiteralItem: [50, []],
+  objectLiteralItem: [52, []],
+  conditionalBranch: [53, []],
 }
 
 /** Lowered from the model with the flag off: the TSIR body equals the flag-on body. */
@@ -100,6 +123,8 @@ const SAME_AS_ON = [
   "valueRead",
   "keysOfRequired",
   "spreadUpdate",
+  "mapOption",
+  "arrowBodyOption",
 ]
 
 const directories: string[] = []
@@ -107,7 +132,8 @@ afterAll(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
 
-async function extract(flags: boolean, exactOptional: boolean = flags): Promise<ExtractResult> {
+/** `undefined` omits the flag from the tsconfig (its default, off: how zod's D-13 config leaves both). */
+async function extract(flags: boolean | undefined, exactOptional: boolean | undefined = flags): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-flag-dependent-"))
   directories.push(directory)
   const compilerOptions = { ...BASE, noUncheckedIndexedAccess: flags, exactOptionalPropertyTypes: exactOptional }
@@ -165,6 +191,17 @@ describe("clause (e): the construct x flag matrix (T-P6-27)", () => {
     expect(outcome(optionalOnly, "needsElement")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
     expect(outcome(optionalOnly, "keysOfOptional")).toMatchObject({ status: "extracted", codes: [] })
     expect(outcome(optionalOnly, "spreadMerge")).toMatchObject({ status: "extracted", codes: [] })
+  })
+
+  it("a tsconfig that omits both flags is the flags-off run (the default is off; review F1)", async () => {
+    const omitted = await extract(undefined)
+    for (const name of Object.keys(REFUSED_OFF)) {
+      expect(outcome(omitted, name), name).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+    }
+    for (const name of SAME_AS_ON) {
+      expect(outcome(omitted, name), name).toMatchObject({ status: "extracted", codes: [] })
+      expect(JSON.stringify(fn(omitted, name)?.body), name).toBe(JSON.stringify(fn(off, name)?.body))
+    }
   })
 
   it("no `a:compilerOption` assumption is recorded, flags off or on", () => {

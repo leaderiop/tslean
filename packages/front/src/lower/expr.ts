@@ -404,7 +404,7 @@ function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, ty
 /** The use of an index read takes the absent value `undefined` as JavaScript produces it, so the option-typed read means
  * what JavaScript does: the left operand of `??`, an operand of a strict comparison `===`/`!==`, the
  * operand of a non-null assertion `!` (recorded as an assumption, as with the flag on), or a position whose contextual
- * type admits `undefined` (a return, an argument, an optional field). Not the initializer of a declaration nor the value
+ * type admits `undefined` (a returned value, an argument, an arrow body; not an item of an enclosing literal or conditional). Not the initializer of a declaration nor the value
  * of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the value's
  * (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
 function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
@@ -429,10 +429,27 @@ function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
   }
   // The initializer of a declaration narrows the declared variable the same way.
   if (parent?.kind === SyntaxKind.VariableDeclaration) return false
+  // A contextual type is the read's type only where nothing around the read is typed from it: a returned value, an
+  // argument, an arrow function's expression body. Inside an array or object literal, a conditional branch or any
+  // other enclosing expression, the checker types the enclosing expression from the weakened element (`[xs[i]]` is
+  // `number[]` even into `(number | undefined)[]`), so an option-typed item would sit in a weakened TSIR type: refused.
+  if (!contextualTypeIsTheRead(parent, site)) return false
   const contextual = contextualType(ctx, site)
   if (contextual === undefined) return false
   const resolved = unaliased(contextual, declarations(ctx.types))
   return resolved.k === "option" && resolved.none === "undef"
+}
+
+/** The parent takes the read's value at its contextual type without typing an enclosing expression from it (T-P6-27,
+ * review F5): a `return`, an argument of a call or `new` (not its callee), the expression body of an arrow function. */
+function contextualTypeIsTheRead(parent: Node | undefined, site: Node): boolean {
+  if (parent === undefined) return false
+  if (parent.kind === SyntaxKind.ReturnStatement) return true
+  if (parent.kind === SyntaxKind.CallExpression || parent.kind === SyntaxKind.NewExpression) {
+    return !sameNode((parent as unknown as { expression: Node }).expression, site)
+  }
+  if (parent.kind === SyntaxKind.ArrowFunction) return sameNode((parent as unknown as { body: Node }).body, site)
+  return false
 }
 
 /** The ES members that observe which keys an object has (static members of `Object` read their arguments, the instance
