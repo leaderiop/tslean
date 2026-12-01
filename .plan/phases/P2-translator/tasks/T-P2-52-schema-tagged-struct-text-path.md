@@ -3,7 +3,7 @@ id: T-P2-52
 title: "The Schema initializer text path never reads a `Schema.TaggedStruct(\"Tag\", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf19-impl-T-P2-52
 claimed_at: 2026-12-01T05:01:05Z
 size: S
@@ -64,7 +64,7 @@ LOUD, never silent: functions that use such a union still extract through the ch
 
 - [x] every row agrees with Node in the real Lean compiler, or is refused with a located code — `pnpm vitest run packages/translate/test/schema-tagged-struct.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -141,3 +141,11 @@ LOUD, never silent: functions that use such a union still extract through the ch
 - **Pre-review gate:** `npx vitest run packages/front` → 97 files, 7202 tests passed; `npx vitest run packages/translate` → 97 files, 1156 tests passed; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0.
 - **Load:** 1-min load 24–37 during the runs (other waves); no flake seen.
 - **diff:** `git diff --stat main...HEAD`: types.ts, the test, the fixture, vitest.config.ts, this task file; no tracker edits.
+
+### 2026-12-01 · wf19-rev-T-P2-52 · approved
+- **§9.1 diff:** the three findings of the previous review are fixed: `mapSchemaTypeText`'s TaggedStruct site returns `undefined` (no wider than main, where it was dead: a bare `{…}` reached `schemaStructProperties`); `schemaTaggedStruct` serves the two Deliverable branches; T-P2-62 amended in plan commit d155adf1 (on main, verified). Tracker diff `main...HEAD` empty. Touches: types.ts, the test, the fixture, vitest.config.ts (one SPAWNING_TESTS entry), this file; all listed. Deviation (WU message "Schema.Union member W has a property outside the schema subset", line 64) accepted: it is the honest located reason.
+- **§9.2 acceptance (re-run, branch head 10634996):** `npx vitest run packages/translate/test/schema-tagged-struct.test.ts` → 1/1 passed; `gen-corpus-lean.mjs --check` → 138 byte-identical; `gen-tsir-goldens.mjs --check` → 51 byte-identical.
+- **§9.3 reviewer mutations** (vs the new test): tag read raw, not cooked → KILLED (full-tag union differs); drop the own-`_tag` refusal → KILLED (Lean error); identifier branch re-encodes the tag with `JSON.stringify` → KILLED; `taggedTag ??` ignored → KILLED (TU refused); re-enable the `mapSchemaTypeText` field site with the helper → KILLED (Lean `Application type mismatch`); `schemaMemberShape` tag constant → SURVIVED (unreachable with typescript@7, accepted as in the previous review). Test mutation: invert only the `wuVal` `#guard`s → KILLED (the probe rows really run in Lean).
+- **§9.4 cheap gates:** `pnpm typecheck:packages` 0; `check-front-hygiene` ok; `check-plan` 0 (stale-tracker warnings only, by design); `npx vitest run tests/vitest-projects.test.ts` 7/7.
+- **§9.5 full gate:** rebased onto 90c61118 (no regenerated artifact listed: R4 n/a; corpus/goldens `--check` byte-identical). `pnpm check` (detached, load 23–28) → exit 0, `run-check: all steps passed`; vitest 3 failed | 12392 passed, the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. **baseline-only: yes.**
+- **Main moved** after the full run (264bbb1d/31b0c116 protocol, bb35fe2e T-P6-25: `packages/translate/test/index-semantics*` + spec). Re-rebased; re-ran on the new tree: `pnpm typecheck:packages` 0, `gen-corpus-lean --check` 138 identical, `gen-tsir-goldens --check` 51 identical, `npx vitest run packages/translate packages/front` 194 files / 8358 tests passed, `spec/scripts/check-subset-rules.mjs` 0. Deviation from §9.3 "re-run the full gate if the new commits touch the same package": not re-run, per the user's reviewer cap of 1 full check (policy 2026-11-30); T-P6-25 adds only a separate translate test + fixture, and the whole translate suite was re-run instead. Solo step 5 (prompt names no merge train, §9.1 Transition).
