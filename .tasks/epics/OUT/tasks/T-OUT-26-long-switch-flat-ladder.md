@@ -3,7 +3,7 @@ id: T-OUT-26
 title: "A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases)"
 phase: OUT
 lane: translate
-status: review
+status: in-progress
 owner: wf31-impl-T-OUT-26
 claimed_at: 2026-12-01T19:02:59Z
 size: S
@@ -158,3 +158,21 @@ So the translator refuses, located, from **67 cases**, and Lean itself fails fro
   3. Touches amended with the regenerated corpus/digest (Instruction 3, §8 R1) and an R2 acceptance line.
 - Open: none filed. Risk noted: the arm limit was measured on `match … | some k` over `Nat` literals with up to 900 arms in three shapes; a `match` emitted elsewhere with hundreds of arms is now priced too (no such emission exists in the corpus: `gen-corpus-lean --check` and the translate suite unchanged apart from SimplifyPolicy).
 - Next: reviewer: re-run the acceptance file set (Lean, ~2 min), the cheap gates, check-steps 74/75/76/77/79 and R4 (TSIR goldens → corpus → digest) after rebasing; the `pnpm check` line is yours (§9 step 5 / train).
+
+### 2026-12-01T20:16Z · wf31-rev-T-OUT-26 · review → in-progress (changes requested)
+- Reviewed: branch at 381dccc4, base cf4997ac (= main; no rebase needed). Tracker diff on the branch empty; `git diff --stat main...HEAD` inside touches (as amended).
+- Acceptance re-run (reviewer, clean worktree):
+  - `npx vitest run packages/translate/test/expression-chain-depth.test.ts packages/translate/test/long-function-body.test.ts packages/translate/test/switch-default-only.test.ts` → exit 0, 3 files, 65 passed (207 s, load 60-88)
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical
+  - digest: `jq -S '{verdict, steps, summary, register, theorems}'` main vs branch → identical; only `report.sha256` changed
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (591 valid, 2 stale-tracker warnings, branch)
+- Reviewer mutations: R1 `funs.ts` a `match` anchored at the block's base instead of its own depth → killed by long-function-body "each row is emitted or refused TSL-E500 …" (swpost132). M9 (`writesLocal` guard of the switch) agreed equivalent: switch tests compare the bound scrutinee with a literal.
+- Independent probes (real Lean 4.34, Node values as `#guard`s, a throwaway test + fixture in the worktree, deleted afterwards; copy in the reviewer's scratch dir): passing: a 10-case switch inside a `for` with `continue`, `break` and an early `return` in cases; `default` in the middle of the cases (9 cases); a 9-case switch nested in each arm of a 9-case switch; 690 cases with one 30- or 34-deep `if` arm (first or last); 400 cases with two 34-deep arms; 30/60/66/100/150/200 cases with a 13-line body each; 100/200/300/500 cases with a 4-line body each. FAILING: see finding 1.
+- Findings (changes requested):
+  - [ ] **1. A flat switch the translator now emits fails Lean's compiler on heartbeats, where `main` refused it located.** Each of these is `emitted` on 381dccc4 and its `def` fails with `(deterministic) timeout at «LCNF compiler», maximum number of heartbeats (200000) has been reached` (its `#guard`s then fail as `noncomputable`); on `main` each was refused `TSL-E500` located (≥ 67 cases):
+    - 240 and 250 cases, each `case i:` body = `s = s + i`; `if (s > i) { s = s - 1 } else { s = s + 2 }`; `if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }`; `return s` (after `let s = x`, default `return -1`);
+    - 690 cases, each `s = s + i; if (s > 100000) { return s }; break`, default `s = 0`, then `return s`;
+    - 690 cases `return i`, except cases 345 and 688, whose body is 34 nested `if (x > -k) {` around `return 1`, then `return -7`.
+    Heartbeats are deterministic, so this is not load. It refutes Deviation 1's premise ("Lean's match compiler fails at about 899 arms whatever the arms hold"): the arm limit was calibrated only on `return k` and `s = s + k; break` arms, and for arms with real bodies the compiler's heartbeat limit binds far earlier (≤ 240 arms at 13 lines, ≤ 690 at 4 lines). The task's own D-05 rationale for the `funs.ts` rule (no switch is emitted that fails the module where `main` refused it located) is violated at these sizes. Required: (a) a calibrated rule for the flat ladder's compile cost (for example over arm count × arm size; measure at least three body sizes on real Lean) so that each family above is either refused located or elaborates, with `long-function-body.test.ts` rows (emitted / margin / refused, the control in Lean) for at least the 13-line and 4-line families; if the refusal detail can no longer say "too deep" truthfully, that is a spec 008 change (CCR) or a §10 escalation, not a reworded depth message; (b) correct the "whatever the arms hold" claims in the `funs.ts` doc comment, the `MATCH_ARM_STEP` doc and the test comments. Note: the same timeout reproduces for a T-OUT-23 `else if` ladder of 240 such rungs (`flatLadder` is shared, so this half is pre-existing on `main`); a rule in the shared estimate covers both. If the ladder half is judged out of scope, file it per §6 step 5, but the switch half is introduced by this diff.
+- Baseline-only: n/a (no full check: not approving)
+- Load during review: 38-88 (1-min)
