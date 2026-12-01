@@ -337,8 +337,10 @@ if (args.length === 1 && args[0] === "--tsir") {
   process.exit(0)
 }
 
-if (args.length > 0) {
-  console.error("usage: node scripts/check-determinism.mjs [--tsir | --lean [--self-test]]")
+// `--qadi` runs only the qadi census comparison (T-TRK-29: tests/qadi-snapshot.test.ts drives it on a stand-in).
+const qadiOnly = args.length === 1 && args[0] === "--qadi"
+if (args.length > 0 && !qadiOnly) {
+  console.error("usage: node scripts/check-determinism.mjs [--tsir | --qadi | --lean [--self-test]]")
   process.exit(4)
 }
 
@@ -347,27 +349,31 @@ const firstDirectory = path.join(temporaryRoot, "first")
 const secondDirectory = path.join(temporaryRoot, "second")
 
 try {
-  const fixtures = fs
-    .readdirSync("fixtures/apps")
-    .filter((file) => file.endsWith(".ts"))
-    .sort()
-    .map((file) => path.join("fixtures/apps", file))
+  if (qadiOnly) {
+    checkQadi(firstDirectory, secondDirectory)
+  } else {
+    const fixtures = fs
+      .readdirSync("fixtures/apps")
+      .filter((file) => file.endsWith(".ts"))
+      .sort()
+      .map((file) => path.join("fixtures/apps", file))
 
-  const lines = new Map()
-  const errors = new Map()
-  const { failed } = await runPool(fixtures, checkJobs(), async (fixture) => {
-    try {
-      lines.set(fixture, await checkFixture(fixture, firstDirectory, secondDirectory))
-      return 0
-    } catch (error) {
-      errors.set(fixture, error)
-      return 1
-    }
-  })
-  for (const fixture of fixtures) if (lines.has(fixture)) console.log(lines.get(fixture))
-  if (failed.length > 0) throw errors.get(failed[0])
-  checkQadi(firstDirectory, secondDirectory)
-  console.log(`determinism: ${fixtures.length} fixtures passed two-process byte comparison`)
+    const lines = new Map()
+    const errors = new Map()
+    const { failed } = await runPool(fixtures, checkJobs(), async (fixture) => {
+      try {
+        lines.set(fixture, await checkFixture(fixture, firstDirectory, secondDirectory))
+        return 0
+      } catch (error) {
+        errors.set(fixture, error)
+        return 1
+      }
+    })
+    for (const fixture of fixtures) if (lines.has(fixture)) console.log(lines.get(fixture))
+    if (failed.length > 0) throw errors.get(failed[0])
+    checkQadi(firstDirectory, secondDirectory)
+    console.log(`determinism: ${fixtures.length} fixtures passed two-process byte comparison`)
+  }
 } catch (error) {
   if (error instanceof DeterminismDifference) {
     console.error(`determinism: difference in ${error.message}`)

@@ -17,6 +17,7 @@ import { openQadi } from "../scripts/lib/qadi-snapshot.mjs"
 const REPO = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(/\/$/, ""))
 const QADI_CENSUS = path.join(REPO, "scripts", "qadi-census.mjs")
 const TSL_CENSUS = path.join(REPO, "scripts", "tsl-census.mjs")
+const DETERMINISM = path.join(REPO, "scripts", "check-determinism.mjs")
 const REPO_TMP = path.join(REPO, ".tmp")
 const PREFIX = "qadi-snapshot-"
 
@@ -270,5 +271,24 @@ describe("tsl-census.mjs reads the pin (T-TRK-29)", () => {
     expect(census.modules.map((m: { source: string; declared: number }) => [m.source, m.declared])).toEqual([["a.ts", 1]])
     expect(text).not.toContain(".tmp")
     expect(text).not.toContain(PREFIX)
+  })
+})
+
+describe("check-step 14 (check-determinism.mjs) compares two exports of the pin (T-TRK-29)", () => {
+  it("both passes read the pinned commit of a moved, dirty checkout, and an absent pin is a skip", () => {
+    const standIn = makeStandIn("det")
+    drift(standIn)
+    const reference = qadiCensus(standIn, path.join(scratch, "det-ref"))
+    expect(reference.status, `${reference.stdout}\n${reference.stderr}`).toBe(0)
+    const bytes = readFileSync(path.join(scratch, "det-ref", "qadi-census.json")).length
+    const run = runScript(DETERMINISM, ["--qadi"], { QADI_ROOT: standIn.root, QADI_PIN: standIn.pin })
+    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
+    expect(run.stdout).toContain(`qadi census: deterministic (${bytes} JSON bytes)`)
+    expect(run.stdout).toContain(`qadi note: 1 uncommitted paths in ${path.relative(REPO, standIn.root)}`)
+    const absent = path.join(scratch, "det-absent.pin.json")
+    writeFileSync(absent, JSON.stringify({ sha: "0123456789abcdef0123456789abcdef01234567", tree: standIn.firstTree }) + "\n")
+    const skipped = runScript(DETERMINISM, ["--qadi"], { QADI_ROOT: standIn.root, QADI_PIN: absent })
+    expect(skipped.status, `${skipped.stdout}\n${skipped.stderr}`).toBe(0)
+    expect(skipped.stdout).toContain("qadi census: skipped (pinned qadi commit 0123456 is not in")
   })
 })
