@@ -38,10 +38,10 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `spec/behaviors/003-claim-levels.md` | BEH-EL-010 | `packages/cli/src/claims.ts` (the judges, `claimInvariants`); `packages/cli/src/commands/verify.ts`, `analyze.ts`, `report.ts` (refuse to write a document that fails it) |
 | `spec/behaviors/003-claim-levels.md` | BEH-EL-011 | `packages/smt/src/reify.ts`, `packages/smt/src/replay-target.ts`; `packages/cli/src/commands/analyze.ts` (`queryEvidence`); `packages/cli/src/claims.ts` (`judgeSpec`) |
 | `spec/behaviors/003-claim-levels.md` | BEH-EL-012 | `packages/cli/src/claims.ts` (`judgeTheorem`, `theoremBoundaries`); `packages/cli/src/lean/kernel-audit.ts` (the kernel replay) |
-| `spec/behaviors/004-tier1-ownership.md` | BEH-EL-013 | `packages/front/src/lower/receiver-mutation.ts`; `packages/front/src/ownership/captures.ts`, `local.ts`, `params.ts`, `integrate.ts` (`ownershipFindings`); `packages/translate/src/backward-mode.ts` |
+| `spec/behaviors/004-tier1-ownership.md` | BEH-EL-013 | `packages/front/src/lower/receiver-mutation.ts`; `packages/front/src/lower/expr.ts` (`TSL-E302`: `lateCapturedWrite`, `assignedIdentifiers`, `foreignWrite`); `packages/front/src/ownership/captures.ts`, `local.ts`, `params.ts`, `integrate.ts` (`ownershipFindings`); `packages/translate/src/backward-mode.ts` |
 | `spec/behaviors/004-tier1-ownership.md` | BEH-EL-014 | `packages/front/src/ownership/identity.ts`; `packages/front/src/ownership/integrate.ts` (`identityKeyViolations`) |
 | `spec/behaviors/004-tier1-ownership.md` | BEH-EL-015 | `packages/front/src/ownership/exact.ts` (`analyzeExactness`); `packages/front/src/specs.ts` (`collectExactBoundaries`) |
-| `spec/behaviors/004-tier1-ownership.md` | BEH-EL-016 | `packages/front/src/ownership/realm.ts`; `packages/front/src/lower/expr.ts` (`refuseImplicitToString`); `packages/front/src/adapters/async.ts` (`crossAwaitStateRefusal`); `packages/cli/src/commands/verify.ts` (the assumption register) |
+| `spec/behaviors/004-tier1-ownership.md` | BEH-EL-016 | `packages/front/src/extract.ts` (`realmAssumptions(span)` on every module); `packages/front/src/ownership/realm.ts`; `packages/front/src/lower/expr.ts` (`refuseImplicitToString`); `packages/front/src/adapters/async.ts` (`crossAwaitStateRefusal`); `packages/cli/src/commands/verify.ts` (the assumption register) |
 
 ## §2 Invariant traceability
 

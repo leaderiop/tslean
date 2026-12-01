@@ -229,8 +229,10 @@ a captured local, of an array inside its own loop, by a receiver-mutating
 built-in on non-fresh storage, by an interior assignment other names may see)
 leaves its declaration refused with a located `TSL-E3xx` diagnostic.
 **Source**: the lowering's refusals — `packages/front/src/lower/receiver-mutation.ts`
-(`TSL-E313`, `TSL-E314`), `packages/front/src/ownership/captures.ts`
-(`scanCaptureMutations`, `lateCapturedWrite`: `TSL-E302`); the ownership
+(`TSL-E313`, `TSL-E314`), `packages/front/src/lower/expr.ts` (the capture
+checks of the lambda lowering, `TSL-E302`: `lateCapturedWrite` and
+`assignedIdentifiers` from `packages/front/src/ownership/captures.ts`, then
+`foreignWrite` over the lowered body); the ownership
 passes `extractProgram` runs to a fixpoint (EL-COMP-007 §13) —
 `packages/front/src/ownership/local.ts` (`analyzeLocalMutation`: `TSL-E300`,
 `TSL-E306`) and `packages/front/src/ownership/params.ts`
@@ -294,8 +296,10 @@ realm violation (a reflected realm operation, an accessor, `valueOf`,
 `toString` or `[Symbol.toPrimitive]` member of a data type, the implicit
 ToString of a non-primitive operand, shared mutable state across `await`)
 refuses its declaration instead of being modelled.
-**Source**: `packages/front/src/ownership/realm.ts` (`REALM_ASSUMPTIONS`,
-`attachRealmAssumptions`, `realmOperationRefusal`, `accessorRefusal`:
+**Source**: `packages/front/src/extract.ts` (`extractProgram` pushes
+`realmAssumptions(span)` into every module's assumptions),
+`packages/front/src/ownership/realm.ts` (`REALM_ASSUMPTIONS`,
+`realmAssumptions`, `realmOperationRefusal`, `accessorRefusal`:
 `TSL-E310`), `packages/front/src/lower/expr.ts` (`refuseImplicitToString`:
 `TSL-E219`), `packages/front/src/adapters/async.ts`
 (`crossAwaitStateRefusal`: `TSL-E308`); `packages/cli/src/commands/verify.ts`

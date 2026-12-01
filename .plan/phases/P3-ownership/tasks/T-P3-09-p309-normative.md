@@ -3,7 +3,7 @@ id: T-P3-09
 title: "Normative layer for ADR-EL-012"
 phase: P3
 lane: front
-status: in-progress
+status: review
 owner: wf19-impl-T-P3-09
 claimed_at: 2026-12-01T06:12:29Z
 size: S
@@ -121,3 +121,14 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
   - [ ] F2 `spec/invariants.md` INV-EL-015 **Source** names `attachRealmAssumptions` as a producer; it has no production caller (M6 survives). Cite `packages/front/src/extract.ts` (`realmAssumptions(span)` pushed into every module's assumptions) with `REALM_ASSUMPTIONS`/`realmAssumptions` from `realm.ts`; add `packages/front/src/extract.ts` to the §1 BEH-EL-016 traceability row. (The stale `realm.ts` docstring "T-P3-08 wires the call" is outside touches: leave it, or note it for a follow-up.)
   - [ ] F3 after F1/F2, re-run the spec gates (check-registries, check-links, check-ccr) and record them; the CCR-EL-263 entries need no new number (same task), but extend the invariants/traceability change-history text only if it names the corrected sources.
 - Verdict: changes requested. baseline-only: n/a (no full check run).
+
+### 2026-12-01T07:55Z · wf19-impl-T-P3-09 · in-progress → review
+- Did (review findings of 2026-12-01T07:35Z):
+  - F1: `spec/invariants.md` INV-EL-013 **Source** now cites `packages/front/src/lower/expr.ts` as the `TSL-E302` producer (the capture checks of the lambda lowering: `lateCapturedWrite` and `assignedIdentifiers` imported from `ownership/captures.ts`, then `foreignWrite` over the lowered body); `scanCaptureMutations` (no production caller) is no longer cited. `spec/traceability.md` §1 BEH-EL-013 row gains `packages/front/src/lower/expr.ts` (`TSL-E302`: `lateCapturedWrite`, `assignedIdentifiers`, `foreignWrite`). `grep -rln` over `packages/*/src` of every other function cited in INV-EL-013..015 → each has a production caller outside its own module (checked: realmOperationRefusal, accessorRefusal, refuseImplicitToString, crossAwaitStateRefusal, analyzeLocalMutation, analyzeParamOwnership, isPrimitiveIdentityType, checkIdentityEquality, checkIdentityKey, identityKeyViolations, analyzeExactness, nonRecordFlow, missingOnWidening, collectExactBoundaries, ownershipFindings). The earlier "all checked to exist" is withdrawn as evidence of enforcement; enforcement evidence is the mutation list.
+  - F2: INV-EL-015 **Source** now cites `packages/front/src/extract.ts` (`extractProgram` pushes `realmAssumptions(span)` into every module's assumptions) with `REALM_ASSUMPTIONS`/`realmAssumptions` from `realm.ts`; `attachRealmAssumptions` (no production caller) is no longer cited. §1 BEH-EL-016 row gains `packages/front/src/extract.ts`. The stale `realm.ts` docstring and the pre-existing `scanCaptureMutations` mentions in `spec/components/007-ownership-tier1.md` §512 and `008-tsl-diagnostics.md` change history are outside touches: left as is (candidate follow-up).
+  - F3: change-history texts of invariants rev 1.10 and traceability rev 1.6 do not name the corrected sources → unchanged; CCR-EL-263 unchanged.
+- Gates: `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `check-links.mjs` → exit 0 (218 active links OK); `check-ccr.mjs` → exit 0 (258 registered, 258 cited); check-contracts, check-doc-examples, check-dod-table, check-subset-rules → exit 0; `node scripts/check-harness.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (576 valid, the same 2 warnings); `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok, `--step 11-dod-table` → ok; `npx vitest run features/ts_lean_extract.steps.test.ts` → 9 passed. No package file changed (no package suite due); none of 71–76 affected.
+- Mutations backing the corrected citations: M6b (`extract.ts:184` `pushAll(assumptions, realmAssumptions(span))` commented out) → BDD-S56 fails (1 failed | 8 passed), reverted; the `lower/expr.ts` triple (`lateCapturedWrite`, `assignedIdentifiers`, `foreignWrite` guards off) → BDD-S53 fails (recorded in the 06:25Z entry).
+- `pnpm check` exits 0 → deferred to §9 step 5.
+- Load: 11.61 11.09 15.72.
+- Open: none.
