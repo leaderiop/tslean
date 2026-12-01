@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 77 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 248 |
+| `done` | 249 |
 | `dropped` | 4 |
 | **total** | **333** |
 
@@ -119,7 +119,7 @@ Sizes: S = 127, M = 158, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-65](phases/P0-front-end/tasks/T-P0-65-instance-id-schema.md) | A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes | front | S |  | — |  | `dropped` | — |
 | [T-P0-66](phases/P0-front-end/tasks/T-P0-66-this-parameter-lowering.md) | A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate | front | S |  | — |  | `done` | wf17-impl-T-P0-66 |
 | [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `done` | impl-T-CHK-06 |
-| [T-P0-68](phases/P0-front-end/tasks/T-P0-68-function-expando-properties.md) | A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56 | front | S |  | T-CHK-13 |  | `claimed` | wf30-impl-T-P0-68 |
+| [T-P0-68](phases/P0-front-end/tasks/T-P0-68-function-expando-properties.md) | A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56 | front | S |  | T-CHK-13 |  | `done` | wf30-impl-T-P0-68 |
 | [T-P0-69](phases/P0-front-end/tasks/T-P0-69-module-state-precision.md) | Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly | front | M |  | T-P2-56, T-CHK-13 |  | `done` | wf28-impl-T-P0-69 |
 | [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `done` | wf23-impl-T-P0-70 |
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `done` | wf23-impl-T-P0-71 |
