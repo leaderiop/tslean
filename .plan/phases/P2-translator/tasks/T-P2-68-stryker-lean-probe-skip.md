@@ -3,7 +3,7 @@ id: T-P2-68
 title: "Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf30-impl-T-P2-68
 claimed_at: 2026-12-01T15:10:15Z
 size: S
@@ -43,7 +43,7 @@ ccr: null
 - [x] `npx vitest run packages/translate` green with the switch unset, and the number of executed Lean probes is unchanged (cite before/after counts)
 - [x] the Stryker dry run of translate with this config passes and lists more test files than before (cite both numbers)
 - [x] per-file table in the handoff
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -241,3 +241,9 @@ ccr: null
 - Verdict: approved (train). baseline-only: n/a (full gate is the train's).
 - Scratch (probe script, lake wrapper): reviewer private dir; nothing scratch committed.
 train: ready
+
+### 2026-12-01T21:10Z · wf30-train-3 · review → done (merge train)
+- Train wf30-train-3 (§9.1), carrying T-P2-65 then T-P2-68 (this task last), stacked on main cf4997ac by cherry-pick in a detached worktree (both applied cleanly). R4: neither task lists a regenerated artifact; nothing regenerated, so no regeneration commit.
+- full gate: train wf30-train-3, `pnpm check` exit 1 on the stack top d1183e3e (this task's last commit before the done entries), baseline-only: yes. Vitest 4 failed / 12887 passed: the 3 known `evaluate-decision.differential` tests, and `packages/front/test/scale-sweep.test.ts > 10,000 interfaces … within 20 s` (22.2 s under load ~60, a timing load flake in a package neither carried task touches; re-run alone per §11 rule 10 on the same tree: passed, 16.9 s, load 63.72 59.50 51.44). Every other step, including every `scripts/check-steps/*.mjs` module and 65-mutation, ok. This ticks the "`pnpm check` exits 0" line.
+- main did not move during the gate (cf4997ac).
+- Status: done.
