@@ -3,7 +3,7 @@ id: T-P2-52
 title: "The Schema initializer text path never reads a `Schema.TaggedStruct(\"Tag\", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf19-impl-T-P2-52
 claimed_at: 2026-12-01T05:01:05Z
 size: S
@@ -103,3 +103,25 @@ LOUD, never silent: functions that use such a union still extract through the ch
 - **Load:** 1-min load 28–46 during the later runs (other waves); no flake seen.
 - **diff:** `git diff --stat main...HEAD`: types.ts, the test, the fixture (input.ts, tsconfig.json), vitest.config.ts, this task file. All are inside the amended touches; no tracker edits.
 
+
+### 2026-12-01 · wf19-rev-T-P2-52 · changes requested
+- **§9.1 diff:** core change (helper `schemaTaggedStruct`, cooked tag kept as a value in `mapSchemaUnionMembers`, `schemaMemberShape`) matches the Deliverables; tracker diff empty; touches amendment (`vitest.config.ts`, one SPAWNING_TESTS entry) and the T-TRK-29 edge (3454a8ba) accepted.
+- **§9.2 acceptance (re-run):** `pnpm vitest run packages/translate/test/schema-tagged-struct.test.ts` → 1/1 passed; `gen-corpus-lean.mjs --check` → 138 byte-identical. Red on main's `types.ts`: `expected 'refused' to be 'typeOnly'` (confirmed).
+- **§9.3 reviewer mutations** (vs the new test): tag read raw without cooking → KILLED; identifier branch re-encodes the tag with `JSON.stringify` → KILLED; `mapSchemaTypeText` TaggedStruct tag constant → KILLED; `schemaObjectProperties` drops `endsWith("}")` → SURVIVED (pre-existing guard moved from `schemaStructProperties`, not new); drop `comma === -1` check → SURVIVED (equivalent: the tag text then is not one literal); `schemaMemberShape` tag constant → SURVIVED (branch unreachable with typescript@7, as the implementer's justification says; accepted). Test mutation: invert every `#guard` (`!decide`) → KILLED.
+- **Finding (deviation 2 rejected; regression):** the third-site change (`mapSchemaTypeText` now maps a TaggedStruct FIELD) turns a module that compiles and agrees with Node on main into a Lean compile failure. Probe (reviewer, real pipeline + Lean 4.34.0):
+  ```ts
+  const TA = Schema.TaggedStruct("A", { n: Schema.Number })
+  const TB = Schema.TaggedStruct("B", { m: Schema.String })
+  const TU = Schema.Union([TA, TB]); export type TU = typeof TU.Type
+  export const tuOf = (n: number): TU => n === 0 ? { _tag: "A", n: 1 } : { _tag: "B", m: "bee" }
+  const NB = Schema.TaggedStruct("Y", { m: Schema.Number })
+  const TW = Schema.TaggedStruct("W", { inner: TB, v: Schema.Number })
+  const WU = Schema.Union([TW, NB]); export type WU = typeof WU.Type
+  export const wuOf = (n: number): WU => { if (n === 0) return { _tag: "W", inner: { _tag: "B", m: "hey" }, v: n + 2 }; return { _tag: "Y", m: n } }
+  export const wuVal = (n: number): number => { const w = wuOf(n); return w._tag === "W" ? w.inner.m.length + w.v : w.m }
+  ```
+  main `types.ts`: WU refused TSL-E103, `wuVal` extracted via the checker path, module compiles, `#guard wuVal 0 = 5`, `wuVal 7 = 7` pass (Lean exit 0). Branch: WU maps, the module fails with 8 Lean errors (`Application type mismatch`), so every declaration of the file is lost. Branch with only the `mapSchemaTypeText` TaggedStruct branch disabled: WU refused, Lean exit 0 again. So the regression is the deviation, not the Deliverable. Filing it as T-P2-62 does not make it acceptable to ship (main must not lose a working translation; the task asked for "both branches").
+- [ ] Revert the `mapSchemaTypeText` TaggedStruct site to refuse (return `undefined`, as it effectively did on main) until T-P2-62 lands; keep the helper for the two Deliverable branches.
+- [ ] Update the test: `WU` is refused TSL-E103 (located), drop or adapt `wuOf`; add the probe above (TaggedStruct reused in a text-mapped union AND as a field of another, with a narrowing reader `wuVal`) as Node-vs-Lean rows that must pass; it must fail with the third site re-enabled.
+- [ ] Plan commit on main (under the lock): amend T-P2-62's Why ("The same happens with a TaggedStruct member since T-P2-52" no longer holds) and make enabling the TaggedStruct field site part of T-P2-62.
+- **§9.4/§9.5:** not run (bounce).
