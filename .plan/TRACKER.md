@@ -6,14 +6,14 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 88 |
+| `todo` | 87 |
 | `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 223 |
-| `dropped` | 3 |
+| `dropped` | 4 |
 | **total** | **318** |
 
 Sizes: S = 116, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -116,7 +116,7 @@ Sizes: S = 116, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-62](phases/P0-front-end/tasks/T-P0-62-exponentiation.md) | Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52) | front | M |  | — |  | `todo` | — |
 | [T-P0-63](phases/P0-front-end/tasks/T-P0-63-ownership-escape-precision-2.md) | Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes | front | M |  | T-P0-44 |  | `done` | wf9-impl-T-P0-63 |
 | [T-P0-64](phases/P0-front-end/tasks/T-P0-64-front-census-freshness.md) | The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh | front | S |  | — |  | `done` | wf10-impl-T-P0-64 |
-| [T-P0-65](phases/P0-front-end/tasks/T-P0-65-instance-id-schema.md) | A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes | front | S |  | — |  | `todo` | — |
+| [T-P0-65](phases/P0-front-end/tasks/T-P0-65-instance-id-schema.md) | A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes | front | S |  | — |  | `dropped` | — |
 | [T-P0-66](phases/P0-front-end/tasks/T-P0-66-this-parameter-lowering.md) | A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate | front | S |  | — |  | `claimed` | wf17-impl-T-P0-66 |
 | [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `done` | impl-T-CHK-06 |
 | [T-P0-68](phases/P0-front-end/tasks/T-P0-68-function-expando-properties.md) | A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56 | front | S |  | T-CHK-13 |  | `todo` | — |

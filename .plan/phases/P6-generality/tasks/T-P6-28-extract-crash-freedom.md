@@ -11,6 +11,8 @@ priority: normal
 depends_on: [T-P6-01b]
 human_gate: null
 touches:
+  - "packages/front/test/instance-id-schema.test.ts"
+  - "packages/front/test/fixtures/instance-id-schema/**"
   - "packages/front/src/mono.ts"
   - "packages/front/test/mono.test.ts"
   - "packages/front/test/hardening.test.ts"
@@ -61,6 +63,8 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 
 ## Acceptance criteria
 
+
+- [ ] (from T-P0-65, merged) the T-P0-65 probe (`export const idg = <T,>(x: T): T => x` called as `idg<Rule>(r)`, plus a generic instantiated at a union and at an array of records) extracts with `ts-lean extract --out` (exit 0), every instance id is a valid `DeclId` (encoding deterministic and injective, no `#` in the key), and `ts-lean translate --tsir` reads the output
 - [ ] the minimised valita fixture extracts with located outcomes and no exception — `pnpm vitest run packages/front/test/<the new test>` → exit 0
 - [ ] the crash-freedom test over `fixtures/generality/*` → exit 0 (its file named in the handoff)
 - [ ] the pool sweep (step 3) is in the handoff, one line per library
@@ -82,3 +86,6 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 ### 2026-12-01T12:00Z · wf-plan-p628 · todo (plan amendment, PROTOCOL §6.3)
 - Did: diagnosed the crash (see Why, "Diagnosis"): the instance key encodes a `ref` type argument with its `t:…#Name` id (`packages/front/src/mono.ts:357-358`), so the instance `DeclId` gets a second `#`. touches narrowed: `packages/front/src/**`, `packages/front/test/**`, `packages/cli/test/**` → `packages/front/src/mono.ts`, `packages/front/test/mono.test.ts`, `packages/front/test/hardening.test.ts` (both pin `__ref(t:…#…)` instance names), `packages/front/test/valita-instance-id.test.ts`, `packages/front/test/fixtures/valita-instance-id/**`, `packages/cli/test/extract-crash-freedom.test.ts` (spawns the CLI), `vitest.config.ts` (its `SPAWNING_TESTS` entry), `fixtures/README.md`, `THIRD_PARTY_NOTICES.md`.
 - Next: start from the 3-line repro in Why. Encode the `ref` key without `#`, deterministically and injectively (T-P0-65 deliverable 1). Spec 005 does not define the instance key, so no spec change is needed. Coordinate with T-P0-65, which touches the same `mono.ts`. Scratch evidence is in `.tmp/p6dec/p628/` (`min/`, `dump.ts`, `run.ts`, a patched `front/` copy).
+
+### 2026-12-01T04:53Z · orchestrator · todo (plan amendment, PROTOCOL §6.3)
+- T-P0-65 merged into this task (same `mono.ts` defect): its deliverables (an injective, `#`-free instance key for every type argument; a decode test over a record, a union and an array of records) and its probe acceptance are added here; touches += T-P0-65's test file and fixture dir. T-P0-65 is dropped.

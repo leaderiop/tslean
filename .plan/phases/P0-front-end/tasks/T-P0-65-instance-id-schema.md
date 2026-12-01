@@ -3,7 +3,7 @@ id: T-P0-65
 title: "A generic instantiated at a declared type gets a declaration id the TSIR schema rejects: `ts-lean extract --out` crashes"
 phase: P0
 lane: front
-status: todo
+status: dropped
 owner: null
 claimed_at: null
 size: S
@@ -25,7 +25,7 @@ ccr: null
 
 # T-P0-65 — Instance ids with a type argument that is a declared type
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `dropped` · **Size:** S · **Lane:** front · **Priority:** normal
 
 ## Goal
 
@@ -50,3 +50,6 @@ ccr: null
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/instance-id-schema.test.ts`, `packages/front/test/fixtures/instance-id-schema/**`, `packages/front/test/mono.test.ts`
+
+### 2026-12-01T04:53Z · orchestrator · todo → dropped (merged into T-P6-28)
+- Same defect as T-P6-28 (diagnosed in 962b748f: `encodeTypeInstance` `case "ref"` in `packages/front/src/mono.ts:357-358` copies a type id with its `#` into the instance key). Both claim `mono.ts`, so they could not run in parallel; T-P6-28 is on the P6 critical path, so it carries this task's deliverables 1-2 and its probe acceptance (added there). No task depends on T-P0-65.
