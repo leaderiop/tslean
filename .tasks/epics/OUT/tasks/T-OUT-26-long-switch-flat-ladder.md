@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-OUT-23, T-OUT-24, T-P2-36]
+depends_on: [T-OUT-23, T-OUT-24, T-P2-36, T-P2-61]
 human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
