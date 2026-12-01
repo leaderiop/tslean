@@ -90,7 +90,6 @@ def bulkTotal (units : TsLean.JsNum) (orders : TsLean.JsNum) : TsLean.JsResult T
         pure (TsLean.Loop.Step.next (sum, i))
       ) loop_11_s0
     sum := loop_11_st.1
-    pure ()
     return sum
 end TsLeanCorpus.Apps.VolumeQuote
 
