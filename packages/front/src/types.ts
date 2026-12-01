@@ -646,7 +646,7 @@ export function anyOrigin(ctx: TypeMapContext, facts: TypeFacts, at: Node): AnyO
   if (VALUE_EXPRESSIONS.has(at.kind)) {
     const named = at.kind === SyntaxKind.CallExpression || at.kind === SyntaxKind.NewExpression ? (at as { readonly expression?: Node }).expression : at
     const symbol = named === undefined ? undefined : certain(() => adapter.symbolAt(named))
-    const paths = symbol === undefined ? [] : certain(() => adapter.declarationPaths(symbol))
+    const paths = symbol === undefined ? [] : adapter.declarationPaths(symbol)
     return paths.length > 0 && paths.every((path) => DECLARATION_FILE.test(path)) ? "declarationFile" : "indirect"
   }
   // A type node: the `any` it writes.
