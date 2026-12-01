@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -137,3 +137,8 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
 - Flakes: none (load 28–33, other waves).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T10:40Z · wf23-train-2 · review → in-progress (changes requested by train wf23-train-2)
+- Changes requested: **rebase conflict with T-P6-35** (merged on main by train wf27-train-1, CCR-EL-271). Cherry-picking this branch onto main e37503fc stops at d90a69e7 with two conflicts: `spec/README.md` (Document Control Revision and the Change History cell: main has 1.268 / CCR-EL-271, this branch 1.266 / CCR-EL-268) and `spec/components/008-tsl-diagnostics.md` (Change History: both add revision 1.56, CCR-EL-271 vs CCR-EL-268).
+- [ ] rebase onto main, keep both entries in both cells (§8 append-only), renumber this task's entries (spec/README above 1.268, EL-COMP-008 above main's 1.56) and bump both revisions; re-run the spec checks (`check-registries`, `check-links`, `check-ccr`) and the pre-merge gate, then `train: ready` again.
+- Not carried by train wf23-train-2; no full gate ran on this branch.
