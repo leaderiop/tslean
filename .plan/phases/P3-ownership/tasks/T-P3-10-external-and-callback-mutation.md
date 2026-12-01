@@ -3,7 +3,7 @@ id: T-P3-10
 title: "Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: wf23-impl-T-P3-10
 claimed_at: 2026-12-01T08:24:22Z
 size: M
