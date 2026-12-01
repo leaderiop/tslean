@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -215,3 +215,8 @@ train: ready
 - Flakes: none (load 16–52, other waves; check-steps started after the 1-minute load fell below 24).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T12:31Z · wf23-train-4 · review → in-progress (changes requested by train wf23-train-4)
+- Changes requested: **rebase conflict with T-P0-69** (merged on main ffbccd7f by train wf28-train-2, CCR-EL-261). T-P0-69 landed `spec/README.md` Revision **1.271** with its CCR-EL-261 entry, the same revision number this branch uses for CCR-EL-268. `git merge-tree --write-tree --name-only main tsl/T-P2-36-narrow-translator-refusals` (main ffbccd7f, branch 2b5dfc60) reports one conflict: `spec/README.md` (Document Control Revision and the Change History cell). `spec/components/008-tsl-diagnostics.md` and `vitest.config.ts` merge cleanly (T-P0-69 did not touch EL-COMP-008).
+- [ ] rebase onto main, keep both entries in the Change History cell (§8 append-only), renumber this task's entry above 1.271 (main's 1.271 is CCR-EL-261) and bump the Revision; the EL-COMP-008 1.58 cross-reference in the CCR-EL-268 entry stays valid unless main moves EL-COMP-008 again. Re-run the spec checks (`check-registries`, `check-links`, `check-ccr`), check-step 88 (T-P0-69 regenerated the generality census, so confirm `88-census-generality-fresh` still passes on the rebased tree) and the pre-merge gate, then `train: ready` again.
+- Not carried by train wf23-train-4: the board `.git/tsl-train` was held by train wf28-train-2 and then wf26-train-1 throughout; this train never boarded and ran no full gate on this branch.
