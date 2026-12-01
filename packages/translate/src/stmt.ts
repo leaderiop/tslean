@@ -11,6 +11,7 @@ import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert
 import { mangleIdent } from "./names.ts"
 import { assignedOuterLocals, declaredName } from "./loops.ts"
 import { assertNever, refuse } from "./refusal.ts"
+import { flatLadderFits } from "./funs.ts"
 import { thrownErrName, withPost, writeBacksOf } from "./backward-mode.ts"
 import type { Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 
@@ -551,7 +552,9 @@ function ladderOf(stmt: Extract<TsirStmt, { readonly k: "if" }>): Ladder {
  * emission would have run it (once, and only after every earlier test was false), and the `match` runs the one block the
  * nested `if`s would have run. Tests and blocks are emitted in the nested emission's order (test 0, block 0, test 1, …).
  * Kept nested: a ladder in a carrying `try` block (whose nested `else` blocks re-declare the carried locals' instance),
- * and a ladder with a test whose bindings write a local ({@link writesLocal}), which cannot move into a thunk. */
+ * a ladder with a test whose bindings write a local ({@link writesLocal}), which cannot move into a thunk, and (T-OUT-26)
+ * a ladder whose flat form is over Lean's compile budget ({@link flatLadderFits}): its nested emission is then too deep,
+ * and T-OUT-21's estimate refuses the function located instead of Lean's compiler failing the module. */
 function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const rungs = ladder.rungs.map((rung) => {
     const tested = emitExpr(rung.cond, ctx)
@@ -559,7 +562,7 @@ function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly
     return { bindings: tested.bindings, test, then: emitBlock(rung.then, ctx, flow).lines }
   })
   const last = ladder.last.length === 0 ? [] : emitBlock(ladder.last, ctx, flow).lines
-  if (rungs.some((rung) => writesLocal(rung.bindings))) {
+  if (rungs.some((rung) => writesLocal(rung.bindings)) || !flatLadderFits([...rungs.map((rung) => rung.then), last])) {
     // The nested emission, from the same pieces.
     const nested = (k: number): readonly string[] => {
       const rung = rungs[k]!
@@ -685,9 +688,12 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
   // each case is a rung (its tests joined, its body), the `default` the final `else`. The scrutinee was evaluated once,
   // above; each test runs in its thunk, only when every earlier case was false. Kept nested, as for a ladder: a switch in
   // a carrying `try` block, and one whose test's bindings write a local.
-  if (flatChains.enabled && arms.length >= FLAT_CHAIN_MIN && flow.frame.carry === null && !arms.some((arm) => writesLocal(arm.bindings))) {
-    const last = stmt.default === null ? [] : emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines
-    pushAll(lines, flatLadder(arms.map((arm) => ({ bindings: arm.bindings, test: arm.joined, then: arm.then })), last, ctx))
+  // Kept nested too: a switch whose flat form is over Lean's compile budget ({@link flatLadderFits}); the nested chain of
+  // such a switch is then too deep, and the function is refused located (T-OUT-21's estimate) instead of failing Lean's
+  // compiler.
+  const defaultLines = stmt.default === null ? null : emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines
+  if (flatChains.enabled && arms.length >= FLAT_CHAIN_MIN && flow.frame.carry === null && !arms.some((arm) => writesLocal(arm.bindings)) && flatLadderFits([...arms.map((arm) => arm.then), defaultLines ?? []])) {
+    pushAll(lines, flatLadder(arms.map((arm) => ({ bindings: arm.bindings, test: arm.joined, then: arm.then })), defaultLines ?? [], ctx))
     return lines
   }
   // The first arm's bindings go before the chain; a later arm with bindings
@@ -706,8 +712,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
     }
     pushAll(lines, pad(block(arm.then)))
   })
-  if (stmt.default !== null) {
-    const defaultLines = emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines
+  if (defaultLines !== null) {
     // No arm opened an `if`: the default is the whole switch and its statements run in place (the scrutinee's
     // bindings, emitted above, still run once, in order). An `else` here would dangle, or worse bind to the
     // `if` the previous statement ended with. A binding the default declares is renamed apart from every

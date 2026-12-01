@@ -3859,6 +3859,677 @@ export function sw150(x: number): number {
   }
 }
 
+export function sw329(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    case 90: return 90
+    case 91: return 91
+    case 92: return 92
+    case 93: return 93
+    case 94: return 94
+    case 95: return 95
+    case 96: return 96
+    case 97: return 97
+    case 98: return 98
+    case 99: return 99
+    case 100: return 100
+    case 101: return 101
+    case 102: return 102
+    case 103: return 103
+    case 104: return 104
+    case 105: return 105
+    case 106: return 106
+    case 107: return 107
+    case 108: return 108
+    case 109: return 109
+    case 110: return 110
+    case 111: return 111
+    case 112: return 112
+    case 113: return 113
+    case 114: return 114
+    case 115: return 115
+    case 116: return 116
+    case 117: return 117
+    case 118: return 118
+    case 119: return 119
+    case 120: return 120
+    case 121: return 121
+    case 122: return 122
+    case 123: return 123
+    case 124: return 124
+    case 125: return 125
+    case 126: return 126
+    case 127: return 127
+    case 128: return 128
+    case 129: return 129
+    case 130: return 130
+    case 131: return 131
+    case 132: return 132
+    case 133: return 133
+    case 134: return 134
+    case 135: return 135
+    case 136: return 136
+    case 137: return 137
+    case 138: return 138
+    case 139: return 139
+    case 140: return 140
+    case 141: return 141
+    case 142: return 142
+    case 143: return 143
+    case 144: return 144
+    case 145: return 145
+    case 146: return 146
+    case 147: return 147
+    case 148: return 148
+    case 149: return 149
+    case 150: return 150
+    case 151: return 151
+    case 152: return 152
+    case 153: return 153
+    case 154: return 154
+    case 155: return 155
+    case 156: return 156
+    case 157: return 157
+    case 158: return 158
+    case 159: return 159
+    case 160: return 160
+    case 161: return 161
+    case 162: return 162
+    case 163: return 163
+    case 164: return 164
+    case 165: return 165
+    case 166: return 166
+    case 167: return 167
+    case 168: return 168
+    case 169: return 169
+    case 170: return 170
+    case 171: return 171
+    case 172: return 172
+    case 173: return 173
+    case 174: return 174
+    case 175: return 175
+    case 176: return 176
+    case 177: return 177
+    case 178: return 178
+    case 179: return 179
+    case 180: return 180
+    case 181: return 181
+    case 182: return 182
+    case 183: return 183
+    case 184: return 184
+    case 185: return 185
+    case 186: return 186
+    case 187: return 187
+    case 188: return 188
+    case 189: return 189
+    case 190: return 190
+    case 191: return 191
+    case 192: return 192
+    case 193: return 193
+    case 194: return 194
+    case 195: return 195
+    case 196: return 196
+    case 197: return 197
+    case 198: return 198
+    case 199: return 199
+    case 200: return 200
+    case 201: return 201
+    case 202: return 202
+    case 203: return 203
+    case 204: return 204
+    case 205: return 205
+    case 206: return 206
+    case 207: return 207
+    case 208: return 208
+    case 209: return 209
+    case 210: return 210
+    case 211: return 211
+    case 212: return 212
+    case 213: return 213
+    case 214: return 214
+    case 215: return 215
+    case 216: return 216
+    case 217: return 217
+    case 218: return 218
+    case 219: return 219
+    case 220: return 220
+    case 221: return 221
+    case 222: return 222
+    case 223: return 223
+    case 224: return 224
+    case 225: return 225
+    case 226: return 226
+    case 227: return 227
+    case 228: return 228
+    case 229: return 229
+    case 230: return 230
+    case 231: return 231
+    case 232: return 232
+    case 233: return 233
+    case 234: return 234
+    case 235: return 235
+    case 236: return 236
+    case 237: return 237
+    case 238: return 238
+    case 239: return 239
+    case 240: return 240
+    case 241: return 241
+    case 242: return 242
+    case 243: return 243
+    case 244: return 244
+    case 245: return 245
+    case 246: return 246
+    case 247: return 247
+    case 248: return 248
+    case 249: return 249
+    case 250: return 250
+    case 251: return 251
+    case 252: return 252
+    case 253: return 253
+    case 254: return 254
+    case 255: return 255
+    case 256: return 256
+    case 257: return 257
+    case 258: return 258
+    case 259: return 259
+    case 260: return 260
+    case 261: return 261
+    case 262: return 262
+    case 263: return 263
+    case 264: return 264
+    case 265: return 265
+    case 266: return 266
+    case 267: return 267
+    case 268: return 268
+    case 269: return 269
+    case 270: return 270
+    case 271: return 271
+    case 272: return 272
+    case 273: return 273
+    case 274: return 274
+    case 275: return 275
+    case 276: return 276
+    case 277: return 277
+    case 278: return 278
+    case 279: return 279
+    case 280: return 280
+    case 281: return 281
+    case 282: return 282
+    case 283: return 283
+    case 284: return 284
+    case 285: return 285
+    case 286: return 286
+    case 287: return 287
+    case 288: return 288
+    case 289: return 289
+    case 290: return 290
+    case 291: return 291
+    case 292: return 292
+    case 293: return 293
+    case 294: return 294
+    case 295: return 295
+    case 296: return 296
+    case 297: return 297
+    case 298: return 298
+    case 299: return 299
+    case 300: return 300
+    case 301: return 301
+    case 302: return 302
+    case 303: return 303
+    case 304: return 304
+    case 305: return 305
+    case 306: return 306
+    case 307: return 307
+    case 308: return 308
+    case 309: return 309
+    case 310: return 310
+    case 311: return 311
+    case 312: return 312
+    case 313: return 313
+    case 314: return 314
+    case 315: return 315
+    case 316: return 316
+    case 317: return 317
+    case 318: return 318
+    case 319: return 319
+    case 320: return 320
+    case 321: return 321
+    case 322: return 322
+    case 323: return 323
+    case 324: return 324
+    case 325: return 325
+    case 326: return 326
+    case 327: return 327
+    case 328: return 328
+    default: return 0
+  }
+}
+
+export function sw330(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    case 90: return 90
+    case 91: return 91
+    case 92: return 92
+    case 93: return 93
+    case 94: return 94
+    case 95: return 95
+    case 96: return 96
+    case 97: return 97
+    case 98: return 98
+    case 99: return 99
+    case 100: return 100
+    case 101: return 101
+    case 102: return 102
+    case 103: return 103
+    case 104: return 104
+    case 105: return 105
+    case 106: return 106
+    case 107: return 107
+    case 108: return 108
+    case 109: return 109
+    case 110: return 110
+    case 111: return 111
+    case 112: return 112
+    case 113: return 113
+    case 114: return 114
+    case 115: return 115
+    case 116: return 116
+    case 117: return 117
+    case 118: return 118
+    case 119: return 119
+    case 120: return 120
+    case 121: return 121
+    case 122: return 122
+    case 123: return 123
+    case 124: return 124
+    case 125: return 125
+    case 126: return 126
+    case 127: return 127
+    case 128: return 128
+    case 129: return 129
+    case 130: return 130
+    case 131: return 131
+    case 132: return 132
+    case 133: return 133
+    case 134: return 134
+    case 135: return 135
+    case 136: return 136
+    case 137: return 137
+    case 138: return 138
+    case 139: return 139
+    case 140: return 140
+    case 141: return 141
+    case 142: return 142
+    case 143: return 143
+    case 144: return 144
+    case 145: return 145
+    case 146: return 146
+    case 147: return 147
+    case 148: return 148
+    case 149: return 149
+    case 150: return 150
+    case 151: return 151
+    case 152: return 152
+    case 153: return 153
+    case 154: return 154
+    case 155: return 155
+    case 156: return 156
+    case 157: return 157
+    case 158: return 158
+    case 159: return 159
+    case 160: return 160
+    case 161: return 161
+    case 162: return 162
+    case 163: return 163
+    case 164: return 164
+    case 165: return 165
+    case 166: return 166
+    case 167: return 167
+    case 168: return 168
+    case 169: return 169
+    case 170: return 170
+    case 171: return 171
+    case 172: return 172
+    case 173: return 173
+    case 174: return 174
+    case 175: return 175
+    case 176: return 176
+    case 177: return 177
+    case 178: return 178
+    case 179: return 179
+    case 180: return 180
+    case 181: return 181
+    case 182: return 182
+    case 183: return 183
+    case 184: return 184
+    case 185: return 185
+    case 186: return 186
+    case 187: return 187
+    case 188: return 188
+    case 189: return 189
+    case 190: return 190
+    case 191: return 191
+    case 192: return 192
+    case 193: return 193
+    case 194: return 194
+    case 195: return 195
+    case 196: return 196
+    case 197: return 197
+    case 198: return 198
+    case 199: return 199
+    case 200: return 200
+    case 201: return 201
+    case 202: return 202
+    case 203: return 203
+    case 204: return 204
+    case 205: return 205
+    case 206: return 206
+    case 207: return 207
+    case 208: return 208
+    case 209: return 209
+    case 210: return 210
+    case 211: return 211
+    case 212: return 212
+    case 213: return 213
+    case 214: return 214
+    case 215: return 215
+    case 216: return 216
+    case 217: return 217
+    case 218: return 218
+    case 219: return 219
+    case 220: return 220
+    case 221: return 221
+    case 222: return 222
+    case 223: return 223
+    case 224: return 224
+    case 225: return 225
+    case 226: return 226
+    case 227: return 227
+    case 228: return 228
+    case 229: return 229
+    case 230: return 230
+    case 231: return 231
+    case 232: return 232
+    case 233: return 233
+    case 234: return 234
+    case 235: return 235
+    case 236: return 236
+    case 237: return 237
+    case 238: return 238
+    case 239: return 239
+    case 240: return 240
+    case 241: return 241
+    case 242: return 242
+    case 243: return 243
+    case 244: return 244
+    case 245: return 245
+    case 246: return 246
+    case 247: return 247
+    case 248: return 248
+    case 249: return 249
+    case 250: return 250
+    case 251: return 251
+    case 252: return 252
+    case 253: return 253
+    case 254: return 254
+    case 255: return 255
+    case 256: return 256
+    case 257: return 257
+    case 258: return 258
+    case 259: return 259
+    case 260: return 260
+    case 261: return 261
+    case 262: return 262
+    case 263: return 263
+    case 264: return 264
+    case 265: return 265
+    case 266: return 266
+    case 267: return 267
+    case 268: return 268
+    case 269: return 269
+    case 270: return 270
+    case 271: return 271
+    case 272: return 272
+    case 273: return 273
+    case 274: return 274
+    case 275: return 275
+    case 276: return 276
+    case 277: return 277
+    case 278: return 278
+    case 279: return 279
+    case 280: return 280
+    case 281: return 281
+    case 282: return 282
+    case 283: return 283
+    case 284: return 284
+    case 285: return 285
+    case 286: return 286
+    case 287: return 287
+    case 288: return 288
+    case 289: return 289
+    case 290: return 290
+    case 291: return 291
+    case 292: return 292
+    case 293: return 293
+    case 294: return 294
+    case 295: return 295
+    case 296: return 296
+    case 297: return 297
+    case 298: return 298
+    case 299: return 299
+    case 300: return 300
+    case 301: return 301
+    case 302: return 302
+    case 303: return 303
+    case 304: return 304
+    case 305: return 305
+    case 306: return 306
+    case 307: return 307
+    case 308: return 308
+    case 309: return 309
+    case 310: return 310
+    case 311: return 311
+    case 312: return 312
+    case 313: return 313
+    case 314: return 314
+    case 315: return 315
+    case 316: return 316
+    case 317: return 317
+    case 318: return 318
+    case 319: return 319
+    case 320: return 320
+    case 321: return 321
+    case 322: return 322
+    case 323: return 323
+    case 324: return 324
+    case 325: return 325
+    case 326: return 326
+    case 327: return 327
+    case 328: return 328
+    case 329: return 329
+    default: return 0
+  }
+}
+
 export function sw695(x: number): number {
   switch (x) {
     case 0: return 0
@@ -4556,708 +5227,6 @@ export function sw695(x: number): number {
     case 692: return 692
     case 693: return 693
     case 694: return 694
-    default: return 0
-  }
-}
-
-export function sw696(x: number): number {
-  switch (x) {
-    case 0: return 0
-    case 1: return 1
-    case 2: return 2
-    case 3: return 3
-    case 4: return 4
-    case 5: return 5
-    case 6: return 6
-    case 7: return 7
-    case 8: return 8
-    case 9: return 9
-    case 10: return 10
-    case 11: return 11
-    case 12: return 12
-    case 13: return 13
-    case 14: return 14
-    case 15: return 15
-    case 16: return 16
-    case 17: return 17
-    case 18: return 18
-    case 19: return 19
-    case 20: return 20
-    case 21: return 21
-    case 22: return 22
-    case 23: return 23
-    case 24: return 24
-    case 25: return 25
-    case 26: return 26
-    case 27: return 27
-    case 28: return 28
-    case 29: return 29
-    case 30: return 30
-    case 31: return 31
-    case 32: return 32
-    case 33: return 33
-    case 34: return 34
-    case 35: return 35
-    case 36: return 36
-    case 37: return 37
-    case 38: return 38
-    case 39: return 39
-    case 40: return 40
-    case 41: return 41
-    case 42: return 42
-    case 43: return 43
-    case 44: return 44
-    case 45: return 45
-    case 46: return 46
-    case 47: return 47
-    case 48: return 48
-    case 49: return 49
-    case 50: return 50
-    case 51: return 51
-    case 52: return 52
-    case 53: return 53
-    case 54: return 54
-    case 55: return 55
-    case 56: return 56
-    case 57: return 57
-    case 58: return 58
-    case 59: return 59
-    case 60: return 60
-    case 61: return 61
-    case 62: return 62
-    case 63: return 63
-    case 64: return 64
-    case 65: return 65
-    case 66: return 66
-    case 67: return 67
-    case 68: return 68
-    case 69: return 69
-    case 70: return 70
-    case 71: return 71
-    case 72: return 72
-    case 73: return 73
-    case 74: return 74
-    case 75: return 75
-    case 76: return 76
-    case 77: return 77
-    case 78: return 78
-    case 79: return 79
-    case 80: return 80
-    case 81: return 81
-    case 82: return 82
-    case 83: return 83
-    case 84: return 84
-    case 85: return 85
-    case 86: return 86
-    case 87: return 87
-    case 88: return 88
-    case 89: return 89
-    case 90: return 90
-    case 91: return 91
-    case 92: return 92
-    case 93: return 93
-    case 94: return 94
-    case 95: return 95
-    case 96: return 96
-    case 97: return 97
-    case 98: return 98
-    case 99: return 99
-    case 100: return 100
-    case 101: return 101
-    case 102: return 102
-    case 103: return 103
-    case 104: return 104
-    case 105: return 105
-    case 106: return 106
-    case 107: return 107
-    case 108: return 108
-    case 109: return 109
-    case 110: return 110
-    case 111: return 111
-    case 112: return 112
-    case 113: return 113
-    case 114: return 114
-    case 115: return 115
-    case 116: return 116
-    case 117: return 117
-    case 118: return 118
-    case 119: return 119
-    case 120: return 120
-    case 121: return 121
-    case 122: return 122
-    case 123: return 123
-    case 124: return 124
-    case 125: return 125
-    case 126: return 126
-    case 127: return 127
-    case 128: return 128
-    case 129: return 129
-    case 130: return 130
-    case 131: return 131
-    case 132: return 132
-    case 133: return 133
-    case 134: return 134
-    case 135: return 135
-    case 136: return 136
-    case 137: return 137
-    case 138: return 138
-    case 139: return 139
-    case 140: return 140
-    case 141: return 141
-    case 142: return 142
-    case 143: return 143
-    case 144: return 144
-    case 145: return 145
-    case 146: return 146
-    case 147: return 147
-    case 148: return 148
-    case 149: return 149
-    case 150: return 150
-    case 151: return 151
-    case 152: return 152
-    case 153: return 153
-    case 154: return 154
-    case 155: return 155
-    case 156: return 156
-    case 157: return 157
-    case 158: return 158
-    case 159: return 159
-    case 160: return 160
-    case 161: return 161
-    case 162: return 162
-    case 163: return 163
-    case 164: return 164
-    case 165: return 165
-    case 166: return 166
-    case 167: return 167
-    case 168: return 168
-    case 169: return 169
-    case 170: return 170
-    case 171: return 171
-    case 172: return 172
-    case 173: return 173
-    case 174: return 174
-    case 175: return 175
-    case 176: return 176
-    case 177: return 177
-    case 178: return 178
-    case 179: return 179
-    case 180: return 180
-    case 181: return 181
-    case 182: return 182
-    case 183: return 183
-    case 184: return 184
-    case 185: return 185
-    case 186: return 186
-    case 187: return 187
-    case 188: return 188
-    case 189: return 189
-    case 190: return 190
-    case 191: return 191
-    case 192: return 192
-    case 193: return 193
-    case 194: return 194
-    case 195: return 195
-    case 196: return 196
-    case 197: return 197
-    case 198: return 198
-    case 199: return 199
-    case 200: return 200
-    case 201: return 201
-    case 202: return 202
-    case 203: return 203
-    case 204: return 204
-    case 205: return 205
-    case 206: return 206
-    case 207: return 207
-    case 208: return 208
-    case 209: return 209
-    case 210: return 210
-    case 211: return 211
-    case 212: return 212
-    case 213: return 213
-    case 214: return 214
-    case 215: return 215
-    case 216: return 216
-    case 217: return 217
-    case 218: return 218
-    case 219: return 219
-    case 220: return 220
-    case 221: return 221
-    case 222: return 222
-    case 223: return 223
-    case 224: return 224
-    case 225: return 225
-    case 226: return 226
-    case 227: return 227
-    case 228: return 228
-    case 229: return 229
-    case 230: return 230
-    case 231: return 231
-    case 232: return 232
-    case 233: return 233
-    case 234: return 234
-    case 235: return 235
-    case 236: return 236
-    case 237: return 237
-    case 238: return 238
-    case 239: return 239
-    case 240: return 240
-    case 241: return 241
-    case 242: return 242
-    case 243: return 243
-    case 244: return 244
-    case 245: return 245
-    case 246: return 246
-    case 247: return 247
-    case 248: return 248
-    case 249: return 249
-    case 250: return 250
-    case 251: return 251
-    case 252: return 252
-    case 253: return 253
-    case 254: return 254
-    case 255: return 255
-    case 256: return 256
-    case 257: return 257
-    case 258: return 258
-    case 259: return 259
-    case 260: return 260
-    case 261: return 261
-    case 262: return 262
-    case 263: return 263
-    case 264: return 264
-    case 265: return 265
-    case 266: return 266
-    case 267: return 267
-    case 268: return 268
-    case 269: return 269
-    case 270: return 270
-    case 271: return 271
-    case 272: return 272
-    case 273: return 273
-    case 274: return 274
-    case 275: return 275
-    case 276: return 276
-    case 277: return 277
-    case 278: return 278
-    case 279: return 279
-    case 280: return 280
-    case 281: return 281
-    case 282: return 282
-    case 283: return 283
-    case 284: return 284
-    case 285: return 285
-    case 286: return 286
-    case 287: return 287
-    case 288: return 288
-    case 289: return 289
-    case 290: return 290
-    case 291: return 291
-    case 292: return 292
-    case 293: return 293
-    case 294: return 294
-    case 295: return 295
-    case 296: return 296
-    case 297: return 297
-    case 298: return 298
-    case 299: return 299
-    case 300: return 300
-    case 301: return 301
-    case 302: return 302
-    case 303: return 303
-    case 304: return 304
-    case 305: return 305
-    case 306: return 306
-    case 307: return 307
-    case 308: return 308
-    case 309: return 309
-    case 310: return 310
-    case 311: return 311
-    case 312: return 312
-    case 313: return 313
-    case 314: return 314
-    case 315: return 315
-    case 316: return 316
-    case 317: return 317
-    case 318: return 318
-    case 319: return 319
-    case 320: return 320
-    case 321: return 321
-    case 322: return 322
-    case 323: return 323
-    case 324: return 324
-    case 325: return 325
-    case 326: return 326
-    case 327: return 327
-    case 328: return 328
-    case 329: return 329
-    case 330: return 330
-    case 331: return 331
-    case 332: return 332
-    case 333: return 333
-    case 334: return 334
-    case 335: return 335
-    case 336: return 336
-    case 337: return 337
-    case 338: return 338
-    case 339: return 339
-    case 340: return 340
-    case 341: return 341
-    case 342: return 342
-    case 343: return 343
-    case 344: return 344
-    case 345: return 345
-    case 346: return 346
-    case 347: return 347
-    case 348: return 348
-    case 349: return 349
-    case 350: return 350
-    case 351: return 351
-    case 352: return 352
-    case 353: return 353
-    case 354: return 354
-    case 355: return 355
-    case 356: return 356
-    case 357: return 357
-    case 358: return 358
-    case 359: return 359
-    case 360: return 360
-    case 361: return 361
-    case 362: return 362
-    case 363: return 363
-    case 364: return 364
-    case 365: return 365
-    case 366: return 366
-    case 367: return 367
-    case 368: return 368
-    case 369: return 369
-    case 370: return 370
-    case 371: return 371
-    case 372: return 372
-    case 373: return 373
-    case 374: return 374
-    case 375: return 375
-    case 376: return 376
-    case 377: return 377
-    case 378: return 378
-    case 379: return 379
-    case 380: return 380
-    case 381: return 381
-    case 382: return 382
-    case 383: return 383
-    case 384: return 384
-    case 385: return 385
-    case 386: return 386
-    case 387: return 387
-    case 388: return 388
-    case 389: return 389
-    case 390: return 390
-    case 391: return 391
-    case 392: return 392
-    case 393: return 393
-    case 394: return 394
-    case 395: return 395
-    case 396: return 396
-    case 397: return 397
-    case 398: return 398
-    case 399: return 399
-    case 400: return 400
-    case 401: return 401
-    case 402: return 402
-    case 403: return 403
-    case 404: return 404
-    case 405: return 405
-    case 406: return 406
-    case 407: return 407
-    case 408: return 408
-    case 409: return 409
-    case 410: return 410
-    case 411: return 411
-    case 412: return 412
-    case 413: return 413
-    case 414: return 414
-    case 415: return 415
-    case 416: return 416
-    case 417: return 417
-    case 418: return 418
-    case 419: return 419
-    case 420: return 420
-    case 421: return 421
-    case 422: return 422
-    case 423: return 423
-    case 424: return 424
-    case 425: return 425
-    case 426: return 426
-    case 427: return 427
-    case 428: return 428
-    case 429: return 429
-    case 430: return 430
-    case 431: return 431
-    case 432: return 432
-    case 433: return 433
-    case 434: return 434
-    case 435: return 435
-    case 436: return 436
-    case 437: return 437
-    case 438: return 438
-    case 439: return 439
-    case 440: return 440
-    case 441: return 441
-    case 442: return 442
-    case 443: return 443
-    case 444: return 444
-    case 445: return 445
-    case 446: return 446
-    case 447: return 447
-    case 448: return 448
-    case 449: return 449
-    case 450: return 450
-    case 451: return 451
-    case 452: return 452
-    case 453: return 453
-    case 454: return 454
-    case 455: return 455
-    case 456: return 456
-    case 457: return 457
-    case 458: return 458
-    case 459: return 459
-    case 460: return 460
-    case 461: return 461
-    case 462: return 462
-    case 463: return 463
-    case 464: return 464
-    case 465: return 465
-    case 466: return 466
-    case 467: return 467
-    case 468: return 468
-    case 469: return 469
-    case 470: return 470
-    case 471: return 471
-    case 472: return 472
-    case 473: return 473
-    case 474: return 474
-    case 475: return 475
-    case 476: return 476
-    case 477: return 477
-    case 478: return 478
-    case 479: return 479
-    case 480: return 480
-    case 481: return 481
-    case 482: return 482
-    case 483: return 483
-    case 484: return 484
-    case 485: return 485
-    case 486: return 486
-    case 487: return 487
-    case 488: return 488
-    case 489: return 489
-    case 490: return 490
-    case 491: return 491
-    case 492: return 492
-    case 493: return 493
-    case 494: return 494
-    case 495: return 495
-    case 496: return 496
-    case 497: return 497
-    case 498: return 498
-    case 499: return 499
-    case 500: return 500
-    case 501: return 501
-    case 502: return 502
-    case 503: return 503
-    case 504: return 504
-    case 505: return 505
-    case 506: return 506
-    case 507: return 507
-    case 508: return 508
-    case 509: return 509
-    case 510: return 510
-    case 511: return 511
-    case 512: return 512
-    case 513: return 513
-    case 514: return 514
-    case 515: return 515
-    case 516: return 516
-    case 517: return 517
-    case 518: return 518
-    case 519: return 519
-    case 520: return 520
-    case 521: return 521
-    case 522: return 522
-    case 523: return 523
-    case 524: return 524
-    case 525: return 525
-    case 526: return 526
-    case 527: return 527
-    case 528: return 528
-    case 529: return 529
-    case 530: return 530
-    case 531: return 531
-    case 532: return 532
-    case 533: return 533
-    case 534: return 534
-    case 535: return 535
-    case 536: return 536
-    case 537: return 537
-    case 538: return 538
-    case 539: return 539
-    case 540: return 540
-    case 541: return 541
-    case 542: return 542
-    case 543: return 543
-    case 544: return 544
-    case 545: return 545
-    case 546: return 546
-    case 547: return 547
-    case 548: return 548
-    case 549: return 549
-    case 550: return 550
-    case 551: return 551
-    case 552: return 552
-    case 553: return 553
-    case 554: return 554
-    case 555: return 555
-    case 556: return 556
-    case 557: return 557
-    case 558: return 558
-    case 559: return 559
-    case 560: return 560
-    case 561: return 561
-    case 562: return 562
-    case 563: return 563
-    case 564: return 564
-    case 565: return 565
-    case 566: return 566
-    case 567: return 567
-    case 568: return 568
-    case 569: return 569
-    case 570: return 570
-    case 571: return 571
-    case 572: return 572
-    case 573: return 573
-    case 574: return 574
-    case 575: return 575
-    case 576: return 576
-    case 577: return 577
-    case 578: return 578
-    case 579: return 579
-    case 580: return 580
-    case 581: return 581
-    case 582: return 582
-    case 583: return 583
-    case 584: return 584
-    case 585: return 585
-    case 586: return 586
-    case 587: return 587
-    case 588: return 588
-    case 589: return 589
-    case 590: return 590
-    case 591: return 591
-    case 592: return 592
-    case 593: return 593
-    case 594: return 594
-    case 595: return 595
-    case 596: return 596
-    case 597: return 597
-    case 598: return 598
-    case 599: return 599
-    case 600: return 600
-    case 601: return 601
-    case 602: return 602
-    case 603: return 603
-    case 604: return 604
-    case 605: return 605
-    case 606: return 606
-    case 607: return 607
-    case 608: return 608
-    case 609: return 609
-    case 610: return 610
-    case 611: return 611
-    case 612: return 612
-    case 613: return 613
-    case 614: return 614
-    case 615: return 615
-    case 616: return 616
-    case 617: return 617
-    case 618: return 618
-    case 619: return 619
-    case 620: return 620
-    case 621: return 621
-    case 622: return 622
-    case 623: return 623
-    case 624: return 624
-    case 625: return 625
-    case 626: return 626
-    case 627: return 627
-    case 628: return 628
-    case 629: return 629
-    case 630: return 630
-    case 631: return 631
-    case 632: return 632
-    case 633: return 633
-    case 634: return 634
-    case 635: return 635
-    case 636: return 636
-    case 637: return 637
-    case 638: return 638
-    case 639: return 639
-    case 640: return 640
-    case 641: return 641
-    case 642: return 642
-    case 643: return 643
-    case 644: return 644
-    case 645: return 645
-    case 646: return 646
-    case 647: return 647
-    case 648: return 648
-    case 649: return 649
-    case 650: return 650
-    case 651: return 651
-    case 652: return 652
-    case 653: return 653
-    case 654: return 654
-    case 655: return 655
-    case 656: return 656
-    case 657: return 657
-    case 658: return 658
-    case 659: return 659
-    case 660: return 660
-    case 661: return 661
-    case 662: return 662
-    case 663: return 663
-    case 664: return 664
-    case 665: return 665
-    case 666: return 666
-    case 667: return 667
-    case 668: return 668
-    case 669: return 669
-    case 670: return 670
-    case 671: return 671
-    case 672: return 672
-    case 673: return 673
-    case 674: return 674
-    case 675: return 675
-    case 676: return 676
-    case 677: return 677
-    case 678: return 678
-    case 679: return 679
-    case 680: return 680
-    case 681: return 681
-    case 682: return 682
-    case 683: return 683
-    case 684: return 684
-    case 685: return 685
-    case 686: return 686
-    case 687: return 687
-    case 688: return 688
-    case 689: return 689
-    case 690: return 690
-    case 691: return 691
-    case 692: return 692
-    case 693: return 693
-    case 694: return 694
-    case 695: return 695
     default: return 0
   }
 }
@@ -6165,6 +6134,12456 @@ export function sw900(x: number): number {
     case 898: return 898
     case 899: return 899
     default: return 0
+  }
+}
+
+export function swf1340(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 0) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 1:
+      s = s + 1
+      if (s > 1) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 2:
+      s = s + 2
+      if (s > 2) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 3:
+      s = s + 3
+      if (s > 3) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 4:
+      s = s + 4
+      if (s > 4) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 5:
+      s = s + 5
+      if (s > 5) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 6:
+      s = s + 6
+      if (s > 6) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 7:
+      s = s + 7
+      if (s > 7) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 8:
+      s = s + 8
+      if (s > 8) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 9:
+      s = s + 9
+      if (s > 9) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 10:
+      s = s + 10
+      if (s > 10) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 11:
+      s = s + 11
+      if (s > 11) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 12:
+      s = s + 12
+      if (s > 12) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 13:
+      s = s + 13
+      if (s > 13) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 14:
+      s = s + 14
+      if (s > 14) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 15:
+      s = s + 15
+      if (s > 15) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 16:
+      s = s + 16
+      if (s > 16) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 17:
+      s = s + 17
+      if (s > 17) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 18:
+      s = s + 18
+      if (s > 18) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 19:
+      s = s + 19
+      if (s > 19) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 20:
+      s = s + 20
+      if (s > 20) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 21:
+      s = s + 21
+      if (s > 21) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 22:
+      s = s + 22
+      if (s > 22) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 23:
+      s = s + 23
+      if (s > 23) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 24:
+      s = s + 24
+      if (s > 24) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 25:
+      s = s + 25
+      if (s > 25) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 26:
+      s = s + 26
+      if (s > 26) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 27:
+      s = s + 27
+      if (s > 27) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 28:
+      s = s + 28
+      if (s > 28) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 29:
+      s = s + 29
+      if (s > 29) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 30:
+      s = s + 30
+      if (s > 30) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 31:
+      s = s + 31
+      if (s > 31) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 32:
+      s = s + 32
+      if (s > 32) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 33:
+      s = s + 33
+      if (s > 33) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 34:
+      s = s + 34
+      if (s > 34) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 35:
+      s = s + 35
+      if (s > 35) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 36:
+      s = s + 36
+      if (s > 36) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 37:
+      s = s + 37
+      if (s > 37) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 38:
+      s = s + 38
+      if (s > 38) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 39:
+      s = s + 39
+      if (s > 39) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    default:
+      return -1
+  }
+}
+
+export function swf1351(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 0) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 1:
+      s = s + 1
+      if (s > 1) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 2:
+      s = s + 2
+      if (s > 2) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 3:
+      s = s + 3
+      if (s > 3) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 4:
+      s = s + 4
+      if (s > 4) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 5:
+      s = s + 5
+      if (s > 5) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 6:
+      s = s + 6
+      if (s > 6) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 7:
+      s = s + 7
+      if (s > 7) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 8:
+      s = s + 8
+      if (s > 8) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 9:
+      s = s + 9
+      if (s > 9) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 10:
+      s = s + 10
+      if (s > 10) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 11:
+      s = s + 11
+      if (s > 11) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 12:
+      s = s + 12
+      if (s > 12) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 13:
+      s = s + 13
+      if (s > 13) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 14:
+      s = s + 14
+      if (s > 14) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 15:
+      s = s + 15
+      if (s > 15) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 16:
+      s = s + 16
+      if (s > 16) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 17:
+      s = s + 17
+      if (s > 17) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 18:
+      s = s + 18
+      if (s > 18) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 19:
+      s = s + 19
+      if (s > 19) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 20:
+      s = s + 20
+      if (s > 20) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 21:
+      s = s + 21
+      if (s > 21) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 22:
+      s = s + 22
+      if (s > 22) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 23:
+      s = s + 23
+      if (s > 23) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 24:
+      s = s + 24
+      if (s > 24) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 25:
+      s = s + 25
+      if (s > 25) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 26:
+      s = s + 26
+      if (s > 26) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 27:
+      s = s + 27
+      if (s > 27) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 28:
+      s = s + 28
+      if (s > 28) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 29:
+      s = s + 29
+      if (s > 29) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 30:
+      s = s + 30
+      if (s > 30) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 31:
+      s = s + 31
+      if (s > 31) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 32:
+      s = s + 32
+      if (s > 32) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 33:
+      s = s + 33
+      if (s > 33) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 34:
+      s = s + 34
+      if (s > 34) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 35:
+      s = s + 35
+      if (s > 35) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 36:
+      s = s + 36
+      if (s > 36) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 37:
+      s = s + 37
+      if (s > 37) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 38:
+      s = s + 38
+      if (s > 38) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 39:
+      s = s + 39
+      if (s > 39) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 40:
+      s = s + 40
+      if (s > 40) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 41:
+      s = s + 41
+      if (s > 41) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 42:
+      s = s + 42
+      if (s > 42) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 43:
+      s = s + 43
+      if (s > 43) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 44:
+      s = s + 44
+      if (s > 44) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 45:
+      s = s + 45
+      if (s > 45) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 46:
+      s = s + 46
+      if (s > 46) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 47:
+      s = s + 47
+      if (s > 47) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 48:
+      s = s + 48
+      if (s > 48) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 49:
+      s = s + 49
+      if (s > 49) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 50:
+      s = s + 50
+      if (s > 50) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    default:
+      return -1
+  }
+}
+
+export function swf1352(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 0) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 1:
+      s = s + 1
+      if (s > 1) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 2:
+      s = s + 2
+      if (s > 2) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 3:
+      s = s + 3
+      if (s > 3) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 4:
+      s = s + 4
+      if (s > 4) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 5:
+      s = s + 5
+      if (s > 5) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 6:
+      s = s + 6
+      if (s > 6) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 7:
+      s = s + 7
+      if (s > 7) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 8:
+      s = s + 8
+      if (s > 8) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 9:
+      s = s + 9
+      if (s > 9) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 10:
+      s = s + 10
+      if (s > 10) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 11:
+      s = s + 11
+      if (s > 11) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 12:
+      s = s + 12
+      if (s > 12) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 13:
+      s = s + 13
+      if (s > 13) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 14:
+      s = s + 14
+      if (s > 14) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 15:
+      s = s + 15
+      if (s > 15) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 16:
+      s = s + 16
+      if (s > 16) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 17:
+      s = s + 17
+      if (s > 17) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 18:
+      s = s + 18
+      if (s > 18) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 19:
+      s = s + 19
+      if (s > 19) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 20:
+      s = s + 20
+      if (s > 20) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 21:
+      s = s + 21
+      if (s > 21) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 22:
+      s = s + 22
+      if (s > 22) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 23:
+      s = s + 23
+      if (s > 23) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 24:
+      s = s + 24
+      if (s > 24) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 25:
+      s = s + 25
+      if (s > 25) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 26:
+      s = s + 26
+      if (s > 26) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 27:
+      s = s + 27
+      if (s > 27) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 28:
+      s = s + 28
+      if (s > 28) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 29:
+      s = s + 29
+      if (s > 29) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 30:
+      s = s + 30
+      if (s > 30) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 31:
+      s = s + 31
+      if (s > 31) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 32:
+      s = s + 32
+      if (s > 32) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 33:
+      s = s + 33
+      if (s > 33) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 34:
+      s = s + 34
+      if (s > 34) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 35:
+      s = s + 35
+      if (s > 35) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 36:
+      s = s + 36
+      if (s > 36) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 37:
+      s = s + 37
+      if (s > 37) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 38:
+      s = s + 38
+      if (s > 38) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 39:
+      s = s + 39
+      if (s > 39) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 40:
+      s = s + 40
+      if (s > 40) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 41:
+      s = s + 41
+      if (s > 41) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 42:
+      s = s + 42
+      if (s > 42) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 43:
+      s = s + 43
+      if (s > 43) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 44:
+      s = s + 44
+      if (s > 44) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 45:
+      s = s + 45
+      if (s > 45) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 46:
+      s = s + 46
+      if (s > 46) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 47:
+      s = s + 47
+      if (s > 47) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 48:
+      s = s + 48
+      if (s > 48) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 49:
+      s = s + 49
+      if (s > 49) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 50:
+      s = s + 50
+      if (s > 50) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 51:
+      s = s + 51
+      if (s > 51) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    default:
+      return -1
+  }
+}
+
+export function swf13120(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 0) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 1:
+      s = s + 1
+      if (s > 1) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 2:
+      s = s + 2
+      if (s > 2) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 3:
+      s = s + 3
+      if (s > 3) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 4:
+      s = s + 4
+      if (s > 4) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 5:
+      s = s + 5
+      if (s > 5) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 6:
+      s = s + 6
+      if (s > 6) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 7:
+      s = s + 7
+      if (s > 7) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 8:
+      s = s + 8
+      if (s > 8) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 9:
+      s = s + 9
+      if (s > 9) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 10:
+      s = s + 10
+      if (s > 10) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 11:
+      s = s + 11
+      if (s > 11) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 12:
+      s = s + 12
+      if (s > 12) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 13:
+      s = s + 13
+      if (s > 13) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 14:
+      s = s + 14
+      if (s > 14) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 15:
+      s = s + 15
+      if (s > 15) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 16:
+      s = s + 16
+      if (s > 16) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 17:
+      s = s + 17
+      if (s > 17) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 18:
+      s = s + 18
+      if (s > 18) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 19:
+      s = s + 19
+      if (s > 19) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 20:
+      s = s + 20
+      if (s > 20) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 21:
+      s = s + 21
+      if (s > 21) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 22:
+      s = s + 22
+      if (s > 22) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 23:
+      s = s + 23
+      if (s > 23) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 24:
+      s = s + 24
+      if (s > 24) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 25:
+      s = s + 25
+      if (s > 25) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 26:
+      s = s + 26
+      if (s > 26) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 27:
+      s = s + 27
+      if (s > 27) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 28:
+      s = s + 28
+      if (s > 28) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 29:
+      s = s + 29
+      if (s > 29) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 30:
+      s = s + 30
+      if (s > 30) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 31:
+      s = s + 31
+      if (s > 31) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 32:
+      s = s + 32
+      if (s > 32) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 33:
+      s = s + 33
+      if (s > 33) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 34:
+      s = s + 34
+      if (s > 34) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 35:
+      s = s + 35
+      if (s > 35) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 36:
+      s = s + 36
+      if (s > 36) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 37:
+      s = s + 37
+      if (s > 37) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 38:
+      s = s + 38
+      if (s > 38) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 39:
+      s = s + 39
+      if (s > 39) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 40:
+      s = s + 40
+      if (s > 40) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 41:
+      s = s + 41
+      if (s > 41) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 42:
+      s = s + 42
+      if (s > 42) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 43:
+      s = s + 43
+      if (s > 43) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 44:
+      s = s + 44
+      if (s > 44) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 45:
+      s = s + 45
+      if (s > 45) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 46:
+      s = s + 46
+      if (s > 46) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 47:
+      s = s + 47
+      if (s > 47) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 48:
+      s = s + 48
+      if (s > 48) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 49:
+      s = s + 49
+      if (s > 49) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 50:
+      s = s + 50
+      if (s > 50) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 51:
+      s = s + 51
+      if (s > 51) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 52:
+      s = s + 52
+      if (s > 52) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 53:
+      s = s + 53
+      if (s > 53) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 54:
+      s = s + 54
+      if (s > 54) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 55:
+      s = s + 55
+      if (s > 55) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 56:
+      s = s + 56
+      if (s > 56) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 57:
+      s = s + 57
+      if (s > 57) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 58:
+      s = s + 58
+      if (s > 58) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 59:
+      s = s + 59
+      if (s > 59) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 60:
+      s = s + 60
+      if (s > 60) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 61:
+      s = s + 61
+      if (s > 61) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 62:
+      s = s + 62
+      if (s > 62) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 63:
+      s = s + 63
+      if (s > 63) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 64:
+      s = s + 64
+      if (s > 64) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 65:
+      s = s + 65
+      if (s > 65) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 66:
+      s = s + 66
+      if (s > 66) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 67:
+      s = s + 67
+      if (s > 67) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 68:
+      s = s + 68
+      if (s > 68) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 69:
+      s = s + 69
+      if (s > 69) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 70:
+      s = s + 70
+      if (s > 70) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 71:
+      s = s + 71
+      if (s > 71) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 72:
+      s = s + 72
+      if (s > 72) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 73:
+      s = s + 73
+      if (s > 73) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 74:
+      s = s + 74
+      if (s > 74) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 75:
+      s = s + 75
+      if (s > 75) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 76:
+      s = s + 76
+      if (s > 76) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 77:
+      s = s + 77
+      if (s > 77) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 78:
+      s = s + 78
+      if (s > 78) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 79:
+      s = s + 79
+      if (s > 79) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 80:
+      s = s + 80
+      if (s > 80) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 81:
+      s = s + 81
+      if (s > 81) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 82:
+      s = s + 82
+      if (s > 82) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 83:
+      s = s + 83
+      if (s > 83) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 84:
+      s = s + 84
+      if (s > 84) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 85:
+      s = s + 85
+      if (s > 85) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 86:
+      s = s + 86
+      if (s > 86) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 87:
+      s = s + 87
+      if (s > 87) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 88:
+      s = s + 88
+      if (s > 88) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 89:
+      s = s + 89
+      if (s > 89) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 90:
+      s = s + 90
+      if (s > 90) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 91:
+      s = s + 91
+      if (s > 91) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 92:
+      s = s + 92
+      if (s > 92) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 93:
+      s = s + 93
+      if (s > 93) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 94:
+      s = s + 94
+      if (s > 94) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 95:
+      s = s + 95
+      if (s > 95) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 96:
+      s = s + 96
+      if (s > 96) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 97:
+      s = s + 97
+      if (s > 97) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 98:
+      s = s + 98
+      if (s > 98) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 99:
+      s = s + 99
+      if (s > 99) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 100:
+      s = s + 100
+      if (s > 100) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 101:
+      s = s + 101
+      if (s > 101) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 102:
+      s = s + 102
+      if (s > 102) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 103:
+      s = s + 103
+      if (s > 103) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 104:
+      s = s + 104
+      if (s > 104) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 105:
+      s = s + 105
+      if (s > 105) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 106:
+      s = s + 106
+      if (s > 106) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 107:
+      s = s + 107
+      if (s > 107) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 108:
+      s = s + 108
+      if (s > 108) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 109:
+      s = s + 109
+      if (s > 109) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 110:
+      s = s + 110
+      if (s > 110) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 111:
+      s = s + 111
+      if (s > 111) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 112:
+      s = s + 112
+      if (s > 112) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 113:
+      s = s + 113
+      if (s > 113) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 114:
+      s = s + 114
+      if (s > 114) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 115:
+      s = s + 115
+      if (s > 115) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 116:
+      s = s + 116
+      if (s > 116) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 117:
+      s = s + 117
+      if (s > 117) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 118:
+      s = s + 118
+      if (s > 118) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 119:
+      s = s + 119
+      if (s > 119) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    default:
+      return -1
+  }
+}
+
+export function swf13240(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 0) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 1:
+      s = s + 1
+      if (s > 1) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 2:
+      s = s + 2
+      if (s > 2) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 3:
+      s = s + 3
+      if (s > 3) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 4:
+      s = s + 4
+      if (s > 4) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 5:
+      s = s + 5
+      if (s > 5) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 6:
+      s = s + 6
+      if (s > 6) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 7:
+      s = s + 7
+      if (s > 7) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 8:
+      s = s + 8
+      if (s > 8) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 9:
+      s = s + 9
+      if (s > 9) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 10:
+      s = s + 10
+      if (s > 10) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 11:
+      s = s + 11
+      if (s > 11) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 12:
+      s = s + 12
+      if (s > 12) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 13:
+      s = s + 13
+      if (s > 13) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 14:
+      s = s + 14
+      if (s > 14) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 15:
+      s = s + 15
+      if (s > 15) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 16:
+      s = s + 16
+      if (s > 16) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 17:
+      s = s + 17
+      if (s > 17) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 18:
+      s = s + 18
+      if (s > 18) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 19:
+      s = s + 19
+      if (s > 19) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 20:
+      s = s + 20
+      if (s > 20) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 21:
+      s = s + 21
+      if (s > 21) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 22:
+      s = s + 22
+      if (s > 22) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 23:
+      s = s + 23
+      if (s > 23) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 24:
+      s = s + 24
+      if (s > 24) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 25:
+      s = s + 25
+      if (s > 25) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 26:
+      s = s + 26
+      if (s > 26) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 27:
+      s = s + 27
+      if (s > 27) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 28:
+      s = s + 28
+      if (s > 28) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 29:
+      s = s + 29
+      if (s > 29) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 30:
+      s = s + 30
+      if (s > 30) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 31:
+      s = s + 31
+      if (s > 31) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 32:
+      s = s + 32
+      if (s > 32) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 33:
+      s = s + 33
+      if (s > 33) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 34:
+      s = s + 34
+      if (s > 34) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 35:
+      s = s + 35
+      if (s > 35) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 36:
+      s = s + 36
+      if (s > 36) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 37:
+      s = s + 37
+      if (s > 37) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 38:
+      s = s + 38
+      if (s > 38) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 39:
+      s = s + 39
+      if (s > 39) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 40:
+      s = s + 40
+      if (s > 40) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 41:
+      s = s + 41
+      if (s > 41) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 42:
+      s = s + 42
+      if (s > 42) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 43:
+      s = s + 43
+      if (s > 43) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 44:
+      s = s + 44
+      if (s > 44) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 45:
+      s = s + 45
+      if (s > 45) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 46:
+      s = s + 46
+      if (s > 46) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 47:
+      s = s + 47
+      if (s > 47) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 48:
+      s = s + 48
+      if (s > 48) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 49:
+      s = s + 49
+      if (s > 49) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 50:
+      s = s + 50
+      if (s > 50) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 51:
+      s = s + 51
+      if (s > 51) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 52:
+      s = s + 52
+      if (s > 52) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 53:
+      s = s + 53
+      if (s > 53) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 54:
+      s = s + 54
+      if (s > 54) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 55:
+      s = s + 55
+      if (s > 55) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 56:
+      s = s + 56
+      if (s > 56) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 57:
+      s = s + 57
+      if (s > 57) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 58:
+      s = s + 58
+      if (s > 58) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 59:
+      s = s + 59
+      if (s > 59) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 60:
+      s = s + 60
+      if (s > 60) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 61:
+      s = s + 61
+      if (s > 61) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 62:
+      s = s + 62
+      if (s > 62) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 63:
+      s = s + 63
+      if (s > 63) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 64:
+      s = s + 64
+      if (s > 64) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 65:
+      s = s + 65
+      if (s > 65) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 66:
+      s = s + 66
+      if (s > 66) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 67:
+      s = s + 67
+      if (s > 67) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 68:
+      s = s + 68
+      if (s > 68) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 69:
+      s = s + 69
+      if (s > 69) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 70:
+      s = s + 70
+      if (s > 70) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 71:
+      s = s + 71
+      if (s > 71) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 72:
+      s = s + 72
+      if (s > 72) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 73:
+      s = s + 73
+      if (s > 73) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 74:
+      s = s + 74
+      if (s > 74) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 75:
+      s = s + 75
+      if (s > 75) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 76:
+      s = s + 76
+      if (s > 76) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 77:
+      s = s + 77
+      if (s > 77) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 78:
+      s = s + 78
+      if (s > 78) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 79:
+      s = s + 79
+      if (s > 79) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 80:
+      s = s + 80
+      if (s > 80) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 81:
+      s = s + 81
+      if (s > 81) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 82:
+      s = s + 82
+      if (s > 82) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 83:
+      s = s + 83
+      if (s > 83) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 84:
+      s = s + 84
+      if (s > 84) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 85:
+      s = s + 85
+      if (s > 85) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 86:
+      s = s + 86
+      if (s > 86) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 87:
+      s = s + 87
+      if (s > 87) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 88:
+      s = s + 88
+      if (s > 88) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 89:
+      s = s + 89
+      if (s > 89) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 90:
+      s = s + 90
+      if (s > 90) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 91:
+      s = s + 91
+      if (s > 91) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 92:
+      s = s + 92
+      if (s > 92) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 93:
+      s = s + 93
+      if (s > 93) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 94:
+      s = s + 94
+      if (s > 94) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 95:
+      s = s + 95
+      if (s > 95) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 96:
+      s = s + 96
+      if (s > 96) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 97:
+      s = s + 97
+      if (s > 97) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 98:
+      s = s + 98
+      if (s > 98) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 99:
+      s = s + 99
+      if (s > 99) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 100:
+      s = s + 100
+      if (s > 100) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 101:
+      s = s + 101
+      if (s > 101) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 102:
+      s = s + 102
+      if (s > 102) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 103:
+      s = s + 103
+      if (s > 103) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 104:
+      s = s + 104
+      if (s > 104) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 105:
+      s = s + 105
+      if (s > 105) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 106:
+      s = s + 106
+      if (s > 106) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 107:
+      s = s + 107
+      if (s > 107) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 108:
+      s = s + 108
+      if (s > 108) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 109:
+      s = s + 109
+      if (s > 109) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 110:
+      s = s + 110
+      if (s > 110) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 111:
+      s = s + 111
+      if (s > 111) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 112:
+      s = s + 112
+      if (s > 112) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 113:
+      s = s + 113
+      if (s > 113) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 114:
+      s = s + 114
+      if (s > 114) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 115:
+      s = s + 115
+      if (s > 115) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 116:
+      s = s + 116
+      if (s > 116) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 117:
+      s = s + 117
+      if (s > 117) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 118:
+      s = s + 118
+      if (s > 118) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 119:
+      s = s + 119
+      if (s > 119) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 120:
+      s = s + 120
+      if (s > 120) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 121:
+      s = s + 121
+      if (s > 121) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 122:
+      s = s + 122
+      if (s > 122) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 123:
+      s = s + 123
+      if (s > 123) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 124:
+      s = s + 124
+      if (s > 124) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 125:
+      s = s + 125
+      if (s > 125) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 126:
+      s = s + 126
+      if (s > 126) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 127:
+      s = s + 127
+      if (s > 127) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 128:
+      s = s + 128
+      if (s > 128) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 129:
+      s = s + 129
+      if (s > 129) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 130:
+      s = s + 130
+      if (s > 130) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 131:
+      s = s + 131
+      if (s > 131) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 132:
+      s = s + 132
+      if (s > 132) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 133:
+      s = s + 133
+      if (s > 133) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 134:
+      s = s + 134
+      if (s > 134) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 135:
+      s = s + 135
+      if (s > 135) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 136:
+      s = s + 136
+      if (s > 136) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 137:
+      s = s + 137
+      if (s > 137) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 138:
+      s = s + 138
+      if (s > 138) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 139:
+      s = s + 139
+      if (s > 139) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 140:
+      s = s + 140
+      if (s > 140) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 141:
+      s = s + 141
+      if (s > 141) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 142:
+      s = s + 142
+      if (s > 142) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 143:
+      s = s + 143
+      if (s > 143) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 144:
+      s = s + 144
+      if (s > 144) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 145:
+      s = s + 145
+      if (s > 145) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 146:
+      s = s + 146
+      if (s > 146) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 147:
+      s = s + 147
+      if (s > 147) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 148:
+      s = s + 148
+      if (s > 148) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 149:
+      s = s + 149
+      if (s > 149) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 150:
+      s = s + 150
+      if (s > 150) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 151:
+      s = s + 151
+      if (s > 151) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 152:
+      s = s + 152
+      if (s > 152) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 153:
+      s = s + 153
+      if (s > 153) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 154:
+      s = s + 154
+      if (s > 154) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 155:
+      s = s + 155
+      if (s > 155) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 156:
+      s = s + 156
+      if (s > 156) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 157:
+      s = s + 157
+      if (s > 157) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 158:
+      s = s + 158
+      if (s > 158) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 159:
+      s = s + 159
+      if (s > 159) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 160:
+      s = s + 160
+      if (s > 160) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 161:
+      s = s + 161
+      if (s > 161) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 162:
+      s = s + 162
+      if (s > 162) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 163:
+      s = s + 163
+      if (s > 163) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 164:
+      s = s + 164
+      if (s > 164) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 165:
+      s = s + 165
+      if (s > 165) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 166:
+      s = s + 166
+      if (s > 166) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 167:
+      s = s + 167
+      if (s > 167) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 168:
+      s = s + 168
+      if (s > 168) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 169:
+      s = s + 169
+      if (s > 169) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 170:
+      s = s + 170
+      if (s > 170) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 171:
+      s = s + 171
+      if (s > 171) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 172:
+      s = s + 172
+      if (s > 172) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 173:
+      s = s + 173
+      if (s > 173) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 174:
+      s = s + 174
+      if (s > 174) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 175:
+      s = s + 175
+      if (s > 175) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 176:
+      s = s + 176
+      if (s > 176) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 177:
+      s = s + 177
+      if (s > 177) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 178:
+      s = s + 178
+      if (s > 178) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 179:
+      s = s + 179
+      if (s > 179) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 180:
+      s = s + 180
+      if (s > 180) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 181:
+      s = s + 181
+      if (s > 181) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 182:
+      s = s + 182
+      if (s > 182) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 183:
+      s = s + 183
+      if (s > 183) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 184:
+      s = s + 184
+      if (s > 184) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 185:
+      s = s + 185
+      if (s > 185) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 186:
+      s = s + 186
+      if (s > 186) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 187:
+      s = s + 187
+      if (s > 187) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 188:
+      s = s + 188
+      if (s > 188) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 189:
+      s = s + 189
+      if (s > 189) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 190:
+      s = s + 190
+      if (s > 190) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 191:
+      s = s + 191
+      if (s > 191) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 192:
+      s = s + 192
+      if (s > 192) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 193:
+      s = s + 193
+      if (s > 193) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 194:
+      s = s + 194
+      if (s > 194) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 195:
+      s = s + 195
+      if (s > 195) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 196:
+      s = s + 196
+      if (s > 196) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 197:
+      s = s + 197
+      if (s > 197) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 198:
+      s = s + 198
+      if (s > 198) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 199:
+      s = s + 199
+      if (s > 199) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 200:
+      s = s + 200
+      if (s > 200) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 201:
+      s = s + 201
+      if (s > 201) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 202:
+      s = s + 202
+      if (s > 202) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 203:
+      s = s + 203
+      if (s > 203) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 204:
+      s = s + 204
+      if (s > 204) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 205:
+      s = s + 205
+      if (s > 205) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 206:
+      s = s + 206
+      if (s > 206) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 207:
+      s = s + 207
+      if (s > 207) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 208:
+      s = s + 208
+      if (s > 208) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 209:
+      s = s + 209
+      if (s > 209) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 210:
+      s = s + 210
+      if (s > 210) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 211:
+      s = s + 211
+      if (s > 211) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 212:
+      s = s + 212
+      if (s > 212) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 213:
+      s = s + 213
+      if (s > 213) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 214:
+      s = s + 214
+      if (s > 214) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 215:
+      s = s + 215
+      if (s > 215) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 216:
+      s = s + 216
+      if (s > 216) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 217:
+      s = s + 217
+      if (s > 217) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 218:
+      s = s + 218
+      if (s > 218) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 219:
+      s = s + 219
+      if (s > 219) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 220:
+      s = s + 220
+      if (s > 220) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 221:
+      s = s + 221
+      if (s > 221) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 222:
+      s = s + 222
+      if (s > 222) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 223:
+      s = s + 223
+      if (s > 223) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 224:
+      s = s + 224
+      if (s > 224) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 225:
+      s = s + 225
+      if (s > 225) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 226:
+      s = s + 226
+      if (s > 226) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 227:
+      s = s + 227
+      if (s > 227) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 228:
+      s = s + 228
+      if (s > 228) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 229:
+      s = s + 229
+      if (s > 229) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 230:
+      s = s + 230
+      if (s > 230) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 231:
+      s = s + 231
+      if (s > 231) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 232:
+      s = s + 232
+      if (s > 232) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 233:
+      s = s + 233
+      if (s > 233) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 234:
+      s = s + 234
+      if (s > 234) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 235:
+      s = s + 235
+      if (s > 235) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 236:
+      s = s + 236
+      if (s > 236) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 237:
+      s = s + 237
+      if (s > 237) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 238:
+      s = s + 238
+      if (s > 238) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    case 239:
+      s = s + 239
+      if (s > 239) { s = s - 1 } else { s = s + 2 }
+      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+      return s
+    default:
+      return -1
+  }
+}
+
+export function swf4100(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 100000) { return s }
+      break
+    case 1:
+      s = s + 1
+      if (s > 100000) { return s }
+      break
+    case 2:
+      s = s + 2
+      if (s > 100000) { return s }
+      break
+    case 3:
+      s = s + 3
+      if (s > 100000) { return s }
+      break
+    case 4:
+      s = s + 4
+      if (s > 100000) { return s }
+      break
+    case 5:
+      s = s + 5
+      if (s > 100000) { return s }
+      break
+    case 6:
+      s = s + 6
+      if (s > 100000) { return s }
+      break
+    case 7:
+      s = s + 7
+      if (s > 100000) { return s }
+      break
+    case 8:
+      s = s + 8
+      if (s > 100000) { return s }
+      break
+    case 9:
+      s = s + 9
+      if (s > 100000) { return s }
+      break
+    case 10:
+      s = s + 10
+      if (s > 100000) { return s }
+      break
+    case 11:
+      s = s + 11
+      if (s > 100000) { return s }
+      break
+    case 12:
+      s = s + 12
+      if (s > 100000) { return s }
+      break
+    case 13:
+      s = s + 13
+      if (s > 100000) { return s }
+      break
+    case 14:
+      s = s + 14
+      if (s > 100000) { return s }
+      break
+    case 15:
+      s = s + 15
+      if (s > 100000) { return s }
+      break
+    case 16:
+      s = s + 16
+      if (s > 100000) { return s }
+      break
+    case 17:
+      s = s + 17
+      if (s > 100000) { return s }
+      break
+    case 18:
+      s = s + 18
+      if (s > 100000) { return s }
+      break
+    case 19:
+      s = s + 19
+      if (s > 100000) { return s }
+      break
+    case 20:
+      s = s + 20
+      if (s > 100000) { return s }
+      break
+    case 21:
+      s = s + 21
+      if (s > 100000) { return s }
+      break
+    case 22:
+      s = s + 22
+      if (s > 100000) { return s }
+      break
+    case 23:
+      s = s + 23
+      if (s > 100000) { return s }
+      break
+    case 24:
+      s = s + 24
+      if (s > 100000) { return s }
+      break
+    case 25:
+      s = s + 25
+      if (s > 100000) { return s }
+      break
+    case 26:
+      s = s + 26
+      if (s > 100000) { return s }
+      break
+    case 27:
+      s = s + 27
+      if (s > 100000) { return s }
+      break
+    case 28:
+      s = s + 28
+      if (s > 100000) { return s }
+      break
+    case 29:
+      s = s + 29
+      if (s > 100000) { return s }
+      break
+    case 30:
+      s = s + 30
+      if (s > 100000) { return s }
+      break
+    case 31:
+      s = s + 31
+      if (s > 100000) { return s }
+      break
+    case 32:
+      s = s + 32
+      if (s > 100000) { return s }
+      break
+    case 33:
+      s = s + 33
+      if (s > 100000) { return s }
+      break
+    case 34:
+      s = s + 34
+      if (s > 100000) { return s }
+      break
+    case 35:
+      s = s + 35
+      if (s > 100000) { return s }
+      break
+    case 36:
+      s = s + 36
+      if (s > 100000) { return s }
+      break
+    case 37:
+      s = s + 37
+      if (s > 100000) { return s }
+      break
+    case 38:
+      s = s + 38
+      if (s > 100000) { return s }
+      break
+    case 39:
+      s = s + 39
+      if (s > 100000) { return s }
+      break
+    case 40:
+      s = s + 40
+      if (s > 100000) { return s }
+      break
+    case 41:
+      s = s + 41
+      if (s > 100000) { return s }
+      break
+    case 42:
+      s = s + 42
+      if (s > 100000) { return s }
+      break
+    case 43:
+      s = s + 43
+      if (s > 100000) { return s }
+      break
+    case 44:
+      s = s + 44
+      if (s > 100000) { return s }
+      break
+    case 45:
+      s = s + 45
+      if (s > 100000) { return s }
+      break
+    case 46:
+      s = s + 46
+      if (s > 100000) { return s }
+      break
+    case 47:
+      s = s + 47
+      if (s > 100000) { return s }
+      break
+    case 48:
+      s = s + 48
+      if (s > 100000) { return s }
+      break
+    case 49:
+      s = s + 49
+      if (s > 100000) { return s }
+      break
+    case 50:
+      s = s + 50
+      if (s > 100000) { return s }
+      break
+    case 51:
+      s = s + 51
+      if (s > 100000) { return s }
+      break
+    case 52:
+      s = s + 52
+      if (s > 100000) { return s }
+      break
+    case 53:
+      s = s + 53
+      if (s > 100000) { return s }
+      break
+    case 54:
+      s = s + 54
+      if (s > 100000) { return s }
+      break
+    case 55:
+      s = s + 55
+      if (s > 100000) { return s }
+      break
+    case 56:
+      s = s + 56
+      if (s > 100000) { return s }
+      break
+    case 57:
+      s = s + 57
+      if (s > 100000) { return s }
+      break
+    case 58:
+      s = s + 58
+      if (s > 100000) { return s }
+      break
+    case 59:
+      s = s + 59
+      if (s > 100000) { return s }
+      break
+    case 60:
+      s = s + 60
+      if (s > 100000) { return s }
+      break
+    case 61:
+      s = s + 61
+      if (s > 100000) { return s }
+      break
+    case 62:
+      s = s + 62
+      if (s > 100000) { return s }
+      break
+    case 63:
+      s = s + 63
+      if (s > 100000) { return s }
+      break
+    case 64:
+      s = s + 64
+      if (s > 100000) { return s }
+      break
+    case 65:
+      s = s + 65
+      if (s > 100000) { return s }
+      break
+    case 66:
+      s = s + 66
+      if (s > 100000) { return s }
+      break
+    case 67:
+      s = s + 67
+      if (s > 100000) { return s }
+      break
+    case 68:
+      s = s + 68
+      if (s > 100000) { return s }
+      break
+    case 69:
+      s = s + 69
+      if (s > 100000) { return s }
+      break
+    case 70:
+      s = s + 70
+      if (s > 100000) { return s }
+      break
+    case 71:
+      s = s + 71
+      if (s > 100000) { return s }
+      break
+    case 72:
+      s = s + 72
+      if (s > 100000) { return s }
+      break
+    case 73:
+      s = s + 73
+      if (s > 100000) { return s }
+      break
+    case 74:
+      s = s + 74
+      if (s > 100000) { return s }
+      break
+    case 75:
+      s = s + 75
+      if (s > 100000) { return s }
+      break
+    case 76:
+      s = s + 76
+      if (s > 100000) { return s }
+      break
+    case 77:
+      s = s + 77
+      if (s > 100000) { return s }
+      break
+    case 78:
+      s = s + 78
+      if (s > 100000) { return s }
+      break
+    case 79:
+      s = s + 79
+      if (s > 100000) { return s }
+      break
+    case 80:
+      s = s + 80
+      if (s > 100000) { return s }
+      break
+    case 81:
+      s = s + 81
+      if (s > 100000) { return s }
+      break
+    case 82:
+      s = s + 82
+      if (s > 100000) { return s }
+      break
+    case 83:
+      s = s + 83
+      if (s > 100000) { return s }
+      break
+    case 84:
+      s = s + 84
+      if (s > 100000) { return s }
+      break
+    case 85:
+      s = s + 85
+      if (s > 100000) { return s }
+      break
+    case 86:
+      s = s + 86
+      if (s > 100000) { return s }
+      break
+    case 87:
+      s = s + 87
+      if (s > 100000) { return s }
+      break
+    case 88:
+      s = s + 88
+      if (s > 100000) { return s }
+      break
+    case 89:
+      s = s + 89
+      if (s > 100000) { return s }
+      break
+    case 90:
+      s = s + 90
+      if (s > 100000) { return s }
+      break
+    case 91:
+      s = s + 91
+      if (s > 100000) { return s }
+      break
+    case 92:
+      s = s + 92
+      if (s > 100000) { return s }
+      break
+    case 93:
+      s = s + 93
+      if (s > 100000) { return s }
+      break
+    case 94:
+      s = s + 94
+      if (s > 100000) { return s }
+      break
+    case 95:
+      s = s + 95
+      if (s > 100000) { return s }
+      break
+    case 96:
+      s = s + 96
+      if (s > 100000) { return s }
+      break
+    case 97:
+      s = s + 97
+      if (s > 100000) { return s }
+      break
+    case 98:
+      s = s + 98
+      if (s > 100000) { return s }
+      break
+    case 99:
+      s = s + 99
+      if (s > 100000) { return s }
+      break
+    default:
+      s = 0
+  }
+  return s
+}
+
+export function swf4131(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 100000) { return s }
+      break
+    case 1:
+      s = s + 1
+      if (s > 100000) { return s }
+      break
+    case 2:
+      s = s + 2
+      if (s > 100000) { return s }
+      break
+    case 3:
+      s = s + 3
+      if (s > 100000) { return s }
+      break
+    case 4:
+      s = s + 4
+      if (s > 100000) { return s }
+      break
+    case 5:
+      s = s + 5
+      if (s > 100000) { return s }
+      break
+    case 6:
+      s = s + 6
+      if (s > 100000) { return s }
+      break
+    case 7:
+      s = s + 7
+      if (s > 100000) { return s }
+      break
+    case 8:
+      s = s + 8
+      if (s > 100000) { return s }
+      break
+    case 9:
+      s = s + 9
+      if (s > 100000) { return s }
+      break
+    case 10:
+      s = s + 10
+      if (s > 100000) { return s }
+      break
+    case 11:
+      s = s + 11
+      if (s > 100000) { return s }
+      break
+    case 12:
+      s = s + 12
+      if (s > 100000) { return s }
+      break
+    case 13:
+      s = s + 13
+      if (s > 100000) { return s }
+      break
+    case 14:
+      s = s + 14
+      if (s > 100000) { return s }
+      break
+    case 15:
+      s = s + 15
+      if (s > 100000) { return s }
+      break
+    case 16:
+      s = s + 16
+      if (s > 100000) { return s }
+      break
+    case 17:
+      s = s + 17
+      if (s > 100000) { return s }
+      break
+    case 18:
+      s = s + 18
+      if (s > 100000) { return s }
+      break
+    case 19:
+      s = s + 19
+      if (s > 100000) { return s }
+      break
+    case 20:
+      s = s + 20
+      if (s > 100000) { return s }
+      break
+    case 21:
+      s = s + 21
+      if (s > 100000) { return s }
+      break
+    case 22:
+      s = s + 22
+      if (s > 100000) { return s }
+      break
+    case 23:
+      s = s + 23
+      if (s > 100000) { return s }
+      break
+    case 24:
+      s = s + 24
+      if (s > 100000) { return s }
+      break
+    case 25:
+      s = s + 25
+      if (s > 100000) { return s }
+      break
+    case 26:
+      s = s + 26
+      if (s > 100000) { return s }
+      break
+    case 27:
+      s = s + 27
+      if (s > 100000) { return s }
+      break
+    case 28:
+      s = s + 28
+      if (s > 100000) { return s }
+      break
+    case 29:
+      s = s + 29
+      if (s > 100000) { return s }
+      break
+    case 30:
+      s = s + 30
+      if (s > 100000) { return s }
+      break
+    case 31:
+      s = s + 31
+      if (s > 100000) { return s }
+      break
+    case 32:
+      s = s + 32
+      if (s > 100000) { return s }
+      break
+    case 33:
+      s = s + 33
+      if (s > 100000) { return s }
+      break
+    case 34:
+      s = s + 34
+      if (s > 100000) { return s }
+      break
+    case 35:
+      s = s + 35
+      if (s > 100000) { return s }
+      break
+    case 36:
+      s = s + 36
+      if (s > 100000) { return s }
+      break
+    case 37:
+      s = s + 37
+      if (s > 100000) { return s }
+      break
+    case 38:
+      s = s + 38
+      if (s > 100000) { return s }
+      break
+    case 39:
+      s = s + 39
+      if (s > 100000) { return s }
+      break
+    case 40:
+      s = s + 40
+      if (s > 100000) { return s }
+      break
+    case 41:
+      s = s + 41
+      if (s > 100000) { return s }
+      break
+    case 42:
+      s = s + 42
+      if (s > 100000) { return s }
+      break
+    case 43:
+      s = s + 43
+      if (s > 100000) { return s }
+      break
+    case 44:
+      s = s + 44
+      if (s > 100000) { return s }
+      break
+    case 45:
+      s = s + 45
+      if (s > 100000) { return s }
+      break
+    case 46:
+      s = s + 46
+      if (s > 100000) { return s }
+      break
+    case 47:
+      s = s + 47
+      if (s > 100000) { return s }
+      break
+    case 48:
+      s = s + 48
+      if (s > 100000) { return s }
+      break
+    case 49:
+      s = s + 49
+      if (s > 100000) { return s }
+      break
+    case 50:
+      s = s + 50
+      if (s > 100000) { return s }
+      break
+    case 51:
+      s = s + 51
+      if (s > 100000) { return s }
+      break
+    case 52:
+      s = s + 52
+      if (s > 100000) { return s }
+      break
+    case 53:
+      s = s + 53
+      if (s > 100000) { return s }
+      break
+    case 54:
+      s = s + 54
+      if (s > 100000) { return s }
+      break
+    case 55:
+      s = s + 55
+      if (s > 100000) { return s }
+      break
+    case 56:
+      s = s + 56
+      if (s > 100000) { return s }
+      break
+    case 57:
+      s = s + 57
+      if (s > 100000) { return s }
+      break
+    case 58:
+      s = s + 58
+      if (s > 100000) { return s }
+      break
+    case 59:
+      s = s + 59
+      if (s > 100000) { return s }
+      break
+    case 60:
+      s = s + 60
+      if (s > 100000) { return s }
+      break
+    case 61:
+      s = s + 61
+      if (s > 100000) { return s }
+      break
+    case 62:
+      s = s + 62
+      if (s > 100000) { return s }
+      break
+    case 63:
+      s = s + 63
+      if (s > 100000) { return s }
+      break
+    case 64:
+      s = s + 64
+      if (s > 100000) { return s }
+      break
+    case 65:
+      s = s + 65
+      if (s > 100000) { return s }
+      break
+    case 66:
+      s = s + 66
+      if (s > 100000) { return s }
+      break
+    case 67:
+      s = s + 67
+      if (s > 100000) { return s }
+      break
+    case 68:
+      s = s + 68
+      if (s > 100000) { return s }
+      break
+    case 69:
+      s = s + 69
+      if (s > 100000) { return s }
+      break
+    case 70:
+      s = s + 70
+      if (s > 100000) { return s }
+      break
+    case 71:
+      s = s + 71
+      if (s > 100000) { return s }
+      break
+    case 72:
+      s = s + 72
+      if (s > 100000) { return s }
+      break
+    case 73:
+      s = s + 73
+      if (s > 100000) { return s }
+      break
+    case 74:
+      s = s + 74
+      if (s > 100000) { return s }
+      break
+    case 75:
+      s = s + 75
+      if (s > 100000) { return s }
+      break
+    case 76:
+      s = s + 76
+      if (s > 100000) { return s }
+      break
+    case 77:
+      s = s + 77
+      if (s > 100000) { return s }
+      break
+    case 78:
+      s = s + 78
+      if (s > 100000) { return s }
+      break
+    case 79:
+      s = s + 79
+      if (s > 100000) { return s }
+      break
+    case 80:
+      s = s + 80
+      if (s > 100000) { return s }
+      break
+    case 81:
+      s = s + 81
+      if (s > 100000) { return s }
+      break
+    case 82:
+      s = s + 82
+      if (s > 100000) { return s }
+      break
+    case 83:
+      s = s + 83
+      if (s > 100000) { return s }
+      break
+    case 84:
+      s = s + 84
+      if (s > 100000) { return s }
+      break
+    case 85:
+      s = s + 85
+      if (s > 100000) { return s }
+      break
+    case 86:
+      s = s + 86
+      if (s > 100000) { return s }
+      break
+    case 87:
+      s = s + 87
+      if (s > 100000) { return s }
+      break
+    case 88:
+      s = s + 88
+      if (s > 100000) { return s }
+      break
+    case 89:
+      s = s + 89
+      if (s > 100000) { return s }
+      break
+    case 90:
+      s = s + 90
+      if (s > 100000) { return s }
+      break
+    case 91:
+      s = s + 91
+      if (s > 100000) { return s }
+      break
+    case 92:
+      s = s + 92
+      if (s > 100000) { return s }
+      break
+    case 93:
+      s = s + 93
+      if (s > 100000) { return s }
+      break
+    case 94:
+      s = s + 94
+      if (s > 100000) { return s }
+      break
+    case 95:
+      s = s + 95
+      if (s > 100000) { return s }
+      break
+    case 96:
+      s = s + 96
+      if (s > 100000) { return s }
+      break
+    case 97:
+      s = s + 97
+      if (s > 100000) { return s }
+      break
+    case 98:
+      s = s + 98
+      if (s > 100000) { return s }
+      break
+    case 99:
+      s = s + 99
+      if (s > 100000) { return s }
+      break
+    case 100:
+      s = s + 100
+      if (s > 100000) { return s }
+      break
+    case 101:
+      s = s + 101
+      if (s > 100000) { return s }
+      break
+    case 102:
+      s = s + 102
+      if (s > 100000) { return s }
+      break
+    case 103:
+      s = s + 103
+      if (s > 100000) { return s }
+      break
+    case 104:
+      s = s + 104
+      if (s > 100000) { return s }
+      break
+    case 105:
+      s = s + 105
+      if (s > 100000) { return s }
+      break
+    case 106:
+      s = s + 106
+      if (s > 100000) { return s }
+      break
+    case 107:
+      s = s + 107
+      if (s > 100000) { return s }
+      break
+    case 108:
+      s = s + 108
+      if (s > 100000) { return s }
+      break
+    case 109:
+      s = s + 109
+      if (s > 100000) { return s }
+      break
+    case 110:
+      s = s + 110
+      if (s > 100000) { return s }
+      break
+    case 111:
+      s = s + 111
+      if (s > 100000) { return s }
+      break
+    case 112:
+      s = s + 112
+      if (s > 100000) { return s }
+      break
+    case 113:
+      s = s + 113
+      if (s > 100000) { return s }
+      break
+    case 114:
+      s = s + 114
+      if (s > 100000) { return s }
+      break
+    case 115:
+      s = s + 115
+      if (s > 100000) { return s }
+      break
+    case 116:
+      s = s + 116
+      if (s > 100000) { return s }
+      break
+    case 117:
+      s = s + 117
+      if (s > 100000) { return s }
+      break
+    case 118:
+      s = s + 118
+      if (s > 100000) { return s }
+      break
+    case 119:
+      s = s + 119
+      if (s > 100000) { return s }
+      break
+    case 120:
+      s = s + 120
+      if (s > 100000) { return s }
+      break
+    case 121:
+      s = s + 121
+      if (s > 100000) { return s }
+      break
+    case 122:
+      s = s + 122
+      if (s > 100000) { return s }
+      break
+    case 123:
+      s = s + 123
+      if (s > 100000) { return s }
+      break
+    case 124:
+      s = s + 124
+      if (s > 100000) { return s }
+      break
+    case 125:
+      s = s + 125
+      if (s > 100000) { return s }
+      break
+    case 126:
+      s = s + 126
+      if (s > 100000) { return s }
+      break
+    case 127:
+      s = s + 127
+      if (s > 100000) { return s }
+      break
+    case 128:
+      s = s + 128
+      if (s > 100000) { return s }
+      break
+    case 129:
+      s = s + 129
+      if (s > 100000) { return s }
+      break
+    case 130:
+      s = s + 130
+      if (s > 100000) { return s }
+      break
+    default:
+      s = 0
+  }
+  return s
+}
+
+export function swf4132(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 100000) { return s }
+      break
+    case 1:
+      s = s + 1
+      if (s > 100000) { return s }
+      break
+    case 2:
+      s = s + 2
+      if (s > 100000) { return s }
+      break
+    case 3:
+      s = s + 3
+      if (s > 100000) { return s }
+      break
+    case 4:
+      s = s + 4
+      if (s > 100000) { return s }
+      break
+    case 5:
+      s = s + 5
+      if (s > 100000) { return s }
+      break
+    case 6:
+      s = s + 6
+      if (s > 100000) { return s }
+      break
+    case 7:
+      s = s + 7
+      if (s > 100000) { return s }
+      break
+    case 8:
+      s = s + 8
+      if (s > 100000) { return s }
+      break
+    case 9:
+      s = s + 9
+      if (s > 100000) { return s }
+      break
+    case 10:
+      s = s + 10
+      if (s > 100000) { return s }
+      break
+    case 11:
+      s = s + 11
+      if (s > 100000) { return s }
+      break
+    case 12:
+      s = s + 12
+      if (s > 100000) { return s }
+      break
+    case 13:
+      s = s + 13
+      if (s > 100000) { return s }
+      break
+    case 14:
+      s = s + 14
+      if (s > 100000) { return s }
+      break
+    case 15:
+      s = s + 15
+      if (s > 100000) { return s }
+      break
+    case 16:
+      s = s + 16
+      if (s > 100000) { return s }
+      break
+    case 17:
+      s = s + 17
+      if (s > 100000) { return s }
+      break
+    case 18:
+      s = s + 18
+      if (s > 100000) { return s }
+      break
+    case 19:
+      s = s + 19
+      if (s > 100000) { return s }
+      break
+    case 20:
+      s = s + 20
+      if (s > 100000) { return s }
+      break
+    case 21:
+      s = s + 21
+      if (s > 100000) { return s }
+      break
+    case 22:
+      s = s + 22
+      if (s > 100000) { return s }
+      break
+    case 23:
+      s = s + 23
+      if (s > 100000) { return s }
+      break
+    case 24:
+      s = s + 24
+      if (s > 100000) { return s }
+      break
+    case 25:
+      s = s + 25
+      if (s > 100000) { return s }
+      break
+    case 26:
+      s = s + 26
+      if (s > 100000) { return s }
+      break
+    case 27:
+      s = s + 27
+      if (s > 100000) { return s }
+      break
+    case 28:
+      s = s + 28
+      if (s > 100000) { return s }
+      break
+    case 29:
+      s = s + 29
+      if (s > 100000) { return s }
+      break
+    case 30:
+      s = s + 30
+      if (s > 100000) { return s }
+      break
+    case 31:
+      s = s + 31
+      if (s > 100000) { return s }
+      break
+    case 32:
+      s = s + 32
+      if (s > 100000) { return s }
+      break
+    case 33:
+      s = s + 33
+      if (s > 100000) { return s }
+      break
+    case 34:
+      s = s + 34
+      if (s > 100000) { return s }
+      break
+    case 35:
+      s = s + 35
+      if (s > 100000) { return s }
+      break
+    case 36:
+      s = s + 36
+      if (s > 100000) { return s }
+      break
+    case 37:
+      s = s + 37
+      if (s > 100000) { return s }
+      break
+    case 38:
+      s = s + 38
+      if (s > 100000) { return s }
+      break
+    case 39:
+      s = s + 39
+      if (s > 100000) { return s }
+      break
+    case 40:
+      s = s + 40
+      if (s > 100000) { return s }
+      break
+    case 41:
+      s = s + 41
+      if (s > 100000) { return s }
+      break
+    case 42:
+      s = s + 42
+      if (s > 100000) { return s }
+      break
+    case 43:
+      s = s + 43
+      if (s > 100000) { return s }
+      break
+    case 44:
+      s = s + 44
+      if (s > 100000) { return s }
+      break
+    case 45:
+      s = s + 45
+      if (s > 100000) { return s }
+      break
+    case 46:
+      s = s + 46
+      if (s > 100000) { return s }
+      break
+    case 47:
+      s = s + 47
+      if (s > 100000) { return s }
+      break
+    case 48:
+      s = s + 48
+      if (s > 100000) { return s }
+      break
+    case 49:
+      s = s + 49
+      if (s > 100000) { return s }
+      break
+    case 50:
+      s = s + 50
+      if (s > 100000) { return s }
+      break
+    case 51:
+      s = s + 51
+      if (s > 100000) { return s }
+      break
+    case 52:
+      s = s + 52
+      if (s > 100000) { return s }
+      break
+    case 53:
+      s = s + 53
+      if (s > 100000) { return s }
+      break
+    case 54:
+      s = s + 54
+      if (s > 100000) { return s }
+      break
+    case 55:
+      s = s + 55
+      if (s > 100000) { return s }
+      break
+    case 56:
+      s = s + 56
+      if (s > 100000) { return s }
+      break
+    case 57:
+      s = s + 57
+      if (s > 100000) { return s }
+      break
+    case 58:
+      s = s + 58
+      if (s > 100000) { return s }
+      break
+    case 59:
+      s = s + 59
+      if (s > 100000) { return s }
+      break
+    case 60:
+      s = s + 60
+      if (s > 100000) { return s }
+      break
+    case 61:
+      s = s + 61
+      if (s > 100000) { return s }
+      break
+    case 62:
+      s = s + 62
+      if (s > 100000) { return s }
+      break
+    case 63:
+      s = s + 63
+      if (s > 100000) { return s }
+      break
+    case 64:
+      s = s + 64
+      if (s > 100000) { return s }
+      break
+    case 65:
+      s = s + 65
+      if (s > 100000) { return s }
+      break
+    case 66:
+      s = s + 66
+      if (s > 100000) { return s }
+      break
+    case 67:
+      s = s + 67
+      if (s > 100000) { return s }
+      break
+    case 68:
+      s = s + 68
+      if (s > 100000) { return s }
+      break
+    case 69:
+      s = s + 69
+      if (s > 100000) { return s }
+      break
+    case 70:
+      s = s + 70
+      if (s > 100000) { return s }
+      break
+    case 71:
+      s = s + 71
+      if (s > 100000) { return s }
+      break
+    case 72:
+      s = s + 72
+      if (s > 100000) { return s }
+      break
+    case 73:
+      s = s + 73
+      if (s > 100000) { return s }
+      break
+    case 74:
+      s = s + 74
+      if (s > 100000) { return s }
+      break
+    case 75:
+      s = s + 75
+      if (s > 100000) { return s }
+      break
+    case 76:
+      s = s + 76
+      if (s > 100000) { return s }
+      break
+    case 77:
+      s = s + 77
+      if (s > 100000) { return s }
+      break
+    case 78:
+      s = s + 78
+      if (s > 100000) { return s }
+      break
+    case 79:
+      s = s + 79
+      if (s > 100000) { return s }
+      break
+    case 80:
+      s = s + 80
+      if (s > 100000) { return s }
+      break
+    case 81:
+      s = s + 81
+      if (s > 100000) { return s }
+      break
+    case 82:
+      s = s + 82
+      if (s > 100000) { return s }
+      break
+    case 83:
+      s = s + 83
+      if (s > 100000) { return s }
+      break
+    case 84:
+      s = s + 84
+      if (s > 100000) { return s }
+      break
+    case 85:
+      s = s + 85
+      if (s > 100000) { return s }
+      break
+    case 86:
+      s = s + 86
+      if (s > 100000) { return s }
+      break
+    case 87:
+      s = s + 87
+      if (s > 100000) { return s }
+      break
+    case 88:
+      s = s + 88
+      if (s > 100000) { return s }
+      break
+    case 89:
+      s = s + 89
+      if (s > 100000) { return s }
+      break
+    case 90:
+      s = s + 90
+      if (s > 100000) { return s }
+      break
+    case 91:
+      s = s + 91
+      if (s > 100000) { return s }
+      break
+    case 92:
+      s = s + 92
+      if (s > 100000) { return s }
+      break
+    case 93:
+      s = s + 93
+      if (s > 100000) { return s }
+      break
+    case 94:
+      s = s + 94
+      if (s > 100000) { return s }
+      break
+    case 95:
+      s = s + 95
+      if (s > 100000) { return s }
+      break
+    case 96:
+      s = s + 96
+      if (s > 100000) { return s }
+      break
+    case 97:
+      s = s + 97
+      if (s > 100000) { return s }
+      break
+    case 98:
+      s = s + 98
+      if (s > 100000) { return s }
+      break
+    case 99:
+      s = s + 99
+      if (s > 100000) { return s }
+      break
+    case 100:
+      s = s + 100
+      if (s > 100000) { return s }
+      break
+    case 101:
+      s = s + 101
+      if (s > 100000) { return s }
+      break
+    case 102:
+      s = s + 102
+      if (s > 100000) { return s }
+      break
+    case 103:
+      s = s + 103
+      if (s > 100000) { return s }
+      break
+    case 104:
+      s = s + 104
+      if (s > 100000) { return s }
+      break
+    case 105:
+      s = s + 105
+      if (s > 100000) { return s }
+      break
+    case 106:
+      s = s + 106
+      if (s > 100000) { return s }
+      break
+    case 107:
+      s = s + 107
+      if (s > 100000) { return s }
+      break
+    case 108:
+      s = s + 108
+      if (s > 100000) { return s }
+      break
+    case 109:
+      s = s + 109
+      if (s > 100000) { return s }
+      break
+    case 110:
+      s = s + 110
+      if (s > 100000) { return s }
+      break
+    case 111:
+      s = s + 111
+      if (s > 100000) { return s }
+      break
+    case 112:
+      s = s + 112
+      if (s > 100000) { return s }
+      break
+    case 113:
+      s = s + 113
+      if (s > 100000) { return s }
+      break
+    case 114:
+      s = s + 114
+      if (s > 100000) { return s }
+      break
+    case 115:
+      s = s + 115
+      if (s > 100000) { return s }
+      break
+    case 116:
+      s = s + 116
+      if (s > 100000) { return s }
+      break
+    case 117:
+      s = s + 117
+      if (s > 100000) { return s }
+      break
+    case 118:
+      s = s + 118
+      if (s > 100000) { return s }
+      break
+    case 119:
+      s = s + 119
+      if (s > 100000) { return s }
+      break
+    case 120:
+      s = s + 120
+      if (s > 100000) { return s }
+      break
+    case 121:
+      s = s + 121
+      if (s > 100000) { return s }
+      break
+    case 122:
+      s = s + 122
+      if (s > 100000) { return s }
+      break
+    case 123:
+      s = s + 123
+      if (s > 100000) { return s }
+      break
+    case 124:
+      s = s + 124
+      if (s > 100000) { return s }
+      break
+    case 125:
+      s = s + 125
+      if (s > 100000) { return s }
+      break
+    case 126:
+      s = s + 126
+      if (s > 100000) { return s }
+      break
+    case 127:
+      s = s + 127
+      if (s > 100000) { return s }
+      break
+    case 128:
+      s = s + 128
+      if (s > 100000) { return s }
+      break
+    case 129:
+      s = s + 129
+      if (s > 100000) { return s }
+      break
+    case 130:
+      s = s + 130
+      if (s > 100000) { return s }
+      break
+    case 131:
+      s = s + 131
+      if (s > 100000) { return s }
+      break
+    default:
+      s = 0
+  }
+  return s
+}
+
+export function swf4400(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 100000) { return s }
+      break
+    case 1:
+      s = s + 1
+      if (s > 100000) { return s }
+      break
+    case 2:
+      s = s + 2
+      if (s > 100000) { return s }
+      break
+    case 3:
+      s = s + 3
+      if (s > 100000) { return s }
+      break
+    case 4:
+      s = s + 4
+      if (s > 100000) { return s }
+      break
+    case 5:
+      s = s + 5
+      if (s > 100000) { return s }
+      break
+    case 6:
+      s = s + 6
+      if (s > 100000) { return s }
+      break
+    case 7:
+      s = s + 7
+      if (s > 100000) { return s }
+      break
+    case 8:
+      s = s + 8
+      if (s > 100000) { return s }
+      break
+    case 9:
+      s = s + 9
+      if (s > 100000) { return s }
+      break
+    case 10:
+      s = s + 10
+      if (s > 100000) { return s }
+      break
+    case 11:
+      s = s + 11
+      if (s > 100000) { return s }
+      break
+    case 12:
+      s = s + 12
+      if (s > 100000) { return s }
+      break
+    case 13:
+      s = s + 13
+      if (s > 100000) { return s }
+      break
+    case 14:
+      s = s + 14
+      if (s > 100000) { return s }
+      break
+    case 15:
+      s = s + 15
+      if (s > 100000) { return s }
+      break
+    case 16:
+      s = s + 16
+      if (s > 100000) { return s }
+      break
+    case 17:
+      s = s + 17
+      if (s > 100000) { return s }
+      break
+    case 18:
+      s = s + 18
+      if (s > 100000) { return s }
+      break
+    case 19:
+      s = s + 19
+      if (s > 100000) { return s }
+      break
+    case 20:
+      s = s + 20
+      if (s > 100000) { return s }
+      break
+    case 21:
+      s = s + 21
+      if (s > 100000) { return s }
+      break
+    case 22:
+      s = s + 22
+      if (s > 100000) { return s }
+      break
+    case 23:
+      s = s + 23
+      if (s > 100000) { return s }
+      break
+    case 24:
+      s = s + 24
+      if (s > 100000) { return s }
+      break
+    case 25:
+      s = s + 25
+      if (s > 100000) { return s }
+      break
+    case 26:
+      s = s + 26
+      if (s > 100000) { return s }
+      break
+    case 27:
+      s = s + 27
+      if (s > 100000) { return s }
+      break
+    case 28:
+      s = s + 28
+      if (s > 100000) { return s }
+      break
+    case 29:
+      s = s + 29
+      if (s > 100000) { return s }
+      break
+    case 30:
+      s = s + 30
+      if (s > 100000) { return s }
+      break
+    case 31:
+      s = s + 31
+      if (s > 100000) { return s }
+      break
+    case 32:
+      s = s + 32
+      if (s > 100000) { return s }
+      break
+    case 33:
+      s = s + 33
+      if (s > 100000) { return s }
+      break
+    case 34:
+      s = s + 34
+      if (s > 100000) { return s }
+      break
+    case 35:
+      s = s + 35
+      if (s > 100000) { return s }
+      break
+    case 36:
+      s = s + 36
+      if (s > 100000) { return s }
+      break
+    case 37:
+      s = s + 37
+      if (s > 100000) { return s }
+      break
+    case 38:
+      s = s + 38
+      if (s > 100000) { return s }
+      break
+    case 39:
+      s = s + 39
+      if (s > 100000) { return s }
+      break
+    case 40:
+      s = s + 40
+      if (s > 100000) { return s }
+      break
+    case 41:
+      s = s + 41
+      if (s > 100000) { return s }
+      break
+    case 42:
+      s = s + 42
+      if (s > 100000) { return s }
+      break
+    case 43:
+      s = s + 43
+      if (s > 100000) { return s }
+      break
+    case 44:
+      s = s + 44
+      if (s > 100000) { return s }
+      break
+    case 45:
+      s = s + 45
+      if (s > 100000) { return s }
+      break
+    case 46:
+      s = s + 46
+      if (s > 100000) { return s }
+      break
+    case 47:
+      s = s + 47
+      if (s > 100000) { return s }
+      break
+    case 48:
+      s = s + 48
+      if (s > 100000) { return s }
+      break
+    case 49:
+      s = s + 49
+      if (s > 100000) { return s }
+      break
+    case 50:
+      s = s + 50
+      if (s > 100000) { return s }
+      break
+    case 51:
+      s = s + 51
+      if (s > 100000) { return s }
+      break
+    case 52:
+      s = s + 52
+      if (s > 100000) { return s }
+      break
+    case 53:
+      s = s + 53
+      if (s > 100000) { return s }
+      break
+    case 54:
+      s = s + 54
+      if (s > 100000) { return s }
+      break
+    case 55:
+      s = s + 55
+      if (s > 100000) { return s }
+      break
+    case 56:
+      s = s + 56
+      if (s > 100000) { return s }
+      break
+    case 57:
+      s = s + 57
+      if (s > 100000) { return s }
+      break
+    case 58:
+      s = s + 58
+      if (s > 100000) { return s }
+      break
+    case 59:
+      s = s + 59
+      if (s > 100000) { return s }
+      break
+    case 60:
+      s = s + 60
+      if (s > 100000) { return s }
+      break
+    case 61:
+      s = s + 61
+      if (s > 100000) { return s }
+      break
+    case 62:
+      s = s + 62
+      if (s > 100000) { return s }
+      break
+    case 63:
+      s = s + 63
+      if (s > 100000) { return s }
+      break
+    case 64:
+      s = s + 64
+      if (s > 100000) { return s }
+      break
+    case 65:
+      s = s + 65
+      if (s > 100000) { return s }
+      break
+    case 66:
+      s = s + 66
+      if (s > 100000) { return s }
+      break
+    case 67:
+      s = s + 67
+      if (s > 100000) { return s }
+      break
+    case 68:
+      s = s + 68
+      if (s > 100000) { return s }
+      break
+    case 69:
+      s = s + 69
+      if (s > 100000) { return s }
+      break
+    case 70:
+      s = s + 70
+      if (s > 100000) { return s }
+      break
+    case 71:
+      s = s + 71
+      if (s > 100000) { return s }
+      break
+    case 72:
+      s = s + 72
+      if (s > 100000) { return s }
+      break
+    case 73:
+      s = s + 73
+      if (s > 100000) { return s }
+      break
+    case 74:
+      s = s + 74
+      if (s > 100000) { return s }
+      break
+    case 75:
+      s = s + 75
+      if (s > 100000) { return s }
+      break
+    case 76:
+      s = s + 76
+      if (s > 100000) { return s }
+      break
+    case 77:
+      s = s + 77
+      if (s > 100000) { return s }
+      break
+    case 78:
+      s = s + 78
+      if (s > 100000) { return s }
+      break
+    case 79:
+      s = s + 79
+      if (s > 100000) { return s }
+      break
+    case 80:
+      s = s + 80
+      if (s > 100000) { return s }
+      break
+    case 81:
+      s = s + 81
+      if (s > 100000) { return s }
+      break
+    case 82:
+      s = s + 82
+      if (s > 100000) { return s }
+      break
+    case 83:
+      s = s + 83
+      if (s > 100000) { return s }
+      break
+    case 84:
+      s = s + 84
+      if (s > 100000) { return s }
+      break
+    case 85:
+      s = s + 85
+      if (s > 100000) { return s }
+      break
+    case 86:
+      s = s + 86
+      if (s > 100000) { return s }
+      break
+    case 87:
+      s = s + 87
+      if (s > 100000) { return s }
+      break
+    case 88:
+      s = s + 88
+      if (s > 100000) { return s }
+      break
+    case 89:
+      s = s + 89
+      if (s > 100000) { return s }
+      break
+    case 90:
+      s = s + 90
+      if (s > 100000) { return s }
+      break
+    case 91:
+      s = s + 91
+      if (s > 100000) { return s }
+      break
+    case 92:
+      s = s + 92
+      if (s > 100000) { return s }
+      break
+    case 93:
+      s = s + 93
+      if (s > 100000) { return s }
+      break
+    case 94:
+      s = s + 94
+      if (s > 100000) { return s }
+      break
+    case 95:
+      s = s + 95
+      if (s > 100000) { return s }
+      break
+    case 96:
+      s = s + 96
+      if (s > 100000) { return s }
+      break
+    case 97:
+      s = s + 97
+      if (s > 100000) { return s }
+      break
+    case 98:
+      s = s + 98
+      if (s > 100000) { return s }
+      break
+    case 99:
+      s = s + 99
+      if (s > 100000) { return s }
+      break
+    case 100:
+      s = s + 100
+      if (s > 100000) { return s }
+      break
+    case 101:
+      s = s + 101
+      if (s > 100000) { return s }
+      break
+    case 102:
+      s = s + 102
+      if (s > 100000) { return s }
+      break
+    case 103:
+      s = s + 103
+      if (s > 100000) { return s }
+      break
+    case 104:
+      s = s + 104
+      if (s > 100000) { return s }
+      break
+    case 105:
+      s = s + 105
+      if (s > 100000) { return s }
+      break
+    case 106:
+      s = s + 106
+      if (s > 100000) { return s }
+      break
+    case 107:
+      s = s + 107
+      if (s > 100000) { return s }
+      break
+    case 108:
+      s = s + 108
+      if (s > 100000) { return s }
+      break
+    case 109:
+      s = s + 109
+      if (s > 100000) { return s }
+      break
+    case 110:
+      s = s + 110
+      if (s > 100000) { return s }
+      break
+    case 111:
+      s = s + 111
+      if (s > 100000) { return s }
+      break
+    case 112:
+      s = s + 112
+      if (s > 100000) { return s }
+      break
+    case 113:
+      s = s + 113
+      if (s > 100000) { return s }
+      break
+    case 114:
+      s = s + 114
+      if (s > 100000) { return s }
+      break
+    case 115:
+      s = s + 115
+      if (s > 100000) { return s }
+      break
+    case 116:
+      s = s + 116
+      if (s > 100000) { return s }
+      break
+    case 117:
+      s = s + 117
+      if (s > 100000) { return s }
+      break
+    case 118:
+      s = s + 118
+      if (s > 100000) { return s }
+      break
+    case 119:
+      s = s + 119
+      if (s > 100000) { return s }
+      break
+    case 120:
+      s = s + 120
+      if (s > 100000) { return s }
+      break
+    case 121:
+      s = s + 121
+      if (s > 100000) { return s }
+      break
+    case 122:
+      s = s + 122
+      if (s > 100000) { return s }
+      break
+    case 123:
+      s = s + 123
+      if (s > 100000) { return s }
+      break
+    case 124:
+      s = s + 124
+      if (s > 100000) { return s }
+      break
+    case 125:
+      s = s + 125
+      if (s > 100000) { return s }
+      break
+    case 126:
+      s = s + 126
+      if (s > 100000) { return s }
+      break
+    case 127:
+      s = s + 127
+      if (s > 100000) { return s }
+      break
+    case 128:
+      s = s + 128
+      if (s > 100000) { return s }
+      break
+    case 129:
+      s = s + 129
+      if (s > 100000) { return s }
+      break
+    case 130:
+      s = s + 130
+      if (s > 100000) { return s }
+      break
+    case 131:
+      s = s + 131
+      if (s > 100000) { return s }
+      break
+    case 132:
+      s = s + 132
+      if (s > 100000) { return s }
+      break
+    case 133:
+      s = s + 133
+      if (s > 100000) { return s }
+      break
+    case 134:
+      s = s + 134
+      if (s > 100000) { return s }
+      break
+    case 135:
+      s = s + 135
+      if (s > 100000) { return s }
+      break
+    case 136:
+      s = s + 136
+      if (s > 100000) { return s }
+      break
+    case 137:
+      s = s + 137
+      if (s > 100000) { return s }
+      break
+    case 138:
+      s = s + 138
+      if (s > 100000) { return s }
+      break
+    case 139:
+      s = s + 139
+      if (s > 100000) { return s }
+      break
+    case 140:
+      s = s + 140
+      if (s > 100000) { return s }
+      break
+    case 141:
+      s = s + 141
+      if (s > 100000) { return s }
+      break
+    case 142:
+      s = s + 142
+      if (s > 100000) { return s }
+      break
+    case 143:
+      s = s + 143
+      if (s > 100000) { return s }
+      break
+    case 144:
+      s = s + 144
+      if (s > 100000) { return s }
+      break
+    case 145:
+      s = s + 145
+      if (s > 100000) { return s }
+      break
+    case 146:
+      s = s + 146
+      if (s > 100000) { return s }
+      break
+    case 147:
+      s = s + 147
+      if (s > 100000) { return s }
+      break
+    case 148:
+      s = s + 148
+      if (s > 100000) { return s }
+      break
+    case 149:
+      s = s + 149
+      if (s > 100000) { return s }
+      break
+    case 150:
+      s = s + 150
+      if (s > 100000) { return s }
+      break
+    case 151:
+      s = s + 151
+      if (s > 100000) { return s }
+      break
+    case 152:
+      s = s + 152
+      if (s > 100000) { return s }
+      break
+    case 153:
+      s = s + 153
+      if (s > 100000) { return s }
+      break
+    case 154:
+      s = s + 154
+      if (s > 100000) { return s }
+      break
+    case 155:
+      s = s + 155
+      if (s > 100000) { return s }
+      break
+    case 156:
+      s = s + 156
+      if (s > 100000) { return s }
+      break
+    case 157:
+      s = s + 157
+      if (s > 100000) { return s }
+      break
+    case 158:
+      s = s + 158
+      if (s > 100000) { return s }
+      break
+    case 159:
+      s = s + 159
+      if (s > 100000) { return s }
+      break
+    case 160:
+      s = s + 160
+      if (s > 100000) { return s }
+      break
+    case 161:
+      s = s + 161
+      if (s > 100000) { return s }
+      break
+    case 162:
+      s = s + 162
+      if (s > 100000) { return s }
+      break
+    case 163:
+      s = s + 163
+      if (s > 100000) { return s }
+      break
+    case 164:
+      s = s + 164
+      if (s > 100000) { return s }
+      break
+    case 165:
+      s = s + 165
+      if (s > 100000) { return s }
+      break
+    case 166:
+      s = s + 166
+      if (s > 100000) { return s }
+      break
+    case 167:
+      s = s + 167
+      if (s > 100000) { return s }
+      break
+    case 168:
+      s = s + 168
+      if (s > 100000) { return s }
+      break
+    case 169:
+      s = s + 169
+      if (s > 100000) { return s }
+      break
+    case 170:
+      s = s + 170
+      if (s > 100000) { return s }
+      break
+    case 171:
+      s = s + 171
+      if (s > 100000) { return s }
+      break
+    case 172:
+      s = s + 172
+      if (s > 100000) { return s }
+      break
+    case 173:
+      s = s + 173
+      if (s > 100000) { return s }
+      break
+    case 174:
+      s = s + 174
+      if (s > 100000) { return s }
+      break
+    case 175:
+      s = s + 175
+      if (s > 100000) { return s }
+      break
+    case 176:
+      s = s + 176
+      if (s > 100000) { return s }
+      break
+    case 177:
+      s = s + 177
+      if (s > 100000) { return s }
+      break
+    case 178:
+      s = s + 178
+      if (s > 100000) { return s }
+      break
+    case 179:
+      s = s + 179
+      if (s > 100000) { return s }
+      break
+    case 180:
+      s = s + 180
+      if (s > 100000) { return s }
+      break
+    case 181:
+      s = s + 181
+      if (s > 100000) { return s }
+      break
+    case 182:
+      s = s + 182
+      if (s > 100000) { return s }
+      break
+    case 183:
+      s = s + 183
+      if (s > 100000) { return s }
+      break
+    case 184:
+      s = s + 184
+      if (s > 100000) { return s }
+      break
+    case 185:
+      s = s + 185
+      if (s > 100000) { return s }
+      break
+    case 186:
+      s = s + 186
+      if (s > 100000) { return s }
+      break
+    case 187:
+      s = s + 187
+      if (s > 100000) { return s }
+      break
+    case 188:
+      s = s + 188
+      if (s > 100000) { return s }
+      break
+    case 189:
+      s = s + 189
+      if (s > 100000) { return s }
+      break
+    case 190:
+      s = s + 190
+      if (s > 100000) { return s }
+      break
+    case 191:
+      s = s + 191
+      if (s > 100000) { return s }
+      break
+    case 192:
+      s = s + 192
+      if (s > 100000) { return s }
+      break
+    case 193:
+      s = s + 193
+      if (s > 100000) { return s }
+      break
+    case 194:
+      s = s + 194
+      if (s > 100000) { return s }
+      break
+    case 195:
+      s = s + 195
+      if (s > 100000) { return s }
+      break
+    case 196:
+      s = s + 196
+      if (s > 100000) { return s }
+      break
+    case 197:
+      s = s + 197
+      if (s > 100000) { return s }
+      break
+    case 198:
+      s = s + 198
+      if (s > 100000) { return s }
+      break
+    case 199:
+      s = s + 199
+      if (s > 100000) { return s }
+      break
+    case 200:
+      s = s + 200
+      if (s > 100000) { return s }
+      break
+    case 201:
+      s = s + 201
+      if (s > 100000) { return s }
+      break
+    case 202:
+      s = s + 202
+      if (s > 100000) { return s }
+      break
+    case 203:
+      s = s + 203
+      if (s > 100000) { return s }
+      break
+    case 204:
+      s = s + 204
+      if (s > 100000) { return s }
+      break
+    case 205:
+      s = s + 205
+      if (s > 100000) { return s }
+      break
+    case 206:
+      s = s + 206
+      if (s > 100000) { return s }
+      break
+    case 207:
+      s = s + 207
+      if (s > 100000) { return s }
+      break
+    case 208:
+      s = s + 208
+      if (s > 100000) { return s }
+      break
+    case 209:
+      s = s + 209
+      if (s > 100000) { return s }
+      break
+    case 210:
+      s = s + 210
+      if (s > 100000) { return s }
+      break
+    case 211:
+      s = s + 211
+      if (s > 100000) { return s }
+      break
+    case 212:
+      s = s + 212
+      if (s > 100000) { return s }
+      break
+    case 213:
+      s = s + 213
+      if (s > 100000) { return s }
+      break
+    case 214:
+      s = s + 214
+      if (s > 100000) { return s }
+      break
+    case 215:
+      s = s + 215
+      if (s > 100000) { return s }
+      break
+    case 216:
+      s = s + 216
+      if (s > 100000) { return s }
+      break
+    case 217:
+      s = s + 217
+      if (s > 100000) { return s }
+      break
+    case 218:
+      s = s + 218
+      if (s > 100000) { return s }
+      break
+    case 219:
+      s = s + 219
+      if (s > 100000) { return s }
+      break
+    case 220:
+      s = s + 220
+      if (s > 100000) { return s }
+      break
+    case 221:
+      s = s + 221
+      if (s > 100000) { return s }
+      break
+    case 222:
+      s = s + 222
+      if (s > 100000) { return s }
+      break
+    case 223:
+      s = s + 223
+      if (s > 100000) { return s }
+      break
+    case 224:
+      s = s + 224
+      if (s > 100000) { return s }
+      break
+    case 225:
+      s = s + 225
+      if (s > 100000) { return s }
+      break
+    case 226:
+      s = s + 226
+      if (s > 100000) { return s }
+      break
+    case 227:
+      s = s + 227
+      if (s > 100000) { return s }
+      break
+    case 228:
+      s = s + 228
+      if (s > 100000) { return s }
+      break
+    case 229:
+      s = s + 229
+      if (s > 100000) { return s }
+      break
+    case 230:
+      s = s + 230
+      if (s > 100000) { return s }
+      break
+    case 231:
+      s = s + 231
+      if (s > 100000) { return s }
+      break
+    case 232:
+      s = s + 232
+      if (s > 100000) { return s }
+      break
+    case 233:
+      s = s + 233
+      if (s > 100000) { return s }
+      break
+    case 234:
+      s = s + 234
+      if (s > 100000) { return s }
+      break
+    case 235:
+      s = s + 235
+      if (s > 100000) { return s }
+      break
+    case 236:
+      s = s + 236
+      if (s > 100000) { return s }
+      break
+    case 237:
+      s = s + 237
+      if (s > 100000) { return s }
+      break
+    case 238:
+      s = s + 238
+      if (s > 100000) { return s }
+      break
+    case 239:
+      s = s + 239
+      if (s > 100000) { return s }
+      break
+    case 240:
+      s = s + 240
+      if (s > 100000) { return s }
+      break
+    case 241:
+      s = s + 241
+      if (s > 100000) { return s }
+      break
+    case 242:
+      s = s + 242
+      if (s > 100000) { return s }
+      break
+    case 243:
+      s = s + 243
+      if (s > 100000) { return s }
+      break
+    case 244:
+      s = s + 244
+      if (s > 100000) { return s }
+      break
+    case 245:
+      s = s + 245
+      if (s > 100000) { return s }
+      break
+    case 246:
+      s = s + 246
+      if (s > 100000) { return s }
+      break
+    case 247:
+      s = s + 247
+      if (s > 100000) { return s }
+      break
+    case 248:
+      s = s + 248
+      if (s > 100000) { return s }
+      break
+    case 249:
+      s = s + 249
+      if (s > 100000) { return s }
+      break
+    case 250:
+      s = s + 250
+      if (s > 100000) { return s }
+      break
+    case 251:
+      s = s + 251
+      if (s > 100000) { return s }
+      break
+    case 252:
+      s = s + 252
+      if (s > 100000) { return s }
+      break
+    case 253:
+      s = s + 253
+      if (s > 100000) { return s }
+      break
+    case 254:
+      s = s + 254
+      if (s > 100000) { return s }
+      break
+    case 255:
+      s = s + 255
+      if (s > 100000) { return s }
+      break
+    case 256:
+      s = s + 256
+      if (s > 100000) { return s }
+      break
+    case 257:
+      s = s + 257
+      if (s > 100000) { return s }
+      break
+    case 258:
+      s = s + 258
+      if (s > 100000) { return s }
+      break
+    case 259:
+      s = s + 259
+      if (s > 100000) { return s }
+      break
+    case 260:
+      s = s + 260
+      if (s > 100000) { return s }
+      break
+    case 261:
+      s = s + 261
+      if (s > 100000) { return s }
+      break
+    case 262:
+      s = s + 262
+      if (s > 100000) { return s }
+      break
+    case 263:
+      s = s + 263
+      if (s > 100000) { return s }
+      break
+    case 264:
+      s = s + 264
+      if (s > 100000) { return s }
+      break
+    case 265:
+      s = s + 265
+      if (s > 100000) { return s }
+      break
+    case 266:
+      s = s + 266
+      if (s > 100000) { return s }
+      break
+    case 267:
+      s = s + 267
+      if (s > 100000) { return s }
+      break
+    case 268:
+      s = s + 268
+      if (s > 100000) { return s }
+      break
+    case 269:
+      s = s + 269
+      if (s > 100000) { return s }
+      break
+    case 270:
+      s = s + 270
+      if (s > 100000) { return s }
+      break
+    case 271:
+      s = s + 271
+      if (s > 100000) { return s }
+      break
+    case 272:
+      s = s + 272
+      if (s > 100000) { return s }
+      break
+    case 273:
+      s = s + 273
+      if (s > 100000) { return s }
+      break
+    case 274:
+      s = s + 274
+      if (s > 100000) { return s }
+      break
+    case 275:
+      s = s + 275
+      if (s > 100000) { return s }
+      break
+    case 276:
+      s = s + 276
+      if (s > 100000) { return s }
+      break
+    case 277:
+      s = s + 277
+      if (s > 100000) { return s }
+      break
+    case 278:
+      s = s + 278
+      if (s > 100000) { return s }
+      break
+    case 279:
+      s = s + 279
+      if (s > 100000) { return s }
+      break
+    case 280:
+      s = s + 280
+      if (s > 100000) { return s }
+      break
+    case 281:
+      s = s + 281
+      if (s > 100000) { return s }
+      break
+    case 282:
+      s = s + 282
+      if (s > 100000) { return s }
+      break
+    case 283:
+      s = s + 283
+      if (s > 100000) { return s }
+      break
+    case 284:
+      s = s + 284
+      if (s > 100000) { return s }
+      break
+    case 285:
+      s = s + 285
+      if (s > 100000) { return s }
+      break
+    case 286:
+      s = s + 286
+      if (s > 100000) { return s }
+      break
+    case 287:
+      s = s + 287
+      if (s > 100000) { return s }
+      break
+    case 288:
+      s = s + 288
+      if (s > 100000) { return s }
+      break
+    case 289:
+      s = s + 289
+      if (s > 100000) { return s }
+      break
+    case 290:
+      s = s + 290
+      if (s > 100000) { return s }
+      break
+    case 291:
+      s = s + 291
+      if (s > 100000) { return s }
+      break
+    case 292:
+      s = s + 292
+      if (s > 100000) { return s }
+      break
+    case 293:
+      s = s + 293
+      if (s > 100000) { return s }
+      break
+    case 294:
+      s = s + 294
+      if (s > 100000) { return s }
+      break
+    case 295:
+      s = s + 295
+      if (s > 100000) { return s }
+      break
+    case 296:
+      s = s + 296
+      if (s > 100000) { return s }
+      break
+    case 297:
+      s = s + 297
+      if (s > 100000) { return s }
+      break
+    case 298:
+      s = s + 298
+      if (s > 100000) { return s }
+      break
+    case 299:
+      s = s + 299
+      if (s > 100000) { return s }
+      break
+    case 300:
+      s = s + 300
+      if (s > 100000) { return s }
+      break
+    case 301:
+      s = s + 301
+      if (s > 100000) { return s }
+      break
+    case 302:
+      s = s + 302
+      if (s > 100000) { return s }
+      break
+    case 303:
+      s = s + 303
+      if (s > 100000) { return s }
+      break
+    case 304:
+      s = s + 304
+      if (s > 100000) { return s }
+      break
+    case 305:
+      s = s + 305
+      if (s > 100000) { return s }
+      break
+    case 306:
+      s = s + 306
+      if (s > 100000) { return s }
+      break
+    case 307:
+      s = s + 307
+      if (s > 100000) { return s }
+      break
+    case 308:
+      s = s + 308
+      if (s > 100000) { return s }
+      break
+    case 309:
+      s = s + 309
+      if (s > 100000) { return s }
+      break
+    case 310:
+      s = s + 310
+      if (s > 100000) { return s }
+      break
+    case 311:
+      s = s + 311
+      if (s > 100000) { return s }
+      break
+    case 312:
+      s = s + 312
+      if (s > 100000) { return s }
+      break
+    case 313:
+      s = s + 313
+      if (s > 100000) { return s }
+      break
+    case 314:
+      s = s + 314
+      if (s > 100000) { return s }
+      break
+    case 315:
+      s = s + 315
+      if (s > 100000) { return s }
+      break
+    case 316:
+      s = s + 316
+      if (s > 100000) { return s }
+      break
+    case 317:
+      s = s + 317
+      if (s > 100000) { return s }
+      break
+    case 318:
+      s = s + 318
+      if (s > 100000) { return s }
+      break
+    case 319:
+      s = s + 319
+      if (s > 100000) { return s }
+      break
+    case 320:
+      s = s + 320
+      if (s > 100000) { return s }
+      break
+    case 321:
+      s = s + 321
+      if (s > 100000) { return s }
+      break
+    case 322:
+      s = s + 322
+      if (s > 100000) { return s }
+      break
+    case 323:
+      s = s + 323
+      if (s > 100000) { return s }
+      break
+    case 324:
+      s = s + 324
+      if (s > 100000) { return s }
+      break
+    case 325:
+      s = s + 325
+      if (s > 100000) { return s }
+      break
+    case 326:
+      s = s + 326
+      if (s > 100000) { return s }
+      break
+    case 327:
+      s = s + 327
+      if (s > 100000) { return s }
+      break
+    case 328:
+      s = s + 328
+      if (s > 100000) { return s }
+      break
+    case 329:
+      s = s + 329
+      if (s > 100000) { return s }
+      break
+    case 330:
+      s = s + 330
+      if (s > 100000) { return s }
+      break
+    case 331:
+      s = s + 331
+      if (s > 100000) { return s }
+      break
+    case 332:
+      s = s + 332
+      if (s > 100000) { return s }
+      break
+    case 333:
+      s = s + 333
+      if (s > 100000) { return s }
+      break
+    case 334:
+      s = s + 334
+      if (s > 100000) { return s }
+      break
+    case 335:
+      s = s + 335
+      if (s > 100000) { return s }
+      break
+    case 336:
+      s = s + 336
+      if (s > 100000) { return s }
+      break
+    case 337:
+      s = s + 337
+      if (s > 100000) { return s }
+      break
+    case 338:
+      s = s + 338
+      if (s > 100000) { return s }
+      break
+    case 339:
+      s = s + 339
+      if (s > 100000) { return s }
+      break
+    case 340:
+      s = s + 340
+      if (s > 100000) { return s }
+      break
+    case 341:
+      s = s + 341
+      if (s > 100000) { return s }
+      break
+    case 342:
+      s = s + 342
+      if (s > 100000) { return s }
+      break
+    case 343:
+      s = s + 343
+      if (s > 100000) { return s }
+      break
+    case 344:
+      s = s + 344
+      if (s > 100000) { return s }
+      break
+    case 345:
+      s = s + 345
+      if (s > 100000) { return s }
+      break
+    case 346:
+      s = s + 346
+      if (s > 100000) { return s }
+      break
+    case 347:
+      s = s + 347
+      if (s > 100000) { return s }
+      break
+    case 348:
+      s = s + 348
+      if (s > 100000) { return s }
+      break
+    case 349:
+      s = s + 349
+      if (s > 100000) { return s }
+      break
+    case 350:
+      s = s + 350
+      if (s > 100000) { return s }
+      break
+    case 351:
+      s = s + 351
+      if (s > 100000) { return s }
+      break
+    case 352:
+      s = s + 352
+      if (s > 100000) { return s }
+      break
+    case 353:
+      s = s + 353
+      if (s > 100000) { return s }
+      break
+    case 354:
+      s = s + 354
+      if (s > 100000) { return s }
+      break
+    case 355:
+      s = s + 355
+      if (s > 100000) { return s }
+      break
+    case 356:
+      s = s + 356
+      if (s > 100000) { return s }
+      break
+    case 357:
+      s = s + 357
+      if (s > 100000) { return s }
+      break
+    case 358:
+      s = s + 358
+      if (s > 100000) { return s }
+      break
+    case 359:
+      s = s + 359
+      if (s > 100000) { return s }
+      break
+    case 360:
+      s = s + 360
+      if (s > 100000) { return s }
+      break
+    case 361:
+      s = s + 361
+      if (s > 100000) { return s }
+      break
+    case 362:
+      s = s + 362
+      if (s > 100000) { return s }
+      break
+    case 363:
+      s = s + 363
+      if (s > 100000) { return s }
+      break
+    case 364:
+      s = s + 364
+      if (s > 100000) { return s }
+      break
+    case 365:
+      s = s + 365
+      if (s > 100000) { return s }
+      break
+    case 366:
+      s = s + 366
+      if (s > 100000) { return s }
+      break
+    case 367:
+      s = s + 367
+      if (s > 100000) { return s }
+      break
+    case 368:
+      s = s + 368
+      if (s > 100000) { return s }
+      break
+    case 369:
+      s = s + 369
+      if (s > 100000) { return s }
+      break
+    case 370:
+      s = s + 370
+      if (s > 100000) { return s }
+      break
+    case 371:
+      s = s + 371
+      if (s > 100000) { return s }
+      break
+    case 372:
+      s = s + 372
+      if (s > 100000) { return s }
+      break
+    case 373:
+      s = s + 373
+      if (s > 100000) { return s }
+      break
+    case 374:
+      s = s + 374
+      if (s > 100000) { return s }
+      break
+    case 375:
+      s = s + 375
+      if (s > 100000) { return s }
+      break
+    case 376:
+      s = s + 376
+      if (s > 100000) { return s }
+      break
+    case 377:
+      s = s + 377
+      if (s > 100000) { return s }
+      break
+    case 378:
+      s = s + 378
+      if (s > 100000) { return s }
+      break
+    case 379:
+      s = s + 379
+      if (s > 100000) { return s }
+      break
+    case 380:
+      s = s + 380
+      if (s > 100000) { return s }
+      break
+    case 381:
+      s = s + 381
+      if (s > 100000) { return s }
+      break
+    case 382:
+      s = s + 382
+      if (s > 100000) { return s }
+      break
+    case 383:
+      s = s + 383
+      if (s > 100000) { return s }
+      break
+    case 384:
+      s = s + 384
+      if (s > 100000) { return s }
+      break
+    case 385:
+      s = s + 385
+      if (s > 100000) { return s }
+      break
+    case 386:
+      s = s + 386
+      if (s > 100000) { return s }
+      break
+    case 387:
+      s = s + 387
+      if (s > 100000) { return s }
+      break
+    case 388:
+      s = s + 388
+      if (s > 100000) { return s }
+      break
+    case 389:
+      s = s + 389
+      if (s > 100000) { return s }
+      break
+    case 390:
+      s = s + 390
+      if (s > 100000) { return s }
+      break
+    case 391:
+      s = s + 391
+      if (s > 100000) { return s }
+      break
+    case 392:
+      s = s + 392
+      if (s > 100000) { return s }
+      break
+    case 393:
+      s = s + 393
+      if (s > 100000) { return s }
+      break
+    case 394:
+      s = s + 394
+      if (s > 100000) { return s }
+      break
+    case 395:
+      s = s + 395
+      if (s > 100000) { return s }
+      break
+    case 396:
+      s = s + 396
+      if (s > 100000) { return s }
+      break
+    case 397:
+      s = s + 397
+      if (s > 100000) { return s }
+      break
+    case 398:
+      s = s + 398
+      if (s > 100000) { return s }
+      break
+    case 399:
+      s = s + 399
+      if (s > 100000) { return s }
+      break
+    default:
+      s = 0
+  }
+  return s
+}
+
+export function swf4690(x: number): number {
+  let s = x
+  switch (x) {
+    case 0:
+      s = s + 0
+      if (s > 100000) { return s }
+      break
+    case 1:
+      s = s + 1
+      if (s > 100000) { return s }
+      break
+    case 2:
+      s = s + 2
+      if (s > 100000) { return s }
+      break
+    case 3:
+      s = s + 3
+      if (s > 100000) { return s }
+      break
+    case 4:
+      s = s + 4
+      if (s > 100000) { return s }
+      break
+    case 5:
+      s = s + 5
+      if (s > 100000) { return s }
+      break
+    case 6:
+      s = s + 6
+      if (s > 100000) { return s }
+      break
+    case 7:
+      s = s + 7
+      if (s > 100000) { return s }
+      break
+    case 8:
+      s = s + 8
+      if (s > 100000) { return s }
+      break
+    case 9:
+      s = s + 9
+      if (s > 100000) { return s }
+      break
+    case 10:
+      s = s + 10
+      if (s > 100000) { return s }
+      break
+    case 11:
+      s = s + 11
+      if (s > 100000) { return s }
+      break
+    case 12:
+      s = s + 12
+      if (s > 100000) { return s }
+      break
+    case 13:
+      s = s + 13
+      if (s > 100000) { return s }
+      break
+    case 14:
+      s = s + 14
+      if (s > 100000) { return s }
+      break
+    case 15:
+      s = s + 15
+      if (s > 100000) { return s }
+      break
+    case 16:
+      s = s + 16
+      if (s > 100000) { return s }
+      break
+    case 17:
+      s = s + 17
+      if (s > 100000) { return s }
+      break
+    case 18:
+      s = s + 18
+      if (s > 100000) { return s }
+      break
+    case 19:
+      s = s + 19
+      if (s > 100000) { return s }
+      break
+    case 20:
+      s = s + 20
+      if (s > 100000) { return s }
+      break
+    case 21:
+      s = s + 21
+      if (s > 100000) { return s }
+      break
+    case 22:
+      s = s + 22
+      if (s > 100000) { return s }
+      break
+    case 23:
+      s = s + 23
+      if (s > 100000) { return s }
+      break
+    case 24:
+      s = s + 24
+      if (s > 100000) { return s }
+      break
+    case 25:
+      s = s + 25
+      if (s > 100000) { return s }
+      break
+    case 26:
+      s = s + 26
+      if (s > 100000) { return s }
+      break
+    case 27:
+      s = s + 27
+      if (s > 100000) { return s }
+      break
+    case 28:
+      s = s + 28
+      if (s > 100000) { return s }
+      break
+    case 29:
+      s = s + 29
+      if (s > 100000) { return s }
+      break
+    case 30:
+      s = s + 30
+      if (s > 100000) { return s }
+      break
+    case 31:
+      s = s + 31
+      if (s > 100000) { return s }
+      break
+    case 32:
+      s = s + 32
+      if (s > 100000) { return s }
+      break
+    case 33:
+      s = s + 33
+      if (s > 100000) { return s }
+      break
+    case 34:
+      s = s + 34
+      if (s > 100000) { return s }
+      break
+    case 35:
+      s = s + 35
+      if (s > 100000) { return s }
+      break
+    case 36:
+      s = s + 36
+      if (s > 100000) { return s }
+      break
+    case 37:
+      s = s + 37
+      if (s > 100000) { return s }
+      break
+    case 38:
+      s = s + 38
+      if (s > 100000) { return s }
+      break
+    case 39:
+      s = s + 39
+      if (s > 100000) { return s }
+      break
+    case 40:
+      s = s + 40
+      if (s > 100000) { return s }
+      break
+    case 41:
+      s = s + 41
+      if (s > 100000) { return s }
+      break
+    case 42:
+      s = s + 42
+      if (s > 100000) { return s }
+      break
+    case 43:
+      s = s + 43
+      if (s > 100000) { return s }
+      break
+    case 44:
+      s = s + 44
+      if (s > 100000) { return s }
+      break
+    case 45:
+      s = s + 45
+      if (s > 100000) { return s }
+      break
+    case 46:
+      s = s + 46
+      if (s > 100000) { return s }
+      break
+    case 47:
+      s = s + 47
+      if (s > 100000) { return s }
+      break
+    case 48:
+      s = s + 48
+      if (s > 100000) { return s }
+      break
+    case 49:
+      s = s + 49
+      if (s > 100000) { return s }
+      break
+    case 50:
+      s = s + 50
+      if (s > 100000) { return s }
+      break
+    case 51:
+      s = s + 51
+      if (s > 100000) { return s }
+      break
+    case 52:
+      s = s + 52
+      if (s > 100000) { return s }
+      break
+    case 53:
+      s = s + 53
+      if (s > 100000) { return s }
+      break
+    case 54:
+      s = s + 54
+      if (s > 100000) { return s }
+      break
+    case 55:
+      s = s + 55
+      if (s > 100000) { return s }
+      break
+    case 56:
+      s = s + 56
+      if (s > 100000) { return s }
+      break
+    case 57:
+      s = s + 57
+      if (s > 100000) { return s }
+      break
+    case 58:
+      s = s + 58
+      if (s > 100000) { return s }
+      break
+    case 59:
+      s = s + 59
+      if (s > 100000) { return s }
+      break
+    case 60:
+      s = s + 60
+      if (s > 100000) { return s }
+      break
+    case 61:
+      s = s + 61
+      if (s > 100000) { return s }
+      break
+    case 62:
+      s = s + 62
+      if (s > 100000) { return s }
+      break
+    case 63:
+      s = s + 63
+      if (s > 100000) { return s }
+      break
+    case 64:
+      s = s + 64
+      if (s > 100000) { return s }
+      break
+    case 65:
+      s = s + 65
+      if (s > 100000) { return s }
+      break
+    case 66:
+      s = s + 66
+      if (s > 100000) { return s }
+      break
+    case 67:
+      s = s + 67
+      if (s > 100000) { return s }
+      break
+    case 68:
+      s = s + 68
+      if (s > 100000) { return s }
+      break
+    case 69:
+      s = s + 69
+      if (s > 100000) { return s }
+      break
+    case 70:
+      s = s + 70
+      if (s > 100000) { return s }
+      break
+    case 71:
+      s = s + 71
+      if (s > 100000) { return s }
+      break
+    case 72:
+      s = s + 72
+      if (s > 100000) { return s }
+      break
+    case 73:
+      s = s + 73
+      if (s > 100000) { return s }
+      break
+    case 74:
+      s = s + 74
+      if (s > 100000) { return s }
+      break
+    case 75:
+      s = s + 75
+      if (s > 100000) { return s }
+      break
+    case 76:
+      s = s + 76
+      if (s > 100000) { return s }
+      break
+    case 77:
+      s = s + 77
+      if (s > 100000) { return s }
+      break
+    case 78:
+      s = s + 78
+      if (s > 100000) { return s }
+      break
+    case 79:
+      s = s + 79
+      if (s > 100000) { return s }
+      break
+    case 80:
+      s = s + 80
+      if (s > 100000) { return s }
+      break
+    case 81:
+      s = s + 81
+      if (s > 100000) { return s }
+      break
+    case 82:
+      s = s + 82
+      if (s > 100000) { return s }
+      break
+    case 83:
+      s = s + 83
+      if (s > 100000) { return s }
+      break
+    case 84:
+      s = s + 84
+      if (s > 100000) { return s }
+      break
+    case 85:
+      s = s + 85
+      if (s > 100000) { return s }
+      break
+    case 86:
+      s = s + 86
+      if (s > 100000) { return s }
+      break
+    case 87:
+      s = s + 87
+      if (s > 100000) { return s }
+      break
+    case 88:
+      s = s + 88
+      if (s > 100000) { return s }
+      break
+    case 89:
+      s = s + 89
+      if (s > 100000) { return s }
+      break
+    case 90:
+      s = s + 90
+      if (s > 100000) { return s }
+      break
+    case 91:
+      s = s + 91
+      if (s > 100000) { return s }
+      break
+    case 92:
+      s = s + 92
+      if (s > 100000) { return s }
+      break
+    case 93:
+      s = s + 93
+      if (s > 100000) { return s }
+      break
+    case 94:
+      s = s + 94
+      if (s > 100000) { return s }
+      break
+    case 95:
+      s = s + 95
+      if (s > 100000) { return s }
+      break
+    case 96:
+      s = s + 96
+      if (s > 100000) { return s }
+      break
+    case 97:
+      s = s + 97
+      if (s > 100000) { return s }
+      break
+    case 98:
+      s = s + 98
+      if (s > 100000) { return s }
+      break
+    case 99:
+      s = s + 99
+      if (s > 100000) { return s }
+      break
+    case 100:
+      s = s + 100
+      if (s > 100000) { return s }
+      break
+    case 101:
+      s = s + 101
+      if (s > 100000) { return s }
+      break
+    case 102:
+      s = s + 102
+      if (s > 100000) { return s }
+      break
+    case 103:
+      s = s + 103
+      if (s > 100000) { return s }
+      break
+    case 104:
+      s = s + 104
+      if (s > 100000) { return s }
+      break
+    case 105:
+      s = s + 105
+      if (s > 100000) { return s }
+      break
+    case 106:
+      s = s + 106
+      if (s > 100000) { return s }
+      break
+    case 107:
+      s = s + 107
+      if (s > 100000) { return s }
+      break
+    case 108:
+      s = s + 108
+      if (s > 100000) { return s }
+      break
+    case 109:
+      s = s + 109
+      if (s > 100000) { return s }
+      break
+    case 110:
+      s = s + 110
+      if (s > 100000) { return s }
+      break
+    case 111:
+      s = s + 111
+      if (s > 100000) { return s }
+      break
+    case 112:
+      s = s + 112
+      if (s > 100000) { return s }
+      break
+    case 113:
+      s = s + 113
+      if (s > 100000) { return s }
+      break
+    case 114:
+      s = s + 114
+      if (s > 100000) { return s }
+      break
+    case 115:
+      s = s + 115
+      if (s > 100000) { return s }
+      break
+    case 116:
+      s = s + 116
+      if (s > 100000) { return s }
+      break
+    case 117:
+      s = s + 117
+      if (s > 100000) { return s }
+      break
+    case 118:
+      s = s + 118
+      if (s > 100000) { return s }
+      break
+    case 119:
+      s = s + 119
+      if (s > 100000) { return s }
+      break
+    case 120:
+      s = s + 120
+      if (s > 100000) { return s }
+      break
+    case 121:
+      s = s + 121
+      if (s > 100000) { return s }
+      break
+    case 122:
+      s = s + 122
+      if (s > 100000) { return s }
+      break
+    case 123:
+      s = s + 123
+      if (s > 100000) { return s }
+      break
+    case 124:
+      s = s + 124
+      if (s > 100000) { return s }
+      break
+    case 125:
+      s = s + 125
+      if (s > 100000) { return s }
+      break
+    case 126:
+      s = s + 126
+      if (s > 100000) { return s }
+      break
+    case 127:
+      s = s + 127
+      if (s > 100000) { return s }
+      break
+    case 128:
+      s = s + 128
+      if (s > 100000) { return s }
+      break
+    case 129:
+      s = s + 129
+      if (s > 100000) { return s }
+      break
+    case 130:
+      s = s + 130
+      if (s > 100000) { return s }
+      break
+    case 131:
+      s = s + 131
+      if (s > 100000) { return s }
+      break
+    case 132:
+      s = s + 132
+      if (s > 100000) { return s }
+      break
+    case 133:
+      s = s + 133
+      if (s > 100000) { return s }
+      break
+    case 134:
+      s = s + 134
+      if (s > 100000) { return s }
+      break
+    case 135:
+      s = s + 135
+      if (s > 100000) { return s }
+      break
+    case 136:
+      s = s + 136
+      if (s > 100000) { return s }
+      break
+    case 137:
+      s = s + 137
+      if (s > 100000) { return s }
+      break
+    case 138:
+      s = s + 138
+      if (s > 100000) { return s }
+      break
+    case 139:
+      s = s + 139
+      if (s > 100000) { return s }
+      break
+    case 140:
+      s = s + 140
+      if (s > 100000) { return s }
+      break
+    case 141:
+      s = s + 141
+      if (s > 100000) { return s }
+      break
+    case 142:
+      s = s + 142
+      if (s > 100000) { return s }
+      break
+    case 143:
+      s = s + 143
+      if (s > 100000) { return s }
+      break
+    case 144:
+      s = s + 144
+      if (s > 100000) { return s }
+      break
+    case 145:
+      s = s + 145
+      if (s > 100000) { return s }
+      break
+    case 146:
+      s = s + 146
+      if (s > 100000) { return s }
+      break
+    case 147:
+      s = s + 147
+      if (s > 100000) { return s }
+      break
+    case 148:
+      s = s + 148
+      if (s > 100000) { return s }
+      break
+    case 149:
+      s = s + 149
+      if (s > 100000) { return s }
+      break
+    case 150:
+      s = s + 150
+      if (s > 100000) { return s }
+      break
+    case 151:
+      s = s + 151
+      if (s > 100000) { return s }
+      break
+    case 152:
+      s = s + 152
+      if (s > 100000) { return s }
+      break
+    case 153:
+      s = s + 153
+      if (s > 100000) { return s }
+      break
+    case 154:
+      s = s + 154
+      if (s > 100000) { return s }
+      break
+    case 155:
+      s = s + 155
+      if (s > 100000) { return s }
+      break
+    case 156:
+      s = s + 156
+      if (s > 100000) { return s }
+      break
+    case 157:
+      s = s + 157
+      if (s > 100000) { return s }
+      break
+    case 158:
+      s = s + 158
+      if (s > 100000) { return s }
+      break
+    case 159:
+      s = s + 159
+      if (s > 100000) { return s }
+      break
+    case 160:
+      s = s + 160
+      if (s > 100000) { return s }
+      break
+    case 161:
+      s = s + 161
+      if (s > 100000) { return s }
+      break
+    case 162:
+      s = s + 162
+      if (s > 100000) { return s }
+      break
+    case 163:
+      s = s + 163
+      if (s > 100000) { return s }
+      break
+    case 164:
+      s = s + 164
+      if (s > 100000) { return s }
+      break
+    case 165:
+      s = s + 165
+      if (s > 100000) { return s }
+      break
+    case 166:
+      s = s + 166
+      if (s > 100000) { return s }
+      break
+    case 167:
+      s = s + 167
+      if (s > 100000) { return s }
+      break
+    case 168:
+      s = s + 168
+      if (s > 100000) { return s }
+      break
+    case 169:
+      s = s + 169
+      if (s > 100000) { return s }
+      break
+    case 170:
+      s = s + 170
+      if (s > 100000) { return s }
+      break
+    case 171:
+      s = s + 171
+      if (s > 100000) { return s }
+      break
+    case 172:
+      s = s + 172
+      if (s > 100000) { return s }
+      break
+    case 173:
+      s = s + 173
+      if (s > 100000) { return s }
+      break
+    case 174:
+      s = s + 174
+      if (s > 100000) { return s }
+      break
+    case 175:
+      s = s + 175
+      if (s > 100000) { return s }
+      break
+    case 176:
+      s = s + 176
+      if (s > 100000) { return s }
+      break
+    case 177:
+      s = s + 177
+      if (s > 100000) { return s }
+      break
+    case 178:
+      s = s + 178
+      if (s > 100000) { return s }
+      break
+    case 179:
+      s = s + 179
+      if (s > 100000) { return s }
+      break
+    case 180:
+      s = s + 180
+      if (s > 100000) { return s }
+      break
+    case 181:
+      s = s + 181
+      if (s > 100000) { return s }
+      break
+    case 182:
+      s = s + 182
+      if (s > 100000) { return s }
+      break
+    case 183:
+      s = s + 183
+      if (s > 100000) { return s }
+      break
+    case 184:
+      s = s + 184
+      if (s > 100000) { return s }
+      break
+    case 185:
+      s = s + 185
+      if (s > 100000) { return s }
+      break
+    case 186:
+      s = s + 186
+      if (s > 100000) { return s }
+      break
+    case 187:
+      s = s + 187
+      if (s > 100000) { return s }
+      break
+    case 188:
+      s = s + 188
+      if (s > 100000) { return s }
+      break
+    case 189:
+      s = s + 189
+      if (s > 100000) { return s }
+      break
+    case 190:
+      s = s + 190
+      if (s > 100000) { return s }
+      break
+    case 191:
+      s = s + 191
+      if (s > 100000) { return s }
+      break
+    case 192:
+      s = s + 192
+      if (s > 100000) { return s }
+      break
+    case 193:
+      s = s + 193
+      if (s > 100000) { return s }
+      break
+    case 194:
+      s = s + 194
+      if (s > 100000) { return s }
+      break
+    case 195:
+      s = s + 195
+      if (s > 100000) { return s }
+      break
+    case 196:
+      s = s + 196
+      if (s > 100000) { return s }
+      break
+    case 197:
+      s = s + 197
+      if (s > 100000) { return s }
+      break
+    case 198:
+      s = s + 198
+      if (s > 100000) { return s }
+      break
+    case 199:
+      s = s + 199
+      if (s > 100000) { return s }
+      break
+    case 200:
+      s = s + 200
+      if (s > 100000) { return s }
+      break
+    case 201:
+      s = s + 201
+      if (s > 100000) { return s }
+      break
+    case 202:
+      s = s + 202
+      if (s > 100000) { return s }
+      break
+    case 203:
+      s = s + 203
+      if (s > 100000) { return s }
+      break
+    case 204:
+      s = s + 204
+      if (s > 100000) { return s }
+      break
+    case 205:
+      s = s + 205
+      if (s > 100000) { return s }
+      break
+    case 206:
+      s = s + 206
+      if (s > 100000) { return s }
+      break
+    case 207:
+      s = s + 207
+      if (s > 100000) { return s }
+      break
+    case 208:
+      s = s + 208
+      if (s > 100000) { return s }
+      break
+    case 209:
+      s = s + 209
+      if (s > 100000) { return s }
+      break
+    case 210:
+      s = s + 210
+      if (s > 100000) { return s }
+      break
+    case 211:
+      s = s + 211
+      if (s > 100000) { return s }
+      break
+    case 212:
+      s = s + 212
+      if (s > 100000) { return s }
+      break
+    case 213:
+      s = s + 213
+      if (s > 100000) { return s }
+      break
+    case 214:
+      s = s + 214
+      if (s > 100000) { return s }
+      break
+    case 215:
+      s = s + 215
+      if (s > 100000) { return s }
+      break
+    case 216:
+      s = s + 216
+      if (s > 100000) { return s }
+      break
+    case 217:
+      s = s + 217
+      if (s > 100000) { return s }
+      break
+    case 218:
+      s = s + 218
+      if (s > 100000) { return s }
+      break
+    case 219:
+      s = s + 219
+      if (s > 100000) { return s }
+      break
+    case 220:
+      s = s + 220
+      if (s > 100000) { return s }
+      break
+    case 221:
+      s = s + 221
+      if (s > 100000) { return s }
+      break
+    case 222:
+      s = s + 222
+      if (s > 100000) { return s }
+      break
+    case 223:
+      s = s + 223
+      if (s > 100000) { return s }
+      break
+    case 224:
+      s = s + 224
+      if (s > 100000) { return s }
+      break
+    case 225:
+      s = s + 225
+      if (s > 100000) { return s }
+      break
+    case 226:
+      s = s + 226
+      if (s > 100000) { return s }
+      break
+    case 227:
+      s = s + 227
+      if (s > 100000) { return s }
+      break
+    case 228:
+      s = s + 228
+      if (s > 100000) { return s }
+      break
+    case 229:
+      s = s + 229
+      if (s > 100000) { return s }
+      break
+    case 230:
+      s = s + 230
+      if (s > 100000) { return s }
+      break
+    case 231:
+      s = s + 231
+      if (s > 100000) { return s }
+      break
+    case 232:
+      s = s + 232
+      if (s > 100000) { return s }
+      break
+    case 233:
+      s = s + 233
+      if (s > 100000) { return s }
+      break
+    case 234:
+      s = s + 234
+      if (s > 100000) { return s }
+      break
+    case 235:
+      s = s + 235
+      if (s > 100000) { return s }
+      break
+    case 236:
+      s = s + 236
+      if (s > 100000) { return s }
+      break
+    case 237:
+      s = s + 237
+      if (s > 100000) { return s }
+      break
+    case 238:
+      s = s + 238
+      if (s > 100000) { return s }
+      break
+    case 239:
+      s = s + 239
+      if (s > 100000) { return s }
+      break
+    case 240:
+      s = s + 240
+      if (s > 100000) { return s }
+      break
+    case 241:
+      s = s + 241
+      if (s > 100000) { return s }
+      break
+    case 242:
+      s = s + 242
+      if (s > 100000) { return s }
+      break
+    case 243:
+      s = s + 243
+      if (s > 100000) { return s }
+      break
+    case 244:
+      s = s + 244
+      if (s > 100000) { return s }
+      break
+    case 245:
+      s = s + 245
+      if (s > 100000) { return s }
+      break
+    case 246:
+      s = s + 246
+      if (s > 100000) { return s }
+      break
+    case 247:
+      s = s + 247
+      if (s > 100000) { return s }
+      break
+    case 248:
+      s = s + 248
+      if (s > 100000) { return s }
+      break
+    case 249:
+      s = s + 249
+      if (s > 100000) { return s }
+      break
+    case 250:
+      s = s + 250
+      if (s > 100000) { return s }
+      break
+    case 251:
+      s = s + 251
+      if (s > 100000) { return s }
+      break
+    case 252:
+      s = s + 252
+      if (s > 100000) { return s }
+      break
+    case 253:
+      s = s + 253
+      if (s > 100000) { return s }
+      break
+    case 254:
+      s = s + 254
+      if (s > 100000) { return s }
+      break
+    case 255:
+      s = s + 255
+      if (s > 100000) { return s }
+      break
+    case 256:
+      s = s + 256
+      if (s > 100000) { return s }
+      break
+    case 257:
+      s = s + 257
+      if (s > 100000) { return s }
+      break
+    case 258:
+      s = s + 258
+      if (s > 100000) { return s }
+      break
+    case 259:
+      s = s + 259
+      if (s > 100000) { return s }
+      break
+    case 260:
+      s = s + 260
+      if (s > 100000) { return s }
+      break
+    case 261:
+      s = s + 261
+      if (s > 100000) { return s }
+      break
+    case 262:
+      s = s + 262
+      if (s > 100000) { return s }
+      break
+    case 263:
+      s = s + 263
+      if (s > 100000) { return s }
+      break
+    case 264:
+      s = s + 264
+      if (s > 100000) { return s }
+      break
+    case 265:
+      s = s + 265
+      if (s > 100000) { return s }
+      break
+    case 266:
+      s = s + 266
+      if (s > 100000) { return s }
+      break
+    case 267:
+      s = s + 267
+      if (s > 100000) { return s }
+      break
+    case 268:
+      s = s + 268
+      if (s > 100000) { return s }
+      break
+    case 269:
+      s = s + 269
+      if (s > 100000) { return s }
+      break
+    case 270:
+      s = s + 270
+      if (s > 100000) { return s }
+      break
+    case 271:
+      s = s + 271
+      if (s > 100000) { return s }
+      break
+    case 272:
+      s = s + 272
+      if (s > 100000) { return s }
+      break
+    case 273:
+      s = s + 273
+      if (s > 100000) { return s }
+      break
+    case 274:
+      s = s + 274
+      if (s > 100000) { return s }
+      break
+    case 275:
+      s = s + 275
+      if (s > 100000) { return s }
+      break
+    case 276:
+      s = s + 276
+      if (s > 100000) { return s }
+      break
+    case 277:
+      s = s + 277
+      if (s > 100000) { return s }
+      break
+    case 278:
+      s = s + 278
+      if (s > 100000) { return s }
+      break
+    case 279:
+      s = s + 279
+      if (s > 100000) { return s }
+      break
+    case 280:
+      s = s + 280
+      if (s > 100000) { return s }
+      break
+    case 281:
+      s = s + 281
+      if (s > 100000) { return s }
+      break
+    case 282:
+      s = s + 282
+      if (s > 100000) { return s }
+      break
+    case 283:
+      s = s + 283
+      if (s > 100000) { return s }
+      break
+    case 284:
+      s = s + 284
+      if (s > 100000) { return s }
+      break
+    case 285:
+      s = s + 285
+      if (s > 100000) { return s }
+      break
+    case 286:
+      s = s + 286
+      if (s > 100000) { return s }
+      break
+    case 287:
+      s = s + 287
+      if (s > 100000) { return s }
+      break
+    case 288:
+      s = s + 288
+      if (s > 100000) { return s }
+      break
+    case 289:
+      s = s + 289
+      if (s > 100000) { return s }
+      break
+    case 290:
+      s = s + 290
+      if (s > 100000) { return s }
+      break
+    case 291:
+      s = s + 291
+      if (s > 100000) { return s }
+      break
+    case 292:
+      s = s + 292
+      if (s > 100000) { return s }
+      break
+    case 293:
+      s = s + 293
+      if (s > 100000) { return s }
+      break
+    case 294:
+      s = s + 294
+      if (s > 100000) { return s }
+      break
+    case 295:
+      s = s + 295
+      if (s > 100000) { return s }
+      break
+    case 296:
+      s = s + 296
+      if (s > 100000) { return s }
+      break
+    case 297:
+      s = s + 297
+      if (s > 100000) { return s }
+      break
+    case 298:
+      s = s + 298
+      if (s > 100000) { return s }
+      break
+    case 299:
+      s = s + 299
+      if (s > 100000) { return s }
+      break
+    case 300:
+      s = s + 300
+      if (s > 100000) { return s }
+      break
+    case 301:
+      s = s + 301
+      if (s > 100000) { return s }
+      break
+    case 302:
+      s = s + 302
+      if (s > 100000) { return s }
+      break
+    case 303:
+      s = s + 303
+      if (s > 100000) { return s }
+      break
+    case 304:
+      s = s + 304
+      if (s > 100000) { return s }
+      break
+    case 305:
+      s = s + 305
+      if (s > 100000) { return s }
+      break
+    case 306:
+      s = s + 306
+      if (s > 100000) { return s }
+      break
+    case 307:
+      s = s + 307
+      if (s > 100000) { return s }
+      break
+    case 308:
+      s = s + 308
+      if (s > 100000) { return s }
+      break
+    case 309:
+      s = s + 309
+      if (s > 100000) { return s }
+      break
+    case 310:
+      s = s + 310
+      if (s > 100000) { return s }
+      break
+    case 311:
+      s = s + 311
+      if (s > 100000) { return s }
+      break
+    case 312:
+      s = s + 312
+      if (s > 100000) { return s }
+      break
+    case 313:
+      s = s + 313
+      if (s > 100000) { return s }
+      break
+    case 314:
+      s = s + 314
+      if (s > 100000) { return s }
+      break
+    case 315:
+      s = s + 315
+      if (s > 100000) { return s }
+      break
+    case 316:
+      s = s + 316
+      if (s > 100000) { return s }
+      break
+    case 317:
+      s = s + 317
+      if (s > 100000) { return s }
+      break
+    case 318:
+      s = s + 318
+      if (s > 100000) { return s }
+      break
+    case 319:
+      s = s + 319
+      if (s > 100000) { return s }
+      break
+    case 320:
+      s = s + 320
+      if (s > 100000) { return s }
+      break
+    case 321:
+      s = s + 321
+      if (s > 100000) { return s }
+      break
+    case 322:
+      s = s + 322
+      if (s > 100000) { return s }
+      break
+    case 323:
+      s = s + 323
+      if (s > 100000) { return s }
+      break
+    case 324:
+      s = s + 324
+      if (s > 100000) { return s }
+      break
+    case 325:
+      s = s + 325
+      if (s > 100000) { return s }
+      break
+    case 326:
+      s = s + 326
+      if (s > 100000) { return s }
+      break
+    case 327:
+      s = s + 327
+      if (s > 100000) { return s }
+      break
+    case 328:
+      s = s + 328
+      if (s > 100000) { return s }
+      break
+    case 329:
+      s = s + 329
+      if (s > 100000) { return s }
+      break
+    case 330:
+      s = s + 330
+      if (s > 100000) { return s }
+      break
+    case 331:
+      s = s + 331
+      if (s > 100000) { return s }
+      break
+    case 332:
+      s = s + 332
+      if (s > 100000) { return s }
+      break
+    case 333:
+      s = s + 333
+      if (s > 100000) { return s }
+      break
+    case 334:
+      s = s + 334
+      if (s > 100000) { return s }
+      break
+    case 335:
+      s = s + 335
+      if (s > 100000) { return s }
+      break
+    case 336:
+      s = s + 336
+      if (s > 100000) { return s }
+      break
+    case 337:
+      s = s + 337
+      if (s > 100000) { return s }
+      break
+    case 338:
+      s = s + 338
+      if (s > 100000) { return s }
+      break
+    case 339:
+      s = s + 339
+      if (s > 100000) { return s }
+      break
+    case 340:
+      s = s + 340
+      if (s > 100000) { return s }
+      break
+    case 341:
+      s = s + 341
+      if (s > 100000) { return s }
+      break
+    case 342:
+      s = s + 342
+      if (s > 100000) { return s }
+      break
+    case 343:
+      s = s + 343
+      if (s > 100000) { return s }
+      break
+    case 344:
+      s = s + 344
+      if (s > 100000) { return s }
+      break
+    case 345:
+      s = s + 345
+      if (s > 100000) { return s }
+      break
+    case 346:
+      s = s + 346
+      if (s > 100000) { return s }
+      break
+    case 347:
+      s = s + 347
+      if (s > 100000) { return s }
+      break
+    case 348:
+      s = s + 348
+      if (s > 100000) { return s }
+      break
+    case 349:
+      s = s + 349
+      if (s > 100000) { return s }
+      break
+    case 350:
+      s = s + 350
+      if (s > 100000) { return s }
+      break
+    case 351:
+      s = s + 351
+      if (s > 100000) { return s }
+      break
+    case 352:
+      s = s + 352
+      if (s > 100000) { return s }
+      break
+    case 353:
+      s = s + 353
+      if (s > 100000) { return s }
+      break
+    case 354:
+      s = s + 354
+      if (s > 100000) { return s }
+      break
+    case 355:
+      s = s + 355
+      if (s > 100000) { return s }
+      break
+    case 356:
+      s = s + 356
+      if (s > 100000) { return s }
+      break
+    case 357:
+      s = s + 357
+      if (s > 100000) { return s }
+      break
+    case 358:
+      s = s + 358
+      if (s > 100000) { return s }
+      break
+    case 359:
+      s = s + 359
+      if (s > 100000) { return s }
+      break
+    case 360:
+      s = s + 360
+      if (s > 100000) { return s }
+      break
+    case 361:
+      s = s + 361
+      if (s > 100000) { return s }
+      break
+    case 362:
+      s = s + 362
+      if (s > 100000) { return s }
+      break
+    case 363:
+      s = s + 363
+      if (s > 100000) { return s }
+      break
+    case 364:
+      s = s + 364
+      if (s > 100000) { return s }
+      break
+    case 365:
+      s = s + 365
+      if (s > 100000) { return s }
+      break
+    case 366:
+      s = s + 366
+      if (s > 100000) { return s }
+      break
+    case 367:
+      s = s + 367
+      if (s > 100000) { return s }
+      break
+    case 368:
+      s = s + 368
+      if (s > 100000) { return s }
+      break
+    case 369:
+      s = s + 369
+      if (s > 100000) { return s }
+      break
+    case 370:
+      s = s + 370
+      if (s > 100000) { return s }
+      break
+    case 371:
+      s = s + 371
+      if (s > 100000) { return s }
+      break
+    case 372:
+      s = s + 372
+      if (s > 100000) { return s }
+      break
+    case 373:
+      s = s + 373
+      if (s > 100000) { return s }
+      break
+    case 374:
+      s = s + 374
+      if (s > 100000) { return s }
+      break
+    case 375:
+      s = s + 375
+      if (s > 100000) { return s }
+      break
+    case 376:
+      s = s + 376
+      if (s > 100000) { return s }
+      break
+    case 377:
+      s = s + 377
+      if (s > 100000) { return s }
+      break
+    case 378:
+      s = s + 378
+      if (s > 100000) { return s }
+      break
+    case 379:
+      s = s + 379
+      if (s > 100000) { return s }
+      break
+    case 380:
+      s = s + 380
+      if (s > 100000) { return s }
+      break
+    case 381:
+      s = s + 381
+      if (s > 100000) { return s }
+      break
+    case 382:
+      s = s + 382
+      if (s > 100000) { return s }
+      break
+    case 383:
+      s = s + 383
+      if (s > 100000) { return s }
+      break
+    case 384:
+      s = s + 384
+      if (s > 100000) { return s }
+      break
+    case 385:
+      s = s + 385
+      if (s > 100000) { return s }
+      break
+    case 386:
+      s = s + 386
+      if (s > 100000) { return s }
+      break
+    case 387:
+      s = s + 387
+      if (s > 100000) { return s }
+      break
+    case 388:
+      s = s + 388
+      if (s > 100000) { return s }
+      break
+    case 389:
+      s = s + 389
+      if (s > 100000) { return s }
+      break
+    case 390:
+      s = s + 390
+      if (s > 100000) { return s }
+      break
+    case 391:
+      s = s + 391
+      if (s > 100000) { return s }
+      break
+    case 392:
+      s = s + 392
+      if (s > 100000) { return s }
+      break
+    case 393:
+      s = s + 393
+      if (s > 100000) { return s }
+      break
+    case 394:
+      s = s + 394
+      if (s > 100000) { return s }
+      break
+    case 395:
+      s = s + 395
+      if (s > 100000) { return s }
+      break
+    case 396:
+      s = s + 396
+      if (s > 100000) { return s }
+      break
+    case 397:
+      s = s + 397
+      if (s > 100000) { return s }
+      break
+    case 398:
+      s = s + 398
+      if (s > 100000) { return s }
+      break
+    case 399:
+      s = s + 399
+      if (s > 100000) { return s }
+      break
+    case 400:
+      s = s + 400
+      if (s > 100000) { return s }
+      break
+    case 401:
+      s = s + 401
+      if (s > 100000) { return s }
+      break
+    case 402:
+      s = s + 402
+      if (s > 100000) { return s }
+      break
+    case 403:
+      s = s + 403
+      if (s > 100000) { return s }
+      break
+    case 404:
+      s = s + 404
+      if (s > 100000) { return s }
+      break
+    case 405:
+      s = s + 405
+      if (s > 100000) { return s }
+      break
+    case 406:
+      s = s + 406
+      if (s > 100000) { return s }
+      break
+    case 407:
+      s = s + 407
+      if (s > 100000) { return s }
+      break
+    case 408:
+      s = s + 408
+      if (s > 100000) { return s }
+      break
+    case 409:
+      s = s + 409
+      if (s > 100000) { return s }
+      break
+    case 410:
+      s = s + 410
+      if (s > 100000) { return s }
+      break
+    case 411:
+      s = s + 411
+      if (s > 100000) { return s }
+      break
+    case 412:
+      s = s + 412
+      if (s > 100000) { return s }
+      break
+    case 413:
+      s = s + 413
+      if (s > 100000) { return s }
+      break
+    case 414:
+      s = s + 414
+      if (s > 100000) { return s }
+      break
+    case 415:
+      s = s + 415
+      if (s > 100000) { return s }
+      break
+    case 416:
+      s = s + 416
+      if (s > 100000) { return s }
+      break
+    case 417:
+      s = s + 417
+      if (s > 100000) { return s }
+      break
+    case 418:
+      s = s + 418
+      if (s > 100000) { return s }
+      break
+    case 419:
+      s = s + 419
+      if (s > 100000) { return s }
+      break
+    case 420:
+      s = s + 420
+      if (s > 100000) { return s }
+      break
+    case 421:
+      s = s + 421
+      if (s > 100000) { return s }
+      break
+    case 422:
+      s = s + 422
+      if (s > 100000) { return s }
+      break
+    case 423:
+      s = s + 423
+      if (s > 100000) { return s }
+      break
+    case 424:
+      s = s + 424
+      if (s > 100000) { return s }
+      break
+    case 425:
+      s = s + 425
+      if (s > 100000) { return s }
+      break
+    case 426:
+      s = s + 426
+      if (s > 100000) { return s }
+      break
+    case 427:
+      s = s + 427
+      if (s > 100000) { return s }
+      break
+    case 428:
+      s = s + 428
+      if (s > 100000) { return s }
+      break
+    case 429:
+      s = s + 429
+      if (s > 100000) { return s }
+      break
+    case 430:
+      s = s + 430
+      if (s > 100000) { return s }
+      break
+    case 431:
+      s = s + 431
+      if (s > 100000) { return s }
+      break
+    case 432:
+      s = s + 432
+      if (s > 100000) { return s }
+      break
+    case 433:
+      s = s + 433
+      if (s > 100000) { return s }
+      break
+    case 434:
+      s = s + 434
+      if (s > 100000) { return s }
+      break
+    case 435:
+      s = s + 435
+      if (s > 100000) { return s }
+      break
+    case 436:
+      s = s + 436
+      if (s > 100000) { return s }
+      break
+    case 437:
+      s = s + 437
+      if (s > 100000) { return s }
+      break
+    case 438:
+      s = s + 438
+      if (s > 100000) { return s }
+      break
+    case 439:
+      s = s + 439
+      if (s > 100000) { return s }
+      break
+    case 440:
+      s = s + 440
+      if (s > 100000) { return s }
+      break
+    case 441:
+      s = s + 441
+      if (s > 100000) { return s }
+      break
+    case 442:
+      s = s + 442
+      if (s > 100000) { return s }
+      break
+    case 443:
+      s = s + 443
+      if (s > 100000) { return s }
+      break
+    case 444:
+      s = s + 444
+      if (s > 100000) { return s }
+      break
+    case 445:
+      s = s + 445
+      if (s > 100000) { return s }
+      break
+    case 446:
+      s = s + 446
+      if (s > 100000) { return s }
+      break
+    case 447:
+      s = s + 447
+      if (s > 100000) { return s }
+      break
+    case 448:
+      s = s + 448
+      if (s > 100000) { return s }
+      break
+    case 449:
+      s = s + 449
+      if (s > 100000) { return s }
+      break
+    case 450:
+      s = s + 450
+      if (s > 100000) { return s }
+      break
+    case 451:
+      s = s + 451
+      if (s > 100000) { return s }
+      break
+    case 452:
+      s = s + 452
+      if (s > 100000) { return s }
+      break
+    case 453:
+      s = s + 453
+      if (s > 100000) { return s }
+      break
+    case 454:
+      s = s + 454
+      if (s > 100000) { return s }
+      break
+    case 455:
+      s = s + 455
+      if (s > 100000) { return s }
+      break
+    case 456:
+      s = s + 456
+      if (s > 100000) { return s }
+      break
+    case 457:
+      s = s + 457
+      if (s > 100000) { return s }
+      break
+    case 458:
+      s = s + 458
+      if (s > 100000) { return s }
+      break
+    case 459:
+      s = s + 459
+      if (s > 100000) { return s }
+      break
+    case 460:
+      s = s + 460
+      if (s > 100000) { return s }
+      break
+    case 461:
+      s = s + 461
+      if (s > 100000) { return s }
+      break
+    case 462:
+      s = s + 462
+      if (s > 100000) { return s }
+      break
+    case 463:
+      s = s + 463
+      if (s > 100000) { return s }
+      break
+    case 464:
+      s = s + 464
+      if (s > 100000) { return s }
+      break
+    case 465:
+      s = s + 465
+      if (s > 100000) { return s }
+      break
+    case 466:
+      s = s + 466
+      if (s > 100000) { return s }
+      break
+    case 467:
+      s = s + 467
+      if (s > 100000) { return s }
+      break
+    case 468:
+      s = s + 468
+      if (s > 100000) { return s }
+      break
+    case 469:
+      s = s + 469
+      if (s > 100000) { return s }
+      break
+    case 470:
+      s = s + 470
+      if (s > 100000) { return s }
+      break
+    case 471:
+      s = s + 471
+      if (s > 100000) { return s }
+      break
+    case 472:
+      s = s + 472
+      if (s > 100000) { return s }
+      break
+    case 473:
+      s = s + 473
+      if (s > 100000) { return s }
+      break
+    case 474:
+      s = s + 474
+      if (s > 100000) { return s }
+      break
+    case 475:
+      s = s + 475
+      if (s > 100000) { return s }
+      break
+    case 476:
+      s = s + 476
+      if (s > 100000) { return s }
+      break
+    case 477:
+      s = s + 477
+      if (s > 100000) { return s }
+      break
+    case 478:
+      s = s + 478
+      if (s > 100000) { return s }
+      break
+    case 479:
+      s = s + 479
+      if (s > 100000) { return s }
+      break
+    case 480:
+      s = s + 480
+      if (s > 100000) { return s }
+      break
+    case 481:
+      s = s + 481
+      if (s > 100000) { return s }
+      break
+    case 482:
+      s = s + 482
+      if (s > 100000) { return s }
+      break
+    case 483:
+      s = s + 483
+      if (s > 100000) { return s }
+      break
+    case 484:
+      s = s + 484
+      if (s > 100000) { return s }
+      break
+    case 485:
+      s = s + 485
+      if (s > 100000) { return s }
+      break
+    case 486:
+      s = s + 486
+      if (s > 100000) { return s }
+      break
+    case 487:
+      s = s + 487
+      if (s > 100000) { return s }
+      break
+    case 488:
+      s = s + 488
+      if (s > 100000) { return s }
+      break
+    case 489:
+      s = s + 489
+      if (s > 100000) { return s }
+      break
+    case 490:
+      s = s + 490
+      if (s > 100000) { return s }
+      break
+    case 491:
+      s = s + 491
+      if (s > 100000) { return s }
+      break
+    case 492:
+      s = s + 492
+      if (s > 100000) { return s }
+      break
+    case 493:
+      s = s + 493
+      if (s > 100000) { return s }
+      break
+    case 494:
+      s = s + 494
+      if (s > 100000) { return s }
+      break
+    case 495:
+      s = s + 495
+      if (s > 100000) { return s }
+      break
+    case 496:
+      s = s + 496
+      if (s > 100000) { return s }
+      break
+    case 497:
+      s = s + 497
+      if (s > 100000) { return s }
+      break
+    case 498:
+      s = s + 498
+      if (s > 100000) { return s }
+      break
+    case 499:
+      s = s + 499
+      if (s > 100000) { return s }
+      break
+    case 500:
+      s = s + 500
+      if (s > 100000) { return s }
+      break
+    case 501:
+      s = s + 501
+      if (s > 100000) { return s }
+      break
+    case 502:
+      s = s + 502
+      if (s > 100000) { return s }
+      break
+    case 503:
+      s = s + 503
+      if (s > 100000) { return s }
+      break
+    case 504:
+      s = s + 504
+      if (s > 100000) { return s }
+      break
+    case 505:
+      s = s + 505
+      if (s > 100000) { return s }
+      break
+    case 506:
+      s = s + 506
+      if (s > 100000) { return s }
+      break
+    case 507:
+      s = s + 507
+      if (s > 100000) { return s }
+      break
+    case 508:
+      s = s + 508
+      if (s > 100000) { return s }
+      break
+    case 509:
+      s = s + 509
+      if (s > 100000) { return s }
+      break
+    case 510:
+      s = s + 510
+      if (s > 100000) { return s }
+      break
+    case 511:
+      s = s + 511
+      if (s > 100000) { return s }
+      break
+    case 512:
+      s = s + 512
+      if (s > 100000) { return s }
+      break
+    case 513:
+      s = s + 513
+      if (s > 100000) { return s }
+      break
+    case 514:
+      s = s + 514
+      if (s > 100000) { return s }
+      break
+    case 515:
+      s = s + 515
+      if (s > 100000) { return s }
+      break
+    case 516:
+      s = s + 516
+      if (s > 100000) { return s }
+      break
+    case 517:
+      s = s + 517
+      if (s > 100000) { return s }
+      break
+    case 518:
+      s = s + 518
+      if (s > 100000) { return s }
+      break
+    case 519:
+      s = s + 519
+      if (s > 100000) { return s }
+      break
+    case 520:
+      s = s + 520
+      if (s > 100000) { return s }
+      break
+    case 521:
+      s = s + 521
+      if (s > 100000) { return s }
+      break
+    case 522:
+      s = s + 522
+      if (s > 100000) { return s }
+      break
+    case 523:
+      s = s + 523
+      if (s > 100000) { return s }
+      break
+    case 524:
+      s = s + 524
+      if (s > 100000) { return s }
+      break
+    case 525:
+      s = s + 525
+      if (s > 100000) { return s }
+      break
+    case 526:
+      s = s + 526
+      if (s > 100000) { return s }
+      break
+    case 527:
+      s = s + 527
+      if (s > 100000) { return s }
+      break
+    case 528:
+      s = s + 528
+      if (s > 100000) { return s }
+      break
+    case 529:
+      s = s + 529
+      if (s > 100000) { return s }
+      break
+    case 530:
+      s = s + 530
+      if (s > 100000) { return s }
+      break
+    case 531:
+      s = s + 531
+      if (s > 100000) { return s }
+      break
+    case 532:
+      s = s + 532
+      if (s > 100000) { return s }
+      break
+    case 533:
+      s = s + 533
+      if (s > 100000) { return s }
+      break
+    case 534:
+      s = s + 534
+      if (s > 100000) { return s }
+      break
+    case 535:
+      s = s + 535
+      if (s > 100000) { return s }
+      break
+    case 536:
+      s = s + 536
+      if (s > 100000) { return s }
+      break
+    case 537:
+      s = s + 537
+      if (s > 100000) { return s }
+      break
+    case 538:
+      s = s + 538
+      if (s > 100000) { return s }
+      break
+    case 539:
+      s = s + 539
+      if (s > 100000) { return s }
+      break
+    case 540:
+      s = s + 540
+      if (s > 100000) { return s }
+      break
+    case 541:
+      s = s + 541
+      if (s > 100000) { return s }
+      break
+    case 542:
+      s = s + 542
+      if (s > 100000) { return s }
+      break
+    case 543:
+      s = s + 543
+      if (s > 100000) { return s }
+      break
+    case 544:
+      s = s + 544
+      if (s > 100000) { return s }
+      break
+    case 545:
+      s = s + 545
+      if (s > 100000) { return s }
+      break
+    case 546:
+      s = s + 546
+      if (s > 100000) { return s }
+      break
+    case 547:
+      s = s + 547
+      if (s > 100000) { return s }
+      break
+    case 548:
+      s = s + 548
+      if (s > 100000) { return s }
+      break
+    case 549:
+      s = s + 549
+      if (s > 100000) { return s }
+      break
+    case 550:
+      s = s + 550
+      if (s > 100000) { return s }
+      break
+    case 551:
+      s = s + 551
+      if (s > 100000) { return s }
+      break
+    case 552:
+      s = s + 552
+      if (s > 100000) { return s }
+      break
+    case 553:
+      s = s + 553
+      if (s > 100000) { return s }
+      break
+    case 554:
+      s = s + 554
+      if (s > 100000) { return s }
+      break
+    case 555:
+      s = s + 555
+      if (s > 100000) { return s }
+      break
+    case 556:
+      s = s + 556
+      if (s > 100000) { return s }
+      break
+    case 557:
+      s = s + 557
+      if (s > 100000) { return s }
+      break
+    case 558:
+      s = s + 558
+      if (s > 100000) { return s }
+      break
+    case 559:
+      s = s + 559
+      if (s > 100000) { return s }
+      break
+    case 560:
+      s = s + 560
+      if (s > 100000) { return s }
+      break
+    case 561:
+      s = s + 561
+      if (s > 100000) { return s }
+      break
+    case 562:
+      s = s + 562
+      if (s > 100000) { return s }
+      break
+    case 563:
+      s = s + 563
+      if (s > 100000) { return s }
+      break
+    case 564:
+      s = s + 564
+      if (s > 100000) { return s }
+      break
+    case 565:
+      s = s + 565
+      if (s > 100000) { return s }
+      break
+    case 566:
+      s = s + 566
+      if (s > 100000) { return s }
+      break
+    case 567:
+      s = s + 567
+      if (s > 100000) { return s }
+      break
+    case 568:
+      s = s + 568
+      if (s > 100000) { return s }
+      break
+    case 569:
+      s = s + 569
+      if (s > 100000) { return s }
+      break
+    case 570:
+      s = s + 570
+      if (s > 100000) { return s }
+      break
+    case 571:
+      s = s + 571
+      if (s > 100000) { return s }
+      break
+    case 572:
+      s = s + 572
+      if (s > 100000) { return s }
+      break
+    case 573:
+      s = s + 573
+      if (s > 100000) { return s }
+      break
+    case 574:
+      s = s + 574
+      if (s > 100000) { return s }
+      break
+    case 575:
+      s = s + 575
+      if (s > 100000) { return s }
+      break
+    case 576:
+      s = s + 576
+      if (s > 100000) { return s }
+      break
+    case 577:
+      s = s + 577
+      if (s > 100000) { return s }
+      break
+    case 578:
+      s = s + 578
+      if (s > 100000) { return s }
+      break
+    case 579:
+      s = s + 579
+      if (s > 100000) { return s }
+      break
+    case 580:
+      s = s + 580
+      if (s > 100000) { return s }
+      break
+    case 581:
+      s = s + 581
+      if (s > 100000) { return s }
+      break
+    case 582:
+      s = s + 582
+      if (s > 100000) { return s }
+      break
+    case 583:
+      s = s + 583
+      if (s > 100000) { return s }
+      break
+    case 584:
+      s = s + 584
+      if (s > 100000) { return s }
+      break
+    case 585:
+      s = s + 585
+      if (s > 100000) { return s }
+      break
+    case 586:
+      s = s + 586
+      if (s > 100000) { return s }
+      break
+    case 587:
+      s = s + 587
+      if (s > 100000) { return s }
+      break
+    case 588:
+      s = s + 588
+      if (s > 100000) { return s }
+      break
+    case 589:
+      s = s + 589
+      if (s > 100000) { return s }
+      break
+    case 590:
+      s = s + 590
+      if (s > 100000) { return s }
+      break
+    case 591:
+      s = s + 591
+      if (s > 100000) { return s }
+      break
+    case 592:
+      s = s + 592
+      if (s > 100000) { return s }
+      break
+    case 593:
+      s = s + 593
+      if (s > 100000) { return s }
+      break
+    case 594:
+      s = s + 594
+      if (s > 100000) { return s }
+      break
+    case 595:
+      s = s + 595
+      if (s > 100000) { return s }
+      break
+    case 596:
+      s = s + 596
+      if (s > 100000) { return s }
+      break
+    case 597:
+      s = s + 597
+      if (s > 100000) { return s }
+      break
+    case 598:
+      s = s + 598
+      if (s > 100000) { return s }
+      break
+    case 599:
+      s = s + 599
+      if (s > 100000) { return s }
+      break
+    case 600:
+      s = s + 600
+      if (s > 100000) { return s }
+      break
+    case 601:
+      s = s + 601
+      if (s > 100000) { return s }
+      break
+    case 602:
+      s = s + 602
+      if (s > 100000) { return s }
+      break
+    case 603:
+      s = s + 603
+      if (s > 100000) { return s }
+      break
+    case 604:
+      s = s + 604
+      if (s > 100000) { return s }
+      break
+    case 605:
+      s = s + 605
+      if (s > 100000) { return s }
+      break
+    case 606:
+      s = s + 606
+      if (s > 100000) { return s }
+      break
+    case 607:
+      s = s + 607
+      if (s > 100000) { return s }
+      break
+    case 608:
+      s = s + 608
+      if (s > 100000) { return s }
+      break
+    case 609:
+      s = s + 609
+      if (s > 100000) { return s }
+      break
+    case 610:
+      s = s + 610
+      if (s > 100000) { return s }
+      break
+    case 611:
+      s = s + 611
+      if (s > 100000) { return s }
+      break
+    case 612:
+      s = s + 612
+      if (s > 100000) { return s }
+      break
+    case 613:
+      s = s + 613
+      if (s > 100000) { return s }
+      break
+    case 614:
+      s = s + 614
+      if (s > 100000) { return s }
+      break
+    case 615:
+      s = s + 615
+      if (s > 100000) { return s }
+      break
+    case 616:
+      s = s + 616
+      if (s > 100000) { return s }
+      break
+    case 617:
+      s = s + 617
+      if (s > 100000) { return s }
+      break
+    case 618:
+      s = s + 618
+      if (s > 100000) { return s }
+      break
+    case 619:
+      s = s + 619
+      if (s > 100000) { return s }
+      break
+    case 620:
+      s = s + 620
+      if (s > 100000) { return s }
+      break
+    case 621:
+      s = s + 621
+      if (s > 100000) { return s }
+      break
+    case 622:
+      s = s + 622
+      if (s > 100000) { return s }
+      break
+    case 623:
+      s = s + 623
+      if (s > 100000) { return s }
+      break
+    case 624:
+      s = s + 624
+      if (s > 100000) { return s }
+      break
+    case 625:
+      s = s + 625
+      if (s > 100000) { return s }
+      break
+    case 626:
+      s = s + 626
+      if (s > 100000) { return s }
+      break
+    case 627:
+      s = s + 627
+      if (s > 100000) { return s }
+      break
+    case 628:
+      s = s + 628
+      if (s > 100000) { return s }
+      break
+    case 629:
+      s = s + 629
+      if (s > 100000) { return s }
+      break
+    case 630:
+      s = s + 630
+      if (s > 100000) { return s }
+      break
+    case 631:
+      s = s + 631
+      if (s > 100000) { return s }
+      break
+    case 632:
+      s = s + 632
+      if (s > 100000) { return s }
+      break
+    case 633:
+      s = s + 633
+      if (s > 100000) { return s }
+      break
+    case 634:
+      s = s + 634
+      if (s > 100000) { return s }
+      break
+    case 635:
+      s = s + 635
+      if (s > 100000) { return s }
+      break
+    case 636:
+      s = s + 636
+      if (s > 100000) { return s }
+      break
+    case 637:
+      s = s + 637
+      if (s > 100000) { return s }
+      break
+    case 638:
+      s = s + 638
+      if (s > 100000) { return s }
+      break
+    case 639:
+      s = s + 639
+      if (s > 100000) { return s }
+      break
+    case 640:
+      s = s + 640
+      if (s > 100000) { return s }
+      break
+    case 641:
+      s = s + 641
+      if (s > 100000) { return s }
+      break
+    case 642:
+      s = s + 642
+      if (s > 100000) { return s }
+      break
+    case 643:
+      s = s + 643
+      if (s > 100000) { return s }
+      break
+    case 644:
+      s = s + 644
+      if (s > 100000) { return s }
+      break
+    case 645:
+      s = s + 645
+      if (s > 100000) { return s }
+      break
+    case 646:
+      s = s + 646
+      if (s > 100000) { return s }
+      break
+    case 647:
+      s = s + 647
+      if (s > 100000) { return s }
+      break
+    case 648:
+      s = s + 648
+      if (s > 100000) { return s }
+      break
+    case 649:
+      s = s + 649
+      if (s > 100000) { return s }
+      break
+    case 650:
+      s = s + 650
+      if (s > 100000) { return s }
+      break
+    case 651:
+      s = s + 651
+      if (s > 100000) { return s }
+      break
+    case 652:
+      s = s + 652
+      if (s > 100000) { return s }
+      break
+    case 653:
+      s = s + 653
+      if (s > 100000) { return s }
+      break
+    case 654:
+      s = s + 654
+      if (s > 100000) { return s }
+      break
+    case 655:
+      s = s + 655
+      if (s > 100000) { return s }
+      break
+    case 656:
+      s = s + 656
+      if (s > 100000) { return s }
+      break
+    case 657:
+      s = s + 657
+      if (s > 100000) { return s }
+      break
+    case 658:
+      s = s + 658
+      if (s > 100000) { return s }
+      break
+    case 659:
+      s = s + 659
+      if (s > 100000) { return s }
+      break
+    case 660:
+      s = s + 660
+      if (s > 100000) { return s }
+      break
+    case 661:
+      s = s + 661
+      if (s > 100000) { return s }
+      break
+    case 662:
+      s = s + 662
+      if (s > 100000) { return s }
+      break
+    case 663:
+      s = s + 663
+      if (s > 100000) { return s }
+      break
+    case 664:
+      s = s + 664
+      if (s > 100000) { return s }
+      break
+    case 665:
+      s = s + 665
+      if (s > 100000) { return s }
+      break
+    case 666:
+      s = s + 666
+      if (s > 100000) { return s }
+      break
+    case 667:
+      s = s + 667
+      if (s > 100000) { return s }
+      break
+    case 668:
+      s = s + 668
+      if (s > 100000) { return s }
+      break
+    case 669:
+      s = s + 669
+      if (s > 100000) { return s }
+      break
+    case 670:
+      s = s + 670
+      if (s > 100000) { return s }
+      break
+    case 671:
+      s = s + 671
+      if (s > 100000) { return s }
+      break
+    case 672:
+      s = s + 672
+      if (s > 100000) { return s }
+      break
+    case 673:
+      s = s + 673
+      if (s > 100000) { return s }
+      break
+    case 674:
+      s = s + 674
+      if (s > 100000) { return s }
+      break
+    case 675:
+      s = s + 675
+      if (s > 100000) { return s }
+      break
+    case 676:
+      s = s + 676
+      if (s > 100000) { return s }
+      break
+    case 677:
+      s = s + 677
+      if (s > 100000) { return s }
+      break
+    case 678:
+      s = s + 678
+      if (s > 100000) { return s }
+      break
+    case 679:
+      s = s + 679
+      if (s > 100000) { return s }
+      break
+    case 680:
+      s = s + 680
+      if (s > 100000) { return s }
+      break
+    case 681:
+      s = s + 681
+      if (s > 100000) { return s }
+      break
+    case 682:
+      s = s + 682
+      if (s > 100000) { return s }
+      break
+    case 683:
+      s = s + 683
+      if (s > 100000) { return s }
+      break
+    case 684:
+      s = s + 684
+      if (s > 100000) { return s }
+      break
+    case 685:
+      s = s + 685
+      if (s > 100000) { return s }
+      break
+    case 686:
+      s = s + 686
+      if (s > 100000) { return s }
+      break
+    case 687:
+      s = s + 687
+      if (s > 100000) { return s }
+      break
+    case 688:
+      s = s + 688
+      if (s > 100000) { return s }
+      break
+    case 689:
+      s = s + 689
+      if (s > 100000) { return s }
+      break
+    default:
+      s = 0
+  }
+  return s
+}
+
+export function swdeep100(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50:
+      if (x > -1) { if (x > -2) { if (x > -3) { if (x > -4) { if (x > -5) { if (x > -6) { if (x > -7) { if (x > -8) { if (x > -9) { if (x > -10) { if (x > -11) { if (x > -12) { if (x > -13) { if (x > -14) { if (x > -15) { if (x > -16) { if (x > -17) { if (x > -18) { if (x > -19) { if (x > -20) { if (x > -21) { if (x > -22) { if (x > -23) { if (x > -24) { if (x > -25) { if (x > -26) { if (x > -27) { if (x > -28) { if (x > -29) { if (x > -30) { if (x > -31) { if (x > -32) { if (x > -33) { if (x > -34) { return 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
+      return -7
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    case 90: return 90
+    case 91: return 91
+    case 92: return 92
+    case 93: return 93
+    case 94: return 94
+    case 95: return 95
+    case 96: return 96
+    case 97: return 97
+    case 98:
+      if (x > -1) { if (x > -2) { if (x > -3) { if (x > -4) { if (x > -5) { if (x > -6) { if (x > -7) { if (x > -8) { if (x > -9) { if (x > -10) { if (x > -11) { if (x > -12) { if (x > -13) { if (x > -14) { if (x > -15) { if (x > -16) { if (x > -17) { if (x > -18) { if (x > -19) { if (x > -20) { if (x > -21) { if (x > -22) { if (x > -23) { if (x > -24) { if (x > -25) { if (x > -26) { if (x > -27) { if (x > -28) { if (x > -29) { if (x > -30) { if (x > -31) { if (x > -32) { if (x > -33) { if (x > -34) { return 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
+      return -7
+    case 99: return 99
+    default: return -1
+  }
+}
+
+export function swdeep400(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    case 90: return 90
+    case 91: return 91
+    case 92: return 92
+    case 93: return 93
+    case 94: return 94
+    case 95: return 95
+    case 96: return 96
+    case 97: return 97
+    case 98: return 98
+    case 99: return 99
+    case 100: return 100
+    case 101: return 101
+    case 102: return 102
+    case 103: return 103
+    case 104: return 104
+    case 105: return 105
+    case 106: return 106
+    case 107: return 107
+    case 108: return 108
+    case 109: return 109
+    case 110: return 110
+    case 111: return 111
+    case 112: return 112
+    case 113: return 113
+    case 114: return 114
+    case 115: return 115
+    case 116: return 116
+    case 117: return 117
+    case 118: return 118
+    case 119: return 119
+    case 120: return 120
+    case 121: return 121
+    case 122: return 122
+    case 123: return 123
+    case 124: return 124
+    case 125: return 125
+    case 126: return 126
+    case 127: return 127
+    case 128: return 128
+    case 129: return 129
+    case 130: return 130
+    case 131: return 131
+    case 132: return 132
+    case 133: return 133
+    case 134: return 134
+    case 135: return 135
+    case 136: return 136
+    case 137: return 137
+    case 138: return 138
+    case 139: return 139
+    case 140: return 140
+    case 141: return 141
+    case 142: return 142
+    case 143: return 143
+    case 144: return 144
+    case 145: return 145
+    case 146: return 146
+    case 147: return 147
+    case 148: return 148
+    case 149: return 149
+    case 150: return 150
+    case 151: return 151
+    case 152: return 152
+    case 153: return 153
+    case 154: return 154
+    case 155: return 155
+    case 156: return 156
+    case 157: return 157
+    case 158: return 158
+    case 159: return 159
+    case 160: return 160
+    case 161: return 161
+    case 162: return 162
+    case 163: return 163
+    case 164: return 164
+    case 165: return 165
+    case 166: return 166
+    case 167: return 167
+    case 168: return 168
+    case 169: return 169
+    case 170: return 170
+    case 171: return 171
+    case 172: return 172
+    case 173: return 173
+    case 174: return 174
+    case 175: return 175
+    case 176: return 176
+    case 177: return 177
+    case 178: return 178
+    case 179: return 179
+    case 180: return 180
+    case 181: return 181
+    case 182: return 182
+    case 183: return 183
+    case 184: return 184
+    case 185: return 185
+    case 186: return 186
+    case 187: return 187
+    case 188: return 188
+    case 189: return 189
+    case 190: return 190
+    case 191: return 191
+    case 192: return 192
+    case 193: return 193
+    case 194: return 194
+    case 195: return 195
+    case 196: return 196
+    case 197: return 197
+    case 198: return 198
+    case 199: return 199
+    case 200:
+      if (x > -1) { if (x > -2) { if (x > -3) { if (x > -4) { if (x > -5) { if (x > -6) { if (x > -7) { if (x > -8) { if (x > -9) { if (x > -10) { if (x > -11) { if (x > -12) { if (x > -13) { if (x > -14) { if (x > -15) { if (x > -16) { if (x > -17) { if (x > -18) { if (x > -19) { if (x > -20) { if (x > -21) { if (x > -22) { if (x > -23) { if (x > -24) { if (x > -25) { if (x > -26) { if (x > -27) { if (x > -28) { if (x > -29) { if (x > -30) { if (x > -31) { if (x > -32) { if (x > -33) { if (x > -34) { return 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
+      return -7
+    case 201: return 201
+    case 202: return 202
+    case 203: return 203
+    case 204: return 204
+    case 205: return 205
+    case 206: return 206
+    case 207: return 207
+    case 208: return 208
+    case 209: return 209
+    case 210: return 210
+    case 211: return 211
+    case 212: return 212
+    case 213: return 213
+    case 214: return 214
+    case 215: return 215
+    case 216: return 216
+    case 217: return 217
+    case 218: return 218
+    case 219: return 219
+    case 220: return 220
+    case 221: return 221
+    case 222: return 222
+    case 223: return 223
+    case 224: return 224
+    case 225: return 225
+    case 226: return 226
+    case 227: return 227
+    case 228: return 228
+    case 229: return 229
+    case 230: return 230
+    case 231: return 231
+    case 232: return 232
+    case 233: return 233
+    case 234: return 234
+    case 235: return 235
+    case 236: return 236
+    case 237: return 237
+    case 238: return 238
+    case 239: return 239
+    case 240: return 240
+    case 241: return 241
+    case 242: return 242
+    case 243: return 243
+    case 244: return 244
+    case 245: return 245
+    case 246: return 246
+    case 247: return 247
+    case 248: return 248
+    case 249: return 249
+    case 250: return 250
+    case 251: return 251
+    case 252: return 252
+    case 253: return 253
+    case 254: return 254
+    case 255: return 255
+    case 256: return 256
+    case 257: return 257
+    case 258: return 258
+    case 259: return 259
+    case 260: return 260
+    case 261: return 261
+    case 262: return 262
+    case 263: return 263
+    case 264: return 264
+    case 265: return 265
+    case 266: return 266
+    case 267: return 267
+    case 268: return 268
+    case 269: return 269
+    case 270: return 270
+    case 271: return 271
+    case 272: return 272
+    case 273: return 273
+    case 274: return 274
+    case 275: return 275
+    case 276: return 276
+    case 277: return 277
+    case 278: return 278
+    case 279: return 279
+    case 280: return 280
+    case 281: return 281
+    case 282: return 282
+    case 283: return 283
+    case 284: return 284
+    case 285: return 285
+    case 286: return 286
+    case 287: return 287
+    case 288: return 288
+    case 289: return 289
+    case 290: return 290
+    case 291: return 291
+    case 292: return 292
+    case 293: return 293
+    case 294: return 294
+    case 295: return 295
+    case 296: return 296
+    case 297: return 297
+    case 298: return 298
+    case 299: return 299
+    case 300: return 300
+    case 301: return 301
+    case 302: return 302
+    case 303: return 303
+    case 304: return 304
+    case 305: return 305
+    case 306: return 306
+    case 307: return 307
+    case 308: return 308
+    case 309: return 309
+    case 310: return 310
+    case 311: return 311
+    case 312: return 312
+    case 313: return 313
+    case 314: return 314
+    case 315: return 315
+    case 316: return 316
+    case 317: return 317
+    case 318: return 318
+    case 319: return 319
+    case 320: return 320
+    case 321: return 321
+    case 322: return 322
+    case 323: return 323
+    case 324: return 324
+    case 325: return 325
+    case 326: return 326
+    case 327: return 327
+    case 328: return 328
+    case 329: return 329
+    case 330: return 330
+    case 331: return 331
+    case 332: return 332
+    case 333: return 333
+    case 334: return 334
+    case 335: return 335
+    case 336: return 336
+    case 337: return 337
+    case 338: return 338
+    case 339: return 339
+    case 340: return 340
+    case 341: return 341
+    case 342: return 342
+    case 343: return 343
+    case 344: return 344
+    case 345: return 345
+    case 346: return 346
+    case 347: return 347
+    case 348: return 348
+    case 349: return 349
+    case 350: return 350
+    case 351: return 351
+    case 352: return 352
+    case 353: return 353
+    case 354: return 354
+    case 355: return 355
+    case 356: return 356
+    case 357: return 357
+    case 358: return 358
+    case 359: return 359
+    case 360: return 360
+    case 361: return 361
+    case 362: return 362
+    case 363: return 363
+    case 364: return 364
+    case 365: return 365
+    case 366: return 366
+    case 367: return 367
+    case 368: return 368
+    case 369: return 369
+    case 370: return 370
+    case 371: return 371
+    case 372: return 372
+    case 373: return 373
+    case 374: return 374
+    case 375: return 375
+    case 376: return 376
+    case 377: return 377
+    case 378: return 378
+    case 379: return 379
+    case 380: return 380
+    case 381: return 381
+    case 382: return 382
+    case 383: return 383
+    case 384: return 384
+    case 385: return 385
+    case 386: return 386
+    case 387: return 387
+    case 388: return 388
+    case 389: return 389
+    case 390: return 390
+    case 391: return 391
+    case 392: return 392
+    case 393: return 393
+    case 394: return 394
+    case 395: return 395
+    case 396: return 396
+    case 397: return 397
+    case 398:
+      if (x > -1) { if (x > -2) { if (x > -3) { if (x > -4) { if (x > -5) { if (x > -6) { if (x > -7) { if (x > -8) { if (x > -9) { if (x > -10) { if (x > -11) { if (x > -12) { if (x > -13) { if (x > -14) { if (x > -15) { if (x > -16) { if (x > -17) { if (x > -18) { if (x > -19) { if (x > -20) { if (x > -21) { if (x > -22) { if (x > -23) { if (x > -24) { if (x > -25) { if (x > -26) { if (x > -27) { if (x > -28) { if (x > -29) { if (x > -30) { if (x > -31) { if (x > -32) { if (x > -33) { if (x > -34) { return 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
+      return -7
+    case 399: return 399
+    default: return -1
+  }
+}
+
+export function swdeep690(x: number): number {
+  switch (x) {
+    case 0: return 0
+    case 1: return 1
+    case 2: return 2
+    case 3: return 3
+    case 4: return 4
+    case 5: return 5
+    case 6: return 6
+    case 7: return 7
+    case 8: return 8
+    case 9: return 9
+    case 10: return 10
+    case 11: return 11
+    case 12: return 12
+    case 13: return 13
+    case 14: return 14
+    case 15: return 15
+    case 16: return 16
+    case 17: return 17
+    case 18: return 18
+    case 19: return 19
+    case 20: return 20
+    case 21: return 21
+    case 22: return 22
+    case 23: return 23
+    case 24: return 24
+    case 25: return 25
+    case 26: return 26
+    case 27: return 27
+    case 28: return 28
+    case 29: return 29
+    case 30: return 30
+    case 31: return 31
+    case 32: return 32
+    case 33: return 33
+    case 34: return 34
+    case 35: return 35
+    case 36: return 36
+    case 37: return 37
+    case 38: return 38
+    case 39: return 39
+    case 40: return 40
+    case 41: return 41
+    case 42: return 42
+    case 43: return 43
+    case 44: return 44
+    case 45: return 45
+    case 46: return 46
+    case 47: return 47
+    case 48: return 48
+    case 49: return 49
+    case 50: return 50
+    case 51: return 51
+    case 52: return 52
+    case 53: return 53
+    case 54: return 54
+    case 55: return 55
+    case 56: return 56
+    case 57: return 57
+    case 58: return 58
+    case 59: return 59
+    case 60: return 60
+    case 61: return 61
+    case 62: return 62
+    case 63: return 63
+    case 64: return 64
+    case 65: return 65
+    case 66: return 66
+    case 67: return 67
+    case 68: return 68
+    case 69: return 69
+    case 70: return 70
+    case 71: return 71
+    case 72: return 72
+    case 73: return 73
+    case 74: return 74
+    case 75: return 75
+    case 76: return 76
+    case 77: return 77
+    case 78: return 78
+    case 79: return 79
+    case 80: return 80
+    case 81: return 81
+    case 82: return 82
+    case 83: return 83
+    case 84: return 84
+    case 85: return 85
+    case 86: return 86
+    case 87: return 87
+    case 88: return 88
+    case 89: return 89
+    case 90: return 90
+    case 91: return 91
+    case 92: return 92
+    case 93: return 93
+    case 94: return 94
+    case 95: return 95
+    case 96: return 96
+    case 97: return 97
+    case 98: return 98
+    case 99: return 99
+    case 100: return 100
+    case 101: return 101
+    case 102: return 102
+    case 103: return 103
+    case 104: return 104
+    case 105: return 105
+    case 106: return 106
+    case 107: return 107
+    case 108: return 108
+    case 109: return 109
+    case 110: return 110
+    case 111: return 111
+    case 112: return 112
+    case 113: return 113
+    case 114: return 114
+    case 115: return 115
+    case 116: return 116
+    case 117: return 117
+    case 118: return 118
+    case 119: return 119
+    case 120: return 120
+    case 121: return 121
+    case 122: return 122
+    case 123: return 123
+    case 124: return 124
+    case 125: return 125
+    case 126: return 126
+    case 127: return 127
+    case 128: return 128
+    case 129: return 129
+    case 130: return 130
+    case 131: return 131
+    case 132: return 132
+    case 133: return 133
+    case 134: return 134
+    case 135: return 135
+    case 136: return 136
+    case 137: return 137
+    case 138: return 138
+    case 139: return 139
+    case 140: return 140
+    case 141: return 141
+    case 142: return 142
+    case 143: return 143
+    case 144: return 144
+    case 145: return 145
+    case 146: return 146
+    case 147: return 147
+    case 148: return 148
+    case 149: return 149
+    case 150: return 150
+    case 151: return 151
+    case 152: return 152
+    case 153: return 153
+    case 154: return 154
+    case 155: return 155
+    case 156: return 156
+    case 157: return 157
+    case 158: return 158
+    case 159: return 159
+    case 160: return 160
+    case 161: return 161
+    case 162: return 162
+    case 163: return 163
+    case 164: return 164
+    case 165: return 165
+    case 166: return 166
+    case 167: return 167
+    case 168: return 168
+    case 169: return 169
+    case 170: return 170
+    case 171: return 171
+    case 172: return 172
+    case 173: return 173
+    case 174: return 174
+    case 175: return 175
+    case 176: return 176
+    case 177: return 177
+    case 178: return 178
+    case 179: return 179
+    case 180: return 180
+    case 181: return 181
+    case 182: return 182
+    case 183: return 183
+    case 184: return 184
+    case 185: return 185
+    case 186: return 186
+    case 187: return 187
+    case 188: return 188
+    case 189: return 189
+    case 190: return 190
+    case 191: return 191
+    case 192: return 192
+    case 193: return 193
+    case 194: return 194
+    case 195: return 195
+    case 196: return 196
+    case 197: return 197
+    case 198: return 198
+    case 199: return 199
+    case 200: return 200
+    case 201: return 201
+    case 202: return 202
+    case 203: return 203
+    case 204: return 204
+    case 205: return 205
+    case 206: return 206
+    case 207: return 207
+    case 208: return 208
+    case 209: return 209
+    case 210: return 210
+    case 211: return 211
+    case 212: return 212
+    case 213: return 213
+    case 214: return 214
+    case 215: return 215
+    case 216: return 216
+    case 217: return 217
+    case 218: return 218
+    case 219: return 219
+    case 220: return 220
+    case 221: return 221
+    case 222: return 222
+    case 223: return 223
+    case 224: return 224
+    case 225: return 225
+    case 226: return 226
+    case 227: return 227
+    case 228: return 228
+    case 229: return 229
+    case 230: return 230
+    case 231: return 231
+    case 232: return 232
+    case 233: return 233
+    case 234: return 234
+    case 235: return 235
+    case 236: return 236
+    case 237: return 237
+    case 238: return 238
+    case 239: return 239
+    case 240: return 240
+    case 241: return 241
+    case 242: return 242
+    case 243: return 243
+    case 244: return 244
+    case 245: return 245
+    case 246: return 246
+    case 247: return 247
+    case 248: return 248
+    case 249: return 249
+    case 250: return 250
+    case 251: return 251
+    case 252: return 252
+    case 253: return 253
+    case 254: return 254
+    case 255: return 255
+    case 256: return 256
+    case 257: return 257
+    case 258: return 258
+    case 259: return 259
+    case 260: return 260
+    case 261: return 261
+    case 262: return 262
+    case 263: return 263
+    case 264: return 264
+    case 265: return 265
+    case 266: return 266
+    case 267: return 267
+    case 268: return 268
+    case 269: return 269
+    case 270: return 270
+    case 271: return 271
+    case 272: return 272
+    case 273: return 273
+    case 274: return 274
+    case 275: return 275
+    case 276: return 276
+    case 277: return 277
+    case 278: return 278
+    case 279: return 279
+    case 280: return 280
+    case 281: return 281
+    case 282: return 282
+    case 283: return 283
+    case 284: return 284
+    case 285: return 285
+    case 286: return 286
+    case 287: return 287
+    case 288: return 288
+    case 289: return 289
+    case 290: return 290
+    case 291: return 291
+    case 292: return 292
+    case 293: return 293
+    case 294: return 294
+    case 295: return 295
+    case 296: return 296
+    case 297: return 297
+    case 298: return 298
+    case 299: return 299
+    case 300: return 300
+    case 301: return 301
+    case 302: return 302
+    case 303: return 303
+    case 304: return 304
+    case 305: return 305
+    case 306: return 306
+    case 307: return 307
+    case 308: return 308
+    case 309: return 309
+    case 310: return 310
+    case 311: return 311
+    case 312: return 312
+    case 313: return 313
+    case 314: return 314
+    case 315: return 315
+    case 316: return 316
+    case 317: return 317
+    case 318: return 318
+    case 319: return 319
+    case 320: return 320
+    case 321: return 321
+    case 322: return 322
+    case 323: return 323
+    case 324: return 324
+    case 325: return 325
+    case 326: return 326
+    case 327: return 327
+    case 328: return 328
+    case 329: return 329
+    case 330: return 330
+    case 331: return 331
+    case 332: return 332
+    case 333: return 333
+    case 334: return 334
+    case 335: return 335
+    case 336: return 336
+    case 337: return 337
+    case 338: return 338
+    case 339: return 339
+    case 340: return 340
+    case 341: return 341
+    case 342: return 342
+    case 343: return 343
+    case 344: return 344
+    case 345:
+      if (x > -1) { if (x > -2) { if (x > -3) { if (x > -4) { if (x > -5) { if (x > -6) { if (x > -7) { if (x > -8) { if (x > -9) { if (x > -10) { if (x > -11) { if (x > -12) { if (x > -13) { if (x > -14) { if (x > -15) { if (x > -16) { if (x > -17) { if (x > -18) { if (x > -19) { if (x > -20) { if (x > -21) { if (x > -22) { if (x > -23) { if (x > -24) { if (x > -25) { if (x > -26) { if (x > -27) { if (x > -28) { if (x > -29) { if (x > -30) { if (x > -31) { if (x > -32) { if (x > -33) { if (x > -34) { return 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
+      return -7
+    case 346: return 346
+    case 347: return 347
+    case 348: return 348
+    case 349: return 349
+    case 350: return 350
+    case 351: return 351
+    case 352: return 352
+    case 353: return 353
+    case 354: return 354
+    case 355: return 355
+    case 356: return 356
+    case 357: return 357
+    case 358: return 358
+    case 359: return 359
+    case 360: return 360
+    case 361: return 361
+    case 362: return 362
+    case 363: return 363
+    case 364: return 364
+    case 365: return 365
+    case 366: return 366
+    case 367: return 367
+    case 368: return 368
+    case 369: return 369
+    case 370: return 370
+    case 371: return 371
+    case 372: return 372
+    case 373: return 373
+    case 374: return 374
+    case 375: return 375
+    case 376: return 376
+    case 377: return 377
+    case 378: return 378
+    case 379: return 379
+    case 380: return 380
+    case 381: return 381
+    case 382: return 382
+    case 383: return 383
+    case 384: return 384
+    case 385: return 385
+    case 386: return 386
+    case 387: return 387
+    case 388: return 388
+    case 389: return 389
+    case 390: return 390
+    case 391: return 391
+    case 392: return 392
+    case 393: return 393
+    case 394: return 394
+    case 395: return 395
+    case 396: return 396
+    case 397: return 397
+    case 398: return 398
+    case 399: return 399
+    case 400: return 400
+    case 401: return 401
+    case 402: return 402
+    case 403: return 403
+    case 404: return 404
+    case 405: return 405
+    case 406: return 406
+    case 407: return 407
+    case 408: return 408
+    case 409: return 409
+    case 410: return 410
+    case 411: return 411
+    case 412: return 412
+    case 413: return 413
+    case 414: return 414
+    case 415: return 415
+    case 416: return 416
+    case 417: return 417
+    case 418: return 418
+    case 419: return 419
+    case 420: return 420
+    case 421: return 421
+    case 422: return 422
+    case 423: return 423
+    case 424: return 424
+    case 425: return 425
+    case 426: return 426
+    case 427: return 427
+    case 428: return 428
+    case 429: return 429
+    case 430: return 430
+    case 431: return 431
+    case 432: return 432
+    case 433: return 433
+    case 434: return 434
+    case 435: return 435
+    case 436: return 436
+    case 437: return 437
+    case 438: return 438
+    case 439: return 439
+    case 440: return 440
+    case 441: return 441
+    case 442: return 442
+    case 443: return 443
+    case 444: return 444
+    case 445: return 445
+    case 446: return 446
+    case 447: return 447
+    case 448: return 448
+    case 449: return 449
+    case 450: return 450
+    case 451: return 451
+    case 452: return 452
+    case 453: return 453
+    case 454: return 454
+    case 455: return 455
+    case 456: return 456
+    case 457: return 457
+    case 458: return 458
+    case 459: return 459
+    case 460: return 460
+    case 461: return 461
+    case 462: return 462
+    case 463: return 463
+    case 464: return 464
+    case 465: return 465
+    case 466: return 466
+    case 467: return 467
+    case 468: return 468
+    case 469: return 469
+    case 470: return 470
+    case 471: return 471
+    case 472: return 472
+    case 473: return 473
+    case 474: return 474
+    case 475: return 475
+    case 476: return 476
+    case 477: return 477
+    case 478: return 478
+    case 479: return 479
+    case 480: return 480
+    case 481: return 481
+    case 482: return 482
+    case 483: return 483
+    case 484: return 484
+    case 485: return 485
+    case 486: return 486
+    case 487: return 487
+    case 488: return 488
+    case 489: return 489
+    case 490: return 490
+    case 491: return 491
+    case 492: return 492
+    case 493: return 493
+    case 494: return 494
+    case 495: return 495
+    case 496: return 496
+    case 497: return 497
+    case 498: return 498
+    case 499: return 499
+    case 500: return 500
+    case 501: return 501
+    case 502: return 502
+    case 503: return 503
+    case 504: return 504
+    case 505: return 505
+    case 506: return 506
+    case 507: return 507
+    case 508: return 508
+    case 509: return 509
+    case 510: return 510
+    case 511: return 511
+    case 512: return 512
+    case 513: return 513
+    case 514: return 514
+    case 515: return 515
+    case 516: return 516
+    case 517: return 517
+    case 518: return 518
+    case 519: return 519
+    case 520: return 520
+    case 521: return 521
+    case 522: return 522
+    case 523: return 523
+    case 524: return 524
+    case 525: return 525
+    case 526: return 526
+    case 527: return 527
+    case 528: return 528
+    case 529: return 529
+    case 530: return 530
+    case 531: return 531
+    case 532: return 532
+    case 533: return 533
+    case 534: return 534
+    case 535: return 535
+    case 536: return 536
+    case 537: return 537
+    case 538: return 538
+    case 539: return 539
+    case 540: return 540
+    case 541: return 541
+    case 542: return 542
+    case 543: return 543
+    case 544: return 544
+    case 545: return 545
+    case 546: return 546
+    case 547: return 547
+    case 548: return 548
+    case 549: return 549
+    case 550: return 550
+    case 551: return 551
+    case 552: return 552
+    case 553: return 553
+    case 554: return 554
+    case 555: return 555
+    case 556: return 556
+    case 557: return 557
+    case 558: return 558
+    case 559: return 559
+    case 560: return 560
+    case 561: return 561
+    case 562: return 562
+    case 563: return 563
+    case 564: return 564
+    case 565: return 565
+    case 566: return 566
+    case 567: return 567
+    case 568: return 568
+    case 569: return 569
+    case 570: return 570
+    case 571: return 571
+    case 572: return 572
+    case 573: return 573
+    case 574: return 574
+    case 575: return 575
+    case 576: return 576
+    case 577: return 577
+    case 578: return 578
+    case 579: return 579
+    case 580: return 580
+    case 581: return 581
+    case 582: return 582
+    case 583: return 583
+    case 584: return 584
+    case 585: return 585
+    case 586: return 586
+    case 587: return 587
+    case 588: return 588
+    case 589: return 589
+    case 590: return 590
+    case 591: return 591
+    case 592: return 592
+    case 593: return 593
+    case 594: return 594
+    case 595: return 595
+    case 596: return 596
+    case 597: return 597
+    case 598: return 598
+    case 599: return 599
+    case 600: return 600
+    case 601: return 601
+    case 602: return 602
+    case 603: return 603
+    case 604: return 604
+    case 605: return 605
+    case 606: return 606
+    case 607: return 607
+    case 608: return 608
+    case 609: return 609
+    case 610: return 610
+    case 611: return 611
+    case 612: return 612
+    case 613: return 613
+    case 614: return 614
+    case 615: return 615
+    case 616: return 616
+    case 617: return 617
+    case 618: return 618
+    case 619: return 619
+    case 620: return 620
+    case 621: return 621
+    case 622: return 622
+    case 623: return 623
+    case 624: return 624
+    case 625: return 625
+    case 626: return 626
+    case 627: return 627
+    case 628: return 628
+    case 629: return 629
+    case 630: return 630
+    case 631: return 631
+    case 632: return 632
+    case 633: return 633
+    case 634: return 634
+    case 635: return 635
+    case 636: return 636
+    case 637: return 637
+    case 638: return 638
+    case 639: return 639
+    case 640: return 640
+    case 641: return 641
+    case 642: return 642
+    case 643: return 643
+    case 644: return 644
+    case 645: return 645
+    case 646: return 646
+    case 647: return 647
+    case 648: return 648
+    case 649: return 649
+    case 650: return 650
+    case 651: return 651
+    case 652: return 652
+    case 653: return 653
+    case 654: return 654
+    case 655: return 655
+    case 656: return 656
+    case 657: return 657
+    case 658: return 658
+    case 659: return 659
+    case 660: return 660
+    case 661: return 661
+    case 662: return 662
+    case 663: return 663
+    case 664: return 664
+    case 665: return 665
+    case 666: return 666
+    case 667: return 667
+    case 668: return 668
+    case 669: return 669
+    case 670: return 670
+    case 671: return 671
+    case 672: return 672
+    case 673: return 673
+    case 674: return 674
+    case 675: return 675
+    case 676: return 676
+    case 677: return 677
+    case 678: return 678
+    case 679: return 679
+    case 680: return 680
+    case 681: return 681
+    case 682: return 682
+    case 683: return 683
+    case 684: return 684
+    case 685: return 685
+    case 686: return 686
+    case 687: return 687
+    case 688:
+      if (x > -1) { if (x > -2) { if (x > -3) { if (x > -4) { if (x > -5) { if (x > -6) { if (x > -7) { if (x > -8) { if (x > -9) { if (x > -10) { if (x > -11) { if (x > -12) { if (x > -13) { if (x > -14) { if (x > -15) { if (x > -16) { if (x > -17) { if (x > -18) { if (x > -19) { if (x > -20) { if (x > -21) { if (x > -22) { if (x > -23) { if (x > -24) { if (x > -25) { if (x > -26) { if (x > -27) { if (x > -28) { if (x > -29) { if (x > -30) { if (x > -31) { if (x > -32) { if (x > -33) { if (x > -34) { return 1 } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } }
+      return -7
+    case 689: return 689
+    default: return -1
+  }
+}
+
+export function ladf1340(x: number): number {
+  let s = x
+  if (x === 0) {
+    s = s + 0
+    if (s > 0) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 1) {
+    s = s + 1
+    if (s > 1) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 2) {
+    s = s + 2
+    if (s > 2) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 3) {
+    s = s + 3
+    if (s > 3) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 4) {
+    s = s + 4
+    if (s > 4) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 5) {
+    s = s + 5
+    if (s > 5) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 6) {
+    s = s + 6
+    if (s > 6) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 7) {
+    s = s + 7
+    if (s > 7) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 8) {
+    s = s + 8
+    if (s > 8) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 9) {
+    s = s + 9
+    if (s > 9) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 10) {
+    s = s + 10
+    if (s > 10) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 11) {
+    s = s + 11
+    if (s > 11) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 12) {
+    s = s + 12
+    if (s > 12) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 13) {
+    s = s + 13
+    if (s > 13) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 14) {
+    s = s + 14
+    if (s > 14) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 15) {
+    s = s + 15
+    if (s > 15) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 16) {
+    s = s + 16
+    if (s > 16) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 17) {
+    s = s + 17
+    if (s > 17) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 18) {
+    s = s + 18
+    if (s > 18) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 19) {
+    s = s + 19
+    if (s > 19) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 20) {
+    s = s + 20
+    if (s > 20) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 21) {
+    s = s + 21
+    if (s > 21) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 22) {
+    s = s + 22
+    if (s > 22) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 23) {
+    s = s + 23
+    if (s > 23) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 24) {
+    s = s + 24
+    if (s > 24) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 25) {
+    s = s + 25
+    if (s > 25) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 26) {
+    s = s + 26
+    if (s > 26) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 27) {
+    s = s + 27
+    if (s > 27) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 28) {
+    s = s + 28
+    if (s > 28) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 29) {
+    s = s + 29
+    if (s > 29) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 30) {
+    s = s + 30
+    if (s > 30) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 31) {
+    s = s + 31
+    if (s > 31) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 32) {
+    s = s + 32
+    if (s > 32) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 33) {
+    s = s + 33
+    if (s > 33) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 34) {
+    s = s + 34
+    if (s > 34) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 35) {
+    s = s + 35
+    if (s > 35) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 36) {
+    s = s + 36
+    if (s > 36) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 37) {
+    s = s + 37
+    if (s > 37) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 38) {
+    s = s + 38
+    if (s > 38) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 39) {
+    s = s + 39
+    if (s > 39) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else {
+    return -1
+  }
+}
+
+export function ladf1351(x: number): number {
+  let s = x
+  if (x === 0) {
+    s = s + 0
+    if (s > 0) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 1) {
+    s = s + 1
+    if (s > 1) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 2) {
+    s = s + 2
+    if (s > 2) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 3) {
+    s = s + 3
+    if (s > 3) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 4) {
+    s = s + 4
+    if (s > 4) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 5) {
+    s = s + 5
+    if (s > 5) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 6) {
+    s = s + 6
+    if (s > 6) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 7) {
+    s = s + 7
+    if (s > 7) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 8) {
+    s = s + 8
+    if (s > 8) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 9) {
+    s = s + 9
+    if (s > 9) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 10) {
+    s = s + 10
+    if (s > 10) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 11) {
+    s = s + 11
+    if (s > 11) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 12) {
+    s = s + 12
+    if (s > 12) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 13) {
+    s = s + 13
+    if (s > 13) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 14) {
+    s = s + 14
+    if (s > 14) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 15) {
+    s = s + 15
+    if (s > 15) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 16) {
+    s = s + 16
+    if (s > 16) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 17) {
+    s = s + 17
+    if (s > 17) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 18) {
+    s = s + 18
+    if (s > 18) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 19) {
+    s = s + 19
+    if (s > 19) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 20) {
+    s = s + 20
+    if (s > 20) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 21) {
+    s = s + 21
+    if (s > 21) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 22) {
+    s = s + 22
+    if (s > 22) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 23) {
+    s = s + 23
+    if (s > 23) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 24) {
+    s = s + 24
+    if (s > 24) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 25) {
+    s = s + 25
+    if (s > 25) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 26) {
+    s = s + 26
+    if (s > 26) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 27) {
+    s = s + 27
+    if (s > 27) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 28) {
+    s = s + 28
+    if (s > 28) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 29) {
+    s = s + 29
+    if (s > 29) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 30) {
+    s = s + 30
+    if (s > 30) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 31) {
+    s = s + 31
+    if (s > 31) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 32) {
+    s = s + 32
+    if (s > 32) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 33) {
+    s = s + 33
+    if (s > 33) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 34) {
+    s = s + 34
+    if (s > 34) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 35) {
+    s = s + 35
+    if (s > 35) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 36) {
+    s = s + 36
+    if (s > 36) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 37) {
+    s = s + 37
+    if (s > 37) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 38) {
+    s = s + 38
+    if (s > 38) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 39) {
+    s = s + 39
+    if (s > 39) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 40) {
+    s = s + 40
+    if (s > 40) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 41) {
+    s = s + 41
+    if (s > 41) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 42) {
+    s = s + 42
+    if (s > 42) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 43) {
+    s = s + 43
+    if (s > 43) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 44) {
+    s = s + 44
+    if (s > 44) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 45) {
+    s = s + 45
+    if (s > 45) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 46) {
+    s = s + 46
+    if (s > 46) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 47) {
+    s = s + 47
+    if (s > 47) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 48) {
+    s = s + 48
+    if (s > 48) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 49) {
+    s = s + 49
+    if (s > 49) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 50) {
+    s = s + 50
+    if (s > 50) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else {
+    return -1
+  }
+}
+
+export function ladf1352(x: number): number {
+  let s = x
+  if (x === 0) {
+    s = s + 0
+    if (s > 0) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 1) {
+    s = s + 1
+    if (s > 1) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 2) {
+    s = s + 2
+    if (s > 2) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 3) {
+    s = s + 3
+    if (s > 3) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 4) {
+    s = s + 4
+    if (s > 4) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 5) {
+    s = s + 5
+    if (s > 5) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 6) {
+    s = s + 6
+    if (s > 6) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 7) {
+    s = s + 7
+    if (s > 7) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 8) {
+    s = s + 8
+    if (s > 8) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 9) {
+    s = s + 9
+    if (s > 9) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 10) {
+    s = s + 10
+    if (s > 10) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 11) {
+    s = s + 11
+    if (s > 11) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 12) {
+    s = s + 12
+    if (s > 12) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 13) {
+    s = s + 13
+    if (s > 13) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 14) {
+    s = s + 14
+    if (s > 14) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 15) {
+    s = s + 15
+    if (s > 15) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 16) {
+    s = s + 16
+    if (s > 16) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 17) {
+    s = s + 17
+    if (s > 17) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 18) {
+    s = s + 18
+    if (s > 18) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 19) {
+    s = s + 19
+    if (s > 19) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 20) {
+    s = s + 20
+    if (s > 20) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 21) {
+    s = s + 21
+    if (s > 21) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 22) {
+    s = s + 22
+    if (s > 22) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 23) {
+    s = s + 23
+    if (s > 23) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 24) {
+    s = s + 24
+    if (s > 24) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 25) {
+    s = s + 25
+    if (s > 25) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 26) {
+    s = s + 26
+    if (s > 26) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 27) {
+    s = s + 27
+    if (s > 27) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 28) {
+    s = s + 28
+    if (s > 28) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 29) {
+    s = s + 29
+    if (s > 29) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 30) {
+    s = s + 30
+    if (s > 30) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 31) {
+    s = s + 31
+    if (s > 31) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 32) {
+    s = s + 32
+    if (s > 32) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 33) {
+    s = s + 33
+    if (s > 33) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 34) {
+    s = s + 34
+    if (s > 34) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 35) {
+    s = s + 35
+    if (s > 35) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 36) {
+    s = s + 36
+    if (s > 36) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 37) {
+    s = s + 37
+    if (s > 37) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 38) {
+    s = s + 38
+    if (s > 38) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 39) {
+    s = s + 39
+    if (s > 39) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 40) {
+    s = s + 40
+    if (s > 40) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 41) {
+    s = s + 41
+    if (s > 41) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 42) {
+    s = s + 42
+    if (s > 42) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 43) {
+    s = s + 43
+    if (s > 43) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 44) {
+    s = s + 44
+    if (s > 44) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 45) {
+    s = s + 45
+    if (s > 45) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 46) {
+    s = s + 46
+    if (s > 46) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 47) {
+    s = s + 47
+    if (s > 47) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 48) {
+    s = s + 48
+    if (s > 48) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 49) {
+    s = s + 49
+    if (s > 49) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 50) {
+    s = s + 50
+    if (s > 50) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 51) {
+    s = s + 51
+    if (s > 51) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else {
+    return -1
+  }
+}
+
+export function ladf13120(x: number): number {
+  let s = x
+  if (x === 0) {
+    s = s + 0
+    if (s > 0) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 1) {
+    s = s + 1
+    if (s > 1) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 2) {
+    s = s + 2
+    if (s > 2) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 3) {
+    s = s + 3
+    if (s > 3) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 4) {
+    s = s + 4
+    if (s > 4) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 5) {
+    s = s + 5
+    if (s > 5) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 6) {
+    s = s + 6
+    if (s > 6) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 7) {
+    s = s + 7
+    if (s > 7) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 8) {
+    s = s + 8
+    if (s > 8) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 9) {
+    s = s + 9
+    if (s > 9) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 10) {
+    s = s + 10
+    if (s > 10) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 11) {
+    s = s + 11
+    if (s > 11) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 12) {
+    s = s + 12
+    if (s > 12) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 13) {
+    s = s + 13
+    if (s > 13) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 14) {
+    s = s + 14
+    if (s > 14) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 15) {
+    s = s + 15
+    if (s > 15) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 16) {
+    s = s + 16
+    if (s > 16) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 17) {
+    s = s + 17
+    if (s > 17) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 18) {
+    s = s + 18
+    if (s > 18) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 19) {
+    s = s + 19
+    if (s > 19) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 20) {
+    s = s + 20
+    if (s > 20) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 21) {
+    s = s + 21
+    if (s > 21) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 22) {
+    s = s + 22
+    if (s > 22) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 23) {
+    s = s + 23
+    if (s > 23) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 24) {
+    s = s + 24
+    if (s > 24) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 25) {
+    s = s + 25
+    if (s > 25) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 26) {
+    s = s + 26
+    if (s > 26) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 27) {
+    s = s + 27
+    if (s > 27) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 28) {
+    s = s + 28
+    if (s > 28) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 29) {
+    s = s + 29
+    if (s > 29) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 30) {
+    s = s + 30
+    if (s > 30) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 31) {
+    s = s + 31
+    if (s > 31) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 32) {
+    s = s + 32
+    if (s > 32) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 33) {
+    s = s + 33
+    if (s > 33) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 34) {
+    s = s + 34
+    if (s > 34) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 35) {
+    s = s + 35
+    if (s > 35) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 36) {
+    s = s + 36
+    if (s > 36) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 37) {
+    s = s + 37
+    if (s > 37) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 38) {
+    s = s + 38
+    if (s > 38) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 39) {
+    s = s + 39
+    if (s > 39) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 40) {
+    s = s + 40
+    if (s > 40) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 41) {
+    s = s + 41
+    if (s > 41) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 42) {
+    s = s + 42
+    if (s > 42) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 43) {
+    s = s + 43
+    if (s > 43) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 44) {
+    s = s + 44
+    if (s > 44) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 45) {
+    s = s + 45
+    if (s > 45) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 46) {
+    s = s + 46
+    if (s > 46) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 47) {
+    s = s + 47
+    if (s > 47) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 48) {
+    s = s + 48
+    if (s > 48) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 49) {
+    s = s + 49
+    if (s > 49) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 50) {
+    s = s + 50
+    if (s > 50) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 51) {
+    s = s + 51
+    if (s > 51) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 52) {
+    s = s + 52
+    if (s > 52) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 53) {
+    s = s + 53
+    if (s > 53) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 54) {
+    s = s + 54
+    if (s > 54) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 55) {
+    s = s + 55
+    if (s > 55) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 56) {
+    s = s + 56
+    if (s > 56) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 57) {
+    s = s + 57
+    if (s > 57) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 58) {
+    s = s + 58
+    if (s > 58) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 59) {
+    s = s + 59
+    if (s > 59) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 60) {
+    s = s + 60
+    if (s > 60) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 61) {
+    s = s + 61
+    if (s > 61) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 62) {
+    s = s + 62
+    if (s > 62) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 63) {
+    s = s + 63
+    if (s > 63) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 64) {
+    s = s + 64
+    if (s > 64) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 65) {
+    s = s + 65
+    if (s > 65) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 66) {
+    s = s + 66
+    if (s > 66) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 67) {
+    s = s + 67
+    if (s > 67) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 68) {
+    s = s + 68
+    if (s > 68) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 69) {
+    s = s + 69
+    if (s > 69) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 70) {
+    s = s + 70
+    if (s > 70) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 71) {
+    s = s + 71
+    if (s > 71) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 72) {
+    s = s + 72
+    if (s > 72) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 73) {
+    s = s + 73
+    if (s > 73) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 74) {
+    s = s + 74
+    if (s > 74) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 75) {
+    s = s + 75
+    if (s > 75) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 76) {
+    s = s + 76
+    if (s > 76) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 77) {
+    s = s + 77
+    if (s > 77) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 78) {
+    s = s + 78
+    if (s > 78) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 79) {
+    s = s + 79
+    if (s > 79) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 80) {
+    s = s + 80
+    if (s > 80) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 81) {
+    s = s + 81
+    if (s > 81) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 82) {
+    s = s + 82
+    if (s > 82) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 83) {
+    s = s + 83
+    if (s > 83) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 84) {
+    s = s + 84
+    if (s > 84) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 85) {
+    s = s + 85
+    if (s > 85) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 86) {
+    s = s + 86
+    if (s > 86) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 87) {
+    s = s + 87
+    if (s > 87) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 88) {
+    s = s + 88
+    if (s > 88) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 89) {
+    s = s + 89
+    if (s > 89) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 90) {
+    s = s + 90
+    if (s > 90) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 91) {
+    s = s + 91
+    if (s > 91) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 92) {
+    s = s + 92
+    if (s > 92) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 93) {
+    s = s + 93
+    if (s > 93) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 94) {
+    s = s + 94
+    if (s > 94) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 95) {
+    s = s + 95
+    if (s > 95) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 96) {
+    s = s + 96
+    if (s > 96) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 97) {
+    s = s + 97
+    if (s > 97) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 98) {
+    s = s + 98
+    if (s > 98) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 99) {
+    s = s + 99
+    if (s > 99) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 100) {
+    s = s + 100
+    if (s > 100) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 101) {
+    s = s + 101
+    if (s > 101) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 102) {
+    s = s + 102
+    if (s > 102) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 103) {
+    s = s + 103
+    if (s > 103) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 104) {
+    s = s + 104
+    if (s > 104) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 105) {
+    s = s + 105
+    if (s > 105) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 106) {
+    s = s + 106
+    if (s > 106) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 107) {
+    s = s + 107
+    if (s > 107) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 108) {
+    s = s + 108
+    if (s > 108) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 109) {
+    s = s + 109
+    if (s > 109) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 110) {
+    s = s + 110
+    if (s > 110) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 111) {
+    s = s + 111
+    if (s > 111) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 112) {
+    s = s + 112
+    if (s > 112) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 113) {
+    s = s + 113
+    if (s > 113) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 114) {
+    s = s + 114
+    if (s > 114) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 115) {
+    s = s + 115
+    if (s > 115) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 116) {
+    s = s + 116
+    if (s > 116) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 117) {
+    s = s + 117
+    if (s > 117) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 118) {
+    s = s + 118
+    if (s > 118) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 119) {
+    s = s + 119
+    if (s > 119) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else {
+    return -1
+  }
+}
+
+export function ladf13240(x: number): number {
+  let s = x
+  if (x === 0) {
+    s = s + 0
+    if (s > 0) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 1) {
+    s = s + 1
+    if (s > 1) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 2) {
+    s = s + 2
+    if (s > 2) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 3) {
+    s = s + 3
+    if (s > 3) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 4) {
+    s = s + 4
+    if (s > 4) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 5) {
+    s = s + 5
+    if (s > 5) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 6) {
+    s = s + 6
+    if (s > 6) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 7) {
+    s = s + 7
+    if (s > 7) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 8) {
+    s = s + 8
+    if (s > 8) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 9) {
+    s = s + 9
+    if (s > 9) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 10) {
+    s = s + 10
+    if (s > 10) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 11) {
+    s = s + 11
+    if (s > 11) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 12) {
+    s = s + 12
+    if (s > 12) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 13) {
+    s = s + 13
+    if (s > 13) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 14) {
+    s = s + 14
+    if (s > 14) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 15) {
+    s = s + 15
+    if (s > 15) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 16) {
+    s = s + 16
+    if (s > 16) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 17) {
+    s = s + 17
+    if (s > 17) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 18) {
+    s = s + 18
+    if (s > 18) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 19) {
+    s = s + 19
+    if (s > 19) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 20) {
+    s = s + 20
+    if (s > 20) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 21) {
+    s = s + 21
+    if (s > 21) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 22) {
+    s = s + 22
+    if (s > 22) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 23) {
+    s = s + 23
+    if (s > 23) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 24) {
+    s = s + 24
+    if (s > 24) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 25) {
+    s = s + 25
+    if (s > 25) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 26) {
+    s = s + 26
+    if (s > 26) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 27) {
+    s = s + 27
+    if (s > 27) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 28) {
+    s = s + 28
+    if (s > 28) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 29) {
+    s = s + 29
+    if (s > 29) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 30) {
+    s = s + 30
+    if (s > 30) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 31) {
+    s = s + 31
+    if (s > 31) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 32) {
+    s = s + 32
+    if (s > 32) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 33) {
+    s = s + 33
+    if (s > 33) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 34) {
+    s = s + 34
+    if (s > 34) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 35) {
+    s = s + 35
+    if (s > 35) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 36) {
+    s = s + 36
+    if (s > 36) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 37) {
+    s = s + 37
+    if (s > 37) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 38) {
+    s = s + 38
+    if (s > 38) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 39) {
+    s = s + 39
+    if (s > 39) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 40) {
+    s = s + 40
+    if (s > 40) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 41) {
+    s = s + 41
+    if (s > 41) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 42) {
+    s = s + 42
+    if (s > 42) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 43) {
+    s = s + 43
+    if (s > 43) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 44) {
+    s = s + 44
+    if (s > 44) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 45) {
+    s = s + 45
+    if (s > 45) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 46) {
+    s = s + 46
+    if (s > 46) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 47) {
+    s = s + 47
+    if (s > 47) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 48) {
+    s = s + 48
+    if (s > 48) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 49) {
+    s = s + 49
+    if (s > 49) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 50) {
+    s = s + 50
+    if (s > 50) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 51) {
+    s = s + 51
+    if (s > 51) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 52) {
+    s = s + 52
+    if (s > 52) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 53) {
+    s = s + 53
+    if (s > 53) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 54) {
+    s = s + 54
+    if (s > 54) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 55) {
+    s = s + 55
+    if (s > 55) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 56) {
+    s = s + 56
+    if (s > 56) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 57) {
+    s = s + 57
+    if (s > 57) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 58) {
+    s = s + 58
+    if (s > 58) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 59) {
+    s = s + 59
+    if (s > 59) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 60) {
+    s = s + 60
+    if (s > 60) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 61) {
+    s = s + 61
+    if (s > 61) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 62) {
+    s = s + 62
+    if (s > 62) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 63) {
+    s = s + 63
+    if (s > 63) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 64) {
+    s = s + 64
+    if (s > 64) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 65) {
+    s = s + 65
+    if (s > 65) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 66) {
+    s = s + 66
+    if (s > 66) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 67) {
+    s = s + 67
+    if (s > 67) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 68) {
+    s = s + 68
+    if (s > 68) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 69) {
+    s = s + 69
+    if (s > 69) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 70) {
+    s = s + 70
+    if (s > 70) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 71) {
+    s = s + 71
+    if (s > 71) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 72) {
+    s = s + 72
+    if (s > 72) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 73) {
+    s = s + 73
+    if (s > 73) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 74) {
+    s = s + 74
+    if (s > 74) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 75) {
+    s = s + 75
+    if (s > 75) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 76) {
+    s = s + 76
+    if (s > 76) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 77) {
+    s = s + 77
+    if (s > 77) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 78) {
+    s = s + 78
+    if (s > 78) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 79) {
+    s = s + 79
+    if (s > 79) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 80) {
+    s = s + 80
+    if (s > 80) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 81) {
+    s = s + 81
+    if (s > 81) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 82) {
+    s = s + 82
+    if (s > 82) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 83) {
+    s = s + 83
+    if (s > 83) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 84) {
+    s = s + 84
+    if (s > 84) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 85) {
+    s = s + 85
+    if (s > 85) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 86) {
+    s = s + 86
+    if (s > 86) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 87) {
+    s = s + 87
+    if (s > 87) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 88) {
+    s = s + 88
+    if (s > 88) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 89) {
+    s = s + 89
+    if (s > 89) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 90) {
+    s = s + 90
+    if (s > 90) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 91) {
+    s = s + 91
+    if (s > 91) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 92) {
+    s = s + 92
+    if (s > 92) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 93) {
+    s = s + 93
+    if (s > 93) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 94) {
+    s = s + 94
+    if (s > 94) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 95) {
+    s = s + 95
+    if (s > 95) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 96) {
+    s = s + 96
+    if (s > 96) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 97) {
+    s = s + 97
+    if (s > 97) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 98) {
+    s = s + 98
+    if (s > 98) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 99) {
+    s = s + 99
+    if (s > 99) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 100) {
+    s = s + 100
+    if (s > 100) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 101) {
+    s = s + 101
+    if (s > 101) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 102) {
+    s = s + 102
+    if (s > 102) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 103) {
+    s = s + 103
+    if (s > 103) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 104) {
+    s = s + 104
+    if (s > 104) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 105) {
+    s = s + 105
+    if (s > 105) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 106) {
+    s = s + 106
+    if (s > 106) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 107) {
+    s = s + 107
+    if (s > 107) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 108) {
+    s = s + 108
+    if (s > 108) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 109) {
+    s = s + 109
+    if (s > 109) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 110) {
+    s = s + 110
+    if (s > 110) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 111) {
+    s = s + 111
+    if (s > 111) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 112) {
+    s = s + 112
+    if (s > 112) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 113) {
+    s = s + 113
+    if (s > 113) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 114) {
+    s = s + 114
+    if (s > 114) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 115) {
+    s = s + 115
+    if (s > 115) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 116) {
+    s = s + 116
+    if (s > 116) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 117) {
+    s = s + 117
+    if (s > 117) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 118) {
+    s = s + 118
+    if (s > 118) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 119) {
+    s = s + 119
+    if (s > 119) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 120) {
+    s = s + 120
+    if (s > 120) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 121) {
+    s = s + 121
+    if (s > 121) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 122) {
+    s = s + 122
+    if (s > 122) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 123) {
+    s = s + 123
+    if (s > 123) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 124) {
+    s = s + 124
+    if (s > 124) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 125) {
+    s = s + 125
+    if (s > 125) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 126) {
+    s = s + 126
+    if (s > 126) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 127) {
+    s = s + 127
+    if (s > 127) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 128) {
+    s = s + 128
+    if (s > 128) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 129) {
+    s = s + 129
+    if (s > 129) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 130) {
+    s = s + 130
+    if (s > 130) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 131) {
+    s = s + 131
+    if (s > 131) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 132) {
+    s = s + 132
+    if (s > 132) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 133) {
+    s = s + 133
+    if (s > 133) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 134) {
+    s = s + 134
+    if (s > 134) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 135) {
+    s = s + 135
+    if (s > 135) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 136) {
+    s = s + 136
+    if (s > 136) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 137) {
+    s = s + 137
+    if (s > 137) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 138) {
+    s = s + 138
+    if (s > 138) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 139) {
+    s = s + 139
+    if (s > 139) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 140) {
+    s = s + 140
+    if (s > 140) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 141) {
+    s = s + 141
+    if (s > 141) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 142) {
+    s = s + 142
+    if (s > 142) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 143) {
+    s = s + 143
+    if (s > 143) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 144) {
+    s = s + 144
+    if (s > 144) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 145) {
+    s = s + 145
+    if (s > 145) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 146) {
+    s = s + 146
+    if (s > 146) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 147) {
+    s = s + 147
+    if (s > 147) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 148) {
+    s = s + 148
+    if (s > 148) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 149) {
+    s = s + 149
+    if (s > 149) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 150) {
+    s = s + 150
+    if (s > 150) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 151) {
+    s = s + 151
+    if (s > 151) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 152) {
+    s = s + 152
+    if (s > 152) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 153) {
+    s = s + 153
+    if (s > 153) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 154) {
+    s = s + 154
+    if (s > 154) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 155) {
+    s = s + 155
+    if (s > 155) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 156) {
+    s = s + 156
+    if (s > 156) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 157) {
+    s = s + 157
+    if (s > 157) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 158) {
+    s = s + 158
+    if (s > 158) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 159) {
+    s = s + 159
+    if (s > 159) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 160) {
+    s = s + 160
+    if (s > 160) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 161) {
+    s = s + 161
+    if (s > 161) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 162) {
+    s = s + 162
+    if (s > 162) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 163) {
+    s = s + 163
+    if (s > 163) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 164) {
+    s = s + 164
+    if (s > 164) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 165) {
+    s = s + 165
+    if (s > 165) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 166) {
+    s = s + 166
+    if (s > 166) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 167) {
+    s = s + 167
+    if (s > 167) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 168) {
+    s = s + 168
+    if (s > 168) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 169) {
+    s = s + 169
+    if (s > 169) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 170) {
+    s = s + 170
+    if (s > 170) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 171) {
+    s = s + 171
+    if (s > 171) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 172) {
+    s = s + 172
+    if (s > 172) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 173) {
+    s = s + 173
+    if (s > 173) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 174) {
+    s = s + 174
+    if (s > 174) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 175) {
+    s = s + 175
+    if (s > 175) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 176) {
+    s = s + 176
+    if (s > 176) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 177) {
+    s = s + 177
+    if (s > 177) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 178) {
+    s = s + 178
+    if (s > 178) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 179) {
+    s = s + 179
+    if (s > 179) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 180) {
+    s = s + 180
+    if (s > 180) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 181) {
+    s = s + 181
+    if (s > 181) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 182) {
+    s = s + 182
+    if (s > 182) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 183) {
+    s = s + 183
+    if (s > 183) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 184) {
+    s = s + 184
+    if (s > 184) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 185) {
+    s = s + 185
+    if (s > 185) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 186) {
+    s = s + 186
+    if (s > 186) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 187) {
+    s = s + 187
+    if (s > 187) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 188) {
+    s = s + 188
+    if (s > 188) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 189) {
+    s = s + 189
+    if (s > 189) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 190) {
+    s = s + 190
+    if (s > 190) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 191) {
+    s = s + 191
+    if (s > 191) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 192) {
+    s = s + 192
+    if (s > 192) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 193) {
+    s = s + 193
+    if (s > 193) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 194) {
+    s = s + 194
+    if (s > 194) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 195) {
+    s = s + 195
+    if (s > 195) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 196) {
+    s = s + 196
+    if (s > 196) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 197) {
+    s = s + 197
+    if (s > 197) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 198) {
+    s = s + 198
+    if (s > 198) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 199) {
+    s = s + 199
+    if (s > 199) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 200) {
+    s = s + 200
+    if (s > 200) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 201) {
+    s = s + 201
+    if (s > 201) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 202) {
+    s = s + 202
+    if (s > 202) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 203) {
+    s = s + 203
+    if (s > 203) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 204) {
+    s = s + 204
+    if (s > 204) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 205) {
+    s = s + 205
+    if (s > 205) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 206) {
+    s = s + 206
+    if (s > 206) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 207) {
+    s = s + 207
+    if (s > 207) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 208) {
+    s = s + 208
+    if (s > 208) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 209) {
+    s = s + 209
+    if (s > 209) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 210) {
+    s = s + 210
+    if (s > 210) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 211) {
+    s = s + 211
+    if (s > 211) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 212) {
+    s = s + 212
+    if (s > 212) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 213) {
+    s = s + 213
+    if (s > 213) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 214) {
+    s = s + 214
+    if (s > 214) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 215) {
+    s = s + 215
+    if (s > 215) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 216) {
+    s = s + 216
+    if (s > 216) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 217) {
+    s = s + 217
+    if (s > 217) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 218) {
+    s = s + 218
+    if (s > 218) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 219) {
+    s = s + 219
+    if (s > 219) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 220) {
+    s = s + 220
+    if (s > 220) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 221) {
+    s = s + 221
+    if (s > 221) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 222) {
+    s = s + 222
+    if (s > 222) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 223) {
+    s = s + 223
+    if (s > 223) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 224) {
+    s = s + 224
+    if (s > 224) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 225) {
+    s = s + 225
+    if (s > 225) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 226) {
+    s = s + 226
+    if (s > 226) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 227) {
+    s = s + 227
+    if (s > 227) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 228) {
+    s = s + 228
+    if (s > 228) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 229) {
+    s = s + 229
+    if (s > 229) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 230) {
+    s = s + 230
+    if (s > 230) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 231) {
+    s = s + 231
+    if (s > 231) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 232) {
+    s = s + 232
+    if (s > 232) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 233) {
+    s = s + 233
+    if (s > 233) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 234) {
+    s = s + 234
+    if (s > 234) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 235) {
+    s = s + 235
+    if (s > 235) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 236) {
+    s = s + 236
+    if (s > 236) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 237) {
+    s = s + 237
+    if (s > 237) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 238) {
+    s = s + 238
+    if (s > 238) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 239) {
+    s = s + 239
+    if (s > 239) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else {
+    return -1
+  }
+}
+
+export function ladlast51(x: number): number {
+  let s = x
+  if (x === 0) {
+    s = s + 0
+    if (s > 0) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 1) {
+    s = s + 1
+    if (s > 1) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 2) {
+    s = s + 2
+    if (s > 2) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 3) {
+    s = s + 3
+    if (s > 3) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 4) {
+    s = s + 4
+    if (s > 4) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 5) {
+    s = s + 5
+    if (s > 5) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 6) {
+    s = s + 6
+    if (s > 6) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 7) {
+    s = s + 7
+    if (s > 7) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 8) {
+    s = s + 8
+    if (s > 8) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 9) {
+    s = s + 9
+    if (s > 9) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 10) {
+    s = s + 10
+    if (s > 10) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 11) {
+    s = s + 11
+    if (s > 11) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 12) {
+    s = s + 12
+    if (s > 12) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 13) {
+    s = s + 13
+    if (s > 13) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 14) {
+    s = s + 14
+    if (s > 14) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 15) {
+    s = s + 15
+    if (s > 15) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 16) {
+    s = s + 16
+    if (s > 16) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 17) {
+    s = s + 17
+    if (s > 17) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 18) {
+    s = s + 18
+    if (s > 18) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 19) {
+    s = s + 19
+    if (s > 19) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 20) {
+    s = s + 20
+    if (s > 20) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 21) {
+    s = s + 21
+    if (s > 21) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 22) {
+    s = s + 22
+    if (s > 22) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 23) {
+    s = s + 23
+    if (s > 23) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 24) {
+    s = s + 24
+    if (s > 24) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 25) {
+    s = s + 25
+    if (s > 25) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 26) {
+    s = s + 26
+    if (s > 26) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 27) {
+    s = s + 27
+    if (s > 27) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 28) {
+    s = s + 28
+    if (s > 28) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 29) {
+    s = s + 29
+    if (s > 29) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 30) {
+    s = s + 30
+    if (s > 30) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 31) {
+    s = s + 31
+    if (s > 31) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 32) {
+    s = s + 32
+    if (s > 32) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 33) {
+    s = s + 33
+    if (s > 33) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 34) {
+    s = s + 34
+    if (s > 34) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 35) {
+    s = s + 35
+    if (s > 35) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 36) {
+    s = s + 36
+    if (s > 36) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 37) {
+    s = s + 37
+    if (s > 37) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 38) {
+    s = s + 38
+    if (s > 38) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 39) {
+    s = s + 39
+    if (s > 39) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 40) {
+    s = s + 40
+    if (s > 40) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 41) {
+    s = s + 41
+    if (s > 41) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 42) {
+    s = s + 42
+    if (s > 42) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 43) {
+    s = s + 43
+    if (s > 43) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 44) {
+    s = s + 44
+    if (s > 44) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 45) {
+    s = s + 45
+    if (s > 45) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 46) {
+    s = s + 46
+    if (s > 46) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 47) {
+    s = s + 47
+    if (s > 47) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 48) {
+    s = s + 48
+    if (s > 48) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 49) {
+    s = s + 49
+    if (s > 49) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else if (x === 50) {
+    s = s + 50
+    if (s > 50) { s = s - 1 } else { s = s + 2 }
+    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }
+    return s
+  } else {
+    s = s + 1
+    s = s + 1
+    s = s + 1
+    s = s + 1
+    s = s + 1
+    s = s + 1
+    return s
   }
 }
 

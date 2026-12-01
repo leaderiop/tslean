@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
-import { ELABORATION_BUDGET, elaboration, elaborationDepth } from "../src/funs.ts"
+import { ELABORATION_BUDGET, LADDER_COMPILE_BUDGET, elaboration, elaborationDepth, flatLadderCost, flatLadderFits } from "../src/funs.ts"
 import { translate } from "../src/translation.ts"
 import type { DeclarationOutcome, Translation } from "../src/translation.ts"
 import { HEADER, REPO, lean } from "./support/lean-probe.ts"
@@ -24,6 +24,11 @@ import { HEADER, REPO, lean } from "./support/lean-probe.ts"
  *    that function;
  *  - the margin rows (over the budget, under Lean's limit) are refused although Lean would accept them: the cost of the
  *    margin, pinned so that a change of the budget is seen.
+ *
+ * T-OUT-26 adds the second budget a long `switch` or `else if` ladder meets: its flat form (one `match` on the index of the
+ * rung taken) is emitted only within Lean's compile budget (`flatLadderFits`), and is otherwise kept nested, which is then
+ * too deep and refused as above. Its `refused` rows are those whose unchecked flat emission times out Lean's compiler
+ * (`maximum number of heartbeats`) at that function, and its margin rows those whose flat form Lean still compiles.
  *
  * A disagreement in the first direction would be the regression back to a module that does not elaborate; in the second, a
  * refusal Lean did not need beyond the margin. */
@@ -54,9 +59,20 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
   // `if` blocks nested `n` deep
   nested: (n) => `  let s = x + 100\n${repeat(n, (i) => `${"  ".repeat(i + 1)}if (s > 3) {\n`)}${"  ".repeat(n + 1)}s = s - 1\n${repeat(n, (i) => `${"  ".repeat(n - i)}}\n`)}  return s\n`,
   // a numeric `switch` whose cases return: from 8 cases the flat ladder (T-OUT-26: the tests as thunks, then one `match` on
-  // the index of the case taken), whose arms the estimate prices (`MATCH_ARM_STEP`); under 8, a flat `if … / else if … /
-  // else` chain, each `else if` a rung deeper
+  // the index of the case taken) while it is within Lean's compile budget (`flatLadderFits`); under 8 cases, or over the
+  // budget, a flat `if … / else if … / else` chain, each `else if` a rung deeper
   sw: (n) => `  switch (x) {\n${repeat(n, (i) => `    case ${i}: return ${i}\n`)}    default: return 0\n  }\n`,
+  // T-OUT-26, the compile budget: a `switch` whose cases hold 13 lines (a step, an `if … else`, three nested `if`s, a
+  // `return`; the family the T-OUT-26 review found timing out), …
+  swf13: (n) => `  let s = x\n  switch (x) {\n${repeat(n, (i) => `    case ${i}:\n      s = s + ${i}\n      if (s > ${i}) { s = s - 1 } else { s = s + 2 }\n      if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }\n      return s\n`)}    default:\n      return -1\n  }\n`,
+  // … 4 lines (a step, an early `return` under `if`, `break`), …
+  swf4: (n) => `  let s = x\n  switch (x) {\n${repeat(n, (i) => `    case ${i}:\n      s = s + ${i}\n      if (s > 100000) { return s }\n      break\n`)}    default:\n      s = 0\n  }\n  return s\n`,
+  // … or `return k`, except two cases (the middle one and the one before the last) whose `return` sits under 34 nested `if`s
+  swdeep: (n) => `  switch (x) {\n${repeat(n, (i) => (i === Math.floor(n / 2) || i === n - 2 ? `    case ${i}:\n      ${repeat(34, (j) => `if (x > -${j + 1}) { `)}return 1${" }".repeat(34)}\n      return -7\n` : `    case ${i}: return ${i}\n`))}    default: return -1\n  }\n`,
+  // … and the same 13-line blocks as the rungs of an `else if` ladder (T-OUT-23's flat form, the same emitter)
+  ladf13: (n) => `  let s = x\n  ${Array.from({ length: n }, (_, i) => `if (x === ${i}) {\n    s = s + ${i}\n    if (s > ${i}) { s = s - 1 } else { s = s + 2 }\n    if (s > 1) { if (s > 2) { if (s > 3) { s = s * 2 } } }\n    return s\n  }`).join(" else ")} else {\n    return -1\n  }\n`,
+  // `ladf13` whose final `else` holds 7 statements: the final `else` is an arm of the `match` and is counted
+  ladlast: (n) => FAMILIES.ladf13!(n).replace("else {\n    return -1\n  }", `else {\n${repeat(6, () => "    s = s + 1\n")}    return s\n  }`),
   // a 60-case `switch` statement, then a straight line of `s = s + 1`: the line sees the ladder's binding and `match`, not
   // its cases
   swpost: (n) => `  let s = x\n  switch (x) {\n${repeat(60, (i) => `    case ${i}:\n      s = s + ${i}\n      break\n`)}    default:\n      s = 0\n  }\n${repeat(n, () => "  s = s + 1\n")}  return s\n`,
@@ -89,9 +105,13 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
 /** What the translator decides for a row, and what real Lean says about its unchecked emission. */
 type Expected = "emitted" | "refused" | "margin"
 
+/** The Lean limit a `refused` row's unchecked emission fails on: `maxRecDepth` (the depth estimate's), or the compiler's
+ * heartbeats (T-OUT-26: the flat ladder's compile budget). */
+type Limit = "depth" | "heartbeats"
+
 /** The rows: `emitted` (under the budget: Lean elaborates it), `refused` (over the budget, and Lean rejects its unchecked
- * emission), `margin` (over the budget, but Lean would accept it). */
-const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[] = [
+ * emission, on depth unless the row says `heartbeats`), `margin` (over the budget, but Lean would accept it). */
+const ROWS: readonly (readonly [family: string, n: number, expected: Expected, limit?: Limit])[] = [
   ["line", 50, "emitted"],
   ["line", 100, "emitted"],
   ["line", 132, "emitted"],
@@ -116,16 +136,43 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["nested", 30, "emitted"],
   ["nested", 70, "refused"],
   ["trys", 100, "emitted"],
-  // T-OUT-26: a long `switch` is the flat ladder; before it, 67 cases were over the budget and 83 failed in Lean. Now the
-  // only limit is the `match`'s arms: 695 cases (696 arms with the default) are 400, 696 are 401 (Lean accepts it), and
-  // 900 fail in Lean
+  // T-OUT-26: a long `switch` is the flat ladder; before it, 67 cases were over the budget and 83 failed in Lean. Now its
+  // limit is Lean's compile budget for the flat ladder (`LADDER_COMPILE_BUDGET`): 329 cases (330 arms with the default)
+  // cost 349800, 330 cases 351522 and are kept nested, too deep, and refused, though Lean accepts the flat form there and
+  // at 695 cases; at 900 the flat form fails in Lean on depth (its `match`'s arms)
   ["sw", 60, "emitted"],
   ["sw", 70, "emitted"],
   ["sw", 90, "emitted"],
   ["sw", 150, "emitted"],
-  ["sw", 695, "emitted"],
-  ["sw", 696, "margin"],
+  ["sw", 329, "emitted"],
+  ["sw", 330, "margin"],
+  ["sw", 695, "margin"],
   ["sw", 900, "refused"],
+  // T-OUT-26, the compile budget on longer arms: each family emitted flat under it, refused over it although Lean accepts
+  // the flat form (the margin), and refused where the flat form times out Lean's compiler (`maximum number of heartbeats`)
+  ["swf13", 40, "emitted"],
+  // 51 cases cost 347760 (flat); 52 cost 355971: kept nested, which is still within the depth budget (emitted, and checked
+  // by text below)
+  ["swf13", 51, "emitted"],
+  ["swf13", 52, "emitted"],
+  ["swf13", 120, "margin"],
+  ["swf13", 240, "refused", "heartbeats"],
+  ["swf4", 100, "emitted"],
+  ["swf4", 131, "emitted"],
+  ["swf4", 132, "margin"],
+  ["swf4", 400, "margin"],
+  ["swf4", 690, "refused", "heartbeats"],
+  ["swdeep", 100, "emitted"],
+  ["swdeep", 400, "margin"],
+  ["swdeep", 690, "refused", "heartbeats"],
+  ["ladf13", 40, "emitted"],
+  ["ladf13", 51, "emitted"],
+  ["ladf13", 52, "margin"],
+  ["ladf13", 120, "margin"],
+  ["ladf13", 240, "refused", "heartbeats"],
+  // 51 rungs and a final `else` of 13 lines: 252 × 1391 = 350532, over the budget by that `else` alone (51 rungs and
+  // `return -1` are 347760)
+  ["ladlast", 51, "margin"],
   ["swpost", 130, "emitted"],
   // T-OUT-26, re-measured: the line after the ladder starts one step lower than after the nested chain (131: 398; 132: 401)
   ["swpost", 132, "margin"],
@@ -255,7 +302,8 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
     ["the elements after a chain see only its `if`'s cost of 2", ["if a then", "  s := x", "else if b then", "  s := y", ...Array.from({ length: 20 }, () => "s := s")], 22],
     ["`for` costs 1", ["for y in xs do", "  s := y", "pure s"], 7],
     ["a `match` arm costs 0", ["match c with", "| .ret r =>", "    return r", "| _ => pure ()", "pure s"], 7],
-    // T-OUT-26: Lean's match compiler recurses once per arm, so the k-th arm sits ⌈4k/7⌉ below the `match` (900 arms fail)
+    // T-OUT-26: Lean recurses once per arm, so the k-th arm sits ⌈4k/7⌉ below the `match` (900 arms of `return k` fail on
+    // depth; arms with more code reach the flat ladder's compile budget first, below)
     ["a `match`'s k-th arm sits ⌈4k/7⌉ below it", ["match c with", ...Array.from({ length: 14 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 8],
     ["a `match` of 700 arms is at the budget", ["match c with", ...Array.from({ length: 700 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 400],
     ["the arms of a `match` its element ends with count from that element's nested block", ["let a ← match c with", ...Array.from({ length: 14 }, (_, k) => `    | some ${k} => pure ${k}`), "pure a"], 15],
@@ -278,8 +326,47 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
   })
 })
 
+describe("the compile cost of a flat ladder (T-OUT-26, calibrated against real Lean's heartbeats)", () => {
+  // (arms + 200) × Σ (1 + lines + 2 × if-lines): one row per term, so a change to any constant is seen
+  const rows: readonly (readonly [what: string, arms: readonly (readonly string[])[], cost: number])[] = [
+    ["an arm of one line weighs 2 (its `| …` line and the line)", [["return 1"]], 201 * 2],
+    ["an empty arm weighs 1", [[]], 201 * 1],
+    ["each arm adds 1 to the multiplier", [[], [], []], 203 * 3],
+    ["an `if` or `else if` line weighs 3", [["let a ← f x", "if a then", "  s := 1", "else if b then", "  s := 2", "else", "  s := 3"]], 201 * (1 + 7 + 2 * 2)],
+    ["a multi-line element is split into its physical lines, blank lines dropped", [["if a then\n  s := 1\n", ""]], 201 * (1 + 2 + 2)],
+    ["a line that only mentions `if` is a plain line", [["let iffy := 1", "pure (if a then 1 else 2)"]], 201 * (1 + 2)],
+  ]
+  for (const [what, arms, cost] of rows) {
+    it(what, () => {
+      expect(flatLadderCost(arms)).toBe(cost)
+    })
+  }
+
+  it("the budget is the calibrated one; a ladder at it is flat, one over it is not, and the depth check off admits any", () => {
+    expect(LADDER_COMPILE_BUDGET).toBe(350000)
+    // 329 arms of one line and an empty one: 530 × 659 = 349270; 330 of them: 531 × 661 = 350991
+    const at = [...Array.from({ length: 329 }, () => ["return 1"]), []]
+    const over = [...Array.from({ length: 330 }, () => ["return 1"]), []]
+    expect(flatLadderCost(at)).toBe(349270)
+    expect(flatLadderCost(over)).toBe(350991)
+    expect(flatLadderFits(at)).toBe(true)
+    expect(flatLadderFits(over)).toBe(false)
+    // exactly at the budget: 150 arms weighing 1000 (100 of one line, 50 of fifteen), 350 × 1000
+    const exactly = [...Array.from({ length: 100 }, () => ["return 1"]), ...Array.from({ length: 50 }, () => Array.from({ length: 15 }, () => "s := s"))]
+    expect(flatLadderCost(exactly)).toBe(LADDER_COMPILE_BUDGET)
+    expect(flatLadderFits(exactly)).toBe(true)
+    const before = elaboration.enabled
+    elaboration.enabled = false
+    try {
+      expect(flatLadderFits(over)).toBe(true)
+    } finally {
+      elaboration.enabled = before
+    }
+  })
+})
+
 describe("a function body too deep for Lean is a located refusal, and the rest of the module elaborates", () => {
-  it("each row is emitted or refused TSL-E500 at the function, as the budget says; a caller of a refused one is TSL-E507", async () => {
+  it("each row is emitted or refused TSL-E500 at the function, as the budget says; a caller of a refused one is TSL-E507", { timeout: 600000 }, async () => {
     const mod = await extracted()
     const checked = translated(mod, true)
     const text = checked.files[checked.modules.get(mod.path)!.file]!.split("\n")
@@ -312,6 +399,25 @@ describe("a function body too deep for Lean is a located refusal, and the rest o
     }
   })
 
+  it("a ladder is flat within the compile budget and nested over it (T-OUT-26)", { timeout: 600000 }, async () => {
+    const mod = await extracted()
+    const checked = translated(mod, true)
+    const control = translated(mod, false)
+    const text = (translation: Translation, name: string): string => {
+      const lines = translation.files[translation.modules.get(mod.path)!.file]!.split("\n")
+      const from = lines.findIndex((l) => l.startsWith(`def ${name} `))
+      expect(from, name).toBeGreaterThan(-1)
+      const to = lines.findIndex((l, i) => i > from && /^(def |end )/.test(l))
+      return lines.slice(from, to).join("\n")
+    }
+    // the last length within the budget is flat, the next is nested (and still within the depth budget, so emitted)
+    expect(text(checked, "swf1351")).toContain("_root_.List.findSomeM?")
+    expect(text(checked, "swf1352")).not.toContain("_root_.List.findSomeM?")
+    expect(text(checked, "swf1352")).toContain("else if ")
+    // the control (the depth check off) keeps the flat form at every length: it is what the margin rows elaborate
+    for (const name of ["swf1352", "swf13120", "swf13240", "sw330", "sw695", "ladf13240"]) expect(text(control, name), name).toContain("_root_.List.findSomeM?")
+  })
+
   it("the checked module elaborates whole with Node's values; the unchecked emission fails at exactly the refused functions", { timeout: 1800000 }, async () => {
     const mod = await extracted()
     const checked = translated(mod, true)
@@ -337,10 +443,11 @@ describe("a function body too deep for Lean is a located refusal, and the rest o
     // 2. the control: every refused row fails at its own def with `maximum recursion depth`; the margin rows and every
     // emitted row elaborate
     const unchecked = await errorsByOwner(leanText(mod, control), "LongBodyControl")
-    for (const [family, n, expected] of ROWS) {
+    for (const [family, n, expected, limit] of ROWS) {
       const name = fnName(family, n)
       const errors = unchecked.byOwner.get(name) ?? []
-      if (expected === "refused") expect(errors.some((e) => e.startsWith("maximum recursion depth has been reached")), `${name}: Lean rejects the unchecked emission`).toBe(true)
+      const failure = limit === "heartbeats" ? /^\(deterministic\) timeout at .*maximum number of heartbeats/ : /^maximum recursion depth has been reached/
+      if (expected === "refused") expect(errors.some((e) => failure.test(e)), `${name}: Lean rejects the unchecked emission (${limit ?? "depth"}): ${errors.join(" | ")}`).toBe(true)
       else expect(errors, `${name}: Lean accepts the unchecked emission`).toEqual([])
     }
     // the control's caller of `line200` is emitted and fails only because its callee does (an unknown constant, or nothing)
