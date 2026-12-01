@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 82 |
+| `todo` | 85 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 229 |
 | `dropped` | 4 |
-| **total** | **320** |
+| **total** | **323** |
 
-Sizes: S = 118, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 118, M = 156, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -234,7 +234,10 @@ Sizes: S = 118, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-60](phases/P2-translator/tasks/T-P2-60-bracket-index-semantics.md) | Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined) | translate | S |  | — |  | `done` | wf17-impl-T-P2-60 |
 | [T-P2-61](phases/P2-translator/tasks/T-P2-61-carried-try-followups.md) | Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try` | translate | M |  | T-P2-33 |  | `todo` | — |
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61 |  | `todo` | — |
+| [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `todo` | — |
+| [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80 (DoD merge-gate 45) | front | L |  | T-P2-16 |  | `todo` | — |
+| [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | Raise the Stryker mutation score of @ts-lean/translate to ≥ 80 (DoD merge-gate 45) | translate | L |  | T-P2-16 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
