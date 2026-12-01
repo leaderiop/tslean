@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.15 |
+> | Revision | 1.16 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.16 (2026-12-01): CCR-EL-270 — T-P3-10 rewrites the last paragraph of §13: its sentence that a function with a non-empty `mutatesParams` stays refused as long as no backward function is emitted for it was superseded by CCR-EL-216 (T-OUT-03, EL-COMP-008 revision 1.36), which emits a function whose written parameters are all proven uniquely owned as a backward function. §13 now states which functions are emitted forward, which backward, and which are refused with `TSL-E500`, `TSL-E501` or `TSL-E505`, as the translator does today. No rule changes. |
 > | Change History | 1.15 (2026-10-11): CCR-EL-237 — T-FLOW-22 (C01.16; D-02, D-09) closes the limit §6 *Non-record values* recorded: a parameter whose declared type is a type parameter of the callee's own signature (`<T extends Iterable<Len>>(x: T)`) is related through the base constraint of that type parameter, not through the instantiated type (which is the argument's own: R1 saw nothing to find). The checker adapter gains `declaredSignature`, `baseConstraint` and `declaresConstraint`, all read through `certain`. A declared constraint the checker cannot answer (`T extends U, U extends T`) is a residual (R9b), never the instantiated type; a constraint the relation answers but cannot take apart, an unconstrained and a class's type parameter are related as before. A type parameter nested in a parameter type (`ReadonlyArray<T>`) stays a filed gap (T-FLOW-29). The catalogue DOES have constrained type-parameter parameters (`Object.assign`, `Object.freeze`, `Promise.all`); their constraints hold no declared record, so none is newly refused. |
 > | Change History | 1.14 (2026-10-11): CCR-EL-235 — T-P3-13: §6 *Declared exact boundary* records the ASSUMED boundary `a:exact.<fn>.<param>` with the assumption kind `exact` (EL-COMP-005 revision 1.20 §7, `tsir/0.4`) instead of `cast`. The rule itself (which reads it admits, `TSL-E262`, the caller obligation) does not change; the report already lists the boundary as the register kind `exact-boundary` (EL-COMP-013 §4). It is unrelated to the solver-exactness flag `QueryEvidence.exact` (deleted by T-CLAIM-07). |
 > | Change History | 1.13 (2026-10-06): CCR-EL-217 — T-SRC-04 (C11.1, C11.4; D-09, D-10 §7, D-11) defines the freshness of a value by ONE rule and widens acceptance to match. §1 gains **fresh storage** and **uniquely owned**; **locally allocated** is now "every reaching definition is fresh storage". §4 (R-UniqueParam) accepts an argument that is uniquely owned, and §4a (R-ReceiverMutation) a mutated operand that is fresh storage, where each listed its own cases (`isAllocation` had no conditional, logical expression, cast or fresh-container result; `isFreshTemporary` no logical expression and no opaque constructor; `isFreshAllocation` no constructor, conditional, cast or fresh-container result). Behaviour change, an acceptance widening and never a new refusal: `const t = c ? [] : []; t.push(1)`, `const t = xs.slice(); t.push(1)`, `const t = [1, 2] as number[]; t.push(3)` (TSL-E300); `(xs.slice() || [1]).push(2)` (TSL-E313); `touch(new Map())`, `touch(c ? [] : [1])`, `touch([1] as number[])` (TSL-E301) are no longer refused for freshness. Every one is a fresh top-level allocation (and, for §4, one that holds only fresh or primitive values) and agrees with Node (`packages/translate/test/fresh-shapes.test.ts`). Not widened: `touch({ inner: a })` and every fresh value that holds a shared one (`new Map().set(k, a)`, `[].fill(a)`, `[b].concat(a)`, `xs.slice()`: the copy holds its source's elements), which stay refused (55baac12). A closure is fresh storage holding its captures; a container built by a callback that returns a reference holds a value of unknown origin. A `when` test, a conditional's test and an index key are read, not held. No diagnostic code is added. |
@@ -659,9 +660,32 @@ transitively. Refusing can change another declaration's verdict (a call site dis
 passes run to a fixpoint; the set of declarations only shrinks. The facts of §2 are then written
 into every surviving function's `ownership` field, and every module receives the six realm
 assumptions of §10, then the per-declaration reliances on the sixth and the declared exact
-boundaries of its surviving functions (§6). The translator consumes the effect summary: a function whose
-`mutatesParams` is non-empty is refused (a translator refusal comment, never a forward `def` that
-drops the update) until backward functions are emitted for it.
+boundaries of its surviving functions (§6).
+
+The translator consumes the effect summary and these facts (CCR-EL-216, T-OUT-03; EL-COMP-008
+`TSL-E500`, `TSL-E501`, `TSL-E505`). A function whose `mutatesParams` is empty is emitted forward. A
+function whose every written parameter is in its `ownedLocals` and in none of its `escapingLocals` is
+emitted as a **backward function** (§4, §8): `def f … : JsResult (E × P) (R × P)`, which returns its
+written parameters with its result and carries them on its throw channel too (`throwJs (v, post)`, and
+`TsLean.Backward.lift` around a throwing forward callee); each caller settles the call
+(`TsLean.Backward.settle`) and writes every place argument back, on normal completion and on a throw.
+Every other function with a written parameter is refused, never emitted as a forward `def` that drops
+the update:
+
+- `TSL-E501`: a written parameter that is not proven uniquely owned or that escapes, and a function that
+  passes its own parameter at a written position of a backward function without being a backward
+  function over it;
+- `TSL-E500`: an element (index) write; a call of a backward function inside a lambda that writes back
+  to the enclosing scope or to the lambda's own parameter; a lambda that can throw, built inside a
+  backward function before a write to a written parameter (its throw would carry the post-state at its
+  creation, where JavaScript keeps the later write); a backward call that passes the same local, or a
+  place inside another, at two written positions;
+- `TSL-E505`: a write-back inside a `try` that the translator cannot carry through the throw path.
+
+The front end itself refuses the in-place writes that would make a parameter written (§4a,
+`TSL-E313`/`TSL-E314`, and §4, §8: `TSL-E300`/`TSL-E301`/`TSL-E307`), so an extracted program reaches
+the backward mode only once those refusals narrow (T-P2-31, P8); TSIR from another producer reaches it
+today.
 
 A whole-parameter assignment (`x = x + 1`) rebinds the callee's own name and is not a parameter
 mutation (a write into a place below the parameter is). A non-primitive field or index read
