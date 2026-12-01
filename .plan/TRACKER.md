@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 82 |
+| `todo` | 83 |
 | `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 251 |
 | `dropped` | 4 |
-| **total** | **341** |
+| **total** | **342** |
 
-Sizes: S = 128, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 129, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -249,6 +249,7 @@ Sizes: S = 128, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-74](phases/P2-translator/tasks/T-P2-74-stryker-translate-stmt.md) | Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
 | [T-P2-75](phases/P2-translator/tasks/T-P2-75-stryker-translate-names.md) | Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
 | [T-P2-76](phases/P2-translator/tasks/T-P2-76-stryker-translate-emit.md) | Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-77](phases/P2-translator/tasks/T-P2-77-alias-pass-variant-order.md) | A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union | front | S |  | T-P2-62 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
