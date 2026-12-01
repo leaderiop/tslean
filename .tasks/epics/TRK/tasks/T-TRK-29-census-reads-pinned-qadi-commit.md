@@ -3,9 +3,9 @@ id: T-TRK-29
 title: "Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure"
 phase: TRK
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf30-impl-T-TRK-29
+claimed_at: 2026-12-01T17:23:51Z
 size: M
 priority: normal
 depends_on: [T-TRK-16, T-CHK-46, T-FLOW-33, T-PIPE-07, T-TRK-14, T-BLT-21, T-CLAIM-10, T-CHK-14, T-CHK-25, T-OUT-21, T-FLOW-25, T-FLOW-24, T-FLOW-28, T-P6-02, T-P0-64, T-OUT-23, T-P2-52, T-P0-69, T-P6-28, T-P6-27, T-P6-29]
