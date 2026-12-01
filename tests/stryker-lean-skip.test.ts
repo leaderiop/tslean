@@ -116,6 +116,14 @@ describe("the derived set of Lean-probe-only test files", () => {
     expect(isLeanProbeOnly(file("direct.test.ts", `import { lean } from "${PROBE}"\n`))).toBe(true)
     file("helper.ts", `export { lean } from "${PROBE}"\n`)
     expect(isLeanProbeOnly(file("indirect.test.ts", `import { lean } from "./helper.ts"\n`))).toBe(true)
+    file("pure-helper.ts", `export const x = 1\n`)
+    expect(isLeanProbeOnly(file("then-pure.test.ts", `import { lean } from "${PROBE}"\nimport { x } from "./pure-helper.ts"\n`))).toBe(true)
+  })
+
+  it("terminates on an import cycle", () => {
+    file("cycle-a.ts", `import { b } from "./cycle-b.ts"\nexport const a = 1\n`)
+    file("cycle-b.ts", `import { a } from "./cycle-a.ts"\nexport const b = 2\n`)
+    expect(isLeanProbeOnly(file("cycle.test.ts", `import { a } from "./cycle-a.ts"\nimport { lean } from "${PROBE}"\n`))).toBe(true)
   })
 
   it("excludes a file that also starts a process itself, through a relative import, or through a workspace package", () => {
@@ -137,12 +145,13 @@ describe("the derived set of Lean-probe-only test files", () => {
     expect(LEAN_PROBE_ONLY_TESTS.filter((kept) => kept.startsWith("packages/translate/")).length).toBeGreaterThan(50)
   })
 
-  it("only the translate run changes: it keeps those files and sets the switch; the other packages' runs exclude every spawning file", () => {
+  it("only the translate run changes: it keeps those files, sets the switch and isolates files; the other packages' runs are as before", () => {
     const translate = mutationRunOf("translate")
     expect(translate.env).toEqual({ [LEAN_PROBE_ENV]: "skip" })
+    expect(translate.isolate, "one worker per file: a shared worker holds a copy of the growing coverage map per file").toBe(true)
     expect(translate.exclude).toContain("packages/translate/test/oracle.test.ts")
     expect(translate.exclude).not.toContain("packages/translate/test/recursive.test.ts")
     expect(translate.exclude).toEqual(SPAWNING_TESTS.filter((spawning) => !(spawning.startsWith("packages/translate/") && LEAN_PROBE_ONLY_TESTS.includes(spawning))))
-    for (const other of ["tsir", "front"]) expect(mutationRunOf(other)).toEqual({ exclude: SPAWNING_TESTS, env: {} })
+    for (const other of ["tsir", "front"]) expect(mutationRunOf(other)).toEqual({ exclude: SPAWNING_TESTS, env: {}, isolate: false })
   })
 })
