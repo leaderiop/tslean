@@ -285,3 +285,4 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
     - `npx vitest run features/ts_lean_verify.steps.test.ts` (T-P2-17's changed feature) → 10 passed.
 - R4 (regenerated artifacts): the census, this task's only listed regenerated artifact, passes `--check` on the rebased tree, so it did not move and nothing needed regenerating. The task lists no TSIR golden, Lean corpus or digest.
 - Verdict: **approved (solo)**, `train: solo`. Merged with `--ff-only` from the primary checkout. D-14 §4 / Instruction 7: the merger adds the R2 line to the non-active tasks that list the glob, in a separate plan commit on `main`.
+- `main` moved again before the merge, to 17e9d0e8 (a plan claim of T-P4-09: its task file and `.plan/TRACKER.md` only). I rebased cleanly onto it and re-ran `node scripts/check-plan.mjs` → exit 0 and `--step 10-plan-lint` → ok.
