@@ -82,6 +82,7 @@ Evidence (`ts-lean extract --project <lib>/tsconfig.ts-lean.json --json`, spans 
 - [ ] `v:src/utils.ts#tryParse` (compare-versions) and `v:src/types.ts#floatSafeRemainder` (zod) no longer carry `TSL-E213` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/<lib>/tsconfig.ts-lean.json --json --out .tmp/t18` (codes listed in the handoff)
 - [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 

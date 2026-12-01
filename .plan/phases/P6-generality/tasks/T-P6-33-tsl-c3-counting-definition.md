@@ -70,6 +70,7 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
 - [ ] if the verify report format changes: the digest is regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` and `packages/cli/test/verify.test.ts` passes (§8 R2/R3); spec 013 is updated with a CCR reserved at claim, and `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
 - [ ] `node scripts/check-plan.mjs` → exit 0
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5; the diff touches `scripts/**`, so the implementer runs it once too, §7 exception (a)), and PROTOCOL §7 Definition of Done is satisfied
+- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 

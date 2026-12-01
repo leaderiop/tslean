@@ -63,6 +63,7 @@ H-14 and D-13 §7. Without the split the census would mix the retired libraries 
 - [ ] the unit test of the pure half covers the group split and the type-input line — `npx vitest run tests/census-generality.test.ts` → exit 0
 - [ ] the handoff lists the scored TSL-C3 before (3.08 %, old corpus) and after (D-13 corpus), per library
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5; the diff touches `scripts/**`, so the implementer runs it once too, §7 exception (a)), and PROTOCOL §7 Definition of Done is satisfied
+- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 

@@ -76,6 +76,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - [ ] DRT agreement with Node on a function whose parameter is a generic record instantiated at `string` and at `number`
 - [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
