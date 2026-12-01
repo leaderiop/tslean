@@ -3,7 +3,7 @@ id: T-VAL-08
 title: "The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist"
 phase: VAL
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-VAL-08
 claimed_at: 2026-12-01T14:16:26Z
 size: M
@@ -122,3 +122,19 @@ D-10 §1 states one alias resolver. These walks differ from the lens in cycle ha
   4. The five walk functions are now exported (test seam for the table); nothing else imports them.
 - Open: none filed. Note for the orchestrator: the relayed user request of this run ("approve both, make SPAWNING_TESTS shared-append and narrow T-P6-27") names no action on T-VAL-08; PROTOCOL §8 already carries the SPAWNING_TESTS shared-append rule on `main`; T-P6-27 was not touched.
 - Next: T-VAL-EXIT criterion 6 reads the allowlist above (2 hits, both kind dispatch).
+
+### 2026-12-01T15:40Z · wf23-rev-T-VAL-08 · review → in-progress (changes requested)
+- Reviewed branch head `a582c0cc` (base `main` `d0bd39d5`) from the task worktree.
+- Step 1: the diff stays inside touches; tracker diff empty; `type-decls.ts` and `typeParts` kept as kind dispatch with a comment (accepted); deviations 1, 3 and 4 accepted. Deviation 2 is **refuted** (below).
+- Step 2: `rg -n 'decl\??\.k === "alias"|k === "alias"' packages/drt/src packages/smt/src packages/cli/src packages/translate/src` → 2 hits, `type-decls.ts:132`, `program.ts:286` (matches the allowlist); `npx vitest run packages/translate packages/tsir/test/decls.test.ts` → 102 files, 1312 tests passed.
+- Step 3 (independent probe at the walks' interface, a throwaway copy of `alias-lens.test.ts` with extra declarations, run on `fd72e93f` (main + exports) and on the branch): `X = Y[]` with `Y = Y[]`, and `Xf = [(...s: string[]) => number, Yf]` with `Yf = [(...s: string[]) => number, Yf]`. All other sites agree; `leanKey` and `restMarks` do not:
+  - `leanKey(X)`: main `(List (List TsLeanCorpus.Input.Alias_Y))`, branch `(List TsLeanCorpus.Input.Alias_Y)`;
+  - `leanKey(Xf)`: main `(F × (F × Alias_Yf))`, branch `(F × Alias_Yf)` (F the rest function type);
+  - `restMarks(Xf)`: main `(r)(r)`, branch `(r)`.
+  Cause: the `typeKey` guard stops as soon as an inner alias's structural target equals an outer alias's target (`X` and `Y` both resolve to `Array<ref Y>`), one level earlier than main's alias-id stack. On the branch `leanKey(X) = leanKey(Y)` and `restMarks(Xf) = restMarks(Yf)`, so `plan` now treats X and Y (Xf and Yf) as one Lean value where main converted. Reachable only from a foreign TSIR (the front end emits no alias), but the task's promise is "this task changes no output" and deviation 2 claims "the truncation point equals the old walk's".
+- Step 4: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` → exit 0.
+- Step 5: not run (not approving).
+- Findings (checklist):
+  - [ ] F1 `convert.ts#leanKey` / `convert.ts#restMarks`: the `typeKey`-keyed re-entry guard differs from `main` when an alias's target mentions another recursive alias with the same structural target (probe above). Either reproduce main exactly (no key built from the lens's outputs alone does; it needs the chain's intermediate ids, e.g. a structured `chain` on the lens's result, which is a `decls.ts` change: file it per §6.5 and depend on it), or keep the new truncation as a declared deviation with a justification that it is safe for `plan` (X and Y now share a `leanKey`; say what Lean emits for each and why identifying them cannot produce a wrong conversion or an ill-typed term).
+  - [ ] F2 `alias-lens.test.ts`: add the rows `X = Y[]`/`Y = Y[]` and `Xf`/`Yf` (tuple with a rest function) for all six sites, with the expected value recorded against `main` (`fd72e93f`), and mark in the handoff each row whose branch value differs from main and why.
+  - [ ] F3 handoff: correct deviation 2 ("stop at the same point as main") to what F1 decides.
