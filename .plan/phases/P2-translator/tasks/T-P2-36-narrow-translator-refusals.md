@@ -18,6 +18,7 @@ touches:
   - "packages/translate/test/expr.test.ts"
   - "packages/translate/test/stmt.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/README.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
