@@ -15,10 +15,14 @@ export type Q = { readonly q: number }
 export const r1 = (s: RecordQ): string => s.r
 export const q1 = (s: Q): number => s.q
 
-// 3. A named union whose tags differ only by case: both variants spell `ShA`.
-export type Sh = { readonly kind: "a"; readonly v: number | null } | { readonly kind: "A"; readonly v: number | undefined }
-export const shV = (s: Sh): number => (s.kind === "a" ? (s.v === null ? -1 : s.v) : s.v === undefined ? -2 : s.v)
-export const shMake = (n: number): Sh => (n > 0 ? { kind: "a", v: n } : n < 0 ? { kind: "A", v: n } : { kind: "a", v: null })
+// 3. A named union whose tags differ only by case: both variants spell `ShB`.
+export type Sh = { readonly kind: "b"; readonly v: number | null } | { readonly kind: "B"; readonly v: number | undefined }
+export const shV = (s: Sh): number => (s.kind === "b" ? (s.v === null ? -1 : s.v) : s.v === undefined ? -2 : s.v)
+export const shMake = (n: number): Sh => {
+  if (n > 0) return { kind: "b", v: n }
+  if (n < 0) return { kind: "B", v: n }
+  return { kind: "b", v: null }
+}
 
 // 4. Concatenation: `"a" | "bC"` and `"aB" | "c"` both spell `EnumABC`.
 export type E1 = "a" | "bC"
@@ -59,10 +63,10 @@ export const u = (v: U): number => (v.kind === "aB" ? v.x : v.y)
 export const ua = (v: UA): string => (v.kind === "b" ? v.s : v.t)
 
 // 10. As 9, but the second union is met while the first one's members map (a field of its later variant).
-export type V = { readonly kind: "aB"; readonly x: number } | { readonly kind: "c"; readonly inner: VA }
-export type VA = { readonly kind: "b"; readonly s: string } | { readonly kind: "d"; readonly t: string }
-export const v = (w: V): string => (w.kind === "aB" ? `${w.x}` : w.inner.kind === "b" ? w.inner.s : w.inner.t)
-export const va = (w: VA): string => (w.kind === "b" ? w.s : w.t)
+export type V = { readonly kind: "aB"; readonly z: number } | { readonly kind: "c"; readonly inner: VA }
+export type VA = { readonly kind: "b"; readonly s: string; readonly k: number } | { readonly kind: "d"; readonly e: string }
+export const va = (w: VA): string => (w.kind === "b" ? `${w.s}${w.k}` : w.e)
+export const v = (w: V): string => (w.kind === "aB" ? `${w.z}` : va(w.inner))
 
 // Rows: each takes a number, builds the colliding shapes and reads them back (compared with Node in real Lean).
 export const p1Row = (n: number): number => p1({ p: n })
@@ -78,5 +82,18 @@ export const lRow = (n: number): number => l1Len(l1Of(n)) * 10 + l2Len(l2Of(n))
 export const nRow = (n: number): number => n1({ p: n > 0 ? n : null }) + n2({ p: n < 0 ? n : undefined })
 export const xyRow = (n: number): string => `${xyW({ w: n })}${xy(n > 0 ? "x" : "y")}`
 export const tgRow = (n: number): number => tg(n > 0 ? { kind: "m", m: n } : { kind: "o", o: `o${n}` }) + (tgZ({ z: n > 1 }) ? n : -n)
-export const uRow = (n: number): string => `${u(n > 0 ? { kind: "aB", x: n } : { kind: "c", y: -n })}${ua(n > 0 ? { kind: "b", s: "s" } : { kind: "d", t: "t" })}`
-export const vRow = (n: number): string => `${v(n > 0 ? { kind: "aB", x: n } : { kind: "c", inner: n < 0 ? { kind: "b", s: "bs" } : { kind: "d", t: "dt" } })}${va({ kind: "d", t: "x" })}`
+export const uOf = (n: number): U => (n > 0 ? { kind: "aB", x: n } : { kind: "c", y: -n })
+export const uaOf = (n: number): UA => {
+  if (n > 0) return { kind: "b", s: "s" }
+  return { kind: "d", t: "t" }
+}
+export const uRow = (n: number): string => `${u(uOf(n))}${ua(uaOf(n))}`
+export const vaOf = (n: number): VA => {
+  if (n < 0) return { kind: "b", s: "bs", k: n }
+  return { kind: "d", e: "de" }
+}
+export const vOf = (n: number): V => {
+  if (n > 0) return { kind: "aB", z: n }
+  return { kind: "c", inner: vaOf(n) }
+}
+export const vRow = (n: number): string => `${v(vOf(n))}${va({ kind: "d", e: "x" })}`

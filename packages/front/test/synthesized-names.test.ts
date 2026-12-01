@@ -102,8 +102,8 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
     const { input, schema } = await extracted
     const optionOf = (none: string) => ({ k: "option", some: NUM, none })
     expect(variantsOf(input, "shV")).toEqual([
-      ["a", "ShA", [["v", optionOf("null")]]],
-      ["A", structural("ShA", JSON.stringify({ tag: "A", union: "Sh" })), [["v", optionOf("undef")]]],
+      ["b", "ShB", [["v", optionOf("null")]]],
+      ["B", structural("ShB", JSON.stringify({ tag: "B", union: "Sh" })), [["v", optionOf("undef")]]],
     ])
     // The same in a Schema.Union alias.
     expect(variantsOf(schema, "suOf", "result")).toEqual([
@@ -130,8 +130,8 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
       ["c", "VC"],
     ])
     expect(variantsOf(input, "va")).toEqual([
-      ["b", structural("VAB", JSON.stringify({ tag: "b", union: "VA" })), [["s", STR]]],
-      ["d", "VAD", [["t", STR]]],
+      ["b", structural("VAB", JSON.stringify({ tag: "b", union: "VA" })), [["s", STR], ["k", NUM]]],
+      ["d", "VAD", [["e", STR]]],
     ])
   })
 
