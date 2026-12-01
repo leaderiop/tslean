@@ -14,6 +14,7 @@ import {
   renderGeneralityReport,
   renderRetiredReport,
   topConstructGaps,
+  tscErrorCount,
   typeInputOf,
 } from "../scripts/lib/census-generality.mjs"
 
@@ -386,6 +387,13 @@ describe("the type-input line", () => {
     expect(gateConfigOf(undefined)).toMatchObject({ strictFamily: "off: strict" })
     expect(gateConfigOf({ strict: true, noUncheckedIndexedAccess: false, checkJs: false })).toMatchObject({ noUncheckedIndexedAccess: false, checkJs: false })
     expect(STRICT_FAMILY_FLAGS).toContain("useUnknownInCatchVariables")
+  })
+
+  it("counts tsc's error lines, and refuses to read a failed run with none as 0", () => {
+    expect(tscErrorCount("", 0)).toBe(0)
+    expect(tscErrorCount("src/a.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\nsrc/b.ts(2,1): error TS7006: Parameter 'x' implicitly has an 'any' type.\n", 2)).toBe(2)
+    expect(tscErrorCount("src/a.ts(1,7): warning: not an error line\n", 0)).toBe(0)
+    expect(() => tscErrorCount("error: unknown compiler option\n", 1, "p/tsconfig.json")).toThrow(/tsc -p p\/tsconfig.json exited 1 without a parseable error/)
   })
 
   const ANY = (origin: string) => `A value typed \`any\` cannot be verified: ${origin}`

@@ -447,6 +447,17 @@ export function gateConfigOf(compilerOptions) {
 }
 
 /**
+ * The `tsc --noEmit --pretty false` error count of one run (pure): its
+ * `error TS<n>:` lines. A non-zero exit with no such line is not a count (a
+ * crash, a bad flag): it throws rather than report 0.
+ */
+export function tscErrorCount(output, status, project = "") {
+  const n = String(output).split("\n").filter((l) => /\berror TS\d+:/.test(l)).length
+  if (status !== 0 && n === 0) throw new Error(`tsl-census --corpus generality: tsc -p ${project} exited ${status} without a parseable error`)
+  return n
+}
+
+/**
  * The type-input line of one measured library (pure; T-P6-29, H-14): its gate
  * config, the `tsc --noEmit` error count under it, the project refusals of a
  * refused project, `TSL-E100` sites by the origin their message names

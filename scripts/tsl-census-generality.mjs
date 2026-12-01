@@ -31,7 +31,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { GENERALITY_GROUPS, censusCheck, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
+import { GENERALITY_GROUPS, censusCheck, tscErrorCount, censusViolations, generalityCensus, renderGeneralityReport, renderRetiredReport, topConstructGaps } from "./lib/census-generality.mjs"
 
 const CORPUS_DIR = "fixtures/generality"
 const OUT_DIR = ".reports/tsl/census/generality"
@@ -46,9 +46,7 @@ function typeInputOf(repoRoot, project) {
   if (config.extends !== undefined) throw new Error(`tsl-census --corpus generality: ${project} uses extends; the type-input line reads the gate config's own compilerOptions`)
   const tsc = spawnSync(path.join(repoRoot, "node_modules", ".bin", "tsc"), ["-p", project, "--noEmit", "--pretty", "false"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
   if (tsc.error !== undefined) throw tsc.error
-  const tscErrors = `${tsc.stdout ?? ""}${tsc.stderr ?? ""}`.split("\n").filter((l) => /\berror TS\d+:/.test(l)).length
-  if (tsc.status !== 0 && tscErrors === 0) throw new Error(`tsl-census --corpus generality: tsc -p ${project} exited ${tsc.status ?? tsc.signal} without a parseable error`)
-  return { compilerOptions: config.compilerOptions ?? {}, tscErrors }
+  return { compilerOptions: config.compilerOptions ?? {}, tscErrors: tscErrorCount(`${tsc.stdout ?? ""}${tsc.stderr ?? ""}`, tsc.status ?? tsc.signal, project) }
 }
 
 /** Measure one library (I/O: the CLI child process and the in-process translator). */
