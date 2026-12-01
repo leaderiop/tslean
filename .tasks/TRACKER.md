@@ -30,6 +30,8 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure |  | M | process | — |
+| [T-VAL-08](epics/VAL/tasks/T-VAL-08-translator-alias-walks-through-lens.md) | The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist |  | M | translate | — |
+| [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | A function with a dozen sequential while loops times out Lean's heartbeats at its def |  | M | translate | — |
 
 ## 3. External waits
 
@@ -37,7 +39,6 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P2-36 | `claimed` | wf23-impl-T-P2-36 | T-FLOW-31, T-FLOW-32, T-BLT-37, T-VAL-08, T-OUT-24, T-OUT-26 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger
