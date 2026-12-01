@@ -27,7 +27,8 @@
  *      they never reach a census file.
  *   6. `dispose()` removes the export; callers call it in `finally`. Opening also sweeps the
  *      `qadi-snapshot-*` directories of the temp root of dead owners older than an hour, and SIGINT/SIGTERM remove the
- *      open exports before the process ends.
+ *      open exports and exit 128+n before any output is written (callers yield with `interruptPoint()` per file and
+ *      before writing, and pass each `spawnSync` worker result to `abortIfInterrupted`).
  *
  * Read-only on qadi: the only git verbs used are `archive`, `rev-parse`, `cat-file` and `status`, each with
  * `GIT_OPTIONAL_LOCKS=0` (so `status` never refreshes the index); a qadi path is otherwise passed only to
@@ -101,20 +102,53 @@ export function sweepSnapshots(tmpRoot, now = Date.now()) {
 }
 
 // --- open exports, removed on SIGINT / SIGTERM -------------------------------
+//
+// While an export is open, SIGINT/SIGTERM remove every open export and exit 128+n. Node runs a signal handler
+// only when the event loop turns, so a caller that loops synchronously (per-file `spawnSync` workers, in-process
+// extraction) must let it run: `await interruptPoint()` once per file and once before it writes its output, and
+// `abortIfInterrupted(child)` after each `spawnSync` (Ctrl-C reaches the whole process group, so the worker dies
+// of the signal first). Either way an interrupted run exits before it writes anything. The handlers are removed
+// when the last export is disposed, so a caller that disposes early (check-determinism) keeps the default
+// disposition: a signal kills it at once.
 
+const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143 }
 const openDirs = new Set()
-let signalsInstalled = false
+const handlers = new Map()
+
+function abort(code) {
+  for (const dir of openDirs) fs.rmSync(dir, { recursive: true, force: true })
+  openDirs.clear()
+  process.exit(code)
+}
 
 function installSignalCleanup() {
-  if (signalsInstalled) return
-  signalsInstalled = true
-  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
-    process.once(signal, () => {
-      for (const dir of openDirs) fs.rmSync(dir, { recursive: true, force: true })
-      openDirs.clear()
-      process.exit(code)
-    })
+  if (handlers.size > 0) return
+  for (const [signal, code] of Object.entries(SIGNAL_EXIT)) {
+    const handler = () => abort(code)
+    handlers.set(signal, handler)
+    process.on(signal, handler)
   }
+}
+
+function removeSignalCleanup() {
+  for (const [signal, handler] of handlers) process.off(signal, handler)
+  handlers.clear()
+}
+
+/** Yield to the event loop so a SIGINT/SIGTERM received during synchronous work aborts the run here. */
+export function interruptPoint() {
+  return new Promise((resolve) => setImmediate(resolve))
+}
+
+/**
+ * A `spawnSync` child killed by SIGINT or SIGTERM (Ctrl-C, or a kill of the process group) aborts the run: the
+ * open exports are removed and the process exits 128+n without writing. A worker killed by the `timeout` option
+ * (`ETIMEDOUT`, SIGTERM) is a per-file failure, not an interrupt, and returns normally.
+ */
+export function abortIfInterrupted(child) {
+  if (child.error?.code === "ETIMEDOUT") return
+  const code = SIGNAL_EXIT[child.signal]
+  if (code !== undefined) abort(code)
 }
 
 /** Link every entry of `from` (except `.cache`) into a fresh real directory `to`. */
@@ -185,6 +219,7 @@ export function openQadi({ repoRoot, env = process.env, qadiSrcOverride } = {}) 
   const dispose = () => {
     openDirs.delete(root)
     fs.rmSync(root, { recursive: true, force: true })
+    if (openDirs.size === 0) removeSignalCleanup()
   }
   try {
     fs.writeFileSync(path.join(root, OWNER_FILE), `${process.pid} ${Date.now()}\n`)

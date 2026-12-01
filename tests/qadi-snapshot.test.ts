@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
@@ -60,9 +60,13 @@ const DIRTY_A = SECOND_A + "export const thrice = (n: number): number => n + n +
 type StandIn = { root: string; first: string; firstTree: string; pin: string }
 
 /** A stand-in qadi checkout whose first commit is pinned (`pin` is the pin file's path). */
-function makeStandIn(name: string, { withPackageJson = true } = {}): StandIn {
+function makeStandIn(name: string, { withPackageJson = true, extraModules = 0 } = {}): StandIn {
   const root = path.join(scratch, name)
+  const extra: Record<string, string> = {}
+  // Extra modules make a census loop long enough to be interrupted in the middle (the signal cases).
+  for (let i = 0; i < extraModules; i += 1) extra[`packages/core/src/m${String(i).padStart(2, "0")}.ts`] = `export const v${i} = (n: number): number => n + ${i}\n`
   writeTree(root, {
+    ...extra,
     "tsconfig.base.json": JSON.stringify({ compilerOptions: { target: "ES2022", module: "Preserve", moduleResolution: "Bundler", strict: true, noEmit: true, skipLibCheck: true } }, null, 2) + "\n",
     "packages/core/tsconfig.src.json": JSON.stringify({ extends: "../../tsconfig.base.json", include: ["src"] }, null, 2) + "\n",
     "packages/core/src/a.ts": FIRST_A,
@@ -76,6 +80,7 @@ function makeStandIn(name: string, { withPackageJson = true } = {}): StandIn {
   writeTree(root, {
     "node_modules/effect/package.json": JSON.stringify({ name: "effect", version: "9.9.9-stub" }) + "\n",
     "node_modules/effect/index.d.ts": "export declare const stub: number\n",
+    "packages/core/node_modules/core-only-dep/package.json": JSON.stringify({ name: "core-only-dep", version: "1.0.0" }) + "\n",
   })
   const first = git(root, ["rev-parse", "HEAD"])
   const firstTree = git(root, ["rev-parse", "HEAD^{tree}"])
@@ -155,6 +160,8 @@ describe("openQadi exports the pinned commit (T-TRK-29)", () => {
       expect(readFileSync(path.join(snapshot.srcDir, "a.ts"), "utf8")).toBe(FIRST_A)
       expect(existsSync(path.join(snapshot.root, "README.md")), "only the core package and the root files are exported").toBe(false)
       expect(JSON.parse(readFileSync(path.join(snapshot.root, "node_modules", "effect", "package.json"), "utf8")).version).toBe("9.9.9-stub")
+      // The core package's own node_modules is linked too (on qadi, effect resolves from there).
+      expect(JSON.parse(readFileSync(path.join(snapshot.root, "packages", "core", "node_modules", "core-only-dep", "package.json"), "utf8")).name).toBe("core-only-dep")
     } finally {
       if (snapshot.kind !== "skipped") snapshot.dispose()
     }
@@ -205,6 +212,8 @@ describe("qadi-census.mjs reads the pin, never the live checkout (T-TRK-29)", ()
     expect(first.status, `${first.stdout}\n${first.stderr}`).toBe(0)
     expect(first.stdout, "a clean checkout at the pin gives no drift note").not.toMatch(/qadi note: .*(uncommitted|HEAD is)/)
     drift(standIn)
+    // An untracked file is not an uncommitted path (`--untracked-files=no`): the note below still counts 1.
+    writeFileSync(path.join(standIn.root, "untracked.txt"), "untracked\n")
     const before = treeState(standIn.root)
     setDirMode(standIn.root, 0o555)
     let second
@@ -233,6 +242,20 @@ describe("qadi-census.mjs reads the pin, never the live checkout (T-TRK-29)", ()
     expect(second.stdout).toContain(`qadi note: 1 uncommitted paths in ${shown}; the census measures pinned commit ${standIn.first.slice(0, 7)}, not the working tree`)
     expect(second.stdout).toContain(`qadi note: ${shown} HEAD is ${git(standIn.root, ["rev-parse", "HEAD"]).slice(0, 7)}, the census measures pinned commit ${standIn.first.slice(0, 7)}`)
     expect(second.stdout).toContain("qadi note: effect 9.9.9-stub resolved from")
+  })
+
+  it("(c) on a WRITABLE stand-in whose tracked file has a new mtime, the run rewrites nothing (git status takes no optional lock)", () => {
+    const standIn = makeStandIn("c-writable")
+    // An mtime-only change: the index's stat data no longer matches, so a plain `git status` would refresh and
+    // rewrite .git/index; with GIT_OPTIONAL_LOCKS=0 it must not. The content is unchanged (no uncommitted path).
+    const tracked = path.join(standIn.root, "packages/core/src/a.ts")
+    utimesSync(tracked, new Date("2026-02-02T00:00:00Z"), new Date("2026-02-02T00:00:00Z"))
+    const before = treeState(standIn.root)
+    // The child must not inherit the variable from this process: the script itself has to set it.
+    const run = qadiCensus(standIn, path.join(scratch, "c-writable-out"), { GIT_OPTIONAL_LOCKS: undefined })
+    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
+    expect(treeState(standIn.root)).toEqual(before)
+    expect(run.stdout).not.toContain("uncommitted paths")
   })
 
   it("(d) a pin naming an absent commit, a wrong tree and a missing checkout each exit 0 with the skip message and write nothing", () => {
@@ -301,5 +324,160 @@ describe("check-step 14 (check-determinism.mjs) compares two exports of the pin 
     const skipped = runScript(DETERMINISM, ["--qadi"], { QADI_ROOT: standIn.root, QADI_PIN: absent })
     expect(skipped.status, `${skipped.stdout}\n${skipped.stderr}`).toBe(0)
     expect(skipped.stdout).toContain("qadi census: skipped (pinned qadi commit 0123456 is not in")
+  })
+})
+
+// --- interrupts: a SIGINT/SIGTERM ends the run before it writes, and removes its export ------------------------
+
+type Finished = { code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; pid: number }
+
+/** The census `--worker` children of `pid` (not its short-lived git/tar children). */
+function workersOf(pid: number): number[] {
+  const ps = spawnSync("ps", ["-o", "pid=,args=", "--ppid", String(pid)], { encoding: "utf8" })
+  return ps.stdout
+    .split("\n")
+    .filter((line) => line.includes(" --worker "))
+    .map((line) => Number(line.trim().split(/\s+/)[0]))
+    .filter((n) => Number.isInteger(n) && n > 0)
+}
+
+/**
+ * Start `script` detached (its own process group, like a terminal job), call `interrupt` once `ready` holds for its
+ * stdout, and resolve when it ends. `interrupt` returns false to be called again (the worker it wanted was gone).
+ */
+function interruptedRun(
+  script: string,
+  args: string[],
+  env: Record<string, string | undefined>,
+  ready: (stdout: string, pid: number) => boolean,
+  interrupt: (pid: number) => boolean,
+): Promise<Finished> {
+  const childEnv: Record<string, string | undefined> = { ...process.env, ...env }
+  delete childEnv.QADI_SRC
+  const child = spawn(process.execPath, ["--experimental-strip-types", script, ...args], { cwd: REPO, env: childEnv, detached: true, stdio: ["ignore", "pipe", "pipe"] })
+  let stdout = ""
+  let stderr = ""
+  let done = false
+  child.stdout.on("data", (chunk) => (stdout += chunk))
+  child.stderr.on("data", (chunk) => (stderr += chunk))
+  const poll = setInterval(() => {
+    if (done || child.pid === undefined || !ready(stdout, child.pid)) return
+    try {
+      done = interrupt(child.pid)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+    }
+  }, 20)
+  return new Promise((resolve) => {
+    child.on("close", (code, signal) => {
+      clearInterval(poll)
+      resolve({ code, signal, stdout, stderr, pid: child.pid ?? -1 })
+    })
+  })
+}
+
+describe("an interrupted census writes nothing and leaves no export (T-TRK-29)", () => {
+  it("qadi-census.mjs: SIGINT during the synchronous extraction exits 130 before writing", async () => {
+    const standIn = makeStandIn("sig-qc", { extraModules: 16 })
+    const out = path.join(scratch, "sig-qc-out")
+    const run = await interruptedRun(
+      QADI_CENSUS,
+      ["--out", out],
+      { QADI_ROOT: standIn.root, QADI_PIN: standIn.pin },
+      (stdout) => stdout.includes("qadi note: effect"),
+      (pid) => {
+        process.kill(pid, "SIGINT")
+        return true
+      },
+    )
+    expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(130)
+    expect(run.stdout).not.toContain("qadi-census:")
+    expect(existsSync(path.join(out, "qadi-census.json")), "no output written").toBe(false)
+    expect(snapshotsOf(TMP, run.pid), "the export is removed").toEqual([])
+  })
+
+  it("tsl-census.mjs: SIGINT to the process group (Ctrl-C) while a worker runs exits 130 before writing", async () => {
+    const standIn = makeStandIn("sig-tc-group", { extraModules: 3 })
+    const out = path.join(scratch, "sig-tc-group.json")
+    const run = await interruptedRun(
+      TSL_CENSUS,
+      ["--out", out],
+      { QADI_ROOT: standIn.root, QADI_PIN: standIn.pin },
+      (_stdout, pid) => workersOf(pid).length > 0,
+      (pid) => {
+        process.kill(-pid, "SIGINT")
+        return true
+      },
+    )
+    expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(130)
+    expect(run.stdout).not.toContain("degraded")
+    expect(existsSync(out), "no output written").toBe(false)
+    expect(snapshotsOf(TMP, run.pid), "the export is removed").toEqual([])
+  })
+
+  it("tsl-census.mjs: a worker killed by SIGTERM aborts the run (exit 143), never a degraded row", async () => {
+    const standIn = makeStandIn("sig-tc-worker", { extraModules: 3 })
+    const out = path.join(scratch, "sig-tc-worker.json")
+    const run = await interruptedRun(
+      TSL_CENSUS,
+      ["--out", out],
+      { QADI_ROOT: standIn.root, QADI_PIN: standIn.pin },
+      (_stdout, pid) => workersOf(pid).length > 0,
+      (pid) => {
+        const [worker] = workersOf(pid)
+        if (worker === undefined) return false
+        process.kill(worker, "SIGTERM")
+        return true
+      },
+    )
+    expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(143)
+    expect(run.stdout).not.toContain("degraded")
+    expect(existsSync(out), "no output written").toBe(false)
+    expect(snapshotsOf(TMP, run.pid), "the export is removed").toEqual([])
+  })
+
+  it("tsl-census.mjs: SIGINT to the parent alone while its only worker runs exits 130 before writing", async () => {
+    const standIn = makeStandIn("sig-tc-parent")
+    const out = path.join(scratch, "sig-tc-parent.json")
+    const run = await interruptedRun(
+      TSL_CENSUS,
+      ["--out", out],
+      { QADI_ROOT: standIn.root, QADI_PIN: standIn.pin },
+      (_stdout, pid) => workersOf(pid).length > 0,
+      (pid) => {
+        process.kill(pid, "SIGINT")
+        return true
+      },
+    )
+    expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(130)
+    expect(existsSync(out), "no output written").toBe(false)
+    expect(snapshotsOf(TMP, run.pid), "the export is removed").toEqual([])
+  })
+
+  it("abortIfInterrupted: a signal-killed worker exits 128+n; a timeout kill and a normal exit return", () => {
+    const probe = (child: string) =>
+      spawnSync(
+        process.execPath,
+        ["--input-type=module", "-e", `const m = await import(${JSON.stringify(path.join(REPO, "scripts", "lib", "qadi-snapshot.mjs"))}); m.abortIfInterrupted(${child}); console.log("returned")`],
+        { encoding: "utf8" },
+      )
+    const sigint = probe(`{ status: null, signal: "SIGINT" }`)
+    expect([sigint.status, sigint.stdout]).toEqual([130, ""])
+    const sigterm = probe(`{ status: null, signal: "SIGTERM" }`)
+    expect([sigterm.status, sigterm.stdout]).toEqual([143, ""])
+    const timeout = probe(`{ status: null, signal: "SIGTERM", error: Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" }) }`)
+    expect([timeout.status, timeout.stdout.trim()]).toEqual([0, "returned"])
+    const normal = probe(`{ status: 1, signal: null }`)
+    expect([normal.status, normal.stdout.trim()]).toEqual([0, "returned"])
+  })
+
+  it("the signal handlers live only while an export is open (a caller that disposes keeps the default disposition)", () => {
+    const standIn = makeStandIn("sig-handlers")
+    const before = [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]
+    const snapshot = openQadi({ repoRoot: path.join(scratch, "sig-repo"), env: { ...process.env, QADI_SRC: undefined, QADI_ROOT: standIn.root, QADI_PIN: standIn.pin } })
+    expect(snapshot.kind).toBe("pinned")
+    expect([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]).toEqual([before[0] + 1, before[1] + 1])
+    if (snapshot.kind !== "skipped") snapshot.dispose()
+    expect([process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")]).toEqual(before)
   })
 })

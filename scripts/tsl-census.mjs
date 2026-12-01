@@ -60,7 +60,7 @@ import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import { openQadi } from "./lib/qadi-snapshot.mjs"
+import { abortIfInterrupted, interruptPoint, openQadi } from "./lib/qadi-snapshot.mjs"
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..")
@@ -243,12 +243,15 @@ export async function measureQadiTimings() {
     run = createRun(qadiRoot)
     const relSrcDir = relOfAbs(qadiSrc, qadiRoot)
     for (const f of files) {
+      // A SIGINT/SIGTERM aborts here (or with the worker it killed), never in the middle of a result.
+      await interruptPoint()
       const tsconfigPath = writeFileTsconfig(run, relSrcDir, f)
       const child = spawnSync(
         process.execPath,
         ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", tsconfigPath, run.root, relOfAbs(path.join(qadiSrc, f), qadiRoot)],
         { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
       )
+      abortIfInterrupted(child)
       if (child.status !== 0 || (child.stderr ?? "").includes("panic") || (child.stderr ?? "").includes("name mismatch")) continue
       try {
         const worker = JSON.parse(child.stdout.trim().split("\n").filter(Boolean).pop())
@@ -379,6 +382,7 @@ async function frontCensus() {
     const { extractCensus } = await import(`file://${path.join(REPO_ROOT, "src", "extract.ts")}`)
     const perFile = new Map()
     for (const f of files) {
+      await interruptPoint()
       try {
         const census = extractCensus(path.join(qadiSrc, f))
         perFile.set(f, { declared: census.summary.declared, extracted: census.summary.extracted })
@@ -408,12 +412,16 @@ async function frontCensus() {
   const relSrcDir = relOf(qadiSrc)
   try {
     for (const f of files) {
+      // T-TRK-29: a SIGINT/SIGTERM aborts the run here or with the worker it killed (Ctrl-C signals the whole
+      // process group), so an interrupted census never records a killed worker as degraded nor writes a file.
+      await interruptPoint()
       const relFile = relOf(path.join(qadiSrc, f))
       const child = spawnSync(
         process.execPath,
         ["--experimental-strip-types", path.join(SCRIPT_DIR, "tsl-census.mjs"), "--worker", writeFileTsconfig(run, relSrcDir, f), run.root, relFile],
         { encoding: "utf8", timeout: WORKER_TIMEOUT_MS },
       )
+      abortIfInterrupted(child)
       // A failed worker is recorded with a STABLE classification, never raw
       // stderr: the desync/panic point inside the checker varies run to run,
       // and the canonical JSON must stay byte-identical across runs. The raw
@@ -507,6 +515,7 @@ async function frontCensus() {
     },
   }
 
+  await interruptPoint()
   const outOverride = argValue("--out")
   const outFile = outOverride === undefined ? path.join(REPO_ROOT, ".reports", "tsl", "census", "qadi.json") : path.resolve(outOverride)
   fs.mkdirSync(path.dirname(outFile), { recursive: true })

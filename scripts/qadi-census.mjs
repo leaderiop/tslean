@@ -28,7 +28,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { extractCensus } from "../src/extract.ts"
-import { openQadi } from "./lib/qadi-snapshot.mjs"
+import { interruptPoint, openQadi } from "./lib/qadi-snapshot.mjs"
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const args = process.argv.slice(2)
@@ -59,12 +59,12 @@ if (snapshot.kind === "skipped") {
 }
 for (const note of snapshot.notes) console.log(note)
 try {
-  census(snapshot)
+  await census(snapshot)
 } finally {
   snapshot.dispose()
 }
 
-function census(snapshot) {
+async function census(snapshot) {
   const SRC = snapshot.kind === "pinned" ? snapshot.srcDir : process.env.QADI_SRC
   // Never a scratch path: it would differ per run.
   const SOURCE = snapshot.kind === "pinned" ? `qadi@${snapshot.sha.slice(0, 7)}:packages/core/src` : SRC
@@ -82,6 +82,8 @@ function census(snapshot) {
   let wiringTotal = 0
 
   for (const f of files) {
+    // T-TRK-29: a SIGINT/SIGTERM received during the synchronous extraction aborts here (no output written).
+    await interruptPoint()
     const path = `${SRC}/${f}`
     let census
     try {
@@ -142,6 +144,7 @@ function census(snapshot) {
       codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
     },
   }
+  await interruptPoint()
   fs.mkdirSync(OUT, { recursive: true })
   fs.writeFileSync(`${OUT}/qadi-census.json`, JSON.stringify(out, null, 2) + "\n")
 

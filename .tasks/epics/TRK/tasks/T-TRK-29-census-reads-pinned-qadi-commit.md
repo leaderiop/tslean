@@ -3,7 +3,7 @@ id: T-TRK-29
 title: "Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf30-impl-T-TRK-29
 claimed_at: 2026-12-01T17:23:51Z
 size: M
@@ -180,3 +180,33 @@ relates: [T-TRK-16, T-SRC-04, T-BLT-09, T-TRK-EXIT]
   - [ ] Nits (optional): an untracked file in the stand-in for (e) would kill the `--untracked-files=no` mutation; a `packages/core/node_modules` stub would cover the core link in (a).
 - Baseline-only: n/a (full gate not run: changes requested before §9 step 5).
 - Next: implementer fixes 1 and 2; the next review repeats §9 steps 1-4 on the new diff, the finding-specific probes (SIGINT repro, GIT_OPTIONAL_LOCKS mutation), and runs the full gate solo (§7 exception (a)).
+
+### 2026-12-01T19:23Z · wf30-impl-T-TRK-29 · in-progress → review
+- Did (fixes for the 20:10 change request; base main 801941c3 unchanged, branch head before this commit 0adf990c):
+  1. **Finding 1 (signals).** `scripts/lib/qadi-snapshot.mjs`: the SIGINT/SIGTERM handlers (remove every open export, exit 128+n) are now installed with `process.on` while an export is open and removed when the last one is disposed (so `check-determinism.mjs`, which disposes at once, keeps the default disposition). New exports: `interruptPoint()` (one `setImmediate` turn, so a signal queued during synchronous work runs its handler there) and `abortIfInterrupted(child)` (a `spawnSync` child killed by SIGINT/SIGTERM aborts the run the same way; a `timeout` kill, `ETIMEDOUT`, stays a per-file failure). `scripts/tsl-census.mjs`: `await interruptPoint()` once per file in the legacy loop, the front worker loop and `measureQadiTimings`, and once before the output is written; `abortIfInterrupted(child)` after each worker `spawnSync` (front loop and `measureQadiTimings`). `scripts/qadi-census.mjs`: `census` is async, `await interruptPoint()` per file and before the write. An interrupted run now exits 130/143 before writing anything and removes its export; a killed worker is never recorded as `degraded`. tsl-census's own `tsl-census-run-*` overlay is left to its existing dead-owner sweep (as on main, where Ctrl-C also left it).
+  2. **Finding 2 (read-only, writable stand-in).** New test `(c) on a WRITABLE stand-in whose tracked file has a new mtime, the run rewrites nothing`: `utimesSync` on the tracked `a.ts` (mtime only), `treeState` before/after a `qadi-census.mjs` run with `GIT_OPTIONAL_LOCKS` removed from the child's environment (so only the script's own `gitEnv` can set it); also asserts no `uncommitted paths` note.
+  3. **Nits.** `(b, c, e, h)` now has an untracked `untracked.txt` in the stand-in (the `1 uncommitted paths` note still holds); the stand-in carries `packages/core/node_modules/core-only-dep` and `(a)` asserts it is linked into the export.
+  4. New tests in `tests/qadi-snapshot.test.ts` (already in `SPAWNING_TESTS`; no config change): `qadi-census.mjs: SIGINT during the synchronous extraction exits 130 before writing` (17-module stand-in, SIGINT on the notes line); `tsl-census.mjs: SIGINT to the process group (Ctrl-C) while a worker runs exits 130 before writing` (detached child, `kill(-pgid)` once a `--worker` child exists; asserts no `degraded` line); `tsl-census.mjs: SIGINT to the parent alone while its only worker runs exits 130 before writing`; `tsl-census.mjs: a worker killed by SIGTERM aborts the run (exit 143), never a degraded row`; `abortIfInterrupted: ...` (SIGINT 130, SIGTERM 143, ETIMEDOUT and normal exit return); `the signal handlers live only while an export is open`. Each interrupt case asserts: exit code, no output file, no `qadi-snapshot-<pid>-*` left.
+- Acceptance / gates (this round):
+  - `TMPDIR=$PWD/.tmp npx vitest run tests/qadi-snapshot.test.ts` → exit 0, 15 passed (was 8).
+  - `npx vitest run tests/qadi-snapshot.test.ts tests/tsl-census-readonly.test.ts tests/tsl-census-e2e.test.ts tests/vitest-projects.test.ts tests/test-tree-purity.test.ts tests/check-plan.test.ts` → exit 0, 6 files, 252 passed.
+  - Recorded probe (the reviewer's repro, real ../qadi at pin a3ac039a, load 36.27): `setsid -w node --experimental-strip-types scripts/tsl-census.mjs --out <scratch>/tsl/sig.json`, `kill -INT -<pgid>` after 12.5 s → exit 130, 18 ms after the signal, output dir empty, 0 `degraded` lines, no `qadi-snapshot-<pgid>-*` left. `setsid -w node scripts/qadi-census.mjs --out <scratch>/qadi`, `kill -INT -<pgid>` after 4.5 s → exit 130, 40 ms after the signal, no `qadi-census.json`, no export left. (An earlier attempt with plain `setsid` missed the group because setsid forked; that run of qadi-census completed normally and is not evidence.)
+  - Census bytes unchanged: `node scripts/qadi-census.mjs --out .reports/pilot` → exit 0, `git diff --exit-code .reports/pilot/qadi-census.json` exit 0; `node --experimental-strip-types scripts/tsl-census.mjs` → exit 0, `git diff --exit-code .reports/tsl/census/qadi.json` exit 0; `ls .tmp | grep -c qadi-snapshot-` → 0.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (591 valid, 2 stale-tracker warnings: branch, by design).
+  - Pre-review gate: no `packages/` file in the diff; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0 (77 s, ok); `--step 14-determinism` → exit 0 (`qadi census: deterministic (150679 JSON bytes)`).
+  - `pnpm check` → deferred to §9 step 5 (solo, §7 exception (a)); the implementer's two full runs were used in the first round (§7 cap), none run this round.
+- Implementer mutations (script in my scratchpad; each applied alone, `npx vitest run tests/qadi-snapshot.test.ts`, file restored):
+  - `interruptPoint` resolves at once (no event-loop turn) → KILLED by `qadi-census.mjs: SIGINT during the synchronous extraction ...` and `tsl-census.mjs: SIGINT to the parent alone ...`.
+  - `abortIfInterrupted` no-op → KILLED by `abortIfInterrupted: ...`, the process-group case (`degraded` line) and the worker-SIGTERM case.
+  - ETIMEDOUT guard dropped → KILLED by `abortIfInterrupted: ...`.
+  - handlers kept after the last `dispose()` → KILLED by `the signal handlers live only while an export is open`.
+  - `GIT_OPTIONAL_LOCKS: "0"` dropped from `gitEnv` → KILLED by `(c) on a WRITABLE stand-in ...` (finding 2; survived before).
+  - `--untracked-files=no` dropped → KILLED by `(b, c, e, h)` (nit; survived before).
+  - `packages/core/node_modules` link dropped → KILLED by `(a)` (nit; survived before).
+  - abort keeps the exports (no `rmSync` before `exit`) → KILLED by all four interrupt cases (no-export assertion).
+  - `abortIfInterrupted(child)` dropped from the front worker loop → KILLED by the process-group and worker-SIGTERM cases.
+  - tsl-census pre-write `interruptPoint` dropped → KILLED by `SIGINT to the parent alone while its only worker runs`.
+  - Survivors, justified: (s1) qadi-census per-file `interruptPoint` dropped, (s2) qadi-census pre-write `interruptPoint` dropped, (s3) tsl-census front-loop per-file `interruptPoint` dropped. Each is covered for the tested property (no output written) by the remaining point(s): removing a per-file point only delays the abort to the pre-write point (latency, not output); removing the qadi-census pre-write point leaves only a window during the last file's extraction, which no test can hit without a timing race. I did not add timing-based tests for them.
+- Deviations: none new. The SIGINT/SIGTERM handling now matches spec rule 6 (remove its own directory on SIGINT/SIGTERM) and also exits before any output; the handler window is limited to an open export.
+- Open: the reviewer's leftover-cache observation (`.tmp/tsl-census-e2e/extract/program.tsir.json` mentions an old export path) is unchanged (gitignored cache of the `--translate` run).
+- Next: reviewer: §9 steps 1-4 on the new diff, the SIGINT probe and the `GIT_OPTIONAL_LOCKS` mutation, then the full gate solo (§7 exception (a)).
