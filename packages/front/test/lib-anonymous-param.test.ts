@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
@@ -26,7 +26,7 @@ async function extractSource(source: string): Promise<Awaited<ReturnType<typeof 
   try {
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
     writeFileSync(join(dir, "input.ts"), source)
-    return await extractProgram(relative(root, join(dir, "tsconfig.json")), { repoRoot: root })
+    return await extractProgram(join(dir, "tsconfig.json").slice(root.length + 1), { repoRoot: root })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
