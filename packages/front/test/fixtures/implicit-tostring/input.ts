@@ -3,6 +3,8 @@
 // §7.1.1): its `toString` / `valueOf`, which the model does not run. Refused
 // with TSL-E219, located at the operand. (A data type that declares its own
 // `toString` is refused earlier, TSL-E310.)
+import { Option } from "effect"
+
 type P = { n: number }
 type Shape = { kind: "a"; n: number } | { kind: "b"; s: string }
 type Name = string
@@ -22,6 +24,7 @@ export const tmplSet = (s: Set<number>): string => `${s}`
 export const tmplFn = (f: (n: number) => number): string => `${f}`
 export const tmplUnion = (u: Shape): string => `${u}`
 export const tmplOptionRecord = (p: P | undefined): string => `${p}`
+export const tmplLib = (o: Option.Option<number>): string => `${o}`
 export const plusOptionArray = (xs: number[] | null): string => "x" + xs
 export function plusAssignRecord(p: P): string {
   let s = "x"

@@ -652,6 +652,7 @@ describe("implicit ToString of a non-primitive operand is refused (TSL-E219, T-P
     ["tmplFn", "f", "a function"],
     ["tmplUnion", "u", "a union"],
     ["tmplOptionRecord", "p", "a record"],
+    ["tmplLib", "o", "an object the model cannot see into"],
     ["plusOptionArray", "xs", "an array"],
     ["plusAssignRecord", "p", "a record"],
   ])("%s is refused with TSL-E219 located at the operand `%s` (%s)", async (name, operand, kind) => {
@@ -685,6 +686,6 @@ describe("implicit ToString of a non-primitive operand is refused (TSL-E219, T-P
     const names = new Set(result.program.modules.flatMap((m) => [...m.functions.map((f) => f.name), ...m.constants.map((c) => c.name)]))
     for (const refused of ["tmplRecord", "plusArray", "tmplMap", "plusAssignRecord"]) expect(names.has(refused)).toBe(false)
     expect(names.has("tmplNum")).toBe(true)
-    expect(result.program.diagnostics.filter((d) => d.code === "TSL-E219")).toHaveLength(14)
+    expect(result.program.diagnostics.filter((d) => d.code === "TSL-E219")).toHaveLength(15)
   })
 })
