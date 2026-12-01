@@ -3,9 +3,9 @@ id: T-P6-26
 title: "The project gate accepts `strict: true` with a strict-family flag turned off: check each strict-family flag on its own (TSL-E002 per flag)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf18-impl-T-P6-26
+claimed_at: 2026-12-01T04:34:45Z
 size: S
 priority: critical-path
 depends_on: []
@@ -19,7 +19,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-259
 ---
 
 # T-P6-26 — Per-flag strict gate (ADR-EL-006 clause (a))
