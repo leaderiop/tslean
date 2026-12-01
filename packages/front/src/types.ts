@@ -262,6 +262,10 @@ class TypeMapCaches {
    * whichever way its type is reached (an alias to a union, an intersection, an object), resolves to the refusal in `aliases`
    * and is never mapped around the hole. Empty unless a panic was contained, so the hot path reads nothing extra. */
   readonly unreadable: Set<string> = new JournaledSet<string>(this.#journal)
+  /** Names a named union in flight chose for its variant records before registering them (T-P2-51): a union, or an enum,
+   * mapped while it is in flight (a field of a later variant) must not choose one of them. A refused union's reservations
+   * are rolled back with it. */
+  readonly reservedNames: Set<string> = new JournaledSet<string>(this.#journal)
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
   readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
@@ -874,6 +878,7 @@ function registerVariantRecords(
   }
   for (const decl of memberDecls) {
     if (namedId !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+    caches(ctx).reservedNames.delete(decl.name)
   }
   return undefined
 }
@@ -1635,7 +1640,7 @@ function mapUnion(
         synthesizedName("Enum", members),
         membersKey,
         (existing) => existing.k === "enum" && canonicalJson(existing.members) === membersKey,
-        new Set(),
+        caches(ctx).reservedNames,
         at,
       )
       if (isDiagnostic(identity)) return identity
@@ -1670,27 +1675,29 @@ function mapUnion(
  * and `{ kind: "x"; v: string[] }` are two records. A named variant's readable
  * name `<alias><Tag>` is a concatenation (tags `a` and `A`, or `U` + `AB` and
  * `UA` + `B`, spell one name; T-P2-51): it is kept only when it is free, so a
- * collision takes the structural name keyed by the union and the tag.
- * `chosen` holds the names this union's earlier variants took (not yet
- * registered). */
+ * collision takes the structural name keyed by the union and the tag. The
+ * chosen name is reserved until {@link registerVariantRecords} registers it,
+ * so neither a later variant of this union nor a declaration mapped while it
+ * is in flight takes it. */
 function variantRecordIdentity(
   ctx: TypeMapContext,
   nameHint: string | undefined,
   namedId: TypeId | undefined,
   tagValue: string,
   fields: readonly TsirField[],
-  chosen: readonly TsirTypeDecl[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
   if (nameHint === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [tagValue], fields, at)
-  return synthesizedIdentity(
+  const identity = synthesizedIdentity(
     ctx,
     `${nameHint}${capitalize(tagValue)}`,
     canonicalJson({ tag: tagValue, union: nameHint }),
     (existing) => isVariantOf(ctx, namedId, tagValue, existing.id),
-    new Set([nameHint, ...chosen.map((decl) => decl.name)]),
+    new Set([nameHint, ...caches(ctx).reservedNames]),
     at,
   )
+  if (!isDiagnostic(identity)) caches(ctx).reservedNames.add(identity.name)
+  return identity
 }
 
 /** The id and name of a mapped union: a named union is its alias name; an
@@ -1845,7 +1852,7 @@ function mapDiscriminatedUnion(
       }
       if (!usable) break
       const tagValue = memberTag
-      const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, memberDecls, at)
+      const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, at)
       if (isDiagnostic(variantRecord)) {
         rollbackTypeMap(ctx, preRegistration)
         return variantRecord
@@ -3183,6 +3190,11 @@ function mapSchemaUnionMembers(
   const variants: TsirVariant[] = []
   const tags: string[] = []
   const memberDecls: TsirTypeDecl[] = []
+  // This path has no transaction: a refusal undoes the pre-registered name and the variant names reserved so far.
+  const abandon = (): void => {
+    if (namedId !== undefined) caches(ctx).ids.delete(name)
+    for (const decl of memberDecls) caches(ctx).reservedNames.delete(decl.name)
+  }
   for (const [index, props] of memberList.entries()) {
     const fields: TsirField[] = []
     let usable = true
@@ -3200,14 +3212,14 @@ function mapSchemaUnionMembers(
       fields.push({ name: prop.name, type: mapped, optional: false })
     }
     if (!usable) {
-      if (namedId !== undefined) caches(ctx).ids.delete(name)
+      abandon()
       const tagValue = tagValues[index] ?? "?"
       return typeDiagnostic(ctx, "TSL-E103", at, `Schema.Union member ${tagValue} has a property outside the schema subset`)
     }
     const tagValue = tagValues[index]!
-    const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, memberDecls, at)
+    const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, at)
     if (isDiagnostic(variantRecord)) {
-      if (namedId !== undefined) caches(ctx).ids.delete(name)
+      abandon()
       return variantRecord
     }
     const { id: recordId, name: recordName } = variantRecord
@@ -3217,12 +3229,12 @@ function mapSchemaUnionMembers(
   }
   const identity = unionIdentity(ctx, nameHint, name, tagField, variants, at)
   if (isDiagnostic(identity)) {
-    if (namedId !== undefined) caches(ctx).ids.delete(name)
+    abandon()
     return identity
   }
   const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at)
   if (taken !== undefined) {
-    if (namedId !== undefined) caches(ctx).ids.delete(name)
+    abandon()
     return taken
   }
   caches(ctx).ids.set(identity.name, identity.id)

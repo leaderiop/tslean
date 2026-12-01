@@ -57,3 +57,26 @@ export type U = { readonly kind: "aB"; readonly x: number } | { readonly kind: "
 export type UA = { readonly kind: "b"; readonly s: string } | { readonly kind: "d"; readonly t: string }
 export const u = (v: U): number => (v.kind === "aB" ? v.x : v.y)
 export const ua = (v: UA): string => (v.kind === "b" ? v.s : v.t)
+
+// 10. As 9, but the second union is met while the first one's members map (a field of its later variant).
+export type V = { readonly kind: "aB"; readonly x: number } | { readonly kind: "c"; readonly inner: VA }
+export type VA = { readonly kind: "b"; readonly s: string } | { readonly kind: "d"; readonly t: string }
+export const v = (w: V): string => (w.kind === "aB" ? `${w.x}` : w.inner.kind === "b" ? w.inner.s : w.inner.t)
+export const va = (w: VA): string => (w.kind === "b" ? w.s : w.t)
+
+// Rows: each takes a number, builds the colliding shapes and reads them back (compared with Node in real Lean).
+export const p1Row = (n: number): number => p1({ p: n })
+export const p2Row = (n: number): string => p2({ p: `s${n}` })
+export const rqRow = (n: number): string => `${r1({ r: `r${n}` })}${q1({ q: n })}`
+export const shRow = (n: number): number => shV(shMake(n))
+export const e1Of = (n: number): E1 => (n > 0 ? "a" : "bC")
+export const e2Of = (n: number): E2 => (n > 0 ? "aB" : "c")
+export const eRow = (n: number): string => `${e1(e1Of(n))}|${e2(e2Of(n))}|${e1Is(e1Of(n))}|${e2Is(e2Of(n))}`
+export const l1Of = (n: number): L1 => (n > 0 ? "\uD800" : n < 0 ? "\uDC00" : "B")
+export const l2Of = (n: number): L2 => (n > 0 ? "\u{10000}" : "B")
+export const lRow = (n: number): number => l1Len(l1Of(n)) * 10 + l2Len(l2Of(n))
+export const nRow = (n: number): number => n1({ p: n > 0 ? n : null }) + n2({ p: n < 0 ? n : undefined })
+export const xyRow = (n: number): string => `${xyW({ w: n })}${xy(n > 0 ? "x" : "y")}`
+export const tgRow = (n: number): number => tg(n > 0 ? { kind: "m", m: n } : { kind: "o", o: `o${n}` }) + (tgZ({ z: n > 1 }) ? n : -n)
+export const uRow = (n: number): string => `${u(n > 0 ? { kind: "aB", x: n } : { kind: "c", y: -n })}${ua(n > 0 ? { kind: "b", s: "s" } : { kind: "d", t: "t" })}`
+export const vRow = (n: number): string => `${v(n > 0 ? { kind: "aB", x: n } : { kind: "c", inner: n < 0 ? { kind: "b", s: "bs" } : { kind: "d", t: "dt" } })}${va({ kind: "d", t: "x" })}`

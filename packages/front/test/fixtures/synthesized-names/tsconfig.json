@@ -13,6 +13,7 @@
     "erasableSyntaxOnly": false
   },
   "files": [
-    "input.ts"
+    "input.ts",
+    "schema.ts"
   ]
 }
