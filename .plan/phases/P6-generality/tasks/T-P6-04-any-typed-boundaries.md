@@ -3,7 +3,7 @@ id: T-P6-04
 title: "Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf25-impl-T-P6-04
 claimed_at: 2026-12-01T11:38:58Z
 size: M
