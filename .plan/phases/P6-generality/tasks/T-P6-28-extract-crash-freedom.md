@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -123,3 +123,25 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - Open (for the orchestrator; not filed, outside touches):
   - (a) `packages/cli/src/commands/extract.ts` catches any non-`ProjectRefused` error from `extractTypeValid`/`tsirGoldenFiles` and reports it as `extract: project refused: <message>`, exit 2. A planner or front-end defect thrown there would look like a project refusal (the C09.51 / T-CHK-48 catch-all pattern). The crash-freedom test fails that case (exit 2 without `projectErrors`), but the catch-all stays.
   - (b) An instance id `v:<rel>#g__str` can still equal a user declaration literally named `g__str` in the same module. That is global id uniqueness, not key injectivity, and was not checked here.
+
+### 2026-12-01T07:30Z · wf18-rev-T-P6-28 · review → in-progress (changes requested)
+- Reviewed the head `42000732` (based on main `90c61118`; main is now `ae631eac`, and the only new commits there are T-P2-60's, in `packages/translate`).
+- Step 1: the diff matches the Deliverables and the Pitfalls (no catch-all added). The diff to either tracker is empty. Deviations 1–5 are accepted: T-TRK-29's text asks for the V10 edge; `mono-defaults.test.ts` pins `#`; the census change is the single `%23Piece` line, and 71-census-freshness passes on it.
+- Step 2, re-run (all pass):
+  - Probe: `ts-lean extract -p …/instance-id-schema/tsconfig.json --out` → exit 0 (10 decls, 8 extracted). `translate --tsir` → exit 0, 12 translated. The generated Lean also compiles with `lean -o` (External, Shapes, Input, Input/Oracle → exit 0), including `«idg__lit("a%23b")»`.
+  - The 3-line Box repro → exit 0, empty stderr.
+  - Targeted vitest (instance-id-schema, valita-instance-id, mono, hardening, mono-defaults, vitest-projects, extract-crash-freedom) → 57 passed.
+  - Pool sweep reproduced, same numbers on all 5 libraries (exit 1, empty stderr; valita: 18 extracted, 117 refused).
+- Step 3, test probes:
+  - With main's `mono.ts`, extract-crash-freedom fails 2 of 8 (valita-instance-id, instance-id-schema).
+  - A throw injected in `encodeTypeInstance`, which extract.ts catches and reports as exit 2, also fails the test (1 of 8). The exit-2 branch therefore works.
+- Step 3, implementation mutations of `mono.ts`, run against the 5 front test files:
+  - Killed: P2 (local origin drops `module`), P3 (lib origin drops `name`), P7 (`rest` marker dropped), P8 (`#` escaped lossily as `_`).
+  - Equivalent: P5 (`(` not escaped) and P6 (`,` not escaped). Every atom is bounded by an escaped `)` or `;`, so the key stays injective.
+  - **Survived: P1 and P4** (findings below).
+- Step 4: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan` → 0 (stale-tracker warnings only). Each step run on its own with `run-check.mjs --step` → 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean.
+- Findings (fix these, then return to review):
+  - [ ] **F1. The new `opaque` package encoding is not pinned field by field.** Mutation P1 drops `origin.export` from the `package` case of `originAtoms`. All tests pass, but two opaque types exported from the same package module (`{pkg:"p",module:"m",export:"E"}` and `{…,export:"F"}`) then get the same instance key, and so the same instance DeclId. Add a pair to `distinct` in `instance-id-schema.test.ts` that differs only in `export`. Also add a `package` pair that differs only in `pkg` and one that differs only in `module`, so that dropping any single field is killed.
+  - [ ] **F2. The new `fn` `throws` encoding is not pinned against the parameter list.** Mutation P4 changes the `throws` separator from `;` to `,` inside `fn(...)`. All tests pass, but `{params:[num], throws:str, result:str}` and `{params:[num,str], throws:null, result:str}` then both encode as `fn(num,str);str`. Add the second type to `distinct`. With it, P4 is killed.
+  - After F1 and F2, re-run P1 and P4 and record the killing test of each.
+- Not run: the full `pnpm check`, because this review does not approve (§9 step 5).
