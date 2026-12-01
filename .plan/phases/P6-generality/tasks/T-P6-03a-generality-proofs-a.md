@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/A/**"
   - ".plan/reports/P6-generality-a.md"
+  - "packages/tsir/test/fixtures/mutation-catalogue/**"
 kpis: [TSL-C3, TSL-E1]
 adrs: []
 evidence: []
@@ -90,3 +91,6 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - `depends_on`: += T-P6-01b (vendoring), T-P6-26 (per-flag strict gate) and T-P6-27 (clause (e)): no D-13 library is scored before the last two land (H-14). += T-P6-31 (default parameter values: `checkIdentifier`/`compareIdentifier` in `_shared.ts` take `= []`). −= T-P6-22 (`string | string[] | RegExpMatchArray`: compare-versions only; it stays in T-P6-EXIT). Kept, because @std/semver uses them too or it cannot be told without a measurement: T-P6-07 (`FULL_REGEXP`, `parse`), T-P6-08 (`ReadonlyArray<string | number>`, `typeof` narrowing), T-P2-31 (`values.push` in `increment`), T-P6-17 (`throw new Error`/`TypeError` in `compareNumber`, `parse`), T-P6-18 (`isNaN`, `Number(id)`), T-P6-19 (`const { operator } = …` object patterns), T-P6-20 (`a < b` on `string | number` in `compareIdentifier`), T-P6-21 (results typed `1 | 0 | -1`). T-P6-30 (unary `+`) is reached only from `parse_range.ts`, outside the core: not added here (it is in T-P6-EXIT).
 - Risk to check first, not settled here: `compare` begins `if (version1 === version2) return 0;` on two `SemVer` records, an identity comparison that R-Identity (spec 007 §5) refuses `TSL-E303` (H-11 kept that rule). If it is still refused after the constructs land, properties 1-3 must be stated on what does extract (the `_shared.ts` comparators) or the case goes to PROTOCOL §10; do not change the fixture (D-13 C6).
 - Unblocking condition: every task in `depends_on` is `done`; then run `pnpm -s ts-lean verify --project fixtures/generality/<std-semver dir>/tsconfig.ts-lean.json --report .tmp/semver/report.json --gate` first and check that `compare` and the `_shared.ts` comparators extract and translate.
+
+### 2026-12-01 · orchestrator · touches amended
+- §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).

@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - ".tasks/reports/BLT-exit.md"
   - ".plan/GLOSSARY.md"
+  - "packages/tsir/test/fixtures/mutation-catalogue/**"
 kpis: []
 adrs: []
 evidence: []
@@ -116,3 +117,6 @@ D-01 §6: each epic ends with an exit task that measures its decision's Verifica
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01 · orchestrator · touches amended
+- §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).

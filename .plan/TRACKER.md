@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
+| `todo` | 81 |
 | `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 244 |
 | `dropped` | 4 |
-| **total** | **330** |
+| **total** | **333** |
 
-Sizes: S = 124, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 127, M = 158, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -237,10 +237,12 @@ Sizes: S = 124, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `todo` | — |
 | [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `done` | wf26-impl-T-P2-63 |
 | [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80 (DoD merge-gate 45) | front | L |  | T-P2-16 |  | `todo` | — |
-| [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | Raise the Stryker mutation score of @ts-lean/translate to ≥ 80 (DoD merge-gate 45) | translate | L |  | T-P2-16 |  | `claimed` | wf29-impl-T-P2-65 |
+| [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement | translate | S |  | T-P2-16 |  | `claimed` | wf29-impl-T-P2-65 |
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Enforce the Stryker score gate per PR in CI (TSL_MUTATION=pr, DoD merge-gate 45) | process | S |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65 |  | `todo` | — |
+| [T-P2-68](phases/P2-translator/tasks/T-P2-68-stryker-lean-probe-skip.md) | Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped | process | S |  | T-P2-16 |  | `todo` | — |
+| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
@@ -381,7 +383,8 @@ Sizes: S = 124, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-34](phases/P6-generality/tasks/T-P6-34-extract-internal-error-exit.md) | `ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1) | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-34 |
 | [T-P6-35](phases/P6-generality/tasks/T-P6-35-instance-id-user-name-collision.md) | A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-35 |
 | [T-P6-36](phases/P6-generality/tasks/T-P6-36-anonymous-outcome-id-collision.md) | Two destructuring declarations in one module produce two outcome rows with the same id `v:<rel>#anonymous` | front | S |  | T-P6-35 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33 |  | `todo` | — |
+| [T-P6-37](phases/P6-generality/tasks/T-P6-37-ts-nocheck-refused.md) | A source file under `@ts-nocheck` is never verified: refuse it | front | S |  | T-P6-04 |  | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 

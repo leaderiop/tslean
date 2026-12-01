@@ -28,6 +28,7 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
   - ".reports/tsl/census/generality/**"
+  - "packages/tsir/test/fixtures/mutation-catalogue/**"
 kpis: [TSL-C3, TSL-S3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
@@ -95,3 +96,6 @@ H-14 open risk: tempo depends on `Date` and `Intl` (host time zone, ICU), so the
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/date-intl-model.test.ts`, `packages/front/test/fixtures/date-intl-model/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/date-intl-model.test.ts`, `packages/translate/test/fixtures/date-intl-model/**`
+
+### 2026-12-01 · orchestrator · touches amended
+- §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).
