@@ -10,7 +10,7 @@
  *
  * Deterministic per qadi PIN (T-TRK-29): the census reads the commit named by
  * `scripts/qadi-pin.json`, exported from qadi's git object database into a
- * scratch directory under `.tmp/` (`scripts/lib/qadi-snapshot.mjs`), never the
+ * scratch directory under the OS temp root (`scripts/lib/qadi-snapshot.mjs`), never the
  * live `../qadi` working tree; a dirty or moved checkout prints a note, and a
  * pin absent from it is a skip (exit 0, no output). `source` is then
  * `qadi@<sha7>:packages/core/src`. `QADI_SRC` reads a directory as given

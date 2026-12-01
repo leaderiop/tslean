@@ -10,7 +10,7 @@
  * NO wall-clock stamps (the T-M0-19 lesson), and the census measures ONE
  * pinned qadi commit (T-TRK-29): `scripts/qadi-pin.json` names it, and
  * `scripts/lib/qadi-snapshot.mjs` exports it from qadi's git object database
- * into a scratch directory under `.tmp/`. The output is a function of (the
+ * into a scratch directory under the OS temp root. The output is a function of (the
  * pin, this repository's code) alone; a dirty or moved `../qadi` prints a
  * note, and a pin absent from the checkout is a skip (exit 0). `QADI_SRC` /
  * `--qadi-src` still reads a directory as given (fixtures and tests).

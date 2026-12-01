@@ -8,7 +8,8 @@ import { openQadi } from "../scripts/lib/qadi-snapshot.mjs"
 
 /**
  * T-TRK-29 (D-01, finding T29). Every census run reads ONE pinned qadi commit, exported from the checkout's git
- * object database into `<repo>/.tmp/qadi-snapshot-*`, never the live working tree. A stand-in checkout (a
+ * object database into `<os.tmpdir()>/qadi-snapshot-<pid>-*` (T-TRK-08: no repository-relative mkdtemp; the
+ * worktrees' TMPDIR is their `.tmp/`), never the live working tree. A stand-in checkout (a
  * `git init` repository under the OS temp root with a tiny `packages/core/src/a.ts`, `tsconfig.base.json`,
  * `package.json` and an untracked `node_modules` stub) plays qadi; `QADI_ROOT`/`QADI_PIN` point the scripts at it.
  * No test edits or reads the real `../qadi`.
@@ -18,7 +19,8 @@ const REPO = decodeURIComponent(new URL("..", import.meta.url).pathname.replace(
 const QADI_CENSUS = path.join(REPO, "scripts", "qadi-census.mjs")
 const TSL_CENSUS = path.join(REPO, "scripts", "tsl-census.mjs")
 const DETERMINISM = path.join(REPO, "scripts", "check-determinism.mjs")
-const REPO_TMP = path.join(REPO, ".tmp")
+/** The children inherit TMPDIR, so their exports land in this process's temp root. */
+const TMP = tmpdir()
 const PREFIX = "qadi-snapshot-"
 
 const scratch = mkdtempSync(path.join(tmpdir(), "qadi-snapshot-test-"))
@@ -126,7 +128,7 @@ function runScript(script: string, args: string[], env: Record<string, string | 
   if (!("QADI_SRC" in env)) delete childEnv.QADI_SRC
   const result = spawnSync(process.execPath, ["--experimental-strip-types", script, ...args], { cwd: REPO, encoding: "utf8", env: childEnv, timeout: 25_000 })
   // (g) every run removes its own export, whatever its outcome.
-  expect(snapshotsOf(REPO_TMP, result.pid), "the run removed its export").toEqual([])
+  expect(snapshotsOf(TMP, result.pid), "the run removed its export").toEqual([])
   return result
 }
 
@@ -139,11 +141,12 @@ describe("openQadi exports the pinned commit (T-TRK-29)", () => {
     const standIn = makeStandIn("a")
     drift(standIn)
     const repoRoot = path.join(scratch, "a-repo")
+    const before = snapshotsOf(TMP, process.pid)
     const snapshot = openQadi({ repoRoot, env: { ...process.env, QADI_SRC: undefined, QADI_ROOT: standIn.root, QADI_PIN: standIn.pin } })
     try {
       expect(snapshot.kind).toBe("pinned")
       if (snapshot.kind !== "pinned") return
-      expect(snapshot.root.startsWith(path.join(repoRoot, ".tmp", PREFIX))).toBe(true)
+      expect(snapshot.root.startsWith(path.join(TMP, `${PREFIX}${process.pid}-`))).toBe(true)
       expect(snapshot.sha).toBe(standIn.first)
       expect(snapshot.tree).toBe(standIn.firstTree)
       for (const rel of ["packages/core/src/a.ts", "packages/core/tsconfig.src.json", "tsconfig.base.json", "package.json"]) {
@@ -155,21 +158,23 @@ describe("openQadi exports the pinned commit (T-TRK-29)", () => {
     } finally {
       if (snapshot.kind !== "skipped") snapshot.dispose()
     }
-    expect(readdirSync(path.join(repoRoot, ".tmp")).filter((e) => e.startsWith(PREFIX)), "dispose removes the export").toEqual([])
+    expect(snapshotsOf(TMP, process.pid), "dispose removes the export").toEqual(before)
   })
 
   it("(g) a failing export on a present pin throws and leaves no export behind", () => {
     const standIn = makeStandIn("g-throw", { withPackageJson: false })
     const repoRoot = path.join(scratch, "g-repo")
+    const before = snapshotsOf(TMP, process.pid)
     expect(() => openQadi({ repoRoot, env: { ...process.env, QADI_SRC: undefined, QADI_ROOT: standIn.root, QADI_PIN: standIn.pin } })).toThrow(/git archive/)
-    expect(readdirSync(path.join(repoRoot, ".tmp")).filter((e) => e.startsWith(PREFIX))).toEqual([])
+    expect(snapshotsOf(TMP, process.pid)).toEqual(before)
   })
 
   it("(g) opening sweeps a dead owner's export older than an hour and keeps a live or recent one", () => {
     const standIn = makeStandIn("g-sweep")
     const repoRoot = path.join(scratch, "sweep-repo")
-    const tmp = path.join(repoRoot, ".tmp")
+    const tmp = TMP
     mkdirSync(tmp, { recursive: true })
+    const tag = path.basename(scratch)
     const deadPid = spawnSync(process.execPath, ["-e", ""]).pid
     const make = (name: string, owner: string) => {
       const dir = path.join(tmp, `${PREFIX}${name}`)
@@ -177,15 +182,19 @@ describe("openQadi exports the pinned commit (T-TRK-29)", () => {
       writeFileSync(path.join(dir, "owner"), owner)
       return dir
     }
-    const stale = make(`${deadPid}-old`, `${deadPid} ${Date.now() - 2 * 3600_000}\n`)
-    const recent = make(`${deadPid}-new`, `${deadPid} ${Date.now()}\n`)
-    const live = make(`${process.pid}-live`, `${process.pid} ${Date.now() - 2 * 3600_000}\n`)
-    const snapshot = openQadi({ repoRoot, env: { ...process.env, QADI_SRC: undefined, QADI_ROOT: standIn.root, QADI_PIN: standIn.pin } })
-    if (snapshot.kind !== "skipped") snapshot.dispose()
-    expect(snapshot.kind).toBe("pinned")
-    expect(existsSync(stale), "a dead owner's export older than an hour is swept").toBe(false)
-    expect(existsSync(recent), "a dead owner's export younger than an hour is kept").toBe(true)
-    expect(existsSync(live), "a live owner's export is kept").toBe(true)
+    const stale = make(`${deadPid}-old-${tag}`, `${deadPid} ${Date.now() - 2 * 3600_000}\n`)
+    const recent = make(`${deadPid}-new-${tag}`, `${deadPid} ${Date.now()}\n`)
+    const live = make(`${process.pid}-live-${tag}`, `${process.pid} ${Date.now() - 2 * 3600_000}\n`)
+    try {
+      const snapshot = openQadi({ repoRoot, env: { ...process.env, QADI_SRC: undefined, QADI_ROOT: standIn.root, QADI_PIN: standIn.pin } })
+      if (snapshot.kind !== "skipped") snapshot.dispose()
+      expect(snapshot.kind).toBe("pinned")
+      expect(existsSync(stale), "a dead owner's export older than an hour is swept").toBe(false)
+      expect(existsSync(recent), "a dead owner's export younger than an hour is kept").toBe(true)
+      expect(existsSync(live), "a live owner's export is kept").toBe(true)
+    } finally {
+      for (const dir of [stale, recent, live]) rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
@@ -217,6 +226,7 @@ describe("qadi-census.mjs reads the pin, never the live checkout (T-TRK-29)", ()
     // (h) the source names the pinned commit, never the export directory.
     expect(census.source).toBe(`qadi@${standIn.first.slice(0, 7)}:packages/core/src`)
     expect(firstJson.toString("utf8")).not.toContain(".tmp")
+    expect(firstJson.toString("utf8")).not.toContain(TMP)
     expect(firstJson.toString("utf8")).not.toContain(PREFIX)
     // (e) the drift notes.
     const shown = path.relative(REPO, standIn.root)
@@ -270,6 +280,7 @@ describe("tsl-census.mjs reads the pin (T-TRK-29)", () => {
     expect(census.qadi).toEqual({ src: "packages/core/src", sha: standIn.first, tree: standIn.firstTree, snapshot: "git-archive" })
     expect(census.modules.map((m: { source: string; declared: number }) => [m.source, m.declared])).toEqual([["a.ts", 1]])
     expect(text).not.toContain(".tmp")
+    expect(text).not.toContain(TMP)
     expect(text).not.toContain(PREFIX)
   })
 })

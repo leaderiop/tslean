@@ -4,7 +4,9 @@
  * The census scripts (`tsl-census.mjs`, `qadi-census.mjs`, the timing run `measureQadiTimings` and
  * check-step 14's `check-determinism.mjs`) measure ONE pinned qadi commit, never the live `../qadi`
  * working tree. `openQadi` exports the commit named by `scripts/qadi-pin.json` from qadi's git object
- * database into a scratch directory under this repository's `.tmp/`, so a census is a function of
+ * database into a scratch directory under the OS temp root (`os.tmpdir()`, which the worktree convention
+ * `TMPDIR=$PWD/.tmp` and the check runner place under this repository's `.tmp/`; T-TRK-08 forbids a
+ * repository-relative `mkdtemp`), so a census is a function of
  * (the pin, this repository's code) alone: a dirty or moved `../qadi` gives a note, never a failure.
  *
  *   openQadi({ repoRoot, env?, qadiSrcOverride? }) →
@@ -18,13 +20,13 @@
  *      `<repoRoot>/scripts/qadi-pin.json`). No checkout or no `.git` in it: skipped.
  *   3. The pinned commit is absent, or its tree is not the pinned tree (rewritten history): skipped.
  *   4. `git archive <sha> packages/core tsconfig.base.json package.json | tar -x` into
- *      `<repoRoot>/.tmp/qadi-snapshot-<pid>-<random>`; the checkout's `node_modules` (root and
+ *      `<os.tmpdir()>/qadi-snapshot-<pid>-<random>`; the checkout's `node_modules` (root and
  *      `packages/core`) are linked entry by entry (not under the pin: the resolved `effect` version is a note).
  *      A failing `git archive` or `tar` on a present pin is a thrown error, not a skip.
  *   5. Drift notes (uncommitted paths, a `HEAD` other than the pin) are returned for the caller to print;
  *      they never reach a census file.
  *   6. `dispose()` removes the export; callers call it in `finally`. Opening also sweeps the
- *      `.tmp/qadi-snapshot-*` directories of dead owners older than an hour, and SIGINT/SIGTERM remove the
+ *      `qadi-snapshot-*` directories of the temp root of dead owners older than an hour, and SIGINT/SIGTERM remove the
  *      open exports before the process ends.
  *
  * Read-only on qadi: the only git verbs used are `archive`, `rev-parse`, `cat-file` and `status`, each with
@@ -33,6 +35,7 @@
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
 export const SNAPSHOT_PREFIX = "qadi-snapshot-"
@@ -65,7 +68,7 @@ function display(repoRoot, abs) {
   return path.relative(repoRoot, abs) || "."
 }
 
-/** Remove `.tmp/qadi-snapshot-*` directories whose owner process is gone and that are older than an hour. */
+/** Remove the `qadi-snapshot-*` directories of `tmpRoot` whose owner process is gone and that are older than an hour. */
 export function sweepSnapshots(tmpRoot, now = Date.now()) {
   let entries = []
   try {
@@ -174,11 +177,10 @@ export function openQadi({ repoRoot, env = process.env, qadiSrcOverride } = {}) 
   const actualTree = git(qadi, ["rev-parse", `${sha}^{tree}`], env)
   if (actualTree.status !== 0 || actualTree.stdout.trim() !== tree) return absent
 
-  const tmpRoot = path.join(repoRoot, ".tmp")
-  fs.mkdirSync(tmpRoot, { recursive: true })
-  sweepSnapshots(tmpRoot)
+  fs.mkdirSync(os.tmpdir(), { recursive: true })
+  sweepSnapshots(os.tmpdir())
   installSignalCleanup()
-  const root = fs.mkdtempSync(path.join(tmpRoot, `${SNAPSHOT_PREFIX}${process.pid}-`))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `${SNAPSHOT_PREFIX}${process.pid}-`))
   openDirs.add(root)
   const dispose = () => {
     openDirs.delete(root)

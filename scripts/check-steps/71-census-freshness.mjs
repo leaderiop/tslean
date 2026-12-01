@@ -101,7 +101,7 @@ export function run() {
         cwd: repo,
         encoding: "utf8",
         maxBuffer: 1 << 28,
-        // The census exports the pinned commit itself, into the scratch root's `.tmp/`.
+        // The census exports the pinned commit itself, into the OS temp root.
         env,
       })
       const replayPath = path.join(repo, ".reports", "tsl", "census", "qadi.json")
