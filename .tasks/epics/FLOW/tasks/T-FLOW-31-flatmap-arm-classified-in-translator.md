@@ -3,7 +3,7 @@ id: T-FLOW-31
 title: "The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result)"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: wf31-impl-T-FLOW-31
 claimed_at: 2026-12-01T21:48:18Z
 size: S
