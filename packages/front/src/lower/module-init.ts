@@ -843,7 +843,8 @@ class ModuleInitAnalysis {
   /** A use of a name that never hands the object it holds to other code (T-P0-69): its
    * declared name, `typeof`, the right of `in`, the base of a read whose value is a primitive
    * (no write target), or an argument of a lib or package function value (`inertCall`) that
-   * returns a primitive or an array of primitives, is no mutator and takes no function. Anything else is an
+   * returns a primitive or an array of primitives, is no mutator, and whose other arguments are
+   * primitives. Anything else is an
    * escape: the code can hand the object to a write. */
   private inertUse(identifier: Node): boolean {
     const parent = identifier.parent
@@ -867,7 +868,7 @@ class ModuleInitAnalysis {
       case SyntaxKind.ElementAccessExpression:
         return same((at as unknown as { readonly expression: Node }).expression, use) && this.primitiveRead(at)
       case SyntaxKind.CallExpression:
-        return (at as unknown as { readonly arguments: readonly Node[] }).arguments.some((arg) => same(arg, use)) && this.inertCall(at)
+        return (at as unknown as { readonly arguments: readonly Node[] }).arguments.some((arg) => same(arg, use)) && this.inertCall(at, use)
       default:
         return false
     }
@@ -920,10 +921,12 @@ class ModuleInitAnalysis {
    * lib global or of a module namespace object, such as `Object.hasOwn`, `Object.keys`,
    * `Record.keys`; never a method looked up on another receiver, a package export object
    * included, whose members user code may assign, implement or override), that is no
-   * mutator, takes no function (a callback could get the argument as `this`) and returns a
-   * primitive or an array of primitives (so it returns no argument object). A package
-   * function neither writes nor retains a user value handed to it (EL-COMP-007 §9). */
-  private inertCall(call: Node): boolean {
+   * mutator, whose argument `use` is no function and whose other arguments are primitives
+   * (a function, or an object holding a method at any depth, could be called with `use`, as an
+   * argument or as `this`, and write it) and that returns a primitive or an array of primitives
+   * (so it returns no argument object). A package function neither writes nor retains a user
+   * value handed to it (EL-COMP-007 §9). */
+  private inertCall(call: Node, use: Node): boolean {
     const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
     const callee = strip(view.expression)
     let member: string | undefined
@@ -942,7 +945,7 @@ class ModuleInitAnalysis {
     const types = certain(() => this.adapter.typesAt([...view.arguments, call]))
     if (types.length !== view.arguments.length + 1 || types.some((type) => type === undefined)) return false
     const result = types[types.length - 1] as TypeRef
-    if (types.slice(0, -1).some((type) => this.callable(type as TypeRef))) return false
+    if (view.arguments.some((arg, i) => (same(arg, use) ? this.callable(types[i] as TypeRef) : !this.isPrimitive(types[i] as TypeRef)))) return false
     if (this.isPrimitive(result)) return true
     if (!this.hasFact(result, "array")) return false
     const elements = certain(() => this.adapter.typeArguments(result))

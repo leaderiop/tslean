@@ -49,8 +49,8 @@ async function fixture(dir: string, onlyModule?: string) {
 }
 
 /** `module-statements/pkgobj` with its package installed as `node_modules/tsl-box` in a temporary
- * directory: the outcome of each declaration of `input.ts` and Node's `hVal(0)`. */
-async function packageObjectFixture(): Promise<{ readonly status: Readonly<Record<string, string>>; readonly hVal: number }> {
+ * directory: the outcome of each declaration of `input.ts` and Node's readers at 0. */
+async function packageObjectFixture(): Promise<{ readonly status: Readonly<Record<string, string>>; readonly hVal: number; readonly vVal: number; readonly wVal: number }> {
   const source = join(REPO, DIR, "pkgobj")
   const dir = mkdtempSync(join(tmpdir(), "tsl-pkgobj-"))
   try {
@@ -60,8 +60,8 @@ async function packageObjectFixture(): Promise<{ readonly status: Readonly<Recor
     for (const file of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, file), readFileSync(join(source, file), "utf8"))
     const { outcomes } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
     const status = Object.fromEntries(outcomes.map((o) => [o.decl.split("#")[1], `${o.status}:${o.codes.join("+")}`]))
-    const js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as { readonly hVal: (n: number) => number }
-    return { status, hVal: js.hVal(0) }
+    const js = (await import(pathToFileURL(join(dir, "input.ts")).href)) as Readonly<Record<"hVal" | "vVal" | "wVal", (n: number) => number>>
+    return { status, hVal: js.hVal(0), vVal: js.vVal(0), wVal: js.wVal(0) }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -522,6 +522,9 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     const pkgobj = await packageObjectFixture()
     expect([pkgobj.status.T_H, pkgobj.status.hVal]).toEqual(["refused:TSL-E244", "refused:TSL-E217"])
     expect(pkgobj.hVal).toBe(2)
+    // A package function handed an object holding a method next to the table calls it with the table (bare and namespace-member form).
+    expect([pkgobj.status.T_V, pkgobj.status.vVal, pkgobj.status.T_W, pkgobj.status.wVal]).toEqual(["refused:TSL-E244", "refused:TSL-E217", "refused:TSL-E244", "refused:TSL-E217"])
+    expect([pkgobj.vVal, pkgobj.wVal]).toEqual([2, 2])
     const module = moduleOf("tables.ts")
     const guards = [0, 1, 2].map((n) => `-- ${lineCommentText(`tables.ts#tableVal(${n})`)} — Node: ${js.tableVal!(n)}\n#guard (match (${namespacePrefix(`${dir}/tables.ts`)}.tableVal (ε := Empty) ${num(n)}).run with | some (.ok v) => decide (v = ${num(js.tableVal!(n))}) | _ => false)`)
     const result = await lean(`${HEADER([module])}\n${moduleText(module).join("\n")}\n${guards.join("\n")}\n`)
