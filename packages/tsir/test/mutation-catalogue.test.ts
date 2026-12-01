@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
@@ -103,10 +103,15 @@ function goldenDocument(): string {
 describe("the catalogue's classification is the committed golden (T-P2-63)", () => {
   const actual = goldenDocument()
   if (process.env.TSL_UPDATE_CATALOGUE_GOLDEN === "1") {
-    mkdirSync(path.dirname(GOLDEN), { recursive: true })
     writeFileSync(GOLDEN, actual, "utf8")
   }
-  const expected = existsSync(GOLDEN) ? (JSON.parse(readFileSync(GOLDEN, "utf8")) as { owners: unknown; constants: unknown; rows: Record<string, unknown>; probes: Record<string, Record<string, unknown>> }) : undefined
+  const expected = (() => {
+    try {
+      return JSON.parse(readFileSync(GOLDEN, "utf8")) as { owners: unknown; constants: unknown; rows: Record<string, unknown>; probes: Record<string, Record<string, unknown>> }
+    } catch {
+      return undefined
+    }
+  })()
   const got = JSON.parse(actual) as NonNullable<typeof expected>
 
   it("the golden exists and the document is byte-stable", () => {
@@ -192,7 +197,7 @@ describe("catalogue lookups at the public interface (T-P2-63)", () => {
 describe("builtinCallOf: the row of a call and the operand it writes (T-P2-63)", () => {
   const num: TsirType = { k: "num" }
   const arr: TsirType = { k: "array", elem: num, readonly: false }
-  const local = (name: string, type: TsirType): TsirExpr => ({ k: "local", name, type }) as TsirExpr
+  const local = (name: string, type: TsirType): TsirExpr => ({ k: "local", name, type }) as unknown as TsirExpr
   const xs = local("xs", arr)
   const ys = local("ys", arr)
   const call = (k: "libCall" | "extCall", id: string, receiver: TsirExpr | null, args: readonly TsirExpr[]): TsirExpr =>

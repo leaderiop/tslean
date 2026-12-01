@@ -6,7 +6,7 @@ import { builtinRef } from "../src/builtins/ref.ts"
 import { constructorRefusalReason, declResolver, deriveLibCallForm, FORM_IDS, formById, libCallThrows, memberResultOf, ownResultOf, selectForm } from "../src/builtins/forms.ts"
 import type { CallShapeFacts, FormCall, FormId, TypeResolver } from "../src/builtins/forms.ts"
 import type { DeclTable } from "../src/decls.ts"
-import type { TsirDecl, TsirExpr, TsirType } from "../src/schema.ts"
+import type { TsirTypeDecl, TsirExpr, TsirType } from "../src/schema.ts"
 
 /** T-P2-63 (DoD merge-gate 45): the facade call forms at their public interface, `selectForm` / `formById` /
  * `constructorRefusalReason` / `deriveLibCallForm` / `memberResultOf`, branch by branch. A refusal's reason is the
@@ -634,11 +634,11 @@ describe("the row's own result and the derivation from TSIR alone (T-P2-63)", ()
 
   it("declResolver: aliases followed, declarations told apart from unknown ids, enums and records recognised", () => {
     const span = { file: "a.ts", start: 0, end: 0, line: 1, column: 1 }
-    const decls = new Map<string, TsirDecl>([
-      ["t:a.ts#A", { k: "alias", id: "t:a.ts#A", name: "A", params: [], target: ref("t:a.ts#R"), span } as unknown as TsirDecl],
-      ["t:a.ts#R", { k: "record", id: "t:a.ts#R", name: "R", params: [], fields: [{ name: "a", type: num, optional: false, readonly: false }], span } as unknown as TsirDecl],
-      ["t:a.ts#E", { k: "enum", id: "t:a.ts#E", name: "E", members: [], span } as unknown as TsirDecl],
-      ["t:a.ts#N", { k: "alias", id: "t:a.ts#N", name: "N", params: [], target: num, span } as unknown as TsirDecl],
+    const decls = new Map<string, TsirTypeDecl>([
+      ["t:a.ts#A", { k: "alias", id: "t:a.ts#A", name: "A", params: [], target: ref("t:a.ts#R"), span } as unknown as TsirTypeDecl],
+      ["t:a.ts#R", { k: "record", id: "t:a.ts#R", name: "R", params: [], fields: [{ name: "a", type: num, optional: false, readonly: false }], span } as unknown as TsirTypeDecl],
+      ["t:a.ts#E", { k: "enum", id: "t:a.ts#E", name: "E", members: [], span } as unknown as TsirTypeDecl],
+      ["t:a.ts#N", { k: "alias", id: "t:a.ts#N", name: "N", params: [], target: num, span } as unknown as TsirTypeDecl],
     ])
     for (const table of [decls as unknown as DeclTable, { resolve: (id: string) => decls.get(id) } as unknown as DeclTable]) {
       const r = declResolver(table)
