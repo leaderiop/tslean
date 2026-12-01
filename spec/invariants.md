@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.10 |
+> | Revision       | 1.11 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
-> | Change History | 1.10 (2026-12-01): CCR-EL-263 — T-P3-09: INV-EL-013..015 give ADR-EL-012 its enforced invariants (no translated mutation observable through another reference; no object identity and no inexact reflection modelled; every extracted module states the realm it assumes), with the passes that enforce them, the vitest phase and step 72, and REQ-EL-011 scenarios BDD-S52..S56.<br>1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
+> | Change History | 1.11 (2026-12-01): CCR-EL-267 — T-P2-17: INV-EL-016 and INV-EL-017 give ADR-EL-010 and ADR-EL-013 their enforced invariants (a translated loop keeps its JavaScript control flow or is refused; regeneration never overwrites a hand-written file and the generated tree is reproducible), with the lowering and the tree writer that enforce them, the vitest phase, check-steps 53, 74 and 77, and REQ-EL-012 scenarios BDD-S57..S60; the axiom half of ADR-EL-013 is INV-EL-003's, whose **Related** line now names BEH-EL-020 and ADR-EL-013 (BDD-S61).<br>1.10 (2026-12-01): CCR-EL-263 — T-P3-09: INV-EL-013..015 give ADR-EL-012 its enforced invariants (no translated mutation observable through another reference; no object identity and no inexact reflection modelled; every extracted module states the realm it assumes), with the passes that enforce them, the vitest phase and step 72, and REQ-EL-011 scenarios BDD-S52..S56.<br>1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: the kernel audit program behind INV-EL-003 lives in `packages/cli/src/lean/kernel-audit.ts` (the Lean toolchain module, D-07/D-12) and `scripts/check-lean-axioms.mjs` prints the findings of `auditLibrary`; no invariant changed. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-170 — T-P2-43 closes GAP-EXTRACT-PROJECT-ERRORS under INV-EL-010: `ts-lean extract` and `ts-lean verify` extract through `extractTypeValid` (`packages/cli/src/corpus.ts`), which refuses the project on the front loader's project errors (TSL-E001, TSL-E002) before anything is lowered: exit 2 with the located diagnostics, nothing written (BDD-S38/S39 now assert the contract). |
@@ -56,7 +56,7 @@ The audited Lean libraries (`TsLean`, `TsLean.Examples`, `TsLeanCorpus`, `TsLean
 **Source**: `scripts/check-lean-axioms.mjs`: a metaprogram over the BUILT library (`packages/cli/src/lean/kernel-audit.ts`, run by `auditLibrary`) that imports it without running its code, reads every constant from its declaring module's own `.olean` data (a module that re-declares a constant the environment attributes to another module is refused: the import accepts a theorem re-declaring an axiom of the same statement and keeps the first module as owner; identical theorem copies, such as equation lemmas several modules realize, are accepted and each copy is replayed under a fresh name under the reserved prefix `_tslAuditCopy`, and a constant of the library under that prefix is refused), replays every declaration outside the toolchain through the kernel, and collects axioms from all of them; then a source scan (file and line) of the library's files and of every module outside the toolchain the library imports, lexed as Lean lexes (interpolated-string bodies are code, recursively; a string literal whose extent depends on the grammar is scanned under both readings; a file the scan cannot delimit is refused), and a check of `lakefile.toml` that refuses, under any spelling (sub-table, dotted, quoted or escaped key), the keys that pass options or arguments to Lean, load native code, add build targets, change the library's roots; a dependency is allowed only as a `[[require]]` table whose package is located and is itself configured by a `lakefile.toml` passing the same check (a Lean lakefile runs code at configuration time), and its modules are audited and scanned like the package's own
 **Implication**: Forecloses unverified claims entering the library and untrusted evaluation masquerading as proof
 **Enforcement**: `pnpm check` steps 51, 52, 75, 76 and 80 run the audit after each library's build; any finding fails the gate. A declaration added without kernel checking (`set_option debug.skipKernelTC true`, `addDecl` from a `run_cmd`) is named by the replay. Scope: the trusted base is the Lean toolchain as it is on disk (the running `lean` and the `.olean` files under its `lib/lean`) when the audit runs; code that runs at build time in any module (refused in the scanned sources, but a module is elaborated before it is audited) could alter those files or the built `.olean` files, and the audit sees only the result. The toolchain the gate runs is the one elan resolves for `lean-toolchain`; an overridden `LEAN_PATH`, elan toolchain or `lake` binary is outside this invariant
-**Related**: [BEH-EL-004](./behaviors/001-tslean-foundation.md), [ADR-EL-011](./decisions/011-tslean-spec-facade.md)
+**Related**: [BEH-EL-004](./behaviors/001-tslean-foundation.md), [ADR-EL-011](./decisions/011-tslean-spec-facade.md), [BEH-EL-020](./behaviors/005-p2-translation.md), [ADR-EL-013](./decisions/013-generated-external-proof-files.md) (REQ-EL-012 BDD-S43, BDD-S61: a proof resting on `sorry` or on a declared axiom is UNPROVEN and fails the audit)
 
 ## INV-EL-004: Fault channels are distinguishable
 Normal completion (`.ok`), catchable JavaScript exceptions (`.thrown`), uncatchable model failures (`.model`), and divergence (`none`) are four distinct, observable outcomes of `JsResult`, and `tryCatch` catches only `.thrown`.
@@ -317,3 +317,80 @@ fixtures), `adapter-async.test.ts`, `lower-expr.test.ts` (`TSL-E219`),
 register); REQ-EL-011 scenario BDD-S56 (`Reflect.get` is `TSL-E310`, and the
 written `program.tsir.json` states the six assumptions verbatim, in order).
 **Related**: [BEH-EL-016](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
+
+## INV-EL-016: A translated loop keeps its JavaScript control flow, or is refused
+
+Every loop the translator emits computes what the JavaScript loop computes:
+a `for…of` over an array or a set is a Lean `for` over its elements; every
+other loop is one `TsLean.Loop.run` call whose non-termination is `none`,
+never a value; a `return`, `break` or `continue` that leaves an iteration or a
+`try` block reaches its JavaScript target as an outcome; and the control flow
+no lowering preserves (a jump out of `finally`, a `try` the carried state
+cannot carry, an unrestructurable `switch` `break`, live iteration over an
+array the body mutates, a `for…of` over another value) refuses its
+declaration instead of being approximated.
+**Source**: `packages/translate/src/stmt.ts` (`emitForOf`: the Lean `for`, or
+`Loop.run` over the rest of the list when a labelled jump from a nested loop
+leaves it; `emitLoop` and `runLoop`: `while`/`do…while`/`for (;;)` as
+`TsLean.Loop.run` over the carried locals; `jumpLines` and `dispatch`: the
+outcome of a jump and its re-dispatch, with the `TSL-E504` and `TSL-E506`
+refusals; `emitTry`, `carriedTry`, `loopWrites`: the carried `try` and
+`TSL-E505`), `packages/translate/src/expr.ts` (`iterableList`: `TSL-E500`
+for a `for…of` over anything but an array or a set),
+`packages/translate/src/funs.ts` (recursion as `partial_fixpoint`, no
+termination synthesis), `lean/TsLean/Loop.lean` (`run`, `Step`, `Ctl`,
+`monotone_run`, `run_eq_none_of_invariant`), and
+`packages/front/src/ownership/local.ts` (`analyzeLocalMutation`: `TSL-E306`).
+**Implication**: forecloses a proof about a loop that does not exist in the
+program: a dropped or re-ordered iteration, a jump that lands in the wrong
+frame, a carried local lost on the throw path, a non-terminating loop given a
+value, or a live iteration modelled as a snapshot.
+**Enforcement**: the vitest phase of `pnpm check`:
+`packages/translate/test/loops.test.ts` (every loop shape of the T-P2-32 and
+T-P2-33 fixtures built by the real Lean compiler and agreeing with a fresh
+Node run, `forever(1)` proved `none`, and the pre-fix answers rejected by the
+same probe), `packages/translate/test/stmt.test.ts` (the `Loop.run` and Lean
+`for` shapes, outcome re-dispatch, `TSL-E504`/`TSL-E505` refusals),
+`packages/translate/test/funs.test.ts` (`partial_fixpoint`),
+`packages/front/test/ownership-local.test.ts` and `ownership-corpus.test.ts`
+(`TSL-E306`); `pnpm check` step 53 (the emitted loop examples equal the
+translator's output and Node agrees with their proved statements,
+`lean/TsLean/Examples/EmittedLoopProofs.lean`) and steps 74/75 (the corpus
+loops regenerate and build); REQ-EL-012 scenarios BDD-S57 (a `for…of` is a
+Lean `for`, a theorem about it PROVEN), BDD-S58 (a `while` is a
+`TsLean.Loop.run` whose divergence is PROVEN) and BDD-S59 (`TSL-E504` refuses
+only its declaration).
+**Related**: [BEH-EL-017](./behaviors/005-p2-translation.md), [BEH-EL-018](./behaviors/005-p2-translation.md), [ADR-EL-010](./decisions/010-loop-lowering.md)
+
+## INV-EL-017: Regeneration never overwrites a hand-written file, and the generated tree is reproducible
+
+A write of a generated Lean tree changes only files the translator generates:
+a hand-written file, a hand-written root module or a symbolic link on a path
+it would write or remove refuses the whole write before anything is written;
+`ts-lean verify` never reuses a workspace whose Lake configuration it did not
+generate; proofs live in a separate library the translator never writes; and
+the committed corpus Lean equals a fresh translation of the committed TSIR
+goldens, byte for byte.
+**Source**: `packages/cli/src/corpus.ts` (`writeLeanTree`, with
+`generatedShape`, `generatedRootShape` and `GENERATED_LEAN_MARKER`: the
+ownership test and the refusal; `compareTree`: the orphans it may remove),
+`packages/cli/src/lean/workspace.ts` (`checkWorkspace`,
+`WORKSPACE_LAKEFILE_HEADER`), `packages/cli/src/pipeline/target.ts` (verify's
+`translate` step writes through `writeLeanTree` and fails on its refusal),
+`packages/cli/src/commands/translate.ts` (`ts-lean translate --out`, the same
+writer), `scripts/gen-corpus-lean.mjs` and `scripts/check-regeneration.mjs`
+(the byte-compare).
+**Implication**: forecloses the loss of reviewed hand-written work to a
+regeneration, a hand edit of a generated file surviving unnoticed, and a
+stale generated file that no longer matches its TSIR.
+**Enforcement**: `pnpm check` steps 74 and 77 (`gen-corpus-lean.mjs --check`:
+the committed `lean/TsLeanCorpus/**` equals a fresh translation, an orphan or
+a hand edit fails) and the vitest phase: `packages/cli/test/verify.test.ts`
+("ts-lean translate beyond the corpus": a hand-written module, an edited
+generated file, a file claiming "do not edit", a hand-written root module and
+a symbolic link are each refused with nothing written; orphans removed),
+`packages/cli/test/pipeline.test.ts` (a workspace verify did not generate is
+refused); REQ-EL-012 scenario BDD-S60 (a hand-written
+`TsLeanProject/Notes.lean` in the workspace fails `translate`, skips the rest,
+and is unchanged).
+**Related**: [BEH-EL-019](./behaviors/005-p2-translation.md), [ADR-EL-013](./decisions/013-generated-external-proof-files.md)

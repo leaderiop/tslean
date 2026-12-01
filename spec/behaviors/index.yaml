@@ -14,3 +14,6 @@ entries:
   - id: "EL-BEH-004"
     file: "004-tier1-ownership.md"
     title: "P3 Tier-1 ownership: mutation only under proven uniqueness, primitive identity, exact reflection, declared realm"
+  - id: "EL-BEH-005"
+    file: "005-p2-translation.md"
+    title: "P2 translation: loops keep their JavaScript control flow or are refused; hand-written files are never overwritten; no axiom is proof"
