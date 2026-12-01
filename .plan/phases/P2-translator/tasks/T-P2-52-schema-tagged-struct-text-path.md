@@ -3,7 +3,7 @@ id: T-P2-52
 title: "The Schema initializer text path never reads a `Schema.TaggedStruct(\"Tag\", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf19-impl-T-P2-52
 claimed_at: 2026-12-01T05:01:05Z
 size: S
@@ -62,8 +62,8 @@ LOUD, never silent: functions that use such a union still extract through the ch
 
 ## Acceptance criteria
 
-- [ ] every row agrees with Node in the real Lean compiler, or is refused with a located code — `pnpm vitest run packages/translate/test/schema-tagged-struct.test.ts`
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
+- [x] every row agrees with Node in the real Lean compiler, or is refused with a located code — `pnpm vitest run packages/translate/test/schema-tagged-struct.test.ts`
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
 - [ ] `pnpm check` exits 0
 
 ## Pitfalls
@@ -80,3 +80,26 @@ LOUD, never silent: functions that use such a union still extract through the ch
 
 ### 2026-09-30 · claude-reviewer-48 · created
 - Probe: reviewer fixture (above) on the T-P2-48 branch: `t:…#TU` refused TSL-E103; `tuTag`/`tuEq`/`tuVal` extract via the checker path, and 75 rows agree with Node.
+
+### 2026-12-01 · wf19-impl-T-P2-52 · review
+- **Did:** `packages/front/src/types.ts`: new `schemaTaggedStruct(text)` reads `Schema.TaggedStruct("Tag", { … })` with the tag as ONE whole quoted literal (`cookQuotedLiteral`) and the fields via `schemaObjectProperties` (split out of `schemaStructProperties`; the old branches handed a bare `{…}` to `schemaStructProperties`, which looks for parentheses, so they were dead twice over). Used at all three TaggedStruct sites: `mapSchemaUnionMembers`'s identifier branch (keeps the cooked tag as a value, `taggedTag`, no `JSON.stringify` re-encoding), `schemaMemberShape`, and `mapSchemaTypeText` (a TaggedStruct as a field). Refused (`undefined` → located TSL-E103): a non-literal tag (identifier, concatenation), spread / computed field objects, a member that is neither Struct nor TaggedStruct, a TaggedStruct whose fields carry their own `_tag`, trailing text after the call.
+- **Deviation (touches):** added `vitest.config.ts` (one `SPAWNING_TESTS` entry: the new test spawns Lean; `tests/vitest-projects.test.ts` rule (d), 7/7 pass). That made `check-plan` fail D-01 V10 (T-TRK-29, todo, touches `vitest.config.ts`), so I added `T-P2-52` to T-TRK-29's `depends_on` in plan commit 3454a8ba on main under the lock.
+- **Deviation (mapSchemaTypeText site, beyond "both branches"):** the third TaggedStruct site uses the helper too. A TaggedStruct FIELD now maps (`WU` alias), but functions that NARROW such an alias fail in Lean (a second same-shape union: the nested record's id differs between the text path and the checker path). This is pre-existing: a plain `Schema.Struct` field gives the same 11 Lean errors. Filed as **T-P2-62** (plan commit on main, depends_on T-P2-52); the test keeps `WU` + `wuOf` (alias maps, construction compiles in Lean) and leaves the narrowing readers out.
+- **Tests:** `packages/translate/test/schema-tagged-struct.test.ts` + `fixtures/schema-tagged-struct/`: union `TU` of four TaggedStruct consts (`"\uD800"`, `"B"`, `'\uFEFFc'` escaped plus a raw-BOM test in `tuVal`, `"a\"b,c"`); 59 Node-vs-real-Lean `#guard` rows (tag read, `===` against 12 probes, narrowing, construction through the alias); asserts exactly one full-tag union, `t:…#TU`, so uses ref the alias (Pitfall); refusals `CU MU NU OU SU XU` TSL-E103 at lines 33/38/42/46/50/55. Red on main: `expected 'refused' to be 'typeOnly'` (types.ts reverted, same test).
+- **Acceptance:**
+  - [x] rows agree with Node in real Lean / refusals located: `npx vitest run packages/translate/test/schema-tagged-struct.test.ts` → 1/1 passed (on the rebased tree, with checker-string-fidelity + tests/schema-union-widening: 3 files, 5 tests passed).
+  - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical; `gen-tsir-goldens.mjs --check` → exit 0.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (§7 amended; no exception (a)/(b): `vitest.config.ts` only gains a SPAWNING_TESTS entry).
+- **Cheap gates (final rebased tree):** `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (warnings only: stale trackers on the branch by design, T-P2-16/T-P6-26 overlap); `npx vitest run tests/vitest-projects.test.ts` 7/7.
+- **Pre-review gate** (on 1cd0b759, i.e. the final types.ts; later commits change only the test/fixture): `npx vitest run packages/front` 0; `npx vitest run packages/translate` 0; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0.
+- **Implementer mutations** (each against schema-tagged-struct.test.ts):
+  - tag read through `schemaLiteralValue` (old) → KILLED (TU refused).
+  - drop the own-`_tag`-field refusal → KILLED (XU maps).
+  - identifier branch ignores `taggedTag` → KILLED.
+  - a non-literal tag read as its raw text → KILLED (NU/MU map).
+  - `mapSchemaTypeText` TaggedStruct branch removed → KILLED (WU refused).
+  - drop the `endsWith(")")` guard → SURVIVED, equivalent: without it, `slice(…, -1)` cuts a non-`)` last char, and the fields text must then still be one `{…}` whose every value maps, which trailing text never does (`.pipe(…)` / `satisfies {…}` leave `)`-text in a value → refused). Kept as defense in depth.
+  - `schemaMemberShape` TaggedStruct branch removed → SURVIVED (also against checker-string-fidelity and tests/schema-union-widening). That branch runs only when the checker hides a member's `_tag`, and typescript@7 exposes `_tag` on `TaggedStruct.Type`. On main it returned `undefined` for every input (bare `{…}` to `schemaStructProperties`), and the suites were green with it dead. The helper only makes it consistent; I found no reachable input.
+- **Load:** 1-min load 28–46 during the later runs (other waves); no flake seen.
+- **diff:** `git diff --stat main...HEAD`: types.ts, the test, the fixture (input.ts, tsconfig.json), vitest.config.ts, this task file. All are inside the amended touches; no tracker edits.
+
