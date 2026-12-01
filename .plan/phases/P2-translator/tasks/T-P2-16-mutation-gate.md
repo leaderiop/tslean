@@ -3,8 +3,8 @@ id: T-P2-16
 title: "Mutation-testing gate for tsir, front and translate"
 phase: P2
 lane: translate
-status: in-progress
-owner: wf19-impl-T-P2-16
+status: review
+owner: wf21-impl-T-P2-16
 claimed_at: 2026-12-01T05:01:09Z
 size: M
 priority: normal
@@ -136,3 +136,33 @@ The DoD planned gate '13+ stryker per package ≥ 80' is triggered by these pack
   - [ ] **4 (nit, test gap).** No test kills `entry.name.endsWith(".test.ts")` → `true`. Add a fixture non-test file (e.g. `packages/<pkg>/test/helpers.ts`) that contains a skipped name and assert that the name is still reported missing.
 - After the fix: §9 steps 1–4 for the new diff, these findings' tests and mutations, then the solo full gate (§7 exception (a)) and the merge.
 - baseline-only: n/a (no full run).
+
+### 2026-12-01T08:10Z · wf21-impl-T-P2-16 · in-progress → review
+- Continuation of wf19-impl-T-P2-16's claim by the wave-21 implementer (owner field updated; claimed_at kept). Rebased onto main af67086e (plan commits only, no conflict).
+- Did (one item per review finding):
+  - **1 (false normative claim) — fixed.** DoD merge-gate row 45, the Planned-gates row, EL-PROC-02 1.110 Change History, the spec/README 1.262 CCR-EL-260 entry and the header of `scripts/check-steps/65-mutation.mjs` now say: the step has a PR-scoped mode (`TSL_MUTATION=pr`) and a whole-package mode (`TSL_MUTATION=nightly`); `pnpm check` and CI (the `pull_request` job runs `pnpm check`) leave `TSL_MUTATION` unset and run only the consistency check; nothing gates the score yet: nightly is T-P4-08 (H-10), per-PR enforcement is T-P2-66, after T-P2-63/64/65. The T-P2-63/64/65 sentence is kept. The Planned-gates row reads **Mechanics implemented, score not yet enforced**. The step's success message now says "the score is not run here (TSL_MUTATION=pr or nightly runs Stryker)". Per-PR enforcement is intended (Instruction 1: "nightly (T-P4-08) plus a PR-scoped incremental run"), so it was filed per §6 step 5: plan commit af67086e on main, `T-P2-66` "Enforce the Stryker score gate per PR in CI" (depends on T-P2-16, T-P2-63/64/65; touches `.github/workflows/check.yml` + the two spec files); `check-plan --check-trackers` → 0 after the commit. T-P2-EXIT was not edited (whether it depends on T-P2-66 is the orchestrator's call).
+  - **2 (evidence) — corrected.** The citation of `.reports/tmp/stryker/tsir/mutation.json` in the 06:15Z and 07:20Z entries for the 64.48 % figure is wrong now: that report was overwritten by the later narrowed `version.ts` run (24 mutants, Killed 17, Survived 7, 70.83 %; reviewer copy `.tmp/rev/impl-mutation.json`). The 64.48 % figure (Killed 4,864, Timeout 20, Survived 2,228, NoCoverage 463, RuntimeError 162) comes from the full run's console log (Stryker's final summary table), recorded in the 06:15Z entry; no report file backs it any more. Acceptance 1 stands on the owner decision 5f24b53a plus that log; T-P2-63 re-measures tsir with a kept report. Not re-run (54 min at concurrency 4 on a machine at load 17-28).
+  - **3 (weak skip-list check) — fixed by matching, not by narrowing the row.** `consistencyFailures` (stryker.config.gate.mjs) now requires, for each skipped name `describe > … > test`, one `*.test.ts` file of that package that contains **every segment** as a **whole string literal**: `titleLiterals(title)` = double-quoted (`JSON.stringify`), single-quoted or template literal, each with its quote, backslashes (and `${` for a template) escaped. A truncated title, a renamed describe block, or segments split across files are now reported. Row 45 states exactly that, and what is not checked is in the function's doc comment (segment nesting order; that the literal is a describe/it title). Reviewer probe re-run: committed `…still exists` → `…still exist` → step 65 exit 1 ("tsir skips … which no test of packages/tsir/test defines"); `(T-CHK-16, C09.14) >` → `(T-CHK-16) >` (renamed describe) → exit 1; restored → exit 0.
+  - **4 (test gap) — fixed.** New test "reads only test files: a helper that spells the name does not define the test" (fixture `packages/tsir/test/helpers.ts` and `notes.test.md` spelling the name → still reported missing). `fixtureRoot` takes extra files by path.
+- Tests (`tests/mutation-gate.test.ts`, 12 tests, was 8): new "spells a title as a whole … literal, escaped", "rejects a truncated title", "rejects a renamed describe block, or a name whose segments are split across test files", "reads only test files"; "accepts …" now covers all three quote styles and a 3-level name; the existing fixtures wrap their `it` in the named `describe`.
+- Implementer mutations (each in `stryker.config.gate.mjs`, `npx vitest run tests/mutation-gate.test.ts`; all KILLED):
+  - `entry.name.endsWith(".test.ts")` → `true` → "reads only test files…"
+  - leaf segment only (`[name.split(" > ").at(-1)]`) → "rejects a renamed describe block…"
+  - `segments.every` → `segments.some` → "rejects a skipped name…", "rejects a truncated title…", "rejects a renamed describe block…"
+  - one file → all test files joined → "rejects a renamed describe block… split across test files"
+  - drop the double-quoted spelling → "the committed skip list is consistent…" + 3 more
+  - drop the single-quoted spelling → "spells a title…", "accepts a skip list…"
+  - drop the template spelling → "spells a title…", "accepts a skip list…"
+  - no backslash escape → "spells a title…"
+  - no quote escape → "spells a title…", "accepts a skip list…"
+  - no `${` escape → "spells a title…"
+  - bare unquoted title (substring match, the old behaviour) → "rejects a truncated title…" + "the committed skip list…"
+  - the earlier key-set / array / missing-file mutations of the 06:15Z entry stand (those tests are unchanged and pass).
+- Gates (on the rebased tree, load 17-28):
+  - `npx vitest run tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts` → 3 files, 27 passed.
+  - check-steps one at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): `11-dod-table` → 0 (44 rows, 31 modules agree, 5 planned reservations); `65-mutation` → 0 (consistent); `TSL_MUTATION=bogus` → exit 2.
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (580 tasks valid; warnings: stale tracker on the branch by design, active overlaps of other tasks, spec/README.md append-only cell).
+  - spec: `check-registries.mjs` → 0 (5 registries); `check-links.mjs` → 0 (196 links); `check-ccr.mjs` → 0 (258 registered, 258 cited).
+  - pre-review gate: no `packages/<pkg>/` in the diff, so no package suite applies; the check-steps whose input the diff changes are 11 and 65 (above). `stryker.config.skip.json`, `stryker.config.mjs` and `stryker.config.vitest.mjs` are unchanged in this round.
+  - full `pnpm check`: not re-run. §7 exception (a) allows one implementer run, done on 7a6b30c6 (exit 0, baseline-only: yes); a second run is only for confirming the fix of a failure that run found, and it found none. This round changes `scripts/**` only in a comment and a log message. `pnpm check` exits 0: deferred to §9 step 5 (the reviewer's solo run, §9.1 solo exception (a)).
+- Open: none. `git diff --name-only main...HEAD` is inside touches; no tracker edits on the branch.

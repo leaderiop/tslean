@@ -3,7 +3,9 @@
 // the per-package >= 80 targets are tracked by T-P2-63 (tsir), T-P2-64 (front) and T-P2-65 (translate).
 //
 // A full run is hours (measured in T-P2-16: 7,737 / 25,211 / 13,609 mutants), far over the 5 min budget of
-// `pnpm check`, so the score gate is enforced per PR on the changed sources and nightly (T-P4-08 schedules it):
+// `pnpm check`, so the Stryker run is a mode of this step that `pnpm check` and CI do not select (both leave
+// TSL_MUTATION unset). Nothing gates the score yet: the nightly schedule is T-P4-08 (human gate H-10), and per-PR
+// enforcement is T-P2-66, after T-P2-63/64/65.
 //
 //   (unset)              the consistency check only (stryker.config.gate.mjs): seconds, always part of `pnpm check`;
 //   TSL_MUTATION=pr      Stryker on the measured package sources the branch changed since TSL_MUTATION_BASE
@@ -38,7 +40,7 @@ export function run() {
     return 2
   }
   if (mode === "") {
-    console.log(`mutation gate: consistent for ${PACKAGES.join(", ")}; the Stryker run is nightly (TSL_MUTATION=nightly) or PR-scoped (TSL_MUTATION=pr)`)
+    console.log(`mutation gate: consistent for ${PACKAGES.join(", ")}; the score is not run here (TSL_MUTATION=pr or nightly runs Stryker)`)
     return 0
   }
   let groups

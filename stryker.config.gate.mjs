@@ -36,11 +36,22 @@ const testFilesOf = (dir) =>
     : []
 
 /**
+ * The spellings of a test title as a whole string literal: double-quoted, single-quoted or a template literal
+ * without substitutions, each with its quote, its backslashes (and, for a template, `${`) escaped.
+ */
+export function titleLiterals(title) {
+  const escaped = (quote) => title.replace(/\\/g, "\\\\").replaceAll(quote, `\\${quote}`)
+  return [JSON.stringify(title), `'${escaped("'")}'`, `\`${escaped("`").replaceAll("${", "\\${")}\``]
+}
+
+/**
  * Every reason the committed gate data is inconsistent (empty when it is consistent):
  * - stryker.config.skip.json lists exactly the measured packages, each with an array of names;
- * - every skipped test name ("describe > test") still names a test of that package: its last segment occurs
- *   in one of the package's test files, verbatim or as a double-quoted literal spells it. A renamed or deleted test would otherwise leave a stale entry
- *   that silently skips nothing, or a new test with the old name.
+ * - every skipped test name ("describe > … > test", the exact full name stryker.config.vitest.mjs leaves out) still
+ *   names a test of that package: one of the package's test files (`*.test.ts`) contains every segment of the name
+ *   as a whole string literal (titleLiterals). A renamed, truncated or deleted test or describe block would otherwise
+ *   leave an entry that silently skips nothing.
+ *   What is not checked: that the segments nest in that order, or that the literal is a describe/it title.
  */
 export function consistencyFailures(root) {
   const failures = []
@@ -65,10 +76,9 @@ export function consistencyFailures(root) {
     }
     const texts = testFilesOf(path.join(root, "packages", pkg, "test")).map((file) => readFileSync(file, "utf8"))
     for (const name of names) {
-      const leaf = name.split(" > ").at(-1)
-      // A title written as a double-quoted string literal escapes its quotes and backslashes.
-      const spellings = [leaf, JSON.stringify(leaf).slice(1, -1)]
-      if (!texts.some((text) => spellings.some((spelling) => text.includes(spelling)))) failures.push(`stryker.config.skip.json: ${pkg} skips "${name}", which no test of packages/${pkg}/test defines`)
+      const segments = name.split(" > ").map(titleLiterals)
+      const defines = (text) => segments.every((spellings) => spellings.some((spelling) => text.includes(spelling)))
+      if (!texts.some(defines)) failures.push(`stryker.config.skip.json: ${pkg} skips "${name}", which no test of packages/${pkg}/test defines`)
     }
   }
   return failures
