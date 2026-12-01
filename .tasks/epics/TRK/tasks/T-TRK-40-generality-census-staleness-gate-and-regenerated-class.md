@@ -3,7 +3,7 @@ id: T-TRK-40
 title: "The generality census gets a pnpm check staleness gate (check-step 88, `tsl-census.mjs --corpus generality --check`), is refreshed, and joins the D-11 regenerated class (REGENERATED, PROTOCOL §8) under D-14"
 phase: TRK
 lane: process
-status: blocked
+status: review
 owner: wf20-impl-T-TRK-40
 claimed_at: 2026-12-01T06:16:40Z
 size: S
@@ -117,7 +117,7 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
 - [x] `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → the `REGENERATED` entry and the §8 table row.
 - [x] `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
 - [x] Mutations M1 to M5 each killed, listed in the handoff.
-- [ ] `pnpm check` exits 0 (reviewer, §9 step 5). The diff touches `scripts/**`, so §7 exception (a) applies: the implementer runs the full check once too.
+- [ ] `pnpm check` exits 0 (reviewer, §9 step 5; implementer run under §7 exception (a): exit 0, baseline-only, see the 2026-12-01T08:10Z entry). The diff touches `scripts/**`, so §7 exception (a) applies: the implementer runs the full check once too.
 - [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
@@ -173,3 +173,26 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
 - Instruction 7 (for the merger, D-14 §4): after the merge, add the R2 line ``node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)`` to the non-active tasks listing the glob: T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33 (all `todo` on 2026-12-01; none active).
 - `git diff --stat main...HEAD`: only `touches` paths plus this task file; no tracker edits.
 - Branch: `tsl/T-TRK-40-census-generality-gate` (worktree `../tsl-T-TRK-40`).
+
+### 2026-12-01T08:15Z · wf20-impl-T-TRK-40 · blocked → review
+- **Unblocked by the owner decision in plan commit 5e78cd26** (PROTOCOL §8: the `SPAWNING_TESTS` array of `vitest.config.ts` is shared-append; a membership-only change is not listed in `touches` and counts as inside the diff check). So `vitest.config.ts` is **not** added to `touches`, and T-TRK-29's `depends_on` is **not** changed (the edge proposed in the previous entry is no longer needed). Continuation of the same claim: owner and `claimed_at` unchanged.
+- Did:
+  - Rebased onto `main` @ 9446faf7, then again onto `main` @ 80a3e39d (T-P3-09 had merged). The second rebase conflicted in the `spec/README.md` Change History cell (append-only, §8): both entries kept in merge order, T-P3-09's CCR-EL-263 stays 1.262, this task's CCR-EL-264 entry renumbered to **1.263** and the Revision bumped to 1.263. `.plan/PROTOCOL.md` merged cleanly onto the current §8 text (the new append-only item from 5e78cd26 kept; this task's table row and the "class is **closed**" sentence on top).
+  - `vitest.config.ts`: one `SPAWNING_TESTS` entry `"tests/census-generality-fresh.test.ts"`, alphabetical (before `tests/check-extract-callers.test.ts`). Membership-only, so §7 exception (b) does not apply to it.
+  - **`main` was red in `tests/check-plan.test.ts` after 5e78cd26** (not caused by this branch): "every concrete append-only path PROTOCOL §8 names is an APPEND_ONLY entry" failed with `vitest.config.ts: expected [ 'spec/README.md', …(14) ] to include 'vitest.config.ts'`, because §8 now names `vitest.config.ts` while `APPEND_ONLY` (correctly) does not list it. Adding it to `APPEND_ONLY` would exempt the **whole** file from V8/V9 and the §3.4 overlap test, broader than the owner decision (a task that lists `vitest.config.ts` in `touches` makes a non-membership change and must stay ordered), so I did not. Instead (`tests/check-plan.test.ts`, in `touches`): a `SHARED_REGIONS` allow-list `{ "vitest.config.ts": "`SPAWNING_TESTS` array" }` excluded from the concrete-path case, plus a new case "a shared region §8 names is not an APPEND_ONLY entry, and §8 names the region" (the non-APPEND_ONLY concrete tokens of §8 are exactly the allow-list, deduplicated; none is in `APPEND_ONLY`; §8 contains "the `SPAWNING_TESTS` array of `vitest.config.ts`"). For the orchestrator: whichever lands first fixes `main`; T-TRK-29 or any task that edits this case rebases onto it.
+- Acceptance (on the rebased tree, `main` @ 80a3e39d unless noted):
+  - `npx vitest run tests/vitest-projects.test.ts tests/census-generality-fresh.test.ts tests/check-plan.test.ts tests/census-generality.test.ts` → exit 0, 4 files, 224 passed (before the test fix: 1 failed, the `APPEND_ONLY` case above).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0, "all steps passed", 6.84 s wall (load 16.1); the one-byte `report.md` edit → exit 1 is unchanged from the previous entry (M5).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after both rebases (`packages/front/src/types.ts` changed on `main` in between; the census did not move), 6.95 s wall. Determinism: a second `node scripts/tsl-census.mjs --corpus generality` → `git diff --exit-code --stat .reports/tsl/census/generality/` exit 0.
+  - `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → `scripts/check-plan.mjs:42`, `.plan/PROTOCOL.md:189`.
+  - `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 ("259 registered, 259 cited").
+  - `node scripts/check-plan.mjs` → exit 0 (warnings only: an active overlap T-P3-09/T-P6-27 on `spec/README.md` seen before T-P3-09's merge, and the branch-stale trackers).
+  - **Full `pnpm check` (§7 exception (a): the diff touches `scripts/**`), one run**, on the tree rebased onto 9446faf7 with the `SPAWNING_TESTS` entry and the test fix: exit 0, "run-check: all steps passed", about 22 min (load 16 at start, 25 at the end); vitest 1 failed file | 341 passed, 3 failed | 12398 passed, the 3 failures are exactly the KNOWN-FAILURE `evaluate-decision.differential` tests; step 88 ran (7855 ms, ok) and `tests/census-generality-fresh.test.ts` ran in the `spawning` project (4 tests). **baseline-only: yes.** The commits on `main` after it (9446faf7..80a3e39d) touch only plan files, `spec/**` and `features/**`; I re-ran the spec checks, check-steps 10, 11, 88 and the files above on the final tree, not a second full check. The task's "`pnpm check` exits 0" line stays the reviewer's (§9 step 5; solo per §9.1 exception (a)).
+- Cheap gates (final tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` / `--step 11-dod-table` / `--step 88-census-generality-fresh` → exit 0 each. No `packages/**` file in the diff, so no package suite applies.
+- Mutations (new this round, each applied once and restored):
+  - `"vitest.config.ts"` added to `APPEND_ONLY` → "a shared region §8 names is not an APPEND_ONLY entry, and §8 names the region" fails;
+  - §8 text "the `SPAWNING_TESTS` array of `vitest.config.ts`" reworded → the same case fails;
+  - the `SPAWNING_TESTS` entry removed → `tests/vitest-projects.test.ts` "(d) a test file outside the list must not reach a child-process API" fails.
+  M1 to M5 from the previous entry stand (the step and the census are unchanged by this round).
+- `git diff --name-only main...HEAD`: the `touches` paths, this task file, and `vitest.config.ts` (the `SPAWNING_TESTS` hunk only, inside the diff check per §8); no tracker edits.
+- Open: Instruction 7's list (previous entry) is for the merger. Merge: solo (§9.1 exception (a)).
