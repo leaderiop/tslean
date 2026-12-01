@@ -30,13 +30,13 @@ const IMPORT = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']([^"']+)["']/g
 const TYPE_IMPORT = /\bimport\s+type\s[^;"']*?\bfrom\s*["'][^"']+["']/g
 const importsOf = (text) => [...text.replace(TYPE_IMPORT, "").matchAll(IMPORT)].map((match) => match[1])
 
-/** The repository-relative file an import specifier names: a relative path, or a workspace package (`@ts-lean/<name>[/sub]`)
+/** The file an import specifier names, relative to the repository root (it may start with `..` for a file outside it): a relative path, or a workspace package (`@ts-lean/<name>[/sub]`)
  * through its package.json `exports`. Anything else (node:, vitest, npm packages) is not followed. */
 function resolveImport(from, specifier) {
   if (specifier.startsWith(".")) {
     const base = path.join(path.dirname(from), specifier)
     const candidates = [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}.mjs`, path.join(base, "index.ts"), `${base.replace(/\.(js|mjs)$/, "")}.ts`]
-    return candidates.find((candidate) => existsSync(path.join(ROOT, candidate)) && statSync(path.join(ROOT, candidate)).isFile())
+    return candidates.find((candidate) => existsSync(path.resolve(ROOT, candidate)) && statSync(path.resolve(ROOT, candidate)).isFile())
   }
   const workspace = /^@ts-lean\/([^/]+)(\/.*)?$/.exec(specifier)
   if (workspace === null) return undefined
@@ -47,13 +47,14 @@ function resolveImport(from, specifier) {
   return typeof target === "string" ? path.join(dir, target) : undefined
 }
 
-/** Walks `file` (itself included) through its relative and workspace imports, not into the Lean probe: the first file
- * that names a child-process API (`spawn`), and whether the walk reached the probe (`probe`). */
-export function processStarts(file, seen = new Set()) {
+/** Walks `file` (repository-relative or absolute; itself included) through its relative and workspace imports, not into
+ * the Lean probe: the first file that names a child-process API (`spawn`), and whether the walk reached the probe (`probe`). */
+export function processStarts(start, seen = new Set()) {
+  const file = path.relative(ROOT, path.resolve(ROOT, start))
   if (file === LEAN_PROBE) return { spawn: undefined, probe: true }
   if (seen.has(file)) return { spawn: undefined, probe: false }
   seen.add(file)
-  const text = readFileSync(path.join(ROOT, file), "utf8")
+  const text = readFileSync(path.resolve(ROOT, file), "utf8")
   if (CHILD_PROCESS_API.test(text)) return { spawn: file, probe: false }
   let probe = false
   for (const specifier of importsOf(text)) {

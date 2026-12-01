@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LEAN_PROBE_ENV, REPO, lean, leanBuild } from "../packages/translate/test/support/lean-probe.ts"
@@ -34,7 +35,7 @@ interface JsonAssertion {
 
 describe("TSL_LEAN_PROBE switch", () => {
   it("set to skip, the same probe tests are reported skipped, not passed (a child vitest run)", { timeout: 400_000 }, () => {
-    const dir = mkdtempSync(path.join(REPO, ".tmp", "stryker-lean-skip-"))
+    const dir = mkdtempSync(path.join(tmpdir(), "stryker-lean-skip-"))
     try {
       const report = path.join(dir, "report.json")
       const run = spawnSync(
@@ -107,18 +108,21 @@ describe("TSL_LEAN_PROBE switch", () => {
 })
 
 describe("the derived set of Lean-probe-only test files", () => {
-  // Synthetic test files under the repository's gitignored .tmp/, two levels below the root like packages/<pkg>/test/.
+  // Synthetic test files in a temporary directory; they reach the repository through relative paths.
   let dir = ""
   const file = (name: string, text: string): string => {
-    writeFileSync(path.join(REPO, dir, name), text)
+    writeFileSync(path.join(dir, name), text)
     return path.join(dir, name)
   }
-  const PROBE = `../../${LEAN_PROBE}`
+  const fromDir = (repoPath: string): string => path.relative(dir, path.join(REPO, repoPath))
+  let PROBE = ""
+  let CLI_LEAN = ""
   beforeAll(() => {
-    mkdirSync(path.join(REPO, ".tmp"), { recursive: true })
-    dir = path.relative(REPO, mkdtempSync(path.join(REPO, ".tmp", "stryker-lean-skip-")))
+    dir = mkdtempSync(path.join(tmpdir(), "stryker-lean-skip-"))
+    PROBE = fromDir(LEAN_PROBE)
+    CLI_LEAN = fromDir("packages/cli/src/lean/index.ts")
   })
-  afterAll(() => rmSync(path.join(REPO, dir), { recursive: true, force: true }))
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
   it("keeps a file that imports only the probe, directly or through a helper", () => {
     expect(isLeanProbeOnly(file("direct.test.ts", `import { lean } from "${PROBE}"\n`))).toBe(true)
@@ -136,12 +140,12 @@ describe("the derived set of Lean-probe-only test files", () => {
 
   it("excludes a file that also starts a process itself, through a relative import, or through a workspace package", () => {
     expect(isLeanProbeOnly(file("own.test.ts", `import { lean } from "${PROBE}"\nimport { spawnSync } from "node:child_process"\n`))).toBe(false)
-    expect(isLeanProbeOnly(file("relative.test.ts", `import { lean } from "${PROBE}"\nimport { processToolchain } from "../../packages/cli/src/lean/index.ts"\n`))).toBe(false)
+    expect(isLeanProbeOnly(file("relative.test.ts", `import { lean } from "${PROBE}"\nimport { processToolchain } from "${CLI_LEAN}"\n`))).toBe(false)
     expect(isLeanProbeOnly(file("workspace.test.ts", `import { lean } from "${PROBE}"\nimport { runDrt } from "@ts-lean/drt"\n`))).toBe(false)
   })
 
   it("a type-only import starts nothing; a file that never reaches the probe is not kept", () => {
-    expect(isLeanProbeOnly(file("typed.test.ts", `import type { LeanRun } from "../../packages/cli/src/lean/index.ts"\nimport { lean } from "${PROBE}"\n`))).toBe(true)
+    expect(isLeanProbeOnly(file("typed.test.ts", `import type { LeanRun } from "${CLI_LEAN}"\nimport { lean } from "${PROBE}"\n`))).toBe(true)
     expect(isLeanProbeOnly(file("pure.test.ts", `import { describe } from "vitest"\n`))).toBe(false)
   })
 
