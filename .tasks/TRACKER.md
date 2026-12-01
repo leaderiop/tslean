@@ -16,12 +16,12 @@
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
-| [CHK](epics/CHK/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 47 | 0 | 48 | 99 % |
+| [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 27 | 91 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 24 | 2 | 0 | 0 | 0 | 0 | 229 | 0 | 255 | 93 % |
+| **all** | 24 | 1 | 0 | 0 | 0 | 0 | 230 | 0 | 255 | 93 % |
 
-Sizes: S = 152, M = 80, L = 23 · remaining effort ≈ 20 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 152, M = 80, L = 23 · remaining effort ≈ 19.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -371,7 +371,7 @@ Sizes: S = 152, M = 80, L = 23 · remaining effort ≈ 20 agent-days (S = ½, M 
 - **W36** — T-FLOW-24 ✓, T-BLT-34 ✓, T-CHK-39 ✓, T-CHK-42 ✓
 - **W37** — T-FLOW-25 ✓, T-FLOW-29 ✓, T-CHK-45 ✓
 - **W38** — T-FLOW-26 ✓, T-FLOW-33 ✓, T-CHK-46 ✓, T-CHK-47 ✓
-- **W39** — T-FLOW-27 ✓, T-FLOW-34, T-CHK-EXIT
+- **W39** — T-FLOW-27 ✓, T-FLOW-34, T-CHK-EXIT ✓
 - **W40** — T-FLOW-28 ✓, T-FLOW-36, T-OUT-14 ✓
 - **W41** — T-BLT-35 ✓
 - **W42** — T-TRK-16 ✓, T-FLOW-35 ✓, T-OUT-23 ✓
@@ -670,7 +670,7 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 | [T-CHK-46](epics/CHK/tasks/T-CHK-46-overloaded-function-declaration-one-row.md) | An overloaded function declaration yields one declaration row, not one per signature: verify no longer dies with a duplicate declaration id | `done` | wf14-impl-T-CHK-46 | M |  | W38 | T-CHK-30, T-CHK-37, T-CHK-39, T-CHK-45, T-P5-05 | D-09 | C09.49 | — |
 | [T-CHK-47](epics/CHK/tasks/T-CHK-47-census-survivors-get-a-fixture-or-a-proof.md) | The 64 census survivors of call-flows.ts, expr.ts, module.ts and types.ts that no table covers: a fixture or a proof for each | `done` | wf13-impl-T-CHK-47 | L |  | W38 | T-CHK-40, T-FLOW-29, T-P5-05 | D-09 | C09.50 | — |
 | [T-CHK-48](epics/CHK/tasks/T-CHK-48-mono-and-lowering-catch-the-panic-not-everything.md) | The four catch-alls around checker reads in mono.ts and lower/module.ts catch the contained panic, not every error: a defect is thrown | `done` | wf17-impl-T-CHK-48 | S |  | W35 | T-CHK-13, T-CHK-41 | D-09 | C09.51 | — |
-| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf16-impl-T-CHK-EXIT | S |  | W39 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45, T-CHK-46, T-CHK-47, T-CHK-48 | D-09, D-10 | — | — |
+| [T-CHK-EXIT](epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `done` | wf16-impl-T-CHK-EXIT | S |  | W39 | T-CHK-01, T-CHK-02, T-CHK-03, T-CHK-04, T-CHK-05, T-CHK-06, T-CHK-07, T-CHK-08, T-CHK-09, T-CHK-10, T-CHK-11, T-CHK-12, T-CHK-13, T-CHK-14, T-CHK-15, T-CHK-16, T-CHK-17, T-CHK-18, T-CHK-19, T-CHK-20, T-CHK-21, T-CHK-22, T-CHK-23, T-CHK-24, T-CHK-25, T-CHK-26, T-CHK-27, T-CHK-28, T-CHK-29, T-CHK-30, T-CHK-31, T-CHK-32, T-CHK-33, T-CHK-34, T-CHK-35, T-CHK-36, T-CHK-37, T-CHK-38, T-CHK-39, T-CHK-40, T-CHK-41, T-CHK-42, T-CHK-43, T-CHK-45, T-CHK-46, T-CHK-47, T-CHK-48 | D-09, D-10 | — | — |
 
 ### [OUT — Per-declaration translator outcomes](epics/OUT/README.md)
 

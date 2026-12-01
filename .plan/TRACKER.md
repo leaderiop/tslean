@@ -387,4 +387,3 @@ Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-FLOW-34](../.tasks/epics/FLOW/tasks/T-FLOW-34-recursive-constraint-taken-apart.md) | A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation | `claimed` | wf17-impl-T-FLOW-34 | `packages/front/src/lower/call-flows.ts`, `packages/front/test/call-flows.test.ts`, `packages/front/test/fixtures/call-flows/**` |
-| [T-CHK-EXIT](../.tasks/epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf16-impl-T-CHK-EXIT | `.tasks/reports/CHK-exit.md`, `.plan/GLOSSARY.md` |
