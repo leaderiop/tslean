@@ -829,6 +829,10 @@ describe("a parameter that is a type parameter is related through its constraint
     // A record shape with a method is a record shape too, as the mapper makes a record of it once bound (`sliceableFixed`, R1).
     ["sliceableTop", "takesSliceableTop", "xs", 1, "(number[]) into its parameter type Sliceable<T> (the constraint of its type parameter `T`): the value there is an array", [[1, 2]]],
     ["sliceableFixed", "takesSliceableFixed", "xs", 1, "(number[]) into its parameter type RecordSlice-<digest>: the value there is an array", [[1, 2]]],
+    // A property-less shape (`Empty<T>`, a phantom type parameter): no record shape, so an array there is no flow, as in the non-generic
+    // `Empty<number>` (the callee reads nothing from the value; T-FLOW-34 review F1 pins `recordShape`'s property guard).
+    ["emptyTop", "takesEmpty", "xs", 1, undefined, []],
+    ["emptyFixed", "takesEmptyFixed", "xs", 1, undefined, []],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
@@ -976,6 +980,9 @@ describe("a parameter that mentions a constrained type parameter is related thro
     ["nestedChainRecords", "takesNestedChain", "ss", 1, undefined, [{ length: 1 }, { length: 2, next: { length: 1 } }]],
     // An object type with no property (a number index signature): no record shape at its top; its values are the record shape.
     ["indexedChain", "takesIndexedChain", "xss", 1, "(number[][]) into its parameter type Sized<T> (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    // A property-less shape that mentions a constrained `T` (`Empty<T>`, a phantom type parameter): no record shape, so the array is no
+    // flow (the callee reads nothing where `T` occurs), as in the non-generic `Empty<number>` (T-FLOW-34 review F1).
+    ["emptyBox", "takesEmptyBox", "xs", 1, undefined, []],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {

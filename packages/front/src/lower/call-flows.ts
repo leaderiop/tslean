@@ -555,13 +555,13 @@ function recordShape(walk: Walk, param: CheckerType): boolean {
 }
 
 /** The flow of a non-record argument into a record shape (`fieldRule`): what the argument is at runtime, at the shape the checker names
- * (the mapper has no declaration for it). Records are not flows (a record is related field-wise), and neither is a library or an opaque
- * value: the shape may be the library type itself (`Effect.Effect<A1, E1, R1>` is an object type with properties), which the relation
- * cannot tell from its declaration, so the instantiated reading decides there as before. */
+ * (the mapper has no declaration for it). Records are not flows (a record is related field-wise), and neither is a library value: the
+ * shape may be the library type itself (`Effect.Effect<A1, E1, R1>` is an object type with properties), which the relation cannot tell
+ * from its declaration, so the instantiated reading decides there as before. (The type mapper never yields an `opaque` value.) */
 function shapeFlow(walk: Walk, site: Site, param: CheckerType): Verdict {
   // An option does not reach here: a shape that takes `undefined` is a union, which R2 takes apart first (strict null checks).
   const value = unaliased(site.mapped, decls(walk))
-  if (value.k === "lib" || value.k === "opaque") return NOT_APPLICABLE
+  if (value.k === "lib") return NOT_APPLICABLE
   const probeTable = new Map(decls(walk)).set(PROBE, { k: "record", id: PROBE, name: "NonRecord", fields: [], exact: false })
   const found = nonRecordFlow(site.mapped, { k: "ref", decl: PROBE }, probeTable)
   if (found === undefined) return NOT_APPLICABLE

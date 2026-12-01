@@ -3,7 +3,7 @@ id: T-FLOW-34
 title: "A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf17-impl-T-FLOW-34
 claimed_at: 2026-12-01T01:33:31Z
 size: M
@@ -108,3 +108,23 @@ The base constraint `Sized<T>` mentions `T`: the type mapper refuses a type that
   - [ ] F1 (§7 implementer mutations: a survivor needs a test or a valid equivalence argument). Add rows that pin the `properties.length > 0` guard of `recordShape`: a property-less generic interface (`interface Empty<T> {}`) at the top (`takesEmpty<T extends Empty<T>>(x: T)` with an array) and below it in the declared reading (`takesEmptyBox<T extends Len>(x: Empty<T>)` with an array), both accepted with the Node witness keeping `length`; show M10 is then killed, and correct the M10 line of the handoff (the "index-signature or call-signature type" argument is false for a phantom type parameter).
   - [ ] F2 (handoff only): record the reviewer's R2 survivor with its equivalence argument (the mapper never yields `opaque` for an argument), or drop the `opaque` half of the exclusion if it is dead.
 - Baseline-only: n/a (no full run: changes requested).
+
+### 2026-12-01T02:55Z · wf17-impl-T-FLOW-34 · in-progress → review
+- Did (review findings of wf17-rev-T-FLOW-34):
+  - [x] F1: rows `emptyTop` (`takesEmpty<T extends Empty<T>>(x: T)` with `ReadonlyArray<number>`, the T-FLOW-22 table), `emptyBox` (`takesEmptyBox<T extends Len>(x: Empty<T>)` called `takesEmptyBox<Len>(xs)`, the T-FLOW-29 table) and the control `emptyFixed` (`takesEmptyFixed(x: Empty<number>)`), all accepted with the Node witness keeping `length` (the callee reads nothing from a property-less `Empty`: `[]`), with `export interface Empty<T> {}` and the three declarations in `packages/front/test/fixtures/call-flows/input.ts`. M10 is now killed (below).
+  - [x] F2: the `opaque` half of `shapeFlow`'s exclusion is removed as dead (now `if (value.k === "lib") return NOT_APPLICABLE`; doc comment says the mapper never yields `opaque`). Reachability: `site.mapped` is `scratch.map(...)` or a component of it (element, field value via `fieldValueType` of a mapper-made record, Map key/value, fn result), and no mapper code yields `{ k: "opaque" }`: `rg -n '"opaque"' packages/front/src` finds it only in `lower/module.ts` (expression lowering), `throws.ts` (thrown types), `value-sources.ts` (another type), `mono.ts`/`exact.ts`/`registry` (consumers or a status string), none in `types.ts`. Were it ever reached, `nonRecordFlow` names it "an opaque value" and refuses (the sound direction).
+- Correction of the 02:34Z entry's M10 line: its equivalence argument ("an object type with no property that mentions a substituted type parameter is an index-signature or call-signature type") is FALSE: a phantom type parameter (`interface Empty<T> {}`) has neither. M10 is not equivalent; it is killed by `emptyTop` and `emptyBox`.
+- Mutations (call-flows + opaque-call-guard + adapter-effect + effect-adapter-golden, 436 tests):
+  - M10 `properties(param).length > 0` → `>= 0` → emptyTop, emptyBox fail (2 failed, 434 passed). Killed.
+  - M15 (re-run after F2) `lib` exclusion removed (`if (false)`) → 6 failed (adapter-effect, effect-adapter-golden, opaque-call-guard Effect.gen). Killed.
+  - R2 (reviewer's): no longer applicable, the `opaque` half is removed.
+- Acceptance / gates:
+  - `npx vitest run packages/front/test/call-flows.test.ts -t empty` → exit 0, 3 passed; the four files above → 436 passed.
+  - Fixture `npx tsc --noEmit -p packages/front/test/fixtures/call-flows/tsconfig.json` → 4 errors, the same 4 as on main (no new one).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0 (551 tasks valid, 2 stale-tracker warnings, by design on a branch).
+  - Pre-review gate: `npx vitest run packages/front` → exit 0, 95 files, 7131 passed; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0 (no regenerated artifact changes; `git status` shows only the three touched files).
+  - Full `pnpm check`: deferred to §9 step 5 (reviewer).
+- Baseline-only: n/a (no full run by the implementer, §7 amended 2026-12-01).
+- Flakes: none (load average 11.2-15.5).
+- Tree: base 8b463913 (not rebased; main is now 7e727997).
+- Open: none. Next: reviewer re-runs F1/F2 checks and the single full run (§9 step 5).

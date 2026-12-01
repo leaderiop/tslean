@@ -683,6 +683,15 @@ export const readonlyChainTop = (xs: ReadonlyArray<number>): void => takesReadon
 // A conditional type (out of scope, residual by design): no record shape either.
 declare function takesConditionalChain<T extends Sized<T>>(xs: ReadonlyArray<T extends string ? never : T>): void
 export const conditionalChain = (xss: Xss): void => takesConditionalChain(xss)
+// A property-less generic interface (a phantom type parameter, no index or call signature): no record shape (the callee can read
+// nothing from it), so an array there is no flow, at the top, below it, and in the non-generic form alike (T-FLOW-34 review F1).
+export interface Empty<T> {}
+declare function takesEmpty<T extends Empty<T>>(x: T): void
+export const emptyTop = (xs: ReadonlyArray<number>): void => takesEmpty(xs)
+declare function takesEmptyBox<T extends Len>(x: Empty<T>): void
+export const emptyBox = (xs: ReadonlyArray<number>): void => takesEmptyBox<Len>(xs)
+declare function takesEmptyFixed(x: Empty<number>): void
+export const emptyFixed = (xs: ReadonlyArray<number>): void => takesEmptyFixed(xs)
 // The callee PASSES values of the type parameter to the argument (a callback's parameter): they are the caller's own values (the
 // instantiation), which the instantiated reading already relates; the constraint says nothing about them.
 declare function takesNestedVisitor<T extends Len>(items: ReadonlyArray<T>, visit: (item: T) => void): void
