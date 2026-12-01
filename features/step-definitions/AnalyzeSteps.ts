@@ -19,7 +19,7 @@ import { defineSteps } from "@effect-cucumber/vitest"
 import { World } from "./SharedWorld.ts"
 
 const REPO_ROOT = decodeURIComponent(new URL("../..", import.meta.url).pathname.replace(/\/$/, ""))
-const FIXTURE = path.join(REPO_ROOT, "fixtures", "analyze-claims")
+const ANALYZE_CLAIMS_DIR = path.join(REPO_ROOT, "fixtures", "analyze-claims")
 const MODULE = "claims.ts"
 
 interface AnalyzeRow {
@@ -90,7 +90,7 @@ const analyzeOut = (): string => path.join(scratch(), "analyze.json")
 function runAnalyze(extra: readonly string[]): void {
   // A fresh path per run: a run that writes nothing must not leave the previous run's report readable.
   const out = path.join(scratch(), `analyze-${++runs}.json`)
-  const r = cli(["analyze", "--project", path.join(FIXTURE, "tsconfig.json"), "--out", out, "--lean-replay", "off", ...extra])
+  const r = cli(["analyze", "--project", path.join(ANALYZE_CLAIMS_DIR, "tsconfig.json"), "--out", out, "--lean-replay", "off", ...extra])
   const report = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as AnalyzeReport) : null
   if (report !== null) writeFileSync(analyzeOut(), `${JSON.stringify(report, null, 2)}\n`)
   analyzeRun = { ...r, report }
@@ -120,7 +120,7 @@ function combined(): ClaimsReport {
 
 export const analyzeSteps = defineSteps<World>(({ Given, When, Then }) => {
   Given("the analyze-claims fixture project", function* () {
-    assert.ok(existsSync(path.join(FIXTURE, "tsconfig.json")) && existsSync(path.join(FIXTURE, MODULE)), `missing fixture ${FIXTURE}`)
+    assert.ok(existsSync(path.join(ANALYZE_CLAIMS_DIR, "tsconfig.json")) && existsSync(path.join(ANALYZE_CLAIMS_DIR, MODULE)), `missing fixture ${ANALYZE_CLAIMS_DIR}`)
     reset()
   })
 
@@ -134,7 +134,7 @@ export const analyzeSteps = defineSteps<World>(({ Given, When, Then }) => {
 
   When("verify runs on the project", function* () {
     const report = path.join(scratch(), "verify.json")
-    const r = cli(["verify", "--gate", "--project", path.join(FIXTURE, "tsconfig.json"), "--workspace", path.join(scratch(), "workspace"), "--report", report])
+    const r = cli(["verify", "--gate", "--project", path.join(ANALYZE_CLAIMS_DIR, "tsconfig.json"), "--workspace", path.join(scratch(), "workspace"), "--report", report])
     assert.equal(r.status, 0, `verify failed; stdout: ${r.stdout.slice(0, 2000)} stderr: ${r.stderr.slice(0, 1000)}`)
     assert.ok(existsSync(report), "verify wrote no report")
     verifyReport = report
@@ -144,7 +144,7 @@ export const analyzeSteps = defineSteps<World>(({ Given, When, Then }) => {
     assert.ok(verifyReport !== undefined, "verify did not run")
     analyzed()
     const out = path.join(scratch(), `claims-${++runs}.json`)
-    const r = cli(["report", "--verify", verifyReport, "--smt", analyzeOut(), "--drt", path.join(FIXTURE, "drt-ran-nothing.json"), "--out", out])
+    const r = cli(["report", "--verify", verifyReport, "--smt", analyzeOut(), "--drt", path.join(ANALYZE_CLAIMS_DIR, "drt-ran-nothing.json"), "--out", out])
     reportRun = { ...r, doc: existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as ClaimsReport) : null }
   })
 
