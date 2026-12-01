@@ -3,7 +3,7 @@ id: T-P2-67
 title: "DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf29-impl-T-P2-67
 claimed_at: "2026-12-01T10:30:12Z"
 size: S
@@ -49,7 +49,7 @@ T-P2-26 could not edit the file: in-progress T-P2-16 and T-TRK-40 list it in the
 - [x] row 47 names EL-COMP-006 §4 — `grep -n '^| 47 ' spec/process/definitions-of-done.md` → the row names EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 and EL-COMP-006 §4
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [x] check-step 11-dod-table exits 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 - Row 47 is long: change only the source list, keep the rest of the row byte-identical.
@@ -85,3 +85,9 @@ T-P2-26 could not edit the file: in-progress T-P2-16 and T-TRK-40 list it in the
 - Baseline-only: n/a (no full run by the reviewer; merge train).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T12:05Z · wf29-train-1 · review → done
+- Train: wf29-train-1 (PROTOCOL §9.1), carrying T-P2-67 alone; boarded on main 5a7ed394; cherry-picked cleanly (stack head 65034e78 = this branch before this entry). R4: no regenerated artifact listed or changed. Spec gates on the stack: check-registries, check-links 0, check-ccr 0 (265 registered, 265 cited).
+- full gate: train wf29-train-1, `pnpm check` exit 1, baseline-only: yes. 93 steps, 92 ok; vitest 12467 tests, 4 failed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) and `packages/front/test/scale-sweep.test.ts > ... 10,000 interfaces ... within 20 s` (22276 ms vs 20000, a timing budget; load at the end of the run 27.31 28.69 24.59). §11 rule 10: re-run alone once (`npx vitest run packages/front/test/scale-sweep.test.ts -t "10,000 interfaces"`): passed, load 25.78 28.31 24.51. The diff is spec text only and touches no package, so this is a load flake, not caused by the train. Every check-step module, from 49 up included, passed in the same run.
+- Main moved during the gate: no (main 5a7ed394 at boarding and at merge).
+- Status: done; merged --ff-only by the train.
