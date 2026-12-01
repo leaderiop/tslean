@@ -3,7 +3,7 @@ id: T-P3-09
 title: "Normative layer for ADR-EL-012"
 phase: P3
 lane: front
-status: review
+status: done
 owner: wf19-impl-T-P3-09
 claimed_at: 2026-12-01T06:12:29Z
 size: S
@@ -57,7 +57,7 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 - [x] spec gates exit 0
 - [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -132,3 +132,18 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - `pnpm check` exits 0 → deferred to §9 step 5.
 - Load: 11.61 11.09 15.72.
 - Open: none.
+
+### 2026-12-01T08:45Z · wf19-rev-T-P3-09 · review → done (approved, solo)
+- Re-review of head 4dc3896c (fix of F1–F3), PROTOCOL §9 steps 1–5; solo step 5 (wave 19 prompt does not name the merge train, §9.1 transition).
+- Step 1: fix diff 49c3af09..4dc3896c touches only `spec/invariants.md` (INV-EL-013, INV-EL-015 Source) and `spec/traceability.md` (§1 BEH-EL-013/016 rows); whole diff inside `touches` (10 files); tracker diff vs main empty. Citations verified in source: `lower/expr.ts:24` imports `lateCapturedWrite`/`assignedIdentifiers` from `ownership/captures.ts`, TSL-E302 refusals at 1882/1901/1912 (`foreignWrite` at 1907); `extract.ts:184` pushes `realmAssumptions(span)`. `scanCaptureMutations`/`attachRealmAssumptions` no longer appear in the diff. Every other function cited in INV-EL-013..015 found in `packages/*/src` (`identityKeyViolations` only in `integrate.ts`, used by `ownershipFindings`; live per the implementer's mutation, not re-run). The left-alone mentions in spec/components/007, 008 and the `realm.ts` docstring are outside touches: accepted as a follow-up note.
+  - [x] F1 fixed · [x] F2 fixed · [x] F3 gates re-run (below)
+- Step 2: check-registries 0, check-links 0 (218), check-ccr 0 (258/258), check-contracts/doc-examples/dod-table/subset-rules 0, check-harness 0, check-plan 0; `npx vitest run features/ts_lean_extract.steps.test.ts` → 9 passed. ADR-EL-012 §3 row → INV-EL-013..015.
+- Step 3 (reviewer mutations, each reverted):
+  - P1 `lower/expr.ts:1878` late-capture refusal off (`if (false && …)`) → `packages/front/test/capture-read.test.ts` 4 failed. killed (the cited E302 producer is live)
+  - P2 `extract.ts:184` `realmAssumptions(span).slice(0, 5)` → BDD-S56 fails (1 failed | 8 passed). killed
+  - P3 (test) `ExtractSteps.ts:295` realm filter `^a:realmX` → BDD-S56 fails. killed
+  - survivors: none.
+- Step 4: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok.
+- Step 5: rebased onto main 5f24b53a; R4: no regenerated artifact listed. `pnpm check` (detached, worktree) → exit 0, `run-check: all steps passed` (drt divergences 0). baseline-only: yes (no failures at all). Main then moved by plan-only commits (af67086e: PROTOCOL, task files, trackers; no spec/, features/ or package file): rebased again onto af67086e, re-ran `node scripts/check-plan.mjs` → 0 (580 valid, 7 overlap/stale warnings, none an error), check-ccr → 0, `--step 10-plan-lint` → ok.
+- Load: 11.12 11.06 15.28 at start of the check; 30.64 27.88 21.87 at its end.
+- Verdict: approved; status done.
