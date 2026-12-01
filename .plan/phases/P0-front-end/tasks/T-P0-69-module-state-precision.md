@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf28-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -236,3 +236,10 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 - Flakes: none. Load 1-min 18–34 during the review.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T10:37Z · wf28-train-1 · review → in-progress (changes requested: merge train wf28-train-1)
+- Train wf28-train-1 (§9.1) boarded `5674d2b1` alone, stacked it on main `2325a693` (after train wf27-train-1 merged T-P6-34/T-P6-35). The rebase hit only the append-only `spec/README.md` Change History cell (CCR-EL-271 of T-P6-35 now holds revision 1.268); the train resolved it per §8 (both entries, CCR-EL-261 re-bumped to 1.269, Revision 1.269), every other file byte-identical to the branch. That stack (`9a927be5`) is not on this branch; rebase onto main yourself and redo the same resolution.
+- Full gate on the stack: `pnpm check` exit 1; the only failing step is **88-census-generality-fresh**: `.reports/tsl/census/generality/census.json` and `report.md` are stale. Vitest and every other step passed.
+- Bisect: step 88 alone (per-module import form) on main `e37503fc` (main moved only by plan commits since `2325a693`) → exit 0, so main is green and the failure is caused by this branch. A fresh `node scripts/tsl-census.mjs --corpus generality` on the stack gives: tempo 5 → 6 extracted (`v:src/common.ts` table no longer refused TSL-E244, 130 → 129 refused), TSL-E244 55 → 54 declarations, TSL-C3 39 → 40/949 (4.11 % → 4.21 %), values translated 37/39 → 38/40.
+- Required: the generality census is a regenerated artifact (D-11, D-14, T-TRK-40). Add `.reports/tsl/census/generality/**` to `touches` (§6.3), regenerate it with `node scripts/tsl-census.mjs --corpus generality`, name the generator in the acceptance, justify the delta in the handoff (one tempo lookup table kept), and confirm step 88 exits 0. Then status review; the reviewer re-checks and sets train: ready again.
+- Load during the gate: start 11.77 18.41 23.92, end 25.65 23.43 24.27.
