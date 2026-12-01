@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
-| `claimed` | 6 |
+| `todo` | 78 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -123,7 +123,7 @@ Sizes: S = 127, M = 158, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-69](phases/P0-front-end/tasks/T-P0-69-module-state-precision.md) | Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly | front | M |  | T-P2-56, T-CHK-13 |  | `done` | wf28-impl-T-P0-69 |
 | [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `done` | wf23-impl-T-P0-70 |
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `claimed` | wf23-impl-T-P0-71 |
-| [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `todo` | — |
+| [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `claimed` | wf30-impl-T-P0-72 |
 | [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
