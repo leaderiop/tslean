@@ -3,9 +3,9 @@ id: T-P6-34
 title: "`ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf27-impl-T-P6-34
+claimed_at: 2026-12-01T09:02:35Z
 size: S
 priority: normal
 depends_on: [T-P6-28]
