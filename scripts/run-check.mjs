@@ -46,6 +46,7 @@
  * Usage: node scripts/run-check.mjs
  *        node scripts/run-check.mjs --ratchet-report <vitest.json> [--errors <file>]   (PARTIAL: judge a saved report only)
  *        node scripts/run-check.mjs --vitest-only [file...]          (PARTIAL: the vitest phase under the ratchet only)
+ *        node scripts/run-check.mjs --step <name>...  (PARTIAL: the named check-step modules only)
  *
  * A PARTIAL run that succeeds exits 3, not 0, and prints a PARTIAL RUN banner: a green partial
  * run must never be read as `pnpm check` passing. TSL_PARTIAL_OK=1 turns that exit into 0 (agents' acceptance
@@ -176,8 +177,8 @@ const CHECK_STEP_BANDS = [
   [90, 99],
 ]
 
-async function discoverCheckSteps() {
-  const moduleNames = readdirSync(CHECK_STEPS_DIR)
+async function discoverCheckSteps(dir = CHECK_STEPS_DIR) {
+  const moduleNames = readdirSync(dir)
     .filter((name) => name.endsWith(".mjs"))
     .sort()
 
@@ -192,7 +193,7 @@ async function discoverCheckSteps() {
       throw new Error(`check-steps: ${file} is outside the documented numeric bands`)
     }
 
-    const modulePath = path.resolve(CHECK_STEPS_DIR, file)
+    const modulePath = path.resolve(dir, file)
     const step = await import(pathToFileURL(modulePath).href)
     if (typeof step.title !== "string" || step.title.length === 0 || typeof step.run !== "function") {
       throw new Error(`check-steps: ${file} must export a non-empty title and a run() function`)
@@ -203,6 +204,34 @@ async function discoverCheckSteps() {
   return steps
 }
 
+/**
+ * Resolve `--step` names to discovered modules. A name matches a module by its file name with or without
+ * `.mjs` (`72-tsir-goldens`), or by its slug without the number (`tsir-goldens`) when exactly one module
+ * has that slug. A bare number is refused: 71 and 80 are each shared by two modules.
+ * Returns `{ steps }` or `{ problems }` (nothing may run when there is a problem).
+ */
+function resolveNamedSteps(names, steps) {
+  const problems = []
+  if (names.length === 0) problems.push("--step needs at least one module name")
+  const resolved = []
+  for (const name of names) {
+    const base = name.replace(/\.mjs$/, "")
+    const exact = steps.find((step) => step.file === `${base}.mjs`)
+    if (exact !== undefined) {
+      resolved.push(exact)
+      continue
+    }
+    if (/^\d+$/.test(base)) {
+      problems.push(`"${name}": a bare number is ambiguous (two modules share 71, two share 80); name the module`)
+      continue
+    }
+    const bySlug = steps.filter((step) => step.file.replace(/^\d{2}-/, "").replace(/\.mjs$/, "") === base)
+    if (bySlug.length === 1) resolved.push(bySlug[0])
+    else if (bySlug.length === 0) problems.push(`"${name}": no such check-step module`)
+    else problems.push(`"${name}" matches ${bySlug.length} modules (${bySlug.map((step) => step.file).join(", ")}); name one with its number`)
+  }
+  return problems.length > 0 ? { problems } : { steps: resolved }
+}
 
 // ---------------------------------------------------------------------------
 // Runner: timings, exit paths, per-worktree TMPDIR
@@ -508,6 +537,31 @@ process.on("SIGTERM", () => finish(143))
 const originalTmp = os.tmpdir()
 const slotDir = defaultSlotDir() // resolved before TMPDIR is redirected: the slots are machine-wide
 const runTmp = setUpRunTmp()
+
+const stepOnly = process.argv.indexOf("--step")
+if (stepOnly !== -1) {
+  // PARTIAL RUN: exactly the named check-step modules, in the order given, judged by mustPass as in `pnpm check`;
+  // the heavy ones (number < 10 or > 19) after the heavy-phase slot and disk guard. No legacy chain, no vitest.
+  // TSL_CHECK_STEPS_DIR (read by this mode only, never by the full run) points it at a scratch directory for the tests.
+  const names = process.argv.slice(stepOnly + 1)
+  console.log(`run-check: PARTIAL RUN (--step ${names.join(" ")}): only the named check-step modules run; this is not \`pnpm check\``)
+  const available = await discoverCheckSteps(process.env.TSL_CHECK_STEPS_DIR || CHECK_STEPS_DIR)
+  const named = resolveNamedSteps(names, available)
+  if ("problems" in named) {
+    for (const problem of named.problems) console.error(`run-check: --step ${problem}`)
+    console.error(`run-check: the check-step modules are:\n${available.map((step) => `  ${step.file.replace(/\.mjs$/, "")}`).join("\n")}`)
+    finish(2)
+  }
+  let heavy = false
+  for (const step of named.steps) {
+    if (!heavy && (step.number < 10 || step.number > 19)) {
+      await enterHeavyPhase(runTmp, originalTmp, slotDir)
+      heavy = true
+    }
+    await runCheckStep(step)
+  }
+  finish(partialCode(0))
+}
 
 const vitestOnly = process.argv.indexOf("--vitest-only")
 if (vitestOnly !== -1) {

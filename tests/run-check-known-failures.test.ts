@@ -286,3 +286,91 @@ describe("the heavy phase cannot hang on the slot semaphore (non-blocking review
     }
   }, 90_000)
 })
+
+describe("run-check.mjs --step <name>... runs only the named check-step modules (T-TRK-39)", () => {
+  // A scratch check-step directory (TSL_CHECK_STEPS_DIR, read by --step only): each module prints a marker,
+  // so a test can see exactly which modules ran. Two modules share number 71 and two share the slug "alpha".
+  const stepsDir = mkdtempSync(path.join(scratch, "check-steps-"))
+  const modules: Record<string, string> = {
+    "10-alpha.mjs": `export const title = "scratch alpha"\nexport function run() { console.log("RAN 10-alpha"); return 0 }\n`,
+    "11-beta.mjs": `export const title = "scratch beta"\nexport async function run() { console.log("RAN 11-beta"); return 0 }\n`,
+    "12-fails.mjs": `export const title = "scratch failing step"\nexport function run() { console.log("RAN 12-fails"); return 7 }\n`,
+    "71-one.mjs": `export const title = "scratch 71 one"\nexport function run() { console.log("RAN 71-one"); return 0 }\n`,
+    "71-two.mjs": `export const title = "scratch 71 two"\nexport function run() { console.log("RAN 71-two"); return 0 }\n`,
+    "72-alpha.mjs": `export const title = "scratch heavy alpha"\nexport function run() { console.log("RAN 72-alpha TMPDIR=" + process.env.TMPDIR); return 0 }\n`,
+  }
+  for (const [name, source] of Object.entries(modules)) writeFileSync(path.join(stepsDir, name), source)
+  const slotDir = mkdtempSync(path.join(scratch, "step-slots-"))
+
+  function step(args: string[], env: Record<string, string> = {}) {
+    // The timeout guards the red run against a run-check without --step (which would start the full gate).
+    const result = spawnSync(process.execPath, ["scripts/run-check.mjs", "--step", ...args], {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 60_000,
+      env: { ...process.env, TSL_CHECK_STEPS_DIR: stepsDir, TSL_SLOT_DIR: slotDir, TSL_CHECK_SLOT_HELD: "", TSL_PARTIAL_OK: "", ...env },
+    })
+    const out = `${result.stdout}${result.stderr}`
+    return { status: result.status, out, ran: out.match(/^RAN \S+/gm) ?? [], steps: out.match(/^> check-step \S+/gm) ?? [] }
+  }
+
+  it("a passing named step exits 3 with the PARTIAL RUN banner, and 0 under TSL_PARTIAL_OK=1", () => {
+    const partial = step(["11-beta"])
+    expect(partial.status).toBe(3)
+    expect(partial.out).toContain("run-check: PARTIAL RUN (--step 11-beta)")
+    expect(partial.out).toContain("NOT `pnpm check` passing")
+    expect(partial.steps).toEqual(["> check-step 11-beta.mjs:"])
+    const allowed = step(["11-beta"], { TSL_PARTIAL_OK: "1" })
+    expect(allowed.status).toBe(0)
+    expect(allowed.out).toContain("run-check: PARTIAL RUN (--step 11-beta)")
+  }, 90_000)
+
+  it("only the named steps run, in the order given, with no vitest phase; .mjs and an unambiguous slug are accepted", () => {
+    const result = step(["72-alpha.mjs", "beta"], { TSL_PARTIAL_OK: "1" })
+    expect(result.status).toBe(0)
+    expect(result.ran).toEqual(["RAN 72-alpha", "RAN 11-beta"])
+    expect(result.steps).toEqual(["> check-step 72-alpha.mjs:", "> check-step 11-beta.mjs:"])
+    expect(result.out).not.toMatch(/^> pnpm /m)
+    expect(result.out).not.toMatch(/^STEP vitest /m)
+    expect(result.out).not.toMatch(/lake-build/)
+  }, 90_000)
+
+  it("a heavy step (number > 19) runs after the heavy-phase slot is taken, under the per-run TMPDIR", () => {
+    const result = step(["72-alpha"], { TSL_PARTIAL_OK: "1" })
+    expect(result.status).toBe(0)
+    const slotAt = result.out.indexOf("run-check: heavy phase holds")
+    expect(slotAt).toBeGreaterThan(-1)
+    expect(slotAt).toBeLessThan(result.out.indexOf("RAN 72-alpha"))
+    expect(result.out).toMatch(new RegExp(`RAN 72-alpha TMPDIR=${path.join(ROOT, ".reports", "tmp", "check-")}\\d+`))
+    const statics = step(["10-alpha"], { TSL_PARTIAL_OK: "1" })
+    expect(statics.status).toBe(0)
+    expect(statics.out).not.toContain("run-check: heavy phase holds")
+  }, 90_000)
+
+  it("a failing step exits with its own status, with or without TSL_PARTIAL_OK, and stops the run", () => {
+    const failed = step(["12-fails", "11-beta"], { TSL_PARTIAL_OK: "1" })
+    expect(failed.status).toBe(7)
+    expect(failed.ran).toEqual(["RAN 12-fails"])
+    expect(failed.out).toContain("run-check: FAILED (exit 7)")
+    expect(step(["12-fails"]).status).toBe(7)
+  }, 90_000)
+
+  it("refuses with exit 2 and the module list, before any step runs: an unknown name, a bare number, an ambiguous slug, no name", () => {
+    for (const args of [["no-such-step"], ["71"], ["alpha"], [], ["11-beta", "no-such-step"]]) {
+      const result = step(args, { TSL_PARTIAL_OK: "1" })
+      expect(result.status, args.join(" ")).toBe(2)
+      expect(result.ran, args.join(" ")).toEqual([])
+      expect(result.steps, args.join(" ")).toEqual([])
+      for (const name of Object.keys(modules)) expect(result.out, args.join(" ")).toContain(name.replace(/\.mjs$/, ""))
+    }
+    expect(step(["71"]).out).toContain("a bare number is ambiguous")
+    expect(step(["alpha"]).out).toMatch(/"alpha" matches 2 modules/)
+  }, 90_000)
+
+  it("the real tree: the cheapest static step (13-idiom-freeze) runs alone through --step", () => {
+    const result = step(["13-idiom-freeze"], { TSL_CHECK_STEPS_DIR: "" })
+    expect(result.status).toBe(3)
+    expect(result.steps).toEqual(["> check-step 13-idiom-freeze.mjs:"])
+    expect(result.out).toContain("run-check: PARTIAL RUN (--step 13-idiom-freeze)")
+  }, 90_000)
+})
