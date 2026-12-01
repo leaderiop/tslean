@@ -392,3 +392,11 @@ Sizes: S = 118, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
+
+## Active in .tasks
+
+> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
+
+| ID | Task | Status | Owner | Touches |
+|---|---|---|---|---|
+| [T-TRK-40](../.tasks/epics/TRK/tasks/T-TRK-40-generality-census-staleness-gate-and-regenerated-class.md) | The generality census gets a pnpm check staleness gate (check-step 88, `tsl-census.mjs --corpus generality --check`), is refreshed, and joins the D-11 regenerated class (REGENERATED, PROTOCOL §8) under D-14 | `claimed` | wf20-impl-T-TRK-40 | `scripts/check-steps/88-census-generality-fresh.mjs`, `tests/census-generality-fresh.test.ts`, `.reports/tsl/census/generality/**`, `scripts/check-plan.mjs`, `tests/check-plan.test.ts`, `.plan/PROTOCOL.md`, `spec/process/definitions-of-done.md`, `spec/README.md` |
