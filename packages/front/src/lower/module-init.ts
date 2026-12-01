@@ -924,7 +924,7 @@ class ModuleInitAnalysis {
     const callee = strip(view.expression)
     const member = callee.kind === SyntaxKind.PropertyAccessExpression ? textOf((callee as unknown as { readonly name: Node }).name) : textOf(callee)
     if (member === undefined || MUTATING_NAMES.has(member)) return false
-    const origin = certain(() => resolveOrigin(this.adapter, this.program, callee))
+    const origin = resolveOrigin(this.adapter, this.program, callee) // its reads are contained in origin.ts, as in `isBuiltin`
     if (origin === undefined || (origin.k !== "lib" && origin.k !== "package")) return false
     const types = certain(() => this.adapter.typesAt([...view.arguments, call]))
     if (types.length !== view.arguments.length + 1 || types.some((type) => type === undefined)) return false
