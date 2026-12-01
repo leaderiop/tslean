@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -140,5 +140,22 @@ train: ready
 
 ### 2026-12-01T10:40Z · wf23-train-2 · review → in-progress (changes requested by train wf23-train-2)
 - Changes requested: **rebase conflict with T-P6-35** (merged on main by train wf27-train-1, CCR-EL-271). Cherry-picking this branch onto main e37503fc stops at d90a69e7 with two conflicts: `spec/README.md` (Document Control Revision and the Change History cell: main has 1.268 / CCR-EL-271, this branch 1.266 / CCR-EL-268) and `spec/components/008-tsl-diagnostics.md` (Change History: both add revision 1.56, CCR-EL-271 vs CCR-EL-268).
-- [ ] rebase onto main, keep both entries in both cells (§8 append-only), renumber this task's entries (spec/README above 1.268, EL-COMP-008 above main's 1.56) and bump both revisions; re-run the spec checks (`check-registries`, `check-links`, `check-ccr`) and the pre-merge gate, then `train: ready` again.
+- [x] rebase onto main, keep both entries in both cells (§8 append-only), renumber this task's entries (spec/README above 1.268, EL-COMP-008 above main's 1.56) and bump both revisions; re-run the spec checks (`check-registries`, `check-links`, `check-ccr`) and the pre-merge gate, then `train: ready` again.
 - Not carried by train wf23-train-2; no full gate ran on this branch.
+
+### 2026-12-01T11:20Z · wf23-impl-T-P2-36 · in-progress → review
+- Did: rebased the branch onto main 5a7ed394 (which carries T-P6-35, CCR-EL-271). One stop, at the spec commit (originally d90a69e7): both conflicts resolved per §8 (append-only Change History cells), both entries kept, this task's renumbered:
+  - `spec/README.md`: main's 1.268 (CCR-EL-271), 1.267, 1.266 kept; CCR-EL-268 entry prepended as **1.269**, Revision 1.268 → **1.269**; the entry's cross-reference updated to "EL-COMP-008 revision 1.57".
+  - `spec/components/008-tsl-diagnostics.md`: main's 1.56 (CCR-EL-271) kept; CCR-EL-268 entry prepended as **1.57**, Revision → **1.57**. The `TSL-E500` / `TSL-E508` rows applied without conflict (T-P6-35 changed only `TSL-E122`).
+  - `vitest.config.ts`: the single `SPAWNING_TESTS` line applied cleanly (shared list, §8).
+  - No code, test or fixture change; no new guard or branch, so no new mutations (the previous entries' list stands).
+- Commands (in /home/yopu/Project/Perso/tsl-T-P2-36, on the rebased tree):
+  - `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (262 links); `node spec/scripts/check-ccr.mjs` → exit 0 (265 registered, 265 cited)
+  - `node scripts/check-plan.mjs` → exit 0 (585 tasks, 8 warnings); `node scripts/check-front-hygiene.mjs` → exit 0; `pnpm typecheck:packages` → exit 0
+  - `npx vitest run packages/translate` → exit 0, 99 files, 1166 passed
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 2 files, 10 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → 0; `--step 88-census-generality-fresh` → 0; `--step 74-corpus-lean` → 0; `--step 75-lake-corpus` → 0 (one module per command)
+- `pnpm check` exits 0: deferred to §9 step 5 (merge train).
+- Flakes: none (load 13–17).
+- Note: T-P6-27 (in review, wf25) also renumbered itself onto main e37503fc as spec/README 1.269 / EL-COMP-008 1.57; whichever of the two lands second keeps both entries and renumbers per §8.
+- Open: none new.
