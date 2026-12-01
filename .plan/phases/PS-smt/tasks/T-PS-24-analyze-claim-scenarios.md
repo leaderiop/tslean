@@ -3,9 +3,9 @@ id: T-PS-24
 title: "Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010)"
 phase: PS
 lane: smt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-PS-24
+claimed_at: 2026-12-01T01:35:52Z
 size: M
 priority: normal
 depends_on: [T-PS-09]
@@ -24,7 +24,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-015]
 evidence: []
-ccr: null
+ccr: CCR-EL-257
 ---
 
 # T-PS-24 — Acceptance scenarios for the analyze claim levels and the report refusal

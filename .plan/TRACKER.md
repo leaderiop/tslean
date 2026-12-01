@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 72 |
-| `claimed` | 2 |
+| `todo` | 71 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -302,7 +302,7 @@ Sizes: S = 110, M = 144, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-21](phases/PS-smt/tasks/T-PS-21-bench-bounded-label.md) | `analyze --bench` labels an entry BOUNDED only when every query of it is bounded | smt | S |  | — |  | `done` | claude-impl-ps21 |
 | [T-PS-22](phases/PS-smt/tasks/T-PS-22-sigkill-spec-dir-test-race.md) | specs-wiring SIGKILL test kills before owner.json is written under a loaded `pnpm check` | smt | S |  | — |  | `done` | claude-impl-ps18 |
 | [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `done` | wf9-impl-T-PS-23 |
-| [T-PS-24](phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md) | Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010) | smt | M |  | T-PS-09 |  | `todo` | — |
+| [T-PS-24](phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md) | Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010) | smt | M |  | T-PS-09 |  | `claimed` | wf17-impl-T-PS-24 |
 | [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-PS-24, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02 |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
