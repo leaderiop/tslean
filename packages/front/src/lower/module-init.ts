@@ -830,8 +830,7 @@ class ModuleInitAnalysis {
   }
 
   /** A use of a name that never hands the object it holds to other code (T-P0-69): its
-   * declared name or an import/export specifier (a binding; each use of the alias is judged
-   * on its own), `typeof`, the right of `in`, the base of a read whose value is a primitive
+   * declared name, `typeof`, the right of `in`, the base of a read whose value is a primitive
    * (no write target), or an argument of a built-in or package call that returns a primitive
    * or an array of primitives, is no mutator and takes no function. Anything else is an
    * escape: the code can hand the object to a write. */
@@ -839,7 +838,6 @@ class ModuleInitAnalysis {
     const parent = identifier.parent
     if (parent === undefined) return false
     if (parent.kind === SyntaxKind.VariableDeclaration && same((parent as unknown as { readonly name: Node }).name, identifier)) return true
-    if (parent.kind === SyntaxKind.ImportSpecifier || parent.kind === SyntaxKind.ExportSpecifier || parent.kind === SyntaxKind.ImportClause) return true
     let use: Node = identifier
     let at: Node | undefined = parent
     while (at !== undefined && isWrapper(at)) {
@@ -914,7 +912,7 @@ class ModuleInitAnalysis {
     const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
     const callee = strip(view.expression)
     const member = callee.kind === SyntaxKind.PropertyAccessExpression ? textOf((callee as unknown as { readonly name: Node }).name) : textOf(callee)
-    if (member === undefined || MUTATING_NAMES.has(member) || buildsCode(member, callee)) return false
+    if (member === undefined || MUTATING_NAMES.has(member)) return false
     const origin = certain(() => resolveOrigin(this.adapter, this.program, callee))
     if (origin === undefined || (origin.k !== "lib" && origin.k !== "package")) return false
     const types = certain(() => this.adapter.typesAt([...view.arguments, call]))
@@ -1157,8 +1155,9 @@ class ModuleInitAnalysis {
         for (const key of reach.units) {
           const target = this.unitByKey.get(key)
           if (target === undefined || tainted.has(key) || !this.holdsState(target)) continue
-          // A lookup table no code of the reach can hand to a write keeps its value (T-P0-69).
-          if (!reach.universal && !reach.escapes.has(key) && this.inertTable(target)) continue
+          // A lookup table no code of the reach can hand to a write keeps its value (T-P0-69). A reach that
+          // builds code at run time taints every declaration below, this exception aside.
+          if (!reach.escapes.has(key) && this.inertTable(target)) continue
           tainted.set(key, unit)
         }
       }

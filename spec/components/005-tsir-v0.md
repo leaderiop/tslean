@@ -148,8 +148,7 @@ When the reach of a unit writes, every declaration in it that holds state is
 *tainted* — except a lookup table no code of the reach can hand to a write
 (T-P0-69): a `const` whose initializer is an object literal of data
 properties, none of whose values can be a function, every use of which in the
-code of the reach is its declared name, an import or export
-specifier, `typeof`, the right operand of `in`, the base of a read whose value
+code of the reach is its declared name, `typeof`, the right operand of `in`, the base of a read whose value
 is a primitive and which is no write target (an assignment, `++`/`--`,
 `delete`, a `for…in`/`for…of` target or an element of a literal), or an
 argument of a built-in or package call that is no mutator, has no argument

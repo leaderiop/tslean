@@ -45,3 +45,31 @@ export const dVal = (n: number): number => T_D.a + n
 const T_ARR: readonly number[] = [1, 2]
 { SINK.n += T_ARR[0] ?? 0 }
 export const arrVal = (n: number): number => (T_ARR[0] ?? 0) + n
+
+// More write targets: `++`, `delete`, a `for…of` target.
+const T_P: { a: number } = { a: 1 }
+{ T_P.a++ }
+export const pVal = (n: number): number => T_P.a + n
+const T_DEL: { a?: number } = { a: 1 }
+{ delete T_DEL.a }
+export const delVal = (n: number): number => (T_DEL.a ?? 0) + n
+const T_F: { a: number } = { a: 1 }
+{ for (T_F.a of [3]) void 0 }
+export const fVal = (n: number): number => T_F.a + n
+
+// A built-in mutator that returns a primitive, and a built-in call that
+// returns an array holding the table.
+const T_R: Record<"a", number> = { a: 1 }
+{ SINK.n += Reflect.set(T_R, "a", 4) ? 1 : 0 }
+export const rVal = (n: number): number => T_R.a + n
+const T_O: { a: number } = { a: 1 }
+{ Array.of(T_O)[0]!.a = 3 }
+export const oVal = (n: number): number => T_O.a + n
+
+// A table holding a function: a built-in call runs it with the table as `this`.
+const T_FN: { a: number; toJSON: (this: { a: number }) => number } = { a: 1, toJSON: function (this: { a: number }): number { this.a = 2; return 0 } }
+{ SINK.n += JSON.stringify(T_FN).length }
+export const fnVal = (n: number): number => T_FN.a + n
+const T_MD = { a: 1, toJSON(): number { this.a = 3; return 0 } }
+{ SINK.n += JSON.stringify(T_MD).length }
+export const mdVal = (n: number): number => T_MD.a + n
