@@ -3,9 +3,9 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf23-impl-T-P2-36
+claimed_at: "2026-12-01T07:07:19Z"
 size: M
 priority: normal
 depends_on: [T-P2-32]
@@ -21,6 +21,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
+ccr: CCR-EL-268
 ---
 
 # T-P2-36 — Narrowing translator refusals
