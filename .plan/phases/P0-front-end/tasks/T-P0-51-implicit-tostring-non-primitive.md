@@ -3,7 +3,7 @@ id: T-P0-51
 title: "Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf17-impl-T-P0-51
 claimed_at: 2026-12-01T02:35:26Z
 size: S
@@ -13,6 +13,9 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/diagnostics.ts"
+  - "packages/front/test/fixtures/implicit-tostring/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-S2]
