@@ -3,7 +3,7 @@ id: T-P6-35
 title: "A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf27-impl-T-P6-35
 claimed_at: "2026-12-01T09:03:53Z"
 size: S
@@ -23,7 +23,7 @@ ccr: CCR-EL-271
 
 # T-P6-35 — instance ids cannot collide with user declarations
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-28's review (wf24, 2026-12-01); filed by the orchestrator.
 
 ## Goal
