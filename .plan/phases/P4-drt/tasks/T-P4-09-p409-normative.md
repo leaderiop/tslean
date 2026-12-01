@@ -3,7 +3,7 @@ id: T-P4-09
 title: "Normative layer for ADR-EL-014"
 phase: P4
 lane: drt
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P4-09
 claimed_at: 2026-12-01T08:23:27Z
 size: S
@@ -16,6 +16,10 @@ touches:
   - "spec/invariants.md"
   - "spec/traceability.md"
   - "spec/README.md"
+  - "features/ts_lean_drt.feature"
+  - "features/ts_lean_drt.steps.test.ts"
+  - "features/step-definitions/DrtSteps.ts"
+  - "features/README.md"
 kpis: []
 adrs: [ADR-EL-014]
 evidence: []
