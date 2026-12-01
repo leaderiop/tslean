@@ -21,7 +21,7 @@
   },
   "toolchain": "leanprover/lean4:4.34.0\n",
   "files": {
-    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\nimport Lean\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n  addDecl (.thmDecl { name := `ScratchProofs.false_claim, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })\n\ntheorem clampDepth_nan_42 : clampDepth JsNum.nan = pure (JsNum.int 42) := false_claim.elim\n\nend ScratchProofs\n",
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\nimport Lean\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\nopen Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n  addDecl (.thmDecl { name := `ScratchProofs.false_claim, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })\n\ntheorem clampDepth_nan_42 : clampDepth (ε := TslValue) JsNum.nan = pure (JsNum.int 42) := false_claim.elim\n\nend ScratchProofs\n",
     "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
     "lean-toolchain": "leanprover/lean4:4.34.0\n"
   },
@@ -54,8 +54,8 @@
         "diagnostics": [],
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":\"while replaying declaration 'ScratchProofs.false_claim':\\n(kernel) declaration type mismatch, 'ScratchProofs.false_claim' has type\\n  True\\nbut it is expected to have type\\n  False\",\"ok\":false}",
-          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[],\"hypotheses\":[],\"line\":13,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_42\",\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 42)\"}",
-          "TSL_DECL {\"deps\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"present\":true}"
+          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":13,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_42\",\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 42)\"}",
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
         ]
       }
     },

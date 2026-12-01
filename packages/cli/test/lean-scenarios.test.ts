@@ -452,7 +452,7 @@ describe("the committed Lean scenarios", () => {
     const { result } = replay("external-hypothesis")
     const intro = result.introspection
     if (intro === null || "failure" in intro) throw new Error("expected an introspection")
-    const external = "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
+    const external = "ScratchCorpus.External.ext_es_NumberConstructor_isSafeInteger_0da01d74"
     const t = intro.theorems.find((x) => x.name === "ScratchProofs.via_def")!
     expect(t.hypotheses.map((h) => [h.kind, h.externals])).toEqual([["external", [external]]])
     expect(intro.hypotheses).toEqual([expect.objectContaining({ constant: "ScratchProofs.Harmless", externals: [external] })])

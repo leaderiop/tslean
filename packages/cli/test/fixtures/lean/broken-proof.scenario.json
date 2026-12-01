@@ -21,7 +21,7 @@
   },
   "toolchain": "leanprover/lean4:4.34.0\n",
   "files": {
-    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\n/-- Deliberately wrong: `clampDepth NaN` is `0`, and the proof is not one. -/\ntheorem clampDepth_nan_is_one : clampDepth JsNum.nan = pure (JsNum.int 1) := by\n  rfl\n\nend ScratchProofs\n",
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\n/-- Deliberately wrong: `clampDepth NaN` is `0`, and the proof is not one. -/\ntheorem clampDepth_nan_is_one : clampDepth (ε := TslValue) JsNum.nan = pure (JsNum.int 1) := by\n  rfl\n\nend ScratchProofs\n",
     "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
     "lean-toolchain": "leanprover/lean4:4.34.0\n"
   },

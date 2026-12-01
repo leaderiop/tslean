@@ -55,7 +55,7 @@
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":8,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
-          "TSL_DECL {\"deps\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"present\":true}"
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
         ]
       }
     },

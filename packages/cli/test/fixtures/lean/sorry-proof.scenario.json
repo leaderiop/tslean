@@ -21,7 +21,7 @@
   },
   "toolchain": "leanprover/lean4:4.34.0\n",
   "files": {
-    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\ntheorem clampDepth_nan_claimed : clampDepth JsNum.nan = pure (JsNum.int 0) := by\n  sorry\n\ntheorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b\n\nend ScratchProofs\n",
+    "ScratchProofs.lean": "import TsLean\nimport TsLeanCorpus.Apps.NumberGuardErasure\n\nnamespace ScratchProofs\nopen TsLean TsLeanCorpus.Apps.NumberGuardErasure\n\ntheorem clampDepth_nan_claimed : clampDepth (ε := TslValue) JsNum.nan = pure (JsNum.int 0) := by\n  sorry\n\ntheorem int_add_comm_ok (a b : Int) : a + b = b + a := Int.add_comm a b\n\nend ScratchProofs\n",
     "lakefile.toml": "name = \"scratch\"\n\n[[require]]\nname = \"effect-lean\"\npath = \"{{repo}}\"\n\n[[lean_lib]]\nname = \"ScratchProofs\"\nsrcDir = \".\"\n",
     "lean-toolchain": "leanprover/lean4:4.34.0\n"
   },
@@ -62,9 +62,9 @@
         "diagnostics": [],
         "lines": [
           "TSL_KERNEL {\"checked\":0,\"error\":null,\"ok\":true}",
-          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"sorryAx\"],\"hypotheses\":[],\"line\":7,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_claimed\",\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0)\"}",
+          "TSL_THEOREM {\"about\":[\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\"],\"axioms\":[\"propext\",\"sorryAx\"],\"hypotheses\":[],\"line\":7,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.clampDepth_nan_claimed\",\"statement\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0)\"}",
           "TSL_THEOREM {\"about\":[],\"axioms\":[\"propext\"],\"hypotheses\":[],\"line\":10,\"module\":\"ScratchProofs\",\"name\":\"ScratchProofs.int_add_comm_ok\",\"statement\":\"∀ (a b : Int), a + b = b + a\"}",
-          "TSL_DECL {\"deps\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[\"TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74\"],\"present\":true}"
+          "TSL_DECL {\"deps\":[],\"fault\":true,\"lean\":\"TsLeanCorpus.Apps.NumberGuardErasure.clampDepth\",\"opaques\":[],\"present\":true}"
         ]
       }
     },

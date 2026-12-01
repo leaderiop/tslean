@@ -831,7 +831,7 @@ describe("the verify-pipeline scenarios, through runVerifyPipeline and the repor
     const { report } = await replayPipeline("project-external-hypothesis")
     expect(statuses(report)).toEqual(["pass", "pass", "pass", "pass", "pass"])
     expect(report.verdict).toBe("pass")
-    const every = "TsLeanProject.External.ext_es_NumberConstructor_isNaN_0da01d74"
+    const every = "TsLeanProject.External.ext_es_NumberConstructor_isSafeInteger_0da01d74"
     const thm = (name: string) => report.theorems.find((t) => t.name === `ProjProofs.${name}`)!
     for (const name of ["via_def", "via_private_def", "via_project_function", "via_structure", "via_class"]) {
       const t = thm(name)
