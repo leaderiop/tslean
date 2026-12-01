@@ -683,8 +683,10 @@ const UNMAPPED = "type an argument the mapper does not map cannot be related to"
  *  - a union argument (two Maps) by each member: a flow when any has one, else a residual when any has one;
  *  - a union parameter by the members the argument is assignable to (as R2 relates a constituent, `relateToUnion`);
  *  - a Map, or an object whose only member is one index signature (`Readonly<Record<string, X>>`, a mapped type), against a parameter of
- *    the same kind: its keys against the parameter's key type and its values against the value type, as R1 compares two Maps (`(key)`,
- *    `(value)`); the declared reading reads a substituted type parameter there as what it stands for (`Readonly<Record<string, T>>`);
+ *    the same kind: a Map's keys against the parameter's key type and its values against the value type, as R1 compares two Maps (`(key)`,
+ *    `(value)`); an index-signature object's values against EVERY index signature (`(value)`) and every property (at its name) of the
+ *    parameter, since they land under any key (`{ readonly a?: Len; readonly [k: string]: unknown }`, review F1); the declared reading
+ *    reads a substituted type parameter there as what it stands for (`Readonly<Record<string, T>>`);
  *  - a function value (the generator function of `Effect.gen`) against a parameter type with call signatures (R6): what each signature
  *    passes against the function's own parameters (in the instantiated reading only: the declared reading's type parameters are the
  *    callee's, and what it passes there is the caller's own value), the function's result against each signature's result;
@@ -718,7 +720,16 @@ function relateUnmapped(walk: Walk, arg: CheckerType, param: CheckerType, depth:
   if (given !== undefined && taken !== undefined) {
     const verdicts: Settled[] = []
     if (given.sides.key !== undefined && taken.key !== undefined) verdicts.push(below(relateUnmapped(walk, given.sides.key, taken.key, depth + 1), "(key)"))
-    verdicts.push(below(relateUnmapped(walk, given.sides.value, taken.value, depth + 1), "(value)"))
+    if (given.map) verdicts.push(below(relateUnmapped(walk, given.sides.value, taken.value, depth + 1), "(value)"))
+    else {
+      // An index-signature argument's values may land under ANY key of the parameter: at each of its index signatures (string and
+      // number) and at each of its properties (`{ readonly a?: Len; readonly [k: string]: unknown }`), not only at its string index.
+      for (const info of certain(() => walk.adapter.indexInfos(param))) verdicts.push(below(relateUnmapped(walk, given.sides.value, info.value, depth + 1), "(value)"))
+      for (const property of certain(() => walk.adapter.properties(param))) {
+        const type = certain(() => walk.adapter.typeOfSymbol(property))
+        verdicts.push(type === undefined ? residualOf(walk, param, UNMAPPED) : below(relateUnmapped(walk, given.sides.value, type, depth + 1), walk.adapter.symbolName(property)))
+      }
+    }
     return firstOf(verdicts, "R1")
   }
   const slots = certain(() => walk.adapter.tupleElements(arg))

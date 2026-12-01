@@ -1127,6 +1127,107 @@ describe("an argument the mapper does not map is related by its checker type, no
   })
 })
 
+/** Review round 1 of T-FLOW-33. F1: an argument whose only member is one index signature, against a parameter with a property or a
+ * second index signature beside its string index, has its values related at EVERY member of the parameter (they land under any key:
+ * `x.a`, `x[0]`), not at the string index alone. F2: rows for the mutation survivors of `relateUnmapped` (RA to RG, named per row). */
+describe("review round 1 of T-FLOW-33", () => {
+  const spreadLength = (value: unknown): number | undefined => ({ ...(value as object) } as { length?: number }).length
+  const UNMAPPED_KIND = "type an argument the mapper does not map cannot be related to"
+
+  describe("F1: an index-signature argument against a parameter with other members beside its string index", () => {
+    const rows: ReadonlyArray<readonly [string, string, string | undefined]> = [
+      ["optLenIdxArrays", "takesOptLenIdx", "(Readonly<Record<string, readonly number[]>>) into its parameter type Len | undefined at `a`: the value there is an array"],
+      ["numIdxArrays", "takesNumIdx", "(Readonly<Record<string, readonly number[]>>) into its parameter type Len at `(value)`: the value there is an array"],
+      ["optLenIdxLens", "takesOptLenIdx", undefined],
+      ["numIdxLens", "takesNumIdx", undefined],
+    ]
+    it.each(rows)("%s: refused exactly when a value lands at a `Len` as an array", async (name, callee, flow) => {
+      await callFlowsFixture(({ ctx, callOf }) => {
+        const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+        if (flow === undefined) {
+          expect(found, name).toBeUndefined()
+          expect(ctx.diagnostics).toEqual([])
+          return
+        }
+        expect(found?.code, name).toBe("TSL-E305")
+        expect(found?.message).toContain(`structural flow of argument 1 of ${callee} ${flow}`)
+        expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe("r")
+      })
+    })
+    it("Node: the callee reads the record's values at `a` and at `0` as a `Len`, and a spread of one loses `length`", () => {
+      const arrays: Readonly<Record<string, ReadonlyArray<number>>> = { a: [1, 2], 0: [3] }
+      const lens: Readonly<Record<string, { readonly length: number }>> = { a: { length: 2 }, 0: { length: 1 } }
+      expect(spreadLength(arrays.a)).toBeUndefined()
+      expect(spreadLength(arrays[0])).toBeUndefined()
+      expect(spreadLength(lens.a)).toBe(2)
+      expect(spreadLength(lens[0])).toBe(1)
+    })
+  })
+
+  describe("F2: the survivors of the first review's mutations of relateUnmapped", () => {
+    it("RA: an argument assignable to no member of a union parameter is not related by a member that would relate it (`number`, R8)", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        // `Phantom` never reads its type argument, so the checker accepts the pair; the record is assignable to neither `Len` nor
+        // `number`, so every member is related and the residual of `Len` is reported (R2 relates only through an assignable member).
+        expect(relationOf("phantomRecord")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "Len" })
+        expect(libraryCallFlowRefusal(ctx, callOf("phantomRecord"), "takesPhantomLenOrNumber")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it("RB: two generic declarations with the same arity are not paired type argument by type argument", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        // `BoxA<Len>` and `BoxB<Len>` have equal type arguments, but `BoxA`'s `item` is an array that lands at `BoxB`'s `Len`.
+        expect(relationOf("boxAIntoB")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "BoxB<Len>" })
+        expect(libraryCallFlowRefusal(ctx, callOf("boxAIntoB"), "takesBoxB")?.code).toBe("TSL-E305")
+        // The control: one declaration, its type arguments related (R1).
+        expect(relationOf("boxBIntoB")).toEqual({ k: "related", rule: "R1" })
+        expect(libraryCallFlowRefusal(ctx, callOf("boxBIntoB"), "takesBoxB")).toBeUndefined()
+        expect(spreadLength([1, 2]), "Node: `item` spread as a Len loses length").toBeUndefined()
+      })
+    })
+
+    it("RG: tuples of one length whose slots differ in kind (required against optional or rest) are not related slot by slot", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // Conservative: the slot pairing holds only for slots of one kind; anything else is a residual (R9b).
+        expect(relationOf("requiredIntoOptPair")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "readonly [Readonly<Record<string, Len>>, Readonly<Record<string, Len>>?]" })
+        expect(relationOf("pairIntoRestPair")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "readonly [Readonly<Record<string, Len>>, ...Readonly<Record<string, Len>>[]]" })
+      })
+    })
+
+    it("RF: a recursive type the mapper does not map ends as a residual at the depth bound", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf("faIntoFb")).toEqual({ k: "residual", kind: "type nested deeper than 8 levels", typeText: "Fa" })
+        expect(libraryCallFlowRefusal(ctx, callOf("faIntoFb"), "takesFb")?.code).toBe("TSL-E305")
+      })
+    })
+
+    it("RC: a union parameter whose assignable members give a flow and a residual reports the residual", async () => {
+      await callFlowsFixture(({ ctx, callOf, relationOf }) => {
+        expect(relationOf("recordOrWeakArrays")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "{ readonly a?: Len; }" })
+        expect(libraryCallFlowRefusal(ctx, callOf("recordOrWeakArrays"), "takesRecordOrWeak")?.message).toContain("the parameter type `{ readonly a?: Len; }` of takesRecordOrWeak")
+      })
+    })
+
+    it("RD: an unmapped argument that meets a constrained type parameter below the top names the constraint in its flow", async () => {
+      await callFlowsFixture(({ ctx, callOf }) => {
+        const found = libraryCallFlowRefusal(ctx, callOf("recordListArrays"), "takesRecordList")
+        expect(found?.code).toBe("TSL-E305")
+        expect(found?.message).toContain("structural flow of argument 1 of takesRecordList (readonly Readonly<Record<string, readonly number[]>>[]) into its parameter type Len (the constraint of its type parameter `T`) at `(type argument 1).(value)`: the value there is an array")
+        expect(libraryCallFlowRefusal(ctx, callOf("recordListLens"), "takesRecordList")).toBeUndefined()
+        expect(spreadLength([1, 2]), "Node: a record value spread as a Len loses length").toBeUndefined()
+      })
+    })
+
+    it("RE: a Map is not read as an object of one index signature (kinds differ: a residual, not the Map's values)", async () => {
+      await callFlowsFixture(({ relationOf }) => {
+        // At the top the checker refuses a Map for an index-signature object (an interface has no implicit index signature), so the
+        // kinds can differ only below a type argument it does not compare (`Phantom`).
+        expect(relationOf("phantomKeyMap")).toEqual({ k: "residual", kind: UNMAPPED_KIND, typeText: "{ readonly [k: string]: Len; }" })
+      })
+    })
+  })
+})
+
 describe("a package callee whose parameter is a constrained type parameter, end to end (T-FLOW-22)", () => {
   const source = `${repositoryRoot()}/packages/front/test/fixtures/generic-constraint/package`
 
@@ -1151,14 +1252,20 @@ describe("a package callee whose parameter is a constrained type parameter, end 
       // T-FLOW-29: through the constraint where the declared parameter mentions the type parameter.
       "nestedArrays", "nestedBoxArray", "nestedMakerArray", "eitherArray", "nestedCircular", "nestedMapArrays", "nestedIndexArrays",
       // T-FLOW-33: a callback the detached mapper does not map is related by its checker type, not skipped.
-      "visitsArrayRecord", "visitsArrayRecordOrNone", "visitsArrayRecordPair", "visitsArrayRecordList"]
+      "visitsArrayRecord", "visitsArrayRecordOrNone", "visitsArrayRecordPair", "visitsArrayRecordList",
+      // T-FLOW-33 review F1: an index-signature value lands at the callback parameter's property beside its string index.
+      "visitsArrayRecordAtProperty"]
     const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen", "nestedMapLens", "nestedIndexLens"]
     // T-FLOW-33's controls: the relation accepts them (`call-flows.test.ts` rows above), and the external's signature is then refused by the
     // mapper (its callback parameter is an unresolved mapped type), so no control of these shapes is extracted end to end.
     const unmappedSignature = ["visitsLenRecord", "visitsLenRecordOrNone", "visitsLenRecordPair", "visitsLenRecordList"]
+    // T-FLOW-33 review F1's control: the relation accepts it; the callback's own parameter (an index signature beside a property) is
+    // then refused by the type mapper (TSL-E104).
+    const indexBesideProperty = ["visitsLenRecordAtProperty"]
     expect(Object.fromEntries(refused.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(refused.map((name) => [name, "refused:TSL-E305"])))
     expect(Object.fromEntries(accepted.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(accepted.map((name) => [name, "extracted:"])))
     expect(Object.fromEntries(unmappedSignature.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(unmappedSignature.map((name) => [name, "refused:TSL-E106"])))
-    expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted, ...unmappedSignature].sort())
+    expect(Object.fromEntries(indexBesideProperty.map((name) => [name, found[name]]))).toEqual(Object.fromEntries(indexBesideProperty.map((name) => [name, "refused:TSL-E104"])))
+    expect(Object.keys(found).filter((name) => name !== "Len" && name !== "Xss").sort()).toEqual([...refused, ...accepted, ...unmappedSignature, ...indexBesideProperty].sort())
   })
 })

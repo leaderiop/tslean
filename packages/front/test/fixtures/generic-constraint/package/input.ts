@@ -43,3 +43,6 @@ export const visitsArrayRecordPair = (): void => s.visitsArrayRecordPair((p: rea
 export const visitsLenRecordPair = (): void => s.visitsLenRecordPair((p: readonly [Readonly<Record<string, Len>>, number]) => p[1])
 export const visitsArrayRecordList = (): void => s.visitsArrayRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
 export const visitsLenRecordList = (): void => s.visitsLenRecordList((rs: ReadonlyArray<Readonly<Record<string, Len>>>) => rs.length)
+// T-FLOW-33 review F1: the callback's parameter has a property beside its string index (refused where the callee passes arrays).
+export const visitsArrayRecordAtProperty = (): void => s.visitsArrayRecordAtProperty((r: { readonly a?: Len; readonly [k: string]: unknown }) => (r.a === undefined ? 0 : 1))
+export const visitsLenRecordAtProperty = (): void => s.visitsLenRecordAtProperty((r: { readonly a?: Len; readonly [k: string]: unknown }) => (r.a === undefined ? 0 : 1))

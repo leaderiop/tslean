@@ -3,7 +3,7 @@ id: T-FLOW-33
 title: "An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`)"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf16-impl-T-FLOW-33
 claimed_at: 2026-11-30T22:09:21Z
 size: M
@@ -91,3 +91,19 @@ A library or package call whose argument the detached mapper does not map is rel
   - [ ] F3 (pre-existing, not this task's code: file it under §6 step 5 or say why not): R7 (`indexRule`) relates a MAPPED record argument only against the parameter's index signatures and ignores the parameter's own properties: `takesOptLenIdx({ a: [1, 2] })` and `(o: { readonly a: ReadonlyArray<number> }) => takesOptLenIdx(o)` are `related R7`, and an end-to-end package probe extracts `p.takesOptLenIdx({ a: [1, 2] } satisfies Readonly<Record<string, ReadonlyArray<number>>>)`. Node loses `length` at `x.a`.
 - Load: 15 to 42 during the runs; no flakes.
 - Baseline-only: n/a (no full check: changes requested).
+
+### 2026-12-01T01:55Z · wf16-impl-T-FLOW-33 · in-progress → review
+- Did (review round 1 findings):
+  - [x] F1: `relateUnmapped`'s keyed branch relates an index-signature argument's values against EVERY index signature (`(value)`) and every property (at its name) of the parameter, not only its string index; a Map keeps the key/value comparison. Rows: `optLenIdxArrays` (`takesOptLenIdx(x: { readonly a?: Len; readonly [k: string]: unknown })`, refused at `a`) and `numIdxArrays` (`takesNumIdx(x: { readonly [k: string]: unknown; readonly [i: number]: Len })`, refused at `(value)`), controls `optLenIdxLens` / `numIdxLens` accepted, Node witness (`({ ...x.a }).length`, `({ ...x[0] }).length` undefined for arrays, kept for `Len`s). End to end: package rows `visitsArrayRecordAtProperty` (refused TSL-E305) and its control `visitsLenRecordAtProperty` (relation accepts; the callback's own index-beside-property parameter is then refused TSL-E104 by the mapper); the package row also makes lower-panic's reach scan reach the new `typeOfSymbol` `certain` line.
+  - [x] F2: describe "review round 1 of T-FLOW-33" in `call-flows.test.ts`, one row per survivor: RA `phantomRecord` (an unread type argument `Phantom<Len | number>`: the record is assignable to no member, residual at `Len`; the mutant reports the reverse direction's mapped-type residual); RB `boxAIntoB` (two declarations of one arity, `item` an array at `Len`: residual, the mutant accepts; control `boxBIntoB` R1; Node witness); RG `requiredIntoOptPair`, `pairIntoRestPair` (slot kinds differ: residual, the mutant accepts R5; conservative); RF `faIntoFb` (`Fa`/`Fb` call themselves: residual "type nested deeper than 8 levels", the mutant overflows the stack); RC `recordOrWeakArrays` (union parameter, one assignable member a flow, one a residual: the residual is reported); RD `recordListArrays` (`ReadonlyArray<T>`, `T extends Readonly<Record<string, Len>>`: the flow names "the constraint of its type parameter `T`"; control `recordListLens`); RE `phantomKeyMap` (a record-keyed Map against an index-signature object below an unread type argument: residual, the mutant reports the Map's value flow). RE is observable only there: at the top the checker refuses a Map for an index-signature object (TS2345 "Index signature for type 'string' is missing in type 'ReadonlyMap<…>'", checked with a probe) and an index object lacks a Map's members.
+  - [x] F3: filed as T-FLOW-36 (finding C01.30), plan commit f28b538a on main under the lock (`check-plan --check-trackers` → exit 0; lock released by trap); ordered after T-FLOW-33 and T-FLOW-34 (V8, `call-flows.ts`). Not fixed here: `indexRule` (R7, mapped arguments) is T-FLOW-11's code, outside this task's Deliverables.
+- Mutations (`call-flows.ts`, each against the whole `call-flows.test.ts`, 328 tests; script re-applies and restores): RA, RB, RG, RC, RE, RD, RF (the reviewer's seven survivors) → each killed (1 failed); F1a (map comparison for an index object again) → killed (2); F1b (no property loop) → killed (1; also killed by the end-to-end package test alone); F1c (first index signature only) → killed (1).
+- Acceptance / affected tests:
+  - `npx vitest run packages/front/test/lower-panic.test.ts packages/front/test/call-flows.test.ts packages/front/test/gen-type-arguments.test.ts` → exit 0, 639 passed
+  - `npx vitest run packages/front` → exit 0, 95 files, 7116 passed
+  - every earlier T-FLOW-11/22/29/33 row unchanged (no expectation edited; the end-to-end test only gained rows)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (550 tasks valid on the branch, 2 stale-tracker warnings by design; main has 551 with T-FLOW-36); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `node scripts/check-steps/71-census-freshness.mjs` → fresh (47/986, qadi a3ac039a).
+- Full check: not re-run by the implementer (§7: the diff touches no script, config, lockfile or schema; the user's policy caps the implementer at 2); the earlier full run (84e630b7, baseline-only) predates these changes, so the reviewer's §9 run is the one that counts.
+- Touches: unchanged (all edits in `call-flows.ts`, `call-flows.test.ts`, `fixtures/call-flows/**`, `fixtures/generic-constraint/package/**`).
+- Flakes: none. Load 4 to 20 during the runs.
+- Next: reviewer: rebase onto main (f28b538a or later), re-run check-step 71, sample the RA to RG and F1 mutants above.

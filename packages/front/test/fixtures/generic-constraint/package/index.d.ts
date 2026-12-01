@@ -46,3 +46,7 @@ export declare function visitsArrayRecordPair(visit: (p: readonly [Readonly<Reco
 export declare function visitsLenRecordPair(visit: (p: readonly [Readonly<Record<string, { readonly length: number }>>, number]) => number): void
 export declare function visitsArrayRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, ReadonlyArray<number>>>>) => number): void
 export declare function visitsLenRecordList(visit: (rs: ReadonlyArray<Readonly<Record<string, { readonly length: number }>>>) => number): void
+// T-FLOW-33 review F1: the callee passes a record of arrays to a callback whose own parameter has a property beside its string index:
+// the record's values land at the property too (`x.a`), so they are related against it, not against the string index alone.
+export declare function visitsArrayRecordAtProperty(visit: (r: Readonly<Record<string, ReadonlyArray<number>>>) => number): void
+export declare function visitsLenRecordAtProperty(visit: (r: Readonly<Record<string, { readonly length: number }>>) => number): void
