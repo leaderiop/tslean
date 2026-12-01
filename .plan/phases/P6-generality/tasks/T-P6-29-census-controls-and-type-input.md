@@ -3,9 +3,9 @@ id: T-P6-29
 title: "Generality census: luxon and compare-versions move to a non-scored `controls` group (last rows frozen in retired.md), a per-library type-input line, and the re-measurement of the D-13 corpus"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf30-impl-T-P6-29
+claimed_at: 2026-12-01T15:10:25Z
 size: M
 priority: critical-path
 depends_on: [T-P6-01b, T-P6-26, T-P6-27, T-P6-28, T-P6-04]
