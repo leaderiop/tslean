@@ -3,7 +3,7 @@ id: T-P6-01b
 title: "Re-admit the generality corpus under D-13: vendor what the rule selects (expected @std/semver@f834d02 and @formkit/tempo@e80e7f2), record each library's D-13 gate config, keep zod unchanged"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-01b
 claimed_at: 2026-12-01T04:34:38Z
 size: M
@@ -131,3 +131,18 @@ H-14 (owner, 2026-12-01): T-P6-01's two deviations are corrected under criteria 
   - [ ] `THIRD_PARTY_NOTICES.md` line 5: "Each tree is pinned by commit SHA and tarball checksum in `scripts/fetch-generality.sh`" — false for std-semver@f834d02, which is pinned by commit SHA + kept-tree sha256 and whose tarball checksum is NOT checked. The sentence was edited in this diff, so fix it here: e.g. "pinned by commit SHA and a content checksum (the tarball sha256, or for the denoland/std monorepo subtree the kept-tree sha256)".
   - [ ] `fixtures/README.md` 1.26 Change History row: "`generality/std-semver@f834d02/` (… pinned by tarball and kept-tree sha256)" — false; the script pins only the kept-tree sha256 (the tarball sha256 is a comment, not a check, per deviation 1). Reword to "pinned by commit SHA and kept-tree sha256 (the tarball is the whole monorepo)".
 - Next review: steps 1-4 on the new diff (text-only fix: the two lines above, `--verify` re-run not needed unless the script changes), then rebase + R4 (no regenerated artifacts listed) + one full `pnpm check`. Not run in this round (bounce before step 5).
+
+### 2026-12-01T06:40Z · wf18-impl-T-P6-01b · in-progress → review
+- Did (review findings of wf18-rev-T-P6-01b, text-only; `scripts/fetch-generality.sh` unchanged):
+  - [x] `THIRD_PARTY_NOTICES.md` header: "pinned by commit SHA and tarball checksum" → "pinned by commit SHA and a content checksum (the tarball sha256, or the kept-tree sha256 for the denoland/std monorepo subtree)".
+  - [x] `fixtures/README.md` Change History 1.26: "pinned by tarball and kept-tree sha256" → "pinned by commit SHA and kept-tree sha256 (the tarball is the whole monorepo)". The std-semver provenance row (line 58) names no checksum and needed no change; `grep -n "tarball checksum\|tarball and kept" THIRD_PARTY_NOTICES.md fixtures/README.md` → no match.
+- Gates (this round, load 11-14):
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0, `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0, 573 tasks valid (stale-tracker warning, expected on a branch)
+  - `bash scripts/fetch-generality.sh --verify` → exit 0, every tree "matches the committed tree", `fetch-generality: OK`
+  - check-step `73-assumptions` (reads `fixtures/README.md` deviation rows; run as a module) → exit 0, `50 modules, 346 assumptions, 0 undeclared`
+  - No package touched, so no package vitest suite applies; no test reads `THIRD_PARTY_NOTICES.md` or the Change History cell.
+- Mutations: none (no guard, branch, refusal or fallback added in this round; prior round's list stands).
+- `pnpm check` exits 0: deferred to §9 step 5.
+- Files changed vs main: within `touches` + the task file (`git diff --name-only main...HEAD`).
