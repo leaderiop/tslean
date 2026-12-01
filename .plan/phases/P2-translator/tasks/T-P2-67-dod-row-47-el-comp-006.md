@@ -3,7 +3,7 @@ id: T-P2-67
 title: "DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf29-impl-T-P2-67
 claimed_at: "2026-12-01T10:30:12Z"
 size: S
@@ -46,9 +46,9 @@ T-P2-26 could not edit the file: in-progress T-P2-16 and T-TRK-40 list it in the
 2. Edit row 47 (one clause) and the document's Change History; prepend the CCR entry to `spec/README.md`.
 
 ## Acceptance criteria
-- [ ] row 47 names EL-COMP-006 §4 — `grep -n '^| 47 ' spec/process/definitions-of-done.md` → the row names EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 and EL-COMP-006 §4
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] check-step 11-dod-table exits 0
+- [x] row 47 names EL-COMP-006 §4 — `grep -n '^| 47 ' spec/process/definitions-of-done.md` → the row names EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 and EL-COMP-006 §4
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] check-step 11-dod-table exits 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -59,3 +59,18 @@ T-P2-26 could not edit the file: in-progress T-P2-16 and T-TRK-40 list it in the
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T10:45Z · wf29-impl-T-P2-67 · in-progress → review
+- Did: `spec/process/definitions-of-done.md` row 47: the rule (b) source list now reads "EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 or EL-COMP-006 §4" (one clause; the rest of the row byte-identical, `git diff --word-diff` shows only that insertion); Revision 1.111 → 1.112 with a Change History entry citing CCR-EL-272. `spec/README.md`: Revision 1.268 → 1.269, CCR-EL-272 entry prepended to the Change History cell. CCR-EL-272 reserved in the claim commit 8f7509e9.
+- Acceptance: `grep -n '^| 47 ' spec/process/definitions-of-done.md` → row names EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 and EL-COMP-006 §4 · `node spec/scripts/check-registries.mjs` exit 0 · `node spec/scripts/check-links.mjs` exit 0 · `node spec/scripts/check-ccr.mjs` exit 0 (265 registered, 265 cited) · check-step 11-dod-table (node -e import/run form) exit 0 ("45 merge-gate rows and 32 check-step modules agree") · `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: the diff touches only spec/ and the task file).
+- Cheap gates: `pnpm typecheck:packages` exit 0 · `node scripts/check-front-hygiene.mjs` exit 0 · `node scripts/check-plan.mjs` exit 0 (585 tasks valid, warnings only: active-touch overlaps on the append-only `spec/README.md` cell and 008 table) · `npx vitest run tests/check-dod-table.test.ts tests/spec-gate.test.ts tests/check-builtin-ids.test.ts` 3 files, 43 tests passed · check-step 83-builtin-ids exit 0 · no generator output can change (spec text only).
+- Pre-review gate: no `packages/*` in the diff (no package suite); check-steps whose input changed: 11-dod-table exit 0, 83-builtin-ids exit 0 (it reads EL-COMP-006, not EL-PROC-02; run as a sanity check).
+- Tree: see the branch head; base main e37503fc.
+- Baseline-only: n/a (no full run by the implementer, §7).
+- Probes: the diff adds no guard, branch, refusal or fallback (documentation only), so §7 implementer mutations are vacuous. Probe: CCR-EL-272 citation in EL-PROC-02's Change History replaced by `CCR-EL-XXX` → `check-ccr` prints `FAIL CCR-EL-272 registered but never cited`; restored. Note: no gate compares row 47's source list with `SPEC_SOURCES` (dropping EL-COMP-006 §4 from the row again would pass every gate); the task does not ask for one.
+- Regenerated artifacts: unchanged (none touched).
+- Flakes: none.
+- Evidence: branch tsl/T-P2-67-dod-row-47-el-comp-006.
+- Deviations: none.
+- Open: none.
+- Next: reviewer runs §9 step 5 (or the merge train §9.1) and ticks the `pnpm check` line.
