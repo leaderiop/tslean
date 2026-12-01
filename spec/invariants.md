@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.9 |
+> | Revision       | 1.10 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
-> | Change History | 1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
+> | Change History | 1.10 (2026-12-01): CCR-EL-263 — T-P3-09: INV-EL-013..015 give ADR-EL-012 its enforced invariants (no translated mutation observable through another reference; no object identity and no inexact reflection modelled; every extracted module states the realm it assumes), with the passes that enforce them, the vitest phase and step 72, and REQ-EL-011 scenarios BDD-S52..S56.<br>1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: the kernel audit program behind INV-EL-003 lives in `packages/cli/src/lean/kernel-audit.ts` (the Lean toolchain module, D-07/D-12) and `scripts/check-lean-axioms.mjs` prints the findings of `auditLibrary`; no invariant changed. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-170 — T-P2-43 closes GAP-EXTRACT-PROJECT-ERRORS under INV-EL-010: `ts-lean extract` and `ts-lean verify` extract through `extractTypeValid` (`packages/cli/src/corpus.ts`), which refuses the project on the front loader's project errors (TSL-E001, TSL-E002) before anything is lowered: exit 2 with the located diagnostics, nothing written (BDD-S38/S39 now assert the contract). |
@@ -217,3 +217,99 @@ REFUTED with its witness), BDD-S47 (an unreproduced havoc counterexample is
 BOUNDED at the depth; the judged BOUNDED(3) headline is asserted in BDD-S51), BDD-S49 (a solver timeout is `unknown`, never BOUNDED)
 and BDD-S50 (a reachable model escape is `unknown`).
 **Related**: [BEH-EL-011](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)
+
+## INV-EL-013: No translated mutation is observable through another reference
+
+Every update an extracted declaration performs is to a place its function
+uniquely owns: an unescaped local allocation rebound by its one owner, or a
+parameter of a backward function proven uniquely owned at every call site
+whose post-state the caller rebinds on both the normal and the throw channel;
+every other mutation (after escape or move, of a shared or borrowed value, of
+a captured local, of an array inside its own loop, by a receiver-mutating
+built-in on non-fresh storage, by an interior assignment other names may see)
+leaves its declaration refused with a located `TSL-E3xx` diagnostic.
+**Source**: the lowering's refusals — `packages/front/src/lower/receiver-mutation.ts`
+(`TSL-E313`, `TSL-E314`), `packages/front/src/ownership/captures.ts`
+(`scanCaptureMutations`, `lateCapturedWrite`: `TSL-E302`); the ownership
+passes `extractProgram` runs to a fixpoint (EL-COMP-007 §13) —
+`packages/front/src/ownership/local.ts` (`analyzeLocalMutation`: `TSL-E300`,
+`TSL-E306`) and `packages/front/src/ownership/params.ts`
+(`analyzeParamOwnership`: `TSL-E301`, `TSL-E307`); the translator's
+`packages/translate/src/backward-mode.ts`, which emits a parameter-writing
+function only in backward mode and refuses any other (`TSL-E501`).
+**Implication**: forecloses the stale alias: a functional update that rebinds
+one name while another name, an element, a closure or the caller keeps the
+value from before (spec 007 §3, §4, §4a, §7–§9 counterexamples), and a
+partial mutation dropped on the throw path.
+**Enforcement**: the vitest phase of `pnpm check`:
+`packages/front/test/ownership-corpus.test.ts` (one negative fixture per
+counterexample of `fixtures/ownership/`, its exact codes in production
+extraction and with the lowering refusals off, and a safe variant per rule
+that extracts), `ownership-local.test.ts`, `ownership-params.test.ts`,
+`ownership-integration.test.ts`, `receiver-mutation.test.ts`,
+`capture-read.test.ts`, `block-lambda.test.ts`;
+`packages/translate/test/backward-mode.test.ts` (backward emission, the
+throw-channel post-state, and `TSL-E501` for a written parameter not proven
+uniquely owned); REQ-EL-011 scenarios BDD-S52 (an interior assignment to a
+record another local holds is `TSL-E314`, the unaliased local update
+extracts) and BDD-S53 (a callback incrementing a captured counter is
+`TSL-E302`, a fold extracts).
+**Related**: [BEH-EL-013](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
+
+## INV-EL-014: No object identity and no inexact reflection is modelled
+
+No extracted declaration compares non-primitive operands with `===`/`!==`,
+keys a `Map` or a `Set` by a non-primitive type, or searches for a
+non-primitive value with `includes`/`indexOf`/`lastIndexOf`; and no extracted
+declaration reflects (`Object.keys`/`entries`/`values`, spread, `JSON.stringify`,
+`for…in`) over a value whose runtime key set is not provably its static type,
+unless the parameter is a declared exact boundary recorded as the ASSUMED
+`a:exact.<fn>.<param>` or the spread's reliance on realm assumption 6 is
+recorded as `a:realm.6.<name>.<n>`.
+**Source**: `packages/front/src/ownership/identity.ts`
+(`isPrimitiveIdentityType`, `checkIdentityEquality`: `TSL-E303` at the
+lowering; `checkIdentityKey`), `packages/front/src/ownership/integrate.ts`
+(`identityKeyViolations`: `TSL-E304`), `packages/front/src/ownership/exact.ts`
+(`analyzeExactness`, `nonRecordFlow`, `missingOnWidening`: `TSL-E305`, produced
+on every program), `packages/front/src/specs.ts` (`collectExactBoundaries`).
+**Implication**: forecloses the flipped observation: two equal records equal in
+the model and distinct in JavaScript (or one alias distinct after a copy), a
+`Set` of records deduplicated structurally, and a key count, entry list or
+serialisation that misses an excess runtime key.
+**Enforcement**: the vitest phase of `pnpm check`:
+`packages/front/test/ownership-corpus.test.ts` (the E303, E304 and E305
+fixtures and their safe variants), `ownership-identity.test.ts`,
+`ownership-exact.test.ts`, `reflective-reads.test.ts`; REQ-EL-011 scenarios
+BDD-S54 (record `===` is `TSL-E303`, record `includes` is `TSL-E304`, a
+primitive field comparison extracts) and BDD-S55 (`Object.keys` of a record
+parameter is `TSL-E305`, a field read extracts).
+**Related**: [BEH-EL-014](./behaviors/004-tier1-ownership.md), [BEH-EL-015](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)
+
+## INV-EL-015: Every extracted module states the realm it assumes
+
+Every TSIR module carries the six realm assumptions `a:realm.1` … `a:realm.6`
+(kind `realm`) with the verbatim notes of EL-COMP-007 §10, the verification
+report's assumption register lists them, and every structurally enforceable
+realm violation (a reflected realm operation, an accessor, `valueOf`,
+`toString` or `[Symbol.toPrimitive]` member of a data type, the implicit
+ToString of a non-primitive operand, shared mutable state across `await`)
+refuses its declaration instead of being modelled.
+**Source**: `packages/front/src/ownership/realm.ts` (`REALM_ASSUMPTIONS`,
+`attachRealmAssumptions`, `realmOperationRefusal`, `accessorRefusal`:
+`TSL-E310`), `packages/front/src/lower/expr.ts` (`refuseImplicitToString`:
+`TSL-E219`), `packages/front/src/adapters/async.ts`
+(`crossAwaitStateRefusal`: `TSL-E308`); `packages/cli/src/commands/verify.ts`
+(the assumption register: realm rows of kind `realm`).
+**Implication**: forecloses a verdict that silently depends on the realm: a
+proof about a model that a patched built-in, a Proxy, a getter or an
+interleaved `await` would contradict, with nothing in the report saying so.
+**Enforcement**: `pnpm check` step 72 (the TSIR goldens carry the six
+assumptions of every module) and the vitest phase:
+`packages/front/test/ownership-realm.test.ts` (the six notes equal the
+verbatim list of spec 007 §10, stable ids, the reflected operations and
+accessor members refused), `ownership-corpus.test.ts` (the E308 and E310
+fixtures), `adapter-async.test.ts`, `lower-expr.test.ts` (`TSL-E219`),
+`packages/cli/test/verify.test.ts` (realm and realm-6 reliance rows of the
+register); REQ-EL-011 scenario BDD-S56 (`Reflect.get` is `TSL-E310`, and the
+written `program.tsir.json` states the six assumptions verbatim, in order).
+**Related**: [BEH-EL-016](./behaviors/004-tier1-ownership.md), [ADR-EL-012](./decisions/012-tier1-ownership.md)

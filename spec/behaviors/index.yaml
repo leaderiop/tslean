@@ -11,3 +11,6 @@ entries:
   - id: "EL-BEH-003"
     file: "003-claim-levels.md"
     title: "PS claim levels: five levels judged in one place, Z3 untrusted, PROVEN only from the kernel"
+  - id: "EL-BEH-004"
+    file: "004-tier1-ownership.md"
+    title: "P3 Tier-1 ownership: mutation only under proven uniqueness, primitive identity, exact reflection, declared realm"
