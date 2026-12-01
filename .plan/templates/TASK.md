@@ -36,7 +36,7 @@ evidence: []
 
 ## Acceptance criteria
 - [ ] <verifiable statement> — `<command>` → <expected result>
-- [ ] `pnpm check` exits 0
+- [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
 
 ## Pitfalls
 - <known traps, with the evidence id that revealed them>

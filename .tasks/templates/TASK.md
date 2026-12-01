@@ -58,7 +58,7 @@ relates: []                   # informational links, either root
 ## Acceptance criteria
 - [ ] <verifiable statement> — `<command>` → <expected result>
 - [ ] Deletion check: `rg '<symbol>' packages/` → no match (for every shallow module, table or walker this task removes)
-- [ ] `pnpm check` exits 0
+- [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
 - [ ] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
