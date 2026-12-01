@@ -3,7 +3,7 @@ id: T-P0-51
 title: "Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf17-impl-T-P0-51
 claimed_at: 2026-12-01T02:35:26Z
 size: S
@@ -27,7 +27,7 @@ ccr: CCR-EL-258
 
 # T-P0-51 — Refuse implicit ToString of a non-primitive
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** the T-P0-41 review (omp-reviewer, 2026-09-29)
 
 ## Goal
@@ -121,3 +121,19 @@ export const plusArr = (xs: number[]): string => "x" + xs // extracted; JsString
 - Baseline-only: n/a (no full run by the implementer, §7 as amended 2026-12-01).
 - Flakes: none (load 7.3 to 8.6).
 - Next: reviewer re-runs F1/F2 tests and mutations, then the §9 step 5 full `pnpm check`.
+
+### 2026-12-01T05:05Z · wf17-rev-T-P0-51 · review → done (approved)
+- Reviewed: branch `tsl/T-P0-51-implicit-tostring` at 7acad926 (round 2, after the changes requested at 2026-12-01T03:16Z), worktree `../tsl-T-P0-51`; every command re-run by the reviewer.
+- §9.1: round-2 diff (`git diff 2e4cfc68..7acad926 -- packages`) is the `concatStr` row of `packages/translate/test/tuples.test.ts` (now `where: "front", code: "TSL-E219", message: "a tuple"`) and three positive controls (`plusNull`, `tmplUndef`, `tmplUndefParam`) in the fixture and the positive `it.each`. Tracker diff empty; 10 files, all inside the amended touches. Deviation 1 (touches amended with `tuples.test.ts`) accepted: it is the fix F1 asked for. Deviation 2 (no check-step re-run this round) accepted: the round changes only test files and a test fixture under `packages/*/test`, which no check-step 71–75 reads; the full gate below re-ran them all on the rebased tree anyway. Reviewer search `grep -rn "E500\|string concatenation" packages/*/test` finds no other translator-level assertion on a front-extracted string concatenation of a non-primitive (`tuples.test.ts:521` builds TSIR directly).
+- Findings of 2026-12-01T03:16Z: F1 fixed (verified), F2 fixed (verified).
+- §9.2 re-run: `npx vitest run packages/front/test/lower-expr.test.ts packages/translate/test/tuples.test.ts` → exit 0, 2 files, 96 passed.
+- §9.3 reviewer mutations (each reverted, tree clean after):
+  - R9b-null (`null` alone moved to a refusing case) → killed: "plusNull (a primitive operand) is extracted" + the program-level "no TSL-E219 lands outside them" (2 failed).
+  - R9b-undef (`undef` alone moved to a refusing case) → killed: "tmplUndef …", "tmplUndefParam …" + the program-level test (3 failed).
+  - R13 tuple admitted (`case "tuple": return undefined`) → killed in the other package: `packages/translate/test/tuples.test.ts` "each refused position has its code and message" (1 failed).
+  - Survivors: none new (R6 from round 1 stays equivalent on reachable inputs, as recorded then).
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0 (562 valid, stale-tracker warning expected on a branch); `check-registries && check-links && check-ccr` → 0.
+- §9.5: rebased onto main 978f8fb4. One conflict, in the append-only `spec/README.md` Change History cell (main's T-CHK-EXIT took revision 1.258 for CCR-EL-256). Resolved per §8: both entries kept, T-P0-51's entry renumbered 1.259 and placed first, Revision bumped to 1.259. EL-COMP-008 rebased cleanly (still 1.52 → 1.53). After the rebase: `check-registries && check-links && check-ccr` → 0 (255 registered, 255 cited). R4: the task lists no regenerated artifact; the full gate's 72/74 confirm goldens and Lean corpus byte-identical.
+- Full gate: `pnpm check` on the rebased tree 44e0986c (detached, log `.tmp/full-check.log`) → exit 0, "run-check: all steps passed"; vitest 339 files, 12355 passed, 3 failed = the 3 known `evaluate-decision.differential` KNOWN-FAILURE tests only. No re-runs needed. Load 6.3 at start, 6.8 at end.
+- [x] `pnpm check` exits 0 (reviewer, §9 step 5).
+- Baseline-only: yes.
