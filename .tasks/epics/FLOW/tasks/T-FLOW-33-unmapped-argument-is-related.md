@@ -3,7 +3,7 @@ id: T-FLOW-33
 title: "An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`)"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf16-impl-T-FLOW-33
 claimed_at: 2026-11-30T22:09:21Z
 size: M
@@ -107,3 +107,15 @@ A library or package call whose argument the detached mapper does not map is rel
 - Touches: unchanged (all edits in `call-flows.ts`, `call-flows.test.ts`, `fixtures/call-flows/**`, `fixtures/generic-constraint/package/**`).
 - Flakes: none. Load 4 to 20 during the runs.
 - Next: reviewer: rebase onto main (f28b538a or later), re-run check-step 71, sample the RA to RG and F1 mutants above.
+
+### 2026-12-01T02:40Z · wf16-rev-T-FLOW-33 · review → done (approved)
+- Reviewed: branch HEAD a3b1abbc (round 1), rebased onto main f28b538a → c7279d8b (tree 58488e76). Diff vs Deliverables / Out of scope / §7: the F1 fix stays inside `relateUnmapped`'s keyed branch (a Map keeps key/value; an index-signature argument's values are related against every index signature and every property of the parameter); no mapper change; files changed are inside the (amended) touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F3 filed: T-FLOW-36 / C01.30 on main (f28b538a; FINDINGS row, epic README, EXIT depends_on), accepted.
+- Deviations judged: no touches amendment (verified by the diff stat); F3 filed not fixed (R7 is T-FLOW-11's code: accepted); RA/RC/RE rows observe the guard only by residual/flow text (accepted: each mutant changes only which verdict is reported, never refused → accepted, except RB/RF which change the outcome); RG rows pin a conservative residual (accepted); RE observable only under a phantom type argument (accepted: the checker refuses a Map for an index-signature object at the top).
+- Acceptance re-run (pre-rebase, a3b1abbc): `npx vitest run packages/front/test/call-flows.test.ts packages/front/test/gen-type-arguments.test.ts packages/front/test/lower-panic.test.ts` → exit 0, 639 passed.
+- Probes (throwaway rows, restored): an index-only record of arrays into an intersection `Readonly<Record<string, unknown>> & { readonly a?: Len }`, an interface with index + `a?: Len`, a template-literal index `[k: \`x${string}\`]: Len`, a generic `a?: T` (`T extends Len`, declared reading), and a mutable `Record<string, number[]>` → each refused TSL-E305 (at `a`, `(value)`, or through `T`'s constraint); `Len` controls for the intersection and the interface → related R1.
+- Mutations (reviewer's own, `call-flows.ts` and the fixture, each against the whole `call-flows.test.ts`, 328 tests): N1 index loop string keys only → killed (1); N2 property loop skips the first property → killed (2); N3 property path `(value)` instead of its name → killed (1); N6 Map/object kind guard dropped → killed (1); N7 `keyedArgument` ignores the argument's properties → killed (7); N8 index loop relates against the string index's value → killed (1); test mutations T1 `takesOptLenIdx`'s `a?: unknown` → killed (1); T2 `takesNumIdx`'s `[i: number]: unknown` → killed (1). SURVIVED (non-blocking): N4 a property whose type the checker does not give (`typeOfSymbol` undefined) → related instead of residual (a defensive branch: `certain` yields undefined only on a checker failure; not reachable from a fixture); N5 the keyed branch reports a residual before a flow (message-only: either refuses TSL-E305).
+- Cheap gates (pre-rebase a3b1abbc): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0; `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical. After rebase: `node scripts/check-steps/71-census-freshness.mjs` → fresh (47/986, qadi a3ac039a).
+- R4: the task lists no D-11 regenerated artifact (`.reports/tsl/census/qadi.json` is check-step 71's, fresh after the rebase); goldens/corpus/digest gates green in the full run.
+- Full check (once, detached, rebased tree c7279d8b): `pnpm check` → exit 0, "run-check: all steps passed"; vitest 3 failed / 12277 passed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only.
+- Baseline-only: yes
+- Load: 4 to 16 during the runs; no flakes, no re-runs.
