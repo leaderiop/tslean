@@ -17,6 +17,7 @@ touches:
   - "scripts/tsl-census.mjs"
   - "scripts/qadi-census.mjs"
   - "scripts/check-determinism.mjs"
+  - "scripts/check-steps/71-census-freshness.mjs"
   - "tests/qadi-snapshot.test.ts"
   - "vitest.config.ts"
   - ".reports/tsl/census/qadi.json"
