@@ -3,9 +3,9 @@ id: T-P0-57
 title: "A module's externals omit the opaque external a modelled library entry falls back to"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf31-impl-T-P0-57
+claimed_at: 2026-12-01T23:43:48Z
 size: S
 priority: normal
 depends_on: [T-P0-54]
@@ -17,7 +17,6 @@ touches:
   - "packages/front/test/fixtures/externals-from-lowered-calls/**"
   - "packages/front/test/scope.test.ts"
   - "packages/front/test/lower-module.test.ts"
-  - "packages/front/test/externals-register.test.ts"
   - "fixtures/golden/tsir/**"
   - ".reports/tsl/drt/pr.json"
 kpis: []
@@ -63,3 +62,6 @@ Every `extCall` of a module names an external that module declares (`TsirModule.
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/externals-from-lowered-calls.test.ts`, `packages/front/test/fixtures/externals-from-lowered-calls/**`, `packages/front/test/scope.test.ts`, `packages/front/test/lower-module.test.ts`, `packages/front/test/externals-register.test.ts`
+
+### 2026-12-01T23:43Z · wf31-impl-T-P0-57 · todo → claimed (plan amendment, PROTOCOL §6.3)
+- touches narrowed at claim: `packages/front/test/externals-register.test.ts` removed. Reason: it is in the `touches` of T-P3-10 (claimed, wf23-impl-T-P3-10), so §3 rule 4 made this task ineligible with it; this task does not need to edit it (the register is already derived from the lowered `extCall`s since T-BUG-06, 36969c51).
