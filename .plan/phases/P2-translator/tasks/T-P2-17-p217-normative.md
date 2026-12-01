@@ -3,7 +3,7 @@ id: T-P2-17
 title: "Normative layer for P2 ADRs"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf19-impl-T-P2-17
 claimed_at: 2026-12-01T06:52:01Z
 size: S
@@ -57,7 +57,7 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 - [x] spec gates exit 0
 - [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -100,3 +100,20 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Regenerated artifacts: none touched.
 - Load: `cat /proc/loadavg` → 25.65 27.02 25.78 (verify scenarios ~25–45 s each under this load).
 - Open: none. Next: T-P2-EXIT can flip ADR-EL-010 and ADR-EL-013 to Accepted (the CC-P3 precondition is met by this layer).
+
+### 2026-12-01T09:20Z · wf19-rev-T-P2-17 · review → done
+- Verdict: **approved (solo)**. The orchestration prompt names no merge train, so PROTOCOL §9.1's transition applies: §9 step 5 solo, full gate run once by the reviewer. Merged with `--ff-only`.
+- §9.1 diff review: 10 files, all inside `touches` (the four `features/` paths come from the §6.3 amendment c8b34ccd); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables met: EL-BEH-005 (BEH-EL-017..020), INV-EL-016/017 (+ INV-EL-003 Related), traceability §1–§5, CCR-EL-267, scenarios BDD-S57..S61. Out of scope respected: ADR-EL-010/013 stay Proposed. Every code citation in the new spec text was checked against the source: `emitForOf`/`emitLoop`/`runLoop`/`jumpLines`/`dispatch`/`emitTry`/`carriedTry`/`loopWrites` (stmt.ts), `iterableList` (expr.ts: arrays and sets, `TSL-E500` otherwise), `analyzeLocalMutation`, `writeLeanTree`/`generatedShape`/`generatedRootShape`/`compareTree`, `checkWorkspace`, `judgeTheorem`/`ALLOWED_AXIOMS` = {propext, Classical.choice, Quot.sound}, the `run_*` lemmas of `lean/TsLean/Loop.lean`, the `TSL-E504`/`E505`/`E506` trigger texts, the two EL-COMP-008 anchors, steps 53/74/77 (74 and 77 both run `gen-corpus-lean.mjs --check`), and every cited test file and describe/it text (verify.test.ts "translate beyond the corpus", pipeline.test.ts lakefile.lean refusal, loops.test.ts `forever(1)`, stmt.test.ts E504/E505, ownership-local/corpus E306, funs.test.ts `partial_fixpoint`). All accurate.
+- Deviations judged: (1) the touches amendment is justified (Goal requires @REQ-EL scenarios; check-plan shows no active overlap on the four feature files); (2) the "lists exactly (today arrays and sets)" wording matches `iterableList` and survives T-P2-36; (3) the ADR-EL-013 "hand-written External" mismatch is recorded correctly; **T-P2-EXIT should amend the ADR's Decision text when it flips it**; (4) the `check-plan.test.ts` red was real on main and is fixed by orchestrator commit 8c9c7d58; (5) no effect on the committed tree.
+- Nit (not blocking, no change requested): BEH-EL-019 says verify refuses a workspace whose `lean-toolchain` it did not generate. `checkWorkspace` compares `lean-toolchain` only when no `lakefile.toml` is present (a generated lakefile marks the workspace as verify's).
+- §9.2 acceptance re-run (clean worktree, before the rebase): spec gates check-registries, check-links, check-ccr, check-contracts, check-doc-examples, check-dod-table, check-subset-rules → each exit 0; `node scripts/check-harness.mjs` → exit 0; ≥1 BEH, INV and §3 row per ADR → met (read in the diff); `npx vitest run features/ts_lean_verify.steps.test.ts` → 10 passed.
+- §9.3 reviewer mutations (independent of the implementer's M1–M4/T1–T3; each applied by a script, the one scenario run with `-t`, restored, and the failure reason checked in the log):
+  - R1 `refusal.ts` refusal comment `-- ${code}:` → `-- refused ${code}:` → BDD-S59 fails ("generated Lean states TSL-E504"). killed
+  - R2 `generatedShape` `&&` → `||` (any `.lean` counts as generated) → BDD-S60 fails (exit status 0, the hand-written file deleted as an orphan). killed
+  - R4 `emitForOf` iterates `List.reverse` of the list → BDD-S57 fails: `rfl` fails because `firstAbove [1,5,9] 4` becomes 9 (a semantic probe of the Lean `for` lowering, not a shape check). killed
+  - T1 S57 claim `= 9` → fails; T2 S60 asserts on another path → fails; T3 S61 expects the axiom `other_ax` → fails; T4 S58 invariant `s = 1 ∧ False` → the divergence proof fails. killed
+  - Survivors: none. Observed, not a defect: S60 would not detect a writer that wrote its files first and then refused. The no-partial-write half of BEH-EL-019 is covered by `verify.test.ts` ("nothing written" cases).
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (581 tasks valid, warnings only); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → passed; `--step 11-dod-table` → passed. No generator output can change.
+- §9.5: rebased onto main 8c9c7d58. `spec/README.md` Change History conflict with T-P2-16 (CCR-EL-260, 1.263): both entries kept, this task's renumbered 1.264. R4: no regenerated artifact listed, nothing to regenerate. Full gate `pnpm check` (detached, head 07246835) → **exit 0**, "run-check: all steps passed"; vitest 12414 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; the verify runner 10/10. **baseline-only: yes.** Load at start 21.6 (spiked to ~53 mid-run from other agents).
+- Main moved during the run (T-P2-26, 803e64cb: translator, front, cli tests, corpus, digest; no `features/` file and no file of this task except `spec/README.md`). Per §9.3 "If main moved", I re-rebased: README conflict with T-P2-26 (CCR-EL-265, 1.264) resolved the same way, this entry now 1.265, Revision 1.265 (the entry text is unchanged apart from its number). Re-ran what the new commits can affect: all seven spec gates + check-harness → exit 0; check-plan → exit 0; typecheck → exit 0; front hygiene → ok; steps 10, 11 → passed; `npx vitest run features/ts_lean_verify.steps.test.ts` (the scenarios run the changed translator) → 10 passed. This task touches no package, so §9 does not require a second full run.
+- Load during review: 15.8–26.2 (1-min). Next: T-P2-EXIT can flip ADR-EL-010 and ADR-EL-013 (and should amend ADR-EL-013's External-file wording, deviation 3).
