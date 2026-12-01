@@ -378,4 +378,3 @@ Sizes: S = 110, M = 144, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-CHK-EXIT](../.tasks/epics/CHK/tasks/T-CHK-EXIT-chk-exit.md) | Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf16-impl-T-CHK-EXIT | `.tasks/reports/CHK-exit.md`, `.plan/GLOSSARY.md` |
-| [T-OUT-23](../.tasks/epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `claimed` | wf16-impl-T-OUT-23 | `packages/translate/src/stmt.ts`, `packages/translate/src/expr.ts`, `packages/translate/test/expression-chain-depth.test.ts`, `packages/translate/test/fixtures/expression-chain-depth/**` |
