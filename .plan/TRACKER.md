@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 81 |
-| `claimed` | 8 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 235 |
+| `done` | 237 |
 | `dropped` | 4 |
 | **total** | **328** |
 
@@ -377,8 +377,8 @@ Sizes: S = 122, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-31](phases/P6-generality/tasks/T-P6-31-default-parameter-values.md) | Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230 | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-32](phases/P6-generality/tasks/T-P6-32-date-intl-model.md) | A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3 | lean | L |  | T-P6-01b |  | `todo` | — |
 | [T-P6-33](phases/P6-generality/tasks/T-P6-33-tsl-c3-counting-definition.md) | H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move | evidence | M | ★ | T-P6-29 | H-15 | `todo` | — |
-| [T-P6-34](phases/P6-generality/tasks/T-P6-34-extract-internal-error-exit.md) | `ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1) | front | S |  | T-P6-28 |  | `claimed` | wf27-impl-T-P6-34 |
-| [T-P6-35](phases/P6-generality/tasks/T-P6-35-instance-id-user-name-collision.md) | A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name | front | S |  | T-P6-28 |  | `claimed` | wf27-impl-T-P6-35 |
+| [T-P6-34](phases/P6-generality/tasks/T-P6-34-extract-internal-error-exit.md) | `ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1) | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-34 |
+| [T-P6-35](phases/P6-generality/tasks/T-P6-35-instance-id-user-name-collision.md) | A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-35 |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
