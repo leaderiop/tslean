@@ -3,7 +3,7 @@ id: T-P3-09
 title: "Normative layer for ADR-EL-012"
 phase: P3
 lane: front
-status: in-progress
+status: review
 owner: wf19-impl-T-P3-09
 claimed_at: 2026-12-01T06:12:29Z
 size: S
@@ -55,8 +55,8 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 ## Acceptance criteria
 
-- [ ] spec gates exit 0
-- [ ] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
+- [x] spec gates exit 0
+- [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -70,3 +70,32 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T06:25Z · wf19-impl-T-P3-09 · in-progress → review
+- Did: normative layer for ADR-EL-012, ids contiguous from the high-water marks (EL-BEH-003 → EL-BEH-004, BEH-EL-012 → 013..016, INV-EL-012 → 013..015, BDD-S51 → S52..S56; CCR max 262 → CCR-EL-263 reserved in the claim commit 391da024).
+  - New `spec/behaviors/004-tier1-ownership.md` (EL-BEH-004, registered in `spec/behaviors/index.yaml`): BEH-EL-013 (mutation translated only under proven unique ownership: the refusals TSL-E300/E301/E302/E306/E307/E311–E314, an unescaped local rebound by its owner, a parameter-writing function only in backward mode, TSL-E501 otherwise; `readonly` is no evidence), BEH-EL-014 (identity only on primitive operands: TSL-E303/E304), BEH-EL-015 (reflection only over an exact value or a declared `//@ exact` boundary recorded as ASSUMED `a:exact.<fn>.<param>`; realm-6 reliances located; non-record flows TSL-E305), BEH-EL-016 (the six realm assumptions verbatim in every TSIR module and in the report register; TSL-E310/E219/E308 structural refusals; nothing outside the rules silently modelled). The text states what is true today: the lowering's TSL-E313/E314 fire before the passes (the passes are the net under them), and E309/E311/E312 are not produced (the NO_PRODUCER table of `ownership-corpus.test.ts`), each counterexample refused by another code. ADR-EL-012 lists five realm assumptions; the sixth (H-12) is said explicitly.
+  - `spec/invariants.md` rev 1.10: INV-EL-013 (no translated mutation observable through another reference), INV-EL-014 (no object identity and no inexact reflection modelled), INV-EL-015 (every extracted module states its realm), each with Source (modules + functions, all checked to exist on the branch), Implication, Enforcement (the vitest phase of `pnpm check`, step 72 for INV-EL-015, the named test files, the BDD scenarios).
+  - `spec/traceability.md` rev 1.6: §1 four behavior rows, §2 three invariant rows, §3 the ADR-EL-012 row (INV-EL-013..015), §4 the ownership test files and the extract steps runner, §5 REQ-EL-011's Behavior column. `spec/README.md` rev 1.262: the CCR-EL-263 entry (cited also in EL-BEH-004, EL-INV, EL-RTM, EL-FEAT).
+  - Scenarios (test-first: the 5 new scenarios failed with undefined steps before the step definitions existed): REQ-EL-011 `features/ts_lean_extract.feature` BDD-S52..S56, run against the real `ts-lean extract` on temp projects, each holding a spec 007 counterexample next to a declaration the rule admits (so a scenario fails when the refusal disappears AND when it spreads): S52 aliased interior assignment TSL-E314 at line 5 / unaliased local update extracts; S53 captured-counter callback TSL-E302 / a fold extracts; S54 record `===` TSL-E303, record `includes` TSL-E304 / a primitive-field comparison extracts; S55 `Object.keys` of a record parameter TSL-E305 / a field read extracts; S56 `Reflect.get` TSL-E310 / a plain read extracts, and the written `program.tsir.json` carries `a:realm.1..6` (kind `realm`) whose notes equal the verbatim list (hard-coded in the step, not imported from `realm.ts`). `features/README.md` rev 1.5 lists them.
+- Acceptance:
+  - spec gates: `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (218 active links OK); `node spec/scripts/check-ccr.mjs` → exit 0 (258 registered, 258 cited); check-contracts, check-doc-examples, check-dod-table, check-subset-rules → exit 0; `node scripts/check-harness.mjs` → exit 0. The four invariant anchors used by EL-BEH-004 and the EL-COMP-008 `#ownership-block-tsl-e300tsl-e314` anchor checked by a slug script → all resolve (check-links does not check anchors).
+  - ADR-EL-012 → BEH-EL-013..016, INV-EL-013..015, `grep -n "ADR-EL-012" spec/traceability.md` → the §3 row naming INV-EL-013, INV-EL-014, INV-EL-015 → met.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (PROTOCOL §7 as amended 2026-12-01: no exception (a)/(b) applies; the diff touches spec/, features/ and the task file only).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (576 tasks valid, 2 warnings: the T-P2-16 spec/README.md append-only overlap, and the stale tracker on the branch, by design). No generator output can change (no TSIR, Lean, digest or source input changed). Affected vitest: `npx vitest run features/ts_lean_extract.steps.test.ts tests/check-plan.test.ts packages/front/test/ownership-realm.test.ts` → 3 files, 224 passed. The feature step files are not in `typecheck:packages`: `tsc` over `features/ts_lean_extract.steps.test.ts` with the base config reports one error only, pre-existing and in an unchanged file (`features/step-definitions/SharedWorld.ts(19,36)`: `Accounts` not exported by `fixtures/apps/payment-service.ts`); none in the changed files.
+- Pre-review gate: no `packages/<pkg>/` file changed (no package suite due). Check-steps whose input the diff changes: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok; `--step 11-dod-table` → ok. None of 71–76 (no refusal code, TSIR, translator or Lean input changed). The gherkin project file run above is the whole runner of the touched feature.
+- Implementer mutations (each source mutation reverted with `git checkout`; `npx vitest run features/ts_lean_extract.steps.test.ts`):
+  - `refuseInteriorAssignment` returns undefined (TSL-E314 off) → BDD-S52 fails (1 failed | 8 passed).
+  - TSL-E303 guard off (`lower/expr.ts`) → BDD-S54 fails. TSL-E303 on every `===` (spread to primitives) → BDD-S54 fails (summary: `sameId` refused).
+  - `identityKeyViolations` dropped from `ownershipFindings` (TSL-E304 off) → BDD-S54 fails.
+  - exactness findings dropped from `ownershipFindings` (TSL-E305 off) → BDD-S55 fails.
+  - realm-operation TSL-E310 guard off (`lower/expr.ts`) → BDD-S56 fails. Sixth note removed from `REALM_ASSUMPTIONS` → BDD-S56 fails.
+  - TSL-E302: the `lateCapturedWrite` guard alone off → survives; with the `assignedIdentifiers` guard also off → survives; with the `foreignWrite` guard also off → BDD-S53 fails (`2 extracted, 0 refused`). The three are redundant producers of the same refusal (each alone refuses the counter callback, at line 3); the scenario asserts the behavior, so a single-guard survivor is equivalent on this input, and the triple mutation shows the scenario kills the loss of the rule.
+  - Spec gates: the EL-BEH-004 registry entry removed → check-registries exit 1 (orphan document); CCR-EL-263 → CCR-EL-299 in the three non-README docs → check-ccr exit 1.
+- Deviations (for the reviewer):
+  1. Touches amended (PROTOCOL §6.3), in commit e09fea22: `features/ts_lean_extract.feature`, `features/ts_lean_extract.steps.test.ts`, `features/step-definitions/ExtractSteps.ts`, `features/README.md`. Reason: the Goal and Deliverables require "@REQ-EL scenarios where user-visible", and the ownership refusals are user-visible through `ts-lean extract`. §3.4 check before the amendment: no claimed/in-progress/review task touches any `features/` path (the active set: T-P0-69, T-P2-16, T-P2-26, T-P2-52, T-P6-28); no open task lists these files. The scenarios reuse REQ-EL-011 (the extract CLI contract) instead of a new REQ id, and need no fixture, Lean or vitest-config change (the gherkin runner already exists; no new test file, so no SPAWNING_TESTS classification). This takes option (a) of the T-PS-09 review precedent rather than filing a follow-up, so T-P3-EXIT gets its scenarios without a new edge.
+  2. Filed T-P0-72 (plan commit fb05a69b on main, under the lock, trap-released; `--check-trackers` → exit 0): the probe for the admitted half of R-Exact found that `ts-lean extract` crashes (uncaught `SchemaError … externals[0].params[0].model`, `lib:__type`) on `Object.keys` over a declared record, including the committed positive fixture `fixtures/ownership/positive/r-exact-literal.ts` (`ts-lean extract --project fixtures/ownership/tsconfig.json` crashes). Pre-existing, outside touches; BDD-S55 therefore asserts only the refusal half, and EL-BEH-004 names T-P0-72. Not added to T-P3-EXIT's `depends_on` (a CLI crash on an admitted form, not a missing normative piece); the reviewer may judge otherwise.
+  3. The `.plan` task file's static header line still reads `todo` (like the other `.plan` tasks; the front matter is the source of truth).
+- Tree: db311121 before this handoff commit; base fb05a69b (main, the filing commit).
+- Regenerated artifacts: none touched.
+- Load: `cat /proc/loadavg` → 9.71 12.19 18.29.
+- Open: none. Next: T-P3-EXIT can flip ADR-EL-012 to Accepted (the CC-P3 precondition is met by this layer); T-P0-72 is eligible.
