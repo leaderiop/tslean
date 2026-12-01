@@ -908,7 +908,7 @@ function lowerAmbient(ctx: LowerContext, statement: Node, rel: string): Declarat
     case SyntaxKind.VariableStatement: {
       const list = (statement as VariableStatement).declarationList
       return list.declarations.map((declaration) => {
-        const name = identifierText((declaration as unknown as { name: Node }).name) ?? "anonymous"
+        const name = declaratorName(ctx, declaration as unknown as Node)
         const diagnostic = refuseStmt(ctx, "TSL-E243", statement, `\`declare\` ${name}: an ambient declaration has no value in the program (the host provides it, or nothing does)`)
         return { decl: `v:${rel}#${name}`, status: "refused" as const, codes: [diagnostic.code as DiagnosticCode] }
       })
@@ -1278,12 +1278,37 @@ function lowerModuleConst(
   // that declarator only and refuses it, located at it and by its name; the declarators before and after it keep
   // their outcomes and what they lowered.
   for (const declaration of list.declarations) {
-    const name = identifierText((declaration as unknown as { name: Node }).name)
-    pushAll(outcomes, contained(ctx, declaration, () => name ?? "anonymous", "v", rel, functions, constants, externals, () =>
+    pushAll(outcomes, contained(ctx, declaration, () => declaratorName(ctx, declaration as unknown as Node), "v", rel, functions, constants, externals, () =>
       lowerModuleDeclarator(ctx, statement, declaration as unknown as Node, binding, rel, functions, constants, externals),
     ))
   }
   return outcomes
+}
+
+/** The name in the outcome id `v:<rel>#<name>` of a module-level declarator: its identifier, or, for a binding pattern
+ * (`const [a, b] = e`, `const { x, y: [z] } = o`), the names the pattern binds and the position of the pattern,
+ * `{a,b}@<line>:<column>` (T-P6-36). The fixed `anonymous` it replaces gave two patterns of one module one outcome id, and
+ * was the id of a declaration named `anonymous`; a brace never occurs in an identifier, and the position separates two
+ * patterns that bind the same names (`var [r]` twice) or none (`const [] = e`). */
+function declaratorName(ctx: LowerContext, declaration: Node): string {
+  const nameNode = (declaration as unknown as { name: Node }).name
+  const name = identifierText(nameNode)
+  if (name !== undefined) return name
+  const at = spanOf(nameNode, ctx.sf, ctx.repoRoot)
+  return `{${patternNames(nameNode).join(",")}}@${at.line}:${at.column}`
+}
+
+/** The names a binding pattern binds, in source order, through nested patterns (an omitted element binds nothing). */
+function patternNames(pattern: Node): string[] {
+  const names: string[] = []
+  pattern.forEachChild((element) => {
+    const bound = (element as unknown as { name?: Node }).name
+    if (bound === undefined) return
+    const name = identifierText(bound)
+    if (name !== undefined) names.push(name)
+    else pushAll(names, patternNames(bound))
+  })
+  return names
 }
 
 /** The outcomes of one declarator of a module-level variable statement. */
@@ -1301,7 +1326,7 @@ function lowerModuleDeclarator(
   const isConstKeyword = binding === "const"
   const nameNode = (declaration as unknown as { name: Node }).name
   const name = identifierText(nameNode)
-  const id: DeclId = `v:${rel}#${name ?? "anonymous"}`
+  const id: DeclId = `v:${rel}#${declaratorName(ctx, declaration)}`
   if (name === undefined) {
     return [{
       decl: id,

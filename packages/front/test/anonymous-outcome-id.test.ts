@@ -40,6 +40,16 @@ describe("every outcome row has a distinct declaration id (T-P6-36)", () => {
     for (const decl of refused) expect(outcomes.find((o) => o.decl === decl)?.status).toBe("refused")
   })
 
+  it("an ambient destructuring declaration (refused TSL-E243) is named the same way", async () => {
+    const { outcomes } = await extracted()
+    const ambient = outcomes.filter((o) => (o.decl as string).startsWith(`v:${DIR}/ambient.ts#`))
+    expect(ambient.map((o) => [o.decl, o.status, o.codes])).toEqual([
+      [`v:${DIR}/ambient.ts#{p,q}@2:15`, "refused", ["TSL-E243"]],
+      [`v:${DIR}/ambient.ts#{s}@3:15`, "refused", ["TSL-E243"]],
+      [`v:${DIR}/ambient.ts#t`, "extracted", []],
+    ])
+  })
+
   it("the constant named `anonymous` keeps the only row with its id, and that row is extracted", async () => {
     const { outcomes } = await extracted()
     const rows = outcomes.filter((o) => o.decl === id("anonymous"))
