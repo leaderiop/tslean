@@ -3,9 +3,9 @@ id: T-P2-16
 title: "Mutation-testing gate for tsir, front and translate"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf19-impl-T-P2-16
+claimed_at: 2026-12-01T05:01:09Z
 size: M
 priority: normal
 depends_on: [T-P2-06, T-M0-16]
@@ -20,6 +20,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
+ccr: CCR-EL-260
 ---
 
 # T-P2-16 — Mutation-testing gate for tsir, front and translate
