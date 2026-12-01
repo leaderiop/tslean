@@ -20,6 +20,8 @@ touches:
   - "packages/front/test/project.test.ts"
   - "packages/front/test/diagnostics.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/subset/002-supported-subset-v1.md"
+  - "spec/README.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-006]
