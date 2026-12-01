@@ -33,6 +33,9 @@ const ROWS: readonly Row[] = [
   ...range(4).flatMap((i) => PROBES.map((s): Row => ({ fn: "tuEq", args: [i, s], slots: ["n", "s"], result: "b" }))),
   ...range(4).map((i): Row => ({ fn: "tuVal", args: [i], slots: ["n"], result: "n" })),
   ...["", "x", "\uD800"].map((s): Row => ({ fn: "tuMade", args: [s], slots: ["s"], result: "n" })),
+  // The reviewer's probe: TB is a member of the text-mapped TU AND the field
+  // `inner` of WU's member TW; `wuVal` narrows WU (refused, so checker path).
+  ...[0, 1, 7, -3].map((i): Row => ({ fn: "wuVal", args: [i], slots: ["n"], result: "n" })),
 ]
 
 describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => {
@@ -49,8 +52,7 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // unions; the FULL tag set is the alias's union only.
     const full = unions.filter((u) => u.k === "union" && u.variants.length === 4)
     expect(full.map((u) => [u.id, u.k === "union" ? u.variants.map((v) => v.tag) : []])).toEqual([[`t:${INPUT}#TU`, ["\uD800", "B", "\uFEFFc", "a\"b,c"]]])
-    expect(status.get(`t:${INPUT}#WU`)?.status).toBe("typeOnly")
-    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade", "wuOf"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
+    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade", "wuOf", "wuVal"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     const index = indexProgram([mod])
     const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
     const exports = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...xs: unknown[]) => unknown>
@@ -60,7 +62,7 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
       const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
       return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
-    expect(guards.length).toBe(4 + 4 * PROBES.length + 4 + 3)
+    expect(guards.length).toBe(4 + 4 * PROBES.length + 4 + 3 + 4)
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
     const result = await lean(`${HEADER([mod])}\n${emitted}\n${guards.join("\n")}\n`)
@@ -69,11 +71,17 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // Outside the subset stays refused at the alias, located: a non-literal
     // tag (identifier, concatenation), a spread or computed field object, a
     // member that is neither Struct nor TaggedStruct, a TaggedStruct whose
-    // fields carry their own `_tag`.
+    // fields carry their own `_tag`, and (until T-P2-62) a union whose
+    // member has a TaggedStruct FIELD (WU: mapping that field by text breaks
+    // the narrowing reader `wuVal` in Lean, the T-P2-52 review's regression).
     const refusedTypes = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("t:")).map((o) => [o.decl.split("#")[1], o.codes])
-    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]], ["XU", ["TSL-E103"]]])
+    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]], ["WU", ["TSL-E103"]], ["XU", ["TSL-E103"]]])
     const located = (program.diagnostics as readonly { code: string; message: string; span: { file: string; line: number } }[])
-      .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message.includes("Schema.Union without literal _tag members")])
-    expect(located.sort()).toEqual([[33, true], [38, true], [42, true], [46, true], [50, true], [55, true]])
+      .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message] as const)
+      .sort((a, b) => a[0] - b[0])
+    const noTag = expect.stringContaining("Schema.Union without literal _tag members")
+    // WU: its member W's field `inner` (a TaggedStruct) is outside the text path.
+    const wField = expect.stringContaining("Schema.Union member W has a property outside the schema subset")
+    expect(located).toEqual([[33, noTag], [38, noTag], [42, noTag], [46, noTag], [50, noTag], [55, noTag], [64, wField]])
   })
 })

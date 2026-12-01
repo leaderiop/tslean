@@ -3,7 +3,7 @@ id: T-P2-52
 title: "The Schema initializer text path never reads a `Schema.TaggedStruct(\"Tag\", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf19-impl-T-P2-52
 claimed_at: 2026-12-01T05:01:05Z
 size: S
@@ -125,3 +125,19 @@ LOUD, never silent: functions that use such a union still extract through the ch
 - [ ] Update the test: `WU` is refused TSL-E103 (located), drop or adapt `wuOf`; add the probe above (TaggedStruct reused in a text-mapped union AND as a field of another, with a narrowing reader `wuVal`) as Node-vs-Lean rows that must pass; it must fail with the third site re-enabled.
 - [ ] Plan commit on main (under the lock): amend T-P2-62's Why ("The same happens with a TaggedStruct member since T-P2-52" no longer holds) and make enabling the TaggedStruct field site part of T-P2-62.
 - **§9.4/§9.5:** not run (bounce).
+
+### 2026-12-01 · wf19-impl-T-P2-52 · in-progress → review
+- **Findings (wf19-rev-T-P2-52):**
+  - [x] `mapSchemaTypeText`'s `Schema.TaggedStruct` site refuses again (`return undefined`, as on main, with a comment naming T-P2-62). `schemaTaggedStruct` stays for the two Deliverable branches (`mapSchemaUnionMembers` identifier branch, `schemaMemberShape`). Deviation 2 of the previous entry is withdrawn.
+  - [x] Test: `WU` is refused TSL-E103, located at line 64 with "Schema.Union member W has a property outside the schema subset" (the other six keep "Schema.Union without literal _tag members"). `wuOf` stays, asserted `extracted` (checker path). The reviewer's probe is in the fixture: `TB` is a member of the text-mapped `TU` AND the field `inner` of `WU`'s member `TW`, and the narrowing reader `wuVal` adds 4 Node-vs-real-Lean rows (`wuVal(0)=5`, `1`, `7`, `-3`). 63 `#guard` rows now.
+  - [x] Plan commit d155adf1 on main under the lock: T-P2-62 amended (stale "since T-P2-52" sentence removed; Why says the TaggedStruct form is refused on main; Instructions step 3 and an acceptance line make enabling the field site and flipping `WU` in this test part of T-P2-62; touches += this test and fixture). `node scripts/check-plan.mjs --check-trackers` → 0 after it; lock released by trap.
+- **Acceptance:**
+  - [x] `npx vitest run packages/translate/test/schema-tagged-struct.test.ts` → 1/1 passed.
+  - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical; `gen-tsir-goldens.mjs --check` → 51 goldens byte-identical.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: `vitest.config.ts` only gains a SPAWNING_TESTS entry).
+- **Red checks:** main's `types.ts` + this test → fails `expected 'refused' to be 'typeOnly'` (TU). Previous branch `types.ts` (third site enabled, `git show 661a7afe:packages/front/src/types.ts`) + this test → fails: Lean `Application type mismatch` (×3), `Invalid field m … Union_WU.m`, `wuVal … uses 'sorry'` (×4), i.e. the test fails when the third site is re-enabled.
+- **Implementer mutations (this round):** re-enable the `mapSchemaTypeText` TaggedStruct site → KILLED (Lean errors above, and `WU` would be `typeOnly`). The earlier list stands for the two kept branches; its line "`mapSchemaTypeText` TaggedStruct branch removed → KILLED (WU refused)" no longer applies (that refusal is now the intended behaviour).
+- **Cheap gates:** `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (warnings: stale trackers on the branch by design); `npx vitest run tests/vitest-projects.test.ts` 7/7.
+- **Pre-review gate:** `npx vitest run packages/front` → 97 files, 7202 tests passed; `npx vitest run packages/translate` → 97 files, 1156 tests passed; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0.
+- **Load:** 1-min load 24–37 during the runs (other waves); no flake seen.
+- **diff:** `git diff --stat main...HEAD`: types.ts, the test, the fixture, vitest.config.ts, this task file; no tracker edits.

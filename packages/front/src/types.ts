@@ -2828,19 +2828,13 @@ function mapSchemaTypeText(
     return { k: "array", elem: mapped, readonly: false }
   }
   if (trimmed.startsWith("Schema.TaggedStruct(")) {
-    // Schema.TaggedStruct("Tag", { fields }) — the tag is the first
-    // argument, the fields the second (T-P1-17: the qadi member shape).
-    const tagged = schemaTaggedStruct(trimmed)
-    if (tagged === undefined) return undefined
-    const fields: TsirField[] = [{ name: "_tag", type: { k: "lit", value: tagged.tag }, optional: false }]
-    for (const prop of tagged.props) {
-      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
-      if (mapped === undefined || isDiagnostic(mapped)) return mapped
-      fields.push({ name: prop.name, type: mapped, optional: false })
-    }
-    const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
-    if (isDiagnostic(registered)) return registered
-    return { k: "ref", decl: registered.id }
+    // A TaggedStruct used as a FIELD (or reached through an identifier)
+    // stays outside the text path: mapping it registers a nested record
+    // whose identity differs from the checker path's, so a function that
+    // narrows the enclosing union fails in Lean (T-P2-52 review). The
+    // enclosing alias is refused (located TSL-E103) and its uses extract
+    // through the checker path. T-P2-62 enables this site.
+    return undefined
   }
   if (trimmed.startsWith("Schema.Struct(")) {
     const props = schemaStructProperties(trimmed)

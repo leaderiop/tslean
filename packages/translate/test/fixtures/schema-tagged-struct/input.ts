@@ -54,13 +54,19 @@ const XA = Schema.TaggedStruct("X", { _tag: Schema.Literal("Z"), n: Schema.Numbe
 const XU = Schema.Union([XA, NB])
 export type XU = typeof XU.Type
 
-// A TaggedStruct as a FIELD of a member (the field's record keeps its tag).
-// Readers that narrow `WU` are left out: a nested schema record's identity
-// differs between the text and checker paths for Struct fields too (filed).
+// A TaggedStruct reused as a FIELD of another union's member (TB is also a
+// member of the text-mapped TU). The field site stays outside the text path
+// until T-P2-62 (a nested schema record's identity differs between the text
+// and checker paths), so `WU` is refused, located, and its uses, the
+// narrowing reader `wuVal` included, extract through the checker path.
 const TW = Schema.TaggedStruct("W", { inner: TB, v: Schema.Number })
 const WU = Schema.Union([TW, NB])
 export type WU = typeof WU.Type
 export const wuOf = (n: number): WU => {
   if (n === 0) return { _tag: "W", inner: { _tag: "B", m: "hey" }, v: n + 2 }
   return { _tag: "Y", m: n }
+}
+export const wuVal = (n: number): number => {
+  const w = wuOf(n)
+  return w._tag === "W" ? w.inner.m.length + w.v : w.m
 }
