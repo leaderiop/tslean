@@ -22,6 +22,7 @@
         "apps/iterative-role-names.ts",
         "apps/json-depth-guard.ts",
         "apps/json-get-by-path.ts",
+        "apps/json-keys.ts",
         "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
@@ -50,9 +51,11 @@
         "apps/service-port.ts",
         "apps/signature-history.ts",
         "apps/simplify-policy.ts",
+        "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
         "apps/visible-fields.ts",
-        "apps/void-and-return-record.ts"
+        "apps/void-and-return-record.ts",
+        "apps/volume-quote.ts"
       ],
       "scope": "module",
       "source": null,
@@ -80,6 +83,7 @@
         "apps/iterative-role-names.ts",
         "apps/json-depth-guard.ts",
         "apps/json-get-by-path.ts",
+        "apps/json-keys.ts",
         "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
@@ -108,9 +112,11 @@
         "apps/service-port.ts",
         "apps/signature-history.ts",
         "apps/simplify-policy.ts",
+        "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
         "apps/visible-fields.ts",
-        "apps/void-and-return-record.ts"
+        "apps/void-and-return-record.ts",
+        "apps/volume-quote.ts"
       ],
       "scope": "module",
       "source": null,
@@ -138,6 +144,7 @@
         "apps/iterative-role-names.ts",
         "apps/json-depth-guard.ts",
         "apps/json-get-by-path.ts",
+        "apps/json-keys.ts",
         "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
@@ -166,9 +173,11 @@
         "apps/service-port.ts",
         "apps/signature-history.ts",
         "apps/simplify-policy.ts",
+        "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
         "apps/visible-fields.ts",
-        "apps/void-and-return-record.ts"
+        "apps/void-and-return-record.ts",
+        "apps/volume-quote.ts"
       ],
       "scope": "module",
       "source": null,
@@ -196,6 +205,7 @@
         "apps/iterative-role-names.ts",
         "apps/json-depth-guard.ts",
         "apps/json-get-by-path.ts",
+        "apps/json-keys.ts",
         "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
@@ -224,13 +234,99 @@
         "apps/service-port.ts",
         "apps/signature-history.ts",
         "apps/simplify-policy.ts",
+        "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
         "apps/visible-fields.ts",
-        "apps/void-and-return-record.ts"
+        "apps/void-and-return-record.ts",
+        "apps/volume-quote.ts"
       ],
       "scope": "module",
       "source": null,
       "statement": "no cross-`await` shared mutable state"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#basePrice"
+      ],
+      "id": "a:realm.4.basePrice",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#bulkTotal"
+      ],
+      "id": "a:realm.4.bulkTotal",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#handlingFee"
+      ],
+      "id": "a:realm.4.handlingFee",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#quote"
+      ],
+      "id": "a:realm.4.quote",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#total"
+      ],
+      "id": "a:realm.4.total",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#totalOrZero"
+      ],
+      "id": "a:realm.4.totalOrZero",
+      "kind": "realm",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": null,
+      "statement": "no concurrent interleaving is modelled: `await` is sequential bind, so the function is verified as if every awaited call ran to completion before the next statement (ECMAScript runs the continuation in a later job, and other jobs may run in between: the extraction refuses any shared mutable state across an `await`, TSL-E308)"
     },
     {
       "decls": [],
@@ -254,6 +350,7 @@
         "apps/iterative-role-names.ts",
         "apps/json-depth-guard.ts",
         "apps/json-get-by-path.ts",
+        "apps/json-keys.ts",
         "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
@@ -282,9 +379,11 @@
         "apps/service-port.ts",
         "apps/signature-history.ts",
         "apps/simplify-policy.ts",
+        "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
         "apps/visible-fields.ts",
-        "apps/void-and-return-record.ts"
+        "apps/void-and-return-record.ts",
+        "apps/volume-quote.ts"
       ],
       "scope": "module",
       "source": null,
@@ -312,6 +411,7 @@
         "apps/iterative-role-names.ts",
         "apps/json-depth-guard.ts",
         "apps/json-get-by-path.ts",
+        "apps/json-keys.ts",
         "apps/json-predicates.ts",
         "apps/label-lattice.ts",
         "apps/ledger-service.ts",
@@ -340,9 +440,11 @@
         "apps/service-port.ts",
         "apps/signature-history.ts",
         "apps/simplify-policy.ts",
+        "apps/spec-claims.ts",
         "apps/tagged-data-union.ts",
         "apps/visible-fields.ts",
-        "apps/void-and-return-record.ts"
+        "apps/void-and-return-record.ts",
+        "apps/volume-quote.ts"
       ],
       "scope": "module",
       "source": null,
@@ -402,9 +504,135 @@
     },
     {
       "decls": [
-        "v:apps/number-guard-erasure.ts#clampDepth"
+        "v:apps/json-keys.ts#auditEntry"
       ],
       "id": "a:trust-10",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-keys.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 47
+      },
+      "statement": "auditEntry: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-keys.ts#labelledScores"
+      ],
+      "id": "a:trust-11",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-keys.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 31,
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 51
+      },
+      "statement": "labelledScores: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-keys.ts#pointLine"
+      ],
+      "id": "a:trust-12",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-keys.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 40
+      },
+      "statement": "pointLine: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-keys.ts#pointLineYFirst"
+      ],
+      "id": "a:trust-13",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-keys.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 32,
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 43
+      },
+      "statement": "pointLineYFirst: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-keys.ts#scoresLine"
+      ],
+      "id": "a:trust-14",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-keys.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 22
+      },
+      "statement": "scoresLine: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/json-keys.ts#settingsLine"
+      ],
+      "id": "a:trust-15",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/json-keys.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 29,
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 16
+      },
+      "statement": "settingsLine: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/ledger-service.ts#applyCredit"
+      ],
+      "id": "a:trust-16",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/ledger-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/ledger-service.ts",
+        "line": 40
+      },
+      "statement": "applyCredit: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/number-guard-erasure.ts#clampDepth"
+      ],
+      "id": "a:trust-17",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -422,7 +650,7 @@
       "decls": [
         "v:apps/number-guard-erasure.ts#isBoundedValue"
       ],
-      "id": "a:trust-11",
+      "id": "a:trust-18",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -440,7 +668,7 @@
       "decls": [
         "v:apps/number-guard-erasure.ts#isInvalidPermits"
       ],
-      "id": "a:trust-12",
+      "id": "a:trust-19",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -453,132 +681,6 @@
         "line": 43
       },
       "statement": "isInvalidPermits: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "id": "a:trust-13",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/number-guard-erasure.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 31,
-        "file": "fixtures/apps/number-guard-erasure.ts",
-        "line": 29
-      },
-      "statement": "isValidPermits: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/payment-service.ts#makeReceipt"
-      ],
-      "id": "a:trust-14",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/payment-service.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 28,
-        "file": "fixtures/apps/payment-service.ts",
-        "line": 52
-      },
-      "statement": "makeReceipt: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/policy-trees.ts#evalChain"
-      ],
-      "id": "a:trust-15",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/policy-trees.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 26,
-        "file": "fixtures/apps/policy-trees.ts",
-        "line": 23
-      },
-      "statement": "evalChain: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/predicate-agreement.ts#evalAll2"
-      ],
-      "id": "a:trust-16",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/predicate-agreement.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 25,
-        "file": "fixtures/apps/predicate-agreement.ts",
-        "line": 81
-      },
-      "statement": "evalAll2: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/predicate-agreement.ts#evalAny2"
-      ],
-      "id": "a:trust-17",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/predicate-agreement.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 25,
-        "file": "fixtures/apps/predicate-agreement.ts",
-        "line": 99
-      },
-      "statement": "evalAny2: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/predicate-agreement.ts#evalMatcher"
-      ],
-      "id": "a:trust-18",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/predicate-agreement.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 28,
-        "file": "fixtures/apps/predicate-agreement.ts",
-        "line": 44
-      },
-      "statement": "evalMatcher: numeric inputs range over all JS numbers"
-    },
-    {
-      "decls": [
-        "v:apps/predicate-agreement.ts#evalNegate"
-      ],
-      "id": "a:trust-19",
-      "kind": "numberInput",
-      "level": "ASSUMED",
-      "modules": [
-        "apps/predicate-agreement.ts"
-      ],
-      "scope": "declaration",
-      "source": {
-        "column": 27,
-        "file": "fixtures/apps/predicate-agreement.ts",
-        "line": 116
-      },
-      "statement": "evalNegate: numeric inputs range over all JS numbers"
     },
     {
       "decls": [],
@@ -598,9 +700,135 @@
     },
     {
       "decls": [
-        "v:apps/predicate-agreement.ts#runAll2"
+        "v:apps/number-guard-erasure.ts#isValidPermits"
       ],
       "id": "a:trust-20",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/number-guard-erasure.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 31,
+        "file": "fixtures/apps/number-guard-erasure.ts",
+        "line": 29
+      },
+      "statement": "isValidPermits: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/payment-service.ts#makeReceipt"
+      ],
+      "id": "a:trust-21",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/payment-service.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/payment-service.ts",
+        "line": 52
+      },
+      "statement": "makeReceipt: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/policy-trees.ts#evalChain"
+      ],
+      "id": "a:trust-22",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/policy-trees.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/policy-trees.ts",
+        "line": 23
+      },
+      "statement": "evalChain: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#evalAll2"
+      ],
+      "id": "a:trust-23",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/predicate-agreement.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/predicate-agreement.ts",
+        "line": 81
+      },
+      "statement": "evalAll2: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#evalAny2"
+      ],
+      "id": "a:trust-24",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/predicate-agreement.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 25,
+        "file": "fixtures/apps/predicate-agreement.ts",
+        "line": 99
+      },
+      "statement": "evalAny2: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#evalMatcher"
+      ],
+      "id": "a:trust-25",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/predicate-agreement.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/predicate-agreement.ts",
+        "line": 44
+      },
+      "statement": "evalMatcher: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#evalNegate"
+      ],
+      "id": "a:trust-26",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/predicate-agreement.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 27,
+        "file": "fixtures/apps/predicate-agreement.ts",
+        "line": 116
+      },
+      "statement": "evalNegate: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/predicate-agreement.ts#runAll2"
+      ],
+      "id": "a:trust-27",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -618,7 +846,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#runAny2"
       ],
-      "id": "a:trust-21",
+      "id": "a:trust-28",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -636,7 +864,7 @@
       "decls": [
         "v:apps/predicate-agreement.ts#runFilter"
       ],
-      "id": "a:trust-22",
+      "id": "a:trust-29",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -651,10 +879,26 @@
       "statement": "runFilter: numeric inputs range over all JS numbers"
     },
     {
+      "decls": [],
+      "id": "a:trust-3",
+      "kind": "any",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/iterative-json-depth-guard.ts"
+      ],
+      "scope": "module",
+      "source": {
+        "column": 52,
+        "file": "fixtures/apps/iterative-json-depth-guard.ts",
+        "line": 58
+      },
+      "statement": "value is typed any — its behavior is unverified"
+    },
+    {
       "decls": [
         "v:apps/predicate-agreement.ts#runNegate"
       ],
-      "id": "a:trust-23",
+      "id": "a:trust-30",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -672,7 +916,7 @@
       "decls": [
         "v:apps/predicate-tree.ts#evalTree"
       ],
-      "id": "a:trust-24",
+      "id": "a:trust-31",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -690,7 +934,7 @@
       "decls": [
         "v:apps/predicate-tree.ts#evalTreeDirect"
       ],
-      "id": "a:trust-25",
+      "id": "a:trust-32",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
@@ -705,20 +949,112 @@
       "statement": "evalTreeDirect: numeric inputs range over all JS numbers"
     },
     {
-      "decls": [],
-      "id": "a:trust-3",
-      "kind": "any",
+      "decls": [
+        "v:apps/volume-quote.ts#basePrice"
+      ],
+      "id": "a:trust-33",
+      "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/iterative-json-depth-guard.ts"
+        "apps/volume-quote.ts"
       ],
-      "scope": "module",
+      "scope": "declaration",
       "source": {
-        "column": 52,
-        "file": "fixtures/apps/iterative-json-depth-guard.ts",
-        "line": 58
+        "column": 26,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 10
       },
-      "statement": "value is typed any — its behavior is unverified"
+      "statement": "basePrice: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#bulkTotal"
+      ],
+      "id": "a:trust-34",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 26,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 36
+      },
+      "statement": "bulkTotal: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#handlingFee"
+      ],
+      "id": "a:trust-35",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 15
+      },
+      "statement": "handlingFee: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#quote"
+      ],
+      "id": "a:trust-36",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 17
+      },
+      "statement": "quote: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#total"
+      ],
+      "id": "a:trust-37",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 22,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 22
+      },
+      "statement": "total: numeric inputs range over all JS numbers"
+    },
+    {
+      "decls": [
+        "v:apps/volume-quote.ts#totalOrZero"
+      ],
+      "id": "a:trust-38",
+      "kind": "numberInput",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/volume-quote.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 28,
+        "file": "fixtures/apps/volume-quote.ts",
+        "line": 27
+      },
+      "statement": "totalOrZero: numeric inputs range over all JS numbers"
     },
     {
       "decls": [],
@@ -802,21 +1138,21 @@
     },
     {
       "decls": [
-        "v:apps/ledger-service.ts#applyCredit"
+        "v:apps/json-keys.ts#amountField"
       ],
       "id": "a:trust-9",
       "kind": "numberInput",
       "level": "ASSUMED",
       "modules": [
-        "apps/ledger-service.ts"
+        "apps/json-keys.ts"
       ],
       "scope": "declaration",
       "source": {
         "column": 28,
-        "file": "fixtures/apps/ledger-service.ts",
-        "line": 40
+        "file": "fixtures/apps/json-keys.ts",
+        "line": 13
       },
-      "statement": "applyCredit: numeric inputs range over all JS numbers"
+      "statement": "amountField: numeric inputs range over all JS numbers"
     },
     {
       "decls": [],
@@ -843,20 +1179,6 @@
         "line": 1
       },
       "statement": "the fixture deviates from its origin (fixtures/README.md provenance row, human gate H-11): theorems about it are about the fixture as changed"
-    },
-    {
-      "decls": [],
-      "id": "h:TsLeanProofs.NumberGuardErasure.Specs",
-      "kind": "external-hypothesis",
-      "level": "ASSUMED",
-      "modules": [],
-      "scope": "theorem",
-      "source": {
-        "column": 1,
-        "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-        "line": 72
-      },
-      "statement": "a hypothesis on opaque external(s) ext_es_NumberConstructor_isFinite_0da01d74, ext_es_NumberConstructor_isInteger_0da01d74, ext_es_NumberConstructor_isNaN_0da01d74: TsLeanProofs.NumberGuardErasure.Specs"
     }
   ],
   "declarations": [
@@ -1965,6 +2287,90 @@
         "codes": [],
         "lean": null,
         "status": "not-reached"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd",
+        "status": "translated"
       }
     },
     {
@@ -8700,6 +9106,40 @@
         "codes": [],
         "status": "extracted"
       },
+      "id": "t:apps/volume-quote.ts#Quote",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 1,
+        "end": 430,
+        "file": "apps/volume-quote.ts",
+        "line": 5,
+        "start": 357
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.Record_Quote",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
       "id": "v:apps/authorization-service.ts#authorizationDenied",
       "kind": "constant",
       "modelFault": "none",
@@ -10826,6 +11266,466 @@
         "a:realm.3",
         "a:realm.4",
         "a:realm.5",
+        "a:realm.6",
+        "a:trust-9"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#amountField",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 982,
+        "file": "apps/json-keys.ts",
+        "line": 13,
+        "start": 918
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.amountField",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-10"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f",
+        "t:apps/json-keys.ts#RecordXY-5b5a22a736cd"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#auditEntry",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 2966,
+        "file": "apps/json-keys.ts",
+        "line": 47,
+        "start": 2754
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.auditEntry",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#countOrNull",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 1796,
+        "file": "apps/json-keys.ts",
+        "line": 31,
+        "start": 1728
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.countOrNull",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [
+        "v:apps/json-keys.ts#auditEntry"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#groupingKey",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 683,
+        "file": "apps/json-keys.ts",
+        "line": 7,
+        "start": 573
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.groupingKey",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-11"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/json-keys.ts#RecordLabelScore-167c032cb223"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#labelledScores",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 31,
+        "end": 3220,
+        "file": "apps/json-keys.ts",
+        "line": 51,
+        "start": 3087
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.labelledScores",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#namePairs",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 1637,
+        "file": "apps/json-keys.ts",
+        "line": 28,
+        "start": 1551
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.namePairs",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#noteLine",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 25,
+        "end": 1488,
+        "file": "apps/json-keys.ts",
+        "line": 25,
+        "start": 1428
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.noteLine",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-12"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/json-keys.ts#RecordXY-5b5a22a736cd"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#pointLine",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 2323,
+        "file": "apps/json-keys.ts",
+        "line": 40,
+        "start": 2265
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.pointLine",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-13"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/json-keys.ts#RecordXY-5b5a22a736cd"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#pointLineYFirst",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 32,
+        "end": 2510,
+        "file": "apps/json-keys.ts",
+        "line": 43,
+        "start": 2452
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.pointLineYFirst",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#quotedLabel",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 807,
+        "file": "apps/json-keys.ts",
+        "line": 10,
+        "start": 759
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.quotedLabel",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-14"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#scoresLine",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 27,
+        "end": 1342,
+        "file": "apps/json-keys.ts",
+        "line": 22,
+        "start": 1279
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.scoresLine",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-15"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#settingsLine",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 29,
+        "end": 1203,
+        "file": "apps/json-keys.ts",
+        "line": 16,
+        "start": 1062
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.settingsLine",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/json-keys.ts#tabbedLabel",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/json-keys.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 1966,
+        "file": "apps/json-keys.ts",
+        "line": 34,
+        "start": 1901
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.JsonKeys.tabbedLabel",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
         "a:realm.6"
       ],
       "build": "not-reached",
@@ -11339,7 +12239,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-9"
+        "a:trust-16"
       ],
       "build": "built",
       "deps": [
@@ -12126,7 +13026,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10"
+        "a:trust-17"
       ],
       "build": "built",
       "deps": [],
@@ -12138,9 +13038,7 @@
       "kind": "function",
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
-      "opaques": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "opaques": [],
       "span": {
         "column": 27,
         "end": 1849,
@@ -12184,7 +13082,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11"
+        "a:trust-18"
       ],
       "build": "built",
       "deps": [],
@@ -12196,9 +13094,7 @@
       "kind": "function",
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
-      "opaques": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74"
-      ],
+      "opaques": [],
       "span": {
         "column": 31,
         "end": 1761,
@@ -12242,7 +13138,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-12"
+        "a:trust-19"
       ],
       "build": "built",
       "deps": [],
@@ -12254,9 +13150,7 @@
       "kind": "function",
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
-      "opaques": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74"
-      ],
+      "opaques": [],
       "span": {
         "column": 33,
         "end": 2416,
@@ -12292,7 +13186,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-13"
+        "a:trust-20"
       ],
       "build": "built",
       "deps": [],
@@ -12304,9 +13198,7 @@
       "kind": "function",
       "modelFault": "possible",
       "module": "apps/number-guard-erasure.ts",
-      "opaques": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74"
-      ],
+      "opaques": [],
       "span": {
         "column": 31,
         "end": 1618,
@@ -12475,6 +13367,8 @@
       ],
       "build": "built",
       "deps": [
+        "t:apps/payment-service.ts#Charge",
+        "t:apps/payment-service.ts#PaymentRecord",
         "t:apps/payment-service.ts#PaymentState"
       ],
       "extraction": {
@@ -12508,7 +13402,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-14"
+        "a:trust-21"
       ],
       "build": "built",
       "deps": [],
@@ -13408,7 +14302,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "build": "built",
       "deps": [
@@ -13580,7 +14474,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-16"
+        "a:trust-23"
       ],
       "build": "built",
       "deps": [
@@ -13627,7 +14521,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-17"
+        "a:trust-24"
       ],
       "build": "built",
       "deps": [
@@ -13674,7 +14568,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18"
+        "a:trust-25"
       ],
       "build": "built",
       "deps": [
@@ -13724,7 +14618,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-19"
+        "a:trust-26"
       ],
       "build": "built",
       "deps": [
@@ -13978,7 +14872,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-20"
+        "a:trust-27"
       ],
       "build": "built",
       "deps": [
@@ -14025,7 +14919,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-21"
+        "a:trust-28"
       ],
       "build": "built",
       "deps": [
@@ -14072,7 +14966,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-22"
+        "a:trust-29"
       ],
       "build": "built",
       "deps": [
@@ -14118,7 +15012,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-23"
+        "a:trust-30"
       ],
       "build": "built",
       "deps": [
@@ -14165,7 +15059,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "build": "built",
       "deps": [
@@ -14311,7 +15205,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "build": "built",
       "deps": [
@@ -16537,6 +17431,74 @@
         "a:realm.6"
       ],
       "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/spec-claims.ts#grantIgnoringRevocation",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/spec-claims.ts",
+      "opaques": [],
+      "span": {
+        "column": 40,
+        "end": 1323,
+        "file": "apps/spec-claims.ts",
+        "line": 23,
+        "start": 1255
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SpecClaims.grantIgnoringRevocation",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/spec-claims.ts#grantWhenAllowed",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/spec-claims.ts",
+      "opaques": [],
+      "span": {
+        "column": 33,
+        "end": 1181,
+        "file": "apps/spec-claims.ts",
+        "line": 20,
+        "start": 1104
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.SpecClaims.grantWhenAllowed",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
       "deps": [
         "t:apps/tagged-data-union.ts#QadiError",
         "t:apps/tagged-data-union.ts#QadiErrorCircularRoleInheritance",
@@ -16915,6 +17877,244 @@
         "lean": "TsLeanCorpus.Apps.VoidAndReturnRecord.fieldsKey",
         "status": "translated"
       }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.4.basePrice",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-33"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/volume-quote.ts#basePrice",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 562,
+        "file": "apps/volume-quote.ts",
+        "line": 10,
+        "start": 457
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.basePrice",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.4.bulkTotal",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-34"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/volume-quote.ts#Quote",
+        "v:apps/volume-quote.ts#basePrice",
+        "v:apps/volume-quote.ts#handlingFee",
+        "v:apps/volume-quote.ts#quote",
+        "v:apps/volume-quote.ts#total",
+        "v:apps/volume-quote.ts#totalOrZero"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/volume-quote.ts#bulkTotal",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 26,
+        "end": 1384,
+        "file": "apps/volume-quote.ts",
+        "line": 36,
+        "start": 1197
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.bulkTotal",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.4.handlingFee",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-35"
+      ],
+      "build": "built",
+      "deps": [],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/volume-quote.ts#handlingFee",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 654,
+        "file": "apps/volume-quote.ts",
+        "line": 15,
+        "start": 591
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.handlingFee",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.4.quote",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-36"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/volume-quote.ts#Quote",
+        "v:apps/volume-quote.ts#basePrice",
+        "v:apps/volume-quote.ts#handlingFee"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/volume-quote.ts#quote",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 22,
+        "end": 838,
+        "file": "apps/volume-quote.ts",
+        "line": 17,
+        "start": 677
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.quote",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.4.total",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-37"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/volume-quote.ts#Quote",
+        "v:apps/volume-quote.ts#basePrice",
+        "v:apps/volume-quote.ts#handlingFee",
+        "v:apps/volume-quote.ts#quote"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/volume-quote.ts#total",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 22,
+        "end": 961,
+        "file": "apps/volume-quote.ts",
+        "line": 22,
+        "start": 861
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.total",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.4.totalOrZero",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-38"
+      ],
+      "build": "built",
+      "deps": [
+        "t:apps/volume-quote.ts#Quote",
+        "v:apps/volume-quote.ts#basePrice",
+        "v:apps/volume-quote.ts#handlingFee",
+        "v:apps/volume-quote.ts#quote",
+        "v:apps/volume-quote.ts#total"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "v:apps/volume-quote.ts#totalOrZero",
+      "kind": "function",
+      "modelFault": "possible",
+      "module": "apps/volume-quote.ts",
+      "opaques": [],
+      "span": {
+        "column": 28,
+        "end": 1102,
+        "file": "apps/volume-quote.ts",
+        "line": 27,
+        "start": 990
+      },
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.VolumeQuote.totalOrZero",
+        "status": "translated"
+      }
     }
   ],
   "format": "tsl-report/1",
@@ -16998,6 +18198,10 @@
         "tsirHash": "68309b6483fe59c973d3aef99927ce09e62bd0e6554e977a308331c23f7e62cd"
       },
       {
+        "path": "apps/json-keys.ts",
+        "tsirHash": "1abf9eb40d1f7ba7fe4df2c1550c7b594cd7126c32e87833a7fed4b5f60895d6"
+      },
+      {
         "path": "apps/json-predicates.ts",
         "tsirHash": "5bc67440a993be684b6a2827c9990a22690945dad5699b07f44e4643cc2a395c"
       },
@@ -17007,7 +18211,7 @@
       },
       {
         "path": "apps/ledger-service.ts",
-        "tsirHash": "31d9f40fc8cc33dbdef644bce62f258e9670df05af6987be483124f9368e547a"
+        "tsirHash": "3586b1900669c7415bfad06c5281b11f8daec2ffc5145abe0b862621dc31bd70"
       },
       {
         "path": "apps/matcher-eval.ts",
@@ -17023,7 +18227,7 @@
       },
       {
         "path": "apps/number-guard-erasure.ts",
-        "tsirHash": "ca5382455d4c42753285c3d02531db28c07303ea480a7e1b407fd6a5a30b1308"
+        "tsirHash": "ec6b02eeab9ac554aed4e443045fe414318430960d026a9c01d0b54a01d7656e"
       },
       {
         "path": "apps/payment-port.ts",
@@ -17031,7 +18235,7 @@
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "7805800fbc2c80449398437624238f535c937c32121b35612a5b0f2f84fbaf4e"
+        "tsirHash": "3f42df9bb0821fcdf6636acea7eaa2e87b566868ff02a7932d559d2bd74e2425"
       },
       {
         "path": "apps/permission-key.ts",
@@ -17059,15 +18263,15 @@
       },
       {
         "path": "apps/policy-trees.ts",
-        "tsirHash": "5dfed4321bb38be0d2ab1adf33afd27a2cf82e20a3718bc0f48d39fa514083a9"
+        "tsirHash": "876c347ec3ac1b200ab424125807f0d12b6ad09b5e91e5eaf6937ec99199c76a"
       },
       {
         "path": "apps/predicate-agreement.ts",
-        "tsirHash": "5890814290209b1bb3a467302116371b4a5beb89a2df1df844fd42ea5ba721c8"
+        "tsirHash": "5c092e0ed62db78d708281dd4b579db4bd6b1571c3a3f0b158b4ad1568bfd192"
       },
       {
         "path": "apps/predicate-tree.ts",
-        "tsirHash": "18f8f7291f901c1aa4afa480edbe555bb93ed8a79d7edd857f8a7d68e88def39"
+        "tsirHash": "12009ae6737442154f73f3be558322a83e3a2d9c090ad810326c8ced4fe067a7"
       },
       {
         "path": "apps/record-unknown-widening.ts",
@@ -17110,6 +18314,10 @@
         "tsirHash": "1c34e0f47c7293e3e051de5b477fa0befe712aeb1f262d4ac139a8089a9d8da8"
       },
       {
+        "path": "apps/spec-claims.ts",
+        "tsirHash": "9772610fa23be5d1bdb9604f036f2057b99ce3b57b2c926ab78c149f6a25ccc8"
+      },
+      {
         "path": "apps/tagged-data-union.ts",
         "tsirHash": "ac68ca2cecb7cf59d7e480e55e232f842aed3d608c52c31e3009322742439842"
       },
@@ -17120,6 +18328,10 @@
       {
         "path": "apps/void-and-return-record.ts",
         "tsirHash": "26e1b44353fa02399e2f781121f2e79be283b3b665a2095de577aad360d8494c"
+      },
+      {
+        "path": "apps/volume-quote.ts",
+        "tsirHash": "5cd7e6ff3a61a0d3ec8c994ec2de7dfe3c606a1a57bc7ae219c16a97da21f997"
       }
     ],
     "proofLibrary": "TsLeanProofs",
@@ -17131,13 +18343,13 @@
   },
   "steps": [
     {
-      "detail": "fixtures/tsconfig.json: 47 modules in fixtures/apps, 289 declaration outcomes (75 refused); committed goldens identical",
+      "detail": "fixtures/tsconfig.json: 50 modules in fixtures/apps, 311 declaration outcomes (75 refused); committed goldens identical",
       "failures": [],
       "status": "pass",
       "step": "extract"
     },
     {
-      "detail": "47 modules (TSIR tsir/0.6, strict decoder), 252 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "50 modules (TSIR tsir/0.6, strict decoder), 277 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -17155,23 +18367,23 @@
       "step": "audit"
     },
     {
-      "detail": "586 theorems in TsLeanProofs, 586 PROVEN, 0 UNPROVEN; kernel replay of 1696 declarations ok",
+      "detail": "582 theorems in TsLeanProofs, 582 PROVEN, 0 UNPROVEN; kernel replay of 1684 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
     }
   ],
   "summary": {
-    "built": 252,
-    "declarations": 327,
+    "built": 277,
+    "declarations": 352,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 252,
+    "extracted": 277,
     "extractionRefused": 75,
-    "proven": 586,
-    "theorems": 586,
-    "theoremsAboutNoDeclaration": 116,
-    "theoremsWithExternalHypotheses": 20,
-    "translated": 252,
+    "proven": 582,
+    "theorems": 582,
+    "theoremsAboutNoDeclaration": 112,
+    "theoremsWithExternalHypotheses": 0,
+    "translated": 277,
     "translationRefused": 0,
     "unproven": 0
   },
@@ -17188,7 +18400,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17219,7 +18431,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17259,7 +18471,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17299,7 +18511,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17339,7 +18551,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17379,7 +18591,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17419,7 +18631,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17459,7 +18671,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17499,7 +18711,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17539,7 +18751,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17579,7 +18791,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17627,7 +18839,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17675,7 +18887,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17715,7 +18927,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17779,7 +18991,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17810,7 +19022,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17907,7 +19119,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17938,7 +19150,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -17969,7 +19181,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-15"
+        "a:trust-22"
       ],
       "axioms": [
         "Classical.choice",
@@ -25661,40 +26873,21 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-17"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 216,
+      "line": 165,
       "name": "TsLeanProofs.NumberGuardErasure.clampDepth_concrete",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLeanCorpus.Apps.NumberGuardErasure.clampDepth (TsLean.JsNum.int 5) = pure (TsLean.JsNum.int 5)",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.NumberGuardErasure.clampDepth (TsLean.JsNum.int 5) = pure (TsLean.JsNum.int 5)",
       "status": "PROVEN"
     },
     {
@@ -25708,40 +26901,21 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-17"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 203,
+      "line": 154,
       "name": "TsLeanProofs.NumberGuardErasure.clampDepth_eq",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (d : TsLean.JsNum),\n    TsLeanCorpus.Apps.NumberGuardErasure.clampDepth d = pure (if d.isNaN = true then TsLean.JsNum.int 0 else d)",
+      "statement": "∀ {ε : Type} (d : TsLean.JsNum),\n  TsLeanCorpus.Apps.NumberGuardErasure.clampDepth d = pure (if d.isNaN = true then TsLean.JsNum.int 0 else d)",
       "status": "PROVEN"
     },
     {
@@ -25755,35 +26929,17 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-17"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
       "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        },
         {
           "binder": "h",
           "constant": null,
@@ -25794,9 +26950,9 @@
         }
       ],
       "kernelChecked": true,
-      "line": 210,
+      "line": 159,
       "name": "TsLeanProofs.NumberGuardErasure.clampDepth_id",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (d : TsLean.JsNum), d ≠ TsLean.JsNum.nan → TsLeanCorpus.Apps.NumberGuardErasure.clampDepth d = pure d",
+      "statement": "∀ {ε : Type} (d : TsLean.JsNum), d ≠ TsLean.JsNum.nan → TsLeanCorpus.Apps.NumberGuardErasure.clampDepth d = pure d",
       "status": "PROVEN"
     },
     {
@@ -25810,40 +26966,21 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-17"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 220,
+      "line": 169,
       "name": "TsLeanProofs.NumberGuardErasure.clampDepth_nan",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0) ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan ≠ pure TsLean.JsNum.nan",
+      "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan = pure (TsLean.JsNum.int 0) ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.clampDepth TsLean.JsNum.nan ≠ pure TsLean.JsNum.nan",
       "status": "PROVEN"
     },
     {
@@ -25857,35 +26994,17 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-10",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-17"
       ],
       "axioms": [
-        "Quot.sound",
         "propext"
       ],
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
       "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        },
         {
           "binder": "h",
           "constant": null,
@@ -25896,9 +27015,9 @@
         }
       ],
       "kernelChecked": true,
-      "line": 229,
+      "line": 178,
       "name": "TsLeanProofs.NumberGuardErasure.clampDepth_not_nan",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (d v : TsLean.JsNum), TsLeanCorpus.Apps.NumberGuardErasure.clampDepth d = pure v → v.isNaN = false",
+      "statement": "∀ {ε : Type} (d v : TsLean.JsNum), TsLeanCorpus.Apps.NumberGuardErasure.clampDepth d = pure v → v.isNaN = false",
       "status": "PROVEN"
     },
     {
@@ -25912,8 +27031,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-18"
       ],
       "axioms": [
         "Quot.sound",
@@ -25922,30 +27040,13 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 193,
+      "line": 144,
       "name": "TsLeanProofs.NumberGuardErasure.isBoundedValue_frac_faults",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (b : Int),\n    TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue TsLean.JsNum.frac (TsLean.JsNum.int b) =\n      TsLean.failModel TsLean.ModelError.nonIntegral",
+      "statement": "∀ {ε : Type} (b : Int),\n  TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue TsLean.JsNum.frac (TsLean.JsNum.int b) =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
     },
     {
@@ -25959,8 +27060,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-18"
       ],
       "axioms": [
         "Quot.sound",
@@ -25969,30 +27069,13 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 185,
+      "line": 136,
       "name": "TsLeanProofs.NumberGuardErasure.isBoundedValue_guard_not_erased",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLean.JsNum.posInf.ge (TsLean.JsNum.int 0) = pure true ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue TsLean.JsNum.posInf (TsLean.JsNum.int 0) = pure false",
+      "statement": "∀ {ε : Type},\n  TsLean.JsNum.posInf.ge (TsLean.JsNum.int 0) = pure true ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue TsLean.JsNum.posInf (TsLean.JsNum.int 0) = pure false",
       "status": "PROVEN"
     },
     {
@@ -26006,8 +27089,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-18"
       ],
       "axioms": [
         "Quot.sound",
@@ -26016,30 +27098,13 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 179,
+      "line": 130,
       "name": "TsLeanProofs.NumberGuardErasure.isBoundedValue_int",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (a b : Int),\n    TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue (TsLean.JsNum.int a) (TsLean.JsNum.int b) =\n      pure (decide (b ≤ a))",
+      "statement": "∀ {ε : Type} (a b : Int),\n  TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue (TsLean.JsNum.int a) (TsLean.JsNum.int b) = pure (decide (b ≤ a))",
       "status": "PROVEN"
     },
     {
@@ -26053,8 +27118,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-18"
       ],
       "axioms": [
         "Quot.sound",
@@ -26063,25 +27127,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
       "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        },
         {
           "binder": "hv",
           "constant": null,
@@ -26100,9 +27148,9 @@
         }
       ],
       "kernelChecked": true,
-      "line": 152,
+      "line": 107,
       "name": "TsLeanProofs.NumberGuardErasure.isBoundedValue_of_finite",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (v b : TsLean.JsNum),\n    v.isFinite = true → b.isFinite = true → TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue v b = v.ge b",
+      "statement": "∀ {ε : Type} (v b : TsLean.JsNum),\n  v.isFinite = true → b.isFinite = true → TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue v b = v.ge b",
       "status": "PROVEN"
     },
     {
@@ -26116,8 +27164,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-11",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-18"
       ],
       "axioms": [
         "Quot.sound",
@@ -26126,25 +27173,9 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
       "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        },
         {
           "binder": "h",
           "constant": null,
@@ -26155,41 +27186,9 @@
         }
       ],
       "kernelChecked": true,
-      "line": 163,
+      "line": 116,
       "name": "TsLeanProofs.NumberGuardErasure.isBoundedValue_of_not_finite",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (v b : TsLean.JsNum),\n    ¬(v.isFinite = true ∧ b.isFinite = true) → TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue v b = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [],
-      "assumptions": [],
-      "axioms": [
-        "propext"
-      ],
-      "boundaries": [],
-      "externals": [],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [],
-      "kernelChecked": true,
-      "line": 64,
-      "name": "TsLeanProofs.NumberGuardErasure.isFiniteSpec_satisfiable",
-      "statement": "∀ {ε : Type}, ∃ f, TsLeanProofs.NumberGuardErasure.IsFiniteSpec f",
-      "status": "PROVEN"
-    },
-    {
-      "about": [],
-      "assumptions": [],
-      "axioms": [
-        "propext"
-      ],
-      "boundaries": [],
-      "externals": [],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [],
-      "kernelChecked": true,
-      "line": 61,
-      "name": "TsLeanProofs.NumberGuardErasure.isIntegerSpec_satisfiable",
-      "statement": "∀ {ε : Type}, ∃ f, TsLeanProofs.NumberGuardErasure.IsIntegerSpec f",
+      "statement": "∀ {ε : Type} (v b : TsLean.JsNum),\n  ¬(v.isFinite = true ∧ b.isFinite = true) → TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue v b = pure false",
       "status": "PROVEN"
     },
     {
@@ -26203,8 +27202,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-12",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-19"
       ],
       "axioms": [
         "Quot.sound",
@@ -26213,30 +27211,13 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 131,
+      "line": 88,
       "name": "TsLeanProofs.NumberGuardErasure.isInvalidPermits_eq",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (p : TsLean.JsNum),\n    TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits p =\n      pure\n        (match p with\n        | TsLean.JsNum.int k => !decide (0 < k)\n        | x => true)",
+      "statement": "∀ {ε : Type} (p : TsLean.JsNum),\n  TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits p =\n    pure\n      (match p with\n      | TsLean.JsNum.int k => !decide (0 < k)\n      | x => true)",
       "status": "PROVEN"
     },
     {
@@ -26250,8 +27231,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-12",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-19"
       ],
       "axioms": [
         "Quot.sound",
@@ -26260,30 +27240,13 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 139,
+      "line": 94,
       "name": "TsLeanProofs.NumberGuardErasure.isInvalidPermits_int",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (k : Int), TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits (TsLean.JsNum.int k) = pure !decide (0 < k)",
+      "statement": "∀ {ε : Type} (k : Int),\n  TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits (TsLean.JsNum.int k) = pure !decide (0 < k)",
       "status": "PROVEN"
     },
     {
@@ -26298,9 +27261,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-12",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-19",
+        "a:trust-20"
       ],
       "axioms": [
         "Quot.sound",
@@ -26309,187 +27271,100 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
+      "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
+      "hypotheses": [],
       "kernelChecked": true,
-      "line": 143,
+      "line": 98,
       "name": "TsLeanProofs.NumberGuardErasure.isInvalidPermits_is_negation",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (p : TsLean.JsNum),\n    TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits p =\n      (fun b => !b) <$> TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits p",
+      "statement": "∀ {ε : Type} (p : TsLean.JsNum),\n  TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits p =\n    (fun b => !b) <$> TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits p",
       "status": "PROVEN"
     },
     {
-      "about": [],
-      "assumptions": [],
+      "about": [
+        "v:apps/number-guard-erasure.ts#isValidPermits"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-20"
+      ],
       "axioms": [
+        "Quot.sound",
         "propext"
       ],
-      "boundaries": [],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 47,
+      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_eq",
+      "statement": "∀ {ε : Type} (p : TsLean.JsNum),\n  TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits p =\n    pure\n      (match p with\n      | TsLean.JsNum.int k => decide (0 < k)\n      | x => false)",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/number-guard-erasure.ts#isValidPermits"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-20"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 76,
+      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_frac",
+      "statement": "∀ {ε : Type},\n  TsLean.JsNum.frac.gt (TsLean.JsNum.int 0) = TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.frac = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/number-guard-erasure.ts#isValidPermits"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-20"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
       "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
       "hypotheses": [],
       "kernelChecked": true,
       "line": 67,
-      "name": "TsLeanProofs.NumberGuardErasure.isNaNSpec_satisfiable",
-      "statement": "∀ {ε : Type}, ∃ f, TsLeanProofs.NumberGuardErasure.IsNaNSpec f",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
-      ],
-      "axioms": [
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 88,
-      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_eq",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (p : TsLean.JsNum),\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits p =\n      pure\n        (match p with\n        | TsLean.JsNum.int k => decide (0 < k)\n        | x => false)",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
-      ],
-      "axioms": [
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 119,
-      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_frac",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLean.JsNum.frac.gt (TsLean.JsNum.int 0) = TsLean.failModel TsLean.ModelError.nonIntegral ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.frac = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
-      ],
-      "axioms": [
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 110,
       "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_guard_not_erased",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLean.JsNum.posInf.gt (TsLean.JsNum.int 0) = pure true ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.posInf = pure false",
+      "statement": "∀ {ε : Type},\n  TsLean.JsNum.posInf.gt (TsLean.JsNum.int 0) = pure true ∧\n    TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.posInf = pure false",
       "status": "PROVEN"
     },
     {
@@ -26503,8 +27378,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
+        "a:trust-20"
       ],
       "axioms": [
         "Quot.sound",
@@ -26513,187 +27387,100 @@
       "boundaries": [
         "model-fault"
       ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 98,
-      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_int",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  ∀ (k : Int), TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int k) = pure (decide (0 < k))",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
-      ],
-      "axioms": [
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 127,
-      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_nan",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.nan = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
-      ],
-      "axioms": [
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 106,
-      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_positive",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int 3) = pure true",
-      "status": "PROVEN"
-    },
-    {
-      "about": [
-        "v:apps/number-guard-erasure.ts#isValidPermits"
-      ],
-      "assumptions": [
-        "a:realm.1",
-        "a:realm.2",
-        "a:realm.3",
-        "a:realm.4",
-        "a:realm.5",
-        "a:realm.6",
-        "a:trust-13",
-        "h:TsLeanProofs.NumberGuardErasure.Specs"
-      ],
-      "axioms": [
-        "Quot.sound",
-        "propext"
-      ],
-      "boundaries": [
-        "model-fault"
-      ],
-      "externals": [
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-        "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-      ],
-      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
-      "hypotheses": [
-        {
-          "binder": "hs",
-          "constant": "TsLeanProofs.NumberGuardErasure.Specs",
-          "externals": [
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74",
-            "TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74"
-          ],
-          "kind": "external",
-          "register": "h:TsLeanProofs.NumberGuardErasure.Specs",
-          "type": "TsLeanProofs.NumberGuardErasure.Specs"
-        }
-      ],
-      "kernelChecked": true,
-      "line": 102,
-      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_zero",
-      "statement": "TsLeanProofs.NumberGuardErasure.Specs →\n  TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int 0) = pure false",
-      "status": "PROVEN"
-    },
-    {
-      "about": [],
-      "assumptions": [],
-      "axioms": [
-        "propext"
-      ],
-      "boundaries": [],
       "externals": [],
       "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 78,
-      "name": "TsLeanProofs.NumberGuardErasure.specs_satisfiable",
-      "statement": "∃ a b c,\n  TsLeanProofs.NumberGuardErasure.IsIntegerSpec a ∧\n    TsLeanProofs.NumberGuardErasure.IsFiniteSpec b ∧ TsLeanProofs.NumberGuardErasure.IsNaNSpec c",
+      "line": 55,
+      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_int",
+      "statement": "∀ {ε : Type} (k : Int), TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int k) = pure (decide (0 < k))",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/number-guard-erasure.ts#isValidPermits"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-20"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 84,
+      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_nan",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits TsLean.JsNum.nan = pure false",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/number-guard-erasure.ts#isValidPermits"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-20"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 63,
+      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_positive",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int 3) = pure true",
+      "status": "PROVEN"
+    },
+    {
+      "about": [
+        "v:apps/number-guard-erasure.ts#isValidPermits"
+      ],
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6",
+        "a:trust-20"
+      ],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [
+        "model-fault"
+      ],
+      "externals": [],
+      "file": "proof/TsLeanProofs/NumberGuardErasure.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 59,
+      "name": "TsLeanProofs.NumberGuardErasure.isValidPermits_zero",
+      "statement": "∀ {ε : Type}, TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (TsLean.JsNum.int 0) = pure false",
       "status": "PROVEN"
     },
     {
@@ -29097,10 +29884,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-16",
-        "a:trust-18",
-        "a:trust-20",
-        "a:trust-22"
+        "a:trust-23",
+        "a:trust-25",
+        "a:trust-27",
+        "a:trust-29"
       ],
       "axioms": [
         "Classical.choice",
@@ -29134,10 +29921,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-16",
-        "a:trust-18",
-        "a:trust-20",
-        "a:trust-22"
+        "a:trust-23",
+        "a:trust-25",
+        "a:trust-27",
+        "a:trust-29"
       ],
       "axioms": [
         "Classical.choice",
@@ -29217,10 +30004,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-17",
-        "a:trust-18",
-        "a:trust-21",
-        "a:trust-22"
+        "a:trust-24",
+        "a:trust-25",
+        "a:trust-28",
+        "a:trust-29"
       ],
       "axioms": [
         "Classical.choice",
@@ -29254,10 +30041,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-17",
-        "a:trust-18",
-        "a:trust-21",
-        "a:trust-22"
+        "a:trust-24",
+        "a:trust-25",
+        "a:trust-28",
+        "a:trust-29"
       ],
       "axioms": [
         "Classical.choice",
@@ -29364,8 +30151,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18",
-        "a:trust-22"
+        "a:trust-25",
+        "a:trust-29"
       ],
       "axioms": [
         "Classical.choice",
@@ -29399,8 +30186,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18",
-        "a:trust-22"
+        "a:trust-25",
+        "a:trust-29"
       ],
       "axioms": [
         "Classical.choice",
@@ -29430,7 +30217,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18"
+        "a:trust-25"
       ],
       "axioms": [
         "Classical.choice",
@@ -29855,10 +30642,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18",
-        "a:trust-19",
-        "a:trust-22",
-        "a:trust-23"
+        "a:trust-25",
+        "a:trust-26",
+        "a:trust-29",
+        "a:trust-30"
       ],
       "axioms": [
         "Classical.choice",
@@ -29892,10 +30679,10 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-18",
-        "a:trust-19",
-        "a:trust-22",
-        "a:trust-23"
+        "a:trust-25",
+        "a:trust-26",
+        "a:trust-29",
+        "a:trust-30"
       ],
       "axioms": [
         "Classical.choice",
@@ -30152,7 +30939,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -30183,7 +30970,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30214,7 +31001,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30245,7 +31032,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30285,7 +31072,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30316,7 +31103,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30347,7 +31134,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30378,7 +31165,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30418,7 +31205,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30449,7 +31236,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30480,7 +31267,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30511,7 +31298,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30542,7 +31329,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30582,7 +31369,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30630,7 +31417,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30678,7 +31465,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30726,7 +31513,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30790,7 +31577,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30830,7 +31617,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30870,7 +31657,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30910,7 +31697,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30941,7 +31728,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -30981,7 +31768,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -31061,7 +31848,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31101,7 +31888,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31149,7 +31936,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31197,7 +31984,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31245,7 +32032,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31309,7 +32096,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31350,8 +32137,8 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24",
-        "a:trust-25"
+        "a:trust-31",
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -31391,7 +32178,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31431,7 +32218,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31471,7 +32258,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31502,7 +32289,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31542,7 +32329,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31622,7 +32409,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31653,7 +32440,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31684,7 +32471,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31715,7 +32502,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31746,7 +32533,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31786,7 +32573,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31817,7 +32604,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31848,7 +32635,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31879,7 +32666,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31919,7 +32706,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31950,7 +32737,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -31981,7 +32768,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -32290,7 +33077,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-25"
+        "a:trust-32"
       ],
       "axioms": [
         "Classical.choice",
@@ -32321,7 +33108,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",
@@ -32465,7 +33252,7 @@
         "a:realm.4",
         "a:realm.5",
         "a:realm.6",
-        "a:trust-24"
+        "a:trust-31"
       ],
       "axioms": [
         "Classical.choice",

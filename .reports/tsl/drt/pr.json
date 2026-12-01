@@ -95,7 +95,7 @@
     },
     {
       "path": "apps/number-guard-erasure.ts",
-      "tsirHash": "fbfba66ccc323c6eeeaf38560f5b0c7a43381f31e5cfd86cef5fdc8a18e24a6f"
+      "tsirHash": "ec6b02eeab9ac554aed4e443045fe414318430960d026a9c01d0b54a01d7656e"
     },
     {
       "path": "apps/payment-port.ts",
@@ -210,14 +210,13 @@
   "totals": {
     "functions": 107,
     "cases": 20803,
-    "agree": 17854,
-    "ok": 17668,
+    "agree": 18608,
+    "ok": 18422,
     "throw": 186,
-    "outOfModel": 2949,
+    "outOfModel": 2195,
     "outside": {
-      "fail:nonIntegral": 1526,
-      "fail:unsafeNumber": 623,
-      "none:external": 800
+      "fail:nonIntegral": 1572,
+      "fail:unsafeNumber": 623
     },
     "divergences": 0,
     "flaky": 0,
@@ -829,13 +828,11 @@
       "seed": 1612822919,
       "cases": 200,
       "distinctInputs": 88,
-      "ok": 0,
+      "ok": 200,
       "throw": 0,
-      "outOfModel": 200,
-      "outside": {
-        "none:external": 200
-      },
-      "outOfModelRatio": 1,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -844,13 +841,13 @@
       "seed": 1204150673,
       "cases": 200,
       "distinctInputs": 142,
-      "ok": 0,
+      "ok": 154,
       "throw": 0,
-      "outOfModel": 200,
+      "outOfModel": 46,
       "outside": {
-        "none:external": 200
+        "fail:nonIntegral": 46
       },
-      "outOfModelRatio": 1,
+      "outOfModelRatio": 0.23,
       "divergences": 0,
       "harness": 0
     },
@@ -859,13 +856,11 @@
       "seed": 1277623598,
       "cases": 200,
       "distinctInputs": 27,
-      "ok": 0,
+      "ok": 200,
       "throw": 0,
-      "outOfModel": 200,
-      "outside": {
-        "none:external": 200
-      },
-      "outOfModelRatio": 1,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -874,13 +869,11 @@
       "seed": 1311226492,
       "cases": 200,
       "distinctInputs": 26,
-      "ok": 0,
+      "ok": 200,
       "throw": 0,
-      "outOfModel": 200,
-      "outside": {
-        "none:external": 200
-      },
-      "outOfModelRatio": 1,
+      "outOfModel": 0,
+      "outside": {},
+      "outOfModelRatio": 0,
       "divergences": 0,
       "harness": 0
     },
@@ -1793,16 +1786,7 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     }
   ],
-  "warnings": [
-    "v:apps/number-guard-erasure.ts#clampDepth: 100 % of the cases are outside the model (none:external 200): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/number-guard-erasure.ts#clampDepth: no case agreed on a value (nothing was compared)",
-    "v:apps/number-guard-erasure.ts#isBoundedValue: 100 % of the cases are outside the model (none:external 200): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/number-guard-erasure.ts#isBoundedValue: no case agreed on a value (nothing was compared)",
-    "v:apps/number-guard-erasure.ts#isInvalidPermits: 100 % of the cases are outside the model (none:external 200): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/number-guard-erasure.ts#isInvalidPermits: no case agreed on a value (nothing was compared)",
-    "v:apps/number-guard-erasure.ts#isValidPermits: 100 % of the cases are outside the model (none:external 200): add preconditions or SMT inputs (T-PS-05)",
-    "v:apps/number-guard-erasure.ts#isValidPermits: no case agreed on a value (nothing was compared)"
-  ],
+  "warnings": [],
   "blindSpots": [
     "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
     "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",

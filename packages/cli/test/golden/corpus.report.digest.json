@@ -54,13 +54,12 @@
     "a:trust-8": "any",
     "a:trust-9": "numberInput",
     "b:model-fault": "model-boundary",
-    "d:fixture.apps/permission-provenance.ts": "fixture-deviation",
-    "h:TsLeanProofs.NumberGuardErasure.Specs": "external-hypothesis"
+    "d:fixture.apps/permission-provenance.ts": "fixture-deviation"
   },
   "report": {
-    "bytes": 1132833,
+    "bytes": 1112701,
     "format": "tsl-report/1",
-    "sha256": "3a7ad657cb5677274de294b0ac82c56d52057de65643928500f8d58ef0594913"
+    "sha256": "5846b6f426543c06501ee344cc3570762a83feab5df0914dec80bbab81da5ee7"
   },
   "steps": {
     "audit": "pass",
@@ -75,10 +74,10 @@
     "declarationsWithProvenTheorems": 155,
     "extracted": 277,
     "extractionRefused": 75,
-    "proven": 586,
-    "theorems": 586,
-    "theoremsAboutNoDeclaration": 116,
-    "theoremsWithExternalHypotheses": 20,
+    "proven": 582,
+    "theorems": 582,
+    "theoremsAboutNoDeclaration": 112,
+    "theoremsWithExternalHypotheses": 0,
     "translated": 277,
     "translationRefused": 0,
     "unproven": 0
@@ -351,12 +350,9 @@
     "TsLeanProofs.NumberGuardErasure.isBoundedValue_int": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isBoundedValue_of_finite": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isBoundedValue_of_not_finite": "PROVEN",
-    "TsLeanProofs.NumberGuardErasure.isFiniteSpec_satisfiable": "PROVEN",
-    "TsLeanProofs.NumberGuardErasure.isIntegerSpec_satisfiable": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isInvalidPermits_eq": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isInvalidPermits_int": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isInvalidPermits_is_negation": "PROVEN",
-    "TsLeanProofs.NumberGuardErasure.isNaNSpec_satisfiable": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isValidPermits_eq": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isValidPermits_frac": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isValidPermits_guard_not_erased": "PROVEN",
@@ -364,7 +360,6 @@
     "TsLeanProofs.NumberGuardErasure.isValidPermits_nan": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isValidPermits_positive": "PROVEN",
     "TsLeanProofs.NumberGuardErasure.isValidPermits_zero": "PROVEN",
-    "TsLeanProofs.NumberGuardErasure.specs_satisfiable": "PROVEN",
     "TsLeanProofs.PermissionKey.colon_units": "PROVEN",
     "TsLeanProofs.PermissionKey.grantOf_eq": "PROVEN",
     "TsLeanProofs.PermissionKey.grantOf_injective": "PROVEN",
