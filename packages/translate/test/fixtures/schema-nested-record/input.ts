@@ -46,12 +46,15 @@ export const cuVal = (n: number): number => {
   return c._tag === "C" ? c.m.length + c.k : c.d.length
 }
 const TV = Schema.TaggedStruct("V", { inner: TB, v: Schema.Number })
-const TY = Schema.TaggedStruct("Z", { m: Schema.Number })
+// TE is no union's member: the field `extra` is the anonymous record of
+// TE's fields AND its cooked `_tag`, as the checker path maps `TE.Type`.
+const TE = Schema.TaggedStruct("E", { e: Schema.Number })
+const TY = Schema.TaggedStruct("Z", { m: Schema.Number, extra: TE })
 const VU = Schema.Union([TV, TY])
 export type VU = typeof VU.Type
 export const vuOf = (n: number): VU => {
   if (n === 0) return { _tag: "V", inner: { _tag: "C", m: "abcd", k: n + 5 }, v: n + 2 }
-  return { _tag: "Z", m: n }
+  return { _tag: "Z", m: n, extra: { _tag: "E", e: n * 3 } }
 }
 export const vuVal = (n: number): number => {
   const w = vuOf(n)
@@ -61,8 +64,20 @@ export const vuInnerTag = (n: number): string => {
   const w = vuOf(n)
   return w._tag === "V" ? w.inner._tag : "none"
 }
+export const vuExtra = (n: number): number => {
+  const w = vuOf(n)
+  return w._tag === "Z" ? (w.extra._tag === "E" ? w.extra.e : -1) : -2
+}
 export const vuInner = (s: string): VU => ({ _tag: "V", inner: { _tag: "C", m: s, k: 1 }, v: 0 })
 export const vuMade = (s: string): number => {
   const w = vuInner(s)
   return w._tag === "V" ? w.inner.m.length : -1
 }
+
+// Outside the subset: a TaggedStruct FIELD whose tag is no literal leaves
+// the alias refused, located (never silent).
+const Tag = "N"
+const TN = Schema.TaggedStruct(Tag, { n: Schema.Number })
+const TQ = Schema.TaggedStruct("Q", { inner: TN })
+const QU = Schema.Union([TQ, TD])
+export type QU = typeof QU.Type
