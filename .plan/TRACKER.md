@@ -390,3 +390,11 @@ Sizes: S = 116, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
+
+## Active in .tasks
+
+> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
+
+| ID | Task | Status | Owner | Touches |
+|---|---|---|---|---|
+| [T-TRK-39](../.tasks/epics/TRK/tasks/T-TRK-39-run-check-step-mode.md) | node scripts/run-check.mjs --step <name>... runs only the named check-step modules as a PARTIAL run (exit 3 unless TSL_PARTIAL_OK=1), and PROTOCOL §7's pre-review gate names it instead of the one-line import workaround | `claimed` | wf18-impl-T-TRK-39 | `scripts/run-check.mjs`, `tests/run-check-known-failures.test.ts`, `scripts/check-steps/README.md`, `.plan/PROTOCOL.md` |
