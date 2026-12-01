@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "types": [],
+    "allowImportingTsExtensions": true
+  },
+  "files": [
+    "cross-capped-decl.ts",
+    "cross-capped-use.ts"
+  ]
+}

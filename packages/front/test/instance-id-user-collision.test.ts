@@ -58,13 +58,14 @@ describe("an instance never takes the id of a user declaration (T-P6-35)", () =>
   it("the instance's call site does not resolve to the user's declaration: its caller is refused", async () => {
     const { program, outcomes } = await extracted()
     expect(declIds(program)).not.toContain(id("input.ts", "useInstance"))
-    expect(outcomes.find((o) => o.decl === id("input.ts", "useInstance"))?.status).toBe("refused")
+    // Refused at its own call for the refused generic (TSL-E217), not as a call of a generic with instances (TSL-E122).
+    expect(outcomes.find((o) => o.decl === id("input.ts", "useInstance"))).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
   })
 
   it("a generic refused for its instance cap never lends a call site the user's id", async () => {
     const { program, outcomes } = await extracted()
     expect(declIds(program)).not.toContain(id("capped.ts", "useCapped"))
-    expect(outcomes.find((o) => o.decl === id("capped.ts", "useCapped"))?.status).toBe("refused")
+    expect(outcomes.find((o) => o.decl === id("capped.ts", "useCapped"))).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
     // The user's `k__num` is untouched.
     expect(outcomes.find((o) => o.decl === id("capped.ts", "k__num"))?.status).toBe("extracted")
   })
@@ -74,6 +75,25 @@ describe("an instance never takes the id of a user declaration (T-P6-35)", () =>
     expect(outcomes.find((o) => o.decl === id("destructured.ts", "d"))).toMatchObject({ status: "refused", codes: ["TSL-E122"] })
     expect(declIds(program)).not.toContain(id("destructured.ts", "d__str"))
     expect(declIds(program)).not.toContain(id("destructured.ts", "useDestructured"))
+    // A name bound inside a nested pattern (`const { a: { p__str } } = …`) counts too.
+    expect(outcomes.find((o) => o.decl === id("nested.ts", "p"))).toMatchObject({ status: "refused", codes: ["TSL-E122"] })
+    expect(declIds(program)).not.toContain(id("nested.ts", "useNested"))
+  })
+
+  it("the clash is judged in the generic's module, not the caller's: a call from another module is refused too", async () => {
+    const { program, outcomes } = await extracted()
+    expect(outcomes.find((o) => o.decl === id("cross-decl.ts", "m"))).toMatchObject({ status: "refused", codes: ["TSL-E122"] })
+    expect(outcomes.find((o) => o.decl === id("cross-decl.ts", "m__num"))?.status).toBe("extracted")
+    expect(declIds(program)).not.toContain(id("cross-use.ts", "useCross"))
+    expect(outcomes.find((o) => o.decl === id("cross-use.ts", "useCross"))).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
+  })
+
+  it("a capped generic called from another module never lends that call the user's id of the generic's module", async () => {
+    const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.cross-capped.json`, { repoRoot: repositoryRoot() })
+    expect(outcomes.find((o) => o.decl === id("cross-capped-decl.ts", "q"))).toMatchObject({ status: "refused", codes: ["TSL-E122"] })
+    expect(outcomes.find((o) => o.decl === id("cross-capped-decl.ts", "q__num"))?.status).toBe("extracted")
+    expect(declIds(program)).not.toContain(id("cross-capped-use.ts", "useCrossCapped"))
+    expect(outcomes.find((o) => o.decl === id("cross-capped-use.ts", "useCrossCapped"))).toMatchObject({ status: "refused", codes: ["TSL-E217"] })
   })
 
   it("a class or an enum named like an instance reserves its name too", async () => {

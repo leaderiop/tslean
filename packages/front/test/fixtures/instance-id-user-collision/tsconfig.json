@@ -5,12 +5,16 @@
     "moduleResolution": "nodenext",
     "strict": true,
     "noEmit": true,
-    "types": []
+    "types": [],
+    "allowImportingTsExtensions": true
   },
   "files": [
     "input.ts",
     "capped.ts",
     "destructured.ts",
-    "kinds.ts"
+    "nested.ts",
+    "kinds.ts",
+    "cross-decl.ts",
+    "cross-use.ts"
   ]
 }

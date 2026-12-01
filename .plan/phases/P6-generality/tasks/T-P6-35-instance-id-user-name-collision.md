@@ -3,7 +3,7 @@ id: T-P6-35
 title: "A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf27-impl-T-P6-35
 claimed_at: "2026-12-01T09:03:53Z"
 size: S
@@ -26,7 +26,7 @@ ccr: CCR-EL-271
 
 # T-P6-35 — instance ids cannot collide with user declarations
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-28's review (wf24, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -100,3 +100,23 @@ Two different declarations never share a `DeclId`. A monomorphised instance is n
   - [ ] F1 (R1): add a cross-module case to the fixture (a generic and a user `<generic>__<key>` declaration in module A, the call in module B; ideally also one past the instance cap) asserting the generic is refused TSL-E122 and B's caller is refused, not extracted; it must kill R1.
   - [ ] F2 (R3): assert the use-site code, e.g. `useInstance` / `useCapped` outcomes `toMatchObject({ status: "refused", codes: ["TSL-E217"] })`; it must kill R3.
   - [ ] F3 (nit, R2): optionally a nested-pattern name (`const { a: { x__str } } = …`) in `destructured.ts`.
+
+### 2026-12-01T11:40Z · wf27-impl-T-P6-35 · in-progress → review
+- Did (findings of wf27-rev-T-P6-35; test and fixture only, `packages/front/src/mono.ts` unchanged):
+  - [x] F1 (R1): cross-module fixture `cross-decl.ts` (generic `m` + user `m__num`) and `cross-use.ts` (the only call `m(n)`), added to `tsconfig.json` (now `allowImportingTsExtensions`); and the past-the-cap variant `cross-capped-decl.ts` (`q`, 17 tuples, user `q__num`) + `cross-capped-use.ts` (`q(n)`) under its own `tsconfig.cross-capped.json`, so the R1 mutant cannot hide behind the duplicate-id throw there. Tests "the clash is judged in the generic's module, not the caller's…" and "a capped generic called from another module never lends that call the user's id…": the generic refused `TSL-E122`, the user's `<g>__num` extracted, the caller absent from the TSIR and refused `TSL-E217`.
+  - [x] F2 (R3): `useInstance`, `useCapped`, `useCross`, `useCrossCapped` outcomes asserted `toMatchObject({ status: "refused", codes: ["TSL-E217"] })`.
+  - [x] F3 (R2): `nested.ts` (`const { a: { p__str } } = …` beside a generic `p`): `p` refused `TSL-E122`, `useNested` not extracted. In its own module because a second destructuring declaration in `destructured.ts` gave **two outcome rows with one decl `v:…/destructured.ts#anonymous`** (both TSL-E230), which the existing "outcome decls are unique" assertion caught. That is pre-existing module-lowering behaviour (`lower/module.ts`, outside this task's touches, owned by T-P0-70), not caused by this task: reported here for the orchestrator to file, not fixed.
+  - `fixtures/README.md`: this task's own provenance row (added on this branch) lists the new files.
+- Mutations (each alone on `mono.ts`, `npx vitest run packages/front/test/instance-id-user-collision.test.ts`, tree restored after each; `git diff -- packages/front/src/mono.ts` empty):
+  - R1 `declaredByRel.get(relOf(file))` → 9 failed | 5 passed (killed); alone, `-t "capped generic called from another"` → 1 failed: `useCrossCapped` is in the TSIR (the silent wrong translation), not a throw.
+  - R3 `continue` after the clash refusal dropped → 2 failed: "the instance's call site does not resolve…" and "the clash is judged in the generic's module…" (caller got TSL-E122, not TSL-E217). `useCapped` stays TSL-E217 under R3 because the cap check refuses `k` again and `continue`s before `genericDeclIds`.
+  - R2 binding-pattern elements bound only when their name is an identifier → 1 failed: "a name bound by a destructuring declaration counts…" (nested case).
+  - Earlier M1–M13 unchanged (no source change).
+- Acceptance:
+  - `npx vitest run packages/front/test/instance-id-user-collision.test.ts` → exit 0, 14 passed.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → `51 goldens byte-identical`; corpus-lean unchanged (no source change since the previous entry's `138 corpus files byte-identical`).
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, `584 tasks valid (10 warning(s))`. No `spec/` change in this round.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 100 files, 7222 passed. No check-step input changed in this round (only `packages/front/test/**` fixtures, which no corpus, census or golden step reads); the previous entry's step runs stand.
+- No tracker edits on the branch; all changes inside touches (`packages/front/test/fixtures/instance-id-user-collision/**`, the test, `fixtures/README.md`, this file). Load 15 to 20 during the runs.
+- Open: the duplicate `#anonymous` outcome rows for two destructuring declarations of one module (above), to be filed.
