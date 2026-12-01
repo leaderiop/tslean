@@ -100,3 +100,12 @@ export function thisTypedDefault<T = string>(this: T, x: number): number {
 export function callsThisTypedDefault(n: number): number {
   return thisTypedDefault(n)
 }
+
+// A spread argument may reach any parameter, the `this` parameter's type included: refused as well.
+export function thisTypedSpread<T = string>(this: T, x: number): number {
+  return x
+}
+
+export function callsThisTypedSpread(p: [number]): number {
+  return thisTypedSpread(...p)
+}
