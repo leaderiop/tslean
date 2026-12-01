@@ -16,7 +16,9 @@ const raised = new Set([...src.matchAll(/"(E0\d\d)"/g)].map((m) => m[1]));
 for (const m of adapterSrc.matchAll(/\b(E0\d\d)\b/g)) raised.add(m[1]);
 if (raised.size === 0) fail("no diagnostics found in src/extract.ts");
 
-const docCodes = [...doc.matchAll(/E0\d\d/g)].map((m) => m[0]);
+// `TSL-E0xx` codes (R-0 Type input) are EL-COMP-008 codes of the ts-lean
+// front-end, not legacy extractor codes: they are outside this R-4 scan.
+const docCodes = [...doc.matchAll(/(?<!TSL-)E0\d\d/g)].map((m) => m[0]);
 const docSet = new Set(docCodes);
 for (const code of raised) if (!docSet.has(code)) fail(`diagnostic ${code} is raised in src/extract.ts but has no rule row in ${DOC}`);
 for (const code of docSet) if (!raised.has(code)) fail(`rule document names ${code} but src/extract.ts never raises it`);

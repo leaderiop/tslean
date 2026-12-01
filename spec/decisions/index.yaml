@@ -24,7 +24,7 @@ entries:
     status: Accepted
   - id: "ADR-EL-006"
     file: "006-type-valid-input-only.md"
-    title: "Only type-valid input is verified: error-category diagnostics refuse; plugin suggestions are advisory; `strict` is required"
+    title: "Types are an input: only checked, sound-configured types are evidence; error-category diagnostics refuse; plugin suggestions are advisory"
     status: Accepted
   - id: "ADR-EL-007"
     file: "007-jsresult-carrier.md"

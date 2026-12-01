@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.10 (2026-12-01): CCR-EL-262 — T-P6-25 (ADR-EL-006 amendment "Types are an input", clause (e), H-14) adds to §3 that the `a[i]` row holds whatever `noUncheckedIndexedAccess` says: when the flag is off, the checker's bare element type is not evidence, and an index read whose checker type omits `undefined` and whose use needs the element is refused at its site or lowered option-typed. Text only; T-P6-27 implements it. |
 > | Change History | 1.9 (2026-10-08): CCR-EL-224 — T-BLT-15 (C03.16; D-03) states the element-option rule of §3 and emits it. For an array whose elements are `W \| undefined`, `a[i]`, `a.at(i)` and `a.find(f)` read `Option W`, not `Option (Option W)`: an element `undefined` and an index out of range (or a `find` that misses) are the same JavaScript value, so the Lean read of an element, `Option (Option W)`, is joined (`Option.join`) at one point in the translator. Before this change the nested option was loud for a returned result, `?? d`, `x !== undefined` narrowing and a pair, but `const x = a[i]; x === undefined` and `a.at(i) === undefined` elaborated and were silently wrong for an element `undefined` (`isNone` of the outer option). The `Array.at` form is now selected over such an array (the T-BLT-14 refusal is lifted). An element `W \| null` stays outside the model (`null` is not the missing index) and an option of an option is refused TSL-E500. |
 > | Change History | 1.8 (2026-10-08): CCR-EL-223 — T-BLT-14 (C03.15; D-03) gives the `.at()` call its own translator row (§6.3): `xs.at(i)` over an array or a readonly array is the call form `Array.at`, emitted as `TsLean.Array.atIndex` (fallible: a fractional index fails `nonIntegral`), where it was the opaque external; the bracket read `xs[i]` stays `getIndex` and the two constructs are tested side by side on the same inputs (a negative index is `undefined` for `[]` and counts from the end for `.at()`). A tuple receiver, an index that is not a plain number and any other arity stay the opaque external. |
 > | Change History | 1.7 (2026-10-05): CCR-EL-209 — T-BLT-07 (C03.1, C03.2, C03.6; D-03 §8) replaces the registry/row agreement test of §6.3 by a structural guarantee: the translator's facade table (`packages/translate/src/facade.ts`) is keyed by the recorded call form (`libCall.form`) and is complete by type, so a form without a row is a compile error, and the translator no longer re-derives the call shape from the types. No modelled shape changes and the generated Lean is byte-identical. |
@@ -78,6 +79,13 @@ as absent, exactly like JavaScript's string-keyed property lookup missing.
 | `a.length` | `int (List.length xs)` |
 | `a[i]` | the element at canonical index `i` (integer, `0 ≤ i < length`), else `none` (undefined); a `frac` or negative `i` is absent |
 | `a.at(i)` | `int i ≥ 0` reads `i`; negative `int i` reads `length + i`; `nan` truncates to `+0` and reads the first element; out of range → `none`; a `frac` index `fail nonIntegral` (JavaScript truncates it; the model erased its value); the infinities are `none` |
+
+**Unchecked index reads.** The `a[i]` row is the model's semantics whatever
+the project's `noUncheckedIndexedAccess`. When that flag is off, the checker
+types `a[i]` as the bare element type, which is not evidence (ADR-EL-006
+clause (e)): an index read whose checker type omits `undefined` and whose use
+needs the element is refused at its site, or lowered option-typed as in the
+row above, per clause (e) of ADR-EL-006.
 
 `slice` bounds and `at` reuse the `ToIntegerOrInfinity` boundary
 ([ECMA-262 §7.1.5](https://tc39.es/ecma262/#sec-tointegerorinfinity)): `nan`

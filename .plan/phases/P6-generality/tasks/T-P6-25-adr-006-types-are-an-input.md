@@ -17,6 +17,7 @@ touches:
   - "spec/subset/002-supported-subset-v1.md"
   - "spec/components/014-jsarray-semantics.md"
   - "spec/README.md"
+  - "spec/scripts/check-subset-rules.mjs"
 kpis: [TSL-C3]
 adrs: [ADR-EL-006]
 evidence: []

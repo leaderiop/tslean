@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-008 |
-> | Revision | 1.54 |
+> | Revision | 1.55 |
 > | Effective Date | 2026-10-04 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.55 (2026-12-01): CCR-EL-262 — T-P6-25 (ADR-EL-006 amendment "Types are an input", H-14) brings the loader paragraph and two rows in line with the amended ADR. The paragraph states clause (a) (`strict` and every strict-family flag required, one `TSL-E002` per flag that is off, naming it; already produced since CCR-EL-259) and clause (e): `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` are no longer a project-level compiler-option assumption; with a flag off, a construct whose translation rests on a type the flag weakens is lowered from the model or refused at its site. The `TSL-E002` row already names the flag (CCR-EL-259). The `TSL-E100` row covers `any` of every origin (written, JSDoc, `.d.ts`, implicit) and the checker's error type, and states that the message names the origin. This revision changes text only: the loader still records the assumption for the two flags and the `TSL-E100` message does not yet name the origin until T-P6-27 (clause (e), which also allocates the flag-dependent located codes in its lane block) and T-P6-04 (clauses (b), (d)) land. |
 > | Change History | 1.54 (2026-12-01): CCR-EL-259 — T-P6-26 (ADR-EL-006 clause (a), H-14) makes `TSL-E002` per flag. The loader tested only `strict === true`, so a tsconfig with `strict: true` and `strictNullChecks: false` was loaded as strict: the P6 judge-panel probe extracted a function returning `null` under a `number` result, caught downstream only by the translator's `TSL-E512`. With `strict` on, each option of the strict family (`alwaysStrict`, `noImplicitAny`, `noImplicitThis`, `strictBindCallApply`, `strictBuiltinIteratorReturn`, `strictFunctionTypes`, `strictNullChecks`, `strictPropertyInitialization`, `useUnknownInCatchVariables`) is read through the compiler's effective value (on when set `true`, or unset under `strict`), and each one turned off emits its own `TSL-E002` at the project config, naming it, in that sorted order. `strict` off keeps the single `strict must be enabled.` refusal. Producer `packages/front/src/project.ts` (`STRICT_FAMILY_FLAGS`, `strictOptionErrors`); negative tests `packages/front/test/project.test.ts` (one per flag, plus the probe as the fixture `packages/front/test/fixtures/strict-family/repro`). `TSL-E512` stays in the translator as defence in depth. |
 > | Change History | 1.53 (2026-12-01): CCR-EL-258 — T-P0-51 (ADR-EL-012) registers `TSL-E219` in the expression lowering block: the implicit ToString of a non-primitive operand. A template literal `${v}`, a string `+` (`"x" + v`, `v + "x"`) and a string `+=` convert `v` with ToString (ECMA-262 §7.1.17), which on an object is ToPrimitive (§7.1.1): it calls the object's own `toString` / `valueOf`, code the model does not run. Before, the front-end admitted such an operand (a record, an array, a tuple, a `Map`, a `Set`, a function, a discriminated union, or an option of one) and the translator refused it `TSL-E500` or, before that, emitted Lean that did not elaborate; R-ThrowPath did not count it as a throw site because it is not a call. Now `packages/front/src/lower/expr.ts#refuseImplicitToString` refuses it at the operand (also from the `+=` desugar in `lower/stmt.ts`). Primitives, options of them, string enums and aliases of these are kept. A data type that declares its own `toString` / `valueOf` stays `TSL-E310` (checked first). No other code changes. |
 > | Change History | 1.52 (2026-11-30): CCR-EL-252 — T-P2-33 (ADR-EL-010) narrows `TSL-E505` to what a carried `try` cannot carry. A `try` statement that assigns locals declared outside it is translated: its blocks are `do` terms at the error type `ε × σ` (σ the tuple of the carried locals) that rebind the locals as `let mut` copies, declare after every statement assigning one the local instance `TsLean.Carry.tag` of their values (every fallible step that follows then throws with them), throw the pair from a `throw`, and complete with the final values; the handler (`TsLean.tryCatch` at `ε × σ`) and the finalizer (`TsLean.tryFinallyState`) start from the state at the throw, and `TsLean.Carry.run` (or `TsLean.Carry.nest` inside an enclosing carrying `try`) returns the state the enclosing frame rebinds. Still `TSL-E505`: a carried local assigned inside a `Loop.run` loop of the `try`, a carrying `try` that calls a backward function, and a carrying `try` in a backward function. Implemented in `packages/translate/src/stmt.ts` (`emitTry`, `carriedTry`, `loopWrites`) and `lean/TsLean/Loop.lean`; pinned by `packages/translate/test/loops.test.ts` (Node against Lean) and `packages/translate/test/stmt.test.ts`. |
@@ -87,14 +88,17 @@ The project loader MUST classify native TypeScript diagnostics by
 `DiagnosticCategory`, not by numeric-code range. Each native error becomes a
 `TSL-E001` refusal retaining its TypeScript code and located file span. Warnings,
 messages, suggestions, and language-service plugin diagnostics are advisory.
-`strict` is required and its absence emits `TSL-E002` at the project config;
-with `strict` on, every option of the strict family (`alwaysStrict`,
-`noImplicitAny`, `noImplicitThis`, `strictBindCallApply`,
-`strictBuiltinIteratorReturn`, `strictFunctionTypes`, `strictNullChecks`,
-`strictPropertyInitialization`, `useUnknownInCatchVariables`) is required at its
-effective value, and each one turned off emits its own `TSL-E002` naming it;
-missing `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` is recorded
-as a `compilerOption` assumption. API-backed checker and program handles are
+`strict` and every strict-family flag are required (ADR-EL-006 clause (a)):
+`strict` off emits `TSL-E002` at the project config; with `strict` on, every
+option of the strict family (`alwaysStrict`, `noImplicitAny`, `noImplicitThis`,
+`strictBindCallApply`, `strictBuiltinIteratorReturn`, `strictFunctionTypes`,
+`strictNullChecks`, `strictPropertyInitialization`,
+`useUnknownInCatchVariables`) is required at its effective value, and a flag
+that is off emits its own `TSL-E002` at the project config, naming the flag.
+`noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` are handled per
+construct (ADR-EL-006 clause (e)): with a flag off, a construct whose
+translation rests on a type the flag weakens is lowered from the model or
+refused at its site; no `compilerOption` assumption is recorded. API-backed checker and program handles are
 valid only inside the synchronous project callback; the loader closes their
 native process on both normal and exceptional callback exits.
 
@@ -130,7 +134,7 @@ A source file whose syntax nests deeper than 256 levels below the file node is r
 
 | Code | Block | Meaning | Example | Fix hint |
 | --- | --- | --- | --- | --- |
-| `TSL-E100` | types | A value typed `any` cannot be verified in v0. | `TSL-E100 a is typed any` | Give the value a concrete type. |
+| `TSL-E100` | types | A value typed `any` cannot be verified, whatever the origin of the `any`: written, JSDoc, `.d.ts`, or implicit (ADR-EL-006 clause (d)). The checker's error type is refused with it. The message names the origin (T-P6-04 implements the origin; until it lands the message reads `` `any` ``). | `TSL-E100 a is typed any` | Give the value a concrete type. |
 | `TSL-E101` | types | A value typed `unknown` cannot be verified in v0. | `TSL-E101 a is typed unknown` | Narrow the value to a concrete type before it crosses the boundary. |
 | `TSL-E102` | types | A symbol-typed value is outside the verified subset. | `TSL-E102 s is typed symbol` | Use a string or numeric representation instead of `symbol`. |
 | `TSL-E103` | types | The union is not discriminated. | `Union string \| Point has no tag.` | Give every member the same string-literal tag property (prefer `_tag`). |
