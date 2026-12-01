@@ -321,13 +321,14 @@ written `program.tsir.json` states the six assumptions verbatim, in order).
 ## INV-EL-016: A translated loop keeps its JavaScript control flow, or is refused
 
 Every loop the translator emits computes what the JavaScript loop computes:
-a `for…of` over an array or a set is a Lean `for` over its elements; every
+a `for…of` over a collection it lists exactly (today an array or a set) is a
+Lean `for` over its elements, in JavaScript iteration order; every
 other loop is one `TsLean.Loop.run` call whose non-termination is `none`,
 never a value; a `return`, `break` or `continue` that leaves an iteration or a
 `try` block reaches its JavaScript target as an outcome; and the control flow
 no lowering preserves (a jump out of `finally`, a `try` the carried state
 cannot carry, an unrestructurable `switch` `break`, live iteration over an
-array the body mutates, a `for…of` over another value) refuses its
+array the body mutates, a `for…of` over a value it cannot list) refuses its
 declaration instead of being approximated.
 **Source**: `packages/translate/src/stmt.ts` (`emitForOf`: the Lean `for`, or
 `Loop.run` over the rest of the list when a labelled jump from a nested loop
@@ -335,8 +336,8 @@ leaves it; `emitLoop` and `runLoop`: `while`/`do…while`/`for (;;)` as
 `TsLean.Loop.run` over the carried locals; `jumpLines` and `dispatch`: the
 outcome of a jump and its re-dispatch, with the `TSL-E504` and `TSL-E506`
 refusals; `emitTry`, `carriedTry`, `loopWrites`: the carried `try` and
-`TSL-E505`), `packages/translate/src/expr.ts` (`iterableList`: `TSL-E500`
-for a `for…of` over anything but an array or a set),
+`TSL-E505`), `packages/translate/src/expr.ts` (`iterableList`: the listed
+collections, `TSL-E500` for any other `for…of` iterable),
 `packages/translate/src/funs.ts` (recursion as `partial_fixpoint`, no
 termination synthesis), `lean/TsLean/Loop.lean` (`run`, `Step`, `Ctl`,
 `monotone_run`, `run_eq_none_of_invariant`), and

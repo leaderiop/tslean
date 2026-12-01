@@ -34,10 +34,12 @@ partial definition, and the rest of the module is still translated and built.
 > **DoD:** [Merge gate](../process/definitions-of-done.md#merge-gate)
 
 ```text
-REQUIREMENT: The translator SHALL lower a `for…of` over an array or a set to
-  Lean's `for x in xs do` in `JsResult`, its `break` and `continue` being
+REQUIREMENT: The translator SHALL lower a `for…of` over a finite collection
+  it lists exactly, in JavaScript iteration order (today an array or a set),
+  to Lean's `for x in xs do` in `JsResult`, its `break` and `continue` being
   Lean's, unless a labelled jump from a nested loop leaves it; a `for…of`
-  over any other value SHALL be refused (TSL-E500).
+  over a value it has no such list for SHALL be refused (TSL-E500), never
+  approximated.
 REQUIREMENT: The translator SHALL lower `while`, `do…while`, `for (;;)`, and
   a `for…of` left by a labelled jump from a nested loop, to one call of
   `TsLean.Loop.run` over a function that runs ONE iteration on the loop state
@@ -64,7 +66,10 @@ RECOMMENDED: Prove a property of a `for…of` loop directly (a closed instance
 The two lowerings follow ADR-EL-010: structural finiteness is kept where the
 source has it, and divergence stays possible where it does not. `monotone_run`
 lets a `partial_fixpoint` function call itself from inside a loop body, so no
-per-loop helper definition is emitted. ADR-EL-010 also names "a statically
+per-loop helper definition is emitted. The listed collections are arrays and
+sets today (`iterableList`, `packages/translate/src/expr.ts`); T-P2-36 is to add
+strings (code points) and `Map`s (entries in insertion order), which this
+requirement admits as soon as they are listed exactly. ADR-EL-010 also names "a statically
 bounded range"; TSIR has no range form, so a counted loop is a
 `for (init; test; update)` and is lowered through `TsLean.Loop.run`.
 
