@@ -3,9 +3,9 @@ id: T-P0-51
 title: "Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-P0-51
+claimed_at: 2026-12-01T02:35:26Z
 size: S
 priority: normal
 depends_on: []
@@ -18,7 +18,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-258
 ---
 
 # T-P0-51 — Refuse implicit ToString of a non-primitive
