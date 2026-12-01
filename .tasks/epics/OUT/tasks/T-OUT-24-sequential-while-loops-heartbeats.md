@@ -3,9 +3,9 @@ id: T-OUT-24
 title: "A function with a dozen sequential while loops times out Lean's heartbeats at its def"
 phase: OUT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf23-impl-T-OUT-24
+claimed_at: 2026-12-01T16:54:43Z
 size: M
 priority: normal
 depends_on: [T-P2-33, T-P2-42, T-OUT-21, T-OUT-23, T-P2-36, T-P2-61]
