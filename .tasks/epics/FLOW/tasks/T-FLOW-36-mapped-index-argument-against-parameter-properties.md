@@ -3,7 +3,7 @@ id: T-FLOW-36
 title: "R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`)"
 phase: FLOW
 lane: front
-status: in-progress
+status: review
 owner: wf17-impl-T-FLOW-36
 claimed_at: "2026-12-01T03:18:41Z"
 size: S
@@ -49,8 +49,8 @@ A mapped record argument handed to a parameter that has properties beside its in
 - Rows (refused, with an accepted control and a Node witness): the two calls above; a `Len` control (`{ a: { length: 2 } }`) accepted.
 
 ## Acceptance criteria
-- [ ] `takesOptLenIdx({ a: [1, 2] })` and the `(o: { readonly a: ReadonlyArray<number> })` form are refused TSL-E305 at the argument, at `a`, with a Node witness; the `Len` control stays accepted
-- [ ] Every T-FLOW-11/22/29/33 row unchanged otherwise
+- [x] `takesOptLenIdx({ a: [1, 2] })` and the `(o: { readonly a: ReadonlyArray<number> })` form are refused TSL-E305 at the argument, at `a`, with a Node witness; the `Len` control stays accepted
+- [x] Every T-FLOW-11/22/29/33 row unchanged otherwise
 - [ ] `node scripts/check-plan.mjs` exits 0; the full `pnpm check` exits 0 with the known baseline failures only
 
 ## Out of scope
@@ -58,3 +58,25 @@ A mapped record argument handed to a parameter that has properties beside its in
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T04:45Z · wf17-impl-T-FLOW-36 · in-progress → review
+- Did: `indexRule` (R7, `packages/front/src/lower/call-flows.ts`) now relates each field of a mapped RECORD argument against the parameter's property of that name (when it has one), before the index signatures, which are related as before (a numeric index: the index fields only; arrays and tuples unchanged). The field is related with its checker type (`memberSource`), a flow carries the field name as its path step (`at \`a\``), and a residual there is kept (R9b), as in the index loop. A property whose checker type cannot be read (`typeOfSymbol` undefined: only on a contained checker panic) is a residual, not skipped.
+- Tests (test-first: the 3 refused rows and the relation pin failed on main's code, 4 failed): new describe "a mapped record argument against a parameter with a property beside its index signatures (T-FLOW-36)" in `call-flows.test.ts`: refused `optLenIdxLiteral` (`takesOptLenIdx({ a: [1, 2] })`, span `{ a: [1, 2] }`), `optLenIdxRecord` (`(o: { readonly a: ReadonlyArray<number> }) => takesOptLenIdx(o)`, span `o`), `lenBesideNumIdxArray` (a property beside a NUMERIC index); accepted controls `optLenIdxLenLiteral` (`{ a: { length: 2 } }`), `optLenIdxOtherKey` (`{ b: [1, 2] }`: no property `b`), `lenBesideNumIdxLen`, `lenOrArrayBesideIdx` (`a?: Len | ReadonlyArray<number>`: the field's `number[]` is assignable to the array member, R2); each row with a Node witness (`({ ...[1, 2] }).length === undefined`, a `Len` keeps 2); relation pins (flow at `a`, R7 for the controls, residual "object type the mapper refuses" for `handledBesideIdx`). End to end: `generic-constraint/package` gains `optLenIdxLiteral` / `optLenIdxRecord` (refused TSL-E305) and the control `optLenIdxLen` (extracted) in the T-FLOW-22 end-to-end test (on main's code the two arrays extract: killed by M1 below).
+- Acceptance:
+  - refused rows + `Len` control: `npx vitest run packages/front/test/call-flows.test.ts` → exit 0, 349 passed (T-FLOW-36 block: 8 passed)
+  - T-FLOW-11/22/29/33 rows unchanged: same run, no existing row edited (only the end-to-end lists gained the three new names)
+  - `node scripts/check-plan.mjs` → exit 0 (572 tasks valid; 2 stale-tracker warnings, by design on a branch)
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: the diff touches no scripts/**, package.json, lockfile, lakefile, lean-toolchain, schema.ts or vitest.config)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0; check-step `12-fixture-types` → exit 0 (baseline matches).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 96 files, 7147 passed; check-steps one at a time: `71-census-freshness` 0 (fresh), `71-tsir-determinism` 0, `72-tsir-goldens` 0 (51 byte-identical), `73-assumptions` 0, `74-corpus-lean` 0 (138 byte-identical; so 75/76 inputs unchanged).
+- Implementer mutations (each run on the whole `call-flows.test.ts`):
+  - M1 skip every property (`if (property === undefined) continue` → `continue`) → 5 failed: the 3 refused rows, the relation pin, the T-FLOW-22 end-to-end test
+  - M2 drop the property flow's `return` → same 5 failed
+  - M3 drop the property residual (`residual ??= verdict`) → relation pin (`handledBesideIdx` residual) failed
+  - M4 no path step (`below(verdict, field.name)` → `verdict`) → 4 failed (the `at \`a\`` message and the `path: "a"` pins)
+  - M6 no checker source for the field (`memberSource(…)` → `undefined`) → `lenOrArrayBesideIdx` row and relation pin failed
+  - M5 SURVIVOR, equivalent on reachable inputs: `type === undefined ? residualOf(walk, param)` → `related("R7")`. `adapter.typeOfSymbol` returns undefined only when the checker call panics (`contain(..., undefined)` in `tsapi.ts`); no fixture makes the checker panic on a property's type. The conservative residual is kept on purpose (fieldRule `continue`s there instead).
+  - M7 (not a guard; the `records.length === 0 ? [] :` short-cut before `properties(param)`) → no failure: equivalent (with no records the property loop has no field to look up).
+- Deviations: none in scope. `git diff --stat main...HEAD`: 6 files, all inside `touches` (task file + call-flows.ts, call-flows.test.ts, fixtures/call-flows/input.ts, generic-constraint/package/{index.d.ts,input.ts}); no tracker edit on the branch.
+- Load: `cat /proc/loadavg` → 5.70 7.60 9.44 during the runs; no flake seen.
+- Open: none. / Next: reviewer §9 (full `pnpm check` once).
