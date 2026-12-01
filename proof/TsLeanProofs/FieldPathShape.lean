@@ -23,9 +23,12 @@ constructor half (`parseFieldPath`, `shapeOf`, `compareFieldPaths`).
   theorem here takes a premise about one (T-P2-11i stated them under the named
   premises `ExtEvery`/`ExtSlice`, now gone).
 * All corpus functions here are generic in the fault type `ε` (nothing throws),
-  and so is every statement.  The only fault sources
-  are the erased `frac` (`JsNum.strictEq`/`lt` on two `frac`s, or `frac` against
-  an int) and `shapeOf` on an empty split.
+  and so is every statement.  The only fault source
+  is the erased `frac` (`JsNum.strictEq`/`lt` on two `frac`s, or `frac` against
+  an int).  The corpus is checked with `noUncheckedIndexedAccess` on (T-P6-27),
+  so the index reads `b[i]` and `segments[segments.length - 1]` are
+  option-typed and compared as options: an out-of-range read is `none`, not a
+  model fault (`shapeOf` on an empty split no longer faults).
 * `reach` is a `JsNum`: NaN and `frac` are representable, so the legacy
   `Option Nat` order (`reachLt`) does not exist here.  No trichotomy or `omega`
   is used on `JsNum`; statements carry `≠ .nan` premises or case on the five
@@ -64,10 +67,14 @@ variable {ε : Type}
 `i`, against the other path `q`. -/
 private abbrev cb (q : List JsString) : JsString → JsNum → JsResult ε Bool :=
   fun (segment : JsString) (i : JsNum) => do
-    let idx_some ← (TsLean.Array.getIndex q i).getDM (TsLean.failModel TsLean.ModelError.unsupported)
-    pure (segment == idx_some)
+    pure (segment == TsLean.Array.getIndex q i)
 
 theorem beq_dec (a b : JsString) : (a == b) = decide (a = b) := by
+  by_cases h : a = b <;> simp [h]
+
+/-- The emitted comparison of an option-typed index read against a string
+(`noUncheckedIndexedAccess` on: `xs[i]` is `JsString | undefined`). -/
+theorem some_beq_dec (a b : JsString) : (some a == some b) = decide (a = b) := by
   by_cases h : a = b <;> simp [h]
 
 /-- `everyIdxFromM` with the emitted callback compares `xs` against `q` from
@@ -89,7 +96,7 @@ theorem everyIdxFromM_cb {q : List JsString} :
       have hkl : (k : Int) < (q.length : Int) := by exact_mod_cast hlt
       simp [TsLean.Array.getIndex, TsLean.Array.canonicalIndex?, hk0, hkl]
     have hcb : cb (ε := ε) q x (JsNum.int (k : Int)) = pure (x == q[k]) := by
-      simp [cb, hat, Option.getDM]
+      simp [cb, hat, beq_dec]
     simp only [TsLean.Array.everyIdxFromM, hcb, pure_bind, hd, List.isPrefixOf_cons_cons]
     by_cases hx : (x == q[k]) = true
     · simp only [hx, ite_true, Bool.true_and]
@@ -323,15 +330,13 @@ theorem compareShapes_symm (a b : Record_SpecShape)
 theorem shapeOf_reach (spec : JsString) (s : Record_SpecShape)
     (h : shapeOf (ε := ε) spec = pure s) : s.reach = .int 1 ∨ s.reach = .posInf := by
   simp only [shapeOf, Spec.bind_eq_pure_iff] at h
-  obtain ⟨segs, -, k, -, t, -, h⟩ := h
+  obtain ⟨segs, -, k, -, h⟩ := h
   split at h
   · simp only [Spec.bind_eq_pure_iff] at h
     obtain ⟨_, -, _, -, h⟩ := h
     have := Spec.pure_inj.1 h
     subst this; simp
-  · simp only [Spec.bind_eq_pure_iff] at h
-    obtain ⟨_, -, h⟩ := h
-    split at h
+  · split at h
     · simp only [Spec.bind_eq_pure_iff] at h
       obtain ⟨_, -, _, -, h⟩ := h
       have := Spec.pure_inj.1 h
@@ -380,7 +385,7 @@ theorem shapeOf_of_split (spec t : JsString) (init : List JsString)
     exact this
   unfold shapeOf
   rw [hp, pure_bind]
-  simp only [hsub, getIndex_last, pure_bind, Option.getDM_some, beq_dec]
+  simp only [hsub, getIndex_last, pure_bind, some_beq_dec]
   by_cases h1 : t = JsString.ofUtf16 "*"
   · subst h1
     simp only [decide_true, ite_true, JsNum.neg_int, pure_bind, slice_dropLast,

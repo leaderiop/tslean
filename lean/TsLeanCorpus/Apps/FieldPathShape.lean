@@ -76,6 +76,27 @@ def parseFieldPath {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε (Li
   do
     let split_14 ← TsLean.JsString.split spec (some (TsLean.JsString.ofUtf16 ".")) none
     return split_14
+def shapeOf {ε : Type} (spec : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape :=
+  do
+    let parseFieldPath_15 ← TsLeanCorpus.Apps.FieldPathShape.parseFieldPath spec
+    let segments := parseFieldPath_15
+    let sub_16 ← TsLean.JsNum.sub (TsLean.Array.length segments) (TsLean.JsNum.int 1)
+    let terminal := TsLean.Array.getIndex segments sub_16
+    if (terminal == (TsLean.JsString.ofUtf16 "*")) then
+      let neg_17 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
+      let slice_18 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_17
+      return ({ path := slice_18, reach := (TsLean.JsNum.int 1) } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
+    if (terminal == (TsLean.JsString.ofUtf16 "**")) then
+      let neg_19 ← TsLean.JsNum.neg (TsLean.JsNum.int 1)
+      let slice_20 ← TsLean.Array.slice segments (TsLean.JsNum.int 0) neg_19
+      return ({ path := slice_20, reach := TsLean.JsNum.posInf } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
+    return ({ path := segments, reach := TsLean.JsNum.posInf } : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape)
+def compareFieldPaths {ε : Type} (specA : TsLean.JsString) (specB : TsLean.JsString) : TsLean.JsResult ε TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessAEqualIncomparable :=
+  do
+    let shapeOf_21 ← TsLeanCorpus.Apps.FieldPathShape.shapeOf specA
+    let shapeOf_22 ← TsLeanCorpus.Apps.FieldPathShape.shapeOf specB
+    let compareShapes_23 ← TsLeanCorpus.Apps.FieldPathShape.compareShapes shapeOf_21 shapeOf_22
+    return compareShapes_23
 end TsLeanCorpus.Apps.FieldPathShape
 
 namespace TsLeanCorpus.Apps.FieldPathShape

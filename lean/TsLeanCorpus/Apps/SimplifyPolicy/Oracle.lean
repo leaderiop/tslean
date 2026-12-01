@@ -34,13 +34,20 @@ def entry_3 : TsLean.Oracle.Entry
       let x1 ← (TsLean.Oracle.decEnum ["First", "Intersection", "Union"]) a1
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLeanCorpus.Apps.SimplifyPolicy.Codec.enc_Union_Policy) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SimplifyPolicy.flattenOneAnyOf (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/simplify-policy.ts#simplify`. -/
+def entry_4 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLeanCorpus.Apps.SimplifyPolicy.Codec.dec_Union_Policy a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.SimplifyPolicy.Codec.enc_Union_Policy TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.SimplifyPolicy.simplify (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
   ("v:apps/simplify-policy.ts#flattenAllOf", entry_0),
   ("v:apps/simplify-policy.ts#flattenAnyOf", entry_1),
   ("v:apps/simplify-policy.ts#flattenOneAllOf", entry_2),
-  ("v:apps/simplify-policy.ts#flattenOneAnyOf", entry_3)
+  ("v:apps/simplify-policy.ts#flattenOneAnyOf", entry_3),
+  ("v:apps/simplify-policy.ts#simplify", entry_4)
 ]
 
 end TsLeanCorpus.Oracle.Apps.SimplifyPolicy

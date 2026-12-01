@@ -1,24 +1,25 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.grantsWhole",
+      "leanLine": 14,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 21,
+        "end": 4835,
+        "file": "apps/field-path-project.ts",
+        "line": 86,
+        "start": 4667
+      },
+      "tsirId": "v:apps/field-path-project.ts#grantsWhole"
+    }
+  ],
   "module": "apps/field-path-project.ts",
   "refused": [
     {
       "codes": [
-        "TSL-E246"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 4836,
-        "file": "apps/field-path-project.ts",
-        "line": 86,
-        "start": 4647
-      },
-      "tsirId": "v:apps/field-path-project.ts#grantsWhole"
-    },
-    {
-      "codes": [
-        "TSL-E246"
+        "TSL-E313"
       ],
       "reporter": "front",
       "ts": {

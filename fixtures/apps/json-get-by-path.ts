@@ -40,7 +40,7 @@ const getByPathAt = (current: unknown, parts: ReadonlyArray<string>, i: number):
   if (i >= parts.length) return current
   if (isPlainObject(current)) {
     if (typeof current === "object" && current !== null && !Array.isArray(current)) {
-      const part = parts[i]
+      const part = parts[i]!
       if (!Object.hasOwn(current, part)) return undefined
       return getByPathAt(current[part], parts, i + 1)
     }

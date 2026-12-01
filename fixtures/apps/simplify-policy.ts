@@ -115,14 +115,14 @@ export const simplify = (policy: Policy): Policy => {
       const simplified = policy.policies.map((child) => simplify(child));
       const flattened = flattenAllOf(simplified, policy.fieldStrategy);
       return flattened.length === 1
-        ? flattened[0]
+        ? flattened[0]!
         : { _tag: "AllOf", policies: flattened, fieldStrategy: policy.fieldStrategy };
     }
     case "AnyOf": {
       const simplified = policy.policies.map((child) => simplify(child));
       const flattened = flattenAnyOf(simplified, policy.fieldStrategy);
       return flattened.length === 1
-        ? flattened[0]
+        ? flattened[0]!
         : { _tag: "AnyOf", policies: flattened, fieldStrategy: policy.fieldStrategy };
     }
   }

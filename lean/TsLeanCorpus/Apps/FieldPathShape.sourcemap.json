@@ -48,6 +48,20 @@
     },
     {
       "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths",
+      "leanLine": 94,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 2967,
+        "file": "apps/field-path-shape.ts",
+        "line": 63,
+        "start": 2873
+      },
+      "tsirId": "v:apps/field-path-shape.ts#compareFieldPaths"
+    },
+    {
+      "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.compareShapes",
       "leanLine": 57,
       "spanSource": "tsir",
@@ -101,38 +115,23 @@
         "start": 1784
       },
       "tsirId": "v:apps/field-path-shape.ts#samePath"
-    }
-  ],
-  "module": "apps/field-path-shape.ts",
-  "refused": [
-    {
-      "codes": [
-        "TSL-E217"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2967,
-        "file": "apps/field-path-shape.ts",
-        "line": 63,
-        "start": 2840
-      },
-      "tsirId": "v:apps/field-path-shape.ts#compareFieldPaths"
     },
     {
-      "codes": [
-        "TSL-E246"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathShape.shapeOf",
+      "leanLine": 79,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 24,
         "end": 1765,
         "file": "apps/field-path-shape.ts",
         "line": 29,
-        "start": 1380
+        "start": 1403
       },
       "tsirId": "v:apps/field-path-shape.ts#shapeOf"
     }
   ],
+  "module": "apps/field-path-shape.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

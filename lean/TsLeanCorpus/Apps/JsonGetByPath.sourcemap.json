@@ -9,10 +9,10 @@
       "reporter": "front",
       "ts": {
         "column": 1,
-        "end": 2880,
+        "end": 2881,
         "file": "apps/json-get-by-path.ts",
         "line": 52,
-        "start": 2738
+        "start": 2739
       },
       "tsirId": "v:apps/json-get-by-path.ts#getByPath"
     },
@@ -23,7 +23,7 @@
       "reporter": "front",
       "ts": {
         "column": 1,
-        "end": 2736,
+        "end": 2737,
         "file": "apps/json-get-by-path.ts",
         "line": 39,
         "start": 2281

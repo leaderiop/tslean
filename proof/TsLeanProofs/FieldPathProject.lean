@@ -99,7 +99,7 @@ theorem grantsWhole_eq (tails : List (List JsString)) :
     · intro t
       rcases t with _ | ⟨s, _ | ⟨s', t'⟩⟩
       · simp [isStarStarTail, JsNum.strictEq, Array.length, empty_ne_starstar]
-      · simp [isStarStarTail, JsNum.strictEq, Array.length, getIndex_zero, Option.getDM]
+      · simp [isStarStarTail, JsNum.strictEq, Array.length, getIndex_zero]
       · have : ¬ ((t'.length : Int) + 1 + 1 = 1) := by omega
         simp [isStarStarTail, JsNum.strictEq, Array.length, this, empty_ne_starstar]
   · simp

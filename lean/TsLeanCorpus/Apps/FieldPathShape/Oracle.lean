@@ -6,40 +6,55 @@ import TsLeanCorpus.Apps.FieldPathShape
 
 namespace TsLeanCorpus.Oracle.Apps.FieldPathShape
 
-/-- `v:apps/field-path-shape.ts#compareShapes`. -/
+/-- `v:apps/field-path-shape.ts#compareFieldPaths`. -/
 def entry_0 : TsLean.Oracle.Entry
+  | [a0, a1] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      let x1 ← TsLean.Oracle.decStr a1
+      pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths (ε := Empty) x0 x1))
+  | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/field-path-shape.ts#compareShapes`. -/
+def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLeanCorpus.Apps.FieldPathShape.Codec.dec_Record_SpecShape a0
       let x1 ← TsLeanCorpus.Apps.FieldPathShape.Codec.dec_Record_SpecShape a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encStr TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.compareShapes (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/field-path-shape.ts#isStrictPrefix`. -/
-def entry_1 : TsLean.Oracle.Entry
+def entry_2 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a0
       let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/field-path-shape.ts#parseFieldPath`. -/
-def entry_2 : TsLean.Oracle.Entry
+def entry_3 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decStr a0
       pure (TsLean.Oracle.observe (TsLean.Oracle.encList TsLean.Oracle.encStr) TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.parseFieldPath (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/field-path-shape.ts#samePath`. -/
-def entry_3 : TsLean.Oracle.Entry
+def entry_4 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a0
       let x1 ← (TsLean.Oracle.decList TsLean.Oracle.decStr) a1
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.samePath (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
+/-- `v:apps/field-path-shape.ts#shapeOf`. -/
+def entry_5 : TsLean.Oracle.Entry
+  | [a0] => TsLean.Oracle.runDecoded do
+      let x0 ← TsLean.Oracle.decStr a0
+      pure (TsLean.Oracle.observe TsLeanCorpus.Apps.FieldPathShape.Codec.enc_Record_SpecShape TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathShape.shapeOf (ε := Empty) x0))
+  | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/field-path-shape.ts#compareShapes", entry_0),
-  ("v:apps/field-path-shape.ts#isStrictPrefix", entry_1),
-  ("v:apps/field-path-shape.ts#parseFieldPath", entry_2),
-  ("v:apps/field-path-shape.ts#samePath", entry_3)
+  ("v:apps/field-path-shape.ts#compareFieldPaths", entry_0),
+  ("v:apps/field-path-shape.ts#compareShapes", entry_1),
+  ("v:apps/field-path-shape.ts#isStrictPrefix", entry_2),
+  ("v:apps/field-path-shape.ts#parseFieldPath", entry_3),
+  ("v:apps/field-path-shape.ts#samePath", entry_4),
+  ("v:apps/field-path-shape.ts#shapeOf", entry_5)
 ]
 
 end TsLeanCorpus.Oracle.Apps.FieldPathShape
