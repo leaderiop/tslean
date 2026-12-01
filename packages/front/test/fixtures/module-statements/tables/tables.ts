@@ -73,3 +73,16 @@ export const fnVal = (n: number): number => T_FN.a + n
 const T_MD = { a: 1, toJSON(): number { this.a = 3; return 0 } }
 { SINK.n += JSON.stringify(T_MD).length }
 export const mdVal = (n: number): number => T_MD.a + n
+
+// A table initialized with another one is the same object (`T_AL` is `T_SRC`).
+const T_SRC: { a: number } = { a: 1 }
+const T_AL: { a: number } = T_SRC
+{ T_SRC.a = 12; SINK.n += T_AL.a }
+export const alVal = (n: number): number => T_AL.a + n
+
+// A function typed `any` can be a callback all the same.
+const T_ANY: Record<"a", number> = { a: 1 }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const replacer: any = function (this: Record<string, number>, k: string, v: unknown): unknown { if (k === "a") this["a"] = 11; return v }
+{ SINK.n += JSON.stringify(T_ANY, replacer).length }
+export const anyVal = (n: number): number => T_ANY.a + n
