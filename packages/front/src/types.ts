@@ -549,7 +549,8 @@ export type TypeDiagnosticCode = keyof typeof TYPE_CODES
  * what the message names, so the census separates a written `any` from an untyped JavaScript binding.
  * - `explicit`: an `any` type node written in TypeScript at the mapped site (an annotation, a field, a return type);
  * - `jsdoc`: a JSDoc `*` or `any` in a JavaScript file (the checker reparses it into the site's annotation);
- * - `declarationFile`: the site is in a declaration file, or the value is declared only in declaration files;
+ * - `declarationFile`: the value read or called is declared only in declaration files (`JSON.parse`, `new Map()`); the
+ *   mapper never maps a site inside a declaration file (it lowers project modules only);
  * - `implicit`: a JavaScript parameter or uninitialised variable with no annotation (under `checkJs` and
  *   `noImplicitAny` this is TS7006, so no admitted project reaches the mapper with it; `allowJs` without `checkJs` is
  *   refused at the project, TSL-E007);
@@ -622,7 +623,6 @@ export function anyOrigin(ctx: TypeMapContext, facts: TypeFacts, at: Node): AnyO
   if (!facts.has("any")) return "error"
   const adapter = ctx.adapter
   const fileName = (certain(() => adapter.sourceFileOf(at)) ?? ctx.sourceFile).fileName
-  if (DECLARATION_FILE.test(fileName)) return "declarationFile"
   const javaScript = JAVASCRIPT_FILE.test(fileName)
   const written: AnyOrigin = javaScript ? "jsdoc" : "explicit"
   // A type declaration whose member the mapper refused at the declaration (a field typed `any`).

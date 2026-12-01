@@ -1,3 +1,5 @@
+import type { DeclBox } from "./shapes.js"
+
 // Written `any` (an annotation), and `any` that arrives from a declaration file.
 export function takesAny(x: any): number {
   return 1
@@ -35,3 +37,9 @@ export function localParse(s: string): number {
 }
 
 export const fromLib = JSON.parse("1")
+
+export function readsDeclBox(b: DeclBox): number {
+  return 1
+}
+
+export type FromDeclFile = DeclBox

@@ -67,25 +67,34 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
     const { outcomes, anyMessages, projectErrors } = await extract("written", "input.ts")
     expect(projectErrors).toEqual([])
     for (const name of ["takesAny", "returnsAny", "Box", "Ctx"]) expect(outcomes.get(name)).toEqual({ status: "refused", codes: ["TSL-E100"] })
-    expect(anyMessages.get(2)).toBe(message("explicit"))
-    expect(anyMessages.get(6)).toBe(message("explicit"))
-    expect(anyMessages.get(10)).toBe(`interface Box is refused, field value: ${message("explicit")}`)
-    expect(anyMessages.get(14)).toBe(message("explicit"))
+    expect(anyMessages.get(4)).toBe(message("explicit"))
+    expect(anyMessages.get(8)).toBe(message("explicit"))
+    expect(anyMessages.get(12)).toBe(`interface Box is refused, field value: ${message("explicit")}`)
+    expect(anyMessages.get(16)).toBe(message("explicit"))
     expect(outcomes.get("clean")?.status).toBe("extracted")
   })
 
   it("an `any` the value takes from a declaration file is named so: `JSON.parse` of the bundled lib", async () => {
     const { outcomes, anyMessages } = await extract("written", "input.ts")
     expect(outcomes.get("fromLib")).toEqual({ status: "refused", codes: ["TSL-E100"] })
-    expect(anyMessages.get(37)).toBe(message("declarationFile"))
+    expect(anyMessages.get(39)).toBe(message("declarationFile"))
   })
 
-  it("an `any` no annotation at the site writes is reached through another declaration: an inferred return, a local, an ambient interface's field", async () => {
+  it("an `any` no annotation at the site writes is reached through another declaration: an inferred return, an ambient interface's field, a local", async () => {
     const { outcomes, anyMessages } = await extract("written", "input.ts")
     for (const name of ["parse", "readsBox", "localParse"]) expect(outcomes.get(name)).toEqual({ status: "refused", codes: ["TSL-E100"] })
-    expect(anyMessages.get(24)).toBe(message("indirect"))
-    expect(anyMessages.get(28)).toBe(message("indirect"))
-    expect(anyMessages.get(33)).toBe(message("indirect"))
+    expect(anyMessages.get(26)).toBe(message("indirect"))
+    expect(anyMessages.get(30)).toBe(message("indirect"))
+    expect(anyMessages.get(35)).toBe(message("indirect"))
+  })
+
+  it("a field typed `any` in an imported declaration file is reached through another declaration: the mapper never maps a site inside a `.d.ts`", async () => {
+    const { outcomes, anyMessages } = await extract("written", "input.ts")
+    expect(outcomes.get("readsDeclBox")).toEqual({ status: "refused", codes: ["TSL-E100"] })
+    expect(outcomes.get("FromDeclFile")).toEqual({ status: "refused", codes: ["TSL-E100"] })
+    expect(anyMessages.get(41)).toBe(message("indirect"))
+    expect(anyMessages.get(45)).toBe(message("indirect"))
+    expect([...anyMessages.keys()].sort((a, b) => a - b)).toEqual([4, 8, 12, 16, 26, 30, 35, 39, 41, 45])
   })
 
   it("a JSDoc `*` or `any` in checked JavaScript is named JSDoc; a JSDoc-typed function the checker checked extracts", async () => {
