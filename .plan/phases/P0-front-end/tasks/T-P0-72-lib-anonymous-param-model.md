@@ -3,7 +3,7 @@ id: T-P0-72
 title: "`ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf30-impl-T-P0-72
 claimed_at: 2026-12-01T15:10:23Z
 size: S
