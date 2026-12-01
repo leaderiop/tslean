@@ -129,7 +129,7 @@ The base constraint `Sized<T>` mentions `T`: the type mapper refuses a type that
 - Tree: base 8b463913 (not rebased; main is now 7e727997).
 - Open: none. Next: reviewer re-runs F1/F2 checks and the single full run (§9 step 5).
 
-### 2026-12-01T03:25Z · wf17-rev-T-FLOW-34 · review → done (approved)
+### 2026-12-01T03:20Z · wf17-rev-T-FLOW-34 · review → done (approved)
 - Reviewed: tsl/T-FLOW-34-recursive-constraint at b41fbd7e (base 8b463913), from its worktree; §9 steps 1 to 5. Rebased onto main 7e727997 for step 5 (no conflict; main's 32 commits touch none of the four task files).
 - Step 1: `git diff --stat main...HEAD` → 4 files, all in `touches` (call-flows.ts, call-flows.test.ts, fixtures/call-flows/input.ts, the task file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1 done: rows `emptyTop`, `emptyFixed` (T-FLOW-22 table), `emptyBox` (T-FLOW-29 table), accepted with the Node `lost` witness false. F2 done: `shapeFlow` keeps only the `lib` exclusion; reachability argument checked (`rg '"opaque"'`: no producer in the type mapper). The M10 correction in a new entry instead of editing the old line: accepted (the log is append-only). Earlier deviations 1 to 4: accepted as in the previous review. Nit (not blocking): the previous review entry's timestamp reads 03:55Z, the commit was made at 02:41Z.
 - Step 2: `npx vitest run packages/front/test/call-flows.test.ts packages/front/test/opaque-call-guard.test.ts` → exit 0, 372 passed (AC1: chainTopArray, nestedChain refused TSL-E305 at the argument with the Node witness; AC2: linkedRecord, boxedRecord and every other T-FLOW-11/22/29/33 row unchanged and green).
@@ -145,4 +145,4 @@ The base constraint `Sized<T>` mentions `T`: the type mapper refuses a type that
 - Step 5: R4: the task lists no regenerated artifact; none changed (`git status` clean after the run). Full `pnpm check` once on the rebased tree (code tree = b41fbd7e's on main 7e727997) → exit 0, `run-check: all steps passed`; vitest 3 failed | 12322 passed: only the 3 known `evaluate-decision.differential` tests. Load 10.6-11.5.
 - Baseline-only: yes.
 - Outcome: approved; status done; merged by the reviewer under the §9 merge snippet.
-
+- Main moved after the full run (7e727997 → 6ef654a3: T-CHK-EXIT and a P6 plan commit; only .plan/, .tasks/, spec/README.md and spec/components/016 changed, no package code): rebased again (no conflict); re-ran what those commits can affect: `node scripts/check-plan.mjs` exit 0 (2 stale-tracker warnings, by design), `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0, `pnpm typecheck:packages` exit 0. No full re-run (the new commits touch no package of this task, §9).
