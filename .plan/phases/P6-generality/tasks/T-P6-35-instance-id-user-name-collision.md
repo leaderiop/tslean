@@ -12,6 +12,8 @@ depends_on: [T-P6-28]
 human_gate: null
 touches:
   - "packages/front/src/mono.ts"
+  - "packages/front/src/extract.ts"
+  - "spec/README.md"
   - "packages/front/test/instance-id-user-collision.test.ts"
   - "packages/front/test/fixtures/instance-id-user-collision/**"
   - "spec/components/008-tsl-diagnostics.md"
