@@ -1,0 +1,13 @@
+// T-P0-57: a modelled library entry whose call SHAPE the facade does not model
+// (`map` with a `thisArg`) falls back to the opaque external; the module that
+// emits that `extCall` declares the external, in a function, in a nested call,
+// and in a constant's initializer.
+export function mapWithThis(xs: readonly number[], f: (n: number) => number): readonly number[] {
+  return xs.map(f, undefined)
+}
+
+export function nested(s: string): number {
+  return Number.isSafeInteger(s.slice(1).length) ? 1 : 0
+}
+
+export const sliced: string = "abcdef".slice(1)
