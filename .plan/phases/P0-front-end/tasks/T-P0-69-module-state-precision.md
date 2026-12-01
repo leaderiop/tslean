@@ -260,3 +260,21 @@ train: ready
 - Mutations: none new (no source change this round; the census is generated output).
 - Flakes: none. Load 1-min 9–47 (waited for ≤ 24 before the runs).
 - Next: reviewer re-checks (§9) and sets `train: ready` again.
+
+### 2026-12-01T11:25Z · wf28-rev-T-P0-69 · review → review (approved (train))
+- Reviewed branch head `919ad2f6` (base main `e37503fc`), §9 steps 1–5 (train). Round diff vs the approved `5e2678b7`: rebase (the `spec/README.md` Change History cell: CCR-EL-271 stays 1.268, CCR-EL-261 1.269 on top, Revision 1.269; the CCR-EL-261 text is byte-identical to before with the revision masked), the generality census, the `touches` amendment, one acceptance line and the handoff. Code, fixture, test and EL-COMP-005 diff against main is identical to the approved `ebe8b870` against `d3fa4486`, compared with `diff <(git diff d3fa4486 ebe8b870 -- …) <(git diff main HEAD -- …)`. Tracker diff on the branch is empty. Diff is inside `touches`.
+- Deviations accepted: the `touches` amendment `.reports/tsl/census/generality/**` (§6.3, a D-11/D-14 regenerated artifact, R1) and the acceptance line naming the generator and step 88 (R2).
+- The delta is justified. I reproduced it: tempo `src/common.ts:86` `fixedLength` is a `const` object literal of number literals. Every use is `token in fixedLength` (`parse.ts:234`, `common.ts:440`, `:451`, `:452`; the implementer's list omits the last two, which are also `in`) or the primitive read `parse.ts:236`. This is the lookup-table case of EL-COMP-005 §2.1. H-15 (TSL-C3 ≥ 60 %) is untouched.
+- Acceptance re-run: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed. Step 88 (per-module import form) on `919ad2f6` → exit 0. The generator run twice gives no diff (byte-identical). The qadi rows are unchanged (71-census-freshness is fresh at 49/986).
+- Finding-specific mutation: main's census restored on the branch → step 88 exit 1 (`census.json`/`report.md is stale`), so the step kills it. Restored afterwards; `git status` clean.
+- Rebase (step 5): main moved to `5a7ed394` (T-P0-70, train wf23-train-2, which touches `packages/front/src/lower/module.ts` and the generality census). The rebase conflicted only in `census.json` and `report.md`. I resolved it by R4/R5: I took main's census and regenerated it with `node scripts/tsl-census.mjs --corpus generality` on the rebased tree, with no hand edit. The resolution is in the rebased commit `6985f658`; its message still quotes the pre-rebase figures. The delta against the new main is the same single change: tempo 5 → 6 extracted (130 → 129 refused), TSL-E244 55 → 54 declarations, values 37/40 → 38/41 emitted. TSL-C3 moves from 40 to 41 of 962 (4.16 % → 4.26 %), because T-P0-70 changed the denominator.
+- R4: the TSIR goldens are byte-identical (step 72). No Lean corpus or digest is in `touches`. The census was regenerated as above.
+- Pre-merge gate on the rebased tree (`6985f658` on main `5a7ed394`):
+  - `npx vitest run packages/front` → exit 0, 101 files, 7231 passed.
+  - `npx vitest run packages/translate` → exit 0, 98 files, 1154 passed.
+  - Check-steps, one module at a time: 88-census-generality-fresh 0; 71-census-freshness 0 (fresh 49/986, qadi @ a3ac039a); 71-tsir-determinism 0; 72-tsir-goldens 0 (51 byte-identical); 73-assumptions 0 (50 modules, 0 undeclared).
+  - Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` 0 (585 valid; 10 warnings, which are the stale trackers expected on a branch and other tasks' overlap warnings); check-registries/links/ccr 0 (265 registered, 265 cited).
+- Full `pnpm check` not run (§9.1 merge train). The "`pnpm check` exits 0" line is the train's to tick. baseline-only: n/a.
+- Flakes: none. Load (1-min) 13–27 during the review.
+- Verdict: approved (train)
+train: ready
