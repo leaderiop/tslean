@@ -274,3 +274,36 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 - Evidence: worktree `.tmp/front-fix.log`, `translate-fix.log`, `cli-fix.log`, `drt-gate-rerun.log`, `census-main.json`, `step-*.log`; per-library extract JSON in my scratch dir `wf25-impl-T-P6-27-fix/{main,branch}-<lib>.json`
 - Deviations: 7. `.reports/tsl/census/generality/**` added to touches (F3, §6.3; a D-14 regenerated artifact, exempt from overlap and ordering rules). 8. The owner field stays `wf18-impl-T-P6-27` (the claim's owner; this round was run by wf25-impl-T-P6-27, as in the previous entry).
 - Open: the reviewer's observation (pre-existing, both flags on: a `map`-typed index read is emitted as `TsLean.Array.getIndex o k`, which does not elaborate against `JsMap`) is a translator gap outside this task's touches; not filed in this round (a plan commit on `main` for the orchestrator or a translate-lane task). / Next: reviewer §9.
+
+### 2026-12-01T10:50Z · wf25-rev-T-P6-27 · review (approved (train))
+- Reviewed: branch `tsl/T-P6-27-clause-e-flag-types` at e0a6179a (base bc0adfaa), from its worktree, against the F1-F5 checklist of my previous entry; then rebased onto `main` d5661b5a (one conflict, the append-only `fixtures/README.md` provenance table: T-P6-28's two rows and this task's row all kept; head 8a3109b2). Tracker diff vs main empty; diff inside touches (+ the one `SPAWNING_TESTS` entry, §8); not a §7 (a)/(b) diff.
+- Findings: F1-F5 all fixed, each verified independently:
+  - F1/F2: my mutations R8a, R8b, R3a, R3b re-applied alone against `packages/front/test/flag-dependent-types.test.ts` only → all 4 KILLED (omitted-flags run; `namesOfOptional`, `propertyIsEnumerableOfOptional` rows).
+  - F3: `touches` carries `.reports/tsl/census/generality/**` with its R2 acceptance line; on the rebased tree `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (the census merged textually over T-P6-28's regeneration and is fresh, so no R4 regeneration commit was needed); the diff vs main is exactly the handoff's moves (E246 0 → 5: tempo 4, zod 1; E115 6 → 4, E205 15 → 14, E213 58 → 57, E214 16 → 15), TSL-C3 39/949 unchanged.
+  - F4: probe and matrix rows `mapNeedsValue`/`mapOption` agree with the corrected inventory row.
+  - F5: `contextualTypeIsTheRead` limits the contextual type to `return`, call/`new` argument, arrow body. Deviation (a conditional branch read is now refused) accepted: sound, coverage-only loss, recorded in the spec 008 row.
+- Acceptance re-run (rebased tree unless noted):
+  - matrix + DRT agreement: `npx vitest run packages/front/test/flag-dependent-types.test.ts packages/front/test/project.test.ts packages/translate/test/flag-dependent-types.test.ts tests/vitest-projects.test.ts` → exit 0, 72 tests (pre-rebase); post-rebase the three non-project files → 52 passed (project.test.ts passes in the front suite)
+  - `grep -rnw compilerOption packages/front/src` → exit 1; `grep -rln a:compilerOption fixtures/golden .reports packages/cli/test/golden lean/TsLeanCorpus` → exit 1
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `packages/cli/test/verify.test.ts` → 33 passed (digest fresh); check-step 80-drt-pr → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → exit 0 each: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 80-lake-oracle, 80-drt-pr, 88-census-generality-fresh
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries; 240 links; 263 registered, 263 cited)
+  - `pnpm check` → the train's full gate (§9.1)
+- Pre-merge gate (rebased tree 8a3109b2): `npx vitest run packages/front` → 100 files, 7253 passed; `npx vitest run packages/translate` → 99 files, 1157 passed; `npx vitest run packages/cli` → 27 files, 844 passed; check-steps above.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (10 warnings: append-only overlaps on spec/README.md and 008, stale trackers by design); `node scripts/check-lean-axioms.mjs TsLeanCorpus` and `TsLeanProofs` → exit 0, clean; `node scripts/check-fixture-types.mjs` → 0 diagnostics, baseline matches.
+- Reviewer mutations this round (independent, each alone, matrix file only; 11 run, 8 killed, 3 survivors judged):
+  - R8a, R8b, R3a, R3b → killed (above)
+  - Q3 `return` not taken in `contextualTypeIsTheRead` → killed (`returnsOption`, `strOption`, `mapOption`)
+  - Q4 conditional branch taken → killed (`conditionalBranch`)
+  - Q5 default `false` → `true` → killed (`arrayLiteralItem`, `objectLiteralItem`, `conditionalBranch`)
+  - Q6 map receiver skipped like a tuple → killed (`mapNeedsValue`, `mapOption`)
+  - Q1 `NewExpression` argument not taken → SURVIVED; judged equivalent on reachable inputs today and conservative in direction (removing it only refuses more): probe with flags off, `new Error(ss[i])` and `new Box(xs[i])` are refused `TSL-E205`/`TSL-E121` under both flags, `new Set<number | undefined>([xs[i]])` is `TSL-E246` (array literal); no registered constructor takes a scalar `T | undefined` argument.
+  - Q2 arrow parent taken for any child → SURVIVED; equivalent (an index read's only expression child slot of an `ArrowFunction` is its body; a parameter initializer's parent is the `Parameter`).
+  - Q7 callee exclusion removed → SURVIVED; equivalent, as the implementer states (a callee has no contextual type).
+- Nit (not a bounce): the EL-COMP-008 1.56 Change History sentence "Index-signature types stay `TSL-E104`/`TSL-E106` … under either flag" reads as if every index signature were refused; true only of those outside `Record<string, V>` (E104's row), and the `TSL-E246` row now states the map read. Worth a wording fix in a later 008 revision.
+- Open (carried, not filed here): the map index read emitted as `TsLean.Array.getIndex` (translator gap, pre-existing) is for the orchestrator to file.
+- Baseline-only: n/a (the full gate is the train's). Flakes: none this round. Load 19-50 during the review.
+- Tree reviewed: 8a3109b2 (rebased onto d5661b5a).
+- Verdict: approved (train)
+train: ready
