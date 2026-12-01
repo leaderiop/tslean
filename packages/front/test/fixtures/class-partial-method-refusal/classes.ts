@@ -38,7 +38,7 @@ export class Overloaded {
   c(n: number): number { return n + 3 }
 }
 
-/** A method that calls its refused sibling is refused with it (TSL-E217). */
+/** A method that calls its refused sibling is refused too (a call through `this` is TSL-E213 in v0). */
 export class Caller {
   a(n: number): number { return (n as unknown as { y: number }).y }
   b(n: number): number { return this.a(n) + 1 }

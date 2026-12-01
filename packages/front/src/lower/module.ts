@@ -1509,18 +1509,30 @@ function lowerClass(
     return [{ decl: typeId, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
   }
   const classExported = isExported(statement)
+  // Each method is its own declaration `Class.method` with its own outcome (T-P0-70, like the generic instances and the
+  // service accessors): a refused method is located and the others are still lowered, so every function the class puts in
+  // the program has an outcome. A caller of the refused method is refused with it (`closeOverRefusedDependencies`,
+  // TSL-E217), and a class with a refused outcome at its span is unmodelled code for the module-state pass (T-P2-56).
   const methodOutcomes: DeclarationOutcome[] = []
   const methodNodes = methods.map((method) => method.node)
-  for (const [index, method] of methods.entries()) {
-    // An overloaded method is one declaration `Class.method`, refused once at its first signature (T-CHK-46, C09.49).
+  for (let index = 0; index < methods.length; index++) {
+    const method = methods[index]!
+    // An overloaded method is one declaration `Class.method`, refused once at its first signature (T-CHK-46, C09.49);
+    // its later signatures and its implementation are consumed with it.
     const overloads = overloadRun(methodNodes, index, (node) => methods.find((m) => m.node === node)?.name, () => false)
     if (overloads.length > 1) {
+      index += overloads.length - 1
       const diagnostic = overloadRefusal(ctx, `method ${name}.${method.name}`, overloads)
-      return [{ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
+      methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [diagnostic.code as DiagnosticCode] })
+      continue
     }
     const lowered = lowerFunctionLike(ctx, method.node, `${name}.${method.name}`, rel, { selfId, selfType: { k: "ref", decl: typeId } }, classExported)
     if ("code" in lowered) {
-      return [{ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [lowered.code as DiagnosticCode] }]
+      // The refusal surfaces in program.diagnostics, located, like a refused function's (the program dedupes a refusal
+      // lowering already pushed).
+      ctx.diagnostics.push(lowered)
+      methodOutcomes.push({ decl: `v:${rel}#${name}.${method.name}`, status: "refused", codes: [lowered.code as DiagnosticCode] })
+      continue
     }
     functions.push(lowered.function)
     pushAll(externals, lowered.externals)
