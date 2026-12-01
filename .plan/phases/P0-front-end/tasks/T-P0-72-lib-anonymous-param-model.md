@@ -3,7 +3,7 @@ id: T-P0-72
 title: "`ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf30-impl-T-P0-72
 claimed_at: 2026-12-01T15:10:23Z
 size: S
@@ -50,8 +50,8 @@ export function keyCount(): number {
 3. Check the other reflective built-ins R-Exact admits (`Object.entries`, `Object.values`, `JSON.stringify`) over a declared record the same way.
 
 ## Acceptance criteria
-- [ ] `ts-lean extract --project fixtures/ownership/tsconfig.json` exits normally (refusals allowed), and the program above extracts `keyCount`
-- [ ] a test that decodes the extraction and fails before the change
+- [x] `ts-lean extract --project fixtures/ownership/tsconfig.json` exits normally (refusals allowed), and the program above extracts `keyCount`
+- [x] a test that decodes the extraction and fails before the change
 - [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
 
 ## Out of scope
@@ -63,3 +63,25 @@ export function keyCount(): number {
 
 ### 2026-12-01 · wf19-impl-T-P3-09 · created
 - Probe (T-P3-09 worktree at main 391da024, the CLI on a one-file strict project): the program above → uncaught `SchemaError … ["externals"][0]["params"][0]["model"]`, exit 1; the external dumped through `extractProgram` carries `model: "lib:__type"`. Pre-existing; outside T-P3-09's touches. T-P3-09's BDD-S54 therefore asserts only the refusal half of R-Exact through the CLI.
+
+### 2026-12-01T15:35Z · wf30-impl-T-P0-72 · in-progress → review
+- Did: `libTypeFor` (`packages/front/src/types.ts`) spells the model of a member-less object type with a checker symbol as `lib:ts/<symbol name>#type` (was `lib:<symbol name>`, which `LibModelId` rejects): the anonymous `{}` of `keys(o: {})` is `lib:ts/__type#type`, a member-less generic interface `Handle<T> {}` is `lib:ts/Handle#type [T]`. The namespace is the existing type-only one of `lib:ts/never#type` (EL-COMP-011 §10), which `builtinRef` does not parse. Only the id spelling changes; the type stays `lib`. New test `packages/front/test/lib-anonymous-param.test.ts` (6 tests) DECODES every extraction.
+- Choice (instruction 2), for the reviewer. Two other mappings were tried and rejected on evidence:
+  - refusing it (`TSL-E116`, located; an external parameter then becomes `opaque` through `externalParameters`): `packages/front/test/call-flows.test.ts` "a library value inside an object parameter the mapper does not take may hold a record: not vacuous (R8)" and "relates the mapped argument at the property (T-FLOW-36)" failed. `holdsNoRecord` (`call-flows.ts`) falls through to the member walk for a type the mapper refuses, and a member-less type has no members, so `{}` / `Handle<Len>` would be related R8 *vacuously* (holds no record), although `{}` accepts a record. The `lib` result is what makes `reachesRecord` answer "may hold a record". `lower-panic.test.ts` also failed (its census of contained reads). Reverted.
+  - `opaque`: `call-flows.ts` `shapeFlow` documents "The type mapper never yields an `opaque` value" and treats `lib` (not `opaque`) as NOT_APPLICABLE, so it would change flow verdicts. Not taken.
+  - Keeping `lib` leaves every in-memory consumer unchanged: translator `leanType` gives `lib` and `opaque` `TsLean.TslValue`; `reachesRecord`, `shapeFlow`, exactness (`exact.ts`, same-model equality stays injective in the name), `mono.ts` `encodeTypeInstance` (escapes `#`) read it as before. No new code, no spec change (ccr: null).
+- Instruction 3: `Object.entries(c)`, `Object.values(c)` over a declared record (refused `TSL-E100`, the `any` of the `{}` overload, located) and `JSON.stringify(c)` (extracted) decode on main already, each in its own project; they are kept as guards (`it.each`). (A first draft of the test made them fail too, but only because it passed an absolute tsconfig path, which the schema's `project.tsconfig` rejects; fixed by a scratch dir under the repository's gitignored `.tmp` and a repository-relative tsconfig.)
+- Side observation, not changed: a member-less interface declared in ANOTHER module of the project (`import type { Empty }`, `Empty {}`) also reaches `libTypeFor` and is now `lib:ts/Empty#type` (main: the same SchemaError crash). Same-module `Empty` maps to `ref` as before.
+- Acceptance:
+  - `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/ownership/tsconfig.json --out .tmp/own-out` → exit 1 = the `refused > 0` path (negative fixtures), summary `extract: 72 declarations, 24 extracted, 29 refused, 28 error diagnostics`, files written, no SchemaError / internal error (main: uncaught SchemaError); `positive__r-exact-literal.tsir.json` holds `keyCount`, the `keys` parameter `{ k: "lib", model: "lib:ts/__type#type", args: [] }`. The task's one-file program (strict, esnext) → `extract: 2 declarations, 1 extracted, 0 refused, 0 error diagnostics`, exit 0, with and without `--out`.
+  - `npx vitest run packages/front/test/lib-anonymous-param.test.ts` → 6 passed; with `types.ts` at main (stash) → 3 failed (keys, the `{}`/`Handle` parameter, the ownership fixtures), 3 passed (entries/values/stringify guards).
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: the diff touches neither `scripts/**`, `package.json`, the lockfile, lake files nor `packages/tsir/src/schema.ts`, nor `vitest.config.*`).
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (after dropping `relative` from `node:path`, absent from the packages' path shim); `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0; `node scripts/check-plan.mjs` → exit 0, `589 tasks valid` (warnings: stale tracker on the branch by design, the T-P2-61/T-P3-10 active overlap); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → `51 goldens byte-identical`, exit 0.
+- Pre-review gate: `npx vitest run packages/front` → 104 files, 7303 tests passed, exit 0. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one per command: `71-census-freshness` ok, `71-tsir-determinism` ok, `72-tsir-goldens` ok, `73-assumptions` ok, `88-census-generality-fresh` ok (all exit 0). 74/75/76 not run: the goldens are byte-identical, so the translator's input and the Lean corpus are unchanged.
+- Implementer mutations (no guard or branch added; the one changed expression):
+  - model back to `` `lib:${targetName}` `` → killed by "Object.keys over a declared record …", "a declared `{}` parameter and a member-less generic interface …", "the committed ownership fixtures …" (3 failed)
+  - model `lib:ts/object#type` (drop the name: not injective) → killed by the first two (2 failed)
+- `git diff --stat main...HEAD`: the task file, `packages/front/src/types.ts`, `packages/front/test/lib-anonymous-param.test.ts`, all inside touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. New test spawns no process (in-process `extractProgram`), so no `SPAWNING_TESTS` entry.
+- Loads: 13–35 (1-min) during the work; no flaky test seen.
+- Open: none. Next: T-P3-09's BDD-S54 can assert the admitted half of R-Exact through the CLI (`r-exact-literal.ts` extracts).
+
