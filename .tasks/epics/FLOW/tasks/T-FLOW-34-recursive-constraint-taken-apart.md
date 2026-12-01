@@ -3,7 +3,7 @@ id: T-FLOW-34
 title: "A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation"
 phase: FLOW
 lane: front
-status: review
+status: in-progress
 owner: wf17-impl-T-FLOW-34
 claimed_at: 2026-12-01T01:33:31Z
 size: M
@@ -90,3 +90,21 @@ The base constraint `Sized<T>` mentions `T`: the type mapper refuses a type that
 - Open: none filed. Risk: a `relateUnmapped` substitute branch still drops the substitution below a recursive constraint (an argument the mapper does not map yields residuals there, which fall back to the instantiated reading: no lost refusal, no new flow).
 - Next: reviewer runs the single full `pnpm check` (§9 step 5) and samples the Node witnesses; probe the record-shape guard against library interfaces with data properties.
 
+
+### 2026-12-01T03:55Z · wf17-rev-T-FLOW-34 · review → in-progress (changes requested)
+- Reviewed: branch tsl/T-FLOW-34-recursive-constraint at 3e8fb3d0 (base 8b463913), from its worktree; §9 steps 1 to 4. Not rebased, no full run (the outcome is not approve).
+- Step 1: diff stays inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. Deviations: 1 accepted (main parity: a library value at a recursive user shape is accepted on main too; reviewer mutation R3, below, reproduces the Effect breakage without the exclusion); 2 accepted (`sliceableFixed` refused by R1, pinned); 3 accepted; 4 accepted (residual falls back to the instantiated reading).
+- Step 2: `npx vitest run packages/front/test/call-flows.test.ts` → exit 0, 338 passed (rows chainTopArray, chainTopString, sliceableTop, nestedChain, indexedChain refused with the Node `lost` witness; linkedRecord, boxedRecord and the new controls accepted).
+- Step 3, reviewer mutations (call-flows + opaque-call-guard + adapter-effect + effect-adapter-golden, 433 tests):
+  - R1 keep the substitution under an `instantiation` substitute too → survives (equivalent: an instantiation is the caller's type, which mentions no own type parameter).
+  - R2 drop only the `opaque` exclusion in `shapeFlow` → SURVIVES. Not reachable as far as the reviewer can see: `site.mapped` comes only from `scratch.map`, and the type mapper (`types.ts`) never yields `{ k: "opaque" }`.
+  - R3 drop only the `lib` exclusion → killed (6 tests: adapter-effect, effect-adapter-golden, opaque-call-guard Effect.gen).
+  - R12' `found === undefined` → a flow → survives (agrees with the implementer's M12 argument).
+  - M10 again (`properties(param).length > 0` → `>= 0`) → SURVIVES, and the handoff's equivalence argument is REFUTED by a reachable input: `export interface Empty<T> {}` (a phantom type parameter, no property, no index or call signature), `declare function takesEmpty<T extends Empty<T>>(x: T): void; takesEmpty(xs)` with `xs: ReadonlyArray<number>`, and `declare function takesEmptyBox<T extends Len>(x: Empty<T>): void; takesEmptyBox<Len>(xs)`. Branch: both accepted (agrees with the non-generic `takesEmptyFixed(x: Empty<number>)`, accepted). Under M10: both refused TSL-E305 ("into its parameter type Empty<T> …: the value there is an array"). The guard decides these calls and no test pins it.
+  - Test/fixture mutations: `takesReadonlyChain` constraint → `Sized<T>` killed (readonlyChainTop); `chainTopRecord` argument → `ReadonlyArray<number>` killed; `nestedChainRecords` argument → `Xss` killed; `conditionalChain` → `ReadonlyArray<T>` killed.
+  - Throwaway probes (reverted), branch vs main source: tuple, Map, Set and a `SizedLink | ReadonlyArray<number>` union at `Sized<T>`/`Sizey<T>` newly refused (true flows); a class instance with an own `length`, `any`, `Uint8Array`, `Date` accepted on both (Uint8Array and Date are unmapped, their non-generic forms refuse as residuals); an enclosing type parameter `U extends SizedLink` refused as a residual on both (unchanged).
+- Step 4: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (ok); `node scripts/check-plan.mjs` exit 0 (551 valid, 2 stale-tracker warnings, by design on a branch).
+- Findings (to fix before the next review):
+  - [ ] F1 (§7 implementer mutations: a survivor needs a test or a valid equivalence argument). Add rows that pin the `properties.length > 0` guard of `recordShape`: a property-less generic interface (`interface Empty<T> {}`) at the top (`takesEmpty<T extends Empty<T>>(x: T)` with an array) and below it in the declared reading (`takesEmptyBox<T extends Len>(x: Empty<T>)` with an array), both accepted with the Node witness keeping `length`; show M10 is then killed, and correct the M10 line of the handoff (the "index-signature or call-signature type" argument is false for a phantom type parameter).
+  - [ ] F2 (handoff only): record the reviewer's R2 survivor with its equivalence argument (the mapper never yields `opaque` for an argument), or drop the `opaque` half of the exclusion if it is dead.
+- Baseline-only: n/a (no full run: changes requested).
