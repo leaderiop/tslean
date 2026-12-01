@@ -3,7 +3,7 @@ id: T-P6-01b
 title: "Re-admit the generality corpus under D-13: vendor what the rule selects (expected @std/semver@f834d02 and @formkit/tempo@e80e7f2), record each library's D-13 gate config, keep zod unchanged"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf18-impl-T-P6-01b
 claimed_at: 2026-12-01T04:34:38Z
 size: M
@@ -114,3 +114,20 @@ H-14 (owner, 2026-12-01): T-P6-01's two deviations are corrected under criteria 
   2. tempo's gate config sets the two flags to explicit `false` (zod's keeps them implicit and is unchanged): equivalent to the defaults, written so the D-13 §3 outcome is visible in the file.
 - Open: `node scripts/tsl-census.mjs --corpus generality --check` will now report the committed generality census stale (it discovers every `fixtures/generality/*/tsconfig.ts-lean.json`); it is not a `pnpm check` step, and per Instructions 3 / D-13 no census or `ts-lean extract` was run on the new trees here: T-P6-29 regenerates it (with the `controls` group). The tempo upstream `tsconfig.json` (`lib: [es2019, dom]`, `types: [node]`) is vendored as upstream content only; the gate config does not use it.
 - Next: T-P6-28/T-P6-29/T-P6-32/T-P6-03a/b/c can rely on the pins above; T-P6-03a's sources are under `std-semver@f834d02/semver/`, T-P6-03b's under `tempo@e80e7f2/src/`.
+
+### 2026-12-01T06:10Z · wf18-rev-T-P6-01b · review → in-progress (changes requested)
+- Reviewed: branch at b2a146d4 (base b1b736b8), §9 steps 1-4. Tracker diff empty (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → nothing). Files changed are within `touches` + the task file. No vendored source differs from upstream.
+- Reproduced (my own runs, not the implementer's log):
+  - `sh scripts/fetch-generality.sh --verify` → exit 0, all five trees "matches the committed tree", `fetch-generality: OK`.
+  - `node_modules/.bin/tsc -p fixtures/generality/<lib>/tsconfig.ts-lean.json --noEmit` → exit 0 for std-semver@f834d02, tempo@e80e7f2, zod@ca42965, compare-versions@497a7e0, luxon@4262a38.
+  - D-13 §3 two-flag switch (a config extending each gate config with both flags true / false): std-semver 0 / 0 errors → flags on (matches its config); tempo 24 / 0 → off (matches); zod 87 / 0 → off (matches, unchanged).
+  - D-13 §2 line count (the exact `find … | xargs -0 cat | wc -l`): `semver/` 2,231; tempo `src/` 3,424. Equal to D-13 §5.
+  - C4/C5: no non-relative specifier on a non-comment line of any non-test source of either tree (every `@std/*` hit in a non-`_test.ts` file is a ` * ` JSDoc line); no `window|document|navigator|process|Deno|fetch|require` on a code line; both trees still type-check with `lib: ["esnext"]` (no DOM lib) → exit 0, so C4 holds beyond inspection. LICENSE files are MIT and match THIRD_PARTY_NOTICES verbatim.
+  - The kept-tree pin recomputed from the committed tree (`find semver LICENSE -type f | LC_ALL=C sort | shasum …`) = `66f7d1b0…6eb6`, the pinned value.
+- Reviewer probes (scratch copies of the script, ROOT pointed at this worktree, one entry each): (P1) std kept items reduced to `semver` with the same pin → exit 1 KEPT-TREE CHECKSUM MISMATCH; (P3) tempo pinned only by a wrong kept-tree sum → exit 1 KEPT-TREE MISMATCH (tree pin also works for a single-repo entry); (P4) entry with `-|-` → exit 1 "pins no checksum"; (P5) kept-tree guard inverted, fetch mode into a scratch DEST with a wrong pin → original exit 1 and nothing lands, mutant exit 0 and the tree lands (killed; in `--verify` mode the guard is redundant with `diff -r`, as the implementer stated). Survivors: none.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (573 tasks valid, stale-tracker warning expected on a branch); `npx vitest run tests/census-generality.test.ts` → 23 passed; `node scripts/check-fixture-types.mjs` → baseline matches. No check-step reads `fixtures/generality` (grep of `scripts/check-steps/`), so the stale generality census is not a `pnpm check` concern (T-P6-29).
+- Deviations judged: (1) std-semver pinned by the kept-tree sha256 only — accepted: the Deliverables ask for "a checksum of the subtree", the commit SHA + subtree sum fully pins what is vendored, and P1/P5 show the pin is enforced in both modes. (2) tempo's explicit `false` flags — accepted, equivalent to the defaults and D-13 §3-compliant.
+- Findings (changes requested; both are provenance text that contradicts the script, i.e. deviation 1 is not reflected in the records):
+  - [ ] `THIRD_PARTY_NOTICES.md` line 5: "Each tree is pinned by commit SHA and tarball checksum in `scripts/fetch-generality.sh`" — false for std-semver@f834d02, which is pinned by commit SHA + kept-tree sha256 and whose tarball checksum is NOT checked. The sentence was edited in this diff, so fix it here: e.g. "pinned by commit SHA and a content checksum (the tarball sha256, or for the denoland/std monorepo subtree the kept-tree sha256)".
+  - [ ] `fixtures/README.md` 1.26 Change History row: "`generality/std-semver@f834d02/` (… pinned by tarball and kept-tree sha256)" — false; the script pins only the kept-tree sha256 (the tarball sha256 is a comment, not a check, per deviation 1). Reword to "pinned by commit SHA and kept-tree sha256 (the tarball is the whole monorepo)".
+- Next review: steps 1-4 on the new diff (text-only fix: the two lines above, `--verify` re-run not needed unless the script changes), then rebase + R4 (no regenerated artifacts listed) + one full `pnpm check`. Not run in this round (bounce before step 5).
