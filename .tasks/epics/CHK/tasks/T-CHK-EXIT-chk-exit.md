@@ -3,7 +3,7 @@ id: T-CHK-EXIT
 title: "Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CHK
 lane: process
-status: blocked
+status: review
 owner: wf16-impl-T-CHK-EXIT
 claimed_at: 2026-11-30T22:09:45Z
 size: S
@@ -93,7 +93,7 @@ None.
   
   `pnpm vitest run packages/front/test/tuple-types.test.ts packages/translate/test/tuples.test.ts` → all pass. T-P0-67 has `status: done`.
 - [x] Detached mapping: `rg -n 'withScratch|scratchMap' packages/front/src` → no match; `pnpm vitest run packages/front/test/types-detached.test.ts` → all pass.
-- [ ] Panic containment exists once: `rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` lists no containment of a checker call. Any other `catch` is listed in the report with its purpose.
+- [x] Panic containment exists once: `rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` lists no containment of a checker call. Any other `catch` is listed in the report with its purpose.
 - [x] Performance: the report quotes T-CHK-07's before and after medians, both ratios ≤ 1.10.
 - [x] `pnpm vitest run packages/front/test` → all pass on `main`.
 - [x] The four glossary rows are present: `rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene ratchet)\*\*" .plan/GLOSSARY.md` → 4 matches.
@@ -136,3 +136,27 @@ Section 8 of `CHK-exit.md` ("Honest residuals") records, each with its evidence:
 - Diff: `git diff --stat main...HEAD` → `.plan/GLOSSARY.md`, `.tasks/epics/CHK/tasks/T-CHK-EXIT-chk-exit.md`, `.tasks/reports/CHK-exit.md`, `spec/README.md`, `spec/components/016-construct-coverage.md`; no tracker.
 - Unblocking condition: T-CHK-48 `done`. Then rebase onto `main`, re-run report 1.6 (`rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'`, every checker-failure catcher outside `tsapi.ts` catches `CheckerPanicError` only), tick that box, run the full `pnpm check` once, set `status: review`.
 - Open: none else. Probe fixture under `.tmp/` (ignored) only.
+
+### 2026-12-01T03:50Z · wf16-impl-T-CHK-EXIT (continued by wf17-impl-T-CHK-EXIT) · blocked → review
+- Unblocked: T-CHK-48 is `done` on `main` (trackers `a39ad8da`; every CHK task `done`). Continuation of the wf16 claim, not a new claim (owner and `claimed_at` unchanged).
+- Did: `git rebase main` onto `a39ad8da` (5 commits, no conflict; the CCR-EL-256 entry stays on top of the Change History cell, revision 1.257). Re-measured the failed gate 1.6 and every gate the 59 new `main` commits can affect (they changed `packages/front/src/{mono.ts,lower/module.ts,lower/expr.ts,lower/call-flows.ts}` and `packages/translate/src/{expr.ts,funs.ts,stmt.ts}`). Updated `.tasks/reports/CHK-exit.md`: header and verdict (all D-09 CHK gates pass), table rows 1.6, 1.8, 1.10, 1.11, section 1.6 rewritten (first measurement kept as history; line numbers at `a39ad8da`; the four sites now catch `CheckerPanicError` only), 1.2 and residual 4 (285 `as unknown as`, the new one a syntax-node view from T-FLOW-33), 1.7 note (T-CHK-48 touches only the throw path, no bench), section 2 T-CHK-48 row, section 4 row 48, section 7, residuals 1-3.
+- Correction: the first measurement said 23 `catch` clauses and its table omitted `lower/module.ts:158` (`extractProgram`, catches `ProjectRefusal` only, T-CHK-12); `git grep` at `7c77ba89` finds 24, as today. Now listed.
+- Acceptance (re-measured on the rebased branch, `main` `a39ad8da`):
+  - [x] panic containment: `rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` → 77 lines, 24 `catch` clauses, each read and listed in report 1.6: every clause around a checker read catches `CheckerPanicError` (or `InfiniteLiteralTypeError`) and rethrows the rest, except the designed per-declaration boundary `contained` (`lower/module.ts:729`), which reports the error by name; `mono.ts:449,506`, `lower/module.ts:252,1033` now `if (!(error instanceof CheckerPanicError)) throw error`. `npx vitest run packages/front/test/catch-panic-not-defect.test.ts` → 8 passed, exit 0
+  - [x] hygiene: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok` exit 0; `front-hygiene.test.ts` → 625 passed
+  - [x] counts: the four `rg -n -e` → exit 1 ×4 (no match); D-09 literal greps 0 / 0 lines; `as unknown as` 285 lines in 19 files, none a handle view
+  - [x] only the adapter names TypeScript: hygiene ok; `rg -ln '["'"'"'`]@?typescript["'"'"'/`]' packages/*/src` → `packages/front/src/tsapi.ts` only
+  - [x] T-P0-67: `npx vitest run packages/front/test/tuple-types.test.ts packages/translate/test/tuples.test.ts` → 17 + 16 passed, exit 0; T-P0-67 `status: done`; `.tasks/TRACKER.md` §4 on `main` `| T-P0-67 | done | T-CHK-06 | done |`
+  - [x] detached: `rg -n 'withScratch|scratchMap' packages/front/src` → exit 1; `types-detached.test.ts` → 14 passed
+  - [x] performance: unchanged (T-CHK-07's medians; T-CHK-48 adds an `instanceof` on the throw path only)
+  - [x] `npx vitest run packages/front/test` → 96 files, 7124 passed, exit 0 (275 s, load 10-14)
+  - [x] glossary: 4 matches (lines 12, 17, 22, 35)
+  - [x] report exists with the eight sections (+ 9, CCR)
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (PROTOCOL §7 as amended 2026-12-01, commit `7f022380`; the diff touches no `scripts/**`, `package.json`, lockfile, Lake file, `schema.ts` or `vitest.config.*`, so neither exception applies)
+  - [x] `node .tasks/tracker.mjs` on `main` → "255 tasks, 264 findings, 12 decisions valid" exit 0; `node scripts/check-plan.mjs --check-trackers` on `main` → 562 valid, exit 0; `node scripts/check-plan.mjs` (branch) → 562 valid, 2 stale-tracker warnings (by design), exit 0
+- Tuple limits (amendment) re-probed at `a39ad8da` (T-OUT-23 changed `translate/src/expr.ts`): throwaway fixture `.tmp/probe-tuples2/` (ignored) through `extractTypeValid` + `translate`: `filter`/`map` → `TSL-E500` (library call on a tuple receiver), `flatMap` → `TSL-E500` (external call), `reverse`/`sort` → `TSL-E313` (front), `[num, ShapeC] → [num, Shape]` at a declaration and at a parameter, `[num, str] → [num, str | undefined]`, `[num, num] → num[]` → `TSL-E512`. Unchanged; EL-COMP-016's sentence stands.
+- Cheap gates (rebased branch): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `node spec/scripts/check-registries.mjs` → 5 OK; `check-links` → 192 OK; `check-ccr` → 253 registered, 253 cited, OK.
+- Pre-review gate: the diff touches no `packages/<pkg>/` (no package suite required; `packages/front/test` run in full anyway as acceptance 1.8) and no check-step input (TSIR, refusal codes, translator output, Lean); the goldens and corpus `--check` above confirm byte-identity.
+- Implementer mutations: none applicable; the task adds no guard, branch, refusal or fallback (report, glossary and spec text only).
+- Diff: `git diff --stat main...HEAD` → `.plan/GLOSSARY.md`, `.tasks/epics/CHK/tasks/T-CHK-EXIT-chk-exit.md`, `.tasks/reports/CHK-exit.md`, `spec/README.md`, `spec/components/016-construct-coverage.md`; no tracker.
+- Open: none. Next: reviewer §9 (the full `pnpm check` once on the rebased tree; the report's `Reviewer` field).

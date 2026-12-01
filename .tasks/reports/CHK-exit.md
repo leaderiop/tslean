@@ -1,9 +1,9 @@
 # CHK exit report
 
-> **Task:** T-CHK-EXIT · **Measured:** 2026-11-30 on branch `tsl/T-CHK-EXIT-chk-exit`, based on `main` `7c77ba89` (T-CHK-01 … T-CHK-47 all `done`; the branch diff is this report, the glossary, the task file and the EL-COMP-016 sentence) · **Author:** wf16-impl-T-CHK-EXIT · **Reviewer:** (pending)
-> **Verdict:** every D-09 CHK check passes as written except one. The gate "panic containment exists once" finds **four bare catch-alls** around checker-reaching code outside `tsapi.ts` (`mono.ts:448,504`, `lower/module.ts:252,1031`) that swallow every error, not only the contained checker panic. No native panic reaches them (the adapter contains every native read), and every fallback is a refusal, so no claim is wrong. But a defect of the planner or of the type mapper reads as a checker panic, which is the class T-CHK-41 closed for the trust scan (C09.44). Per the task's Pitfalls, a failed gate is not fixed here: it is filed as **C09.51 / T-CHK-48** (plan commit `7c77ba89`), and T-CHK-EXIT now depends on it. **The epic closes when T-CHK-48 is `done` and section 1.6 is re-measured.**
+> **Task:** T-CHK-EXIT · **Measured:** 2026-11-30 on branch `tsl/T-CHK-EXIT-chk-exit`, based on `main` `7c77ba89` (T-CHK-01 … T-CHK-47 all `done`); **re-measured** 2026-12-01 after rebasing onto `main` `a39ad8da` (T-CHK-48 merged, every CHK task `done`; the branch diff is this report, the glossary, the task file and the EL-COMP-016 sentence) · **Author:** wf16-impl-T-CHK-EXIT · **Reviewer:** (pending)
+> **Verdict:** every D-09 CHK check passes as written. The first measurement failed one gate: "panic containment exists once" found **four bare catch-alls** around checker-reaching code outside `tsapi.ts` (`mono.ts:448,504`, `lower/module.ts:252,1031` at `7c77ba89`) that swallowed every error, not only the contained checker panic. Every fallback refused, so no claim was wrong, but a defect of the planner or of the type mapper read as a checker panic (the class T-CHK-41 closed for the trust scan, C09.44). Per the task's Pitfalls it was not fixed here: it was filed as **C09.51 / T-CHK-48** (plan commit `7c77ba89`). T-CHK-48 is merged (`a39ad8da`): each of the four now catches `CheckerPanicError` only and rethrows anything else. Section 1.6 was re-measured on the rebased tree and passes. The full `pnpm check` is the reviewer's single run (PROTOCOL §7 as amended on 2026-12-01, §9 step 5).
 
-All commands ran from the worktree `../tsl-T-CHK-EXIT` with `TMPDIR=$PWD/.tmp`. Exit codes are unpiped. The task's `rg -nE` form is `--encoding` in ripgrep (15.2.0 here, as T-SRC-EXIT found with 15.1.0), so the patterns ran as `rg -n -e` with the pattern text unchanged. Machine load average during the runs was 5 to 50 (five agents on one machine).
+All commands ran from the worktree `../tsl-T-CHK-EXIT` with `TMPDIR=$PWD/.tmp`. Sections 1.1 to 1.6, 1.8, 1.10 and 1.11's goldens and corpus were run again on 2026-12-01 after the rebase onto `main` `a39ad8da`, because the 59 commits since `7c77ba89` changed `packages/front/src` (`mono.ts`, `lower/module.ts`, `lower/expr.ts`, `lower/call-flows.ts`) and `packages/translate/src`; the outputs below are the re-measured ones, with the first measurement's figure noted where it differs. Exit codes are unpiped. The task's `rg -nE` form is `--encoding` in ripgrep (15.2.0 here, as T-SRC-EXIT found with 15.1.0), so the patterns ran as `rg -n -e` with the pattern text unchanged. Machine load average during the runs was 5 to 50 (five agents on one machine).
 
 ## 1. Gate results
 
@@ -14,19 +14,19 @@ All commands ran from the worktree `../tsl-T-CHK-EXIT` with `TMPDIR=$PWD/.tmp`. 
 | 1.3 | Only the adapter names TypeScript | `tsapi.ts` only | `packages/front/src/tsapi.ts` only | ✅ |
 | 1.4 | T-P0-67 behaviour | tuple extracted and agrees with Node; rest refused naming `rest` | 33 tests pass; T-P0-67 `done` | ✅ |
 | 1.5 | Detached mapping | no `withScratch`/`scratchMap`; tests pass | no match; 14 tests pass | ✅ |
-| 1.6 | Panic containment exists once | no containment of a checker call outside `tsapi` | 4 catch-alls swallow every error around checker reads | ❌ → C09.51 / T-CHK-48 |
+| 1.6 | Panic containment exists once | no containment of a checker call outside `tsapi` | re-measured at `a39ad8da`: every catch around a checker read catches `CheckerPanicError` only (the 4 catch-alls of `7c77ba89` fixed by T-CHK-48) | ✅ (❌ at `7c77ba89` → C09.51 / T-CHK-48, done) |
 | 1.7 | Performance | both T-CHK-07 ratios ≤ 1.10 | 0.99 and 1.06 (reviewer); 0.89 and 0.83 (implementer) | ✅ |
-| 1.8 | `packages/front/test` | all pass | 95 files, 7073 tests pass | ✅ |
+| 1.8 | `packages/front/test` | all pass | 96 files, 7124 tests pass (at `a39ad8da`; 95 / 7073 at `7c77ba89`) | ✅ |
 | 1.9 | Glossary | 4 rows | 4 matches | ✅ |
-| 1.10 | `node .tasks/tracker.mjs` / `node scripts/check-plan.mjs` | exit 0 | exit 0 on `main` (252 tasks, 261 findings, 12 decisions; 550 tasks valid) | ✅ |
-| 1.11 | `pnpm check` | exit 0 | deferred to the re-measurement after T-CHK-48 (section 8) | — |
+| 1.10 | `node .tasks/tracker.mjs` / `node scripts/check-plan.mjs` | exit 0 | exit 0 on `main` `a39ad8da` (255 tasks, 264 findings, 12 decisions; 562 tasks valid) | ✅ |
+| 1.11 | `pnpm check` | exit 0 | the reviewer's single run on the final rebased tree (PROTOCOL §7 amended 2026-12-01, §9 step 5) | deferred to §9 step 5 |
 
 ### 1.1 Hygiene gate
 
 ```text
 $ node scripts/check-front-hygiene.mjs
 front hygiene: ok                                                         exit=0
-$ pnpm vitest run packages/front/test/front-hygiene.test.ts
+$ npx vitest run packages/front/test/front-hygiene.test.ts
  Test Files  1 passed (1)      Tests  625 passed (625)                    exit=0
 $ node -e 'import("./scripts/check-front-hygiene.mjs").then(m => console.log(m.ruleNames().length, m.ruleNames().join(", ")))'
 18 positional child access, positional kids helper, string syntax-kind comparison, identifier text comparison, ts-import,
@@ -50,7 +50,7 @@ $ rg -n -e '\b(TypeFlags|SymbolFlags|ObjectFlags|ElementFlags|SignatureFlags|Sig
 D-09's own literal greps were also run:
 - `grep -rE 'checker\.[a-zA-Z]+\(' packages/front/src | grep -v '^packages/front/src/tsapi.ts'` gives 0 lines.
 - `grep -rnE '1 << [0-9]|flags[^&]*& *(0[bx])?[0-9]' packages/front/src | grep -v tsapi` gives 0 lines.
-- `grep -rn 'as unknown as' packages/front/src | grep -v tsapi` gives 284 lines in 19 files. None is an API-shape view of a checker handle. Classified by the keys of the inline views (`rg -no 'as unknown as \{[^}]*\}'`): `expression` (76), `name` (51), `text` (36), `initializer` (16), `arguments` (13), `operatorToken`, `left`/`right`, `typeParameters`, `statement(s)`, `body`, `modifiers`, … These are syntax-node child views, the typed-AST re-exports D-09 Rule 5 keeps. A few are Node-process and fs views in `specs.ts` (`process`, `mtimeMs`, `isMainThread`, `threadId`), and two are TSIR effect fields in `effects.ts` (`throws`, `mutatesParams`). The named-type casts are `Node` (4), `Diagnostic` (3), `Assumption` (2), `TypeMapCheckpoint`, `TsirType`, `DeclId` and `CheckpointData` (1 each). No view names a handle member of D-09 Rule 2(c). The acceptance regex above is the one that targets those members, and it has no match.
+- `grep -rn 'as unknown as' packages/front/src | grep -v tsapi` gives 285 lines in 19 files (284 at `7c77ba89`; the new one is T-FLOW-33's syntax-node view `{ readonly asteriskToken?: unknown }` in `lower/call-flows.ts`). None is an API-shape view of a checker handle. Classified by the keys of the inline views (`rg -no 'as unknown as \{[^}]*\}'`): `expression` (76), `name` (51), `text` (36), `initializer` (16), `arguments` (13), `operatorToken`, `left`/`right`, `typeParameters`, `statement(s)`, `body`, `modifiers`, … These are syntax-node child views, the typed-AST re-exports D-09 Rule 5 keeps. A few are Node-process and fs views in `specs.ts` (`process`, `mtimeMs`, `isMainThread`, `threadId`), and two are TSIR effect fields in `effects.ts` (`throws`, `mutatesParams`). The named-type casts are `Node` (4), `Diagnostic` (3), `Assumption` (2), `TypeMapCheckpoint`, `TsirType`, `DeclId` and `CheckpointData` (1 each). No view names a handle member of D-09 Rule 2(c). The acceptance regex above is the one that targets those members, and it has no match.
 
 ### 1.3 Only the adapter names TypeScript
 
@@ -81,16 +81,19 @@ $ pnpm vitest run packages/front/test/types-detached.test.ts
  Test Files  1 passed (1)      Tests  14 passed (14)                      exit=0
 ```
 
-### 1.6 Panic containment exists once: FAILED, filed as C09.51 / T-CHK-48
+### 1.6 Panic containment exists once
 
-`rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` prints 77 lines (exit 0). Of these, 23 are `catch` clauses (`rg -n '\} catch( \(|\s*\{)' packages/front/src -g '!tsapi*'`). The other 54 are comments, `catchBinding`/`catchClause` fields of the TSIR and AST, the Effect rows `catch`/`catchTag`, and diagnostic text. Since T-CHK-01, `tsapi.ts` wraps every native read in `contain`, so a native panic is a typed miss and never a throw. Where an answer is required, `certain` turns the miss into `CheckerPanicError`, which `InfiniteLiteralTypeError` extends. So no `catch` outside `tsapi.ts` can receive a native panic. Each clause was read:
+**First measurement (`7c77ba89`): failed, filed as C09.51 / T-CHK-48. Re-measured at `a39ad8da`: passes.**
+
+`rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` prints 77 lines (exit 0). Of these, 24 are `catch` clauses (`rg -n '\} catch( \(|\s*\{)' packages/front/src -g '!tsapi*'`; the first measurement said 23 and its table missed `lower/module.ts:158`, which `git grep` at `7c77ba89` also finds: the count was 24 then too). The other 53 are comments, `catchBinding`/`catchClause` fields of the TSIR and AST, the Effect rows `catch`/`catchTag`, and diagnostic text. Since T-CHK-01, `tsapi.ts` wraps every native read in `contain`, so a native panic is a typed miss and never a throw. Where an answer is required, `certain` turns the miss into `CheckerPanicError`, which `InfiniteLiteralTypeError` extends. So no `catch` outside `tsapi.ts` can receive a native panic. Each clause was read (line numbers at `a39ad8da`):
 
 | Site | Body | Catches | Purpose | Verdict |
 |---|---|---|---|---|
 | `types.ts:2209` `collectTypeDecls` | the declaration collection | `CheckerPanicError` with a culprit; rethrows others | sets the declaration aside, rolls back, retries, refuses it `TSL-E218`/`E241` (T-CHK-13, T-CHK-35) | policy on a typed panic: ok |
 | `trust.ts:115` `scanAnyTypedValues` | `certain(adapter.typeAt)` | `CheckerPanicError`; rethrows others | records an unknown node (T-CHK-41) | ok |
-| `lower/module.ts:727` `contained` | the lowering of one declaration | everything | the per-declaration failure boundary: rolls back and refuses `TSL-E218`, or `TSL-E241` naming the error, so a defect is reported, not hidden (T-CHK-13, T-CHK-37) | ok (designed boundary) |
-| `lower/module.ts:853` `olderCauseOrNonFinite` | a trial lowering | `InfiniteLiteralTypeError`; rethrows others | keeps the older refusal cause (T-CHK-39) | ok |
+| `lower/module.ts:158` `extractProgram` | the project load and `buildProgram` | `ProjectRefusal`; rethrows others | a loader refusal before there is a project becomes a located refusal (T-CHK-12) | ok (no checker containment) |
+| `lower/module.ts:729` `contained` | the lowering of one declaration | everything | the per-declaration failure boundary: rolls back and refuses `TSL-E218`, or `TSL-E241` naming the error, so a defect is reported, not hidden (T-CHK-13, T-CHK-37) | ok (designed boundary) |
+| `lower/module.ts:855` `olderCauseOrNonFinite` | a trial lowering | `InfiniteLiteralTypeError`; rethrows others | keeps the older refusal cause (T-CHK-39) | ok |
 | `lower/module-init.ts:348, 910, 929, 982` | unit scan, module units, `readsState`, `symbolAt` of an import | `CheckerPanicError`; rethrows others | widest sound reading: `writes`/`universal`/holds state/relevant (T-CHK-13) | ok |
 | `literal-range.ts:101` | the search for a non-finite literal | `CheckerPanicError`; rethrows others | no literal found (T-CHK-39) | ok |
 | `adapters/effect.ts:226` `serviceTable` | one port's read | `CheckerPanicError`; rethrows others | keeps the panic against that declaration (T-CHK-13) | ok |
@@ -98,12 +101,14 @@ $ pnpm vitest run packages/front/test/types-detached.test.ts
 | `specs.ts:756` | the spec wrapper's check | everything | each annotation fails `TSL-E262` naming the error, so nothing is hidden | ok (reported) |
 | `specs.ts:883, 948, 972, 990, 1019` | `readlinkSync`, the spec directory body, `kill(pid, 0)`, `readdirSync`, the stale-dir sweep | everything / rethrown later (948) / `EPERM` | process and filesystem housekeeping | ok (no checker) |
 | `origin.ts:107` | `JSON.parse(readFileSync(package.json))` | everything | no package metadata (I/O) | ok (no checker) |
-| **`mono.ts:448`** `planMonomorphizationSafe` | `planMonomorphization` (25 `certain` reads in `mono.ts`) | **everything** | "any native checker failure degrades to an empty plan" | **❌ swallows a defect** |
-| **`mono.ts:504`** the planner's call walk | `certain(symbolAt)`, `canonicalSymbol`, `resolveTuple` | **everything** | "The native checker panicked on this call: skip the call site" | **❌ swallows a defect** |
-| **`lower/module.ts:252`** the planner's `mapArg` | `mapType` (74 `certain` reads in `types.ts`) | **everything** | "Exotic actual types can panic the native checker" → `null` | **❌ swallows a defect** |
-| **`lower/module.ts:1031`** `mapBinding` | `mapType` | **everything** | `null` | **❌ swallows a defect** |
+| `mono.ts:449` `planMonomorphizationSafe` | `planMonomorphization` (the `certain` reads of `mono.ts`) | `CheckerPanicError`; rethrows others (`if (!(error instanceof CheckerPanicError)) throw error`) | a contained panic degrades to an empty plan; generics keep their refusals (T-CHK-48) | ok (was ❌ at `7c77ba89:448`) |
+| `mono.ts:506` the planner's call walk | `certain(symbolAt)`, `canonicalSymbol`, `resolveTuple` | `CheckerPanicError`; rethrows others | skip the call site; its generic stays uninstantiated and refuses (T-CHK-48) | ok (was ❌ at `7c77ba89:504`) |
+| `lower/module.ts:252` the planner's `mapArg` | `mapType` | `CheckerPanicError`; rethrows others | the candidate is not inferable (`null`), the tuple stays unresolvable (T-CHK-48) | ok (was ❌ at `7c77ba89:252`) |
+| `lower/module.ts:1033` `mapBinding` | `mapType` | `CheckerPanicError`; rethrows others | the binding does not map, the instance refuses (T-CHK-48) | ok (was ❌ at `7c77ba89:1031`) |
 
-The last four are containment around checker reads. Their comments describe a native panic that can no longer arrive. What they catch today is the typed `CheckerPanicError`, which is legitimate, together with every other error. Each fallback is sound: a generic stays uninstantiated and refuses, or a binding is not inferable. So no claim is wrong, but a `TypeError` of the planner or the type mapper is silently read as a checker panic. T-CHK-13 ruled this out for the catchers it owned ("a catch-all that also swallows a lowering bug is not acceptable"), and T-CHK-41 (C09.44) closed the same class in `trust.ts`. Filed under PROTOCOL §6.5 as **C09.51**, closed by **T-CHK-48** (plan commit `7c77ba89`, `normal`, S). `depends_on` of T-CHK-EXIT gained T-CHK-48.
+**What the first measurement found.** At `7c77ba89` the last four clauses were bare catch-alls whose comments described a native panic that can no longer arrive. They caught the typed `CheckerPanicError`, which is legitimate, together with every other error. Each fallback was sound (a generic stays uninstantiated and refuses, or a binding is not inferable), so no claim was wrong, but a `TypeError` of the planner or the type mapper was silently read as a checker panic. T-CHK-13 ruled this out for the catchers it owned ("a catch-all that also swallows a lowering bug is not acceptable"), and T-CHK-41 (C09.44) closed the same class in `trust.ts`. Filed under PROTOCOL §6.5 as **C09.51**, closed by **T-CHK-48** (plan commit `7c77ba89`; merged, trackers `a39ad8da`). `depends_on` of T-CHK-EXIT gained T-CHK-48.
+
+**The re-measurement.** After the rebase, every clause that contains a checker read either catches `CheckerPanicError` (or its subclass `InfiniteLiteralTypeError`) and rethrows anything else, or is the designed per-declaration boundary `contained`, which reports the error by name. T-CHK-48's interface test pins it: `npx vitest run packages/front/test/catch-panic-not-defect.test.ts` → 8 passed, exit 0 (one control and one defect case per site: a planted `CheckerPanicError` degrades as before, to an empty plan, a skipped call site, or a `TSL-E122` refusal; a planted `TypeError` is thrown out of the planner and out of the extraction, and at `mapBinding` it reaches the `contained` boundary, which refuses the declaration naming its cause instead of reading it as an unmappable binding).
 
 ### 1.7 Performance
 
@@ -116,13 +121,14 @@ The gate of record is T-CHK-07's, quoted from its handoff. Medians are of three 
 
 Both ratios are ≤ 1.10 in both measurements. The T-CHK-01 baseline (23448 / 36615 ms, 3148 ms/kloc at the claim point `0c00838b`) was taken on a loaded machine. T-CHK-07 and its reviewer replaced it with a same-machine baseline, and the reviewer judged the true ratio to be about 1.00 to 1.06.
 
-For information only, there was a re-run on the current tree (code identical to `main` `7c77ba89`, qadi at `a3ac039a`) at load 28 to 53: fixtures 20856 / 22473 / 24884 (median 22473), qadi 56301 / 32405 / 44630 (median 44630), msPerKloc 3041 / 1750 / 2411 (median 2411). At that load the spread within one series is 1.7×, so these numbers are not a ratio. `.reports/tsl/bench/front.json` was restored and is not in the diff. Later CHK tasks made the front faster where they touched cost (T-CHK-45: lowering linear in the declarations, `containFailure`'s checkpoint now a journal).
+T-CHK-48 (merged after the gate of record) adds only an `instanceof` test on the four catch paths, which run only when an error is thrown; it changes no code on the normal path, so the bench was not re-run for it. For information only, there was a re-run on the first measured tree (code identical to `main` `7c77ba89`, qadi at `a3ac039a`) at load 28 to 53: fixtures 20856 / 22473 / 24884 (median 22473), qadi 56301 / 32405 / 44630 (median 44630), msPerKloc 3041 / 1750 / 2411 (median 2411). At that load the spread within one series is 1.7×, so these numbers are not a ratio. `.reports/tsl/bench/front.json` was restored and is not in the diff. Later CHK tasks made the front faster where they touched cost (T-CHK-45: lowering linear in the declarations, `containFailure`'s checkpoint now a journal).
 
 ### 1.8 Front test suite
 
 ```text
-$ pnpm vitest run packages/front/test
- Test Files  95 passed (95)      Tests  7073 passed (7073)      Duration 312 s      exit=0
+$ npx vitest run packages/front/test                    (re-measured at a39ad8da, load 10-14)
+ Test Files  96 passed (96)      Tests  7124 passed (7124)      Duration 275 s      exit=0
+(first measurement at 7c77ba89: 95 files, 7073 tests, 312 s, exit 0)
 ```
 
 ### 1.9 Glossary
@@ -135,9 +141,9 @@ $ rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene r
 ### 1.10 Plan
 
 ```text
-$ node .tasks/tracker.mjs            (on main, read-only)      tracker: 252 tasks, 261 findings, 12 decisions valid   exit=0
-$ node scripts/check-plan.mjs        (branch)                  check-plan: 550 tasks valid (2 warning(s): trackers stale by design on a branch)   exit=0
-$ node scripts/check-plan.mjs --check-trackers   (on main)     check-plan: 550 tasks valid   exit=0
+$ node .tasks/tracker.mjs            (on main a39ad8da, read-only)   tracker: 255 tasks, 264 findings, 12 decisions valid   exit=0
+$ node scripts/check-plan.mjs        (branch)                  check-plan: 562 tasks valid (2 warning(s): trackers stale by design on a branch)   exit=0
+$ node scripts/check-plan.mjs --check-trackers   (on main a39ad8da)   check-plan: 562 tasks valid   exit=0
 ```
 
 ### 1.11 Other D-09 items (owned by SRC, re-run here)
@@ -199,7 +205,7 @@ Merge commit = the `<id>: regenerate both trackers (done)` commit on `main`, or 
 | T-CHK-45 | `93980aea` | Lowering linear in the declarations of a module (checkpoint journal) |
 | T-CHK-46 | `977750da` | An overloaded function declaration yields one row; `verify` no longer dies |
 | T-CHK-47 | `22232da6` | The 64 census survivors get a fixture or a proof |
-| T-CHK-48 | — (`todo`) | Filed by this exit (C09.51): the four catch-alls catch the contained panic only |
+| T-CHK-48 | `a39ad8da` | Filed by this exit (C09.51): the four mono and lowering catch-alls catch the contained panic only and rethrow a defect |
 
 T-CHK-44 was withdrawn: C09.47 was closed by T-CHK-16's reviewer, and the id stays unused (PROTOCOL §2). No CHK task was dropped.
 
@@ -272,6 +278,7 @@ Checked for every task: the "New at the interface" files named in the task file 
 | 45 | `type-map-checkpoint.test.ts` | 2 |
 | 46 | `overloaded-declaration.test.ts` | 1 |
 | 47 | — | 2 |
+| 48 | `catch-panic-not-defect.test.ts` | 0 (the new file, then 2 commits refining its cases) |
 
 ## 5. Tuple admission
 
@@ -304,13 +311,13 @@ ADR-EL-003 (accepted at the P0 exit, CCR-EL-130) states that "all direct TypeScr
 - The type system enforces it: `tsapi.ts` exports no raw `Checker`, `Type`, `Symbol` or `Signature`, and the planted-import cases do not compile. The handles are closed brands that a raw handle cannot be assigned to.
 - `scripts/check-front-hygiene.mjs` (check-step 70, in `pnpm check`) enforces it with 18 rules, each with a planted case, over every non-test source under `packages/**`. That covers every syntax of naming the `typescript` package, checker calls, API views, flag enums and masks, bridges, module augmentation and the test seam.
 - The counts of 1.2 and the single `typescript` naming file of 1.3 confirm it.
-- Native panic containment lives once, in `tsapi.ts` `contain`. The residual of 1.6 is about catchers outside the adapter swallowing *defects*; it is not native containment outside the adapter. Once T-CHK-48 lands, every catcher of a checker failure outside `tsapi.ts` will catch the typed `CheckerPanicError` only.
+- Native panic containment lives once, in `tsapi.ts` `contain`. Since T-CHK-48 every catcher of a checker failure outside `tsapi.ts` catches the typed `CheckerPanicError` only (1.6, re-measured at `a39ad8da`); the one catch-all around checker reads is the designed per-declaration boundary `contained`, which reports the error by name.
 
 ## 8. Honest residuals
 
-1. **C09.51 / T-CHK-48 (blocks the exit).** Four catch-alls swallow defects around checker reads (1.6). Sound, because every fallback refuses, but a defect is reported as a checker panic. When T-CHK-48 is done, re-run 1.6 and the full `pnpm check`, then move this task to `review`.
-2. **`pnpm check` was not run on this branch.** The branch changes no code, test, script or configuration file: only this report, `.plan/GLOSSARY.md`, the task file, `spec/components/016-construct-coverage.md` and `spec/README.md`. The exit is blocked on T-CHK-48, which changes code, so the one full run required here is made on the final tree after it lands (PROTOCOL §14: one heavy command, full runs only where required). The cheap gates ran on this branch: `pnpm typecheck:packages`, hygiene, check-plan, the generators' `--check`, the spec checks, and `packages/front/test` in full.
-3. **Tuple limits (amendment of 2026-10-05).** These were measured on this tree with throwaway probes (a 9-function fixture under `.tmp/`, run through `extractTypeValid` and `translate`, then removed):
+1. **C09.51 / T-CHK-48: closed.** The first measurement found four catch-alls that swallowed defects around checker reads (1.6). T-CHK-48 is merged (`a39ad8da`) and 1.6 passes on the rebased tree. No residual remains.
+2. **`pnpm check` is the reviewer's run.** The branch changes no code, test, script or configuration file: only this report, `.plan/GLOSSARY.md`, the task file, `spec/components/016-construct-coverage.md` and `spec/README.md`, so neither exception of PROTOCOL §7 (as amended on 2026-12-01) applies and the implementer did not run the full gate. The reviewer's single §9 step 5 run on the final rebased tree is the full gate. The cheap gates ran on the rebased branch: `pnpm typecheck:packages`, hygiene, check-plan, the generators' `--check`, the spec checks, and `packages/front/test` in full.
+3. **Tuple limits (amendment of 2026-10-05).** These were measured with throwaway probes (a fixture under `.tmp/`, ignored, run through `extractTypeValid` and `translate`), first at `7c77ba89` and again at `a39ad8da` after the rebase (T-OUT-23 changed `packages/translate/src/expr.ts`): every outcome below is unchanged.
    1. **Array methods on a tuple.** The amendment expected `filter`, `flatMap` and `reverse` over a tuple to fall to opaque externals that elaborate. That is no longer the behaviour:
       - `t.filter(p)` and `t.map(f)` are refused `TSL-E500` ("the library call `lib:es/ReadonlyArray#prototype.filter` on a tuple receiver has no emission (a tuple is a product, not a list: the array rows do not apply)");
       - `t.flatMap(f)` is refused `TSL-E500` ("the external call `x:es/ReadonlyArray#prototype.flatMap` on a tuple receiver has no emission"). Its opaque external is still declared in `External.lean`, but nothing calls it;
@@ -325,7 +332,7 @@ ADR-EL-003 (accepted at the P0 exit, CCR-EL-130) states that "all direct TypeScr
 
       Literal members (`readonly [1, "a"]` into `readonly [number, string]`) map to the same TSIR types and extract and emit unchanged.
    3. **Spec coverage.** EL-COMP-008 revision 1.34 (CCR-EL-206) already lists both refusals. EL-COMP-005 §6.1 defers the translator's tuple positions to EL-COMP-008, so it needs no sentence. EL-COMP-016 stated neither, so this task added them to its `TupleType` row (revision 1.9, CCR-EL-256, reserved at the claim).
-4. **`as unknown as` views.** 284 syntax-node, process and TSIR-field views remain outside `tsapi.ts` (1.2). They are D-09 Rule 5's typed-AST re-exports, not handle views. The hygiene `api-view` rule fires on any that names a handle member.
+4. **`as unknown as` views.** 285 syntax-node, process and TSIR-field views remain outside `tsapi.ts` (1.2). They are D-09 Rule 5's typed-AST re-exports, not handle views. The hygiene `api-view` rule fires on any that names a handle member.
 5. **Bench numbers on a shared machine.** The gate of record is T-CHK-07's same-machine measurement. A quiet-machine re-measurement against the pre-CHK commit was not made here (load 28-53 during this task).
 6. **The CHK README task graph** (mermaid) stops at T-CHK-17. The task table and the EXIT `depends_on` are complete, and `check-plan` validates the graph from the front matter. The diagram is informational and is not regenerated.
 
