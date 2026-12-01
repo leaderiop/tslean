@@ -18,6 +18,7 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
 kpis: []
 adrs: []
 evidence: []

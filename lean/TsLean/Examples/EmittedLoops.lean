@@ -98,7 +98,6 @@ def breakContinue {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsN
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_1_s0
     s := loop_1_st.1
-    pure ()
     return s
 def bump {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -163,7 +162,6 @@ def caseJumps {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_9_s0
     s := loop_9_st.1
-    pure ()
     return s
 def caseThrow (k : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
@@ -226,7 +224,6 @@ def closureOverIndex {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.
         pure (TsLean.Loop.Step.next (total, i))
       ) loop_26_s0
     total := loop_26_st.1
-    pure ()
     return total
 def closures {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -256,7 +253,6 @@ def closures {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (total, i))
       ) loop_34_s0
     total := loop_34_st.1
-    pure ()
     return total
 def compound {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -294,7 +290,6 @@ def countDown {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
         pure (TsLean.Loop.Step.next (k, i))
       ) loop_47_s0
     k := loop_47_st.1
-    pure ()
     let mut j := (TsLean.JsNum.int 0)
     let (_, loop_53_st) ← TsLean.Loop.run (ε := ε) (ρ := TsLean.JsNum) (fun (loop_53 : type_of% (j, k)) => do
         let mut j := loop_53.1
@@ -310,7 +305,6 @@ def countDown {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
       ) (j, k)
     j := loop_53_st.1
     k := loop_53_st.2
-    pure ()
     let add_57 ← TsLean.JsNum.add k j
     return add_57
 def counts {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε (List TsLean.JsNum) :=
@@ -327,7 +321,6 @@ def counts {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε (List TsL
             pure (TsLean.Loop.Step.next c)
           ) c
         c := loop_58_st
-        pure ()
         return c) xs
     return mapM_61
 def countUp {ε : Type} (a : TsLean.JsNum) (b : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
@@ -353,7 +346,6 @@ def countUp {ε : Type} (a : TsLean.JsNum) (b : TsLean.JsNum) : TsLean.JsResult 
       ) (a, c)
     a := loop_62_st.1
     c := loop_62_st.2
-    pure ()
     return c
 def doContinue {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -375,7 +367,6 @@ def doContinue {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum 
       ) (k, s)
     k := loop_68_st.1
     s := loop_68_st.2
-    pure ()
     return s
 def doOnce {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -388,7 +379,6 @@ def doOnce {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (if lt_76 then TsLean.Loop.Step.next k else TsLean.Loop.Step.done .normal k)
       ) k
     k := loop_74_st
-    pure ()
     return k
 def guard (i : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
@@ -453,7 +443,6 @@ def firstPairs {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε TsLea
         pure (TsLean.Loop.Step.next (hits, loop_87_rest))
       ) (hits, xs)
     hits := loop_87_st.1
-    pure ()
     return hits
 def firstZeroAt (xs : (List TsLean.JsNum)) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
@@ -475,7 +464,6 @@ def forever {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next i)
       ) i
     i := loop_94_st
-    pure ()
     return i
 def forNoDecl {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -491,7 +479,6 @@ def forNoDecl {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :
         pure (TsLean.Loop.Step.next i)
       ) i
     i := loop_96_st
-    pure ()
     return i
 def forPlusEq {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -536,7 +523,6 @@ def forTwice {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_104_s0
     s := loop_104_st.1
-    pure ()
     let loop_108_s0 ← (do
         let mut i := (TsLean.JsNum.int 0)
         pure (s, i)
@@ -555,7 +541,6 @@ def forTwice {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_108_s0
     s := loop_108_st.1
-    pure ()
     return s
 def halvings {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -576,7 +561,6 @@ def halvings {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
       ) (c, n)
     c := loop_113_st.1
     n := loop_113_st.2
-    pure ()
     return c
 def labelled {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -624,7 +608,6 @@ def labelled {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_118_s0
     s := loop_118_st.1
-    pure ()
     return s
 def labelStack {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -655,7 +638,6 @@ def labelStack {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum 
             pure (TsLean.Loop.Step.next (s, j))
           ) loop_131_s0
         s := loop_131_st.1
-        pure ()
         let mod_135 ← TsLean.JsNum.mod i (TsLean.JsNum.int 2)
         let eq_136 ← TsLean.JsNum.strictEq mod_135 (TsLean.JsNum.int 0)
         if eq_136 then
@@ -666,7 +648,6 @@ def labelStack {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum 
       ) (i, s)
     i := loop_128_st.1
     s := loop_128_st.2
-    pure ()
     return s
 def meet {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -692,7 +673,6 @@ def meet {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (steps, i, j))
       ) loop_138_s0
     steps := loop_138_st.1
-    pure ()
     return steps
 def nestedOf {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -726,7 +706,6 @@ def nestedOf {ε : Type} (xs : (List TsLean.JsNum)) : TsLean.JsResult ε TsLean.
         pure (TsLean.Loop.Step.next (s, loop_143_rest))
       ) (s, xs)
     s := loop_143_st.1
-    pure ()
     return s
 def pow2 {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -749,7 +728,6 @@ def pow2 {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_149_s0
     s := loop_149_st.1
-    pure ()
     return s
 partial_fixpoint
 def rebind {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsNum) :=
@@ -771,7 +749,6 @@ def rebind {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε (List TsLean.JsNu
         pure (TsLean.Loop.Step.next (xs, i))
       ) loop_154_s0
     xs := loop_154_st.1
-    pure ()
     for x in xs do
       let mul_157 ← TsLean.JsNum.mul x (TsLean.JsNum.int 10)
       xs := (xs ++ (TsLean.List.ofArray [mul_157]))
@@ -817,7 +794,6 @@ def shadow {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_163_s0
     s := loop_163_st.1
-    pure ()
     let add_168 ← TsLean.JsNum.add s t
     return add_168
 def shortCircuit {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
@@ -839,7 +815,6 @@ def shortCircuit {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNu
         pure (TsLean.Loop.Step.next i)
       ) i
     i := loop_169_st
-    pure ()
     return i
 def skipRows {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -887,7 +862,6 @@ def skipRows {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_175_s0
     s := loop_175_st.1
-    pure ()
     return s
 def sumBelow {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -907,7 +881,6 @@ def sumBelow {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
       ) (i, s)
     i := loop_185_st.1
     s := loop_185_st.2
-    pure ()
     return s
 def sumUpTo {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -929,7 +902,6 @@ def sumUpTo {ε : Type} (n : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_189_s0
     s := loop_189_st.1
-    pure ()
     return s
 def switchInLoop {ε : Type} (n : TsLean.JsNum) (flag : Bool) : TsLean.JsResult ε TsLean.JsNum :=
   do
@@ -961,7 +933,6 @@ def switchInLoop {ε : Type} (n : TsLean.JsNum) (flag : Bool) : TsLean.JsResult 
         pure (TsLean.Loop.Step.next (s, i))
       ) loop_193_s0
     s := loop_193_st.1
-    pure ()
     return s
 def tryInLoop (n : TsLean.JsNum) : TsLean.JsResult TsLeanCorpus.Packages.Translate.Test.Fixtures.Loops.Input.Record_Zero TsLean.JsNum :=
   do
