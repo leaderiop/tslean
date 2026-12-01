@@ -3,7 +3,7 @@ id: T-P0-66
 title: "A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf17-impl-T-P0-66
 claimed_at: 2026-12-01T04:15:30Z
 size: S
@@ -64,3 +64,14 @@ A `this` parameter is a type annotation only (it is not an argument in JavaScrip
 - Filed: T-P0-71 (plan commit b54188b0 on main). A function DECLARATION's `this` parameter has the same defect (`function declThis(this: void, x)` → extracted, params `["this","x"]`, probe via `extractProgram`). The fix is in `packages/front/src/lower/module.ts`, outside touches.
 - Open: none.
 
+
+### 2026-12-01T04:45Z · wf17-rev-T-P0-66 · review → in-progress (changes requested)
+- §9.1: diff vs the Goal and acceptance: in scope; files changed are all inside touches (task file, `packages/front/src/lower/expr.ts`, `packages/front/test/this-parameter.test.ts`, `packages/front/test/fixtures/this-parameter/{input.ts,tsconfig.json}`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations: (1) touches narrowed in the claim commit 27f1fc2d instead of adding V10 edges: accepted (the files touched are inside the narrowed globs); (2) spec/ entries unused: accepted ("drop" needs no new code); (3) T-P0-71 filed (b54188b0): accepted, a real pre-existing defect outside touches.
+- §9.2 acceptance, re-run: `npx vitest run packages/front/test/this-parameter.test.ts` → 6 passed. Independent Lean probe (own fixture in `.tmp/rev-probe/`, not the implementer's: `some` with `this: unknown`, `filter` with an index, a two-argument standalone `const g = function (this: void, p, q)`, `every` indexed; `extractProgram` → `translate` → `processToolchain(...).elaborate`, expected values computed by running the fixture in Node): all 4 extracted, emitted `everyIdxM (fun (x …) (i …)`, `filterIdxM (fun (_x …) (i …)`, `someIdxM (fun (x …) (i …)`, `let g := (fun (p …) (q …)`; `rows 25 exit 0`. Control: 3 inverted expectations → exit 1 (rejected). Pre-fix (guard commented out): `fun (this : Unit) (x …)`, `Application type mismatch` at the definitions, exit 1.
+- §9.3 reviewer mutations (`npx vitest run packages/front/test/this-parameter.test.ts`):
+  - guard narrowed to `name === "this" && parameter.type?.kind === SyntaxKind.VoidKeyword` (drop only a `this: void`) → **SURVIVES** (6 passed). Not equivalent: every positive fixture case uses `this: void`; the only non-void `this` (`readsThis`, `this: { k: number }`) is refused for reading `this` anyway. Under this mutation `function (this: unknown, x, i) { return x > i }` (no read of `this`) keeps a `this` param again (the original defect for any non-void `this` type; the probe's `someGt` shows such a case extracts with the fix).
+  - guard removed → killed by the Lean probe (above) and by the test (3 failed, as the implementer reported).
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (572 tasks valid, stale-tracker warning by design on a branch); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- Findings (changes requested):
+  - [ ] Add a positive case whose `this` parameter has a non-`void` type and whose body does not read `this` (e.g. `xs.some(function (this: unknown, x: number, i: number) { return x > i })` and/or `function (this: { k: number }, x: number) { return x + 1 }`), asserting `extracted`, params without `this`, and `fn` arity equal; show it kills the mutation `name === "this" && parameter.type?.kind === SyntaxKind.VoidKeyword` (it must fail under that mutation and pass on the fix).
+- Not run (bounce before §9.5): rebase, full `pnpm check`.
