@@ -120,7 +120,7 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
   it("a destructuring declarator between two clean ones is refused alone (TSL-E230)", async () => {
     const dir = `${DIR}/pattern`
     const result = await extract(dir)
-    expect(rows(result, dir)).toEqual({ p: "extracted:", anonymous: "refused:TSL-E230", r: "extracted:", after: "extracted:" })
+    expect(rows(result, dir)).toEqual({ p: "extracted:", "{q}@1:21": "refused:TSL-E230", r: "extracted:", after: "extracted:" })
     expect(constants(result)).toEqual(["p", "r", "after"])
   })
 
@@ -194,7 +194,7 @@ describe("a sibling declarator is not collateral (T-CHK-37)", () => {
    * (17-22) and end of file (23). A fault inside the pattern refuses neither p nor r (the pattern itself stays refused
    * TSL-E230 by the lowering). Kills mutant V4 (`ownsDeclaration` true for an unnamed declarator). */
   faultEveryRead("pattern", ["p", "r", "after"], [...repeat(["p", "r"], 3), ...repeat(["p"], 3), ...repeat([], 8), ...repeat(["r"], 3), ...repeat(["after"], 6), []], {
-    fixed: { anonymous: "refused:TSL-E230" },
+    fixed: { "{q}@1:21": "refused:TSL-E230" },
   })
 
   /** After the lowering fix, the `[]` of `e` reaches the scan as an unknown inside the statement that also holds `m` and

@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/anonymous-outcome-id.test.ts"
   - "packages/front/test/fixtures/anonymous-outcome-id/**"
   - "fixtures/README.md"
+  - "packages/front/test/sibling-declarators.test.ts"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
