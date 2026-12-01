@@ -3,9 +3,9 @@ id: T-P2-67
 title: "DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf29-impl-T-P2-67
+claimed_at: "2026-12-01T10:30:12Z"
 size: S
 priority: normal
 depends_on: [T-P2-26, T-P2-16, T-TRK-40]
@@ -16,7 +16,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-272
 ---
 
 # T-P2-67 — DoD merge-gate 47 names EL-COMP-006 §4
