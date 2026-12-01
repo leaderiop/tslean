@@ -1,7 +1,7 @@
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
 import { certain, CheckerPanicError, SyntaxKind } from "./tsapi.ts"
-import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "./tsapi.ts"
+import type { CheckerAdapter, Node, SourceFile, SymbolRef, VariableStatement } from "./tsapi.ts"
 import type { CheckerType } from "./types.ts"
 import { exactPropertyName } from "./types.ts"
 
@@ -479,7 +479,7 @@ function moduleValueNames(file: SourceFile): Set<string> {
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ClassDeclaration || kind === SyntaxKind.EnumDeclaration) {
       bind((statement as unknown as { name?: Node }).name)
     } else if (kind === SyntaxKind.VariableStatement) {
-      for (const declaration of (statement as unknown as { declarationList: { declarations: readonly { name: Node }[] } }).declarationList.declarations) bind(declaration.name)
+      for (const declaration of (statement as VariableStatement).declarationList.declarations) bind(declaration.name as Node)
     }
   })
   return names

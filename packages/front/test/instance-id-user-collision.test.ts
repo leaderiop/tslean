@@ -7,7 +7,7 @@ import { assertUniqueDeclIds, extractProgram } from "../src/extract.ts"
 const inject = vi.hoisted(() => ({ duplicate: false }))
 vi.mock("../src/lower/module.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/lower/module.ts")>()
-  type Options = Parameters<typeof actual.extractProgram>[1]
+  type Options = NonNullable<Parameters<typeof actual.extractProgram>[1]>
   return {
     ...actual,
     extractProgram: (path: string, options: Options) =>
