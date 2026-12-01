@@ -3,7 +3,7 @@ id: T-TRK-39
 title: "node scripts/run-check.mjs --step <name>... runs only the named check-step modules as a PARTIAL run (exit 3 unless TSL_PARTIAL_OK=1), and PROTOCOL §7's pre-review gate names it instead of the one-line import workaround"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf18-impl-T-TRK-39
 claimed_at: 2026-12-01T04:34Z
 size: S
