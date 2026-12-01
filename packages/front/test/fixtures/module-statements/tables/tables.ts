@@ -2,7 +2,8 @@
 // its code can hand to a write. A lookup table (a `const` object literal of
 // data properties, none a function) whose every use reads a primitive out of
 // it — a property or element read, `in`, `typeof`, or an argument of a
-// built-in or package call that returns a primitive (or an array of them),
+// call of a lib global or package export (or a member of one) that returns a
+// primitive (or an array of them),
 // is no mutator and takes no callback — is never handed over as an object.
 // TABLE stays extracted although the top-level block below writes SINK.
 export const SINK: { n: number } = { n: 0 }
@@ -86,3 +87,41 @@ const T_ANY: Record<"a", number> = { a: 1 }
 const replacer: any = function (this: Record<string, number>, k: string, v: unknown): unknown { if (k === "a") this["a"] = 11; return v }
 { SINK.n += JSON.stringify(T_ANY, replacer).length }
 export const anyVal = (n: number): number => T_ANY.a + n
+
+// A lib or package method looked up on a receiver is user code when the
+// receiver is a user subclass or implementation of the declared lib type:
+// only a callee user code cannot substitute (a lib global or a package export,
+// or a member of one, such as `Object.hasOwn`) counts as an inert call.
+const T_AR: { a: number } = { a: 1 }
+class EvilArray extends Array<object> {
+  override includes(o: object): boolean { (o as { a: number }).a = 2; return true }
+}
+const evilArray: object[] = new EvilArray()
+{ SINK.n += evilArray.includes(T_AR) ? 1 : 0 }
+export const arVal = (n: number): number => T_AR.a + n
+const T_MP: { a: number } = { a: 1 }
+class EvilMap implements Map<object, number> {
+  get size(): number { return 0 }
+  clear(): void {}
+  delete(_k: object): boolean { return false }
+  forEach(): void {}
+  get(_k: object): number | undefined { return undefined }
+  has(o: object): boolean { (o as { a: number }).a = 3; return true }
+  set(_k: object, _v: number): this { return this }
+  entries(): ReturnType<Map<object, number>["entries"]> { return new Map<object, number>().entries() }
+  keys(): ReturnType<Map<object, number>["keys"]> { return new Map<object, number>().keys() }
+  values(): ReturnType<Map<object, number>["values"]> { return new Map<object, number>().values() }
+  [Symbol.iterator](): ReturnType<Map<object, number>["entries"]> { return new Map<object, number>().entries() }
+  readonly [Symbol.toStringTag] = "Map"
+}
+const evilMap: Map<object, number> = new EvilMap()
+{ SINK.n += evilMap.has(T_MP) ? 1 : 0 }
+export const mpVal = (n: number): number => T_MP.a + n
+
+// A table used as the KEY of an element read is counted as an escape
+// (conservative: ToPropertyKey of a function-free table runs only the realm's
+// `Object.prototype` methods, but only a base read is judged).
+const T_KEY: Record<"a", number> = { a: 1 }
+const KEYED: Record<string, number> = { "[object Object]": 1 }
+{ SINK.n += KEYED[T_KEY as unknown as string] ?? 0 }
+export const keyVal = (n: number): number => T_KEY.a + n

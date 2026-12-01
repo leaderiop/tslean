@@ -2,7 +2,7 @@ import { idName } from "@ts-lean/tsir"
 import type { DeclId, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import { CheckerPanicError, certain, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { CheckerAdapter, Node, Program, SourceFile, SymbolRef, TypeFact, TypeRef, VariableStatement } from "../tsapi.ts"
-import { isEsDeclaration, resolveOrigin } from "../origin.ts"
+import { isEsDeclaration, isEsLibraryPath, resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { catalogueRows } from "@ts-lean/tsir/builtins"
 import type { DiagnosticCode } from "../diagnostics.ts"
@@ -842,8 +842,8 @@ class ModuleInitAnalysis {
 
   /** A use of a name that never hands the object it holds to other code (T-P0-69): its
    * declared name, `typeof`, the right of `in`, the base of a read whose value is a primitive
-   * (no write target), or an argument of a built-in or package call that returns a primitive
-   * or an array of primitives, is no mutator and takes no function. Anything else is an
+   * (no write target), or an argument of a lib or package function value (`inertCall`) that
+   * returns a primitive or an array of primitives, is no mutator and takes no function. Anything else is an
    * escape: the code can hand the object to a write. */
   private inertUse(identifier: Node): boolean {
     const parent = identifier.parent
@@ -915,17 +915,29 @@ class ModuleInitAnalysis {
     return type !== undefined && this.isPrimitive(type)
   }
 
-  /** A call of a built-in or package function that is no mutator, takes no function (a
-   * callback could get the argument as `this`) and returns a primitive or an array of
-   * primitives (so it returns no argument object). A package function neither writes nor
-   * retains a user value handed to it (EL-COMP-007 §9). */
+  /** A call of a built-in or package function VALUE that user code cannot substitute (a bare
+   * name, or a member of a name, that resolves to a lib global or a package export, such as
+   * `Object.hasOwn`, `Object.keys`, `Record.keys`; never a method looked up on another
+   * receiver, whose declared type may be implemented or overridden by user code), that is no
+   * mutator, takes no function (a callback could get the argument as `this`) and returns a
+   * primitive or an array of primitives (so it returns no argument object). A package
+   * function neither writes nor retains a user value handed to it (EL-COMP-007 §9). */
   private inertCall(call: Node): boolean {
     const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
     const callee = strip(view.expression)
-    const member = callee.kind === SyntaxKind.PropertyAccessExpression ? textOf((callee as unknown as { readonly name: Node }).name) : textOf(callee)
+    let member: string | undefined
+    if (callee.kind === SyntaxKind.Identifier) {
+      if (!this.trustedValue(callee)) return false
+      member = textOf(callee)
+    } else if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+      const access = callee as unknown as { readonly expression: Node; readonly name: Node }
+      const receiver = strip(access.expression)
+      if (receiver.kind !== SyntaxKind.Identifier || !this.trustedValue(receiver)) return false
+      const origin = resolveOrigin(this.adapter, this.program, callee) // its reads are contained in origin.ts, as in `isBuiltin`
+      if (origin === undefined || (origin.k !== "lib" && origin.k !== "package")) return false
+      member = textOf(access.name)
+    }
     if (member === undefined || MUTATING_NAMES.has(member)) return false
-    const origin = resolveOrigin(this.adapter, this.program, callee) // its reads are contained in origin.ts, as in `isBuiltin`
-    if (origin === undefined || (origin.k !== "lib" && origin.k !== "package")) return false
     const types = certain(() => this.adapter.typesAt([...view.arguments, call]))
     if (types.length !== view.arguments.length + 1 || types.some((type) => type === undefined)) return false
     const result = types[types.length - 1] as TypeRef
@@ -934,6 +946,17 @@ class ModuleInitAnalysis {
     if (!this.hasFact(result, "array")) return false
     const elements = certain(() => this.adapter.typeArguments(result))
     return elements !== undefined && elements.length === 1 && this.isPrimitive(elements[0] as TypeRef)
+  }
+
+  /** A name user code cannot rebind to its own value: every declaration of its symbol is in the
+   * TypeScript lib (a lib global such as `Object`), or it resolves to a package export (a
+   * package namespace or function, EL-COMP-007 §9). A local or a parameter is never one. */
+  private trustedValue(identifier: Node): boolean {
+    const symbol = certain(() => this.adapter.symbolAt(identifier))
+    if (symbol === undefined) return false
+    const paths = this.adapter.declarationPaths(certain(() => this.adapter.canonicalSymbol(symbol)))
+    if (paths.length > 0 && paths.every(isEsLibraryPath)) return true
+    return resolveOrigin(this.adapter, this.program, identifier)?.k === "package"
   }
 
   /** A type with a call signature, or one that may hold a function (`any`, `unknown`, an object type of a union part). */

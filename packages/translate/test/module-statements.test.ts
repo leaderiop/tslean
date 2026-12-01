@@ -468,15 +468,22 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     const { moduleOf, status } = await fixture(dir)
     expect(status.get("tables.ts#TABLE")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("tables.ts#tableVal")).toEqual({ status: "extracted", codes: [] })
+    // A member of a package namespace import is a callee user code cannot substitute (EL-COMP-007 §9).
+    expect([status.get("pkg.ts#PTABLE"), status.get("pkg.ts#ptableVal")]).toEqual([{ status: "extracted", codes: [] }, { status: "extracted", codes: [] }])
+    expect([status.get("pkg.ts#PSINK"), status.get("pkg.ts#psinkVal")]).toEqual([{ status: "refused", codes: ["TSL-E244"] }, { status: "refused", codes: ["TSL-E217"] }])
+    const pkg = (await import(pathToFileURL(join(REPO, dir, "pkg.ts")).href)) as Record<string, (n: number) => number>
+    expect([pkg.ptableVal!(0), pkg.psinkVal!(0)]).toEqual([2, 4])
     // Every table some code can hand to a write stays refused, and so does its reader (Node differs from the initializer).
-    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"]] as const) {
+    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"]] as const) {
       expect(status.get(`tables.ts#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
       expect(status.get(`tables.ts#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }
     await import(pathToFileURL(join(REPO, dir, "ns.ts")).href)
     const js = (await import(pathToFileURL(join(REPO, dir, "tables.ts")).href)) as Record<string, (n: number) => number>
-    const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal"]
-    expect(diverging.map((fn) => js[fn]!(0))).toEqual([36, 5, 6, 9, 7, 8, 8, 2, 0, 3, 4, 3, 2, 3, 12, 11])
+    const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal", "arVal", "mpVal"]
+    expect(diverging.map((fn) => js[fn]!(0))).toEqual([39, 5, 6, 9, 7, 8, 8, 2, 0, 3, 4, 3, 2, 3, 12, 11, 2, 3])
+    // T_KEY (a table used as a key) is refused conservatively: Node keeps its initializer.
+    expect(js.keyVal!(0)).toBe(1)
     // A table holding a function or a method is refused by the lowering today (TSL-E211, TSL-E214), and so are its readers.
     expect([status.get("tables.ts#T_FN"), status.get("tables.ts#T_MD")]).toEqual([{ status: "refused", codes: ["TSL-E211"] }, { status: "refused", codes: ["TSL-E214"] }])
     expect([status.get("tables.ts#fnVal"), status.get("tables.ts#mdVal")]).toEqual([{ status: "refused", codes: ["TSL-E217"] }, { status: "refused", codes: ["TSL-E217"] }])

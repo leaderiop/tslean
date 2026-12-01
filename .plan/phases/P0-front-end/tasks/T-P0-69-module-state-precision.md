@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -99,3 +99,16 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
   - [ ] Nit (non-blocking): pin R3 (`X[T]`, the table as a key) with a fixture row, or keep the M25 equivalence argument in the handoff.
 - Not run (bounce before step 4/5): cheap gate set, rebase, R4, full `pnpm check`.
 - Load during review: 1-min 19–21.
+
+### 2026-12-01T06:25Z · wf19-impl-T-P0-69 · in-progress → review
+- Did (review findings of `ddb7b66d`): **[x] blocking, `inertCall` on a user receiver** — `packages/front/src/lower/module-init.ts`: a call is inert only when its callee is a function VALUE user code cannot substitute: a bare name, or a member of a bare name, where that name is `trustedValue` (every declaration of its symbol in the TypeScript lib, such as `Object`, or `resolveOrigin` = package, such as a package namespace import); a method looked up on any other receiver (`arr.includes`, `m.has`) is an escape. The member's own origin check (lib/package) and the mutator/function-argument/result checks are unchanged. Fixture `tables/tables.ts`: the reviewer's two probes as refused rows `T_AR`/`arVal` (`class EvilArray extends Array<object>` overriding `includes`) and `T_MP`/`mpVal` (`class EvilMap implements Map<object, number>`, `has` writes); Node values 2 and 3 added to `diverging` (SINK's Node value 36 → 39). New `tables/pkg.ts`: `PTABLE` read through `R.size`/`R.keys` (`import * as R from "effect/Record"`) stays extracted (Node `ptableVal(0)` = 2), `PSINK` refused. Spec: EL-COMP-005 §2.1 body + its 1.23 Change History cell and the CCR-EL-261 cell in `spec/README.md` narrowed to "a call of a lib global or package export, or of a member of one (never a method looked up on another receiver, which user code may implement or override)" (same in-review revisions, no re-bump). **[x] nit R3** — pinned: `T_KEY` used as the key of `KEYED[T_KEY]` is asserted refused (conservative; Node `keyVal(0)` = 1, the initializer).
+- Reviewer probe re-run: `node --experimental-strip-types .tmp/revprobe/run.mts .tmp/revprobe` → `T_A`/`T_B`/`T_C`/`T_D`/`T_F`/`T_F2` TSL-E244, `aVal`/`bVal`/`cVal`/`dVal`/`fVal` TSL-E217 (as on main).
+- Mutations (one-line each, `module-statements.test.ts`): N1 drop the receiver check → killed (T_AR/T_MP); N2 receiver need not be trusted → killed; N3 bare-identifier callee not checked → killed (3 failed, T_ARG); N5 package names not trusted → killed (PTABLE); R3 drop `same(expression, use)` → killed (T_KEY). Survivor N4 (`every` → `some` lib declarations in `trustedValue`): differs only for a lib global the program re-declares (`declare global` merging), which no fixture has; kept as the stricter reading.
+- Qadi delta (re-run, `pnpm ts-lean`-equivalent `node --experimental-strip-types packages/cli/src/main.ts extract --project /home/yopu/Project/Perso/qadi/packages/core/tsconfig.src.json --json`, qadi @ a3ac039a, exit 1 = refusals present): **46 → 51 extracted** (unchanged from the previous handoff; same five new: `CACHE_OUTCOMES_BY_OUTCOME`, `EVALUATION_ERROR_TAGS_BY_TAG`, `PORT_NAMES_BY_NAME`, `PREDICATE_PORT_NAMES_BY_NAME`, `DECISIVE_EFFECT_BY_COMBINING`; none of the base 46 lost), TSL-E244 8 (same list). `71-census-freshness` → exit 0, fresh 49/986 (census file unchanged).
+- Acceptance:
+  - [x] probes refused or agreeing with Node: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed.
+  - [x] qadi rows: as above (3 of the 5 rows exist and are extracted; 2 removed from qadi).
+  - [ ] `pnpm check` exits 0 — deferred to §9 step 5.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 97 files, 7203 passed; `npx vitest run packages/translate` → exit 0, 96 files, 1156 passed; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0 (51 identical), 73-assumptions 0. Cheap gates: `pnpm typecheck:packages` 0; `check-front-hygiene` 0; check-registries/links/ccr 0 (257/257); `check-plan` 0 (574 valid, 3 warnings as before); fixture `tsc -p tables/tsconfig.json --noEmit` 0. No tracker diff.
+- Flakes: none. Load 1-min 8.6–12.8.
+- Next: reviewer re-runs §9 (rebase may conflict on the spec/README.md Change History cell: keep both, re-bump).
