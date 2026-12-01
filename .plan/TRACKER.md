@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 71 |
+| `todo` | 72 |
 | `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 221 |
 | `dropped` | 3 |
-| **total** | **298** |
+| **total** | **299** |
 
-Sizes: S = 110, M = 144, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 110, M = 145, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -303,7 +303,8 @@ Sizes: S = 110, M = 144, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-PS-22](phases/PS-smt/tasks/T-PS-22-sigkill-spec-dir-test-race.md) | specs-wiring SIGKILL test kills before owner.json is written under a loaded `pnpm check` | smt | S |  | — |  | `done` | claude-impl-ps18 |
 | [T-PS-23](phases/PS-smt/tasks/T-PS-23-specs-sigkill-test-race.md) | specs-wiring SIGKILL test races the spec directory's owner.json under load (reads an empty file): wait for the owner file, not the directory | smt | S |  | — |  | `done` | wf9-impl-T-PS-23 |
 | [T-PS-24](phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md) | Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010) | smt | M |  | T-PS-09 |  | `claimed` | wf17-impl-T-PS-24 |
-| [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-PS-24, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02 |  | `todo` | — |
+| [T-PS-25](phases/PS-smt/tasks/T-PS-25-smt-row-confirmation-from-verdict.md) | smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label) | smt | M |  | T-PS-24 |  | `todo` | — |
+| [T-PS-EXIT](phases/PS-smt/tasks/T-PS-EXIT-ps-exit.md) | PS exit: SMT gates, ADR-EL-015 Accepted | smt | S |  | T-PS-06, T-PS-08, T-PS-09, T-PS-10, T-PS-11, T-PS-12, T-PS-24, T-PS-25, T-P4-07, T-P2-EXIT, T-RUN-EXIT, T-CLAIM-EXIT, T-BUG-01, T-BUG-02 |  | `todo` | — |
 
 ## P5 — Library adapters (Effect, Promise, JSON, Schema)
 
