@@ -3,7 +3,7 @@ id: T-P2-68
 title: "Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf30-impl-T-P2-68
 claimed_at: 2026-12-01T15:10:15Z
 size: S
@@ -134,3 +134,36 @@ ccr: null
   1. **Run cost.** A static mutant now runs all 994 tests, about 5.5 min each (the dry run went from 46 s to 5 min 49 s). 6,827 static mutants make a full translate run infeasible, so the per-area runs should consider `ignoreStatic` or a narrowed `mutate`.
   2. **Timeouts.** In the 20-min window, 52 of 86 per-test mutants ended Timeout (46 in `codec.ts`, covered by 9–37 tests). T-P2-65's run had 7 Timeouts in total. I suspect per-file re-evaluation under `isolate: true` together with Stryker's 30 s `timeoutMS` margin, but this is unverified. Stryker counts Timeout as detected, so these could inflate the score. Check it before trusting a score from this config.
   3. `stryker.config.vitest.mjs` gained the `configOf`/`mutationRunOf` exports. `stryker.config.mjs` is unchanged.
+
+### 2026-12-01T18:50Z · wf30-rev-T-P2-68 · review → in-progress (changes requested)
+- Diff (§9 step 1): inside `touches`, plus the one `SPAWNING_TESTS` entry (§8: membership only, inside). Tracker diff empty. The probe switch, the derived set and the config are as described. The derived set reproduces: 73 spawning translate files, 68 kept, 5 out (each starts a process itself), plus `tests/differential/for-of-head.differential.test.ts`. The summary's "74" is a miscount; this handoff is consistent.
+- Acceptance re-run (step 2), all reproduced:
+  - `npx vitest run tests/stryker-lean-skip.test.ts tests/vitest-projects.test.ts` → 21 passed.
+  - `npx vitest run packages/translate`, switch unset, with a logging `TSL_LAKE` wrapper: branch 100 files, 1171 passed, 527 lake calls; main's `lean-probe.ts` 100 files, 1171 passed, 527 calls; identical breakdown.
+  - `vitest list --filesOnly` with `TSL_STRYKER_PACKAGE=translate`: main's config 27 files, branch 95.
+  - `npx stryker run stryker.config.mjs --dryRunOnly` (translate) → exit 0, 994 tests in 6 min 51 s, 1.36 GB max RSS. (Load 24.4 at start.)
+- Cheap gates (step 4): `pnpm typecheck:packages` 0; `check-front-hygiene` 0; `check-plan` 0 (589 valid, stale-tracker and T-P2-61/T-P3-10 warnings); `tests/vitest-projects`, `mutation-gate`, `test-tree-purity`, `stryker-lean-skip` → 65 passed; `run-check --step 65-mutation` passed.
+- Reviewer mutation probes (step 3), each applied alone against `tests/stryker-lean-skip.test.ts`:
+  - Killed (11): R1 skip returns instead of throwing outside a test; R2 skip reported as a pass/failure; R3 any value accepted; R4 lake started before the switch is read; R5 own child-process API ignored; R6 last import decides `probe`; R7 type imports followed; R8 kept set not narrowed to the package; R9 isolate false; R10 workspace `exports` not followed; R13 env not applied.
+  - Survived (2, nits below): R11 dropping the `.js`→`.ts` resolve candidate; R12 dropping `execa` from the child-process regex. Neither changes the derived set on today's repository.
+- **Blocking: the config this task adds produces false kills (Timeout on mutants no test kills), and they depend on load.**
+  - A Timeout counts as detected, and T-P2-69's acceptance requires `git diff main...HEAD -- 'stryker.config.*'` to be empty. Open item 2 of the implementer's handoff therefore cannot be left to T-P2-69: it belongs here. The config header's own invariant ("never as a false kill") no longer holds.
+  - Evidence: `TSL_STRYKER_MUTATE=packages/translate/src/codec.ts:197-210`, 27 mutants, `incremental: false`, concurrency 4, load 15–42. Mutant ids were mapped to locations with `@stryker-mutator/instrumenter` over `codec.ts`.
+
+    | arm | killed | timeout | survived | no coverage | score |
+    |---|---:|---:|---:|---:|---:|
+    | A: branch config (`isolate: true`) | 3 | 8 | 14 | 2 | 40.74 % |
+    | B: branch config with `isolate: false` | 3 | 22 | 0 | 2 | 92.59 %, exit 0 |
+    | C: main's config (control) | 0 | 2 | 23 | 2 | 7.41 % |
+
+    - Arm A: 4 timeouts are hit-limit ones on real infinite loops (`i < 0`, `i += 1`). The other 4 are time-based, on mutants that cannot loop: 200:15 and 209:47 (string literals), 210:10 (string literal), 201:23 (loop condition `false`).
+    - Arm C: only the 2 hit-limit timeouts on `i += 1`.
+  - Same config, different outcome: in the implementer's run (`isolate: true`, every file instrumented) global mutants 668/669 (199:7 `true`/`false`), 682/683 (207:7), 686 (208:15 ``` `` ```) and 689 (209:23 `false`) are **Timeout**. In arm A they **Survived**: no covering test fails. Those Timeouts were false kills.
+  - With `isolate: false` almost every mutant times out (arm B), so isolation is not the cause; it reduces the problem. The timeouts come with the kept Lean-probe files.
+- Changes requested:
+  - [ ] Find why mutant runs that keep the Lean-probe files exceed Stryker's per-mutant budget (`1.5 × netTime(covering tests) + 30 s + dry-run overhead`) on mutants no test kills, and fix it in this task. Leads, unverified: the duration Stryker records for tests that end in `ctx.skip()` (`test.result?.duration ?? 0` in `vitest-helpers.js`), which feeds `netTime`; the per-file reload in a mutant run, which is not in `netTime`; how slow a failing large-string assertion's diff is. If the fix needs `stryker.config.mjs` (for example `timeoutMS`/`timeoutFactor`), amend `touches` per §6.3 and say why.
+  - [ ] Add evidence that a time-based Timeout under this config is a real detection. For example, run `codec.ts:197-210` twice under this config with identical statuses, where every Timeout either has the hit-limit reason or comes from a test that fails when run alone. Put the commands, statuses and load averages in the handoff.
+  - [ ] Re-state the table's timeout and killed columns as provisional (or re-measure after the fix), since the 53 timeouts came from this pathology.
+  - [ ] Nit: cover R11 (a `.js` specifier that resolves to a `.ts` file that spawns) and R12 (an `execa` import) with synthetic cases, or remove the dead alternative.
+- Not run: the pre-merge gate and the full check (§9 step 5 runs only on approval).
+- A/B scratch: the reviewer's private dir. The temporary config files were removed from the worktree; `.reports/tmp/stryker-ab-*` is gitignored.
