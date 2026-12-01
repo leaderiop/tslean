@@ -53,6 +53,11 @@ export function spreadMerge(p: P, q: P): P { return { ...q, ...p } }
 //@ exact p
 export function spreadUpdate(p: P): P { return { ...p, b: 1 } }
 export function inOperator(p: P): boolean { return "a" in p }
+export function nullishRight(d: number | undefined, xs: number[], i: number): number { return d ?? xs[i] }
+export interface RK { readonly kind: "r"; readonly b: number }
+export interface ZK { readonly kind: "z"; readonly z?: number }
+//@ exact p
+export function keysOfUnion(p: RK | ZK): number { return Object.keys(p).length }
 `
 
 /** Refused `TSL-E246` with the flag off (the located diagnostic's line), and the flag-on outcome's codes: extracted (`[]`), or
@@ -73,6 +78,10 @@ const REFUSED_OFF: Readonly<Record<string, readonly [line: number, onCodes: read
   hasOwnOfOptional: [29, []],
   hasOwnPropertyOfOptional: [31, []],
   spreadMerge: [35, []],
+  // The right operand of `??` is the result itself, not a value tested for `undefined`.
+  nullishRight: [39, []],
+  // The optional property is declared by a later member of the union only (the checker orders the members by name).
+  keysOfUnion: [43, []],
 }
 
 /** Lowered from the model with the flag off: the TSIR body equals the flag-on body. */
@@ -98,10 +107,10 @@ afterAll(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
 })
 
-async function extract(flags: boolean): Promise<ExtractResult> {
+async function extract(flags: boolean, exactOptional: boolean = flags): Promise<ExtractResult> {
   const directory = mkdtempSync(join(tmpdir(), "tsl-flag-dependent-"))
   directories.push(directory)
-  const compilerOptions = { ...BASE, noUncheckedIndexedAccess: flags, exactOptionalPropertyTypes: flags }
+  const compilerOptions = { ...BASE, noUncheckedIndexedAccess: flags, exactOptionalPropertyTypes: exactOptional }
   writeFileSync(join(directory, "tsconfig.json"), JSON.stringify({ compilerOptions, include: ["./**/*.ts"] }))
   writeFileSync(join(directory, "index.ts"), SOURCE)
   return extractProgram("tsconfig.json", { repoRoot: directory })
@@ -142,6 +151,20 @@ describe("clause (e): the construct x flag matrix (T-P6-27)", () => {
   it("the `in` operator stays refused TSL-E201 under both flags (it was never lowered)", () => {
     expect(outcome(off, "inOperator")).toMatchObject({ status: "refused", codes: ["TSL-E201"] })
     expect(outcome(on, "inOperator")).toMatchObject({ status: "refused", codes: ["TSL-E201"] })
+  })
+
+  it("each flag guards only its own constructs (one on, the other off)", async () => {
+    const indexOnly = await extract(true, false)
+    const optionalOnly = await extract(false, true)
+    // `noUncheckedIndexedAccess` on, `exactOptionalPropertyTypes` off: the index read is the checker's, the key-presence
+    // observation is refused.
+    expect(outcome(indexOnly, "needsElement")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcome(indexOnly, "keysOfOptional")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+    expect(outcome(indexOnly, "spreadMerge")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+    // And the converse.
+    expect(outcome(optionalOnly, "needsElement")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
+    expect(outcome(optionalOnly, "keysOfOptional")).toMatchObject({ status: "extracted", codes: [] })
+    expect(outcome(optionalOnly, "spreadMerge")).toMatchObject({ status: "extracted", codes: [] })
   })
 
   it("no `a:compilerOption` assumption is recorded, flags off or on", () => {

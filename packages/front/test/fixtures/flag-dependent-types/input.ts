@@ -39,3 +39,8 @@ export function spreadMerge(p: P, q: P): P { return { ...q, ...p } }
 //@ exact p
 export function spreadUpdate(p: P): P { return { ...p, b: 1 } }
 export function inOperator(p: P): boolean { return "a" in p }
+export function nullishRight(d: number | undefined, xs: number[], i: number): number { return d ?? xs[i] }
+export interface RK { readonly kind: "r"; readonly b: number }
+export interface ZK { readonly kind: "z"; readonly z?: number }
+//@ exact p
+export function keysOfUnion(p: RK | ZK): number { return Object.keys(p).length }
