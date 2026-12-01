@@ -2163,6 +2163,221 @@ export function whiles60(x: number): number {
   return s
 }
 
+export function whiles70(x: number): number {
+  let s = x
+  while (s < 0) {
+    s = s + 1
+  }
+  while (s < 1) {
+    s = s + 1
+  }
+  while (s < 2) {
+    s = s + 1
+  }
+  while (s < 3) {
+    s = s + 1
+  }
+  while (s < 4) {
+    s = s + 1
+  }
+  while (s < 5) {
+    s = s + 1
+  }
+  while (s < 6) {
+    s = s + 1
+  }
+  while (s < 7) {
+    s = s + 1
+  }
+  while (s < 8) {
+    s = s + 1
+  }
+  while (s < 9) {
+    s = s + 1
+  }
+  while (s < 10) {
+    s = s + 1
+  }
+  while (s < 11) {
+    s = s + 1
+  }
+  while (s < 12) {
+    s = s + 1
+  }
+  while (s < 13) {
+    s = s + 1
+  }
+  while (s < 14) {
+    s = s + 1
+  }
+  while (s < 15) {
+    s = s + 1
+  }
+  while (s < 16) {
+    s = s + 1
+  }
+  while (s < 17) {
+    s = s + 1
+  }
+  while (s < 18) {
+    s = s + 1
+  }
+  while (s < 19) {
+    s = s + 1
+  }
+  while (s < 20) {
+    s = s + 1
+  }
+  while (s < 21) {
+    s = s + 1
+  }
+  while (s < 22) {
+    s = s + 1
+  }
+  while (s < 23) {
+    s = s + 1
+  }
+  while (s < 24) {
+    s = s + 1
+  }
+  while (s < 25) {
+    s = s + 1
+  }
+  while (s < 26) {
+    s = s + 1
+  }
+  while (s < 27) {
+    s = s + 1
+  }
+  while (s < 28) {
+    s = s + 1
+  }
+  while (s < 29) {
+    s = s + 1
+  }
+  while (s < 30) {
+    s = s + 1
+  }
+  while (s < 31) {
+    s = s + 1
+  }
+  while (s < 32) {
+    s = s + 1
+  }
+  while (s < 33) {
+    s = s + 1
+  }
+  while (s < 34) {
+    s = s + 1
+  }
+  while (s < 35) {
+    s = s + 1
+  }
+  while (s < 36) {
+    s = s + 1
+  }
+  while (s < 37) {
+    s = s + 1
+  }
+  while (s < 38) {
+    s = s + 1
+  }
+  while (s < 39) {
+    s = s + 1
+  }
+  while (s < 40) {
+    s = s + 1
+  }
+  while (s < 41) {
+    s = s + 1
+  }
+  while (s < 42) {
+    s = s + 1
+  }
+  while (s < 43) {
+    s = s + 1
+  }
+  while (s < 44) {
+    s = s + 1
+  }
+  while (s < 45) {
+    s = s + 1
+  }
+  while (s < 46) {
+    s = s + 1
+  }
+  while (s < 47) {
+    s = s + 1
+  }
+  while (s < 48) {
+    s = s + 1
+  }
+  while (s < 49) {
+    s = s + 1
+  }
+  while (s < 50) {
+    s = s + 1
+  }
+  while (s < 51) {
+    s = s + 1
+  }
+  while (s < 52) {
+    s = s + 1
+  }
+  while (s < 53) {
+    s = s + 1
+  }
+  while (s < 54) {
+    s = s + 1
+  }
+  while (s < 55) {
+    s = s + 1
+  }
+  while (s < 56) {
+    s = s + 1
+  }
+  while (s < 57) {
+    s = s + 1
+  }
+  while (s < 58) {
+    s = s + 1
+  }
+  while (s < 59) {
+    s = s + 1
+  }
+  while (s < 60) {
+    s = s + 1
+  }
+  while (s < 61) {
+    s = s + 1
+  }
+  while (s < 62) {
+    s = s + 1
+  }
+  while (s < 63) {
+    s = s + 1
+  }
+  while (s < 64) {
+    s = s + 1
+  }
+  while (s < 65) {
+    s = s + 1
+  }
+  while (s < 66) {
+    s = s + 1
+  }
+  while (s < 67) {
+    s = s + 1
+  }
+  while (s < 68) {
+    s = s + 1
+  }
+  while (s < 69) {
+    s = s + 1
+  }
+  return s
+}
+
 export function returns50(x: number): number {
   let s = x
   if (s > 1000) { return s }
@@ -4373,6 +4588,1181 @@ export function tail133(x: number): number {
   switch (x) {
     default: return a133
   }
+}
+
+export function whiles20(x: number): number {
+  let s = x
+  while (s < 0) {
+    s = s + 1
+  }
+  while (s < 1) {
+    s = s + 1
+  }
+  while (s < 2) {
+    s = s + 1
+  }
+  while (s < 3) {
+    s = s + 1
+  }
+  while (s < 4) {
+    s = s + 1
+  }
+  while (s < 5) {
+    s = s + 1
+  }
+  while (s < 6) {
+    s = s + 1
+  }
+  while (s < 7) {
+    s = s + 1
+  }
+  while (s < 8) {
+    s = s + 1
+  }
+  while (s < 9) {
+    s = s + 1
+  }
+  while (s < 10) {
+    s = s + 1
+  }
+  while (s < 11) {
+    s = s + 1
+  }
+  while (s < 12) {
+    s = s + 1
+  }
+  while (s < 13) {
+    s = s + 1
+  }
+  while (s < 14) {
+    s = s + 1
+  }
+  while (s < 15) {
+    s = s + 1
+  }
+  while (s < 16) {
+    s = s + 1
+  }
+  while (s < 17) {
+    s = s + 1
+  }
+  while (s < 18) {
+    s = s + 1
+  }
+  while (s < 19) {
+    s = s + 1
+  }
+  return s
+}
+
+export function whiles40(x: number): number {
+  let s = x
+  while (s < 0) {
+    s = s + 1
+  }
+  while (s < 1) {
+    s = s + 1
+  }
+  while (s < 2) {
+    s = s + 1
+  }
+  while (s < 3) {
+    s = s + 1
+  }
+  while (s < 4) {
+    s = s + 1
+  }
+  while (s < 5) {
+    s = s + 1
+  }
+  while (s < 6) {
+    s = s + 1
+  }
+  while (s < 7) {
+    s = s + 1
+  }
+  while (s < 8) {
+    s = s + 1
+  }
+  while (s < 9) {
+    s = s + 1
+  }
+  while (s < 10) {
+    s = s + 1
+  }
+  while (s < 11) {
+    s = s + 1
+  }
+  while (s < 12) {
+    s = s + 1
+  }
+  while (s < 13) {
+    s = s + 1
+  }
+  while (s < 14) {
+    s = s + 1
+  }
+  while (s < 15) {
+    s = s + 1
+  }
+  while (s < 16) {
+    s = s + 1
+  }
+  while (s < 17) {
+    s = s + 1
+  }
+  while (s < 18) {
+    s = s + 1
+  }
+  while (s < 19) {
+    s = s + 1
+  }
+  while (s < 20) {
+    s = s + 1
+  }
+  while (s < 21) {
+    s = s + 1
+  }
+  while (s < 22) {
+    s = s + 1
+  }
+  while (s < 23) {
+    s = s + 1
+  }
+  while (s < 24) {
+    s = s + 1
+  }
+  while (s < 25) {
+    s = s + 1
+  }
+  while (s < 26) {
+    s = s + 1
+  }
+  while (s < 27) {
+    s = s + 1
+  }
+  while (s < 28) {
+    s = s + 1
+  }
+  while (s < 29) {
+    s = s + 1
+  }
+  while (s < 30) {
+    s = s + 1
+  }
+  while (s < 31) {
+    s = s + 1
+  }
+  while (s < 32) {
+    s = s + 1
+  }
+  while (s < 33) {
+    s = s + 1
+  }
+  while (s < 34) {
+    s = s + 1
+  }
+  while (s < 35) {
+    s = s + 1
+  }
+  while (s < 36) {
+    s = s + 1
+  }
+  while (s < 37) {
+    s = s + 1
+  }
+  while (s < 38) {
+    s = s + 1
+  }
+  while (s < 39) {
+    s = s + 1
+  }
+  return s
+}
+
+export function fors20(x: number): number {
+  let s = x
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 2; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 2; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 2; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 2; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 2; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 2; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 0; j++) {
+    s = s + 1
+  }
+  for (let j = 0; j < 1; j++) {
+    s = s + 1
+  }
+  return s
+}
+
+export function dowhiles20(x: number): number {
+  let s = x
+  do {
+    s = s + 1
+  } while (s < 0)
+  do {
+    s = s + 1
+  } while (s < 1)
+  do {
+    s = s + 1
+  } while (s < 2)
+  do {
+    s = s + 1
+  } while (s < 3)
+  do {
+    s = s + 1
+  } while (s < 4)
+  do {
+    s = s + 1
+  } while (s < 5)
+  do {
+    s = s + 1
+  } while (s < 6)
+  do {
+    s = s + 1
+  } while (s < 7)
+  do {
+    s = s + 1
+  } while (s < 8)
+  do {
+    s = s + 1
+  } while (s < 9)
+  do {
+    s = s + 1
+  } while (s < 10)
+  do {
+    s = s + 1
+  } while (s < 11)
+  do {
+    s = s + 1
+  } while (s < 12)
+  do {
+    s = s + 1
+  } while (s < 13)
+  do {
+    s = s + 1
+  } while (s < 14)
+  do {
+    s = s + 1
+  } while (s < 15)
+  do {
+    s = s + 1
+  } while (s < 16)
+  do {
+    s = s + 1
+  } while (s < 17)
+  do {
+    s = s + 1
+  } while (s < 18)
+  do {
+    s = s + 1
+  } while (s < 19)
+  return s
+}
+
+export function dowhiles40(x: number): number {
+  let s = x
+  do {
+    s = s + 1
+  } while (s < 0)
+  do {
+    s = s + 1
+  } while (s < 1)
+  do {
+    s = s + 1
+  } while (s < 2)
+  do {
+    s = s + 1
+  } while (s < 3)
+  do {
+    s = s + 1
+  } while (s < 4)
+  do {
+    s = s + 1
+  } while (s < 5)
+  do {
+    s = s + 1
+  } while (s < 6)
+  do {
+    s = s + 1
+  } while (s < 7)
+  do {
+    s = s + 1
+  } while (s < 8)
+  do {
+    s = s + 1
+  } while (s < 9)
+  do {
+    s = s + 1
+  } while (s < 10)
+  do {
+    s = s + 1
+  } while (s < 11)
+  do {
+    s = s + 1
+  } while (s < 12)
+  do {
+    s = s + 1
+  } while (s < 13)
+  do {
+    s = s + 1
+  } while (s < 14)
+  do {
+    s = s + 1
+  } while (s < 15)
+  do {
+    s = s + 1
+  } while (s < 16)
+  do {
+    s = s + 1
+  } while (s < 17)
+  do {
+    s = s + 1
+  } while (s < 18)
+  do {
+    s = s + 1
+  } while (s < 19)
+  do {
+    s = s + 1
+  } while (s < 20)
+  do {
+    s = s + 1
+  } while (s < 21)
+  do {
+    s = s + 1
+  } while (s < 22)
+  do {
+    s = s + 1
+  } while (s < 23)
+  do {
+    s = s + 1
+  } while (s < 24)
+  do {
+    s = s + 1
+  } while (s < 25)
+  do {
+    s = s + 1
+  } while (s < 26)
+  do {
+    s = s + 1
+  } while (s < 27)
+  do {
+    s = s + 1
+  } while (s < 28)
+  do {
+    s = s + 1
+  } while (s < 29)
+  do {
+    s = s + 1
+  } while (s < 30)
+  do {
+    s = s + 1
+  } while (s < 31)
+  do {
+    s = s + 1
+  } while (s < 32)
+  do {
+    s = s + 1
+  } while (s < 33)
+  do {
+    s = s + 1
+  } while (s < 34)
+  do {
+    s = s + 1
+  } while (s < 35)
+  do {
+    s = s + 1
+  } while (s < 36)
+  do {
+    s = s + 1
+  } while (s < 37)
+  do {
+    s = s + 1
+  } while (s < 38)
+  do {
+    s = s + 1
+  } while (s < 39)
+  return s
+}
+
+export function whileret20(x: number): number {
+  let s = x
+  while (s < 0) {
+    if (s > 50) { return s }
+    s = s + 1
+  }
+  while (s < 1) {
+    if (s > 51) { return s }
+    s = s + 1
+  }
+  while (s < 2) {
+    if (s > 52) { return s }
+    s = s + 1
+  }
+  while (s < 3) {
+    if (s > 53) { return s }
+    s = s + 1
+  }
+  while (s < 4) {
+    if (s > 54) { return s }
+    s = s + 1
+  }
+  while (s < 5) {
+    if (s > 55) { return s }
+    s = s + 1
+  }
+  while (s < 6) {
+    if (s > 56) { return s }
+    s = s + 1
+  }
+  while (s < 7) {
+    if (s > 57) { return s }
+    s = s + 1
+  }
+  while (s < 8) {
+    if (s > 58) { return s }
+    s = s + 1
+  }
+  while (s < 9) {
+    if (s > 59) { return s }
+    s = s + 1
+  }
+  while (s < 10) {
+    if (s > 60) { return s }
+    s = s + 1
+  }
+  while (s < 11) {
+    if (s > 61) { return s }
+    s = s + 1
+  }
+  while (s < 12) {
+    if (s > 62) { return s }
+    s = s + 1
+  }
+  while (s < 13) {
+    if (s > 63) { return s }
+    s = s + 1
+  }
+  while (s < 14) {
+    if (s > 64) { return s }
+    s = s + 1
+  }
+  while (s < 15) {
+    if (s > 65) { return s }
+    s = s + 1
+  }
+  while (s < 16) {
+    if (s > 66) { return s }
+    s = s + 1
+  }
+  while (s < 17) {
+    if (s > 67) { return s }
+    s = s + 1
+  }
+  while (s < 18) {
+    if (s > 68) { return s }
+    s = s + 1
+  }
+  while (s < 19) {
+    if (s > 69) { return s }
+    s = s + 1
+  }
+  return s
+}
+
+export function whileret40(x: number): number {
+  let s = x
+  while (s < 0) {
+    if (s > 50) { return s }
+    s = s + 1
+  }
+  while (s < 1) {
+    if (s > 51) { return s }
+    s = s + 1
+  }
+  while (s < 2) {
+    if (s > 52) { return s }
+    s = s + 1
+  }
+  while (s < 3) {
+    if (s > 53) { return s }
+    s = s + 1
+  }
+  while (s < 4) {
+    if (s > 54) { return s }
+    s = s + 1
+  }
+  while (s < 5) {
+    if (s > 55) { return s }
+    s = s + 1
+  }
+  while (s < 6) {
+    if (s > 56) { return s }
+    s = s + 1
+  }
+  while (s < 7) {
+    if (s > 57) { return s }
+    s = s + 1
+  }
+  while (s < 8) {
+    if (s > 58) { return s }
+    s = s + 1
+  }
+  while (s < 9) {
+    if (s > 59) { return s }
+    s = s + 1
+  }
+  while (s < 10) {
+    if (s > 60) { return s }
+    s = s + 1
+  }
+  while (s < 11) {
+    if (s > 61) { return s }
+    s = s + 1
+  }
+  while (s < 12) {
+    if (s > 62) { return s }
+    s = s + 1
+  }
+  while (s < 13) {
+    if (s > 63) { return s }
+    s = s + 1
+  }
+  while (s < 14) {
+    if (s > 64) { return s }
+    s = s + 1
+  }
+  while (s < 15) {
+    if (s > 65) { return s }
+    s = s + 1
+  }
+  while (s < 16) {
+    if (s > 66) { return s }
+    s = s + 1
+  }
+  while (s < 17) {
+    if (s > 67) { return s }
+    s = s + 1
+  }
+  while (s < 18) {
+    if (s > 68) { return s }
+    s = s + 1
+  }
+  while (s < 19) {
+    if (s > 69) { return s }
+    s = s + 1
+  }
+  while (s < 20) {
+    if (s > 70) { return s }
+    s = s + 1
+  }
+  while (s < 21) {
+    if (s > 71) { return s }
+    s = s + 1
+  }
+  while (s < 22) {
+    if (s > 72) { return s }
+    s = s + 1
+  }
+  while (s < 23) {
+    if (s > 73) { return s }
+    s = s + 1
+  }
+  while (s < 24) {
+    if (s > 74) { return s }
+    s = s + 1
+  }
+  while (s < 25) {
+    if (s > 75) { return s }
+    s = s + 1
+  }
+  while (s < 26) {
+    if (s > 76) { return s }
+    s = s + 1
+  }
+  while (s < 27) {
+    if (s > 77) { return s }
+    s = s + 1
+  }
+  while (s < 28) {
+    if (s > 78) { return s }
+    s = s + 1
+  }
+  while (s < 29) {
+    if (s > 79) { return s }
+    s = s + 1
+  }
+  while (s < 30) {
+    if (s > 80) { return s }
+    s = s + 1
+  }
+  while (s < 31) {
+    if (s > 81) { return s }
+    s = s + 1
+  }
+  while (s < 32) {
+    if (s > 82) { return s }
+    s = s + 1
+  }
+  while (s < 33) {
+    if (s > 83) { return s }
+    s = s + 1
+  }
+  while (s < 34) {
+    if (s > 84) { return s }
+    s = s + 1
+  }
+  while (s < 35) {
+    if (s > 85) { return s }
+    s = s + 1
+  }
+  while (s < 36) {
+    if (s > 86) { return s }
+    s = s + 1
+  }
+  while (s < 37) {
+    if (s > 87) { return s }
+    s = s + 1
+  }
+  while (s < 38) {
+    if (s > 88) { return s }
+    s = s + 1
+  }
+  while (s < 39) {
+    if (s > 89) { return s }
+    s = s + 1
+  }
+  return s
+}
+
+export function whilebrk20(x: number): number {
+  let s = x
+  while (true) {
+    if (s >= 0) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 1) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 2) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 3) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 4) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 5) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 6) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 7) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 8) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 9) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 10) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 11) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 12) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 13) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 14) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 15) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 16) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 17) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 18) { break }
+    s = s + 1
+  }
+  while (true) {
+    if (s >= 19) { break }
+    s = s + 1
+  }
+  return s
+}
+
+export function nocarry20(x: number): number {
+  let s = x
+  for (let j = 0; j < 2; j++) {
+    const t0 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t1 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t2 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t3 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t4 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t5 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t6 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t7 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t8 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t9 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t10 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t11 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t12 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t13 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t14 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t15 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t16 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t17 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t18 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t19 = j + s
+  }
+  return s
+}
+
+export function nocarry40(x: number): number {
+  let s = x
+  for (let j = 0; j < 2; j++) {
+    const t0 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t1 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t2 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t3 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t4 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t5 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t6 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t7 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t8 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t9 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t10 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t11 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t12 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t13 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t14 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t15 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t16 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t17 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t18 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t19 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t20 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t21 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t22 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t23 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t24 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t25 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t26 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t27 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t28 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t29 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t30 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t31 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t32 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t33 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t34 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t35 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t36 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t37 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t38 = j + s
+  }
+  for (let j = 0; j < 2; j++) {
+    const t39 = j + s
+  }
+  return s
+}
+
+export function lastloop20(x: number): number {
+  let s = x
+  if (s > -1) {
+    while (s < 2) {
+      s = s + 1
+    }
+  }
+  if (s > 1000) {
+    for (let j = 0; j < 2; j++) {
+      const u0 = j
+    }
+  }
+  if (s > 0) {
+    while (s < 3) {
+      s = s + 1
+    }
+  }
+  if (s > 1001) {
+    for (let j = 0; j < 2; j++) {
+      const u1 = j
+    }
+  }
+  if (s > 1) {
+    while (s < 4) {
+      s = s + 1
+    }
+  }
+  if (s > 1002) {
+    for (let j = 0; j < 2; j++) {
+      const u2 = j
+    }
+  }
+  if (s > 2) {
+    while (s < 5) {
+      s = s + 1
+    }
+  }
+  if (s > 1003) {
+    for (let j = 0; j < 2; j++) {
+      const u3 = j
+    }
+  }
+  if (s > 3) {
+    while (s < 6) {
+      s = s + 1
+    }
+  }
+  if (s > 1004) {
+    for (let j = 0; j < 2; j++) {
+      const u4 = j
+    }
+  }
+  if (s > 4) {
+    while (s < 7) {
+      s = s + 1
+    }
+  }
+  if (s > 1005) {
+    for (let j = 0; j < 2; j++) {
+      const u5 = j
+    }
+  }
+  if (s > 5) {
+    while (s < 8) {
+      s = s + 1
+    }
+  }
+  if (s > 1006) {
+    for (let j = 0; j < 2; j++) {
+      const u6 = j
+    }
+  }
+  if (s > 6) {
+    while (s < 9) {
+      s = s + 1
+    }
+  }
+  if (s > 1007) {
+    for (let j = 0; j < 2; j++) {
+      const u7 = j
+    }
+  }
+  if (s > 7) {
+    while (s < 10) {
+      s = s + 1
+    }
+  }
+  if (s > 1008) {
+    for (let j = 0; j < 2; j++) {
+      const u8 = j
+    }
+  }
+  if (s > 8) {
+    while (s < 11) {
+      s = s + 1
+    }
+  }
+  if (s > 1009) {
+    for (let j = 0; j < 2; j++) {
+      const u9 = j
+    }
+  }
+  if (s > 9) {
+    while (s < 12) {
+      s = s + 1
+    }
+  }
+  if (s > 1010) {
+    for (let j = 0; j < 2; j++) {
+      const u10 = j
+    }
+  }
+  if (s > 10) {
+    while (s < 13) {
+      s = s + 1
+    }
+  }
+  if (s > 1011) {
+    for (let j = 0; j < 2; j++) {
+      const u11 = j
+    }
+  }
+  if (s > 11) {
+    while (s < 14) {
+      s = s + 1
+    }
+  }
+  if (s > 1012) {
+    for (let j = 0; j < 2; j++) {
+      const u12 = j
+    }
+  }
+  if (s > 12) {
+    while (s < 15) {
+      s = s + 1
+    }
+  }
+  if (s > 1013) {
+    for (let j = 0; j < 2; j++) {
+      const u13 = j
+    }
+  }
+  if (s > 13) {
+    while (s < 16) {
+      s = s + 1
+    }
+  }
+  if (s > 1014) {
+    for (let j = 0; j < 2; j++) {
+      const u14 = j
+    }
+  }
+  if (s > 14) {
+    while (s < 17) {
+      s = s + 1
+    }
+  }
+  if (s > 1015) {
+    for (let j = 0; j < 2; j++) {
+      const u15 = j
+    }
+  }
+  if (s > 15) {
+    while (s < 18) {
+      s = s + 1
+    }
+  }
+  if (s > 1016) {
+    for (let j = 0; j < 2; j++) {
+      const u16 = j
+    }
+  }
+  if (s > 16) {
+    while (s < 19) {
+      s = s + 1
+    }
+  }
+  if (s > 1017) {
+    for (let j = 0; j < 2; j++) {
+      const u17 = j
+    }
+  }
+  if (s > 17) {
+    while (s < 20) {
+      s = s + 1
+    }
+  }
+  if (s > 1018) {
+    for (let j = 0; j < 2; j++) {
+      const u18 = j
+    }
+  }
+  if (s > 18) {
+    while (s < 21) {
+      s = s + 1
+    }
+  }
+  if (s > 1019) {
+    for (let j = 0; j < 2; j++) {
+      const u19 = j
+    }
+  }
+  return s
 }
 
 export function callsLine200(x: number): number {

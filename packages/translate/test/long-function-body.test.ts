@@ -63,6 +63,20 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
   tail: (n) => `${repeat(n, (i) => `  const a${i + 1} = ${i === 0 ? "x" : `a${i}`} + 1\n`)}  switch (x) {\n    default: return a${n}\n  }\n`,
   // `try … catch` whose body binds
   trys: (n) => `  let s = x\n${repeat(n, (i) => `  try {\n    const q${i} = s + 1\n    if (q${i} > 1000) { throw "big" }\n  } catch (e) {\n    const w${i} = 0\n  }\n`)}  return s\n`,
+  // T-OUT-24 (C10.21): sequential loops, one `TsLean.Loop.run` each. Before T-OUT-24 every one was followed by a no-op
+  // `pure ()`, and twelve of them in one block timed out Lean's heartbeats at the function.
+  // `for (;;)` with an initialiser of its own, carrying `s`
+  fors: (n) => `  let s = x\n${repeat(n, (i) => `  for (let j = 0; j < ${i % 3}; j++) {\n    s = s + 1\n  }\n`)}  return s\n`,
+  // `do … while`, carrying `s`
+  dowhiles: (n) => `  let s = x\n${repeat(n, (i) => `  do {\n    s = s + 1\n  } while (s < ${i})\n`)}  return s\n`,
+  // `while` whose body may `return` (an escaping jump: the loop's outcome is dispatched after it)
+  whileret: (n) => `  let s = x\n${repeat(n, (i) => `  while (s < ${i}) {\n    if (s > ${i + 50}) { return s }\n    s = s + 1\n  }\n`)}  return s\n`,
+  // `while (true)` left by `break`
+  whilebrk: (n) => `  let s = x\n${repeat(n, (i) => `  while (true) {\n    if (s >= ${i}) { break }\n    s = s + 1\n  }\n`)}  return s\n`,
+  // a loop that carries nothing out and has no escape: nothing reads its outcome (a `discard` statement)
+  nocarry: (n) => `  let s = x\n${repeat(n, (i) => `  for (let j = 0; j < 2; j++) {\n    const t${i} = j + s\n  }\n`)}  return s\n`,
+  // a loop as the last statement of a block: the `if` blocks end with the loop's rebinding of `s`, or its `discard`
+  lastloop: (n) => `  let s = x\n${repeat(n, (i) => `  if (s > ${i - 1}) {\n    while (s < ${i + 2}) {\n      s = s + 1\n    }\n  }\n  if (s > ${i + 1000}) {\n    for (let j = 0; j < 2; j++) {\n      const u${i} = j\n    }\n  }\n`)}  return s\n`,
 }
 
 /** What the translator decides for a row, and what real Lean says about its unchecked emission. */
@@ -87,7 +101,9 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["ifelse", 100, "emitted"],
   ["ifelse", 200, "refused"],
   ["whiles", 6, "emitted"],
-  ["whiles", 60, "refused"],
+  // T-OUT-24: without the no-op `pure ()` after each loop, sixty (estimated 496) are within Lean's limit, seventy are not
+  ["whiles", 60, "margin"],
+  ["whiles", 70, "refused"],
   ["returns", 50, "emitted"],
   ["returns", 80, "refused"],
   ["nested", 30, "emitted"],
@@ -103,6 +119,18 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["param", 133, "margin"],
   // the closing unreachable end is what takes this one over the budget (lets133 is 400)
   ["tail", 133, "margin"],
+  // T-OUT-24: twenty sequential loops of each form elaborate (all timed out Lean's heartbeats before), and forty of most
+  ["whiles", 20, "emitted"],
+  ["whiles", 40, "emitted"],
+  ["fors", 20, "emitted"],
+  ["dowhiles", 20, "emitted"],
+  ["dowhiles", 40, "emitted"],
+  ["whileret", 20, "emitted"],
+  ["whileret", 40, "emitted"],
+  ["whilebrk", 20, "emitted"],
+  ["nocarry", 20, "emitted"],
+  ["nocarry", 40, "emitted"],
+  ["lastloop", 20, "emitted"],
 ]
 
 const fnName = (family: string, n: number): string => `${family}${n}`
@@ -195,6 +223,8 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
     ["a plain element costs 1", ["let a := x", "s := a", "pure s"], 3],
     ["a bind costs 2", ["let a ← f x", "pure a"], 3],
     ["a bind through a tuple pattern costs 7", ["let (c, st) ← g x", "pure st"], 8],
+    // T-OUT-24: a loop nothing reads the outcome of is a statement of its own
+    ["a `discard <|` statement costs 1", ["discard <| g x", "pure s"], 2],
     ["a tuple pattern without a bind costs 5", ["let (a, b) := p", "pure a"], 6],
     ["`if` without `else` costs 2", ["if b then", "  s := x", "pure s"], 8],
     ["`if … else` costs 1 and its `else` 0", ["if b then", "  s := x", "else", "  s := y", "pure s"], 7],
