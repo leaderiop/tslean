@@ -3,7 +3,7 @@ id: T-VAL-08
 title: "The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist"
 phase: VAL
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-VAL-08
 claimed_at: 2026-12-01T14:16:26Z
 size: M
@@ -157,3 +157,19 @@ D-10 §1 states one alias resolver. These walks differ from the lens in cycle ha
 - Tree: this commit on `3bd3f2af`; base `main` `d0bd39d5`. Baseline-only: n/a (no implementer full run, §7). Regenerated artifacts: unchanged. Flakes: none; load 9–20 during the runs.
 - Touches: unchanged (`convert.ts`, `alias-lens.test.ts`).
 - Open: none. The relayed user request of this run ("approve both, make SPAWNING_TESTS shared-append and narrow T-P6-27") again names no action on T-VAL-08; not acted on here.
+
+### 2026-12-01T16:05Z · wf23-rev-T-VAL-08 · review → in-progress (changes requested, round 2)
+- Reviewed branch head `7b7738bc` (base `main` `d0bd39d5`) from the task worktree.
+- Step 1: diff inside touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1–F3 of round 1: the `resolveTraced` stack/seen now matches main's `stack`/`seen` on the alias path (read against `main`'s `leanKey`/`restMarks` and `decls.ts#followAliases`: the chain order, the intra-chain cycle stop, the unknown id and the fallback agree); deviation 5 accepted (the `{ resolve }` form is the documented `DeclTable`). F1, F2, F3 closed.
+- Step 2: `rg -n 'decl\??\.k === "alias"|k === "alias"' packages/drt/src packages/smt/src packages/cli/src packages/translate/src` → 2 hits (`type-decls.ts:132`, `program.ts:286`), the allowlist; `npx vitest run packages/translate packages/tsir/test/decls.test.ts` → 102 files, 1372 tests passed; `alias-lens.test.ts` with `packages/translate/src` at `fd72e93f` → 180 passed, at `a582c0cc` → 7 failed / 173 passed (the implementer's claim reproduced).
+- Step 3: reviewer mutations of the fix, `alias-lens.test.ts` each: R1 `leanKey` skips the chain head in the stack check → 10 failed; R2 fallback names the chain's first alias → 1 failed; R3 `restMarks` does not add the chain to `seen` → 13 failed (stack overflow); R4 alias cycle names the detail's first id → 1 failed. No survivor.
+  Independent differential probe (throwaway seeded fuzz test, removed): 400 random declaration graphs of 7 aliases/records over num/str/enum/foreign record/missing id/array/option/tuple/fn, the six sites on 10 types each (24 000 values), `packages/translate/src` at `fd72e93f` vs the branch: 26 values differ, all `leanKey`, all of one kind, below.
+  Minimal case: `Bad = { a: string | null | undefined }` (a record field `option` with `none: "both"`), `A2 = Bad`, `A1 = A2`, `Ok = A1[]`:
+  - `leanKey(A1)`: main `Alias_A2`, branch `undefined`; `leanKey(A2)`: main `Alias_A2`, branch `undefined`; `leanKey(Ok)`: main `(List Alias_A2)`, branch `Alias_Ok`; `leanKey(Bad)`: `undefined` on both; `restMarks` agrees (`a:`).
+  Cause: main's `refLean` recursed into `leanKey(decl.target, …) ?? ref(alias)` once per alias, each with its own `try/catch`, so when the record's carrier throws (`leanType` throws on an option of null and undefined inside `shapeOfRecord`) the innermost alias names the type. The branch handles the record a chain stops on directly in the outer `refLean`, so the throw escapes to the outermost `catch` (the whole key is `undefined`, or the enclosing alias's fallback). Present since `153eccda` (not introduced by `7b7738bc`); reachable only from a foreign TSIR (the front end refuses TSL-E123), the same class as round-1 F1, but the task promises "this task changes no output" and the handoff claims no row differs from main.
+- Step 4: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` → exit 0 (586 tasks valid, 2 warnings: stale trackers on a branch).
+- Step 5: not run (not approving).
+- Findings (checklist):
+  - [ ] G1 `convert.ts#leanKey` (`refLean`, the `resolved.k === "decl"` path): when the chain reached the declaration through at least one alias (`chain.length > 1`) and computing its key throws, return `scope.lean.ref(chain.at(-2)!, "alias")` (the last alias of the chain), as main's per-alias `try/catch` did; with no alias on the way (a direct `ref` to the record) keep the throw (outer `catch` → `undefined`, as main). Check the enum/union branches need no change (they do not throw).
+  - [ ] G2 `alias-lens.test.ts`: add the rows "chain to a record with no Lean carrier" (`A1 → A2 → Bad`), its inner alias, the record itself, and "array of that chain" (`Ok = A1[]`), for all six sites, expected values recorded with `src` at `fd72e93f`; list in the handoff the rows whose `7b7738bc` value differs from main.
+  - [ ] G3 re-run a seeded differential of the six sites against `fd72e93f` over random alias/record graphs (records whose fields include `option` with `none: "both"`), and record the seed range and `diff 0` in the handoff; it is what the row table alone missed twice.
