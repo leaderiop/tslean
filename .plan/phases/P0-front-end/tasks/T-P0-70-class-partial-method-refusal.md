@@ -3,7 +3,7 @@ id: T-P0-70
 title: "A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf23-impl-T-P0-70
 claimed_at: "2026-12-01T06:44:05Z"
 size: S
@@ -23,7 +23,7 @@ ccr: null
 
 # T-P0-70 — Partial class-method refusal
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** claude-impl-p256 (noted, T-P2-56 handoff), confirmed by the T-P2-56 reviewer (2026-09-30).
 
 ## Goal
@@ -98,3 +98,14 @@ gives the outcomes `Acc.m2` refused `TSL-E101` and nothing for `t:…#Acc` or `A
 - §9 step 5 (pre-merge gate on the tree rebased onto main 57637f4d; branch head before this entry c386b85c): R4 → nothing to do (the task lists no regenerated artifact; TSIR goldens and Lean corpus `--check` byte-identical). `npx vitest run packages/front` → exit 0, 98 files, 7210 passed. Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`), each exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus (load 26.4 at start). Cheap gates re-run on the rebased tree: typecheck exit 0, hygiene ok, check-plan exit 0, goldens 51 and corpus 138 byte-identical, the two acceptance test files 16 passed.
 - baseline-only: n/a (no full run by the reviewer; the train runs it).
 train: ready
+
+### 2026-12-01T09:55Z · wf23-train-1 · review → in-progress (changes requested: train wf23-train-1 red)
+- Train wf23-train-1 (§9.1) boarded T-P0-70 alone (branch head c7566c3f), stacked cleanly on main d3fa4486 (stack top 7f2f6cee). R4: nothing (no regenerated artifact listed).
+- full gate: train wf23-train-1, `pnpm check` → exit 1; the only failing step is `88-census-generality-fresh` ("`.reports/tsl/census/generality/census.json` is stale", "`report.md` is stale"). No `evaluate-decision.differential` failure appeared; every other step ok. Load 9.7 at start.
+- Bisect (targeted, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh`): main d3fa4486 → ok; main + T-P0-70 (7f2f6cee) → FAILED. Not a flake: deterministic, caused by this diff (per-method outcomes change the generality census).
+- Census drift from `node scripts/tsl-census.mjs --corpus generality` on the stack: luxon declarations 292 → 305, extracted 13 → 14, refused 278 → 290, values translated 11/13 → 11/14; summary TSL-C3 39/949 (4.11 %) → 40/962 (4.16 %); value translation 37/39 (94.87 %) → 37/40 (92.50 %); TSL-E230 42 → 51, TSL-E213 58 → 59, TSL-E100 175 → 177.
+- Changes requested:
+  - [ ] Add `.reports/tsl/census/generality/**` to `touches` (§8 R1 scope amendment, §6.3) with the justification in the handoff, regenerate it with `node scripts/tsl-census.mjs --corpus generality`, and add an acceptance line naming the generator and check-step 88 (R2).
+  - [ ] Explain the census change, in particular the newly extracted luxon method that the translator does not emit (values translated 11/14: a third untranslated extracted value) and that TSL-C3 (H-15 hard P6 gate) denominators grow by 13 outcomes; confirm the per-method outcome count is intended for the census (D-14).
+  - [ ] Add `88-census-generality-fresh` to the pre-review gate run (the extraction outcome input changes).
+- train: bounced (not ready). Re-review needed for the regenerated census before the next train.
