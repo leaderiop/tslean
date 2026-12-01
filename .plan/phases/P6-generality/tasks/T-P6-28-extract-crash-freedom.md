@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -200,3 +200,20 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
   - [ ] **F7 (P33, P34).** Mutation: `originAtoms` joins with `""` instead of `";"`. Pairs: `local` `{ module: "a.t", name: "sC" }` vs the existing `{ module: "a.ts", name: "C" }` (`opaque(locala.tsC)`); `package` `{ pkg: "p", module: "mE", export: "" }` vs the existing `{ pkg: "p", module: "m", export: "E" }` (`opaque(packagepmE)`).
   - To avoid another round: before returning to review, run every separator and escape mutation of `encodeTypeInstance` / `originAtoms` / `keyAtom`, one character at a time: each join string set to `""`, each `;` prefix dropped, and each escaped character removed from the regex on its own. Record each one as killed or as equivalent with a reason.
 - Not run: the full `pnpm check` (this review does not approve, §9 step 5).
+
+### 2026-12-01T07:20Z · wf18-impl-T-P6-28 · in-progress → review
+- Did: F4–F7 fixed, test-only (`packages/front/test/instance-id-schema.test.ts`, +6 entries in `distinct`, now 49 adversarial types). `mono.ts` unchanged. Rebased onto main `8c9c7d58` (via `57637f4d`; no conflict). Acted by the wf24-impl-T-P6-28 workflow agent as the existing owner (no re-claim).
+  - [x] F4 (P18): `{ k: "fn", params: [], result: str, throws: num }`.
+  - [x] F5 (P25): `tuple[tuple[ref "t:a.ts#X)", ref "t:a.ts#Y"]]` and `tuple[tuple[ref "t:a.ts#X"], ref "t:a.ts#Y)"]` (both `readonly: false`).
+  - [x] F6 (P31): `{ k: "lib", model: "pkg:effect/Effect#Effectnum", args: [] }`.
+  - [x] F7 (P33, P34): local origin `{ module: "a.t", name: "sC" }` and package origin `{ pkg: "p", module: "mE", export: "" }`.
+- Mutations: the full separator and escape class of `encodeTypeInstance` / `originAtoms` / `keyAtom`, one at a time, each run against instance-id-schema, mono, hardening, mono-defaults, valita-instance-id (42 tests); `mono.ts` restored and `cmp`-equal after the run.
+  - Killed by instance-id-schema "distinct type arguments get distinct keys" (1 failed, 41 passed): J1 `local` origin join `""` (F7), J2 `package` origin join `""` (F7), S3 `;` before `fn` throws dropped (F4), S5 `;` before `lib` args dropped (F6), E1 `%` not escaped, E4 `)` not escaped (F5), E6 `;` not escaped.
+  - Killed by instance-id-schema "… deterministic and unchanged for the primitive keys the corpus uses" (golden keys `fn(num);str`, `rotup(num,str)`): J4 tuple elems join `""`, S4 `;` before the `fn` result dropped.
+  - Killed by "no key carries a `#`" plus 7 decode tests (8 failed): E2 `#` not escaped.
+  - Equivalent (no collision exists; reason): J3 `lib` origin join `""` (the constant atom `lib` then exactly one escaped atom; `lib…` cannot equal `local;…`/`package;…`, which differ at the 2nd/1st character). J5 `fn` params join `""`, J6 `lib` args join `""` (every term encoding is self-delimiting: a keyword, then a paren group whose atoms escape `(` `)` `;`, a `fn` ending with its own result term, so the term set is prefix-free and a concatenation of terms decodes uniquely; J4 is injective for the same reason but is killed by the golden key). S1 `option` `,` dropped (a self-delimiting term followed by one of the fixed words `undef`/`null`/`both`). S2 `map` `,` dropped (two self-delimiting terms). E3 `(` not escaped and E5 `,` not escaped (an atom always ends at the first unescaped `)` or `;`, both still escaped; `(` and `,` inside an atom never end it).
+  - Cross-check of the equivalents (scratch, not committed): a Python port of the encoder with each mutant, over 300k–400k random types of depth ≤ 3 built from adversarial atoms (`a,b`, `a)b`, `;num`, `%3B`, `%29`, …), 3 seeds: no collision for J3, J4, J5, J6, S1, S2, S4, E3, E5; it finds collisions for J1, J2, S3, S5, E1, E6 (E4 needs the nested-tuple shape of F5).
+- Acceptance (step 2, after the rebase): `npx vitest run` instance-id-schema, valita-instance-id, mono, hardening, mono-defaults, `tests/vitest-projects.test.ts`, `packages/cli/test/extract-crash-freedom.test.ts` → 7 files, 57 passed. `pnpm check`: deferred to §9 step 5.
+- Pre-review gate: `npx vitest run packages/front` → exit 0 (99 files, 7208 tests; on main `57637f4d`, which carries T-P2-52's `types.ts`/`vitest.config.ts`; `8c9c7d58` adds no front source). Check-steps, one at a time: 71-census-freshness → 0 (qadi.json fresh, 47/986); 65-mutation (new on main, consistency mode) → 0. `packages/cli` untouched by this round.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0. Load before the front suite: waited from 41.65 to 20.45 (§14 guard).
+- Open: unchanged ((a) extract.ts catch-all, (b) global id uniqueness), not filed.
