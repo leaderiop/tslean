@@ -1,29 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import { assertUniqueDeclIds, extractProgram } from "../src/extract.ts"
-
-// The wiring probe below: when set, the lowering hands `annotate` a program whose first function is listed twice,
-// the shape a lowering defect would produce, so the test can show that extraction runs the assertion.
-const inject = vi.hoisted(() => ({ duplicate: false }))
-vi.mock("../src/lower/module.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/lower/module.ts")>()
-  type Options = NonNullable<Parameters<typeof actual.extractProgram>[1]>
-  return {
-    ...actual,
-    extractProgram: (path: string, options: Options) =>
-      actual.extractProgram(path, {
-        ...options,
-        annotate: (program, project, outcomes) => {
-          if (inject.duplicate) {
-            const module = program.modules.find((m) => m.functions.length > 0)
-            const first = module?.functions[0]
-            if (module !== undefined && first !== undefined) (module.functions as unknown as unknown[]).push(first)
-          }
-          return options.annotate?.(program, project, outcomes)
-        },
-      }),
-  }
-})
+import * as lowering from "../src/lower/module.ts"
 
 /** T-P6-35: a monomorphic instance is named `<generic>__<key>` with the id `v:<rel>#<generic>__<key>`. A user declaration
  * of the same module may already carry that name (`g__num` beside a generic `g` called at `number`). Before the fix the
@@ -134,11 +112,26 @@ describe("assertUniqueDeclIds: a duplicate declaration id is an internal error (
   })
 
   it("extraction runs it: a lowering that lists a declaration twice is an internal error", async () => {
-    inject.duplicate = true
+    // The lowering hands `annotate` a program whose first function is listed twice, the shape a lowering defect would
+    // produce. A spy, not a hoisted `vi.mock`: the test projects run with `isolate: false`, so `extract.ts` may already
+    // be bound to the real module; the spy patches the shared module namespace and is restored before the next test.
+    const real = lowering.extractProgram
+    const spy = vi.spyOn(lowering, "extractProgram").mockImplementation((path, options) =>
+      real(path, {
+        ...(options as NonNullable<typeof options>),
+        annotate: (program, project, outcomes) => {
+          const module = program.modules.find((m) => m.functions.length > 0)
+          const first = module?.functions[0]
+          if (module !== undefined && first !== undefined) (module.functions as unknown as unknown[]).push(first)
+          options?.annotate?.(program, project, outcomes)
+        },
+      }),
+    )
     try {
       await expect(extracted()).rejects.toThrow(/internal error: the declaration id v:.* names two declarations/)
+      expect(spy).toHaveBeenCalled()
     } finally {
-      inject.duplicate = false
+      spy.mockRestore()
     }
   })
 
