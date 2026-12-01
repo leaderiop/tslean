@@ -1,0 +1,29 @@
+import { spawnSync } from "node:child_process"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+export const title = "generality census .reports/tsl/census/generality/ equals a fresh run of tsl-census.mjs --corpus generality (D-14, TSL-C3)"
+
+/** T-TRK-40 (D-14, D-11). The committed generality census
+ * (`.reports/tsl/census/generality/census.json` and `report.md`) is a
+ * regenerated artifact: a deterministic function of the vendored corpus
+ * `fixtures/generality/**` and this repository's code. The step re-runs its
+ * generator with `--check`, which compares the fresh files with the committed
+ * ones byte for byte and exits 1 when either is stale; it writes no tracked
+ * file. The refresh is `node scripts/tsl-census.mjs --corpus generality`,
+ * committed in the change that moves the census (never a hand edit, R5).
+ *
+ * With no `fixtures/generality/<lib>/tsconfig.ts-lean.json`, the generator
+ * prints "skipping gracefully" and exits 0; the step keeps that behaviour
+ * (it passes the child's exit code through unchanged). */
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
+
+/** The generator's argv (after `node`), run from the repository root. */
+export const CENSUS_ARGV = Object.freeze(["scripts/tsl-census.mjs", "--corpus", "generality", "--check"])
+
+/** `spawn` is injectable for tests/census-generality-fresh.test.ts (the default is the real `spawnSync`). */
+export function run({ spawn = spawnSync } = {}) {
+  const result = spawn(process.execPath, [...CENSUS_ARGV], { cwd: REPO_ROOT, stdio: ["ignore", "inherit", "inherit"] })
+  if (result.error !== undefined) throw result.error
+  return result.status ?? 1
+}

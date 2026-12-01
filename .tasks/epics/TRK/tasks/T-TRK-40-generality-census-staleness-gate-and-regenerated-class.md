@@ -3,7 +3,7 @@ id: T-TRK-40
 title: "The generality census gets a pnpm check staleness gate (check-step 88, `tsl-census.mjs --corpus generality --check`), is refreshed, and joins the D-11 regenerated class (REGENERATED, PROTOCOL §8) under D-14"
 phase: TRK
 lane: process
-status: claimed
+status: in-progress
 owner: wf20-impl-T-TRK-40
 claimed_at: 2026-12-01T06:16:40Z
 size: S
