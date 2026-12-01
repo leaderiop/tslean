@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
@@ -47,6 +47,7 @@ touches:
   - "packages/translate/test/flow-conversions.test.ts"
   - "packages/translate/test/fixtures/flow-conversions/unchecked/input.ts"
   - "packages/translate/test/fixtures/index-eval-order/input.ts"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-006, ADR-EL-001]
 evidence: []
@@ -99,6 +100,7 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 - [x] `grep -rn "compilerOption" packages/front/src` → no hit; no `a:compilerOption` id appears in any committed TSIR, report or digest
 - [x] regenerated artifacts are fresh: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` (check-step 72), `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` (check-steps 74, 77), the digest (`packages/cli/test/verify.test.ts`), check-step 80 for the DRT pin → all pass
 - [x] the census delta on qadi, `fixtures/apps` and generality is in the handoff; check-step `71-census-freshness` run alone → pass
+- [x] the generality census (D-14 regenerated artifact, §8 R2) is fresh: `node scripts/tsl-census.mjs --corpus generality` regenerated and committed; `node scripts/tsl-census.mjs --corpus generality --check` (check-step 88) → exit 0, and every moved code is justified in the handoff
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
@@ -232,3 +234,43 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
   - Observation, not this task's (pre-existing, also with both flags on): an index read on a `map`-typed receiver (`o[k]`, `o: { [k: string]: number }`) is emitted as `TsLean.Array.getIndex o k`, which does not elaborate (`JsMap JsNum` vs `List JsNum`). Worth filing as a translator gap.
 - Baseline-only: not run (no approval, no full gate). Load 23-78 during the review.
 - Tree reviewed: 3f07da73.
+
+### 2026-12-01T10:25Z · wf25-impl-T-P6-27 · in-progress → review
+- Did (review findings F1-F5): rebased onto `main` 077f8d28/bc0adfaa (one conflict, the `spec/README.md` Change History cell: both entries kept, T-TRK-40's CCR-EL-264 stays 1.266, CCR-EL-266 is now 1.267 and the Revision is 1.267; EL-COMP-008 1.56 and EL-COMP-013 1.14 unchanged). Commit 70392789.
+  - [x] **F1**: `packages/front/test/flag-dependent-types.test.ts` gained a run whose tsconfig omits both flags (`extract(undefined)`; `JSON.stringify` drops the keys) and asserts every `REFUSED_OFF` row is refused `TSL-E246` and every `SAME_AS_ON` row is extracted with the flags-off TSIR. Kills R8a and R8b in the matrix file alone (below).
+  - [x] **F2**: rows `namesOfOptional` (`Object.getOwnPropertyNames(p)`) and `propertyIsEnumerableOfOptional` (`p.propertyIsEnumerable("a")`) on the exact `P { a?: number; b: number }`: `TSL-E246` with eOPT off, extracted with it on. Kill R3a and R3b.
+  - [x] **F3**: `.reports/tsl/census/generality/**` added to `touches` (§8 R1, §6.3 amendment, regenerated artifact: no ordering edge) with its R2 acceptance line; regenerated with `node scripts/tsl-census.mjs --corpus generality` and committed. Per-declaration moves (`ts-lean extract --project fixtures/generality/<lib>/tsconfig.ts-lean.json --json`, main bc0adfaa from the primary checkout read-only vs the branch, outputs in my scratch dir); extracted/refused counts unchanged in all 5 libraries (TSL-C3 39/949, 4.11 %), and only the first code of 5 already-refused declarations moves:
+    - tempo `src/common.ts#tokens` E115 → E246: `return [format[0], format]` (line 139), an index read as an array-literal item (nUIA off; F5's rule refuses it too) located before the tuple-type refusal.
+    - tempo `src/common.ts#localeZero` E205 → E246: `zeros[locale] || (zeros[locale] = new Intl.NumberFormat(…))` (line 184), an index-signature (map) read whose use `||` needs the value, before `new Intl.NumberFormat`.
+    - tempo `src/common.ts#escapeTokens` E115 → E246: `target.replace(part[0], …)` (line 417), an index read as an argument whose parameter type omits `undefined`.
+    - tempo `src/diff.ts#negateDuration` E214 → E246: `Object.keys(duration)` (line 22) on a `Duration` with optional keys (eOPT off), before the record element access on line 23.
+    - zod `src/types.ts#floatSafeRemainder` E213 → E246: `(val.toString().split(".")[1] || "")` (line 1250), an index read whose use `||` needs the element, before the `parseInt` callee (line 1253).
+    - Code totals (report.md): `TSL-E246` 0 → 5 (tempo 4, zod 1); E115 6 → 4 (tempo 4 → 2); E205 15 → 14 (tempo 4 → 3); E213 58 → 57 (zod 42 → 41); E214 16 → 15 (tempo 5 → 4); the gap table re-ranks accordingly. The previous handoff's census paragraph named only E246 and E214; this list supersedes it.
+  - [x] **F4** (inventory correction; supersedes the row "index-signature reads … refused TSL-E104/E106 under both flags"): `o[k]` on `o: { [k: string]: V }` lowers as a `map` read through `lower/expr.ts` `lowerElementAccess`, so clause (e) treats it as an index read: nUIA off, option-typed where the use takes `undefined`, refused `TSL-E246` otherwise; flag on: unchanged. (`Record<string, V>` keys fixed by the program's constants still go through `recordElementKey` as field reads, unchanged.) Matrix rows `mapNeedsValue` (E246 off, extracted on) and `mapOption` (same TSIR as flag on).
+  - [x] **F5** (refused at the front end, not documented as E512): `useTakesAbsent` consults the contextual type only when the parent is a `return`, an argument of a call or `new` (not its callee) or an arrow function's expression body (`contextualTypeIsTheRead`). An index read as an array-literal item, an object-literal property value or a conditional branch is now refused `TSL-E246` at the read with nUIA off (the checker types the enclosing expression from the weakened element, so an option item would sit in `array<num>` or a weakened record). Inventory row updated: "contextual type `T | undefined` (return, argument, arrow body; not an item of an enclosing literal or a conditional branch)". Matrix rows `arrayLiteralItem`, `objectLiteralItem`, `conditionalBranch` (E246 off, extracted on) and `arrowBodyOption` (same TSIR as flag on). Spec EL-COMP-008 `TSL-E246` row and its 1.56 Change History text, and the CCR-EL-266 narrative in `spec/README.md` (whose last sentence still said the corpus runs flags-off; it now states option A), say the same (no new revision: same unmerged CCR).
+- Acceptance:
+  - matrix: `npx vitest run packages/front/test/flag-dependent-types.test.ts` → exit 0, 41 tests; `packages/front/test/project.test.ts` passes in the front suite
+  - DRT agreement: `npx vitest run packages/translate/test/flag-dependent-types.test.ts tests/vitest-projects.test.ts` → exit 0, 11 tests
+  - `grep -rnw compilerOption packages/front/src` → exit 1
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical (the corpus runs with both flags on, so the F5 change moves no corpus TSIR)
+  - generality census: `node scripts/tsl-census.mjs --corpus generality --check` → exit 1 before regeneration (both files stale), exit 0 after
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 77-regeneration, 80-drt-pr, 88-census-generality-fresh → each exit 0
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (263 registered, 263 cited)
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate (rebased tree): `npx vitest run packages/front` → 98 files, 7247 passed; `npx vitest run packages/translate` → 99 files, 1157 passed; `npx vitest run packages/cli` → 1 failed / 835 passed: `drt-gate.test.ts` "a request that never answers is div? (outside)…" (timing; load 39.79 47.02 42.24), re-run alone `-t "never answers"` → pass (load 36.99), whole `drt-gate.test.ts` → 43 passed (load 28.70) (§11.10 load flake)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (8 warnings: append-only overlaps on spec/README.md, 008, fixtures/README.md; stale trackers by design); `node scripts/check-fixture-types.mjs` → 0 diagnostics, baseline matches
+- Implementer mutations (each alone, `npx vitest run packages/front/test/flag-dependent-types.test.ts` only; 9 run, 9 killed):
+  - R8a `indexReads` = `noUncheckedIndexedAccess !== false` → killed by "a tsconfig that omits both flags is the flags-off run"
+  - R8b `optionalPresence` = `exactOptionalPropertyTypes !== false` → same test
+  - R3a `getOwnPropertyNames` removed from `KEY_PRESENCE_STATIC` → `namesOfOptional` row
+  - R3b `propertyIsEnumerable` removed from `KEY_PRESENCE_INSTANCE` → `propertyIsEnumerableOfOptional` row
+  - F5a the `contextualTypeIsTheRead` guard removed → `arrayLiteralItem`, `objectLiteralItem`, `conditionalBranch` rows; F5e its default `false` → `true` → same rows
+  - F5b `return` not taken → `returnsOption`, `strOption`, `mapOption` rows; F5c call argument not taken → `optionalArgument` row; F5d arrow body not taken → `arrowBodyOption` row
+  - not mutated, equivalent: the callee exclusion in `contextualTypeIsTheRead` (a callee `xs[i](…)` has no contextual type, so `useTakesAbsent` is false either way) and its `parent === undefined` guard (falls through to `false`)
+- Tree: 70392789 (the branch before this handoff commit); base bc0adfaa
+- Baseline-only: not run (the full gate is the reviewer's)
+- Regenerated artifacts: generality census (census.json, report.md); TSIR goldens, Lean corpus, digest, verify report and DRT pin unchanged by this round (their `--check`/steps pass)
+- Flakes: `packages/cli/test/drt-gate.test.ts` "never answers" once under load ~40-47, passes alone
+- Evidence: worktree `.tmp/front-fix.log`, `translate-fix.log`, `cli-fix.log`, `drt-gate-rerun.log`, `census-main.json`, `step-*.log`; per-library extract JSON in my scratch dir `wf25-impl-T-P6-27-fix/{main,branch}-<lib>.json`
+- Deviations: 7. `.reports/tsl/census/generality/**` added to touches (F3, §6.3; a D-14 regenerated artifact, exempt from overlap and ordering rules). 8. The owner field stays `wf18-impl-T-P6-27` (the claim's owner; this round was run by wf25-impl-T-P6-27, as in the previous entry).
+- Open: the reviewer's observation (pre-existing, both flags on: a `map`-typed index read is emitted as `TsLean.Array.getIndex o k`, which does not elaborate against `JsMap`) is a translator gap outside this task's touches; not filed in this round (a plan commit on `main` for the orchestrator or a translate-lane task). / Next: reviewer §9.
