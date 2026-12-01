@@ -198,7 +198,7 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
   - M22 `indexReads` reads `exactOptionalPropertyTypes`; M23 `optionalPresence` reads `noUncheckedIndexedAccess` → "each flag guards only its own constructs" (added for them)
   - M24 only the first union member's properties read → `keysOfUnion` row (added for it; the checker orders union members by name, hence `RK | ZK`)
   - not mutated, equivalent: the per-program `flagEvidence` cache (`WeakMap`); removing it recomputes the same value from the same program's options
-- Tree: 7b4910441c54b8ea2a49af0187f2e42c470a4f9a before the last rebase; branch rebased onto 58aa7626 (HEAD at commit time of this entry)
+- Tree: 38d5350f34f01e49d4cf4e9fb63c3a605a44420f (the branch before this handoff commit); base 58aa7626
 - Baseline-only: not run (the full gate is the reviewer's)
 - Regenerated artifacts: TSIR goldens and Lean corpus (field-path-project, field-path-shape, policy-relationship-signature, simplify-policy, manifest, sourcemaps, Oracle files), digest, verify report, DRT pin
 - Flakes: none observed (loads 17 to 68 during the runs)
