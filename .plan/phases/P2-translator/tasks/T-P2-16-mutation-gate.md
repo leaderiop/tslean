@@ -3,7 +3,7 @@ id: T-P2-16
 title: "Mutation-testing gate for tsir, front and translate"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P2-16
 claimed_at: 2026-12-01T05:01:09Z
 size: M
