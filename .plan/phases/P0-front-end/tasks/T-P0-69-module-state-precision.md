@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf28-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -17,6 +17,7 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
   - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
@@ -55,6 +56,7 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 
 - [x] every probe of `module-statements.test.ts` still refused or agreeing with Node in real Lean
 - [x] the qadi rows above extracted, or each refusal justified by a real write in the handoff
+- [x] the generality census regenerated with `node scripts/tsl-census.mjs --corpus generality` (D-11/D-14 regenerated artifact) and fresh: check-step 88-census-generality-fresh exits 0
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
@@ -243,3 +245,18 @@ train: ready
 - Bisect: step 88 alone (per-module import form) on main `e37503fc` (main moved only by plan commits since `2325a693`) → exit 0, so main is green and the failure is caused by this branch. A fresh `node scripts/tsl-census.mjs --corpus generality` on the stack gives: tempo 5 → 6 extracted (`v:src/common.ts` table no longer refused TSL-E244, 130 → 129 refused), TSL-E244 55 → 54 declarations, TSL-C3 39 → 40/949 (4.11 % → 4.21 %), values translated 37/39 → 38/40.
 - Required: the generality census is a regenerated artifact (D-11, D-14, T-TRK-40). Add `.reports/tsl/census/generality/**` to `touches` (§6.3), regenerate it with `node scripts/tsl-census.mjs --corpus generality`, name the generator in the acceptance, justify the delta in the handoff (one tempo lookup table kept), and confirm step 88 exits 0. Then status review; the reviewer re-checks and sets train: ready again.
 - Load during the gate: start 11.77 18.41 23.92, end 25.65 23.43 24.27.
+
+### 2026-12-01T10:59Z · wf28-impl-T-P0-69 · in-progress → review
+- Did (merge-train finding of `5e2678b7`):
+  - [x] **Rebased onto main `e37503fc`.** The only conflict was the append-only `spec/README.md` Change History cell (every replayed commit that edits the CCR-EL-261 entry), resolved per §8 as the train did: both entries kept, CCR-EL-271 (T-P6-35) stays 1.268, CCR-EL-261 re-bumped to 1.269 on top, Revision 1.269. The CCR-EL-261 text is byte-identical to the pre-rebase branch (diffed with the revision masked); every other file is identical to `5e2678b7`.
+  - [x] **Generality census (D-11/D-14 regenerated artifact).** `touches` amended (§6.3): `.reports/tsl/census/generality/**`, because the precision this task adds changes a generality outcome (the train's bisect: step 88 green on main, red on the stack). Regenerated with `node scripts/tsl-census.mjs --corpus generality`; acceptance names the generator. Delta: tempo 5 → 6 extracted (130 → 129 refused, 2.27 % → 2.73 %), TSL-E244 55 → 54 declarations (tempo 3 → 2), TSL-C3 39 → 40/949 (4.11 % → 4.21 %), values translated 37/39 → 38/40; no other library moves. Justification: the kept declaration is `v:src/common.ts#fixedLength` (`fixtures/generality/tempo@e80e7f2/src/common.ts:86`), a `const` object literal of number literals (`{ DD: 2, HH: 2, … ss: 2 }`) whose only uses are `current.token in fixedLength` (`src/parse.ts:234`, `src/common.ts:440`) and the primitive read `fixedLength[current.token as keyof typeof fixedLength]` (`src/parse.ts:236`) — exactly the read-only lookup-table case of EL-COMP-005 §2.1 (revision 1.23) this task keeps; nothing hands it to a write, so the taint by the unextracted `parse` was a false positive. The census's TSL-E244 example row for tempo moves to the next refused table, `genitiveTokens` (written via `fill`). The TSL-C3 ≥ 60 % P6 exit gate (H-15) is not re-baselined or softened; this only raises the measured rate.
+- Acceptance:
+  - [x] probes refused or agreeing with Node: `npx vitest run packages/translate` (includes `module-statements.test.ts`) → exit 0.
+  - [x] qadi rows: unchanged; `71-census-freshness` fresh 49/986.
+  - [x] generality census: generator run twice → byte-identical (`sha256sum -c` OK on `census.json`, `report.md`); `88-census-generality-fresh` (per-module import form) → exit 0.
+  - [ ] `pnpm check` exits 0 — deferred to §9 step 5 (no §7 exception: no `scripts/**`, `package.json`, lockfile, lakefile, toolchain, schema or vitest config in the diff).
+- Pre-review gate (tree on main `e37503fc`): `npx vitest run packages/front` → exit 0, 100 files, 7223 passed; `npx vitest run packages/translate` → exit 0, 98 files, 1154 passed; check-steps one at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): 88-census-generality-fresh 0, 71-census-freshness 0 (fresh 49/986, qadi @ a3ac039a), 71-tsir-determinism 0 (2 files), 72-tsir-goldens 0 (51 byte-identical), 73-assumptions 0 (50 modules, 0 undeclared).
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 "front hygiene: ok"; `node scripts/check-plan.mjs` 0 (585 valid, 10 warnings: stale trackers by design, append-only `spec/README.md` overlaps with T-P2-67/T-P3-10/T-P6-27); `check-registries`/`check-links`/`check-ccr` 0 (265 registered, 265 cited). Diff (`git diff --name-only main...HEAD`) inside `touches`; no tracker diff.
+- Mutations: none new (no source change this round; the census is generated output).
+- Flakes: none. Load 1-min 9–47 (waited for ≤ 24 before the runs).
+- Next: reviewer re-checks (§9) and sets `train: ready` again.

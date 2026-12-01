@@ -90,17 +90,17 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 5,
+      "extracted": 6,
       "typeOnly": 13,
       "reexport": 72,
-      "refused": 130,
-      "extractionRate": 0.0227,
-      "errorDiagnostics": 134,
+      "refused": 129,
+      "extractionRate": 0.0273,
+      "errorDiagnostics": 133,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 5,
-          "emitted": 5,
+          "extracted": 6,
+          "emitted": 6,
           "refused": 0
         },
         "types": {
@@ -142,13 +142,13 @@
     "libraries": 5,
     "measured": 5,
     "declarations": 962,
-    "extracted": 40,
+    "extracted": 41,
     "typeOnly": 34,
     "reexport": 118,
-    "refused": 770,
+    "refused": 769,
     "values": {
-      "extracted": 40,
-      "emitted": 37,
+      "extracted": 41,
+      "emitted": 38,
       "refused": 2
     },
     "types": {
@@ -156,8 +156,8 @@
       "emitted": 8,
       "refused": 0
     },
-    "extractionRate": 0.0416,
-    "valueTranslationRate": 0.925,
+    "extractionRate": 0.0426,
+    "valueTranslationRate": 0.9268,
     "codeRanking": [
       {
         "code": "TSL-E100",
@@ -206,12 +206,12 @@
       },
       {
         "code": "TSL-E244",
-        "declarations": 55,
+        "declarations": 54,
         "libraries": {
           "compare-versions@497a7e0": 1,
           "luxon@4262a38": 49,
           "std-semver@f834d02": 1,
-          "tempo@e80e7f2": 3,
+          "tempo@e80e7f2": 2,
           "zod@ca42965": 1
         }
       },
@@ -540,12 +540,12 @@
       "code": "TSL-E244",
       "construct": "<name> holds module state that the function <name>, which is not extracted",
       "class": "consequence",
-      "declarations": 48,
-      "diagnostics": 53,
+      "declarations": 47,
+      "diagnostics": 52,
       "libraries": {
         "luxon@4262a38": 44,
         "std-semver@f834d02": 1,
-        "tempo@e80e7f2": 3
+        "tempo@e80e7f2": 2
       },
       "examples": {
         "luxon@4262a38": {
@@ -557,8 +557,8 @@
           "message": "Module state that code the model does not run can change: OPERATORS holds module state that the function isComparator, which is not extracted (semver/is_range.ts:8:1) can write, and the model does not run that code"
         },
         "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#fixedLength",
-          "message": "Module state that code the model does not run can change: fixedLength holds module state that the function parse, which is not extracted (src/parse.ts:18:1) can write, and the model does not run that code"
+          "decl": "v:src/common.ts#genitiveTokens",
+          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
         }
       }
     },
