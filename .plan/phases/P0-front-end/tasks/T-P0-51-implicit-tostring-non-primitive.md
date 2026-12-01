@@ -117,7 +117,7 @@ export const plusArr = (xs: number[]): string => "x" + xs // extracted; JsString
   - `pnpm check` exits 0: deferred to §9 step 5.
 - Mutations:
   - R9b (`undef` / `null` / `void` moved to a refusing case of `structuralToStringKind`) → killed by `lower-expr.test.ts` "plusNull (a primitive operand) is extracted", "tmplUndef …", "tmplUndefParam …" and "every refused declaration is absent … no TSL-E219 lands outside them" (4 failed / 76 passed); reverted.
-  - F1 needs no mutation of its own: the row is the regression assertion; on the unfixed row the test fails (reviewer's observation, reproduced before the edit was made is not needed: the old expectation `where: "translator"` cannot hold while E219 refuses at the front).
+  - F1 adds no guard or branch, so no mutation applies: the changed row is itself the regression assertion (the old `where: "translator"` row fails on this branch, as the reviewer showed).
 - Baseline-only: n/a (no full run by the implementer, §7 as amended 2026-12-01).
 - Flakes: none (load 7.3 to 8.6).
 - Next: reviewer re-runs F1/F2 tests and mutations, then the §9 step 5 full `pnpm check`.
