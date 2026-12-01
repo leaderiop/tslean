@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -218,5 +218,19 @@ train: ready
 
 ### 2026-12-01T12:31Z · wf23-train-4 · review → in-progress (changes requested by train wf23-train-4)
 - Changes requested: **rebase conflict with T-P0-69** (merged on main ffbccd7f by train wf28-train-2, CCR-EL-261). T-P0-69 landed `spec/README.md` Revision **1.271** with its CCR-EL-261 entry, the same revision number this branch uses for CCR-EL-268. `git merge-tree --write-tree --name-only main tsl/T-P2-36-narrow-translator-refusals` (main ffbccd7f, branch 2b5dfc60) reports one conflict: `spec/README.md` (Document Control Revision and the Change History cell). `spec/components/008-tsl-diagnostics.md` and `vitest.config.ts` merge cleanly (T-P0-69 did not touch EL-COMP-008).
-- [ ] rebase onto main, keep both entries in the Change History cell (§8 append-only), renumber this task's entry above 1.271 (main's 1.271 is CCR-EL-261) and bump the Revision; the EL-COMP-008 1.58 cross-reference in the CCR-EL-268 entry stays valid unless main moves EL-COMP-008 again. Re-run the spec checks (`check-registries`, `check-links`, `check-ccr`), check-step 88 (T-P0-69 regenerated the generality census, so confirm `88-census-generality-fresh` still passes on the rebased tree) and the pre-merge gate, then `train: ready` again.
+- [x] rebase onto main, keep both entries in the Change History cell (§8 append-only), renumber this task's entry above 1.271 (main's 1.271 is CCR-EL-261) and bump the Revision; the EL-COMP-008 1.58 cross-reference in the CCR-EL-268 entry stays valid unless main moves EL-COMP-008 again. Re-run the spec checks (`check-registries`, `check-links`, `check-ccr`), check-step 88 (T-P0-69 regenerated the generality census, so confirm `88-census-generality-fresh` still passes on the rebased tree) and the pre-merge gate, then `train: ready` again.
 - Not carried by train wf23-train-4: the board `.git/tsl-train` was held by train wf28-train-2 and then wf26-train-1 throughout; this train never boarded and ran no full gate on this branch.
+
+### 2026-12-01T12:36Z · wf23-impl-T-P2-36 · in-progress → review
+- Did: rebased the branch onto main ffbccd7f (which carries T-P0-69, CCR-EL-261, `spec/README.md` 1.271). One stop, at the spec commit (originally e66766f0); one conflict, `spec/README.md`, resolved per §8 (append-only Change History cell): main's 1.271 (CCR-EL-261), 1.270 (CCR-EL-266) … kept; the CCR-EL-268 entry prepended as **1.272**, Revision 1.271 → **1.272**. Its cross-reference "EL-COMP-008 revision 1.58" stays valid (main did not move EL-COMP-008; T-P0-69 touched EL-COMP-005 only). `spec/components/008-tsl-diagnostics.md` and `vitest.config.ts` (`SPAWNING_TESTS` membership line, shared-append per §8) applied cleanly.
+  - No code, test or fixture change; no new guard or branch, so no new mutations (the earlier entries' list stands). T-P0-69 changed `packages/front/src/lower/module-init.ts`, translate module-statements fixtures/test and the generality census, none of this task's files.
+- Commands (in /home/yopu/Project/Perso/tsl-T-P2-36, on the rebased tree):
+  - `node spec/scripts/check-registries.mjs` → exit 0 (5 registries OK); `node spec/scripts/check-links.mjs` → exit 0 (262 links); `node spec/scripts/check-ccr.mjs` → exit 0 (268 registered, 268 cited)
+  - `node scripts/check-plan.mjs` → exit 0 (585 tasks, 5 warnings: stale trackers, append-only overlaps); `node scripts/check-front-hygiene.mjs` → exit 0; `pnpm typecheck:packages` → exit 0
+  - `npx vitest run packages/translate` → exit 0, 100 files, 1171 passed
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 2 files, 10 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → 0; `--step 88-census-generality-fresh` → 0 (T-P0-69's regenerated census still fresh with this branch); `--step 74-corpus-lean` → 0; `--step 75-lake-corpus` → 0 (one module per command)
+  - `node scripts/gen-tsir-goldens.mjs --check` → 51 byte-identical; `node scripts/gen-corpus-lean.mjs --check` → 138 byte-identical (no regenerated artifact changes; none listed)
+- `pnpm check` exits 0: deferred to §9 step 5 (merge train).
+- Flakes: none (load 22–36, other waves).
+- Open: none new.
