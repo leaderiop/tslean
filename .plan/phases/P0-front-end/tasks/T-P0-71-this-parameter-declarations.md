@@ -3,7 +3,7 @@ id: T-P0-71
 title: "A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf23-impl-T-P0-71
 claimed_at: 2026-12-01T13:56:39Z
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P0-71 — `this` parameters of function declarations and methods
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** wf17-impl-T-P0-66 (2026-12-01), probing the declaration form while fixing the lambda form.
 
 ## Goal
@@ -41,7 +41,7 @@ ccr: null
 ## Acceptance criteria
 - [x] a declaration (and a method, if methods lower params on the same path) with a `this` parameter lowers without it; its emitted Lean and a caller's elaborate and agree with Node on a few rows
 - [x] a front test that fails before the change
-- [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
+- [x] `pnpm check` exits 0 (reviewer, §9 step 5)
 
 ## Out of scope
 - function expressions (T-P0-66)
@@ -93,3 +93,9 @@ ccr: null
 - Full gate: deferred to the merge train (§9.1); "`pnpm check` exits 0" stays unticked until the train's line.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-01T16:30Z · wf23-train-7 · review → done
+- Merge train wf23-train-7 (§9.1), carrying T-P0-71 alone. Boarded at 7ed9ac47; stacked by cherry-pick onto main 0d44c6b4 in detached worktree `../tsl-train-wf23-7` (clean, stack top fb13c343); the branch was then rebased onto main 0d44c6b4, its tree identical to the gated stack top (4fcc54b4). R4: no regenerated artifact listed, nothing to regenerate.
+- full gate: train wf23-train-7, `pnpm check` exit 0 (`run-check: all steps passed`; vitest 3 failed | 12621 passed (12624), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests); baseline-only: yes. Load 20.9 at start, 12.1 at end.
+- main did not move during the gate (0d44c6b4 before and after).
+- Status: done.
