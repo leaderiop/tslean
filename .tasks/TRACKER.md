@@ -720,7 +720,7 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 
 ## 9. Warnings
 
-- active overlap: T-TRK-40 and T-P6-27: .reports/tsl/census/generality/** <> .reports/tsl/census/**
+_None._
 
 ## 10. Regenerated artifacts
 

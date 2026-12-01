@@ -13,30 +13,31 @@ human_gate: null
 touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/types.ts"
-  - "packages/front/src/diagnostics.ts"
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/context.ts"
   - "packages/front/src/lower/call-flows.ts"
+  - "packages/front/src/diagnostics.ts"
   - "packages/front/test/project.test.ts"
   - "packages/front/test/flag-dependent-types.test.ts"
   - "packages/front/test/fixtures/flag-dependent-types/**"
-  - "packages/drt/test/flag-dependent-types.test.ts"
-  - "packages/drt/test/fixtures/flag-dependent-types/**"
-  - "packages/tsir/src/schema.ts"
-  - "packages/tsir/test/schema.test.ts"
-  - "packages/tsir/test/version.test.ts"
-  - "packages/tsir/test/sample.tsir.json"
-  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/translate/test/flag-dependent-types.test.ts"
+  - "packages/drt/test/**"
+  - "fixtures/tsconfig.json"
+  - "fixtures/apps/json-get-by-path.ts"
+  - "fixtures/apps/simplify-policy.ts"
+  - "fixtures/README.md"
+  - "proof/TsLeanProofs/FieldPathProject.lean"
+  - "proof/TsLeanProofs/FieldPathShape.lean"
+  - "proof/TsLeanProofs/PolicyRelationshipSignature.lean"
+  - "proof/TsLeanProofs/SimplifyPolicy.lean"
   - "spec/components/008-tsl-diagnostics.md"
-  - "spec/components/005-tsir-v0.md"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
-  - ".reports/tsl/census/**"
-  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-006, ADR-EL-001]
 evidence: []
@@ -80,6 +81,7 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 4. Delete `compilerOptionAssumptions` and its call; update `packages/front/test/project.test.ts` (the `a:compilerOption` expectations at lines 86-87 and 121-122) to the new behaviour.
 5. Regenerate in order TSIR goldens → Lean corpus → digest (§8 R3) and re-pin `.reports/tsl/drt/pr.json` if corpus TSIR changed; compare the digest's claims part and justify every change.
 6. Report the census delta on the P2/P4 corpora (qadi, `fixtures/apps`) and the generality corpus before merge; proofs that cited the assumption are re-checked (none is expected: the committed corpus config has both flags on).
+7. **Owner decision (2026-12-01, option A; supersedes the premise of step 6).** `fixtures/tsconfig.json` had neither flag on, so clause (e) refused 6 corpus declarations and 103 theorems in 4 `proof/TsLeanProofs` modules. The corpus turns **both flags on**: set `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` in `fixtures/tsconfig.json`, fix the 4 `tsc` errors in `fixtures/apps/json-get-by-path.ts` and `fixtures/apps/simplify-policy.ts` with the smallest source change, and add a `fixtures/README.md` provenance row stating how each fixture now deviates from qadi (like T-P0-32's row). `check-fixture-types.mjs` stays at an empty baseline. Regenerate (R3); the 4 proof modules must build again with every theorem kept (touch a proof only where the regenerated Lean moved a name or a shape, and list each edit). Clause (e) is exercised by the construct × flag matrix and by the flags-off generality libraries (zod, tempo). The DRT pin `.reports/tsl/drt/pr.json` is held by in-flight T-P2-26: if corpus TSIR still moves after the fixture fix, re-pin it only after T-P2-26 merges (§6.3 amendment then).
 
 ## Acceptance criteria
 
