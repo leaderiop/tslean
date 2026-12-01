@@ -3,7 +3,7 @@ id: T-OUT-26
 title: "A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases)"
 phase: OUT
 lane: translate
-status: claimed
+status: in-progress
 owner: wf31-impl-T-OUT-26
 claimed_at: 2026-12-01T19:02:59Z
 size: S
