@@ -3,7 +3,7 @@ id: T-VAL-EXIT
 title: "Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: VAL
 lane: process
-status: claimed
+status: in-progress
 owner: wf31-impl-T-VAL-EXIT
 claimed_at: 2026-12-01T21:48:58Z
 size: S
