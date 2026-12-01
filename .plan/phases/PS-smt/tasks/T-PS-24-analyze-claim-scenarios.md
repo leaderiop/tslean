@@ -164,3 +164,4 @@ Harness CC-P3 (template T-5) accepts an ADR only when its behavior, invariant **
 - Baseline-only: yes.
 - Flakes: none.
 - Outcome: approved; acceptance line "`pnpm check` exits 0" ticked from this run.
+- Main moved after the full run (T-CHK-48 merged, a39ad8da: `packages/front/src/mono.ts`, `packages/front/src/lower/module.ts`, a new front test; no package this task touches): rebased onto a39ad8da and re-ran what those commits can affect (§9 "If main moved"): `pnpm typecheck:packages` 0; `npx vitest run packages/front` → 0, 96 files, 7124 passed; `npx vitest run features/ts_lean_analyze.steps.test.ts` → 0, 6 passed; check-steps 71-tsir-determinism 0, 72-tsir-goldens 0, 74-corpus-lean 0 (one at a time). Full gate not re-run (the new commits touch no package of this task).
