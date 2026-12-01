@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -175,3 +175,8 @@ train: ready
 - Flakes: none (load 15–22, other waves).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T11:42Z · wf23-train-3 · review → in-progress (changes requested by train wf23-train-3)
+- Changes requested: **rebase conflict with T-P6-27** (merged on main 299b745c, solo, CCR-EL-266). T-P6-27 landed as `spec/README.md` 1.269 and `spec/components/008-tsl-diagnostics.md` 1.57, the same numbers this branch uses for CCR-EL-268. Cherry-picking 5a7ed394..eb95745f onto main 299b745c in a detached stack worktree stops at the spec commit (originally 69b79a7e, "EL-COMP-008 1.56 and spec/README 1.263 (CCR-EL-268)") with two conflicts: `spec/README.md` (Document Control Revision and the Change History cell) and `spec/components/008-tsl-diagnostics.md` (Revision and Change History). `vitest.config.ts` merges cleanly (shared `SPAWNING_TESTS`, §8). `git merge-tree --write-tree main tsl/T-P2-36-narrow-translator-refusals` reports the same two files.
+- [ ] rebase onto main, keep both entries in both cells (§8 append-only), renumber this task's entries (spec/README above 1.269, EL-COMP-008 above 1.57, and the cross-reference in the CCR-EL-268 entry) and bump both revisions; re-run the spec checks (`check-registries`, `check-links`, `check-ccr`) and the pre-merge gate, then `train: ready` again.
+- Not carried by train wf23-train-3; not boarded (the board held train wf28-train-2); no full gate ran on this branch.
