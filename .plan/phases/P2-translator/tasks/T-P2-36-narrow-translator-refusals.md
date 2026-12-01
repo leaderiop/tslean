@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -81,3 +81,18 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
 - Open: `packages/translate/src/model-run.ts` (the reference run of module-constant initialisers, outside touches) still treats a `for…of` over a string or a Map as undecided, so a constant whose initialiser runs one is refused `TSL-E502` (loud, not wrong). EL-COMP-008 is also in T-P6-27's touches: this branch edits the E500/E508 rows in place and the Document Control revision (1.56); a rebase conflict there is resolved by keeping both Change History rows and re-bumping.
 - Next: reviewer — §9; the full gate is the reviewer's / the train's.
 
+
+### 2026-12-01T08:50Z · wf23-rev-T-P2-36 · review → in-progress (changes requested)
+- §9 step 1: diff read against Goal/Deliverables; tracker diff vs main empty; diff inside touches (the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry, shared-append per §8, owner decision 2026-12-01). Deviations 1–4 accepted: the translator's own `definitelyAssigned` is stricter than a TSIR flag (reviewer probes: the front already refuses a hoisted function, a function declaration or an arrow that reads an unassigned `let`; `switch`/`try`/loop writes keep TSL-E508), the touches amendments and the V10 edges are justified, `none: "both"` is unreachable.
+- §9 step 2: `npx vitest run packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 3 passed.
+- §9 step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (stale-tracker warnings only); `gen-corpus-lean --check` → 138 byte-identical; spec check-registries/links/ccr → 0; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- §9 step 3 (reviewer mutations, each alone, tests: narrow-translator-refusals, expr, stmt, tuples): 16 run, 7 killed, 2 equivalent, 7 survivors that are test gaps:
+  - killed: map entries reversed (expr.test + narrow); option of an undecided payload decided (`someHit === undefined` guard removed; expr.test E500); tuple not an array (expr.test + narrow); `names` skips arrays (narrow); a non-naming leaving statement not a leave (narrow); map key constructor not filtered (expr.test).
+  - equivalent: both-leaving `if` → "written" (both map to "not read"); `iterableElem` str → undefined (as the implementer's M16).
+  - SURVIVED: codePoints bounds `55296`→`55297`, `56319`→`56318`, `56320`→`56321`, `57343`→`57342` (no row pairs a high surrogate at D800/DBFF or a low one at DC00/DFFF); `written` ignores a read in the else branch (`if (t === "read" || e === "read")` → `if (t === "read")`); bigint placeholder → none; literal-type placeholder → none.
+- Findings (changes requested):
+  - [ ] F1 (soundness-bearing, critical): the four surrogate range bounds of `codePoints` (expr.ts) are unpinned; a one-off boundary is a silent wrong code-point count. Add Node-vs-Lean `#guard` rows at the boundaries, e.g. `u #[0xD800, 0xDC00]` (U+10000, one element), `u #[0xDBFF, 0xDFFF]` (U+10FFFF, one), `u #[0xD7FF, 0xDC00]` (two), `u #[0xDBFF, 0xE000]` (two), with the Node values recorded; each of the four bound mutations above must fail.
+  - [ ] F2 (soundness-bearing): `definitelyAssigned` with a read in the ELSE branch is untested (the existing case reads in the then branch only). Add a stmt.test case `if (x) n = 1 else { <read n>; n = 2 }; return n` → TSL-E508, killing the `e === "read"` removal.
+  - [ ] F3: the bigint and literal-type placeholders (`placeholderOf` cases `bigint`, `lit`) are reached by no test. Pin both (stmt.test lines for `let n: bigint` and `let n: "a"`, and ideally one real-compiler row each, since an ill-typed placeholder is only caught by Lean).
+- Not run (bounce before step 5): the pre-merge gate, rebase, R4.
+- Note (not a finding): `Array.isArray` on a record or `object`-typed operand is decided `false`; in the model's value domain a record is never an array (the front refuses passing an array where a record is expected: probe `f([1, 2])` with `f(x: {length: number})` → refused), consistent with `typeof`.
