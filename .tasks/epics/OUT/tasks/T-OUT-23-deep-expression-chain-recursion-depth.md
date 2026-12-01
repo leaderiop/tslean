@@ -3,7 +3,7 @@ id: T-OUT-23
 title: "A long else-if ladder or || chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: wf16-impl-T-OUT-23
 claimed_at: 2026-11-30T22:09:20Z
 size: M
@@ -108,3 +108,21 @@ Real programs are far below it (qadi, read-only census of `packages/`: longest `
   - [ ] F3 (nit, optional): a chain whose second operand has bindings and the rest are pure (kills R3).
 - Not filed, reviewer's view: the `switch` ≥ ~67 cases limit is a fair follow-up (same `findSomeM?`/`match` form); file it under §6.5 if you agree, it does not block this task.
 - Baseline-only: n/a (no full check run on a bounce).
+
+### 2026-12-01T01:50Z · wf16-impl-T-OUT-23 · in-progress → review
+- Did (test-only; `stmt.ts`, `expr.ts`, `funs.ts` unchanged since 61b4e9ab): three rows added to `ROWS` in `expression-chain-depth.test.ts`, fixture regenerated from `fixtureSource()` (`input.ts` +47 lines; `loader/input.ts` unchanged).
+  - [x] F1: `tailAfterIf` (shape `nested`): `if (x===0){r=1} … (4 rungs) else { if (x===4){r=5} else if … (5 rungs) else {r=99}; r = r + 100 }`, Node vs Lean on x ∈ [-1, 10]. Also added to the "under the bound … the emission is the nested one" list (byte-identical to the flat-off emission up to fresh-name numbers).
+  - [x] F2: `pureNullish8` (shape `flat`, pure `List.findSome?`): `o7 ?? o6 ?? … ?? o0 ?? -1` with `o_k` present from x ≥ k+1 with value 10·(k+1), so every input in [1, 10] has several present operands of different values; Node vs Lean on x ∈ [-1, 10].
+  - [x] F3: `secondBindsOr10` (shape `flat`, thunks): `b || x === 2 || c || b || …` (only operand 2 has bindings), Node vs Lean on x ∈ [0, 5].
+- Mutations (`<scratchpad>/wf16-impl-T-OUT-23-fix/mutate-fix.sh`, each judged by the whole test file, sources restored after, `git diff --quiet -- packages/translate/src` → clean): 3 run, 3 KILLED.
+  - R1 `ladderOf` `at.else.length === 1` → `>= 1`: KILLED by "the checked module elaborates whole and agrees with Node" (the `tailAfterIf` `#guard`), "each row is emitted flat, nested or refused", "under the bound … nested".
+  - R9 pure chain items reversed: KILLED by "the checked module … agrees with Node" (the `pureNullish8` `#guard`; before this round only the text regex killed it) and the text regex test.
+  - R3 pure path when only operand 2 has bindings (`rest.slice(1).every`): KILLED by "the checked module elaborates whole and agrees with Node" (`secondBindsOr10`).
+- Acceptance / gates (load 9.03 15.26 16.86):
+  - `pnpm vitest run packages/translate/test/expression-chain-depth.test.ts tests/vitest-projects.test.ts` → exit 0, 23 passed (expression-chain-depth 16 passed, 59 s; LONG list unchanged, the 3 new rows elaborate in the nested control too).
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (550 valid, 2 stale-tracker warnings by design on a branch).
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+  - Full `pnpm check`: not re-run (the round changes only the new test file and its fixture; no `scripts/**`, `vitest.config.*`, package or lake file; §7 does not require it). The last full run (HEAD 61b4e9ab) is in the entry above: baseline-only.
+  - `git diff --stat main...HEAD` → 11 files, all in `touches`; trackers untouched.
+- Baseline-only: yes (last full run, unchanged implementation).
+- Open: the `switch` ≥ ~67 cases follow-up (reviewer agrees it is fair) is not filed in this round; it does not block this task.

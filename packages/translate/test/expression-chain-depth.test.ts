@@ -101,6 +101,16 @@ const ROWS: readonly Row[] = [
   // the bound: FLAT_CHAIN_MIN - 1 rungs keep the nested emission, FLAT_CHAIN_MIN rungs are flat
   { name: "ladder7", result: "num", body: ladder("  ", 7, (k) => `x === ${k}`, (k) => `return ${k}`, "return -1"), inputs: range(10, -1), shape: "nested", deepWhenNested: false },
   { name: "ladder8", result: "num", body: ladder("  ", 8, (k) => `x === ${k}`, (k) => `return ${k}`, "return -1"), inputs: range(11, -1), shape: "flat", deepWhenNested: false },
+  // the ladder's boundary: an `else` that holds an `if` ladder followed by another statement is a final `else` block, not
+  // more rungs (4 + 5 rungs: joined they would reach the bound, be emitted flat and drop the `r = r + 100` after the inner one)
+  {
+    name: "tailAfterIf",
+    result: "num",
+    body: `  let r = 0\n${ladder("  ", 4, (k) => `x === ${k}`, (k) => `r = ${k + 1}`, `${ladder("    ", 5, (k) => `x === ${k + 4}`, (k) => `r = ${k + 5}`, "r = 99").trim()}\n    r = r + 100`)}  return r\n`,
+    inputs: range(12, -1),
+    shape: "nested",
+    deepWhenNested: false,
+  },
   // a ladder in a carrying `try` keeps the nested emission (its `else` blocks re-declare the carried locals' instance)
   {
     name: "tryLadder9",
@@ -122,10 +132,21 @@ const ROWS: readonly Row[] = [
   // a right-nested chain (parenthesised) is the same chain; a first operand with bindings before pure ones runs them first
   { name: "rightOr10", result: "bool", body: `  return ${range(10).map((k) => `x === ${k}`).reduceRight((acc, t) => `${t} || (${acc})`)}\n`, inputs: range(12, -1), shape: "flat", deepWhenNested: false },
   { name: "firstBindsOr10", result: "bool", body: `  const b = x > 3\n  const c = x === 1\n  return x === 2 || ${joined(9, " || ", (k) => (k % 2 === 0 ? "b" : "c"))}\n`, inputs: range(6), shape: "flat", deepWhenNested: false },
+  // only the second operand has bindings, the rest are pure: the operands are thunks (the pure term would lose them)
+  { name: "secondBindsOr10", result: "bool", body: `  const b = x > 3\n  const c = x === 1\n  return b || x === 2 || ${joined(8, " || ", (k) => (k % 2 === 0 ? "c" : "b"))}\n`, inputs: range(6), shape: "flat", deepWhenNested: false },
   { name: "or7", result: "bool", body: `  return ${joined(7, " || ", (k) => `x === ${k}`)}\n`, inputs: range(9, -1), shape: "nested", deepWhenNested: false },
   { name: "or8", result: "bool", body: `  return ${joined(8, " || ", (k) => `x === ${k}`)}\n`, inputs: range(10, -1), shape: "flat", deepWhenNested: false },
   // `??` chains: pure options, and fallible operands that throw
   { name: "nullish250", result: "num", body: `  const u: number | undefined = x > 1000 ? x : undefined\n  return ${each(249, () => "u ?? ")}x\n`, inputs: [0, 7, 1000, 1001, 5000], shape: "flat", deepWhenNested: true },
+  // pure options present from different inputs with different values: the first present one, in source order, is the value
+  {
+    name: "pureNullish8",
+    result: "num",
+    body: `${each(8, (k) => `  const o${k}: number | undefined = x >= ${k + 1} ? ${10 * (k + 1)} : undefined\n`)}  return ${each(8, (k) => `o${7 - k} ?? `)}-1\n`,
+    inputs: range(11, -1),
+    shape: "flat",
+    deepWhenNested: false,
+  },
   { name: "hitNullish120", result: "num", body: `  return ${each(120, (k) => `at(x, ${k}) ?? `)}-1\n`, inputs: hitInputs(120), shape: "flat", deepWhenNested: false },
   // still too deep: each operand is a conditional nested 60 deep (its own bindings), refused located by the depth check
   { name: "deepOperands", result: "bool", body: `  return ${each(9, (k) => `x === ${k} || `)}${deepCond(60)}\n`, inputs: [], shape: "refused", deepWhenNested: true },
@@ -338,7 +359,7 @@ describe("the flat form: which chains, and what is emitted", () => {
     const off = translated([mod], false, false)
     // the same text up to the fresh names' numbers (the flat rows before them use other names)
     const renumbered = (text: string): string => text.replaceAll(/(?<=_)\d+/g, "N")
-    for (const name of ["ladder7", "or7", "tryLadder9"]) expect(renumbered(defText(mod, on, name)), name).toBe(renumbered(defText(mod, off, name)))
+    for (const name of ["ladder7", "or7", "tryLadder9", "tailAfterIf"]) expect(renumbered(defText(mod, on, name)), name).toBe(renumbered(defText(mod, off, name)))
     for (const row of ROWS.filter((r) => r.shape === "flat")) expect(defText(mod, off, row.name), row.name).not.toMatch(/_root_\.List\./)
   })
 })
