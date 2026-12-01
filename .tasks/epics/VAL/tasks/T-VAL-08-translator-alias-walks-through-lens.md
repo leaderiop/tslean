@@ -3,7 +3,7 @@ id: T-VAL-08
 title: "The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist"
 phase: VAL
 lane: translate
-status: review
+status: done
 owner: wf23-impl-T-VAL-08
 claimed_at: 2026-12-01T14:16:26Z
 size: M
@@ -84,7 +84,7 @@ D-10 §1 states one alias resolver. These walks differ from the lens in cycle ha
 - [x] `pnpm vitest run packages/translate packages/tsir/test/decls.test.ts` passes.
 - [x] Mutation: replacing the lens call in each converted site with the old walk's cycle behaviour reversed fails `alias-lens.test.ts` by row name (at least 10 mutations recorded).
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and the other four `gen-*.mjs --check` → exit 0, no file changes.
-- [ ] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
+- [x] `pnpm check` exits 0; `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - `foreignCodecOwners` collects owners of records and unions through `referencedTypes`; keep the order of `out` (the oracle's imports are emitted in it).
@@ -202,3 +202,9 @@ D-10 §1 states one alias resolver. These walks differ from the lens in cycle ha
 - Note: the relayed user request ("approve both, make SPAWNING_TESTS shared-append and narrow T-P6-27") names no action on T-VAL-08; not acted on here.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-01T17:25Z · wf23-train-8 · review → done
+- Merge train wf23-train-8 (§9.1), carrying T-VAL-08 then T-P2-61. Boarded at 300a3db1 (T-VAL-08) and 4b2df74e (T-P2-61), after train wf30-train-1 released `.git/tsl-train`; stacked by cherry-pick onto main 11efbc20 in detached worktree `../tsl-train-wf23-8` (clean, stack top 652f9fc4; T-VAL-08's position 79a11e75). R4: neither task lists a regenerated artifact; the gate's generator steps (72 TSIR goldens, 74 Lean corpus, 77 regeneration) passed unchanged.
+- full gate: train wf23-train-8, `pnpm check` exit 0 (`run-check: all steps passed`, 93 steps; vitest 3 failed | 12845 passed (12848), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests; ratchet 0 unexpected); baseline-only: yes. Run 1 on the same tree stopped at `14-determinism` ("difference in fixtures/apps/permission-support.ts extraction diagnostic: first differing byte offset 0", load ~8-10; the known load flake recorded in T-P6-27); the step alone passed twice (load 7.65), so §11.10 flake, and run 2 is the gate. Load 8.3 at start of run 2, 20.1 at end.
+- main did not move during the gate (11efbc20 before and after).
+- Status: done.
