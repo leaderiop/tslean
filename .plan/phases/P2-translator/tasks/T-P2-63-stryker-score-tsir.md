@@ -94,3 +94,53 @@ T-P2-16's full tsir run (2026-12-01, 54 min at concurrency 4): Killed 4,864, Tim
   - es/members.ts (2): `split(/\s+/)` → `/\s/` and the blank filter, which only differ on blank names the `filter` removes.
 - Not worked: the other survivors (value.ts 373, flows.ts 176, forms.ts ~95 outside the branches above, flow-facts 39, schema.ts 73). The goal is met with 8 points of margin, so I did not classify them, and I claim none of them is equivalent.
 - Open: none. Next: T-P2-64 (front) and T-P2-65 (translate) can follow the same pattern. The probe-golden idea covers any data table read through a total lookup.
+
+### 2026-12-01T10:50Z · wf26-rev-T-P2-63 · review (reviewer) → approved (train)
+- Step 1 (diff): 5 files: the task file, three new test files `packages/tsir/test/mutation-{catalogue,forms,ref}.test.ts`, and `packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json`. All inside `touches`. No `src` change, no existing test edited. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. `git diff main...HEAD -- 'stryker.config.*'` → 0 bytes. No new test spawns a process (no child_process/execa/spawn), so no SPAWNING_TESTS classification is needed. No §7 exception (a)/(b) applies, so this is a train task.
+- Golden judgement: the catalogue golden pins each row's observable answer through `builtinRow`/`catalogueRows`/`catalogueOwners`/the constants, not mutant text. Instruction 2 allows this ("a data row … is killed by a test that reads that row's observable effect"). Regeneration is byte-stable: `TSL_UPDATE_CATALOGUE_GOLDEN=1` reproduced sha256 757ab7a1…0581 on the pre-rebase tree, with `git status` clean.
+- Equivalent-mutant claims, read against the source: `DEFAULT_FACTS` is always overwritten by `conservativeFacts` (which returns every key). `callbackShapeRejection`'s only caller, `forms.ts:563`, passes `facts = undefined`. Survivors on the `NAME_FALLBACK_ORDER` entries are shadowed by identical entries (Array/ReadonlyArray etc.). `PURELY_CONSERVATIVE_OWNERS=["Proxy"]` → `[]` is redundant because `es/misc.ts` now registers Proxy rows. I accept the claims.
+- Step 2 (acceptance, re-run in the worktree):
+  - `npx vitest run packages/tsir` → 29 files, 1887 passed.
+  - `TSL_STRYKER_PACKAGE=tsir npx stryker run stryker.config.mjs` (pre-rebase, started at load 17, 32 min 38 s) → exit 0, "Final mutation score of 88.08 is greater than or equal to break threshold 80". Killed 6,652, Timeout 20, Survived 643, NoCoverage 260, RuntimeError 162. This reproduces the implementer's 88.07 within timeout noise.
+  - Stryker config diff → empty.
+- Step 3 (independent probes; each mutation was restored and `git status` was clean afterwards). Source mutation → killing test:
+  - `THROWING_READS` String drops `match` → mutation-catalogue rows + probes.
+  - `REFUSED_REALM_ROWS` drops `Proxy#revocable` → mutation-catalogue rows + probes.
+  - `ref.ts` `value` placement drops `Infinity` → mutation-ref "`value` is the placement…".
+  - `classified` dedupe `if (false)` → all three files fail at import (duplicate-row guard).
+  - `forms.ts` concat element equality inverted → mutation-forms "concat: exactly one array argument…".
+  - `es/collections.ts` Set constructor drops form `Set.new:array` → mutation-forms "Set: the array and copy forms…" + catalogue rows.
+  - `ELEMENT_ARGUMENT_OWNERS` drops `SetIterator` → mutation-catalogue "libTypeFacts…".
+  - `memberResultOf` seed fallback `if (false)` → mutation-forms "memberResultOf…".
+  - `memberResultOf` option unwrap removed → same test.
+  - `ALL_NAMES` placement guard → `true` → mutation-catalogue rows + probes.
+  - Survivors: 0 of 10.
+- Step 3, mutations of the new tests and golden. Each was killed:
+  - golden `Math#static#max` retainsArgs flipped → rows test fails.
+  - golden `Foo#instance` `*` retainsArgs flipped → probes test fails.
+  - forms test expected reduce-arity text altered → fails.
+  - ref test duplicate-guard expectation inverted → fails.
+- Step 4 (cheap gates, on the rebased tree):
+  - `pnpm typecheck:packages` → 0.
+  - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok".
+  - `node scripts/check-plan.mjs` → 0. The 7 warnings are a stale tracker on the branch and other tasks' active overlaps.
+  - No generator output can change.
+- Step 5 (rebase onto main d3fa4486, pre-merge gate):
+  - The rebase applied cleanly. After it, `mutation-catalogue.test.ts` failed 2 tests: main had gained T-P2-26 (5d3923ee), whose `Number.isFinite/isInteger/isNaN` rows now carry forms and per-clause specs.
+  - I regenerated the golden with the documented command and committed it as b85bba8a "regenerate the catalogue golden after rebase". The semantic diff is exactly T-P2-26's change: those three rows' `forms` and `spec`, plus the `Number` owner's member order. Facts, probes and constants are unchanged.
+  - R4: the task lists no D-11 regenerated artifact, so there was nothing to run.
+  - Because main moved into `forms.ts` and `es/number.ts`, I re-ran Stryker on the rebased tree (load ≤24 at start, 34 min 38 s) → exit 0, "Final mutation score of 87.68 is greater than or equal to break threshold 80". Killed 6,642, Timeout 22, Survived 673, NoCoverage 263, RuntimeError 164. Per file: catalogue.ts 95.37, forms.ts 91.53, es/number.ts 100, ref.ts 99.12. Report: `.reports/tmp/stryker/tsir/mutation.json` (gitignored, sha256 215548b1…6826).
+  - Pre-merge gate:
+    - `npx vitest run packages/tsir` → 29 files, 1887 passed.
+    - `12-fixture-types` → 0 ("0 diagnostics … baseline matches").
+    - `65-mutation` → 0 ("consistent for tsir, front, translate").
+    - `npx vitest run tests/vitest-projects.test.ts tests/mutation-gate.test.ts` → 2 files, 19 passed.
+    - The cheap gates above were also green on this tree.
+- Deviations judged:
+  - (1) Stryker outside the load guard: the task's "Read first" puts the package's full run under the §14 guard, so the baseline and narrowed runs started at load 25–57 were a process slip. It changed no result. Not a bounce.
+  - (2) Measuring on the branch's status-flip commit as a stand-in for main: equivalent then. Accepted.
+- Findings, non-blocking, for the orchestrator/owner:
+  - [ ] The golden couples every built-in catalogue change to this test fixture. This rebase showed it: T-P2-26 made it stale. The todo tasks that touch `packages/tsir/src/builtins` (T-P6-03a, T-P6-07, T-P6-17, T-P6-18, T-P6-32, T-BLT-EXIT) will each need `packages/tsir/test/fixtures/mutation-catalogue/**` in `touches` (§6.3). Two of them scheduled together will both edit it. It is neither append-only nor a D-11 regenerated artifact, so the §3.4 ordering applies. Recommend a plan commit that adds the golden to those tasks' touches, or an owner decision on its class.
+  - [ ] Nit: `owners[].members` keeps registration order, so a reorder with no change in meaning changes the golden. The failing test's message does not name `TSL_UPDATE_CATALOGUE_GOLDEN=1`; only the file's doc comment does.
+- Verdict: approved (train). `pnpm check` exits 0 is left to the merge train (§9.1). baseline-only: n/a (no full gate run by the reviewer).
+- train: ready
