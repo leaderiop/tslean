@@ -20,6 +20,11 @@ import { RESULT_LOCAL, exprParts, placeExprs, type LocalId, type SourceSpan, typ
  * at the reference (`localOf`): the reference resolves to the binding the
  * checker resolves it to, and to nothing else.
  *
+ * Every `extCall` names an external its MODULE declares (`TsirModule.externals`,
+ * spec 005 §2; T-P0-57): the register is the lowered calls' trust points, and
+ * a consumer that reads it (signatures, trust assumptions, reports) must not
+ * miss one. Another module's declaration does not cover it.
+ *
  * These are the scopes the translator emits (a Lean `let` in a `do` block, a
  * `fun` binder, a loop state), so a reference outside them is a Lean
  * identifier bound to nothing, or worse, to whatever else that spelling means
@@ -44,8 +49,9 @@ export function scopeViolations(program: TsirProgram): readonly ScopeViolation[]
   }
   const out: ScopeViolation[] = []
   for (const module of program.modules) {
+    const externals = new Set<string>(module.externals.map((external) => external.id))
     for (const fn of module.functions) {
-      const check = new Checker(fn.id, present, out)
+      const check = new Checker(fn.id, present, externals, out)
       for (const p of fn.params) check.bind(p.id, fn.span)
       const params = new Set<string>(fn.params.map((p) => p.id))
       check.stmts(fn.body, params)
@@ -54,12 +60,12 @@ export function scopeViolations(program: TsirProgram): readonly ScopeViolation[]
         // The spec expressions are lowered apart from the body (their own
         // lowering context, `specs.ts`): their lambda parameters are numbered
         // apart too, so they are checked as a declaration of their own.
-        const specCheck = new Checker(fn.id, present, out)
+        const specCheck = new Checker(fn.id, present, externals, out)
         for (const e of [...fn.specs.requires, ...fn.specs.ensures]) specCheck.expr(e, specEnv)
       }
     }
     for (const constant of module.constants) {
-      new Checker(constant.id, present, out).expr(constant.value, new Set())
+      new Checker(constant.id, present, externals, out).expr(constant.value, new Set())
     }
   }
   return out
@@ -80,12 +86,15 @@ export function assertWellScoped(program: TsirProgram): void {
 class Checker {
   readonly #decl: string
   readonly #present: ReadonlySet<string>
+  /** The external ids the declaration's module declares. */
+  readonly #externals: ReadonlySet<string>
   readonly #out: ScopeViolation[]
   /** Every id bound so far in this declaration (T-P0-58: one binding per id). */
   readonly #bound = new Set<string>()
-  constructor(decl: string, present: ReadonlySet<string>, out: ScopeViolation[]) {
+  constructor(decl: string, present: ReadonlySet<string>, externals: ReadonlySet<string>, out: ScopeViolation[]) {
     this.#decl = decl
     this.#present = present
+    this.#externals = externals
     this.#out = out
   }
 
@@ -194,6 +203,9 @@ class Checker {
         return
       case "call":
         this.#reference(String(e.callee), env, e.span)
+        break
+      case "extCall":
+        if (!this.#externals.has(e.ext)) this.#violation(e.ext, "is not an external its module declares (spec 005 §2: the module's externals list every extCall)", e.span)
         break
       case "lambda": {
         for (const capture of e.captures) this.#local(capture, env, e.span, "is captured")
