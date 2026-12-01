@@ -3,9 +3,9 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf18-impl-T-P6-27
+claimed_at: 2026-12-01T06:30:17Z
 size: L
 priority: critical-path
 depends_on: [T-P6-25, T-P6-26]
@@ -13,28 +13,27 @@ human_gate: null
 touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/types.ts"
-  - "packages/front/src/lower/**"
+  - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/stmt.ts"
+  - "packages/front/src/lower/context.ts"
+  - "packages/front/src/lower/call-flows.ts"
   - "packages/front/src/diagnostics.ts"
-  - "packages/front/test/**"
-  - "packages/translate/src/**"
-  - "packages/translate/test/**"
-  - "packages/tsir/src/schema.ts"
-  - "packages/tsir/test/**"
+  - "packages/front/test/project.test.ts"
+  - "packages/front/test/flag-dependent-types.test.ts"
+  - "packages/front/test/fixtures/flag-dependent-types/**"
+  - "packages/translate/test/flag-dependent-types.test.ts"
   - "packages/drt/test/**"
   - "spec/components/008-tsl-diagnostics.md"
-  - "spec/components/005-tsir-v0.md"
   - "spec/components/013-tsl-report.md"
   - "spec/README.md"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
-  - ".reports/tsl/census/**"
-  - ".reports/tsl/drt/pr.json"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-006, ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-266
 ---
 
 # T-P6-27 — Clause (e): flag-dependent checker types
