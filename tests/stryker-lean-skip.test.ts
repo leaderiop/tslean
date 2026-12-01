@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LEAN_PROBE_ENV, REPO, lean, leanBuild } from "../packages/translate/test/support/lean-probe.ts"
-import { LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
+import { configDefaults } from "vitest/config"
+import { LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
 import { SPAWNING_TESTS } from "../vitest.config.ts"
 
 /**
@@ -77,23 +78,30 @@ describe("TSL_LEAN_PROBE switch", () => {
   })
 
   describe("outside a running test", () => {
-    let outcome: unknown
+    // In a hook there is no test to skip, so a wrong value cannot hide behind a skip either.
+    const outcomes = new Map<string, unknown>()
     beforeAll(() => {
       const saved = process.env[LEAN_PROBE_ENV]
-      process.env[LEAN_PROBE_ENV] = "skip"
-      try {
-        outcome = leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"])
-      } catch (error) {
-        outcome = error
-      } finally {
-        if (saved === undefined) delete process.env[LEAN_PROBE_ENV]
-        else process.env[LEAN_PROBE_ENV] = saved
+      for (const value of ["skip", "skp"]) {
+        process.env[LEAN_PROBE_ENV] = value
+        try {
+          outcomes.set(value, leanBuild(REPO, ["StrykerLeanSkipNoSuchTarget"]))
+        } catch (error) {
+          outcomes.set(value, error)
+        }
       }
+      if (saved === undefined) delete process.env[LEAN_PROBE_ENV]
+      else process.env[LEAN_PROBE_ENV] = saved
     }, 400_000)
 
     it("set to skip, a probe in a hook is an error (there is no test to report skipped), and starts no Lean", () => {
-      expect(outcome).toBeInstanceOf(Error)
-      expect((outcome as Error).message).toBe(`${LEAN_PROBE_ENV}=skip: lake build StrykerLeanSkipNoSuchTarget called outside a running test`)
+      expect(outcomes.get("skip")).toBeInstanceOf(Error)
+      expect((outcomes.get("skip") as Error).message).toBe(`${LEAN_PROBE_ENV}=skip: lake build StrykerLeanSkipNoSuchTarget called outside a running test`)
+    })
+
+    it("any other value is an error there too", () => {
+      expect(outcomes.get("skp")).toBeInstanceOf(Error)
+      expect((outcomes.get("skp") as Error).message).toBe(`${LEAN_PROBE_ENV} must be "skip" or unset, got "skp"`)
     })
   })
 })
@@ -153,5 +161,17 @@ describe("the derived set of Lean-probe-only test files", () => {
     expect(translate.exclude).not.toContain("packages/translate/test/recursive.test.ts")
     expect(translate.exclude).toEqual(SPAWNING_TESTS.filter((spawning) => !(spawning.startsWith("packages/translate/") && LEAN_PROBE_ONLY_TESTS.includes(spawning))))
     for (const other of ["tsir", "front"]) expect(mutationRunOf(other)).toEqual({ exclude: SPAWNING_TESTS, env: {}, isolate: false })
+  })
+
+  it("the vitest config of a run applies it: translate keeps the probe files with the switch, front is as before", () => {
+    const translate = configOf("translate").test
+    expect(translate?.exclude).toEqual([...configDefaults.exclude, ...mutationRunOf("translate").exclude])
+    expect(translate?.exclude).not.toContain("packages/translate/test/recursive.test.ts")
+    expect(translate?.env).toEqual({ [LEAN_PROBE_ENV]: "skip" })
+    expect(translate?.isolate).toBe(true)
+    const front = configOf("front").test
+    expect(front?.exclude).toEqual([...configDefaults.exclude, ...SPAWNING_TESTS])
+    expect(front?.env).toEqual({})
+    expect(front?.isolate).toBe(false)
   })
 })

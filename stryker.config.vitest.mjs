@@ -87,7 +87,6 @@ export function mutationRunOf(name) {
   const keeps = kept.length > 0
   return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: keeps ? { TSL_LEAN_PROBE: "skip" } : {}, isolate: keeps }
 }
-const run = mutationRunOf(pkg)
 
 /**
  * Tests that read a package's own source text (an import or call-site scan, a "defined once" rule, a listed-site
@@ -99,18 +98,24 @@ const run = mutationRunOf(pkg)
 export const SOURCE_TEXT_TESTS = JSON.parse(readFileSync(new URL("./stryker.config.skip.json", import.meta.url), "utf8"))
 
 const extra = process.env.TSL_STRYKER_SKIP_FILE ? JSON.parse(readFileSync(process.env.TSL_STRYKER_SKIP_FILE, "utf8")) : []
-const skipped = [...(SOURCE_TEXT_TESTS[pkg] ?? []), ...extra]
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-const testNamePattern = skipped.length === 0 ? undefined : new RegExp(`^(?!(?:${skipped.map(escape).join("|")})$)`)
 
-export default defineConfig({
-  test: {
-    include: [`packages/${pkg}/test/**/*.test.ts`],
-    exclude: [...configDefaults.exclude, ...run.exclude],
-    env: run.env,
-    isolate: run.isolate,
-    pool: "threads",
-    ...TIMEOUTS.unit,
-    ...(testNamePattern === undefined ? {} : { testNamePattern }),
-  },
-})
+/** The vitest config of the mutation run of package `name` (the default export is the one of TSL_STRYKER_PACKAGE). */
+export function configOf(name) {
+  const run = mutationRunOf(name)
+  const skipped = [...(SOURCE_TEXT_TESTS[name] ?? []), ...extra]
+  const testNamePattern = skipped.length === 0 ? undefined : new RegExp(`^(?!(?:${skipped.map(escape).join("|")})$)`)
+  return defineConfig({
+    test: {
+      include: [`packages/${name}/test/**/*.test.ts`],
+      exclude: [...configDefaults.exclude, ...run.exclude],
+      env: run.env,
+      isolate: run.isolate,
+      pool: "threads",
+      ...TIMEOUTS.unit,
+      ...(testNamePattern === undefined ? {} : { testNamePattern }),
+    },
+  })
+}
+
+export default configOf(pkg)
