@@ -111,7 +111,7 @@ function leanClaim(claim: string): string {
   if (double !== null) return `double (ε := Empty) ${num(Number(double[1]))} = pure ${num(Number(double[2]))}`
   const first = /^firstAbove \[([-\d, ]*)\] (-?\d+) = (-?\d+)$/.exec(claim)
   if (first !== null) {
-    const xs = first[1].split(",").map((x) => x.trim()).filter((x) => x !== "").map((x) => num(Number(x)))
+    const xs = (first[1] ?? "").split(",").map((x) => x.trim()).filter((x) => x !== "").map((x) => num(Number(x)))
     return `firstAbove (ε := Empty) [${xs.join(", ")}] ${num(Number(first[2]))} = pure ${num(Number(first[3]))}`
   }
   assert.fail(`unsupported claim "${claim}" (expected "double <n> = <m>" or "firstAbove [<xs>] <limit> = <m>")`)
