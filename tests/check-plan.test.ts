@@ -754,11 +754,26 @@ describe("PROTOCOL §8 and the exported lists", () => {
     // one new grid file per area
     "scripts/grids/<area>.mjs": "a new file per grid area",
   }
+  // A shared REGION of an otherwise normal file (owner decision 2026-12-01): a membership-only change is not listed
+  // in `touches`, so it never meets V8; a task that lists the whole file makes another change and stays ordered by V8,
+  // which an APPEND_ONLY entry would exempt. The value is the region's name, which §8 must state next to the file.
+  const SHARED_REGIONS: Record<string, string> = {
+    "vitest.config.ts": "`SPAWNING_TESTS` array",
+  }
+
+  it("a shared region §8 names is not an APPEND_ONLY entry, and §8 names the region", () => {
+    const regions = [...new Set(namedFiles.filter((token) => !token.includes("<") && !APPEND_ONLY.includes(token)))]
+    expect(regions.sort()).toEqual(Object.keys(SHARED_REGIONS).sort())
+    for (const [file, region] of Object.entries(SHARED_REGIONS)) {
+      expect(APPEND_ONLY, file).not.toContain(file)
+      expect(appendOnlyParagraph, file).toContain(`the ${region} of \`${file}\``)
+    }
+  })
 
   it("every concrete append-only path PROTOCOL §8 names is an APPEND_ONLY entry", () => {
     expect(appendOnlyParagraph.length).toBeGreaterThan(200)
     expect(namedFiles.length).toBeGreaterThan(15)
-    const concrete = namedFiles.filter((token) => !token.includes("<"))
+    const concrete = namedFiles.filter((token) => !token.includes("<") && !(token in SHARED_REGIONS))
     expect(concrete).toContain("packages/tsir/src/builtins/es/index.ts")
     for (const token of concrete) expect(APPEND_ONLY, token).toContain(token)
     // the allow-list is exactly the templated tokens §8 names: no rot in either direction

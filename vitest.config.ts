@@ -129,6 +129,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/variant-cast.test.ts",
   "packages/translate/test/void-discards-option-void.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",
+  "tests/census-generality-fresh.test.ts",
   "tests/check-extract-callers.test.ts",
   "tests/check-fixture-types.test.ts",
   "tests/check-slots.test.ts",
