@@ -3,7 +3,7 @@ id: T-P2-26
 title: "Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf19-impl-T-P2-26
 claimed_at: 2026-12-01T05:02:10Z
 size: S
@@ -63,7 +63,7 @@ ccr: CCR-EL-265
 
 - [x] `Number.isInteger/isFinite/isNaN` no longer produce `ext_es_NumberConstructor_*` in `lean/TsLeanCorpus/Apps/NumberGuardErasure.lean`; `External.lean` loses those constants when no other module uses them
 - [x] every T-P2-11l theorem is re-proved with no external hypothesis (`Specs`, `IsIntegerSpec`, `IsFiniteSpec`, `IsNaNSpec` deleted)
-- [ ] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
+- [x] `~/.elan/bin/lake build TsLeanCorpus TsLeanProofs`, `node scripts/check-lean-axioms.mjs TsLeanProofs`, `pnpm check` exit 0
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Handoff log
@@ -148,3 +148,17 @@ ccr: CCR-EL-265
 - Implementer mutations (each → killing test, tree restored): EL-COMP-006 entry removed from `SPEC_SOURCES` → killed (`tests/check-builtin-ids.test.ts`: "is green on the repository…", "check step 83…", the new EL-COMP-006 case, and the self-test tests: 8 failing); its heading regex pointed at §5 → killed (same 8); spec paragraph without `Number.isNaN` / with a backticked `Number.isSafeInteger` → red (the new vitest case's own plants). `names.test.ts` filter removed → fails (run 1's failure).
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (576 valid, warnings: tracker stale on the branch by design, spec/README.md append-only overlaps).
 - AC3 `pnpm check` → exit 0 in the implementer's run 2 (ticking stays the reviewer's, §9 step 5). Branch based on `main` `1acfbee6`; `main` has since moved (plan commits only). No tracker edited on the branch.
+
+### 2026-12-01T13:30Z · wf19-rev-T-P2-26 · review → done (approved, round 3, solo)
+- Solo §9 step 5: §7 exception (a) (`scripts/**` changed); this wave's prompt does not name the merge train.
+- Rebased onto `main` `57637f4d`, then (after the full run; `main` moved: T-P2-16 merged, protocol fix 8c9c7d58) onto `412b1abb`. Both rebases conflicted only on the append-only `spec/README.md` Change History cell: both entries kept, this task's renumbered on top (CCR-EL-265 is now revision **1.264**; README Revision 1.264; EL-COMP-006 stays 1.2).
+- Previous findings: 3 (check-step 83) fixed and verified; 4 (pre-review gate gap) fixed. Deviations accepted: CCR-EL-265 reserved after the claim (1acfbee6, needed only after finding 3; no duplicate, `check-ccr` 260/260); the §6.3 touch amendments (every changed path is inside `touches`, checked against the rebased diff); the `names.test.ts` change (the goldens have no `x:` id once the corpus has no external; the new `>10 x:` assertion on the synthetic pool keeps the kind covered).
+- §9.1: tracker diff empty; 42 changed paths, all inside touches.
+- Acceptance re-run (rebased tree): AC1 `rg ext_es_NumberConstructor lean/TsLeanCorpus` → no match, `External.lean` has no constant; AC2 `rg 'Specs|IsIntegerSpec|IsFiniteSpec|IsNaNSpec|hs :' …NumberGuardErasure.lean` → docstring line 34 only; AC3 `lake build TsLeanCorpus TsLeanProofs` → exit 0 (108 jobs), `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0 (82 files, 6486 decls, clean), `pnpm check` → see full check; AC4 check-step 80-drt-pr (m.run()) → exit 0 (`0 rise(s), 0 stale module(s), 0 unpinned`, PASS seed 1592606800, 20803 cases). `node scripts/check-builtin-ids.mjs` → ok; `--self-test` → ok; spec checks `check-registries`/`check-links`/`check-ccr` → 0 each.
+- R4 after rebase: `gen-tsir-goldens` → `gen-corpus-lean` → `ts-lean verify --gate …` (verdict pass, 582/582 PROVEN): no file changed. Digest claims vs `main`: register `h:TsLeanProofs.NumberGuardErasure.Specs` removed, theorems `isIntegerSpec_satisfiable`, `isFiniteSpec_satisfiable`, `isNaNSpec_satisfiable`, `specs_satisfiable` removed, summary 586 → 582, external-hypothesis theorems 20 → 0; verdict and steps unchanged: justified by AC2.
+- Reviewer mutations (independent): EL-COMP-006 `SPEC_SOURCES` heading → `null` (whole file read) → killed (5 tests in `tests/check-builtin-ids.test.ts`, incl. "is green on the repository" and the EL-COMP-006 case); `forms.ts` gains a `Number.isSafeInteger` FormId → gate red (`FormId \`Number.isSafeInteger\` is named in none of …`); spec paragraph un-backticks `Number.isFinite` → gate red (1 finding); `names.test.ts` new assertion `x:` → `q:` → killed (the assertion is not vacuous). Test-weakening probe (also skipping `v:` in the goldens) survives as expected (a weaker test). No implementation survivor.
+- Cheap gates (rebased on 412b1abb): `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (581 valid; warnings: stale tracker on the branch, append-only / regenerated overlaps).
+- Full check (once, on the tree rebased onto 57637f4d, load 21.8 at start): exit 1; every check-step passed (90 ok); vitest ratchet `12398 tests, 1 unexpected failure(s), 3 known failure(s)`. The unexpected one is `tests/check-plan.test.ts` "every concrete append-only path PROTOCOL §8 names is an APPEND_ONLY entry" (`vitest.config.ts`), introduced on `main` by 5e78cd26 and fixed on `main` by 8c9c7d58 ("fix main red"); reproduced with the base `main`'s `PROTOCOL.md` alone (1 failed), not this task's (the branch does not touch `PROTOCOL.md` or `check-plan`). **baseline-only: yes** (main's own failure + the 3 known `evaluate-decision.differential`).
+- `main` moved after the full run (T-P2-16: root `package.json`/`pnpm-lock.yaml`, stryker configs, `scripts/check-steps/65-mutation.mjs`, `tests/mutation-gate.test.ts`, `spec/process/definitions-of-done.md`, `spec/README.md`; protocol fix). None touches a package of this task, so per §9 step 3 re-ran what they can affect on the rebased tree: `pnpm install --offline --frozen-lockfile` 0; `npx vitest run tests/check-plan.test.ts tests/mutation-gate.test.ts tests/check-builtin-ids.test.ts` → 232 passed (the main-red test now passes); check-steps 10-plan-lint, 11-dod-table, 65-mutation → 0 each; `pnpm typecheck:packages` 0; spec checks 0; check-builtin-ids ok.
+- Follow-up filed: T-P2-67 (plan commit be4b4bd3): DoD merge-gate 47 names EL-COMP-006 §4 (the implementer's deviation; the file was in in-progress tasks' touches).
+- Verdict: approved; status done.
