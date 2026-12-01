@@ -13,9 +13,13 @@ human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/types.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/class-heritage.test.ts"
+  - "packages/front/test/fixtures/class-heritage/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/lower-module.test.ts"
   - "packages/translate/src/**"
-  - "packages/translate/test/**"
+  - "packages/translate/test/class-heritage.test.ts"
+  - "packages/translate/test/fixtures/class-heritage/**"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-007, ADR-EL-012]
@@ -83,3 +87,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/class-heritage.test.ts`, `packages/front/test/fixtures/class-heritage/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-module.test.ts`; `packages/translate/test/**` → `packages/translate/test/class-heritage.test.ts`, `packages/translate/test/fixtures/class-heritage/**`

@@ -14,8 +14,13 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/primitive-unions.test.ts"
+  - "packages/front/test/fixtures/primitive-unions/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/union-capability.test.ts"
+  - "packages/translate/test/primitive-unions.test.ts"
+  - "packages/translate/test/fixtures/primitive-unions/**"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-008]
@@ -82,3 +87,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/primitive-unions.test.ts`, `packages/front/test/fixtures/primitive-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/primitive-unions.test.ts`, `packages/translate/test/fixtures/primitive-unions/**`

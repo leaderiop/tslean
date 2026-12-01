@@ -14,7 +14,11 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/project.ts"
   - "packages/front/src/diagnostics.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/any-typed-boundaries.test.ts"
+  - "packages/front/test/fixtures/any-typed-boundaries/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/project.test.ts"
+  - "packages/front/test/diagnostics.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
@@ -91,3 +95,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - Instruction 3 (luxon with `checkJs: true`): luxon@4262a38 is now a census **control** (D-13 §7), not a corpus member. The measurement exists (713 errors, 365 TS7006; panel evidence `.tmp/p6dec/lux-checkjs.txt`); record it in the handoff as controls evidence for T-P6-29 instead of re-deciding the gate config. "Changing the generality corpus" stays out of scope (D-13, T-P6-01b).
 - `depends_on`: += T-P6-25 (the amended clauses), T-P6-26 (shares `project.ts`).
 - The census acceptance stands; T-P6-29 depends on this task (the controls' "0 declarations extracted from unchecked input" rests on the `allowJs` refusal).
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/any-typed-boundaries.test.ts`, `packages/front/test/fixtures/any-typed-boundaries/**`, `packages/front/test/types.test.ts`, `packages/front/test/project.test.ts`, `packages/front/test/diagnostics.test.ts`

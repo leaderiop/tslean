@@ -15,8 +15,14 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/mono.ts"
   - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/generic-type-declarations.test.ts"
+  - "packages/front/test/fixtures/generic-type-declarations/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/lower-module.test.ts"
+  - "packages/front/test/mono.test.ts"
+  - "packages/front/test/recursive-types.test.ts"
+  - "packages/translate/test/generic-type-declarations.test.ts"
+  - "packages/translate/test/fixtures/generic-type-declarations/**"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
@@ -85,3 +91,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/generic-type-declarations.test.ts`, `packages/front/test/fixtures/generic-type-declarations/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-module.test.ts`, `packages/front/test/mono.test.ts`, `packages/front/test/recursive-types.test.ts`; `packages/translate/test/**` → `packages/translate/test/generic-type-declarations.test.ts`, `packages/translate/test/fixtures/generic-type-declarations/**`

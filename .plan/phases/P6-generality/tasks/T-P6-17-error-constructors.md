@@ -15,8 +15,12 @@ touches:
   - "packages/front/src/throws.ts"
   - "packages/tsir/src/builtins/es/misc.ts"
   - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/error-constructors.test.ts"
+  - "packages/front/test/fixtures/error-constructors/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/throws.test.ts"
+  - "packages/translate/test/error-constructors.test.ts"
+  - "packages/translate/test/fixtures/error-constructors/**"
   - "lean/TsLean/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
@@ -95,3 +99,6 @@ Evidence (`pnpm -s ts-lean verify --project fixtures/generality/compare-versions
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/error-constructors.test.ts`, `packages/front/test/fixtures/error-constructors/**`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/throws.test.ts`; `packages/translate/test/**` → `packages/translate/test/error-constructors.test.ts`, `packages/translate/test/fixtures/error-constructors/**`

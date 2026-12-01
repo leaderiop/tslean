@@ -12,7 +12,9 @@ depends_on: [T-P6-02, T-P6-13]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/conditional-types.test.ts"
+  - "packages/front/test/fixtures/conditional-types/**"
+  - "packages/front/test/types.test.ts"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
@@ -76,3 +78,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/conditional-types.test.ts`, `packages/front/test/fixtures/conditional-types/**`, `packages/front/test/types.test.ts`

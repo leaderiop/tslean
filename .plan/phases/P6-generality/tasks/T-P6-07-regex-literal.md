@@ -16,8 +16,12 @@ touches:
   - "packages/tsir/src/builtins/es/date-regexp.ts"
   - "packages/tsir/src/schema.ts"
   - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/regex-literal.test.ts"
+  - "packages/front/test/fixtures/regex-literal/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/diagnostics.test.ts"
+  - "packages/translate/test/regex-literal.test.ts"
+  - "packages/translate/test/fixtures/regex-literal/**"
   - "lean/TsLean/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
@@ -90,3 +94,6 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/regex-literal.test.ts`, `packages/front/test/fixtures/regex-literal/**`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/diagnostics.test.ts`; `packages/translate/test/**` → `packages/translate/test/regex-literal.test.ts`, `packages/translate/test/fixtures/regex-literal/**`

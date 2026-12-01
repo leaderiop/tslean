@@ -14,9 +14,13 @@ touches:
   - "packages/tsir/src/builtins/es/globals.ts"
   - "packages/tsir/src/builtins/es/index.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/translate/src/facade.ts"
+  - "packages/front/test/es-global-functions.test.ts"
+  - "packages/front/test/fixtures/es-global-functions/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/translate/test/es-global-functions.test.ts"
+  - "packages/translate/test/fixtures/es-global-functions/**"
+  - "packages/translate/test/facade.test.ts"
   - "lean/TsLean/**"
   - "scripts/grids/**"
   - "spec/components/008-tsl-diagnostics.md"
@@ -94,3 +98,6 @@ Evidence (`ts-lean extract --project <lib>/tsconfig.ts-lean.json --json`, spans 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/translate/src/**` → `packages/translate/src/facade.ts`; `packages/front/test/**` → `packages/front/test/es-global-functions.test.ts`, `packages/front/test/fixtures/es-global-functions/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/es-global-functions.test.ts`, `packages/translate/test/fixtures/es-global-functions/**`, `packages/translate/test/facade.test.ts`
