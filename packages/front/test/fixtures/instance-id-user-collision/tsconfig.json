@@ -10,6 +10,7 @@
   "files": [
     "input.ts",
     "capped.ts",
-    "destructured.ts"
+    "destructured.ts",
+    "kinds.ts"
   ]
 }

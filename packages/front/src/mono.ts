@@ -458,9 +458,10 @@ function genericByNodeOf(generics: Map<number, CollectedGeneric>): Map<Node, Col
   return byNode
 }
 
-/** The names a module binds at its top level with a value declaration id `v:<rel>#<name>`: a function, a class, an
- * enum, and every name a variable declaration binds (through destructuring patterns too). An instance named like one
- * of them would share its id (T-P6-35). */
+/** The names a module binds as values at its top level: a function, a class, an enum, and every name a variable
+ * declaration binds (through destructuring patterns too). An instance named like a function or a variable would share
+ * its declaration id `v:<rel>#<name>` (T-P6-35); a class or an enum has a type id, but its name is still a value of the
+ * module and a name of the module's Lean namespace, so it is reserved the same way. */
 function moduleValueNames(file: SourceFile): Set<string> {
   const names = new Set<string>()
   const bind = (name: Node | undefined): void => {

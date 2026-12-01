@@ -1,6 +1,29 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { DeclId, TsirProgram } from "@ts-lean/tsir"
 import { assertUniqueDeclIds, extractProgram } from "../src/extract.ts"
+
+// The wiring probe below: when set, the lowering hands `annotate` a program whose first function is listed twice,
+// the shape a lowering defect would produce, so the test can show that extraction runs the assertion.
+const inject = vi.hoisted(() => ({ duplicate: false }))
+vi.mock("../src/lower/module.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/lower/module.ts")>()
+  type Options = Parameters<typeof actual.extractProgram>[1]
+  return {
+    ...actual,
+    extractProgram: (path: string, options: Options) =>
+      actual.extractProgram(path, {
+        ...options,
+        annotate: (program, project, outcomes) => {
+          if (inject.duplicate) {
+            const module = program.modules.find((m) => m.functions.length > 0)
+            const first = module?.functions[0]
+            if (module !== undefined && first !== undefined) (module.functions as unknown as unknown[]).push(first)
+          }
+          return options.annotate?.(program, project, outcomes)
+        },
+      }),
+  }
+})
 
 /** T-P6-35: a monomorphic instance is named `<generic>__<key>` with the id `v:<rel>#<generic>__<key>`. A user declaration
  * of the same module may already carry that name (`g__num` beside a generic `g` called at `number`). Before the fix the
@@ -75,6 +98,14 @@ describe("an instance never takes the id of a user declaration (T-P6-35)", () =>
     expect(declIds(program)).not.toContain(id("destructured.ts", "useDestructured"))
   })
 
+  it("a class or an enum named like an instance reserves its name too", async () => {
+    const { outcomes } = await extracted()
+    expect(outcomes.find((o) => o.decl === id("kinds.ts", "c"))).toMatchObject({ status: "refused", codes: ["TSL-E122"] })
+    expect(outcomes.find((o) => o.decl === id("kinds.ts", "e"))).toMatchObject({ status: "refused", codes: ["TSL-E122"] })
+    expect(outcomes.find((o) => o.decl === id("kinds.ts", "useClass"))?.status).toBe("refused")
+    expect(outcomes.find((o) => o.decl === id("kinds.ts", "useEnum"))?.status).toBe("refused")
+  })
+
   it("a generic whose instance names clash with nothing keeps its instance", async () => {
     const { program, outcomes } = await extracted()
     expect(outcomes.find((o) => o.decl === id("input.ts", "h__str"))?.status).toBe("extracted")
@@ -100,6 +131,15 @@ describe("assertUniqueDeclIds: a duplicate declaration id is an internal error (
   it("throws on a function and a constant with one id, and across modules", () => {
     expect(() => assertUniqueDeclIds(program([module("a.ts", [fn("v:a.ts#x")], [fn("v:a.ts#x")])]))).toThrow(/v:a\.ts#x/)
     expect(() => assertUniqueDeclIds(program([module("a.ts", [fn("v:a.ts#x")]), module("b.ts", [fn("v:a.ts#x")])]))).toThrow(/v:a\.ts#x/)
+  })
+
+  it("extraction runs it: a lowering that lists a declaration twice is an internal error", async () => {
+    inject.duplicate = true
+    try {
+      await expect(extracted()).rejects.toThrow(/internal error: the declaration id v:.* names two declarations/)
+    } finally {
+      inject.duplicate = false
+    }
   })
 
   it("throws on two type declarations with one id", () => {
