@@ -78,3 +78,23 @@ gives the outcomes `Acc.m2` refused `TSL-E101` and nothing for `t:…#Acc` or `A
 - `git diff --stat main...HEAD`: module.ts, the new test, the fixture dir, this task file: all inside touches; no tracker edits.
 - No spec/ change, no CCR (refusal codes unchanged; the outcome shape per method was already the documented one for service classes and generic instances).
 - Open: none. Note for the reviewer: a call through `this` (`this.a(n)`) is refused TSL-E213 in v0 regardless of the callee, so the E217 route for a refused method's callers is not reachable from methods today; the `Caller` test pins only that the caller is not in the program.
+
+### 2026-12-01T08:15Z · wf23-rev-T-P0-70 · review → review (approved (train))
+- Verdict: **approved (train)**. Not a solo exception (priority normal, not an exit task, no §7 (a)/(b) path in the diff): no full `pnpm check` run here, no merge; the merge train (§9.1) runs the full gate. The "`pnpm check` exits 0" line stays unticked for the train.
+- §9 step 1: diff = `lowerClass` method loop in `packages/front/src/lower/module.ts`, the new test, its fixture dir, this task file; all inside touches (`lower-module.test.ts` listed, unchanged: fine). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Per-method outcomes satisfy Instructions 1 (one of the two allowed options) and the Goal; no spec/ change, no CCR needed (no new code, no normative change). Deviations checked: the `Caller` note is right (reproduced: a call through `this` and a method call `a.m2(1)` from a top-level function are both TSL-E213, so the E217 route is not reachable from methods in v0; `closeOverRefusedDependencies` is presence-based, so a future resolved method call to a refused method would still be closed).
+- §9 step 2 (acceptance, re-run on the branch, then on the rebased tree): `npx vitest run packages/front/test/class-partial-method-refusal.test.ts packages/front/test/lower-module.test.ts` → exit 0, 16 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → "138 corpus files byte-identical". Red-on-old reproduced: the new test against `main`'s `module.ts` → 7 of 8 failed (the clean-class test passes, as expected).
+- §9 step 3 (independent mutations, against the new test file; source restored after each):
+  - type outcome `refused` when any method is refused → killed (5 failed)
+  - refusal located only when `index > 0` → killed (First)
+  - refused method's outcome not pushed → killed (5 failed)
+  - `continue` → `break` after a refused method → killed (3 failed)
+  - `continue` → `break` after an overloaded method → killed (overloaded test)
+  - `index += overloads.length` (skips one too many) → killed (Overloaded.c)
+  - overload skip removed → killed (overloaded test)
+  - test mutation: fixture `Overloaded.c` removed → killed
+  - test mutation: the program-wide "every function has an extracted outcome" loop made a no-op → **survives** (the per-class tests check the same property for every fixture function; the loop guards other modules, which have no class with a refused method). Equivalent on this fixture; not a bounce.
+  - throwaway probe (deleted): a class with a refused method, used from top-level functions → `t:B` extracted, `B.m1` extracted and in the program, `B.m2` refused E101 located, callers E213; no function without an outcome. Pre-existing, not this task: a class type used in a signature gets a TSL-E107 diagnostic at the class while `t:` stays `extracted` (same on `main` with a clean class).
+- §9 step 4 (cheap gates, on the branch): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0; `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+- §9 step 5 (pre-merge gate on the tree rebased onto main 57637f4d; branch head before this entry c386b85c): R4 → nothing to do (the task lists no regenerated artifact; TSIR goldens and Lean corpus `--check` byte-identical). `npx vitest run packages/front` → exit 0, 98 files, 7210 passed. Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`), each exit 0: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus (load 26.4 at start). Cheap gates re-run on the rebased tree: typecheck exit 0, hygiene ok, check-plan exit 0, goldens 51 and corpus 138 byte-identical, the two acceptance test files 16 passed.
+- baseline-only: n/a (no full run by the reviewer; the train runs it).
+train: ready
