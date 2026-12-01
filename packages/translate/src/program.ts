@@ -287,7 +287,7 @@ const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.f
 /** Does `type` mention a function type, through the containers a value keeps its elements in and through aliases? A
  * reference to a record, a union or an enum does not: such a value is a plain `structure` whose own fields are the
  * function-typed places. */
-function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<string> = new Set()): boolean {
+export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<string> = new Set()): boolean {
   switch (type.k) {
     case "fn":
       return true

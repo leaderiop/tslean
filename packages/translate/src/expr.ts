@@ -1263,7 +1263,7 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
  * String` term to bind first (a number: `JsNum.toJsString`, exact for an
  * integer and the named values, a model failure for the value-erased `frac`
  * and an unsafe integer — never a guessed string). */
-function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
+export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
   const str = jsStringTerm
   switch (type.k) {
     case "str":

@@ -119,7 +119,7 @@ const tyOf = (type: TsirType, scope: DeclarationScope): string => leanType(type,
 /** The Lean type a TSIR type is, up to everything Lean treats as one type: an enum is `JsString`, an alias is its
  * target, a record is its canonical shape, a literal type is its carrier. `undefined` when it has none (an option
  * that holds both `null` and `undefined`, which the front-end refuses). */
-function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly string[] = []): string | undefined {
+export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly string[] = []): string | undefined {
   const decls = scope.program.facts.types
   try {
     return leanType(type, {
@@ -403,7 +403,7 @@ function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, dept
 
 /** The rest flags of the function types a type holds, in order (through aliases and the fields of records and variants): two types
  * of one Lean type are one value only when these agree (`plan`). */
-function restMarks(type: TsirType, scope: DeclarationScope, seen: ReadonlySet<string> = new Set()): string {
+export function restMarks(type: TsirType, scope: DeclarationScope, seen: ReadonlySet<string> = new Set()): string {
   const decls = scope.program.facts.types
   switch (type.k) {
     case "fn":

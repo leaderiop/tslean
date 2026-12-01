@@ -215,7 +215,7 @@ export interface ModuleOracle {
 
 /** The modules owning the record/union declarations a type mentions (their codecs live in the owners' module files,
  * `<Owner>.Codec`), through aliases. */
-function foreignCodecOwners(type: TsirType, ctx: OracleCtx, out: Set<string>, seen: Set<string> = new Set()): void {
+export function foreignCodecOwners(type: TsirType, ctx: OracleCtx, out: Set<string>, seen: Set<string> = new Set()): void {
   for (const id of referencedTypes(type)) {
     const decl = ctx.view.decls.get(id)
     if (decl === undefined || seen.has(id)) continue
