@@ -3,7 +3,7 @@ id: T-P2-16
 title: "Mutation-testing gate for tsir, front and translate"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf21-impl-T-P2-16
 claimed_at: 2026-12-01T05:01:09Z
 size: M
@@ -53,7 +53,7 @@ The DoD planned gate '13+ stryker per package ≥ 80' is triggered by these pack
 ## Acceptance criteria
 
 - [x] scores measured and reported; >= 80 moved to T-P2-63/64/65 (owner decision 2026-12-01, 5f24b53a)
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (reviewer solo run 2026-12-01 on 2e817555: only failures the 3 KNOWN-FAILURE tests plus one main-only failure from plan commit 5e78cd26, see the reviewer entry)
 
 ## Pitfalls
 
@@ -166,3 +166,15 @@ The DoD planned gate '13+ stryker per package ≥ 80' is triggered by these pack
   - pre-review gate: no `packages/<pkg>/` in the diff, so no package suite applies; the check-steps whose input the diff changes are 11 and 65 (above). `stryker.config.skip.json`, `stryker.config.mjs` and `stryker.config.vitest.mjs` are unchanged in this round.
   - full `pnpm check`: not re-run. §7 exception (a) allows one implementer run, done on 7a6b30c6 (exit 0, baseline-only: yes); a second run is only for confirming the fix of a failure that run found, and it found none. This round changes `scripts/**` only in a comment and a log message. `pnpm check` exits 0: deferred to §9 step 5 (the reviewer's solo run, §9.1 solo exception (a)).
 - Open: none. `git diff --name-only main...HEAD` is inside touches; no tracker edits on the branch.
+
+### 2026-12-01T07:15Z · wf21-rev-T-P2-16 · review → done (approved, solo)
+- Re-review of the fixes for findings 1-4 (9c5c012a). Solo per §9 step 5 / §9.1: the diff matches §7 exception (a) (`scripts/**`, `package.json`, `pnpm-lock.yaml`), so no train; `train: solo`.
+- §9 step 1: diff inside touches (`stryker.config.*` glob covers the four config files); tracker diff on the branch empty; no `packages/<pkg>/` in the diff. Findings: **1** fixed: all five sites say the `pr`/`nightly` modes exist, `pnpm check` and CI run only the consistency check, nothing gates the score yet (T-P4-08 / H-10, T-P2-66 after T-P2-63/64/65); no "enforced per PR" left (`grep -rn "enforced per PR\|is enforced"` over the five files → nothing); T-P2-66 exists on main (todo, depends on T-P2-16 + T-P2-63/64/65, touches `.github/workflows/check.yml` + the two spec files). **2** fixed: the handoff states the report was overwritten and the figure comes from the run log. **3** fixed: whole-literal match of every segment in one `*.test.ts` file. **4** fixed: helper-file test.
+- Deviations judged: owner change wf19 → wf21 as continuation (claimed_at kept): acceptable. T-P2-66 filed and T-P2-EXIT not edited: acceptable; whether T-P2-EXIT waits on T-P2-66 is the orchestrator's call (flagged in the return). Filing at load 27.9: a seconds-long plan commit, not a claim or check; noted. tsir full run not repeated: acceptable, the citation is corrected and T-P2-63 re-measures.
+- §9 step 2/4 (worktree, before and after rebase): `pnpm install --offline --frozen-lockfile` → 0; `npx vitest run tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts` → 3 files, 27 passed; check-steps one at a time: `11-dod-table` → 0 (44 rows, 31 modules, 5 planned), `65-mutation` → 0 (consistent), `TSL_MUTATION=bogus` → 2; `pnpm typecheck:packages` → 0; `check-front-hygiene` → 0; `check-plan` → 0 (warnings only); `check-registries` / `check-links` / `check-ccr` → 0.
+- §9 step 3 probes, committed skip list vs step 65 (each restored afterwards, step → 0 again): truncate the translate name (`…defined once and called once…` → `…called…`) → exit 1; rename a describe in the front name (`(T-CHK-04)` → `(T-CHK-4)`) → exit 1; rename the describe title in `packages/translate/test/funs.test.ts` ("the acceptance grep" → "…grep2") → exit 1.
+- Reviewer mutations of `stryker.config.gate.mjs` (`npx vitest run tests/mutation-gate.test.ts`), independent of the implementer's list: `texts.some(defines)` → `texts.every(defines)` KILLED ("the committed skip list is consistent…"); segment separator `" > "` → `">"` KILLED; quote escape `replaceAll` → `replace` (first only) KILLED ("spells a title…"); double-quoted spelling unescaped (`"${title}"`) KILLED; `endsWith(".test.ts")` → `endsWith(".ts")` KILLED ("reads only test files…"); missing-name failure → `if (false)` KILLED. Survivors: none.
+- Rebase: onto main b5f87671 (T-P3-09 merged): conflict in the append-only Change History cell of `spec/README.md`; both entries kept, T-P3-09's 1.262 (CCR-EL-263) stays, this task's CCR-EL-260 entry prepended and renumbered **1.263**, Revision 1.263 (§8). Spec checks re-run → 0. R4: no regenerated artifact listed; nothing to regenerate.
+- §9 step 5, full gate once: `TMPDIR=$PWD/.tmp pnpm check` on 2e817555 (rebased on b5f87671), load 17-42 → exit 1, "run-check: FAILED"; 92 steps, all ok except `vitest`: 342 files, 4 failed | 12,408 passed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests plus `tests/check-plan.test.ts > PROTOCOL §8 and the exported lists > every concrete append-only path PROTOCOL §8 names is an APPEND_ONLY entry` (`vitest.config.ts: expected [ 'spec/README.md', …(14) ] to include 'vitest.config.ts'`). That failure is main's, not this task's: plan commit 5e78cd26 added `vitest.config.ts` (the SPAWNING_TESTS array) to the §8 append-only list without adding it to `APPEND_ONLY` in `scripts/check-plan.mjs`; `git diff main HEAD -- .plan/PROTOCOL.md scripts/check-plan.mjs tests/check-plan.test.ts vitest.config.ts` is empty, and the test fails alone, deterministically, on the branch tree (`-t "every concrete append-only path"`). Every check-step module, 49 up included, passed in the run (`65-mutation` ok, `11-dod-table` ok). baseline-only: **no** (3 KNOWN-FAILURE + 1 main-only failure from 5e78cd26, explained above; reported to the orchestrator; fixing it touches `scripts/check-plan.mjs`, outside this task).
+- Main moved after the run (be4b4bd3, 57637f4d, 80a3e39d: plan commits, task files and trackers only): rebased (clean), re-ran `node scripts/check-plan.mjs` → 0 and `npx vitest run tests/check-plan.test.ts tests/mutation-gate.test.ts tests/check-dod-table.test.ts` → 207 passed, 1 failed (the same main-only test).
+- Verdict: approved; train: solo (§7 exception (a)). status: done.
