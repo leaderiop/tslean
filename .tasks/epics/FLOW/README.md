@@ -54,6 +54,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.27 | An opaque-site argument the mapper does not map is skipped, never related: `Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>` is accepted; found by the T-FLOW-29 reviewer | T-FLOW-33 |
 | C01.28 | A recursive constraint whose base constraint mentions its type parameter (`T extends Sized<T>`) is not taken apart, so an array argument is accepted; found by the T-FLOW-29 reviewer | T-FLOW-34 |
 | C01.29 | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the whole option, so no `some` is emitted and Lean rejects it (`= [n]` works); found by the T-BLT-35 reviewer | T-FLOW-35 |
+| C01.30 | R7 relates a mapped record argument only against the parameter's index signatures, not its properties: `takesOptLenIdx({ a: [1, 2] })` (`{ readonly a?: Len; readonly [k: string]: unknown }`) is accepted; found by the T-FLOW-33 reviewer | T-FLOW-36 |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -140,6 +141,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-33, T-FLOW-34** (findings C01.27, C01.28; filed 2026-11-30, `[wf10-impl-T-FLOW-29]`, from the T-FLOW-29 review, findings F3 and F4): T-FLOW-33 relates an argument the type mapper does not map (`Readonly<Record<string, …>>`, a Map with record keys) instead of skipping it; T-FLOW-34 takes apart a recursive constraint (`T extends Sized<T>`) at the top and below it. Both pinned accepted on T-FLOW-29's rows; ordered after T-FLOW-29 and each other (`call-flows.ts`, V8).
 
 **T-FLOW-35** (finding C01.29; filed 2026-11-30, `[wf14-hygiene]`, from the T-BLT-35 review observation): an empty array literal under an optional or nullable contextual type is typed by the non-nullish constituent in `lowerArrayLiteral`, so it lands through the one conversion point as `some …` like `= [n]`; an ambiguous context stays the located `TSL-E116`. No open `.tasks` task shares its touches (V8); the rows extend T-BLT-35's test and fixture.
+
+**T-FLOW-36** (finding C01.30; filed 2026-12-01, `[wf16-impl-T-FLOW-33]`, from the T-FLOW-33 review, finding F3): R7 relates a mapped record argument against every property of an index-signature parameter as well as its index signatures. Ordered after T-FLOW-33 and T-FLOW-34 (`call-flows.ts`, V8).
 
 ## Known limits
 
