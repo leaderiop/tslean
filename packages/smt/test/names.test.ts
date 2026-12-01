@@ -468,7 +468,11 @@ describe("symbols versus TSIR ids", () => {
   it("the golden pool holds every id of the goldens (the rg count), every kind, and the TSIR walker's ids", () => {
     expect(golden.pool.size).toBeGreaterThanOrEqual(golden.raw.size)
     expect(golden.pool.size).toBeGreaterThan(400)
-    for (const kind of ID_KINDS) expect(goldenList.some((id) => id.startsWith(kind)), kind).toBe(true)
+    // The golden corpus has no external since T-P2-26 (its last ones, `Number.isInteger` / `isFinite` / `isNaN` in
+    // number-guard-erasure, are interpreted library calls now), so the `x:` kind is exercised by the synthetic pool and
+    // the fixed ids of properties 2 to 4, not by the goldens; every other kind must still come from the goldens.
+    for (const kind of ID_KINDS.filter((k) => k !== "x:")) expect(goldenList.some((id) => id.startsWith(kind)), kind).toBe(true)
+    expect(synthetic.filter((id) => id.startsWith("x:")).length, "x: in the synthetic pool").toBeGreaterThan(10)
     expect([...golden.walked].filter((id) => !golden.pool.has(id))).toEqual([])
     expect(golden.walked.size).toBeGreaterThan(100)
   })

@@ -43,6 +43,7 @@ touches:
   - "spec/components/006-jsnum-semantics.md"
   - "spec/README.md"
   - ".plan/CONVENTIONS.md"
+  - "packages/smt/test/names.test.ts"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-011]
 evidence: []
