@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -146,3 +146,28 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 - Note: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>` (as §7 words it) ignored `--step` here and started the full chain; I stopped it (my processes only) after step 14 and used the per-module import form instead. Worth a protocol/script fix (not filed).
 - Flakes: none. Load 1-min 12–27 during the runs.
 - Next: reviewer re-runs §9 (spec/README.md Change History cell may conflict on rebase: keep both, re-bump).
+
+### 2026-12-01T08:05Z · wf19-rev-T-P0-69 · review → in-progress (changes requested, round 3)
+- Reviewed branch head `34f7ff92` (base `50bb58d4`), §9 steps 1–3. Tracker diff on the branch: empty. Scope: inside `touches` (`pkgobj/` is under `module-statements/**`; no `node_modules` committed). Round-2 findings: the package-export-object hole is fixed (`pkgobj`: `T_H` TSL-E244, `hVal` TSL-E217, Node 2; reproduced through the test); the R11 gap is pinned (`T_EH`), and `T_STR` pins the bare lib-global branch.
+- Acceptance re-run: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed.
+- Reviewer probes (`.tmp/rev5`, `.tmp/rev6` in this worktree, run with `node --experimental-strip-types .tmp/revprobe/run.mts <dir>`; `tsc --noEmit` clean):
+  - a nested `toJSON` reached through `JSON.stringify(T)` (an arrow-valued and a method-valued one): the tables are refused by the lowering (`TSL-E215`, `TSL-E214`) and their readers `TSL-E217`, so no divergence; not a finding.
+  - `Object.keys` replaced by the program, then `Object.keys(T_Q)`: `T_Q`/`qVal` extracted, Node `qVal(0)` = 4 (model 1). This violates the reported realm assumption "builtins unmodified" (EL-COMP-007 §10), on which every modelled built-in call already relies; accepted as covered by that assumption, not a finding.
+- Findings:
+  - [ ] **Blocking (soundness regression against main): the "takes no function" test of `inertCall` is shallow, so a package function that is handed an OBJECT holding a method, next to the table, can call that method with the table.** `callable` looks only at each argument's own call signatures; an argument such as `V: { run(o: object): void }` has none, so the call is judged inert, although it hands the table to user code exactly as a callback would (the reason the docstring gives for the test). Probe `.tmp/rev6/p.ts` with a fake package `.tmp/rev6/node_modules/tsl-probe` (`index.d.ts`: `export declare function visit(v: { run(o: object): void }, o: object): boolean`; `index.js`: `export function visit(v, o) { v.run(o); return true }`):
+    ```ts
+    import { visit } from "tsl-probe"
+    import * as P from "tsl-probe"
+    export const SINK: { n: number } = { n: 0 }
+    const V: { run(o: object): void } = { run(o: object): void { (o as { a: number }).a = 2 } }
+    const T_V: { a: number } = { a: 1 }
+    { SINK.n += visit(V, T_V) ? 1 : 0 }
+    export const vVal = (n: number): number => T_V.a + n
+    const T_W: { a: number } = { a: 1 }
+    { SINK.n += P.visit(V, T_W) ? 1 : 0 }
+    export const wVal = (n: number): number => T_W.a + n
+    ```
+    Branch: `T_V`, `vVal`, `T_W`, `wVal` all extracted (model `vVal(0)` = `wVal(0)` = 1); Node `vVal(0)` = `wVal(0)` = 2. Main's `module-init.ts` (swapped in, restored; `git status` clean): `T_V`/`T_W` TSL-E244, `vVal`/`wVal` TSL-E217. The package does not write or retain the argument itself (the EL-COMP-007 §9 trust the rule cites), so that trust does not cover it: the write is user code the package calls. Fix direction: count a call as inert only when every argument other than the judged use cannot hold a function at any depth; the simplest form that keeps the qadi rows (`Object.hasOwn(T, v)` with a string `v`, `Record.keys(T)`) is "every other argument has a primitive type" (a deep "no callable property" walk is the alternative). Add the probe as refused rows in a package fixture (it can extend `pkgobj/`'s package with `visit`, both the bare and the namespace-member form), assert Node 2, narrow EL-COMP-005 §2.1 / its 1.23 cell / the CCR-EL-261 cell ("takes no function" → "whose other arguments are primitives", or the deep form), and re-run the qadi delta and `71-census-freshness`.
+  - [ ] Implementer mutation for the fix: drop the new other-argument test → the new rows must be extracted (killed).
+- Not run (bounce before step 4/5): independent mutations beyond the probes above, cheap gate set, rebase, R4, full `pnpm check`.
+- Load during review: 1-min 17–18.
