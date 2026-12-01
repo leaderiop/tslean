@@ -497,14 +497,14 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     const pkg = (await import(pathToFileURL(join(REPO, dir, "pkg.ts")).href)) as Record<string, (n: number) => number>
     expect([pkg.ptableVal!(0), pkg.psinkVal!(0)]).toEqual([2, 4])
     // Every table some code can hand to a write stays refused, and so does its reader (Node differs from the initializer).
-    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"], ["T_EH", "ehVal"]] as const) {
+    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"], ["T_P", "pVal"], ["T_DEL", "delVal"], ["T_F", "fVal"], ["T_R", "rVal"], ["T_O", "oVal"], ["T_AL", "alVal"], ["T_ANY", "anyVal"], ["T_AR", "arVal"], ["T_MP", "mpVal"], ["T_KEY", "keyVal"], ["T_EH", "ehVal"], ["T_DS", "dsVal"]] as const) {
       expect(status.get(`tables.ts#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
       expect(status.get(`tables.ts#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }
     await import(pathToFileURL(join(REPO, dir, "ns.ts")).href)
     const js = (await import(pathToFileURL(join(REPO, dir, "tables.ts")).href)) as Record<string, (n: number) => number>
-    const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal", "arVal", "mpVal", "ehVal"]
-    expect(diverging.map((fn) => js[fn]!(0))).toEqual([55, 5, 6, 9, 7, 8, 8, 2, 0, 3, 4, 3, 2, 3, 12, 11, 2, 3, 5])
+    const diverging = ["sinkVal", "argVal", "cbVal", "nestVal", "wVal", "cVal", "dVal", "pVal", "delVal", "fVal", "rVal", "oVal", "fnVal", "mdVal", "alVal", "anyVal", "arVal", "mpVal", "ehVal", "dsVal"]
+    expect(diverging.map((fn) => js[fn]!(0))).toEqual([55, 5, 6, 9, 7, 8, 8, 2, 0, 3, 4, 3, 2, 3, 12, 11, 2, 3, 5, 9])
     // T_KEY (a table used as a key) is refused conservatively: Node keeps its initializer.
     expect(js.keyVal!(0)).toBe(1)
     // A table holding a function or a method is refused by the lowering today (TSL-E211, TSL-E214), and so are its readers.

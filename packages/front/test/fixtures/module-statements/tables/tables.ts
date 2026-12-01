@@ -140,3 +140,9 @@ export const ehVal = (n: number): number => T_EH.a + n
 const T_STR: { readonly a: number } = { a: 1 }
 { SINK.n += String(T_STR).length }
 export const strVal = (n: number): number => T_STR.a + n
+
+// An object-literal destructuring target writes through the table: the read
+// `T_DS.a` is the target of a property assignment (Node: dsVal(0) = 9).
+const T_DS: { a: number } = { a: 1 }
+{ ({ a: T_DS.a } = { a: 9 }) }
+export const dsVal = (n: number): number => T_DS.a + n
