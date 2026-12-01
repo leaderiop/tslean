@@ -62,5 +62,8 @@ describe("a property of a function value (T-P0-68)", () => {
   it("a function without expando properties holds no state: it and its callers stay extracted", async () => {
     const { byName } = await outcomes()
     for (const name of ["plain", "arrow", "callPlain", "callArrow"]) expect(byName.get(name), name).toMatchObject({ status: "extracted" })
+    // The control is live: the module-level `calls.push(plain(1, 2), arrow(3))` is unmodelled code that writes, and it
+    // reaches `plain` and `arrow`; only `calls` holds state.
+    expect(byName.get("calls"), "calls").toMatchObject({ status: "refused", codes: ["TSL-E244"] })
   })
 })

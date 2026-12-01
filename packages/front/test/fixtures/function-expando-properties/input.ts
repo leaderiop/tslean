@@ -37,3 +37,8 @@ export const maybeLen = (g: ((a: number) => number) | undefined): number | undef
 // Controls: a function without expando properties and its callers stay extracted.
 export const callPlain = (n: number): number => plain(n, 1)
 export const callArrow = (n: number): number => arrow(n)
+
+// Unmodelled code that writes and reaches the functions without expando properties: they hold no state, so they and
+// their callers stay extracted (the writes taint `calls` only).
+const calls: number[] = []
+calls.push(plain(1, 2), arrow(3))

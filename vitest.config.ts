@@ -83,6 +83,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/cross-module-ref.test.ts",
   "packages/translate/test/frac-search.test.ts",
   "packages/translate/test/fresh-shapes.test.ts",
+  "packages/translate/test/function-expando-properties.test.ts",
   "packages/translate/test/flow-conversions.test.ts",
   "packages/translate/test/flag-dependent-types.test.ts",
   "packages/translate/test/gen-type-arguments.test.ts",
