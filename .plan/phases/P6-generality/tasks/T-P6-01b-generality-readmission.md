@@ -3,7 +3,7 @@ id: T-P6-01b
 title: "Re-admit the generality corpus under D-13: vendor what the rule selects (expected @std/semver@f834d02 and @formkit/tempo@e80e7f2), record each library's D-13 gate config, keep zod unchanged"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf18-impl-T-P6-01b
 claimed_at: 2026-12-01T04:34:38Z
 size: M
@@ -60,7 +60,7 @@ H-14 (owner, 2026-12-01): T-P6-01's two deviations are corrected under criteria 
 - [x] each admitted library passes `node_modules/.bin/tsc -p fixtures/generality/<lib>/tsconfig.ts-lean.json --noEmit` → exit 0, and its config matches D-13 §3 (the two flags on exactly when `tsc` exits 0 with them on)
 - [x] the handoff carries the D-13 table re-measured on the fetched trees, the selection, and the tie-break figures if one was needed
 - [x] THIRD_PARTY_NOTICES and fixtures/README rows are present for each new tree
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5; the diff touches `scripts/**`, so the implementer runs it once too, §7 exception (a)), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5; the diff touches `scripts/**`, so the implementer runs it once too, §7 exception (a)), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -146,3 +146,14 @@ H-14 (owner, 2026-12-01): T-P6-01's two deviations are corrected under criteria 
 - Mutations: none (no guard, branch, refusal or fallback added in this round; prior round's list stands).
 - `pnpm check` exits 0: deferred to §9 step 5.
 - Files changed vs main: within `touches` + the task file (`git diff --name-only main...HEAD`).
+
+### 2026-12-01T08:05Z · wf18-rev-T-P6-01b · review → done (approved)
+- Reviewed: round 2 (fix commit 21f5210d, text-only), §9 steps 1-5 from the worktree.
+- Step 1: `git diff 664d4a41..21f5210d` touches only `THIRD_PARTY_NOTICES.md` (header), `fixtures/README.md` (1.26 row) and the task file; `scripts/fetch-generality.sh` and `fixtures/generality/**` unchanged since round 1 (`git diff --quiet` → 0). Both findings fixed and now match the script (std entry: tarball field `-`, kept-tree sum `66f7d1b0…6eb6`; tempo: tarball sha256, tree `-`). Tracker diff vs main empty; files changed vs main within `touches` + the task file. Deviations 1 and 2 stand as accepted in round 1; the provenance text now states deviation 1.
+- Step 2 (my runs): `sh scripts/fetch-generality.sh --verify` → exit 0, `fetch-generality: OK`, all five trees match; `node_modules/.bin/tsc -p fixtures/generality/<lib>/tsconfig.ts-lean.json --noEmit` → exit 0 for compare-versions, luxon, std-semver, tempo, zod. D-13 table/selection and notices rows re-checked in round 1, unchanged since.
+- Step 3 probe: scratch copy of the script (ROOT = this worktree) with the std kept-tree pin altered `66f7…` → `00f7…` → `--verify` exit 1 "KEPT-TREE CHECKSUM MISMATCH for std-semver@f834d02" (killed). No new guard in this round; round-1 probes P1/P3/P4/P5 stand (no survivors).
+- Step 4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warning, expected on a branch); check-step `73-assumptions` → exit 0 (`50 modules, 346 assumptions, 0 undeclared`); `npx vitest run tests/census-generality.test.ts` → 23 passed.
+- Step 5: rebased onto main aabe7aa1-era tip; R4: no regenerated artifacts listed or touched. `pnpm check` (detached, HEAD aa4b2489) → exit 0, `run-check: all steps passed`; vitest 3 failed | 12371 passed (12374), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. Load 9-48 during the run; no flakes.
+- Main moved after the run (69827932: T-P6-26 merge touching `packages/front/**`, `spec/**`, plus plan commits). Rebased again (HEAD ceff401d) and re-ran what those commits can affect: `pnpm typecheck:packages` → 0; `npx vitest run packages/front` → 97 files, 7202 passed; `node scripts/check-plan.mjs` → exit 0 (575 tasks valid); `node scripts/check-front-hygiene.mjs` → ok; `npx vitest run tests/census-generality.test.ts` → 23 passed. The new commits share no package with this task (no `packages/` in this diff), so no second full run.
+- Baseline-only: yes
+- Outcome: approved; merge by `--ff-only` from the primary checkout.
