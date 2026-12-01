@@ -273,7 +273,7 @@ describe("for…of iterables (T-P2-36)", () => {
   }
 
   it("a string iterates its code points, a map its entries with the key the key type names", () => {
-    expect(forOf({ k: "str" })).toMatch(/^for i in \(_root_\.List\.map \(fun us => TsLean\.JsString\.ofUnits us\.toArray\) \(_root_\.List\.foldr .* \[\] x\.units\.toList\)\) do/)
+    expect(forOf({ k: "str" })).toMatch(/^for i in \(_root_\.List\.map \(fun x => TsLean\.JsString\.ofUnits x\.toArray\) \(_root_\.List\.foldr .* \[\] x\.units\.toList\)\) do/)
     expect(forOf({ k: "map", key: NUM, value: { k: "str" } })).toContain("| (TsLean.JsKey.num k, v) => some (k, v) | _ => none) (TsLean.JsMap.entriesOf x))")
     expect(forOf({ k: "map", key: { k: "str" }, value: NUM })).toContain("| (TsLean.JsKey.str k, v) => some (k, v)")
   })

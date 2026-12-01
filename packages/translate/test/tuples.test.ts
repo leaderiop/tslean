@@ -345,7 +345,6 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   tupleIncludes: { row: "7 array method (external) on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
   tupleIsArrayIndexed: { row: "7 .at() on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
   tupleJoin: { row: "7 .join() on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
-  mapForOf: { row: "9 for-of over a Map", where: "translator", code: "TSL-E500", message: "`for…of` over a `map` value" },
   mapEntriesCall: { row: "9 m.entries()", where: "front", code: "TSL-E118" },
   mapSpread: { row: "9 [...m]", where: "translator", code: "TSL-E512", message: "[str, num][] has no conversion" },
   interiorWrite: { row: "10 t[0] = v", where: "front", code: "TSL-E314" },
@@ -421,6 +420,9 @@ describe("refused tuple positions carry a located code", () => {
     const translation = translate(modules)
     expect(refused.functions.some((f) => f.name === "mapArrayFrom")).toBe(true)
     expect(translation.declarations.get(`v:${REFUSED}#mapArrayFrom`)?.status).toBe("emitted")
+    // Audit row 9's `for…of` over a Map is emitted since T-P2-36: entries in insertion order, each the pair `[key, value]`
+    // (its Node-vs-Lean rows: narrow-translator-refusals.test.ts).
+    expect(translation.declarations.get(`v:${REFUSED}#mapForOf`)?.status).toBe("emitted")
     // The catalogue types `concat`'s array and tuple arguments at the result, and a tuple has no conversion to an array:
     // JavaScript spreads a tuple's members, so the opaque external's `xs t` was the wrong shape (the libCall form
     // refuses the same case, TSL-E500).
@@ -433,7 +435,7 @@ describe("refused tuple positions carry a located code", () => {
 
   it("no function of refused.ts is silently dropped: every function is accounted for", async () => {
     const { refused, outcomes } = await extract()
-    const accounted = new Set([...Object.keys(REFUSALS), "mapArrayFrom", "concatTuple", "total"])
+    const accounted = new Set([...Object.keys(REFUSALS), "mapArrayFrom", "mapForOf", "concatTuple", "total"])
     const names = outcomes.filter((o) => o.decl.startsWith(`v:${REFUSED}#`)).map((o) => o.decl.slice(o.decl.indexOf("#") + 1))
     expect(names.filter((n) => !accounted.has(n))).toEqual([])
     expect(refused.functions.every((f) => accounted.has(f.name))).toBe(true)

@@ -1576,18 +1576,20 @@ export function iterableElem(type: TsirType): TsirType | undefined {
 }
 
 /** A string's code points (ECMA-262 §22.1.5.1, `%StringIteratorPrototype%.next`, through §11.1.4 CodePointAt) as a
- * `List JsString`: a high surrogate followed by a low one is one element of two code units, every other code unit
- * (a lone surrogate included) an element of its own. The right fold pairs a unit with the single-unit group after it. */
+ * `List JsString`: a high surrogate (0xD800–0xDBFF) followed by a low one (0xDC00–0xDFFF) is one element of two code
+ * units, every other code unit (a lone surrogate included) an element of its own. The right fold pairs a unit with
+ * the single-unit group after it. The closed term binds only `x`, `o`, `k`, `v` (the emitter's closed binders) and
+ * spells the bounds in decimal; `s` is outside every binder. */
 function codePoints(s: string): string {
-  const pairs = "if (0xD800 : _root_.UInt16) ≤ u ∧ u ≤ 0xDBFF ∧ (0xDC00 : _root_.UInt16) ≤ l ∧ l ≤ 0xDFFF then [u, l] :: rest else [u] :: acc"
-  const step = `(fun (u : _root_.UInt16) (acc : _root_.List (_root_.List _root_.UInt16)) => match acc with | [l] :: rest => ${pairs} | _ => [u] :: acc)`
-  return `(_root_.List.map (fun us => TsLean.JsString.ofUnits us.toArray) (_root_.List.foldr ${step} [] ${s}.units.toList))`
+  const pairs = "if (55296 : _root_.UInt16) ≤ x ∧ x ≤ 56319 ∧ (56320 : _root_.UInt16) ≤ k ∧ k ≤ 57343 then [x, k] :: v else [x] :: o"
+  const step = `(fun (x : _root_.UInt16) (o : _root_.List (_root_.List _root_.UInt16)) => match o with | [k] :: v => ${pairs} | _ => [x] :: o)`
+  return `(_root_.List.map (fun x => TsLean.JsString.ofUnits x.toArray) (_root_.List.foldr ${step} [] ${s}.units.toList))`
 }
 
 /** A map's entries in insertion order as a `List (K × V)`: `JsMap.entriesOf` yields `JsKey` keys, and a map keyed
  * by `K` only ever holds the key constructor `setKey(K)` builds (as for {@link setValues}). */
 function mapEntries(map: string, key: TsirType): string {
-  return `(_root_.List.filterMap (fun e => match e with | (${setKey(key)} k, v) => some (k, v) | _ => none) (TsLean.JsMap.entriesOf ${map}))`
+  return `(_root_.List.filterMap (fun o => match o with | (${setKey(key)} k, v) => some (k, v) | _ => none) (TsLean.JsMap.entriesOf ${map}))`
 }
 
 /** The elements of a `JsSet` as a `List` of the element type: `JsSet.values`
