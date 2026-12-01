@@ -3,7 +3,7 @@ id: T-P0-70
 title: "A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf23-impl-T-P0-70
 claimed_at: "2026-12-01T06:44:05Z"
 size: S
@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/class-partial-method-refusal.test.ts"
   - "packages/front/test/fixtures/class-partial-method-refusal/**"
   - "packages/front/test/lower-module.test.ts"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-S1, TSL-M3]
 adrs: []
 evidence: []
@@ -23,7 +24,7 @@ ccr: null
 
 # T-P0-70 — Partial class-method refusal
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** claude-impl-p256 (noted, T-P2-56 handoff), confirmed by the T-P2-56 reviewer (2026-09-30).
 
 ## Goal
@@ -52,6 +53,7 @@ gives the outcomes `Acc.m2` refused `TSL-E101` and nothing for `t:…#Acc` or `A
 
 - [x] every function in the program has an outcome; every refused outcome has a located diagnostic
 - [x] corpus byte-identical (`node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`), or the change explained
+- [x] generality census regenerated: `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88, `88-census-generality-fresh`)
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
@@ -109,3 +111,19 @@ train: ready
   - [ ] Explain the census change, in particular the newly extracted luxon method that the translator does not emit (values translated 11/14: a third untranslated extracted value) and that TSL-C3 (H-15 hard P6 gate) denominators grow by 13 outcomes; confirm the per-method outcome count is intended for the census (D-14).
   - [ ] Add `88-census-generality-fresh` to the pre-review gate run (the extraction outcome input changes).
 - train: bounced (not ready). Re-review needed for the regenerated census before the next train.
+
+### 2026-12-01T11:05Z · wf23-impl-T-P0-70 · in-progress → review (train wf23-train-1 changes addressed)
+- Rebased onto main d3fa4486 (clean, no conflicts); every result below is on the rebased tree.
+- **Scope amendment (§6.3, §8 R1):** `touches` gains `.reports/tsl/census/generality/**`. Reason: the per-method outcomes change the extraction outcomes the generality census reads (luxon `Info`), so the D-14 regenerated artifact changes. It is a regenerated artifact (PROTOCOL §8 table, D-14): no ordering edge, §3.4 overlap exempt. Regenerated with `node scripts/tsl-census.mjs --corpus generality`; never hand-edited.
+- **R2 acceptance line added:** `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88). Ticked: `--check` exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → "all steps passed". Determinism: generator run twice, sha1 identical (census.json 37c6677c…, report.md 642e07a4…).
+- **Census drift explained** (outcomes diffed per declaration: `ts-lean extract --json` on luxon with main d3fa4486 against this branch; the other four libraries are byte-identical in the census):
+  - The whole drift is ONE class, luxon `src/info.js` `export default class Info` (13 static methods). On main its first method `hasDST` is refused (TSL-E230, default parameter) and the old early return dropped everything else: no outcome for `t:src/info.js#Info` and none for the 12 later methods. That is exactly the defect this task fixes (outcomes missing, TSL-S1 undercount).
+  - On the branch: `t:src/info.js#Info` extracted (+1), and the 12 later methods each get their own refused outcome (+12): `eras`, `getMinimumDaysInFirstWeek`, `getStartOfWeek`, `getWeekendWeekdays`, `meridiems`, `months`, `monthsFormat`, `weekdays`, `weekdaysFormat` TSL-E230 (default parameter values / destructured parameters: the new census group "parameter of <name> has no simple name", and "has a default value" diagnostics 10 → 15), `features`, `normalizeZone` TSL-E100, `isValidIANAZone` TSL-E213. None of the 13 methods is extracted, so the program gains no function. Code rows: TSL-E230 42 → 51, TSL-E100 175 → 177, TSL-E213 58 → 59; luxon 292 → 305 declarations, refused 278 → 290.
+  - **The "newly extracted, not translated" item is the class TYPE `t:src/info.js#Info`, not a method.** The census counts every `extracted` outcome in "values extracted", and the translator output has no entry for it because the TSIR has no type `t:src/info.js#Info`: types pass 4 (`packages/front/src/types.ts`) refuses every non-adapter class (TSL-E107, its luxon row is unchanged at 25: `Info` already had the E107 diagnostic on main), while `lowerClass` reports the type `extracted`. That mismatch is pre-existing and already filed, not introduced here: main gives the same `t:` `extracted` + E107 for every class whose methods all lower (T-P2-54 Why 1 pins it: "outcome `Named` `extracted` … diagnostic TSL-E107 on `Named`"; T-P6-05 maps an admitted class type to its record; the T-P0-70 reviewer saw it too). It becomes visible in the census only now because `Info` is the first class of the corpus to reach the end of `lowerClass` (checked: no other `t:` outcome is `extracted` in any of the 5 libraries). Not fixed here: changing the class type outcome changes every clean class on main and is the scope of T-P2-54 / T-P6-05 (both list `packages/front/src/lower/module.ts`); no new filing needed.
+  - **TSL-C3 / H-15:** 39/949 (4.11 %) → 40/962 (4.16 %); value translation 37/39 (94.87 %) → 37/40 (92.50 %). The denominator grows by 13 real declarations that main failed to count; the numerator's +1 is the hollow class type above, so the honest reading is 39/962 (4.05 %), a small fall, and the translation-rate fall is that same hollow `t:` (no translation refusal was added: "2 refused by the translator" unchanged). The 60 % hard threshold (H-15) is untouched; this task changes neither the threshold nor the counting definition (T-P6-33 writes it; a stricter definition never moves the threshold), and luxon is the non-scored `controls` group of D-13 once T-P6-29 lands. The per-method outcome count is intended: it is the counting every class already gets on main when all its methods lower, and what service classes and generic instances do; D-14 decides the census's regeneration class, not its counting, so it needs no change.
+- **Pre-review gate** (rebased tree), one command per module, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`, each exit 0: 71-census-freshness (69.5 s), 71-tsir-determinism ("2 files passed two-process byte comparison"), 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, **88-census-generality-fresh** (added per the train). `npx vitest run packages/front` → exit 0, 100 files, 7216 passed (load 30.3 at start).
+- **Acceptance re-run:** `npx vitest run packages/front/test/class-partial-method-refusal.test.ts packages/front/test/lower-module.test.ts` → 16 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 byte-identical. `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: no scripts/**, package.json, lockfile, lakefile, toolchain, schema.ts or vitest.config.* in the diff).
+- **Cheap gates:** `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (warnings only); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+- **Mutations:** no source change in this round (M1–M4 of the first entry stand). Added evidence: M1 (refused method returns early again) also makes `node scripts/tsl-census.mjs --corpus generality --check` exit 1 (both files stale, TSL-C3 back to 39/949): step 88 now guards the fix on the real corpus. Source restored (`git checkout -- packages/front/src/lower/module.ts`).
+- `git diff --name-only main...HEAD` after the commit: module.ts, the test, the fixture dir, this task file, `.reports/tsl/census/generality/{census.json,report.md}`: all inside touches; no tracker edits.
+- Open (for the reviewer): R4: regenerate the census last on the rebased tree before the train (D-14 §3).
