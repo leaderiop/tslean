@@ -74,3 +74,14 @@ T-P2-26 could not edit the file: in-progress T-P2-16 and T-TRK-40 list it in the
 - Deviations: none.
 - Open: none.
 - Next: reviewer runs §9 step 5 (or the merge train §9.1) and ticks the `pnpm check` line.
+
+### 2026-12-01T11:10Z · wf29-rev-T-P2-67 · review → review (approved (train))
+- Diff (§9 step 1): `git diff --stat main...HEAD` = the task file, `spec/README.md`, `spec/process/definitions-of-done.md` (all within touches + own task file); tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Row 47: reproduced byte-identity independently (main's row with `EL-COMP-015 or EL-COMP-012 §6,` replaced by `EL-COMP-015, EL-COMP-012 §6 or EL-COMP-006 §4,` equals the branch row: True). Matches `SPEC_SOURCES` in `scripts/check-builtin-ids.mjs` (lines 82-87, four files, 006 §4 heading) and `.plan/CONVENTIONS.md` line 50. EL-PROC-02 rev 1.112 + Change History; `spec/README.md` rev 1.269 + CCR-EL-272 entry prepended. Deliverables met, Out of scope respected, Pitfall respected. Deviations: none claimed, none found.
+- Acceptance (re-run, clean branch tree): `grep -n '^| 47 '` → row names all four sources · `check-registries` 0 · `check-links` 0 · `check-ccr` 0 (265 registered, 265 cited) · check-step 11-dod-table (node -e import/run form) 0 · check-step 83-builtin-ids 0 · `pnpm check` exits 0: left to the merge train (§9.1).
+- Probes (independent): CCR-EL-272 → CCR-EL-27X in `spec/README.md` → check-ccr FAIL (cited but not registered) · same in EL-PROC-02 line 13 → check-ccr FAIL (registered but never cited) · row 47 source list reverted to three sources → every gate passes (survivor, confirms the implementer's note: no gate compares row 47 with `SPEC_SOURCES`; outside this task's scope, not a defect of the diff) · row number 47 → 147 → 11-dod-table still 0 (the DoD table gate does not key on this row's number; pre-existing, not this task's). All restored, `git status` clean.
+- Cheap gates: `pnpm typecheck:packages` 0 · `node scripts/check-front-hygiene.mjs` 0 · `node scripts/check-plan.mjs` 0 · `npx vitest run tests/check-dod-table.test.ts tests/spec-gate.test.ts tests/check-builtin-ids.test.ts` 3 files, 43 passed.
+- Pre-merge gate (§9 step 5, rebased tree = main e37503fc + 2 branch commits; rebase was a no-op): no `packages/*` in the diff (no package suite); check-steps whose input changed: 11-dod-table 0, 83-builtin-ids 0. R4: no regenerated artifact listed or changed.
+- Solo exception: none (§7 (a)/(b) not matched, not an exit task, priority normal).
+- Baseline-only: n/a (no full run by the reviewer; merge train).
+- Verdict: approved (train)
+train: ready
