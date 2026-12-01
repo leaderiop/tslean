@@ -3,9 +3,9 @@ id: T-P2-51
 title: "Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf30-impl-T-P2-51
+claimed_at: 2026-12-01T22:35:20Z
 size: M
 priority: normal
 depends_on: [T-P2-48]

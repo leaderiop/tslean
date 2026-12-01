@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 83 |
-| `claimed` | 1 |
+| `todo` | 82 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -223,7 +223,7 @@ Sizes: S = 129, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-48](phases/P2-translator/tasks/T-P2-48-checker-string-fidelity.md) | Literal-union members, tags and property names the checker reports with U+FFFD are refused (T-P2-47): recover their exact units from the declaring nodes | front | M |  | T-P2-47 |  | `done` | — |
 | [T-P2-49](phases/P2-translator/tasks/T-P2-49-record-string-key-access.md) | A string-keyed element access on a record (`k["with space"]`) is emitted as `TsLean.Array.atIndex` over the record: Lean that does not elaborate | translate | S |  | T-P2-46 |  | `done` | — |
 | [T-P2-50](phases/P2-translator/tasks/T-P2-50-literal-node-text-residuals.md) | An object-literal computed key `[k]` is read as the identifier's TEXT `k` (SILENT: `{ [p]: 1, [q]: 2 }` with `p = "q"`, `q = "p"` swaps the fields in Lean), string-literal NODE texts still read over the BOM-dropping API wire (object-literal and destructuring keys, Effect tags/keys), and declaration names reach docstrings raw | front | M | ★ | T-P2-47, T-P2-46, T-P2-48 |  | `done` | claude-impl-p250 |
-| [T-P2-51](phases/P2-translator/tasks/T-P2-51-synthesized-name-collisions.md) | Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR | front | M |  | T-P2-48 |  | `todo` | — |
+| [T-P2-51](phases/P2-translator/tasks/T-P2-51-synthesized-name-collisions.md) | Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR | front | M |  | T-P2-48 |  | `claimed` | wf30-impl-T-P2-51 |
 | [T-P2-52](phases/P2-translator/tasks/T-P2-52-schema-tagged-struct-text-path.md) | The Schema initializer text path never reads a `Schema.TaggedStruct("Tag", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias | front | S |  | T-P2-48 |  | `done` | wf19-impl-T-P2-52 |
 | [T-P2-53](phases/P2-translator/tasks/T-P2-53-array-to-sorted.md) | `Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows | translate | S |  | T-P2-29 |  | `todo` | — |
 | [T-P2-54](phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md) | Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`) | translate | M |  | T-P2-50 |  | `todo` | — |
