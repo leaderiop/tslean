@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-013 |
-> | Revision | 1.13 |
+> | Revision | 1.14 |
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.14 (2026-12-01): CCR-EL-266 — T-P6-27 (ADR-EL-006 clause (e)) retires the `compilerOption` assumption: the front-end no longer produces it, so no report, register or digest carries an `a:compilerOption:<flag>` id. The kind stays in the assumption-kind table only for a `tsir/0.x` document that carries it (removing the literal is a `tsir/1` change, EL-COMP-005 §8). |
 > | Change History | 1.13 (2026-11-29): CCR-EL-240 — T-CLAIM-10 (C08.13; D-08, D-11): §7 records the gate semantics of an intended refutation. The corpus gains `fixtures/apps/spec-claims.ts`, one spec BOUNDED(N) (`grantWhenAllowed`) and one false on purpose (`grantIgnoringRevocation`, REFUTED by `{allowed: true, revoked: true}`, confirmed on real TypeScript with the Lean oracle agreeing). The combined report is unchanged: a REFUTED spec is a claim about the program and keeps failing `verdict` (`<id>: spec is REFUTED`, `ts-lean report` exit 1); no format change (D-08). The corpus mode of `scripts/check-report-claims.mjs` alone excuses that one reason for the declarations of `CORPUS_INTENDED_REFUTATIONS`, each required present, REFUTED and confirmed by both replays; the path mode never applies the list; a forged REFUTED without its replay record still fails `claimInvariants`. |
 > | Change History | 1.12 (2026-10-11): CCR-EL-238 — T-CLAIM-09 (C08.11; D-08 Decision 1, D-10 §8): §7 reads `smt-analyze/4` (the bench entries of `ts-lean analyze --bench` carry `module` and `fn`; EL-COMP-010 revision 1.10) and an `smt-analyze/3` document is refused like an `smt-analyze/2` one. §7 records the decision on the bench: it stays OUTSIDE `tsl-claims/0`, on purpose. The seeded functions (`bench.ts#wrongOp`, …) are not declarations of the verified program (no verify row, no TSIR hash), and an entry REFUTED by its seeded bug is the bench working, which the verdict would read as a refuted spec; a combined report that carried it would need a format change of its own, which D-08 does not allow after the one `smt-analyze/4` bump. What the report does with the bench is check it: `claimInvariants` runs on the smt input, so a bench entry that names a ghost function, a module other than `bench.ts`, a repeated or a missing function fails the verdict (`smt input: bench.entries[i] ("v:bench.ts#<fn>"): …`) and the gate exits 1. |
 > | Change History | 1.11 (2026-10-11): CCR-EL-235 — T-P3-13: §4 says the `exact-boundary` register entry comes from a TSIR assumption of kind `exact` (EL-COMP-005 revision 1.20, `tsir/0.4`; it was a `cast`), and the §1.3 report example shows `tsir/0.4`. The entry, its id and its scope do not change. |
@@ -353,7 +354,7 @@ such inputs only as far as its statement says.
 | `realm` | `a:realm.1` … `a:realm.6` | every module | TSIR module `assumptions` (EL-COMP-007 §10) |
 | `realm-reliance` | `a:realm.6.<name>.<n>` | the relying declaration | manifest `realmReliances` (T-P3-11) |
 | `exact-boundary` | `a:exact.<fn>.<param>` | `<fn>` | a `//@ exact` boundary, an assumption of kind `exact` (a `cast` in a `tsir/0.3` document) |
-| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` |
+| `cast`, `nonNull`, `any`, `tsIgnore`, `external`, `numberInput`, `compilerOption` | `a:…` | the declaration whose span contains the assumption or whose TSIR names it; the module otherwise | TSIR module `assumptions` (`compilerOption` is retired, CCR-EL-266: no producer emits it since ADR-EL-006 clause (e); it is read only from a `tsir/0.x` document that carries it) |
 | `fixture-deviation` | `d:fixture.<module>` | the module | a `fixtures/README.md` provenance row saying the fixture **Deviates from** its origin, with its human gate (e.g. H-11); the row is cited by the module in the id, and `source` is the file (`line: 1, column: 1`), never a line of the README (T-TRK-19) |
 | `external-hypothesis` | `h:<constant>` | the theorems using it | §3 |
 | `model-boundary` | `b:model-fault` | the theorems it bounds | §3 |
