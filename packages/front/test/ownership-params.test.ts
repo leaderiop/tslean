@@ -4,7 +4,7 @@ import type { TsirExpr, TsirStmt } from "@ts-lean/tsir"
 import { catalogueRows, type BuiltinRow } from "@ts-lean/tsir/builtins"
 import { analyzeParamOwnership, type ParamOwnershipOptions } from "../src/ownership/params.ts"
 import { NON_THROWING } from "./support/lib-members.ts"
-import { libraryRegistry, type LibraryRegistry } from "../src/registry/index.ts"
+import { LibraryRegistry, libraryRegistry } from "../src/registry/index.ts"
 import { extractProgram } from "../src/extract.ts"
 import { blockHosts, exprPositions, stmtPositions, syntheticProgram } from "../../tsir/test/support/positions.ts"
 
@@ -583,6 +583,24 @@ describe("throw sites: externals, library models, function values (T-P0-41)", ()
     if (loud !== undefined) expect(codes([store, expr(lib(loud.id, 50))], registry)).toEqual(["TSL-E307"])
     expect(codes([store, expr(lib("lib:es/Nowhere#prototype.m", 50))], registry)).toEqual(["TSL-E307"])
     expect(codes([store, expr(lib(silent.id, 50))])).toEqual(["TSL-E307"])
+  })
+
+  // T-P3-10: the `pkg:` branch of `externalMayThrow` (a `libCall` whose model is no ES built-in, so the
+  // registry entry's `throws` decides). The real registry holds no throwing `pkg:` entry, so the test above
+  // never reaches it with one (`if (loud !== undefined)`): a synthetic registry does (the `throws.test.ts`
+  // pattern). Kills "ignore `throws`" (always false), "always a throw site" and the inverted test.
+  it("a `pkg:` model is a throw site exactly when its registry entry records `throws` (synthetic registry)", () => {
+    const registry = new LibraryRegistry([
+      { id: "pkg:probe/mod#boom" as never, kind: "fn", status: "modelled", throws: "TypeError" },
+      { id: "pkg:probe/mod#calm" as never, kind: "fn", status: "modelled" },
+    ])
+    expect(codes([store, expr(lib("pkg:probe/mod#boom", 50))], registry)).toEqual(["TSL-E307"])
+    expect(codes([store, expr(lib("pkg:probe/mod#calm", 50))], registry)).toEqual([])
+    // Before the first mutation neither is "after" it.
+    expect(codes([expr(lib("pkg:probe/mod#boom", 5)), store], registry)).toEqual([])
+    // A `pkg:` id the registry does not know, and the silent model with no registry at all, are throw sites.
+    expect(codes([store, expr(lib("pkg:probe/mod#unknown", 50))], registry)).toEqual(["TSL-E307"])
+    expect(codes([store, expr(lib("pkg:probe/mod#calm", 50))])).toEqual(["TSL-E307"])
   })
 
   // T-BLT-11: a modelled constructor is judged by its selected FORM, like every other ES `libCall`
