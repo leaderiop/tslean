@@ -24,6 +24,7 @@ touches:
   - "fixtures/README.md"
   - "THIRD_PARTY_NOTICES.md"
   - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3, TSL-C5]
 adrs: [ADR-EL-001]
 evidence: []
@@ -250,3 +251,8 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - Open (for the orchestrator, carried over and not filed): (a) the `extract.ts` catch-all reports any internal error as a project refusal, exit 2; (b) an instance id is not checked for uniqueness against a user declaration literally named `g__<key>`.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T08:45Z · wf24-train-1 · review (merge train §9.1)
+- Boarded train wf24-train-1 at branch head `4febe372` (handoff ends `train: ready`). Stacked onto `main` `58aa7626` by cherry-pick, clean.
+- `main` moved during the gate to `bc0adfaa` (T-TRK-40 landed: check-step 88, the generality census joins the D-11 regenerated class under D-14). Re-stacked onto `bc0adfaa`, clean (the `vitest.config.ts` hunk is a `SPAWNING_TESTS` entry only).
+- R4 (D-14 §3) on the top of the stack: `node scripts/tsl-census.mjs --corpus generality` changes one line of `.reports/tsl/census/generality/census.json`: the tempo example decl id `v:src/parts.ts#guessPattern__ref(t:src/parts.ts#Enum…)` now spells `%23` inside the instance key, the same `#`-free key change this task makes (and the same as its `qadi.json` line). Counts unchanged (TSL-C3 39/949). Committed as `T-P6-28: regenerate generality census after rebase`; `.reports/tsl/census/generality/**` added to `touches` (R1, §6.3 amendment by the train: the artifact became gated after this task was reviewed).

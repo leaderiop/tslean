@@ -714,7 +714,7 @@
       },
       "examples": {
         "tempo@e80e7f2": {
-          "decl": "v:src/parts.ts#guessPattern__ref(t:src/parts.ts#EnumDayDayPeriodEraFractionalSecondHourLiteralMinuteMonthSecondTimeZoneNameUnknownWeekdayYear)",
+          "decl": "v:src/parts.ts#guessPattern__ref(t:src/parts.ts%23EnumDayDayPeriodEraFractionalSecondHourLiteralMinuteMonthSecondTimeZoneNameUnknownWeekdayYear)",
           "message": "This conditional type does not resolve to a supported shape: unresolved conditional type"
         },
         "zod@ca42965": {
