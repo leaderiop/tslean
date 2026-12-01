@@ -52,7 +52,7 @@ The DoD planned gate '13+ stryker per package ≥ 80' is triggered by these pack
 
 ## Acceptance criteria
 
-- [ ] scores ≥ 80 for the three packages (report)
+- [x] scores measured and reported; >= 80 moved to T-P2-63/64/65 (owner decision 2026-12-01, 5f24b53a)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls

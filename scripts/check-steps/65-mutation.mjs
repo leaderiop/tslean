@@ -1,8 +1,9 @@
-// DoD 45 (T-P2-16): the mutation-testing gate for @ts-lean/tsir, @ts-lean/front and @ts-lean/translate, mutation
-// score >= 80 per package (Stryker, stryker.config.mjs).
+// DoD 45 (T-P2-16): the mutation-testing gate for @ts-lean/tsir, @ts-lean/front and @ts-lean/translate, break
+// threshold 80 (Stryker, stryker.config.mjs). The whole-package scores are below 80 today (tsir 64.48 %, 2026-12-01);
+// the per-package >= 80 targets are tracked by T-P2-63 (tsir), T-P2-64 (front) and T-P2-65 (translate).
 //
 // A full run is hours (measured in T-P2-16: 7,737 / 25,211 / 13,609 mutants), far over the 5 min budget of
-// `pnpm check`, so the gate is a nightly one (T-P4-08 schedules it) with a PR-scoped run on demand:
+// `pnpm check`, so the score gate is enforced per PR on the changed sources and nightly (T-P4-08 schedules it):
 //
 //   (unset)              the consistency check only (stryker.config.gate.mjs): seconds, always part of `pnpm check`;
 //   TSL_MUTATION=pr      Stryker on the measured package sources the branch changed since TSL_MUTATION_BASE
