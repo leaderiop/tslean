@@ -23,6 +23,7 @@ touches:
   - "lean/TsLean/Tests/Loop.lean"
   - "packages/translate/test/loops.test.ts"
   - "packages/translate/test/stmt.test.ts"
+  - "packages/translate/test/switch-default-only.test.ts"
   - "packages/translate/test/fixtures/try-state/**"
 kpis: [TSL-C1]
 adrs: [ADR-EL-010]

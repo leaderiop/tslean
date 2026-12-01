@@ -451,10 +451,12 @@ describe("a switch clause whose every path leaves, against fresh Node runs in th
     const accepted = functions.filter((f) => outcomes.find((o) => o.decl === `v:sweep.ts#${f.name}`)?.status === "extracted")
     expect(accepted.length).toBeGreaterThanOrEqual(800)
     // The translator refuses some extracted shapes by name and loudly (a `break` out of a `try` in a case, TSL-E506; a jump
-    // or `return` out of a `finally`, TSL-E504; a `try` that assigns an outer variable, TSL-E505): they are not in the Lean module.
+    // or `return` out of a `finally`, TSL-E504): they are not in the Lean module. A `try` that assigns an outer variable
+    // is carried (T-P2-33), also from inside a `Loop.run` loop (T-P2-61, which removed the last TSL-E505 of this sweep),
+    // and is probed below like every other translated clause.
     const text = moduleText(mod).join("\n")
     const refusedCodes = new Set([...text.matchAll(/^-- (TSL-E\d+): function \w+:/gm)].map((m) => m[1]))
-    expect(refusedCodes).toEqual(new Set(["TSL-E504", "TSL-E505", "TSL-E506"]))
+    expect(refusedCodes).toEqual(new Set(["TSL-E504", "TSL-E506"]))
     const translated = accepted.filter((f) => emitted.has(f.name))
     expect(translated.length).toBeGreaterThanOrEqual(300)
     // no exclusion: a `try` that leaves only by `break`/`continue` of a loop is probed like every other translated clause (T-CHK-36)
