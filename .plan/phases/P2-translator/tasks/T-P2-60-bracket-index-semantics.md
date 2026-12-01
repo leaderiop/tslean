@@ -3,23 +3,16 @@ id: T-P2-60
 title: "Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-P2-60
+claimed_at: "2026-12-01T01:34:24Z"
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
-  - "packages/translate/src/expr.ts"
-  - "packages/translate/test/**"
-  - "lean/TsLean/Array.lean"
-  - "lean/TsLean/String.lean"
-  - "scripts/grids/array.mjs"
-  - "scripts/grids/string.mjs"
-  - "lean/TsLeanCorpus/**"
-  - "fixtures/golden/**"
-  - ".reports/tsl/drt/pr.json"
+  - "packages/translate/test/index-semantics.test.ts"
+  - "packages/translate/test/fixtures/index-semantics/**"
 kpis: [TSL-S2, TSL-S3]
 adrs: [ADR-EL-008]
 evidence: []
