@@ -52,11 +52,14 @@ const TYPES: readonly TsirTypeDecl[] = [
   alias("Arr", array(ref("Far", O))),
   alias("Opt", option(STR)),
   alias("Fns", array(fn([NUM], NUM))),
-  // A type recursive through an alias chain and a container: `Ra1 → Ra2 → Ra2[]`, `Rf1 → Rf2 → (x: Rf2) => number`.
+  // A type recursive through an alias chain and a container: `Ra1 → Ra2 → Ra2[]`, `Rf1 → Rf2 → (x: Rf2) => number`,
+  // `Ro1 → Ro2 → Ro2 | undefined`.
   alias("Ra1", ref("Ra2")),
   alias("Ra2", array(ref("Ra2"))),
   alias("Rf1", ref("Rf2")),
   alias("Rf2", fn([ref("Rf2")], NUM)),
+  alias("Ro1", ref("Ro2")),
+  alias("Ro2", option(ref("Ro2"))),
 ]
 
 const program = indexProgram([
@@ -113,6 +116,7 @@ const CASES: readonly (readonly [string, TsirType])[] = [
   ["recursive through a chain and an array", ref("Ra1")],
   ["recursive through a chain and a function", ref("Rf1")],
   ["recursive: the inner alias", ref("Rf2")],
+  ["recursive through a chain and an option", ref("Ro1")],
   ["unknown id", ref("Missing")],
   ["alias of an unknown id", ref("Dangling")],
 ]
@@ -137,6 +141,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     [], // recursive through a chain and an array
     [], // recursive through a chain and a function
     [], // recursive: the inner alias
+    [], // recursive through a chain and an option
     [], // unknown id
     [], // alias of an unknown id
   ],
@@ -158,6 +163,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     null, // recursive through a chain and an array
     null, // recursive through a chain and a function
     null, // recursive: the inner alias
+    null, // recursive through a chain and an option
     null, // unknown id
     null, // alias of an unknown id
   ],
@@ -179,6 +185,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // recursive through a chain and an array
     false, // recursive through a chain and a function
     false, // recursive: the inner alias
+    false, // recursive through a chain and an option
     false, // unknown id
     false, // alias of an unknown id
   ],
@@ -200,6 +207,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "(List TsLeanCorpus.Input.Alias_Ra2)", // recursive through a chain and an array
     "(TsLeanCorpus.Input.Alias_Rf2 → TsLean.JsResult ε TsLean.JsNum)", // recursive through a chain and a function
     "(TsLeanCorpus.Input.Alias_Rf2 → TsLean.JsResult ε TsLean.JsNum)", // recursive: the inner alias
+    "(Option TsLeanCorpus.Input.Alias_Ro2)", // recursive through a chain and an option
     "TsLeanCorpus.Input.Record_Missing", // unknown id
     "TsLeanCorpus.Input.Record_Missing", // alias of an unknown id
   ],
@@ -221,6 +229,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "", // recursive through a chain and an array
     "(f)", // recursive through a chain and a function
     "(f)", // recursive: the inner alias
+    "", // recursive through a chain and an option
     "", // unknown id
     "", // alias of an unknown id
   ],
@@ -242,6 +251,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // recursive through a chain and an array
     true, // recursive through a chain and a function
     true, // recursive: the inner alias
+    false, // recursive through a chain and an option
     false, // unknown id
     false, // alias of an unknown id
   ],
