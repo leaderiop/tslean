@@ -454,4 +454,26 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["state.ts", "TSL-E244", 1, 1],
     ])
   })
+
+  it("taints only what the writing code can hand to a write: a lookup table read only for primitives stays extracted and agrees with Node in the real Lean compiler (T-P0-69)", { timeout: 600000 }, async () => {
+    // Found by the T-P2-56 review on qadi core: read-only `Record<Tag, true>`
+    // tables were refused because a refused Effect initializer that read them
+    // wrote something else (a local `Ref`, a cache entry).
+    const dir = `${DIR}/tables`
+    const { moduleOf, status } = await fixture(dir)
+    expect(status.get("tables.ts#TABLE")).toEqual({ status: "extracted", codes: [] })
+    expect(status.get("tables.ts#tableVal")).toEqual({ status: "extracted", codes: [] })
+    // Every table some code can hand to a write stays refused, and so does its reader (Node differs from the initializer).
+    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_NEW", "newVal"]] as const) {
+      expect(status.get(`tables.ts#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
+      expect(status.get(`tables.ts#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
+    }
+    const js = (await import(pathToFileURL(join(REPO, dir, "tables.ts")).href)) as Record<string, (n: number) => number>
+    expect([js.sinkVal!(0), js.argVal!(0), js.cbVal!(0), js.nestVal!(0), js.wVal!(0), js.cVal!(0), js.dVal!(0)]).toEqual([14, 5, 6, 9, 7, 8, 8])
+    const module = moduleOf("tables.ts")
+    const guards = [0, 1, 2].map((n) => `-- ${lineCommentText(`tables.ts#tableVal(${n})`)} — Node: ${js.tableVal!(n)}\n#guard (match (${namespacePrefix(`${dir}/tables.ts`)}.tableVal (ε := Empty) ${num(n)}).run with | some (.ok v) => decide (v = ${num(js.tableVal!(n))}) | _ => false)`)
+    const result = await lean(`${HEADER([module])}\n${moduleText(module).join("\n")}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
 })
