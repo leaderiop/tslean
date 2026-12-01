@@ -3,7 +3,7 @@ id: T-P0-71
 title: "A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf23-impl-T-P0-71
 claimed_at: 2026-12-01T13:56:39Z
 size: S
