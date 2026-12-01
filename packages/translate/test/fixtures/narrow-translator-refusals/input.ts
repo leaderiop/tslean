@@ -81,3 +81,18 @@ export function lateWrite(xs: number[]): number {
   for (const x of xs) r = r + x
   return r
 }
+
+// the bigint and the literal-type placeholders (T-P2-36 review F3): each must be well-typed Lean
+export function pickBig(c: boolean, a: bigint, b: bigint): bigint {
+  let n: bigint
+  if (c) n = a
+  else n = b
+  return n
+}
+
+export function litWrite(c: boolean): string {
+  let r: "a"
+  if (c) r = "a"
+  else return "b"
+  return r
+}

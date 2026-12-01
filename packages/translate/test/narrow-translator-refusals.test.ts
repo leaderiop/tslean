@@ -66,6 +66,11 @@ const GUARDS = `
 -- a high surrogate pairs only with a low one after it, a low one only with a high one before it
 #guard (countCodePoints (ε := Empty) (u #[0xD800, 0xD800])).run = some (.ok (n 2))
 #guard (countCodePoints (ε := Empty) (u #[0x61, 0xDC00])).run = some (.ok (n 2))
+-- the surrogate range bounds: D800 and DBFF are high, DC00 and DFFF low; D7FF is not high, E000 not low
+#guard (countCodePoints (ε := Empty) (u #[0xD800, 0xDC00])).run = some (.ok (n 10))
+#guard (countCodePoints (ε := Empty) (u #[0xDBFF, 0xDFFF])).run = some (.ok (n 10))
+#guard (countCodePoints (ε := Empty) (u #[0xD7FF, 0xDC00])).run = some (.ok (n 2))
+#guard (countCodePoints (ε := Empty) (u #[0xDBFF, 0xE000])).run = some (.ok (n 2))
 #guard (joinCodePoints (ε := Empty) (s "")).run = some (.ok (s ""))
 #guard (joinCodePoints (ε := Empty) (s "ab")).run = some (.ok (s "[a][b]"))
 #guard (joinCodePoints (ε := Empty) (s "a😀")).run = some (.ok (s "[a][😀]"))
@@ -83,6 +88,10 @@ const GUARDS = `
 #guard (sign (ε := Empty) (n 0)).run = some (.ok (s "zero"))
 #guard (lateWrite (ε := Empty) []).run = some (.ok (n 0))
 #guard (lateWrite (ε := Empty) [n 2, n 3]).run = some (.ok (n 6))
+#guard (pickBig (ε := Empty) true 1 2).run = some (.ok 1)
+#guard (pickBig (ε := Empty) false 1 2).run = some (.ok 2)
+#guard (litWrite (ε := Empty) true).run = some (.ok (s "a"))
+#guard (litWrite (ε := Empty) false).run = some (.ok (s "b"))
 `
 
 const probe = (mod: TsirModule, guards: string): string => `${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${S}\n${guards}`
@@ -98,6 +107,8 @@ describe("narrowed translator refusals (T-P2-36)", () => {
     expect(body).toContain("_root_.List.foldr")
     expect(body).toContain("(TsLean.JsMap.entriesOf m)")
     expect(body).toContain("let mut n : TsLean.JsNum := (TsLean.JsNum.int 0)")
+    expect(body).toContain("let mut n : Int := (0 : Int)")
+    expect(body).toMatch(/def litWrite [^\n]*\n\s*do\n\s*let mut r : [^\n]* := /)
   })
 
   it("type-checks with the real compiler and evaluates to the Node results", { timeout: 400000 }, async () => {

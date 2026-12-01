@@ -392,6 +392,8 @@ describe("a let without an initialiser starts from a placeholder only where it i
     expect(lines([decl({ k: "str" }), ret(lit(0))], frame)[0]).toBe('let mut n : TsLean.JsString := (TsLean.JsString.ofUtf16 "")')
     expect(lines([decl({ k: "bool" }), ret(lit(0))], frame)[0]).toBe("let mut n : Bool := false")
     expect(lines([decl({ k: "array", elem: NUM, readonly: false }), ret(lit(0))], frame)[0]).toBe("let mut n : (List TsLean.JsNum) := []")
+    expect(lines([decl({ k: "bigint" }), ret(lit(0))], frame)[0]).toBe("let mut n : Int := (0 : Int)")
+    expect(lines([decl({ k: "lit", value: "a" } as TsirType), ret(lit(0))], frame)[0]).toMatch(/^let mut n : .* := \(TsLean\.JsString\.ofUtf16 "a"\)$/)
   })
 
   it("keeps TSL-E508 for a read that a write does not precede on every path", () => {
@@ -403,6 +405,8 @@ describe("a let without an initialiser starts from a placeholder only where it i
     expect(refusal([decl(), iff([write()], []), ret()], frame)).toMatch(e508)
     // a branch reads it before writing it; the test reads it
     expect(refusal([decl(), iff([ret(), write()], [write()]), ret()], frame)).toMatch(e508)
+    // the same, in the else branch
+    expect(refusal([decl(), iff([write()], [ret(), write(lit(2))]), ret()], frame)).toMatch(e508)
     expect(refusal([decl(), iff([write()], [write()], expr({ k: "num", op: "eq", args: [N, lit(1)], type: { k: "bool" } })), ret()], frame)).toMatch(e508)
     // a closure that reads it, built before the write (TypeScript's definite-assignment check does not see it)
     const reader = stmt({ k: "let", id: "l:f", name: "f", type: { k: "fn", params: [], result: NUM, throws: null }, mutable: false, init: expr({ k: "lambda", params: [], body: N, captures: ["l:n"], type: { k: "fn", params: [], result: NUM, throws: null } }) })

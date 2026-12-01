@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -96,3 +96,19 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
   - [ ] F3: the bigint and literal-type placeholders (`placeholderOf` cases `bigint`, `lit`) are reached by no test. Pin both (stmt.test lines for `let n: bigint` and `let n: "a"`, and ideally one real-compiler row each, since an ill-typed placeholder is only caught by Lean).
 - Not run (bounce before step 5): the pre-merge gate, rebase, R4.
 - Note (not a finding): `Array.isArray` on a record or `object`-typed operand is decided `false`; in the model's value domain a record is never an array (the front refuses passing an array where a record is expected: probe `f([1, 2])` with `f(x: {length: number})` → refused), consistent with `typeof`.
+
+### 2026-12-01T09:05Z · wf23-impl-T-P2-36 · in-progress → review (review findings F1–F3 fixed)
+- Did (tests and fixture only; no source change):
+  - [x] F1: `narrow-translator-refusals.test.ts` gains four Node-vs-Lean `#guard` rows at the surrogate range bounds: `u #[0xD800, 0xDC00]` → 10 (U+10000, one two-unit element), `u #[0xDBFF, 0xDFFF]` → 10 (U+10FFFF, one), `u #[0xD7FF, 0xDC00]` → 2 (two elements), `u #[0xDBFF, 0xE000]` → 2 (two). Node (`countCodePoints` of the fixture on `String.fromCharCode(...)`, 2026-12-01): 10, 10, 2, 2.
+  - [x] F2: `stmt.test.ts` "keeps TSL-E508 for a read…": `let n; if (x) n = 1 else { return n; n = 2 }; return n` → TSL-E508 (a read in the else branch).
+  - [x] F3: `stmt.test.ts` "emits the placeholder…": `let n: bigint` → `let mut n : Int := (0 : Int)`, `let n: "a"` → a `JsString.ofUtf16 "a"` placeholder. Real-compiler rows: fixture `pickBig(c, a: bigint, b: bigint)` and `litWrite(c)` (`let r: "a"`), with `#guard`s `pickBig true 1 2 = 1`, `pickBig false 1 2 = 2`, `litWrite true = "a"`, `litWrite false = "b"` (Node: 1n, 2n, "a", "b"), and text assertions in "emits each construct…". The bigint row takes its values from parameters: the front refuses a `1n` literal here (`TSL-E100`), `BigInt(1)` (`TSL-E213`) and `b + b` (`TSL-E212`) — front behaviour, unchanged, not this task's.
+- Mutations (each alone, restored; script in the private scratch dir): 10 run, 10 killed.
+  - M30 `55296`→`55297`, M31 `56319`→`56318`, M32 `56320`→`56321`, M33 `57343`→`57342`, M34 `55296`→`55295`, M35 `57343`→`57344` → each killed by narrow "type-checks with the real compiler and evaluates to the Node results" (the new bound rows).
+  - M36 `if (t === "read" || e === "read")` → `if (t === "read")` → stmt.test "keeps TSL-E508 for a read that a write does not precede on every path".
+  - M37 bigint placeholder → `undefined` → stmt.test "emits the placeholder…" + narrow "emits each construct…"; M38 literal placeholder → `undefined` → same two; M39 bigint placeholder a `JsNum` literal (ill-typed) → narrow "emits each construct…".
+- Pre-review gate (§7): `npx vitest run packages/translate` → exit 0, 98 files, 1169 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `--step 74-corpus-lean` → exit 0 (no source change since the previous entry; 75 not re-run: translator output unchanged, `gen-corpus-lean --check` byte-identical).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (stale-tracker warnings only); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, 138 byte-identical; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → 0.
+- Acceptance: Node-vs-Lean rows → `npx vitest run packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 3 passed; `pnpm check` exits 0: deferred to §9 step 5.
+- Touches: unchanged (all edits in `packages/translate/test/stmt.test.ts`, `narrow-translator-refusals.test.ts` and its fixture dir); the `vitest.config.ts` hunk is still the one `SPAWNING_TESTS` entry (shared-append, §8).
+- Flakes: none (load 33–41, other waves).
+- Next: reviewer — finding-specific tests and mutations, then §9 step 5 / train.
