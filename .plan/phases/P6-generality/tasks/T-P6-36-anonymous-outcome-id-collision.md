@@ -3,7 +3,7 @@ id: T-P6-36
 title: "Two destructuring declarations in one module produce two outcome rows with the same id `v:<rel>#anonymous`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf31-impl-T-P6-36
 claimed_at: 2026-12-01T18:43:53Z
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P6-36 — every outcome row has a distinct declaration id
 
-> **Status:** `claimed` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-35's review (wf27, 2026-12-01); filed by the orchestrator.
 
 ## Goal
