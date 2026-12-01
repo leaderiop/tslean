@@ -2058,6 +2058,20 @@ function mapObject(
   } finally {
     expanding.delete(handleId)
   }
+  const record = objectRecordOf(ctx, fields, at)
+  if (isDiagnostic(record)) return record
+  if (dataClass !== undefined) registerDataClassRecord(ctx, record, dataClass)
+  return { k: "ref", decl: record }
+}
+
+/** The record an anonymous object type of these mapped fields denotes. The one
+ * identity rule of both paths that map an object: the checker path
+ * (`mapObjectType`) and the Schema declaration-text path (a `Schema.Struct` or
+ * `Schema.TaggedStruct` const used as a field, `mapSchemaTypeText`), so a
+ * nested schema record is the same declaration whichever path reaches it and
+ * `namedUnionOf` recognizes a text-mapped alias where a function narrows it
+ * (T-P2-62). */
+function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node): TypeId | Diagnostic {
   // An object type whose tag literal names a variant of a collected union
   // and whose other fields are exactly that variant's is the VARIANT (a
   // narrowed `p` in `if (p._tag === "Rules")`, or the literal
@@ -2065,10 +2079,7 @@ function mapObject(
   // variant's record, not a second anonymous record of the same shape
   // (T-P0-29). The tag itself is the union's constructor, not a field.
   const variant = variantRecordOf(ctx, fields)
-  if (variant !== undefined) {
-    if (dataClass !== undefined) registerDataClassRecord(ctx, variant, dataClass)
-    return { k: "ref", decl: variant }
-  }
+  if (variant !== undefined) return variant
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
   // `Rule`): TypeScript compares records by shape, and a recursive or
@@ -2076,14 +2087,9 @@ function mapObject(
   // must not become a second same-shape declaration. Two interfaces of one
   // shape are ambiguous and left to the structural shapes (T-P2-09-F4).
   const named = namedRecordOf(ctx, fields)
-  if (named !== undefined) {
-    if (dataClass !== undefined) registerDataClassRecord(ctx, named, dataClass)
-    return { k: "ref", decl: named }
-  }
+  if (named !== undefined) return named
   const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
-  if (isDiagnostic(registered)) return registered
-  if (dataClass !== undefined) registerDataClassRecord(ctx, registered.id, dataClass)
-  return { k: "ref", decl: registered.id }
+  return isDiagnostic(registered) ? registered : registered.id
 }
 
 /** Structural type equality for shape matching. `readonly` is not part of a
@@ -2941,32 +2947,36 @@ function mapSchemaTypeText(
     if (mapped === undefined || isDiagnostic(mapped)) return mapped
     return { k: "array", elem: mapped, readonly: false }
   }
+  // A Struct or TaggedStruct used as a FIELD (or reached through an
+  // identifier) is the record the checker path gives the field's type
+  // (`objectRecordOf`): a collected union's variant, a named interface, or
+  // the anonymous record of these fields. A TaggedStruct carries its cooked
+  // tag as a `_tag` literal field, as its `.Type` does (T-P2-62).
+  let fields: TsirField[] | undefined
+  let props: readonly SchemaStructProperty[] | undefined
+  const constructor = trimmed.startsWith("Schema.TaggedStruct(") ? "Schema.TaggedStruct" : "Schema.Struct"
   if (trimmed.startsWith("Schema.TaggedStruct(")) {
-    // A TaggedStruct used as a FIELD (or reached through an identifier)
-    // stays outside the text path: mapping it registers a nested record
-    // whose identity differs from the checker path's, so a function that
-    // narrows the enclosing union fails in Lean (T-P2-52 review). The
-    // enclosing alias is refused (located TSL-E103) and its uses extract
-    // through the checker path. T-P2-62 enables this site.
-    return undefined
-  }
-  if (trimmed.startsWith("Schema.Struct(")) {
-    const props = schemaStructProperties(trimmed)
+    const tagged = schemaTaggedStruct(trimmed)
+    if (tagged === undefined) return undefined
+    fields = [{ name: "_tag", type: { k: "lit", value: tagged.tag }, optional: false }]
+    props = tagged.props
+  } else if (trimmed.startsWith("Schema.Struct(")) {
+    props = schemaStructProperties(trimmed)
     if (props === undefined) return undefined
-    const fields: TsirField[] = []
-    for (const prop of props) {
-      const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1, resolving)
-      if (mapped === undefined) {
-        return typeDiagnostic(ctx, "TSL-E103", at, `Schema.Struct property ${prop.name}: outside the schema subset`)
-      }
-      if (isDiagnostic(mapped)) return mapped
-      fields.push({ name: prop.name, type: mapped, optional: false })
-    }
-    const registered = registerAnonymousRecord(ctx, "Record", fields.map((f) => f.name).sort(), fields, at)
-    if (isDiagnostic(registered)) return registered
-    return { k: "ref", decl: registered.id }
+    fields = []
   }
-  return undefined
+  if (fields === undefined || props === undefined) return undefined
+  for (const prop of props) {
+    const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1, resolving)
+    if (mapped === undefined) {
+      return typeDiagnostic(ctx, "TSL-E103", at, `${constructor} property ${prop.name}: outside the schema subset`)
+    }
+    if (isDiagnostic(mapped)) return mapped
+    fields.push({ name: prop.name, type: mapped, optional: false })
+  }
+  const record = objectRecordOf(ctx, fields, at)
+  if (isDiagnostic(record)) return record
+  return { k: "ref", decl: record }
 }
 
 function schemaConstTextOf(ctx: TypeMapContext, head: string): string | undefined {

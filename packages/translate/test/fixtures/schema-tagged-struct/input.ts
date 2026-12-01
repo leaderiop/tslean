@@ -55,10 +55,9 @@ const XU = Schema.Union([XA, NB])
 export type XU = typeof XU.Type
 
 // A TaggedStruct reused as a FIELD of another union's member (TB is also a
-// member of the text-mapped TU). The field site stays outside the text path
-// until T-P2-62 (a nested schema record's identity differs between the text
-// and checker paths), so `WU` is refused, located, and its uses, the
-// narrowing reader `wuVal` included, extract through the checker path.
+// member of the text-mapped TU). Since T-P2-62 the field maps by text to the
+// record the checker path gives its type (TU's variant `TUB`), so `WU` maps
+// and the narrowing reader `wuVal` refs `WU` itself.
 const TW = Schema.TaggedStruct("W", { inner: TB, v: Schema.Number })
 const WU = Schema.Union([TW, NB])
 export type WU = typeof WU.Type

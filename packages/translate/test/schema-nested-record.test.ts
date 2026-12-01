@@ -29,6 +29,8 @@ interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly
 
 const NS = [0, 1, 7, -3]
 const ROWS: readonly Row[] = [
+  ...NS.map((i): Row => ({ fn: "buVal", args: [i], slots: ["n"], result: "n" })),
+  ...NS.map((i): Row => ({ fn: "cuVal", args: [i], slots: ["n"], result: "n" })),
   ...NS.map((i): Row => ({ fn: "wuVal", args: [i], slots: ["n"], result: "n" })),
   ...NS.map((i): Row => ({ fn: "wuInnerTag", args: [i], slots: ["n"], result: "s" })),
   ...NS.map((i): Row => ({ fn: "wuIsW", args: [i], slots: ["n"], result: "b" })),
@@ -43,12 +45,23 @@ describe("nested schema records share one identity across the text and checker p
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const status = new Map(outcomes.map((o) => [o.decl, o]))
     // Both aliases map by text (a type declaration that maps is `typeOnly`).
-    expect([status.get(`t:${INPUT}#WU`)?.status, status.get(`t:${INPUT}#VU`)?.status]).toEqual(["typeOnly", "typeOnly"])
-    // The full tag sets are the aliases' own unions only: no synthesized
-    // same-shape `Union<tags>` for the narrowing readers.
+    const aliases = ["BU", "CU", "VU", "WU"]
+    expect(aliases.map((a) => [a, status.get(`t:${INPUT}#${a}`)?.status])).toEqual(aliases.map((a) => [a, "typeOnly"]))
+    // The unions are the aliases' own only: no synthesized same-shape
+    // `Union<tags>` for the narrowing readers.
     const unions = mod.types.filter((t) => t.k === "union")
-    expect(unions.map((u) => u.id).sort()).toEqual([`t:${INPUT}#VU`, `t:${INPUT}#WU`])
-    for (const fn of ["wuOf", "wuVal", "wuInnerTag", "wuIsW", "vuOf", "vuVal", "vuInnerTag", "vuInner", "vuMade"]) {
+    expect(unions.map((u) => u.id).sort()).toEqual(aliases.map((a) => `t:${INPUT}#${a}`))
+    // The nested field of each member is the record the checker path gives
+    // its type: the variant record of the union that has SB / TB as a member.
+    const field = (record: string, name: string) => {
+      const decl = mod.types.find((t) => t.id === `t:${INPUT}#${record}`)
+      return decl?.k === "record" ? decl.fields.find((f) => f.name === name)?.type : undefined
+    }
+    expect([field("WUW", "inner"), field("VUV", "inner")]).toEqual([
+      { k: "ref", decl: `t:${INPUT}#BUB` },
+      { k: "ref", decl: `t:${INPUT}#CUC` },
+    ])
+    for (const fn of ["buOf", "buVal", "cuOf", "cuVal", "wuOf", "wuVal", "wuInnerTag", "wuIsW", "vuOf", "vuVal", "vuInnerTag", "vuInner", "vuMade"]) {
       expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     }
     const index = indexProgram([mod])
@@ -60,7 +73,7 @@ describe("nested schema records share one identity across the text and checker p
       const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
       return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
     })
-    expect(guards.length).toBe(5 * NS.length + 3)
+    expect(guards.length).toBe(7 * NS.length + 3)
     const emitted = moduleText(mod).join("\n")
     expect(emitted).not.toMatch(/-- TSL-E5/)
     const result = await lean(`${HEADER([mod])}\n${emitted}\n${guards.join("\n")}\n`)

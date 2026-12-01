@@ -34,7 +34,7 @@ const ROWS: readonly Row[] = [
   ...range(4).map((i): Row => ({ fn: "tuVal", args: [i], slots: ["n"], result: "n" })),
   ...["", "x", "\uD800"].map((s): Row => ({ fn: "tuMade", args: [s], slots: ["s"], result: "n" })),
   // The reviewer's probe: TB is a member of the text-mapped TU AND the field
-  // `inner` of WU's member TW; `wuVal` narrows WU (refused, so checker path).
+  // `inner` of WU's member TW; `wuVal` narrows WU (text-mapped since T-P2-62).
   ...[0, 1, 7, -3].map((i): Row => ({ fn: "wuVal", args: [i], slots: ["n"], result: "n" })),
 ]
 
@@ -47,6 +47,14 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // same-shape `Union<tags>` inductive for the uses (they ref the alias).
     // (a type declaration that maps is `typeOnly`; refused is the failure)
     expect(status.get(`t:${INPUT}#TU`)?.status).toBe("typeOnly")
+    // T-P2-62: WU, whose member W has the TaggedStruct TB as its field
+    // `inner`, maps by text too, and that field is TU's variant record (the
+    // record the checker path gives the field's type).
+    expect(status.get(`t:${INPUT}#WU`)?.status).toBe("typeOnly")
+    const wuw = mod.types.find((t) => t.id === `t:${INPUT}#WUW`)
+    expect(wuw?.k === "record" ? wuw.fields.find((f) => f.name === "inner")?.type : undefined).toEqual({ k: "ref", decl: `t:${INPUT}#TUB` })
+    // No synthesized same-shape union for the narrowing reader of WU.
+    expect(mod.types.filter((t) => t.k === "union" && t.variants.some((v) => v.tag === "W")).map((t) => t.id)).toEqual([`t:${INPUT}#WU`])
     const unions = mod.types.filter((t) => t.k === "union")
     // Narrowing residues (`tuVal`'s fall-through) are their own subset
     // unions; the FULL tag set is the alias's union only.
@@ -71,17 +79,14 @@ describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => 
     // Outside the subset stays refused at the alias, located: a non-literal
     // tag (identifier, concatenation), a spread or computed field object, a
     // member that is neither Struct nor TaggedStruct, a TaggedStruct whose
-    // fields carry their own `_tag`, and (until T-P2-62) a union whose
-    // member has a TaggedStruct FIELD (WU: mapping that field by text breaks
-    // the narrowing reader `wuVal` in Lean, the T-P2-52 review's regression).
+    // fields carry their own `_tag`. (WU, whose member has a TaggedStruct
+    // FIELD, maps since T-P2-62.)
     const refusedTypes = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("t:")).map((o) => [o.decl.split("#")[1], o.codes])
-    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]], ["WU", ["TSL-E103"]], ["XU", ["TSL-E103"]]])
+    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]], ["XU", ["TSL-E103"]]])
     const located = (program.diagnostics as readonly { code: string; message: string; span: { file: string; line: number } }[])
       .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message] as const)
       .sort((a, b) => a[0] - b[0])
     const noTag = expect.stringContaining("Schema.Union without literal _tag members")
-    // WU: its member W's field `inner` (a TaggedStruct) is outside the text path.
-    const wField = expect.stringContaining("Schema.Union member W has a property outside the schema subset")
-    expect(located).toEqual([[33, noTag], [38, noTag], [42, noTag], [46, noTag], [50, noTag], [55, noTag], [64, wField]])
+    expect(located).toEqual([[33, noTag], [38, noTag], [42, noTag], [46, noTag], [50, noTag], [55, noTag]])
   })
 })
