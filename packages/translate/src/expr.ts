@@ -722,7 +722,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const receiver = expr.receiver === undefined ? null : emitExpr(expr.receiver, ctx)
       // `externalSignature` takes the chain's payload as the receiver (`externals.ts`): the external is called only
       // when the chain is present, so it is declared on the value, with the chain's own type as its result.
-      const sig = externalSignature(expr.ext, libraryArgTypes(expr), expr.type, expr.receiver?.type)
+      // The calling types are read with the program's declaration table, as `externalUses` reads them (T-FLOW-31).
+      const sig = externalSignature(expr.ext, libraryArgTypes(expr, typeTable(declsOf(ctx))), expr.type, expr.receiver?.type)
       const { bindings, argDocs } = emitArgs(expr.args, ctx, "library")
       const external = `${ctx.lean.external}.${sig.name}`
       if (chain !== undefined) {

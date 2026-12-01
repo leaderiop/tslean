@@ -175,7 +175,7 @@ describe("a flatMap callback is declared at the calling type the translator conv
   it("control: a stand-in that does not flatten is rejected by the same probe", { timeout: 900000 }, async () => {
     const mod = await fixture()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
-    const row = { fn: "lrFlatAlias", args: [RULES[1]] }
+    const row = { fn: "lrFlatAlias", args: [RULES[2]] }
     const guard = guardFor(row, exports.lrFlatAlias!(...row.args), mod)
     const wrong = collectExternalSignatures([mod]).map((s) => standIn(s).replace("rs.flatten", "rs.head!"))
     const text = [withoutOpaques(mod), "namespace TsLeanCorpus.External", ...wrong, "end TsLeanCorpus.External", moduleText(mod).join("\n"), `open ${namespacePrefix(REL)}`, guard].join("\n")

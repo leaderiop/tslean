@@ -469,6 +469,7 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
   }
 
   const usesMemo = new Map<string, readonly ExternalUse[]>()
+  const table = typeTable(types)
   const externalUses = (path: string): readonly ExternalUse[] => {
     const cached = usesMemo.get(path)
     if (cached !== undefined) return cached
@@ -478,7 +479,8 @@ export function indexProgram(modules: readonly TsirModule[]): ProgramIndex {
       // Functions first, then constants; the whole node (specs included), not only the emitted parts.
       walkIds([m.functions, m.constants], m.path, (_id, edge, node) => {
         if (edge !== "external") return
-        const args = libraryArgTypes(node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>)
+        // The program's declaration table, as the emitter's `extCall` reads it: both declare the same calling type (T-FLOW-31).
+        const args = libraryArgTypes(node as unknown as Extract<TsirExpr, { readonly k: "extCall" }>, table)
         const receiver = node.receiver as { readonly type: TsirType } | undefined
         out.push({ ext: String(node.ext), args, type: node.type as TsirType, ...(receiver === undefined ? {} : { receiver: receiver.type }) })
       })

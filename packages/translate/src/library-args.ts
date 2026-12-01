@@ -1,4 +1,4 @@
-import type { TsirExpr, TsirType } from "@ts-lean/tsir"
+import type { TsirExpr, TsirType, TypeTable } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 
 /** The types a library call's arguments have AFTER the conversion of their flow sites (T-FLOW-06).
@@ -12,9 +12,14 @@ import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
  *
  * A function value is not adapted to the calling type's arity (a library callback keeps its own: `convert.ts`,
  * `etaFunction` without `calling`), so its converted type has the value's own parameter count. An argument at no
- * typed site keeps its own type. */
-export function libraryArgTypes(call: Extract<TsirExpr, { readonly k: "extCall" }>): readonly TsirType[] {
-  const targets = BUILTIN_FLOW_FACTS.parameterTypes(call)
+ * typed site keeps its own type.
+ *
+ * `types` is the program's declaration table, the one the flow enumeration reads (`programFlowContext`), so the calling
+ * type here is the one the emitter converts the argument to (D-02 Decisions 4 and 6, T-FLOW-31): a `flatMap` callback
+ * whose own result is a declared reference (`(r) => ({ ... })` typed at `Rule`, or an alias) is classified by
+ * `flattenedResult` through it and lands at the call's result element, not at its own result. */
+export function libraryArgTypes(call: Extract<TsirExpr, { readonly k: "extCall" }>, types: TypeTable): readonly TsirType[] {
+  const targets = BUILTIN_FLOW_FACTS.parameterTypes(call, types)
   return call.args.map((arg, i) => {
     const target = targets?.[i]
     if (target === undefined) return arg.type
