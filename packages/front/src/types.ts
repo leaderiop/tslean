@@ -551,13 +551,14 @@ export type TypeDiagnosticCode = keyof typeof TYPE_CODES
  * - `jsdoc`: a JSDoc `*` or `any` in a JavaScript file (the checker reparses it into the site's annotation);
  * - `declarationFile`: the value read or called is declared only in declaration files (`JSON.parse`, `new Map()`); the
  *   mapper never maps a site inside a declaration file (it lowers project modules only);
- * - `implicit`: a JavaScript parameter or uninitialised variable with no annotation (under `checkJs` and
- *   `noImplicitAny` this is TS7006, so no admitted project reaches the mapper with it; `allowJs` without `checkJs` is
- *   refused at the project, TSL-E007);
+ * - `implicit`: a JavaScript parameter with no annotation (under `checkJs` and `noImplicitAny` this is TS7006, so no
+ *   admitted project reaches the mapper with it; `allowJs` without `checkJs` is refused at the project, TSL-E007);
+ * - `implicitVariable`: a variable declared with neither a type nor an initializer (`let y`), in TypeScript or
+ *   JavaScript: its declared type is the checker's evolving `any`, which `noImplicitAny` admits when every use is typed;
  * - `indirect`: no `any` is written at the site; it is reached through another declaration (an inferred type, a
  *   type reference whose declaration holds it);
  * - `error`: the checker's error type (an unresolved name, a compiler-only intrinsic), which carries the `any` bit. */
-export type AnyOrigin = "explicit" | "jsdoc" | "declarationFile" | "implicit" | "indirect" | "error"
+export type AnyOrigin = "explicit" | "jsdoc" | "declarationFile" | "implicit" | "implicitVariable" | "indirect" | "error"
 
 /** The detail of the TSL-E100 message per origin: the census construct key (no " (", ": ", "; " or " — " inside). */
 export const ANY_ORIGIN_TEXT: Readonly<Record<AnyOrigin, string>> = {
@@ -565,6 +566,7 @@ export const ANY_ORIGIN_TEXT: Readonly<Record<AnyOrigin, string>> = {
   jsdoc: "`any` written in JSDoc",
   declarationFile: "`any` from a declaration file",
   implicit: "implicit `any` of an untyped JavaScript binding",
+  implicitVariable: "implicit `any` of a variable declared without a type or an initializer",
   indirect: "`any` reached through another declaration",
   error: "the checker's error type",
 }
@@ -637,10 +639,10 @@ export function anyOrigin(ctx: TypeMapContext, facts: TypeFacts, at: Node): AnyO
   if (binding !== undefined) {
     const annotation = (binding as { readonly type?: Node }).type
     if (annotation !== undefined) return writesAny(annotation) ? written : "indirect"
-    // An untyped JavaScript parameter, or a JavaScript variable with nothing to infer from.
+    // An untyped JavaScript parameter; a variable with nothing to infer from (`let y`, the evolving `any`).
+    if (javaScript && binding.kind === SyntaxKind.Parameter) return "implicit"
     const initializer = (binding as { readonly initializer?: Node }).initializer
-    const untyped = binding.kind === SyntaxKind.Parameter || (binding.kind === SyntaxKind.VariableDeclaration && initializer === undefined)
-    return javaScript && untyped ? "implicit" : "indirect"
+    return binding.kind === SyntaxKind.VariableDeclaration && initializer === undefined ? "implicitVariable" : "indirect"
   }
   // A value expression: a callee or a name declared only in declaration files.
   if (VALUE_EXPRESSIONS.has(at.kind)) {

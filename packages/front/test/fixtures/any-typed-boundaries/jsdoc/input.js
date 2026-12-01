@@ -23,3 +23,10 @@ export function anyTag(x) {
 export function typed(n) {
   return n + 1
 }
+
+/** @returns {number} */
+export function untypedLocal() {
+  let y
+  y = 1
+  return y
+}

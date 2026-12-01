@@ -4,3 +4,8 @@
 export function untypedParam(x) {
   return 1
 }
+
+export function untypedLocal() {
+  let y
+  return y
+}

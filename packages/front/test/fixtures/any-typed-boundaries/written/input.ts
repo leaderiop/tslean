@@ -43,3 +43,18 @@ export function readsDeclBox(b: DeclBox): number {
 }
 
 export type FromDeclFile = DeclBox
+
+// A member declared both in the bundled lib and in this module (a global augmentation): not only in declaration files.
+declare global {
+  interface Math {
+    random(seed: string): any
+  }
+}
+
+export const fromMergedMember = Math.random("seed")
+
+export function untypedLocalTs(): number {
+  let y
+  y = 1
+  return y
+}

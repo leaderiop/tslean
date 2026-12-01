@@ -58,6 +58,7 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
       jsdoc: "`any` written in JSDoc",
       declarationFile: "`any` from a declaration file",
       implicit: "implicit `any` of an untyped JavaScript binding",
+      implicitVariable: "implicit `any` of a variable declared without a type or an initializer",
       indirect: "`any` reached through another declaration",
       error: "the checker's error type",
     })
@@ -94,7 +95,23 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
     expect(outcomes.get("FromDeclFile")).toEqual({ status: "refused", codes: ["TSL-E100"] })
     expect(anyMessages.get(41)).toBe(message("indirect"))
     expect(anyMessages.get(45)).toBe(message("indirect"))
-    expect([...anyMessages.keys()].sort((a, b) => a - b)).toEqual([4, 8, 12, 16, 26, 30, 35, 39, 41, 45])
+    expect([...anyMessages.keys()].sort((a, b) => a - b)).toEqual([4, 8, 12, 16, 26, 30, 35, 39, 41, 45, 54, 57])
+  })
+
+  it("a member declared in the lib and augmented in the module is not only a declaration file's: reached through another declaration", async () => {
+    const { outcomes, anyMessages } = await extract("written", "input.ts")
+    expect(outcomes.get("fromMergedMember")).toEqual({ status: "refused", codes: ["TSL-E100"] })
+    expect(anyMessages.get(54)).toBe(message("indirect"))
+  })
+
+  it("a variable declared without a type or an initializer is the evolving implicit `any`, which noImplicitAny admits: TypeScript and checked JavaScript", async () => {
+    const ts = await extract("written", "input.ts")
+    expect(ts.outcomes.get("untypedLocalTs")).toEqual({ status: "refused", codes: ["TSL-E100"] })
+    expect(ts.anyMessages.get(57)).toBe(message("implicitVariable"))
+    const js = await extract("jsdoc", "input.js")
+    expect(js.projectErrors).toEqual([])
+    expect(js.outcomes.get("untypedLocal")).toEqual({ status: "refused", codes: ["TSL-E100"] })
+    expect(js.anyMessages.get(29)).toBe(message("implicitVariable"))
   })
 
   it("a JSDoc `*` or `any` in checked JavaScript is named JSDoc; a JSDoc-typed function the checker checked extracts", async () => {
@@ -112,6 +129,7 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
     expect(projectErrors).toEqual(["TSL-E001 TS7006"])
     expect(outcomes.get("untypedParam")).toEqual({ status: "refused", codes: ["TSL-E100"] })
     expect(anyMessages.get(4)).toBe(message("implicit"))
+    expect(anyMessages.get(9)).toBe(message("implicitVariable"))
     await expect(extractTypeValid(tsconfigOf("implicit"), { repoRoot: repositoryRoot() })).rejects.toBeInstanceOf(ProjectErrors)
   })
 })
