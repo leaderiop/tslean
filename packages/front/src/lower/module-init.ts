@@ -1118,13 +1118,17 @@ class ModuleInitAnalysis {
       case SyntaxKind.VariableStatement: {
         const init = (unit.node as unknown as { readonly initializer?: Node }).initializer
         if (bindingKind((statement as VariableStatement).declarationList) !== "const") return true // a `let`/`var`/`using` binding can be rebound
+        const name = (unit.node as unknown as { readonly name: Node }).name
         if (init !== undefined) {
           const bare = strip(init)
-          if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return false
+          if (bare.kind === SyntaxKind.ArrowFunction || bare.kind === SyntaxKind.FunctionExpression) return this.hasExpandoProperties(name)
         }
-        const name = (unit.node as unknown as { readonly name: Node }).name
         const type = certain(() => this.adapter.typesAt([name]))[0]
         return type === undefined || !this.isPrimitive(type)
+      }
+      case SyntaxKind.FunctionDeclaration: {
+        const name = (statement as unknown as { readonly name?: Node }).name
+        return name !== undefined && this.hasExpandoProperties(name)
       }
       case SyntaxKind.ClassDeclaration:
       case SyntaxKind.ModuleDeclaration:
@@ -1135,6 +1139,16 @@ class ModuleInitAnalysis {
       default:
         return false
     }
+  }
+
+  /** Whether the function a declaration binds has expando properties (T-P0-68): TypeScript gives a function
+   * declaration, or a `const` bound to a function, the properties a module-level assignment `f.v = …` adds
+   * (TypeScript 3.1 property declarations on functions), and those are state an unmodelled write changes. The type of
+   * a function without them has no properties of its own (`length`, `name` are the `Function` interface's, not the
+   * type's). A type that cannot be read may have them. */
+  private hasExpandoProperties(name: Node): boolean {
+    const type = certain(() => this.adapter.typesAt([name]))[0]
+    return type === undefined || this.adapter.properties(type).length > 0
   }
 
   /** The modules whose code can reach a lowered module: every lowered one,

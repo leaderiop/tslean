@@ -339,10 +339,28 @@ function lowerPropertyAccess(ctx: LowerContext, node: Node): Lowered {
   const obj = lowerExpr(ctx, view.expression)
   if (isDiagnostic(obj)) return obj
   const name = (view.name as unknown as { text: string }).text
+  const functionProperty = refuseFunctionProperty(ctx, node, obj, name)
+  if (functionProperty !== undefined) return functionProperty
   const dataMember = refuseDataClassMember(ctx, node, obj, name)
   if (dataMember !== undefined) return dataMember
   const type = deferredType(typeAt(ctx, node))
   return { k: "field", obj, name, optionalChain, type, span: ctxSpan(ctx, node) }
+}
+
+/** A read of a property of a function value (`f.length`, `f.name`, `f["v"]`, `g?.length`) is refused, located
+ * (T-P0-68): the model holds a function as a Lean function, which has no properties, so the read has no meaning to emit
+ * (the projection `f.v` does not elaborate). The ES properties of a function instance (`length`, `name`, `prototype`)
+ * are not modelled, and a TypeScript expando property (`f.v = 5` at module level) is module state the model does not
+ * hold: a model of the read would read one value of it, where JavaScript reads the last one written. A call of a
+ * method of the function (`f.call`, `f.bind`) never lowers its callee here. */
+function refuseFunctionProperty(ctx: LowerContext, node: Node, obj: TsirExpr, name: string | undefined): Diagnostic | undefined {
+  if ("code" in obj.type) return undefined
+  const decls = declarations(ctx.types)
+  const receiver = unaliased(obj.type, decls)
+  const fn = receiver.k === "option" ? unaliased(receiver.some, decls) : receiver
+  if (fn.k !== "fn") return undefined
+  const what = name === undefined ? "an element" : `\`.${name}\``
+  return refuseExpr(ctx, "TSL-E214", node, `${what} read as a property of a function value: the model holds a function as a function, without properties (\`length\`, \`name\` and properties assigned to a function are not modelled)`)
 }
 
 /** The reason `node` is refused when it names an instance METHOD of the ES library and is read as a value instead of
@@ -364,6 +382,8 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; argumentExpression: Node; questionDotToken?: unknown }
   const arr = lowerExpr(ctx, view.expression)
   if (isDiagnostic(arr)) return arr
+  const functionProperty = refuseFunctionProperty(ctx, node, arr, undefined)
+  if (functionProperty !== undefined) return functionProperty
   const name = recordElementKey(ctx, node, arr, view.argumentExpression)
   if (name !== undefined) {
     if (typeof name !== "string") return name
