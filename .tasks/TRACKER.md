@@ -39,7 +39,6 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17.5 agent-days (S = ½, 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P0-69 | `claimed` | wf19-impl-T-P0-69 | T-TRK-29 |
-| T-P2-52 | `claimed` | wf19-impl-T-P2-52 | T-TRK-29 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P6-28 | `claimed` | wf18-impl-T-P6-28 | T-TRK-29 |
 
