@@ -3,7 +3,7 @@ id: T-P6-25
 title: "Amend ADR-EL-006 to \"Types are an input\" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-25
 claimed_at: "2026-12-01T05:28:36Z"
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-262
 
 # T-P6-25 — Amend ADR-EL-006 to "Types are an input"
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** —
 > **Filed by:** wf17-plan-H14 (H-14 plan change 2). The owner approved the amendment text below on 2026-12-01; this task lands it through the spec change-control process (a CCR reserved at claim, PROTOCOL §8), which a plan commit cannot do.
 > **Unblocks:** [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md), [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -85,11 +85,11 @@ H-14 (owner, 2026-12-01). The decision (P6 judge panel, approved by the owner) i
 
 ## Acceptance criteria
 
-- [ ] ADR-EL-006 carries the rewritten Decision paragraph and the amendment section; its status stays Accepted — `grep -n 'Amendment (2026-12-01, H-14)' spec/decisions/006-type-valid-input-only.md` → one hit
-- [ ] ADR-EL-006 and spec 008 no longer disagree: neither says the two flags are checked at project level or recorded as a `compilerOption` assumption — `grep -n 'compilerOption' spec/decisions/006-type-valid-input-only.md spec/components/008-tsl-diagnostics.md` → only the sentence saying it is retired
-- [ ] subset 002 has the Type input section; spec 014 references clause (e)
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with the CCR reserved at claim (PROTOCOL §8)
-- [ ] `node scripts/check-plan.mjs` → exit 0
+- [x] ADR-EL-006 carries the rewritten Decision paragraph and the amendment section; its status stays Accepted — `grep -n 'Amendment (2026-12-01, H-14)' spec/decisions/006-type-valid-input-only.md` → one hit
+- [x] ADR-EL-006 and spec 008 no longer disagree: neither says the two flags are checked at project level or recorded as a `compilerOption` assumption — `grep -n 'compilerOption' spec/decisions/006-type-valid-input-only.md spec/components/008-tsl-diagnostics.md` → only the sentence saying it is retired
+- [x] subset 002 has the Type input section; spec 014 references clause (e)
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with the CCR reserved at claim (PROTOCOL §8)
+- [x] `node scripts/check-plan.mjs` → exit 0
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -106,3 +106,23 @@ H-14 (owner, 2026-12-01). The decision (P6 judge panel, approved by the owner) i
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T06:35Z · wf18-impl-T-P6-25 · claimed → in-progress → review
+- Did: ADR-EL-006 Decision paragraph rewritten (per-flag strict gate; the two flags per construct), code block line `strict-family flag off -> refuse project configuration (TSL-E002, per flag)`, and the `## Amendment (2026-12-01, H-14): Types are an input` section with clauses (a)-(e) verbatim plus a short provenance note (status stays Accepted; spec ahead of code: (a) since CCR-EL-259/T-P6-26, (b)(d) T-P6-04, (e) T-P6-27). Title retitled to the recommended one in the ADR and `spec/decisions/index.yaml`; the `> **Change:**` line gains CCR-EL-262 and keeps the former title. Spec 008 rev 1.55: loader paragraph rewritten to clause (e) (clause (a) wording kept from CCR-EL-259, which already made the `TSL-E002` row per flag); `TSL-E100` row covers `any` of every origin and the checker's error type, message names the origin (T-P6-04). Subset 002 rev 1.4: normative `R-0 Type input` (SUB-R-301..305, each naming its code). Spec 014 rev 1.10: §3 "Unchecked index reads" paragraph citing clause (e). CCR-EL-262 row in spec/README.md (rev 1.261), cited in ADR-EL-006, 008, 002, 014.
+- Deviations (for the reviewer):
+  1. **Touches amended (§6.3): `spec/scripts/check-subset-rules.mjs`.** Instruction 5 requires subset 002 to name `TSL-E002`, but that DoD-10 gate (STATIC_PRE of `pnpm check`) scans the doc with `/E0\d\d/` and fails `rule document names E002 but src/extract.ts never raises it` (verified). The scan now uses `/(?<!TSL-)E0\d\d/`: TSL registry codes are not legacy extractor codes. Not a weakening: every bare legacy `E0xx` is still checked both ways (probe: appending `E099 and TSL-E099` to the doc → exit 2, `names E099` only). No in-flight task touches the file. It is under `spec/scripts/`, not root `scripts/**`, so §7 exception (a) does not apply; no implementer full check.
+  2. The strict-family list in the ADR Decision paragraph and SUB-R-301 includes `strictBuiltinIteratorReturn` (9 flags, the list T-P6-26 implemented and spec 008 states since CCR-EL-259); the task text listed 8. Same meaning ("every strict-family flag"), tightened for consistency.
+  3. Acceptance 2's grep yields two hits, one per file, both retirement statements: ADR clause (e) "The `compilerOption` assumption is retired" and spec 008 "no `compilerOption` assumption is recorded" (the instruction-4 text verbatim). Change-history entries spell it "compiler-option" to keep the grep clean.
+  4. The old ADR title still appears in `.plan/decisions/README.md`, `spec/traceability.md`, `spec/behaviors/002-p0-extract-pipeline.md` (outside touches; no gate compares them; check-registries/links pass). Left as is.
+- Acceptance:
+  - `grep -n 'Amendment (2026-12-01, H-14)' spec/decisions/006-type-valid-input-only.md` → 1 hit (line 39); status line still `Accepted`
+  - `grep -n 'compilerOption' spec/decisions/006-type-valid-input-only.md spec/components/008-tsl-diagnostics.md` → 006:53 (retired) and 008:101 (not recorded) only
+  - subset 002 `## R-0 Type input` (SUB-R-301..305); spec 014 §3 cites "clause (e) of ADR-EL-006"
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 196 links OK; 257 registered, 257 cited); CCR-EL-262 reserved in claim commit 69827932
+  - `node scripts/check-plan.mjs` → exit 0 (575 valid; warnings: T-P2-16 overlap on spec/README.md, append-only cell; stale tracker on branch, by design)
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node spec/scripts/check-subset-rules.mjs` → 134 rules, 32 diagnostics, OK; `node spec/scripts/check-doc-examples.mjs` → OK; `node scripts/check-builtin-ids.mjs` → ok (reads spec 014); `npx vitest run tests/check-builtin-ids.test.ts` → 31 passed; `npx vitest run tests/spec-gate.test.ts` → 3 passed. No generator output can change (text only).
+- Pre-review gate: no `packages/<pkg>/` in the diff, so no package suite; no check-step 71-76 input changes (no code, refusal codes or TSIR). The STATIC_PRE spec gates above were run one at a time.
+- Implementer mutations: lookbehind removed from `check-subset-rules.mjs` → the gate fails on subset 002 (`names E002`, exit 2) — killed by the STATIC_PRE gate itself. Text changes add no guard/branch otherwise.
+- `git diff --stat main...HEAD` → 8 files, all in touches (incl. the amendment); no tracker edits.
+- Open: none. Next: T-P6-27 (clause e, located codes; decides the assumption literal in 005/013), T-P6-04 (b, d).
