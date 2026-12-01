@@ -107,6 +107,10 @@ export async function extractProgram(
     onLoaded: options.onLoaded,
     keepReceiverMutation: options.keepReceiverMutation === true,
     annotate: (program, project, outcomes) => {
+      // Two declarations never share an id (T-P6-35): a reference, an outcome row or a Lean name would resolve to the
+      // wrong one. The lowering guarantees it (the monomorphization plan refuses an instance named like a declaration
+      // of its module); this checks it once, before any pass keys a table by id.
+      assertUniqueDeclIds(program)
       // The `any` walk of every module, once, before anything else reads the
       // program: a node the checker panicked on refuses the declaration holding
       // it (T-CHK-20) like a lowering refusal, so the passes below never see it.
@@ -198,6 +202,24 @@ export async function extractProgram(
     options.repoRoot,
     registry,
   )
+}
+
+/** Internal error unless the program's declaration ids are unique (T-P6-35): every function and constant id across
+ * the whole program (a `DeclId` names one declaration of one module), and every type id within its module's table (a
+ * module may list a type it imports, so the same type id may appear in two modules). */
+export function assertUniqueDeclIds(program: TsirProgram): void {
+  const values = new Set<string>()
+  for (const module of program.modules) {
+    for (const decl of [...module.functions, ...module.constants]) {
+      if (values.has(decl.id)) throw new Error(`ts-lean/front: internal error: the declaration id ${decl.id} names two declarations (T-P6-35)`)
+      values.add(decl.id)
+    }
+    const types = new Set<string>()
+    for (const decl of module.types) {
+      if (types.has(decl.id)) throw new Error(`ts-lean/front: internal error: the type id ${decl.id} names two declarations of ${module.path} (T-P6-35)`)
+      types.add(decl.id)
+    }
+  }
 }
 
 /** The loader refusals (the `loader` block of spec 008) a result carries: a project the loader refused and could not

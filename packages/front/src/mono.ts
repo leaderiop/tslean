@@ -67,8 +67,8 @@ export interface MonoPlan {
    * plain function of the same name. */
   readonly genericDeclIds: ReadonlySet<DeclId>
   /** Declaration node → refusal reason (cap exceeded, polymorphic
-   * recursion). Such declarations refuse with TSL-E122 and emit no
-   * instances. */
+   * recursion, an instance named like a declaration of its module, T-P6-35).
+   * Such declarations refuse with TSL-E122 and emit no instances. */
   readonly refusalsByDecl: ReadonlyMap<Node, string>
   /** Declaration node → why the first call site that could not resolve a type-argument tuple did not (a type parameter with no
    * inference candidate and no usable default is named). Read only for a declaration that ends with no instance. */
@@ -458,6 +458,32 @@ function genericByNodeOf(generics: Map<number, CollectedGeneric>): Map<Node, Col
   return byNode
 }
 
+/** The names a module binds at its top level with a value declaration id `v:<rel>#<name>`: a function, a class, an
+ * enum, and every name a variable declaration binds (through destructuring patterns too). An instance named like one
+ * of them would share its id (T-P6-35). */
+function moduleValueNames(file: SourceFile): Set<string> {
+  const names = new Set<string>()
+  const bind = (name: Node | undefined): void => {
+    if (name === undefined) return
+    if (name.kind === SyntaxKind.Identifier) {
+      const text = identifierText(name)
+      if (text !== undefined) names.add(text)
+      return
+    }
+    // A binding pattern: each element binds its own `name` (an omitted element binds nothing).
+    name.forEachChild((element) => bind((element as unknown as { name?: Node }).name))
+  }
+  ;(file as unknown as Node).forEachChild((statement) => {
+    const kind = statement.kind
+    if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ClassDeclaration || kind === SyntaxKind.EnumDeclaration) {
+      bind((statement as unknown as { name?: Node }).name)
+    } else if (kind === SyntaxKind.VariableStatement) {
+      for (const declaration of (statement as unknown as { declarationList: { declarations: readonly { name: Node }[] } }).declarationList.declarations) bind(declaration.name)
+    }
+  })
+  return names
+}
+
 function identifierText(node: Node): string | undefined {
   return (node as unknown as { text?: string }).text
 }
@@ -491,6 +517,11 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   const instanceByCall = new Map<Node, MonoInstance>()
   const refusalsByDecl = new Map<Node, string>()
   const unresolvedByDecl = new Map<Node, string>()
+  // T-P6-35: an instance `<generic>__<key>` takes the id `v:<rel>#<generic>__<key>`, which a declaration of the same
+  // module may already carry. Such a call site gets no instance (it would resolve to that declaration) and the generic
+  // is refused, naming the clash.
+  const declaredByRel = new Map(sourceFiles.map((file) => [relOf(file), moduleValueNames(file)] as const))
+  const clashByDecl = new Map<Node, string>()
 
   for (const file of sourceFiles) {
     const walkCalls = (node: Node, enclosing: CollectedGeneric | undefined): void => {
@@ -518,12 +549,17 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
               tupleKeys.set(generic.node, perDecl)
             }
             perDecl.tuples.set(tuple.key, tuple.bindings)
-            instanceByCall.set(node, {
-              key: tuple.key,
-              name: `${generic.name}__${tuple.key}`,
-              id: `v:${generic.rel}#${generic.name}__${tuple.key}` as DeclId,
-              bindings: tuple.bindings,
-            })
+            const name = `${generic.name}__${tuple.key}`
+            if (declaredByRel.get(generic.rel)?.has(name) === true) {
+              if (clashByDecl.has(generic.node) === false) clashByDecl.set(generic.node, name)
+            } else {
+              instanceByCall.set(node, {
+                key: tuple.key,
+                name,
+                id: `v:${generic.rel}#${name}` as DeclId,
+                bindings: tuple.bindings,
+              })
+            }
           }
         }
         } catch (error) {
@@ -546,6 +582,11 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
   for (const [decl, perDecl] of tupleKeys) {
     if (refusalsByDecl.has(decl)) continue
     const generic = perDecl.generic
+    const clash = clashByDecl.get(decl)
+    if (clash !== undefined) {
+      refusalsByDecl.set(decl, `its instance ${clash} would take the id v:${generic.rel}#${clash}, the id of a declaration of this module of that name: rename that declaration`)
+      continue
+    }
     if (perDecl.tuples.size > cap) {
       refusalsByDecl.set(decl, `instance cap exceeded: ${perDecl.tuples.size} distinct type-argument tuples > ${cap}`)
       continue
