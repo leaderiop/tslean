@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
@@ -105,7 +105,7 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 - [x] the census delta on qadi, `fixtures/apps` and generality is in the handoff; check-step `71-census-freshness` run alone → pass
 - [x] the generality census (D-14 regenerated artifact, §8 R2) is fresh: `node scripts/tsl-census.mjs --corpus generality` regenerated and committed; `node scripts/tsl-census.mjs --corpus generality --check` (check-step 88) → exit 0, and every moved code is justified in the handoff
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -344,3 +344,27 @@ train: ready
 - Flakes: none. Evidence: worktree `.tmp/full-check.log`, `.tmp/tests-root2.log`, `.tmp/steps-12-14.log`, `.tmp/legacy-*.log`; mutation script in my scratch dir `wf25-impl-T-P6-27-fix/mut-v0-nonnull-2.sh`.
 - Deviations: 9. legacy `src/extract.ts` changed and the idiom-freeze baseline adjusted (above), instead of the train's suggested fixture-side narrowing guard, which the v0 dialect cannot lower.
 - Tree: 305e62ab (before this handoff commit). / Next: reviewer §9.
+
+### 2026-12-01T12:40Z · wf25-rev-T-P6-27 · review → done (approved, train: solo)
+- Reviewed: branch at ca2ebb33 → final tree below, against the train wf25-train-1 findings F1/F2 and the implementer's fix round (305e62ab, fc6f5541). Tracker diff vs main empty; diff inside touches plus the task file and two `SPAWNING_TESTS` entries (membership-only, §8). **Solo exception**: the diff now touches `scripts/idiom-freeze-baseline.json` (§7 exception (a)), so the reviewer ran the full gate itself and merges alone (`train: solo`).
+- Findings: F1/F2 fixed. Reproduced independently:
+  - `node --experimental-strip-types src/cli.ts check fixtures/apps/json-get-by-path.ts --proof proof/Proof/JsonGetByPath.lean` → exit 0, every obligation PROVEN, gate pass; same for `simplify-policy.ts` with `proof/Proof/SimplifyPolicy.lean` → exit 0, PROVEN, gate pass
+  - json-get-by-path `extract`/`emit`/`map` → byte-identical (`cmp`) to `fixtures/golden/json-get-by-path.{elir.json,lean,map.json}`; simplify-policy ELIR from the branch fixture equals the ELIR from main's fixture (`jq -S` diff empty)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 12-fixture-types 13-idiom-freeze 14-determinism` → exit 0 (129/129, 5111/5111, 32/32; both fixtures "deterministic")
+  - `npx vitest run tests/vitest-projects.test.ts tests/v0-non-null-index-read.test.ts` → 10 passed
+- Deviation 9 (legacy `src/extract.ts` +3 lines, idiom-freeze `extractLines` 5108 → 5111 with a ledger entry): **accepted**. ADR-EL-001's decision text allows the legacy pipeline "soundness fixes and gate maintenance, but no new idiom round". This keeps an existing legacy gate (`check:json-get-by-path+JsonGetByPath`) green after the owner-decided fixture change (option A). It is semantics-preserving: TS erases `!` at runtime, so `xs[i]!` evaluates exactly as `xs[i]`, and the v0 model of `xs[i]` is unchanged. It adds no subset rule and no diagnostic code, and every other `!` operand is still E026. Probes at the interface: `o["a"]!` → E026 (SUB-R-145 shape), `(number|undefined)[]` → E014, `Record` → E012, `xs[i]!.length` → `(xs.getD i "").length` (the same model `xs[i].length` already had; pre-existing v0 semantics, not widened). For the owner: the ADR-EL-001 status line says the ledger "records only sanctioned soundness growth", and this is its first gate-maintenance entry. The ledger entry's `commit` field holds a description, not a sha (nit, not a bounce).
+- Reviewer mutations (independent, each alone, `npx vitest run tests/v0-non-null-index-read.test.ts`; 5 run, 4 killed, 1 equivalent):
+  - N1 any `!` operand accepted → killed ("a non-null assertion on anything but an index read is refused E026")
+  - N2 `NonNullExpression` case removed → killed (json-get-by-path ELIR test)
+  - N3 `soleOrCheck` does not unwrap `!` → killed (simplify-policy soleOr test)
+  - N5 the case lowers the receiver instead of the read → killed (json-get-by-path ELIR test)
+  - N4 `soleOrCheck` unwraps the last child instead of the first → SURVIVED, equivalent: a `NonNullExpression` node has exactly one child (the survival itself shows the last child is the element access, or the soleOr test would fail)
+- Rebases: onto d3fa4486, then e37503fc (T-P6-34/35), then 5a7ed394 (T-P0-70), then 9c7edcd8 (T-P2-67). Conflicts only in append-only cells (§8): the `spec/README.md` Change History (CCR-EL-266 is now **1.270**, above T-P2-67's CCR-EL-272 1.269, T-P6-35's CCR-EL-271 1.268 and T-P4-09's CCR-EL-269 1.267; Revision 1.270), the EL-COMP-008 Change History (CCR-EL-266 is now **1.57**, above T-P6-35's CCR-EL-271 1.56; Revision 1.57; the CCR-EL-266 narrative says "EL-COMP-008 revision 1.57", reviewer commit "rebase onto main e37503fc", whose subject still says README 1.269 from before the last rebase), and the `fixtures/README.md` provenance rows (both kept). The generality census (D-14 regenerated artifact) conflicted with T-P0-70's regeneration. It was **regenerated** at the F5 commit during the rebase with `node scripts/tsl-census.mjs --corpus generality`, not hand-merged (R4/R5). The delta vs main is exactly the 5 moves the 10:25Z entry lists (TSL-E246 +5: tempo 4, zod 1; E115 −2, E205 −1, E213 −1, E214 −1); extracted counts per library are unchanged.
+- R4 on the final tree: `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; digest via `packages/cli/test/verify.test.ts` in the full gate → pass. No regeneration commit except the census inside the rebased F5 commit.
+- Acceptance re-run: lines 1-7 were verified in my 10:50Z entry and their artifacts re-checked above. Spec: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (266 registered, 266 cited). `pnpm check` (line 8) is ticked from the run below.
+- Full gate (solo): run 1 on the tree rebased onto d3fa4486 (load 22.98) → exit 1, stopped at `14-determinism`: "difference in fixtures/apps/permission-support.ts extraction diagnostic: first differing byte offset 0". The fixture is untouched by the diff and has no `!`. Re-run alone, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 14-determinism` → exit 0, "deterministic refusal" (load 22.97). Three direct extracts gave the same E012 → §11.10 load flake. Run 2 (same tree) → exit 0, 93 steps, ratchet 12490 tests, 0 unexpected, 3 known. main then moved (T-P6-34/35, then T-P0-70, both in `packages/front`), so I ran the full gate again on the tree rebased onto 5a7ed394. Run 3 → exit 0 (e37503fc tree, ratchet 12511/0 unexpected/3 known). Run 4 → **exit 0, 93 steps, `run-check: all steps passed`, ratchet 12519 tests, 0 unexpected, 3 known `evaluate-decision.differential` failures** (load 11-26). **baseline-only: yes.**
+- After run 4, main moved to 9c7edcd8 (T-P2-67: spec-only, `spec/README.md` and `spec/process/definitions-of-done.md`). Re-ran only what it can affect: spec checks above → exit 0, `tests/spec-gate.test.ts` → 3 passed, `node scripts/check-plan.mjs` → exit 0, `pnpm typecheck:packages` → exit 0, the generators' `--check` above → pass.
+- Cheap gates (final tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; `node scripts/check-fixture-types.mjs` → 0 diagnostics, baseline matches; `node scripts/check-lean-axioms.mjs TsLeanCorpus` / `TsLeanProofs` → clean; `grep -rnw compilerOption packages/front/src` → exit 1; no `a:compilerOption` in committed TSIR/report/digest/corpus → exit 1.
+- Flakes: `14-determinism` once (permission-support.ts, load ~23), passes alone. Evidence: worktree `.tmp/full-check-1.log` … `.tmp/full-check.log`, `.tmp/rev-*.log`; scripts in my scratch dir `wf25-rev-T-P6-27/`.
+- Open (carried): the map index read emitted as `TsLean.Array.getIndex` (pre-existing translator gap, for the orchestrator to file); the EL-COMP-008 wording nit from 10:50Z.
+- Verdict: approved; train: solo (§7 exception (a))
