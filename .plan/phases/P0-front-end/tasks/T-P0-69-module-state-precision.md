@@ -15,6 +15,7 @@ touches:
   - "packages/translate/test/module-statements.test.ts"
   - "packages/front/test/fixtures/module-statements/**"
   - "spec/components/005-tsir-v0.md"
+  - "spec/README.md"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
