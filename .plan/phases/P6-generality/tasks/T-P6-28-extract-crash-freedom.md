@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -71,7 +71,8 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - [x] the minimised valita fixture extracts with located outcomes and no exception — `pnpm vitest run packages/front/test/<the new test>` → exit 0
 - [x] the crash-freedom test over `fixtures/generality/*` → exit 0 (its file named in the handoff)
 - [x] the pool sweep (step 3) is in the handoff, one line per library
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88) (R2 for the touches amendment of the merge train wf24-train-1, D-14 §4)
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied (full gate: train wf24-train-1)
 
 ## Pitfalls
 
@@ -256,3 +257,7 @@ train: ready
 - Boarded train wf24-train-1 at branch head `4febe372` (handoff ends `train: ready`). Stacked onto `main` `58aa7626` by cherry-pick, clean.
 - `main` moved during the gate to `bc0adfaa` (T-TRK-40 landed: check-step 88, the generality census joins the D-11 regenerated class under D-14). Re-stacked onto `bc0adfaa`, clean (the `vitest.config.ts` hunk is a `SPAWNING_TESTS` entry only).
 - R4 (D-14 §3) on the top of the stack: `node scripts/tsl-census.mjs --corpus generality` changes one line of `.reports/tsl/census/generality/census.json`: the tempo example decl id `v:src/parts.ts#guessPattern__ref(t:src/parts.ts#Enum…)` now spells `%23` inside the instance key, the same `#`-free key change this task makes (and the same as its `qadi.json` line). Counts unchanged (TSL-C3 39/949). Committed as `T-P6-28: regenerate generality census after rebase`; `.reports/tsl/census/generality/**` added to `touches` (R1, §6.3 amendment by the train: the artifact became gated after this task was reviewed).
+- Full gate: `pnpm check` on the stack top over `main` `58aa7626` (stack head `c02d544b`), detached, started at load 20.98 → exit 0, run-check: all steps passed; vitest 3 failed | 12426 passed (12429), the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline; no other failure, no flake. baseline-only: yes.
+- `main` moved (§9.1 step 6, §9 step 3 rule): the new commits (`58aa7626..bc0adfaa`) touch `scripts/**`, `tests/**`, `spec/**`, `.plan/**`, `.tasks/**`, the generality census and the `SPAWNING_TESTS` list, and no package this task touches (`packages/front`, `packages/cli`), so the full gate is not re-run. Re-ran on the re-stacked tree (`bc0adfaa` + branch + census regeneration): `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` 88-census-generality-fresh → 0, 71-census-freshness → 0, 10-plan-lint → 0; `node scripts/tsl-census.mjs --corpus generality --check` → 0; `node scripts/check-plan.mjs` → 0; `npx vitest run tests/vitest-projects.test.ts tests/census-generality-fresh.test.ts tests/check-plan.test.ts packages/cli/test/extract-crash-freedom.test.ts` → 4 files, 208 passed; `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok.
+- full gate: train wf24-train-1, pnpm check exit 0 (baseline-only: the 3 known evaluate-decision.differential failures)
+- Status: done.
