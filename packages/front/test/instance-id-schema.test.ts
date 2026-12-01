@@ -79,6 +79,7 @@ describe("encodeTypeInstance: #-free, deterministic, injective", () => {
     { k: "opaque", origin: { k: "lib", name: "Date" } },
     { k: "opaque", origin: { k: "local", module: "a.ts", name: "C" } },
     { k: "opaque", origin: { k: "local", module: "b.ts", name: "C" } },
+    { k: "opaque", origin: { k: "local", module: "a.ts", name: "D" } },
     { k: "opaque", origin: { k: "package", pkg: "p", module: "m", export: "E" } },
     { k: "opaque", origin: { k: "package", pkg: "p", module: "m;E", export: "" } },
     { k: "opaque", origin: { k: "package", pkg: "p", module: "m;n", export: "E" } },

@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -173,3 +173,13 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - Findings (fix these, then return to review):
   - [ ] **F3. The `local` opaque origin's `name` is not pinned.** Mutation P9 drops `origin.name` from the `local` case of `originAtoms` (`[origin.k, origin.module, origin.name]` → `[origin.k, origin.module]`); all 42 tests still pass. Two local opaque types from the same module (`{k:"local",module:"a.ts",name:"C"}` and `{…,name:"D"}`) then share an instance key, and so an instance DeclId: the F1 defect for the `local` case. `distinct` has only a pair differing in `module`. Add `{ k: "opaque", origin: { k: "local", module: "a.ts", name: "D" } }` to `distinct`, re-run P9 and record its killing test.
 - Not run: the full `pnpm check` (this review does not approve, §9 step 5).
+
+### 2026-12-01T08:25Z · wf18-impl-T-P6-28 · in-progress → review
+- Did: F3 fixed, test-only (`packages/front/test/instance-id-schema.test.ts`, +1 entry in `distinct`, now 43 adversarial types). `mono.ts` unchanged.
+  - [x] F3: `{ k: "opaque", origin: { k: "local", module: "a.ts", name: "D" } }` added next to `{k:"local",module:"a.ts",name:"C"}` (differs only in `name`).
+- Mutations (mutation → killing test; run against the 5 front test files instance-id-schema, mono, hardening, mono-defaults, valita-instance-id):
+  - P9 `originAtoms` `local` case drops `origin.name` (`[origin.k, origin.module]`) → instance-id-schema "distinct type arguments get distinct keys" (1 failed, 41 passed). `mono.ts` restored byte for byte (`cmp` → equal).
+- Acceptance: `npx vitest run packages/front/test/instance-id-schema.test.ts` → exit 0, 5 passed. `pnpm check`: deferred to §9 step 5 (no §7 exception; this round's diff is one test file).
+- Pre-review gate: `npx vitest run packages/front` → exit 0 (99 files, 7208 tests; load 8.35). The check-steps are not re-run: the diff changes no refusal code, extraction outcome, TSIR or translator input (test file only); the earlier runs stand. `packages/cli` is untouched by this round.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0.
+- Open: unchanged ((a) extract.ts catch-all, (b) global id uniqueness), not filed.
