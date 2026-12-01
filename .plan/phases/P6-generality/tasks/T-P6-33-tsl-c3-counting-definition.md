@@ -15,7 +15,7 @@ touches:
   - "scripts/tsl-census-generality.mjs"
   - "tests/census-generality.test.ts"
   - "packages/cli/src/**"
-  - "packages/cli/test/**"
+  - "packages/cli/test/verify.test.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/census/generality/**"
   - ".plan/KPI-GATES.md"
@@ -83,3 +83,6 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/cli/test/**` → `packages/cli/test/verify.test.ts`

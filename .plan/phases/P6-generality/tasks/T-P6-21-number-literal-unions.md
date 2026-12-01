@@ -12,8 +12,12 @@ depends_on: [T-P6-02]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/number-literal-unions.test.ts"
+  - "packages/front/test/fixtures/number-literal-unions/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/union-capability.test.ts"
+  - "packages/translate/test/number-literal-unions.test.ts"
+  - "packages/translate/test/fixtures/number-literal-unions/**"
   - "fixtures/golden/tsir/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
@@ -82,3 +86,6 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/number-literal-unions.test.ts`, `packages/front/test/fixtures/number-literal-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/number-literal-unions.test.ts`, `packages/translate/test/fixtures/number-literal-unions/**`

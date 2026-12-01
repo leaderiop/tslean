@@ -12,8 +12,11 @@ depends_on: [T-P6-02]
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/literal-union-keyed-record-access.test.ts"
+  - "packages/front/test/fixtures/literal-union-keyed-record-access/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/translate/test/literal-union-keyed-record-access.test.ts"
+  - "packages/translate/test/fixtures/literal-union-keyed-record-access/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
@@ -78,3 +81,6 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/literal-union-keyed-record-access.test.ts`, `packages/front/test/fixtures/literal-union-keyed-record-access/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/literal-union-keyed-record-access.test.ts`, `packages/translate/test/fixtures/literal-union-keyed-record-access/**`

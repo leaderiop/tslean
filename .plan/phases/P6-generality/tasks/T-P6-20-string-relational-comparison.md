@@ -14,8 +14,11 @@ touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/tsir/src/schema.ts"
   - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/string-relational-comparison.test.ts"
+  - "packages/front/test/fixtures/string-relational-comparison/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/translate/test/string-relational-comparison.test.ts"
+  - "packages/translate/test/fixtures/string-relational-comparison/**"
   - "packages/smt/src/**"
   - "lean/TsLean/**"
   - "scripts/grids/**"
@@ -94,3 +97,6 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/string-relational-comparison.test.ts`, `packages/front/test/fixtures/string-relational-comparison/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/string-relational-comparison.test.ts`, `packages/translate/test/fixtures/string-relational-comparison/**`

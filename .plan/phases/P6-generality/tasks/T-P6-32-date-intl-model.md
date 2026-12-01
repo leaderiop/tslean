@@ -15,9 +15,12 @@ touches:
   - "packages/tsir/src/builtins/es/intl.ts"
   - "packages/tsir/src/builtins/es/index.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/date-intl-model.test.ts"
+  - "packages/front/test/fixtures/date-intl-model/**"
+  - "packages/front/test/lower-expr.test.ts"
   - "packages/translate/src/**"
-  - "packages/translate/test/**"
+  - "packages/translate/test/date-intl-model.test.ts"
+  - "packages/translate/test/fixtures/date-intl-model/**"
   - "lean/TsLean/Lib/**"
   - "lean/TsLean/Tests/**"
   - "scripts/grids/date.mjs"
@@ -88,3 +91,6 @@ H-14 open risk: tempo depends on `Date` and `Intl` (host time zone, ICU), so the
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/date-intl-model.test.ts`, `packages/front/test/fixtures/date-intl-model/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/date-intl-model.test.ts`, `packages/translate/test/fixtures/date-intl-model/**`

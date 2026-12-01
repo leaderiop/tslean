@@ -13,8 +13,12 @@ human_gate: null
 touches:
   - "packages/front/src/ownership/exact.ts"
   - "packages/front/src/lower/call-flows.ts"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/reflection-on-const-object-literals.test.ts"
+  - "packages/front/test/fixtures/reflection-on-const-object-literals/**"
+  - "packages/front/test/ownership-exact.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/translate/test/reflection-on-const-object-literals.test.ts"
+  - "packages/translate/test/fixtures/reflection-on-const-object-literals/**"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
@@ -81,3 +85,6 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/reflection-on-const-object-literals.test.ts`, `packages/front/test/fixtures/reflection-on-const-object-literals/**`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/call-flows.test.ts`; `packages/translate/test/**` → `packages/translate/test/reflection-on-const-object-literals.test.ts`, `packages/translate/test/fixtures/reflection-on-const-object-literals/**`

@@ -13,8 +13,12 @@ human_gate: null
 touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/destructuring-declarations.test.ts"
+  - "packages/front/test/fixtures/destructuring-declarations/**"
+  - "packages/front/test/lower-stmt.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/translate/test/destructuring-declarations.test.ts"
+  - "packages/translate/test/fixtures/destructuring-declarations/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
 kpis: [TSL-C3]
@@ -86,3 +90,6 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/destructuring-declarations.test.ts`, `packages/front/test/fixtures/destructuring-declarations/**`, `packages/front/test/lower-stmt.test.ts`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/destructuring-declarations.test.ts`, `packages/translate/test/fixtures/destructuring-declarations/**`

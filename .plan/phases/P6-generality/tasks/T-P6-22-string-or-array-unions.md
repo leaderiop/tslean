@@ -14,8 +14,13 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/string-or-array-unions.test.ts"
+  - "packages/front/test/fixtures/string-or-array-unions/**"
+  - "packages/front/test/types.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/union-capability.test.ts"
+  - "packages/translate/test/string-or-array-unions.test.ts"
+  - "packages/translate/test/fixtures/string-or-array-unions/**"
   - "lean/TsLean/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
@@ -85,3 +90,6 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/string-or-array-unions.test.ts`, `packages/front/test/fixtures/string-or-array-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/string-or-array-unions.test.ts`, `packages/translate/test/fixtures/string-or-array-unions/**`
