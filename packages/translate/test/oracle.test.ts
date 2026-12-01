@@ -365,7 +365,8 @@ describe("oracle generation (T-P4-02)", () => {
     // No corpus function needs a refusal today; a refusal would carry its reason.
     expect(table.filter((e) => e.refused !== null)).toEqual([])
     const byKey = new Map(table.map((e) => [e.key, e]))
-    expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: true, throws: "opaque" })
+    // `Number.isNaN` is interpreted (T-P2-26): `clampDepth` reaches no external; the external witness is the native fixture's `safeOrZero`.
+    expect(byKey.get("v:apps/number-guard-erasure.ts#clampDepth")).toMatchObject({ reachesExternal: false, throws: null })
     expect(byKey.get("v:apps/decision-fold.ts#evalNode")).toMatchObject({ reachesExternal: false, throws: null })
     // The `ε`-generic definitions run at `ε := Empty`: no thrown outcome can be fabricated.
     expect(translate(modules, { root: DEFAULT_LEAN_ROOT }).files[`${DEFAULT_LEAN_ROOT}/Apps/DecisionFold/Oracle.lean`]).toContain("evalNode (ε := Empty) x0 x1 x2 x3")
@@ -427,8 +428,8 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     expect(await ask("v:apps/predicate-tree.ts#evalTree", [gte3, { frac: "3.5" }])).toBe('{"fail":"nonIntegral"}')
     expect(await ask("v:apps/predicate-tree.ts#evalTree", [node("and", "", { int: "0" }, [gte3, node("compare", "Lt", { int: "9" }, [])]), { int: "5" }])).toBe('{"ok":true}')
     expect(await ask("v:apps/predicate-tree.ts#explainTree", [node("negate", "", "NaN", [gte3])])).toMatch(/^\{"ok":\{"arr":\[/)
-    // An unmodelled external's compiled default is `none`: reported, never a value.
-    expect(await ask("v:apps/number-guard-erasure.ts#clampDepth", ["NaN"])).toBe('{"none":"external"}')
+    // `Number.isNaN` is the library predicate (T-P2-26): NaN is clamped to 0. (The external request is the native fixture's.)
+    expect(await ask("v:apps/number-guard-erasure.ts#clampDepth", ["NaN"])).toBe('{"ok":{"int":"0"}}')
     expect(await ask("v:apps/evaluator-kernels.ts#ERROR_CODES", [])).toMatch(/^\{"ok":\{"arr":\[\{"rec":\[\["tag","AuthorizationDenied"\],\["code",\{"int":"1001"\}\]\]\}/)
     expect(await ask("v:apps/predicate-tree.ts#evalTree", [{ int: "1" }])).toBe('{"error":"arity: expected 2 argument(s), got 1"}')
     expect(await ask("v:apps/predicate-tree.ts#evalTree", [{ rec: [["tag", "true"]] }, { int: "1" }])).toBe('{"error":"malformed argument: missing required field op"}')
@@ -497,7 +498,8 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     expect(verdicts.filter((v) => v.lean.k === "error")).toEqual([])
     expect(verdicts.filter((v) => v.verdict === "disagree")).toEqual([])
     // Coverage the run must reach: agreement on recursive partial_fixpoint
-    // functions, model failures on fractional inputs, and externals.
+    // functions and model failures on fractional inputs. (Externals: the corpus has none since T-P2-26; the native
+    // fixture's `safeOrZero` is the witness.)
     const count = (key: string, verdict: Verdict) => summary.get(key)?.get(verdict) ?? 0
     for (const key of ["v:apps/decision-fold.ts#evalNode", "v:apps/predicate-tree.ts#evalTree", "v:apps/simplify-policy.ts#simplify", "v:apps/role-permissions.ts#flattenPermissions", "v:apps/rule-policy-mutual.ts#ruleCount"]) {
       expect(count(key, "agree"), key).toBeGreaterThan(0)
@@ -507,7 +509,6 @@ describe("tsl-oracle: the corpus oracle executable (T-P4-02)", () => {
     expect(asyncFunctions.size).toBeGreaterThan(0)
     for (const key of asyncFunctions) expect(count(key, "agree"), key).toBeGreaterThan(0)
     expect(verdicts.some((v) => v.key === "v:apps/volume-quote.ts#basePrice" && v.verdict === "agree" && v.node.k === "throw")).toBe(true)
-    expect(verdicts.filter((v) => v.verdict === "outside:none:external").length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.verdict === "agree").length).toBeGreaterThan(verdicts.length / 2)
   }, 300000)
 })
@@ -539,7 +540,7 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     writeFileSync(join(dir, "lakefile.toml"), `name = "probe"\n\n[[require]]\nname = "effect-lean"\npath = ${JSON.stringify(REPO)}\n\n[[lean_exe]]\nname = "probe"\nroot = "Probe"\n`)
     writeFileSync(join(dir, "Probe.lean"), [
       "import TsLean", "import TsLean.Value", "import TsLean.Oracle", "open TsLean",
-      noImports(file("Shapes.lean")), ...moduleText(mod), noImports(file(`${moduleNamespace(mod.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
+      noImports(file("Shapes.lean")), noImports(file("External.lean")), ...moduleText(mod), noImports(file(`${moduleNamespace(mod.path).split(".").join("/")}/Oracle.lean`)), noImports(file("Oracle.lean")), "",
     ].join("\n"))
     const build = leanBuild(dir, ["probe"], 900000)
     expect(build.status, build.output).toBe(0)
@@ -613,6 +614,16 @@ describe("native fixture oracle: thrown values, divergence, known disagreements 
     expect((await compare("checkedDiv", [{ int: "4" }, { negZero: true }])).verdict).toBe("agree")
     // 3 / 2 = 1.5: a fraction on both sides (the Lean `frac` has no magnitude).
     expect(await compare("checkedDiv", [{ int: "3" }, { int: "2" }])).toMatchObject({ lean: { k: "ok", v: { frac: "" } }, node: { k: "ok", v: { frac: "1.5" } }, verdict: "agree" })
+  }, 60000)
+
+  it("an unmodelled external's compiled default is `none`: reported, never a value, outside the model (T-P2-26 moved it here)", async () => {
+    expect(table.find((e) => e.key === key("safeOrZero"))).toMatchObject({ reachesExternal: true, refused: null })
+    for (const arg of [{ int: "3" }, "NaN"]) {
+      const { lean, node, verdict } = await compare("safeOrZero", [arg])
+      expect(lean).toEqual({ k: "none", reason: "external" })
+      expect(node.k).toBe("ok")
+      expect(verdict).toBe("outside:none:external")
+    }
   }, 60000)
 
   it("reports model failures and NaN paths as outcomes, never as values", async () => {

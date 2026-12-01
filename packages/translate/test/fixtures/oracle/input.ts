@@ -123,3 +123,7 @@ export const caseJumps = (n: number): number => {
   }
   return s
 }
+
+// An unmodelled library call (no form: `Number.isSafeInteger`) is an opaque external (T-P2-26 moved this witness here:
+// the corpus's `Number.is*` calls are interpreted now, so no corpus function reaches an external).
+export const safeOrZero = (n: number): number => (Number.isSafeInteger(n) ? n : 0)

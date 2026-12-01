@@ -34,6 +34,10 @@ const RECOVERED = [
   "lib:es/String#prototype.trim",
 ] as const
 
+/** The entries of that list a task modelled ON PURPOSE, with the task that did: `Number.isFinite` / `isInteger` / `isNaN`
+ * over a number are the `Number.*` forms onto the `TsLean.JsNum` predicates (T-P2-26). Every other entry stays opaque. */
+const INTERPRETED = ["lib:es/Number#isFinite", "lib:es/Number#isInteger", "lib:es/Number#isNaN"] as const
+
 const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
 const BOOL: TsirType = { k: "bool" }
@@ -46,7 +50,7 @@ const SPAN = { file: PATH, start: 0, end: 0, line: 1, column: 1 }
 /** One formerly pinned entry: its registry id, the `x:` id the lowering gives its opaque external (the SPELLED owner:
  * `Number.isFinite` resolves to `NumberConstructor`, `lower-expr.test.ts`), and a typical call's types. */
 interface Entry {
-  readonly lib: (typeof RECOVERED)[number]
+  readonly lib: Exclude<(typeof RECOVERED)[number], (typeof INTERPRETED)[number]>
   readonly ext: string
   readonly receiver: TsirType | null
   readonly args: readonly TsirType[]
@@ -55,9 +59,6 @@ interface Entry {
 
 const TABLE: readonly Entry[] = [
   { lib: "lib:es/Array#prototype.join", ext: "x:es/Array#prototype.join", receiver: arrayOf(STR), args: [STR], result: STR },
-  { lib: "lib:es/Number#isFinite", ext: "x:es/NumberConstructor#isFinite", receiver: null, args: [NUM], result: BOOL },
-  { lib: "lib:es/Number#isInteger", ext: "x:es/NumberConstructor#isInteger", receiver: null, args: [NUM], result: BOOL },
-  { lib: "lib:es/Number#isNaN", ext: "x:es/NumberConstructor#isNaN", receiver: null, args: [NUM], result: BOOL },
   { lib: "lib:es/Object#entries", ext: "x:es/ObjectConstructor#entries", receiver: null, args: [REC], result: arrayOf({ k: "tuple", elems: [STR, NUM], readonly: false } as TsirType) },
   { lib: "lib:es/Object#hasOwn", ext: "x:es/ObjectConstructor#hasOwn", receiver: null, args: [REC, STR], result: BOOL },
   { lib: "lib:es/Object#keys", ext: "x:es/ObjectConstructor#keys", receiver: null, args: [REC], result: arrayOf(STR) },
@@ -94,10 +95,18 @@ const facadeNamesIn = (text: string): string[] => facadeNames().filter((name) =>
 const EXTERNAL = `${DEFAULT_LEAN_ROOT}.External`
 
 describe("the formerly pinned opaque built-ins stay opaque (T-BLT-21, C03.19)", () => {
-  it("the table is the deleted file's opaque list: every entry, once (13)", () => {
-    expect(TABLE.map((e) => e.lib)).toEqual([...RECOVERED])
-    expect(new Set(TABLE.map((e) => e.lib)).size).toBe(13)
-    expect(TABLE).toHaveLength(13)
+  it("the table is the deleted file's opaque list (13) minus the 3 entries T-P2-26 modelled: every other entry, once (10)", () => {
+    expect(RECOVERED).toHaveLength(13)
+    expect(TABLE.map((e) => e.lib)).toEqual(RECOVERED.filter((id) => !(INTERPRETED as readonly string[]).includes(id)))
+    expect(new Set(TABLE.map((e) => e.lib)).size).toBe(10)
+    expect(TABLE).toHaveLength(10)
+  })
+
+  it("the 3 modelled entries have exactly their own form (T-P2-26), so their removal from the table is deliberate", () => {
+    for (const id of INTERPRETED) {
+      const row = builtinRow(builtinRef(id)!)
+      expect(row.forms.map((f) => f.id), id).toEqual([`Number.${id.split("#")[1]}`])
+    }
   })
 
   describe.each(TABLE.map((entry) => [entry.lib, entry] as const))("%s", (_id, entry) => {
