@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { decodeTsirModule, idModule, idName } from "@ts-lean/tsir"
+import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 
 // T-CHK-08 (C09.6): spec 005 §2, an external's `params` are the checker-resolved
@@ -10,6 +11,18 @@ import { extractProgram } from "../src/extract.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+/** The golden corpus' modules, plus this test's fixture module: since T-P2-26 interpreted `Number.is*`, the golden corpus
+ * has no external, so the fixture keeps the per-external checks below non-vacuous. */
+async function modulesWithExternals(): Promise<{ readonly name: string; readonly module: TsirModule }[]> {
+  const dir = join(repositoryRoot(), "fixtures/golden/tsir")
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { schemaVersion?: unknown }
+  const golden = readdirSync(dir)
+    .filter((n) => n.endsWith(".tsir.json"))
+    .map((name) => ({ name, module: decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, name), "utf8"))) }))
+  const { program } = await extractProgram("packages/front/test/fixtures/externals-params/tsconfig.json", { repoRoot: repositoryRoot() })
+  return [...golden, ...program.modules.map((module) => ({ name: module.path, module }))]
 }
 
 describe("externals record their resolved parameter types (T-CHK-08, C09.6)", () => {
@@ -33,12 +46,9 @@ describe("externals record their resolved parameter types (T-CHK-08, C09.6)", ()
     expect(pkg?.params).toEqual([{ k: "num" }])
   })
 
-  it("the golden corpus records at least one parameter for every external", () => {
-    const dir = join(repositoryRoot(), "fixtures/golden/tsir")
-    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { schemaVersion?: unknown }
+  it("the golden corpus (and the fixture) records at least one parameter for every external", async () => {
     let seen = 0
-    for (const name of readdirSync(dir).filter((n) => n.endsWith(".tsir.json"))) {
-      const module = decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, name), "utf8")))
+    for (const { name, module } of await modulesWithExternals()) {
       for (const external of module.externals) {
         seen++
         expect({ name, id: external.id, empty: external.params.length === 0 }).toEqual({ name, id: external.id, empty: false })
@@ -319,12 +329,9 @@ describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17
     expect(externals.some((e) => (e.origin as { export?: string }).export === "refusedLater")).toBe(false)
   })
 
-  it("no module of the golden corpus lists an external id twice", () => {
-    const dir = join(repositoryRoot(), "fixtures/golden/tsir")
-    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { schemaVersion?: unknown }
+  it("no module of the golden corpus (or the fixture) lists an external id twice", async () => {
     let seen = 0
-    for (const name of readdirSync(dir).filter((n) => n.endsWith(".tsir.json"))) {
-      const module = decodeTsirModule(manifest.schemaVersion, JSON.parse(readFileSync(join(dir, name), "utf8")))
+    for (const { name, module } of await modulesWithExternals()) {
       const ids = module.externals.map((e) => e.id)
       seen += ids.length
       expect({ name, duplicated: ids.filter((id, i) => ids.indexOf(id) !== i) }).toEqual({ name, duplicated: [] })

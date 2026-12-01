@@ -97,9 +97,12 @@ describe("library model registry", () => {
     // A catalogued member with no form answers with its id and status `opaque`: callers branch on status, never on `undefined`.
     expect(registry.lookup({ k: "lib", name: "es/Array#prototype.unshift" })).toBe("lib:es/Array#prototype.unshift")
     expect(registry.get("lib:es/Array#prototype.unshift")?.status).toBe("opaque")
-    // C03.8: the resolved `NumberConstructor` owner canonicalises to the catalogued `Number` (the six dead rows are reachable now); no form, so opaque.
+    // C03.8: the resolved `NumberConstructor` owner canonicalises to the catalogued `Number` (the six dead rows are reachable now);
+    // `isInteger` has a form (T-P2-26), so modelled; `isSafeInteger` has none, so opaque.
     expect(registry.lookup({ k: "lib", name: "es/NumberConstructor#isInteger" })).toBe("lib:es/NumberConstructor#isInteger")
-    expect(registry.get("lib:es/NumberConstructor#isInteger")).toEqual({ id: "lib:es/NumberConstructor#isInteger", kind: "fn", status: "opaque" })
+    expect(registry.get("lib:es/NumberConstructor#isInteger")).toEqual({ id: "lib:es/NumberConstructor#isInteger", kind: "fn", status: "modelled" })
+    expect(registry.lookup({ k: "lib", name: "es/NumberConstructor#isSafeInteger" })).toBe("lib:es/NumberConstructor#isSafeInteger")
+    expect(registry.get("lib:es/NumberConstructor#isSafeInteger")).toEqual({ id: "lib:es/NumberConstructor#isSafeInteger", kind: "fn", status: "opaque" })
     expect(registry.get("lib:es/Math#floor")).toEqual({ id: "lib:es/Math#floor", kind: "fn", status: "modelled" })
     expect(registry.get("lib:es/Map#constructor")).toEqual({ id: "lib:es/Map#constructor", kind: "fn", status: "modelled" })
     // An owner the catalogue does not classify, a local origin and an unregistered package origin have no entry.

@@ -115,7 +115,7 @@ export const everyWithIndex = (xs: ReadonlyArray<string>, ys: ReadonlyArray<stri
 export const everyWithArray = (xs: ReadonlyArray<string>) => xs.every((x, i, arr) => x === arr[i])
 // T-CHK-04: a rest parameter reads the arguments the facade form does not pass.
 export const everyWithRest = (xs: ReadonlyArray<string>) => xs.every((...seen: string[]) => seen.length > 0)
-export const staticIsFinite = (x: number) => Number.isFinite(x)
+export const staticIsSafeInteger = (x: number) => Number.isSafeInteger(x)
 export const chainedFind = (xs: ReadonlyArray<number>, f: (n: number) => boolean) => xs.slice(1).find(f)
 
 // T-P2-18: static members of the global Math object are library calls with no receiver.

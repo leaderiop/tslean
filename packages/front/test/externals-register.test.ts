@@ -37,7 +37,7 @@ describe("the externals register (T-BUG-06, C03.12)", () => {
     expect(module).toBeDefined()
     if (module === undefined) return
     expect(new Set(module.externals.map((e) => e.id))).toEqual(
-      new Set(["x:es/String#prototype.slice", "x:es/ReadonlyArray#prototype.map", "x:es/NumberConstructor#isInteger"]),
+      new Set(["x:es/String#prototype.slice", "x:es/ReadonlyArray#prototype.map", "x:es/NumberConstructor#isSafeInteger"]),
     )
     // The modelled call is a libCall, not an external.
     const modelled = module.functions.find((f) => f.name === "mapModelled")

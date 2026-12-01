@@ -336,10 +336,10 @@ describe("lowerExpr collections, fields, lambdas, casts", () => {
       const chained = asExpr(lowerByName("chainedFind")) as unknown as { k: string; receiver?: { k: string; model: string; receiver?: TsirExpr } }
       expect(chained.receiver).toMatchObject({ k: "libCall", model: "lib:es/ReadonlyArray#prototype.slice", receiver: { k: "var", ref: "l:xs" } })
 
-      const isFinite = asExpr(lowerByName("staticIsFinite")) as unknown as { k: string; ext: string; receiver?: TsirExpr }
-      expect(isFinite.k).toBe("extCall")
-      expect(isFinite.ext).toBe("x:es/NumberConstructor#isFinite")
-      expect("receiver" in isFinite).toBe(false)
+      const isSafeInteger = asExpr(lowerByName("staticIsSafeInteger")) as unknown as { k: string; ext: string; receiver?: TsirExpr }
+      expect(isSafeInteger.k).toBe("extCall")
+      expect(isSafeInteger.ext).toBe("x:es/NumberConstructor#isSafeInteger")
+      expect("receiver" in isSafeInteger).toBe(false)
     })
   })
 
@@ -548,10 +548,11 @@ describe("lowerExpr refusals", () => {
       })
     })
 
-    it("(e) `Number.isInteger(x)` is the opaque external `x:es/NumberConstructor#isInteger`: the canonicalised row has no form, the id stays origin-exact", async () => {
+    it("(e) `Number.isInteger(x)` is the library call of the canonicalised row's form (T-P2-26); `Number.isSafeInteger(x)` has no form and is the opaque external; both ids stay origin-exact", async () => {
       await exprFixture(({ lowerByName }) => {
-        expect(asExpr(lowerByName("numberIsInteger"))).toMatchObject({ k: "extCall", ext: "x:es/NumberConstructor#isInteger" })
-        expect(asExpr(lowerByName("numberIsInteger"))).not.toHaveProperty("receiver")
+        expect(asExpr(lowerByName("numberIsInteger"))).toMatchObject({ k: "libCall", model: "lib:es/NumberConstructor#isInteger", form: "Number.isInteger", receiver: null })
+        expect(asExpr(lowerByName("staticIsSafeInteger"))).toMatchObject({ k: "extCall", ext: "x:es/NumberConstructor#isSafeInteger" })
+        expect(asExpr(lowerByName("staticIsSafeInteger"))).not.toHaveProperty("receiver")
       })
     })
 

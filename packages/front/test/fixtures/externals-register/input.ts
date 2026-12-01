@@ -9,7 +9,7 @@ export function mapWithThis(xs: readonly number[], f: (n: number) => number): re
 }
 
 export function isInt(n: number): boolean {
-  return Number.isInteger(n)
+  return Number.isSafeInteger(n)
 }
 
 export function mapModelled(xs: readonly number[], f: (n: number) => number): readonly number[] {
