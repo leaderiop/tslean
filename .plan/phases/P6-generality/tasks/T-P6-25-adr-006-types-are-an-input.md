@@ -3,7 +3,7 @@ id: T-P6-25
 title: "Amend ADR-EL-006 to \"Types are an input\" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf18-impl-T-P6-25
 claimed_at: "2026-12-01T05:28:36Z"
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-262
 
 # T-P6-25 — Amend ADR-EL-006 to "Types are an input"
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** —
 > **Filed by:** wf17-plan-H14 (H-14 plan change 2). The owner approved the amendment text below on 2026-12-01; this task lands it through the spec change-control process (a CCR reserved at claim, PROTOCOL §8), which a plan commit cannot do.
 > **Unblocks:** [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md), [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -90,7 +90,7 @@ H-14 (owner, 2026-12-01). The decision (P6 judge panel, approved by the owner) i
 - [x] subset 002 has the Type input section; spec 014 references clause (e)
 - [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with the CCR reserved at claim (PROTOCOL §8)
 - [x] `node scripts/check-plan.mjs` → exit 0
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -156,3 +156,14 @@ Findings (checklist):
 - Mutation: restoring one row id `| TYPE-IN-1 |` → `| SUB-R-301 |` → step 13 exit 1 (`SUB-R rule count grew: 130 > 129`): killed by check-step 13. F2 is prose (no guard).
 - `pnpm check` exits 0: deferred to §9 step 5 (reviewer).
 - `git diff --stat main...HEAD` → 8 files, all in touches.
+
+### 2026-12-01T08:55Z · wf18-rev-T-P6-25 · review → done (approved)
+- Reviewed the fix commit (F1, F2) and the whole diff again, in /home/yopu/Project/Perso/tsl-T-P6-25.
+- §9.1: 8 files, all in touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1: the five R-0 rows are `TYPE-IN-1..5`; `grep -c '^| SUB-R-'` subset 002 → 129, the same as main; `scripts/idiom-freeze-baseline.json` unchanged; the subset 002 rev 1.4 and spec/README.md CCR-EL-262 citations updated. F2: TYPE-IN-5 carries "unless a later ADR-EL-001 construct discharges an in-range obligation", which matches ADR clause (e). Deviations 1-4 stay accepted (see the previous review). ADR clause text matches instruction 3. The anchor `#amendment-2026-12-01-h-14-types-are-an-input` matches the heading slug (checked by hand).
+- §9.2 acceptance re-run: `grep -n 'Amendment (2026-12-01, H-14)'` → 1 hit; `grep -n compilerOption` 006/008 → 006:53 and 008:101 only, both retirement statements; subset 002 `## R-0 Type input`, spec 014 §3 cites clause (e); `check-registries && check-links && check-ccr` → exit 0 (5 registries; 196 links; 257/257); `node scripts/check-plan.mjs` → exit 0 (warnings: T-P2-16 append-only overlap on spec/README.md; stale tracker on the branch).
+- §9.3 reviewer mutations: `TYPE-IN-3` → `SUB-R-130` → step 13 `SUB-R rule count grew: 130 > 129` (killed); TYPE-IN-1 code cell `TSL-E002` → bare `E002` → check-subset-rules exit 2 (killed); lookbehind `TSL-` → `TSX-` → exit 2 (killed); CCR-EL-262 row removed from spec/README.md → check-ccr `CCR-EL-262 cited but not in the Document History register` (killed). Survivors, both from existing gate limits (pre-existing, not this task's): a broken link anchor in subset 002 → check-links still passes (it does not check anchors; the slug was checked by hand); a changed ADR-EL-006 title in index.yaml → check-registries still passes (the titles were compared by hand and match).
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-builtin-ids` → ok; `npx vitest run tests/spec-gate.test.ts tests/check-builtin-ids.test.ts` → 34 passed; `check-subset-rules` → 129 rules OK; check-step 13 → `SUB-R rules 129/129`; `check-doc-examples` → OK.
+- §9.5: rebased onto main 90c61118 (no spec/ or subset changes on main; no regenerated artifacts listed, so R4 has nothing to do). `pnpm check` (load 22.0 at start) → **exit 0**, `run-check: all steps passed`; vitest 3 failed | 12391 passed, and the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests. **baseline-only: yes.**
+- Main moved during the run (T-P2-60, ae631eac: packages/translate test files and its task file only). I rebased onto it and re-ran: `pnpm typecheck:packages` → 0; `npx vitest run packages/translate/test/index-semantics.test.ts` → 3 passed; the spec gates and check-subset-rules → 0. The full gate was not re-run because T-P2-60 touches no package or file of this task.
+- Verdict: approved; status done.
+
