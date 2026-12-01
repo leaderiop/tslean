@@ -3,9 +3,9 @@ id: T-P0-70
 title: "A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf23-impl-T-P0-70
+claimed_at: "2026-12-01T06:44:05Z"
 size: S
 priority: normal
 depends_on: []
