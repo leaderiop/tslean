@@ -118,6 +118,8 @@ A phase exit task (`T-<phase>-EXIT`) measures every row of its gate, writes the 
 | 3 | Demo properties | ≥ 3 PROVEN properties per generality library | hard | report |
 | 4 | TSL-S3 | 0 divergences per ≥ 10⁷ nightly cases | soft | nightly record (T-P4-08) |
 
+H-14/H-15 (owner, 2026-12-01): row 1 is unchanged and stays **hard** (H-15: not re-baselined). The generality corpus is the one D-13 selects (`.tasks/decisions/D-13-generality-corpus-readmission.md`; vendored by T-P6-01b); luxon@4262a38 and compare-versions@497a7e0 are a non-scored `controls` group, and their last scored rows (3.08 % at `11abcc5b`) are frozen in `.reports/tsl/census/generality/retired.md` (T-P6-29). The TSL-C3 counting definition is written by T-P6-33 (H-15); a stricter definition never moves the 60 % threshold.
+
 ## P7 exit: cutover
 
 The [ARCHITECTURE §5 cutover checklist](ARCHITECTURE.md#cutover-checklist-t-p7-01) is 100 % done, all gates run on `ts-lean`, legacy is deleted, and H-3 is resolved.

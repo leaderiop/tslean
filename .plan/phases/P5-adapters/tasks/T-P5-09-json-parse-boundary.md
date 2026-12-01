@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P5-06]
+depends_on: [T-P5-06, T-P0-45]
 human_gate: null
 touches:
   - "packages/tsir/src/schema.ts"
@@ -21,8 +21,10 @@ touches:
   - "packages/front/test/adapter-json.test.ts"
   - "spec/components/011-effect-adapter.md"
   - "spec/components/008-tsl-diagnostics.md"
+  - "spec/components/007-ownership-tier1.md"
+  - "spec/README.md"
 kpis: [TSL-C1]
-adrs: [ADR-EL-016]
+adrs: [ADR-EL-016, ADR-EL-001]
 evidence: []
 ---
 
@@ -69,3 +71,8 @@ The JSON half of T-P5-06's Goal that T-P5-06 could not deliver inside its touche
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T12:00Z · wf17-plan-H14 · todo (plan amendment, PROTOCOL §6.3: re-scoped as a dependent of the one `unknown` construct)
+- H-14 (owner, 2026-12-01): `unknown` is one ADR-EL-001 construct with one carrier, `TsLean.Unknown`, owned by T-P0-45 (which also owns the `unknown` TSIR type and the narrowing guards). This task adds **only** the `JSON.parse` external and the ASSUMED cast. A parsed JSON value is `TsLean.Unknown` restricted by an `isJson` predicate (no `other`, no `undef`, finite numbers, unique keys); `lean/TsLean/Lib/Json.lean` defines **no** separate JSON value type. The Deliverables' "an `unknown` TSIR type … `TsLean.Json.Value`" is superseded: reuse T-P0-45's type and carrier.
+- Spec 007 R6/R8: this task's `JSON.parse(s) as T` cast, and any `x is DeclaredRecord` predicate it admits, recover a declared record from `unknown`, so this task carries the R6/R8 revision (aliasing of the recovered record) with a CCR reserved at claim. Until that revision lands, such a path is refused; R8's vacuous relation stays sound for every path that does not recover a declared record.
+- `depends_on` += T-P0-45; `touches` += `spec/components/007-ownership-tier1.md`, `spec/README.md`; `adrs` += ADR-EL-001.

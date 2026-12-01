@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 80 |
+| `todo` | 90 |
 | `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 222 |
 | `dropped` | 3 |
-| **total** | **307** |
+| **total** | **317** |
 
-Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 115, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -97,7 +97,7 @@ Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-43](phases/P0-front-end/tasks/T-P0-43-unique-param-argument-aliased-earlier.md) | R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`) | front | M | ★ | T-P0-39 |  | `done` | omp-front-own |
 | [T-P0-44](phases/P0-front-end/tasks/T-P0-44-ownership-escape-precision.md) | Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`) | front | M |  | T-P0-39 |  | `done` | — |
 | [T-P0-45](phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md) | Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted | front | L |  | T-P0-29 |  | `todo` | — |
-| [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): model it as an opaque `TslValue` payload or keep the refusal with a documented reason | front | M |  | — |  | `todo` | — |
+| [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason | front | M |  | T-P0-45 |  | `todo` | — |
 | [T-P0-47](phases/P0-front-end/tasks/T-P0-47-receiver-mutation-refusal.md) | Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313) | front | M | ★ | T-P0-38, T-P0-39 |  | `done` | omp-front-mut |
 | [T-P0-48](phases/P0-front-end/tasks/T-P0-48-interior-assignment-loud-emission.md) | Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then | front | S |  | T-P0-47 |  | `done` | wf12-impl-T-P0-48 |
 | [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
@@ -325,7 +325,7 @@ Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P5-06](phases/P5-adapters/tasks/T-P5-06-json-adapter.md) | JSON adapter | adapters | M |  | T-P1-08, T-P3-04, T-P4-05, T-P2-10 |  | `done` | wf9-impl-T-P5-06 |
 | [T-P5-07](phases/P5-adapters/tasks/T-P5-07-schema-inputs.md) | Effect Schema as input domains (DRT arbitraries and assumption discharge) | adapters | M |  | T-P5-02, T-P4-03, T-P4-05 |  | `done` | wf10-impl-T-P5-07 |
 | [T-P5-08](phases/P5-adapters/tasks/T-P5-08-p508-normative.md) | Normative layer for ADR-EL-016 | adapters | S |  | T-P5-04a |  | `todo` | — |
-| [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06 |  | `todo` | — |
+| [T-P5-09](phases/P5-adapters/tasks/T-P5-09-json-parse-boundary.md) | JSON.parse boundary: a guarded unknown result and the ASSUMED cast | adapters | L |  | T-P5-06, T-P0-45 |  | `todo` | — |
 | [T-P5-10](phases/P5-adapters/tasks/T-P5-10-json-stringify-records.md) | JSON.stringify of exact records: the runtime key order | adapters | M |  | T-P5-06 |  | `done` | wf12-impl-T-P5-10 |
 | [T-P5-11](phases/P5-adapters/tasks/T-P5-11-effect-drt-gate-wiring.md) | Wire Effect functions into the DRT gate | drt | M |  | T-P5-03c, T-P5-03b |  | `todo` | — |
 | [T-P5-12](phases/P5-adapters/tasks/T-P5-12-schema-domain-report-wiring.md) | Wire schema input domains into the DRT run and the verify report (ASSUMED → validated) | adapters | M |  | T-P5-07, T-P5-11 |  | `todo` | — |
@@ -336,11 +336,12 @@ Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Lane | Size | Pri | Depends on | Gate | Status | Owner |
 |---|---|---|---|---|---|---|---|---|
 | [T-P6-01](phases/P6-generality/tasks/T-P6-01-generality-select.md) | Select and vendor the generality corpus | process | M |  | T-M0-03 | H-4 | `done` | omp-proc-m0-06 |
+| [T-P6-01b](phases/P6-generality/tasks/T-P6-01b-generality-readmission.md) | Re-admit the generality corpus under D-13: vendor what the rule selects (expected @std/semver@f834d02 and @formkit/tempo@e80e7f2), record each library's D-13 gate config, keep zod unchanged | process | M | ★ | T-P6-01 | H-14 | `todo` | — |
 | [T-P6-02](phases/P6-generality/tasks/T-P6-02-generality-census.md) | Generality census and construct-gap ranking | front | M |  | T-P6-01, T-P2-12 |  | `done` | wf9-impl-T-P6-02 |
-| [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-07, T-P6-08, T-P2-31, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22 |  | `todo` | — |
-| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04 |  | `todo` | — |
-| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18 |  | `todo` | — |
-| [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-03a](phases/P6-generality/tasks/T-P6-03a-generality-proofs-a.md) | Demo properties on generality library A | translate | L | ★ | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-01b, T-P6-26, T-P6-27, T-P6-07, T-P6-08, T-P2-31, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-31 |  | `todo` | — |
+| [T-P6-03b](phases/P6-generality/tasks/T-P6-03b-generality-proofs-b.md) | Demo properties on generality library B | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-01b, T-P6-26, T-P6-27, T-P6-31, T-P6-32 |  | `todo` | — |
+| [T-P6-03c](phases/P6-generality/tasks/T-P6-03c-generality-proofs-c.md) | Demo properties on generality library C | translate | L |  | T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27 |  | `todo` | — |
+| [T-P6-04](phases/P6-generality/tasks/T-P6-04-any-typed-boundaries.md) | Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs` | front | M |  | T-P6-02, T-P6-25, T-P6-26 |  | `todo` | — |
 | [T-P6-05](phases/P6-generality/tasks/T-P6-05-class-type-positions.md) | A class the lowering admits as a record maps to that record where its type is used (TSL-E107 refuses every non-adapter class type today) | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-06](phases/P6-generality/tasks/T-P6-06-class-heritage.md) | Class heritage: a class that extends a program class, and a class that extends `Error`, lower to records with the inherited members | front | L |  | T-P6-02 |  | `todo` | — |
 | [T-P6-07](phases/P6-generality/tasks/T-P6-07-regex-literal.md) | Regular-expression literals: a RegExp value and its `test`/`exec` (and the string methods that take one) through the built-in catalogue | front | L |  | T-P6-02 |  | `todo` | — |
@@ -358,7 +359,16 @@ Sizes: S = 113, M = 150, L = 44 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-22](phases/P6-generality/tasks/T-P6-22-string-or-array-unions.md) | A union of `string` and string arrays (`string \| string[] \| RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it | front | M |  | T-P6-02, T-P6-07, T-P6-08 |  | `todo` | — |
 | [T-P6-23](phases/P6-generality/tasks/T-P6-23-literal-union-keyed-record-access.md) | Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' \| '>=' \| …`) lowers to a match on the key (TSL-E214 today) | front | S |  | T-P6-02 |  | `todo` | — |
 | [T-P6-24](phases/P6-generality/tasks/T-P6-24-reflection-on-const-object-literals.md) | `Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 "runtime key set is not provably the static type" today) | front | S |  | T-P6-02 |  | `todo` | — |
-| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24 |  | `todo` | — |
+| [T-P6-25](phases/P6-generality/tasks/T-P6-25-adr-006-types-are-an-input.md) | Amend ADR-EL-006 to "Types are an input" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR | process | M | ★ | — | H-14 | `todo` | — |
+| [T-P6-26](phases/P6-generality/tasks/T-P6-26-per-flag-strict-gate.md) | The project gate accepts `strict: true` with a strict-family flag turned off: check each strict-family flag on its own (TSL-E002 per flag) | front | S | ★ | — |  | `todo` | — |
+| [T-P6-27](phases/P6-generality/tasks/T-P6-27-clause-e-flag-dependent-types.md) | Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption | front | L | ★ | T-P6-25, T-P6-26 |  | `todo` | — |
+| [T-P6-28](phases/P6-generality/tasks/T-P6-28-extract-crash-freedom.md) | `ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus | front | M |  | T-P6-01b |  | `todo` | — |
+| [T-P6-29](phases/P6-generality/tasks/T-P6-29-census-controls-and-type-input.md) | Generality census: luxon and compare-versions move to a non-scored `controls` group (last rows frozen in retired.md), a per-library type-input line, and the re-measurement of the D-13 corpus | evidence | M | ★ | T-P6-01b, T-P6-26, T-P6-27, T-P6-28, T-P6-04 |  | `todo` | — |
+| [T-P6-30](phases/P6-generality/tasks/T-P6-30-unary-plus.md) | Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214 | front | S |  | T-P6-18 |  | `todo` | — |
+| [T-P6-31](phases/P6-generality/tasks/T-P6-31-default-parameter-values.md) | Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230 | front | M |  | T-P6-02 |  | `todo` | — |
+| [T-P6-32](phases/P6-generality/tasks/T-P6-32-date-intl-model.md) | A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3 | lean | L |  | T-P6-01b |  | `todo` | — |
+| [T-P6-33](phases/P6-generality/tasks/T-P6-33-tsl-c3-counting-definition.md) | H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move | evidence | M | ★ | T-P6-29 | H-15 | `todo` | — |
+| [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
 

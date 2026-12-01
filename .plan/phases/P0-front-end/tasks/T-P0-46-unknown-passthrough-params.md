@@ -1,6 +1,6 @@
 ---
 id: T-P0-46
-title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): model it as an opaque `TslValue` payload or keep the refusal with a documented reason"
+title: "`unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason"
 phase: P0
 lane: front
 status: todo
@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: []
+depends_on: [T-P0-45]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
@@ -20,7 +20,7 @@ touches:
   - "proof/TsLeanProofs/PolicyRelationshipSignature.lean"
   - ".plan/reports/P2-proof-port/T-P2-11d.md"
 kpis: [TSL-S2]
-adrs: []
+adrs: [ADR-EL-001]
 evidence: []
 ---
 
@@ -58,3 +58,7 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T12:00Z · wf17-plan-H14 · todo (plan amendment, PROTOCOL §6.3: re-scoped as a dependent slice of the one `unknown` construct)
+- H-14 (owner, 2026-12-01): `unknown` is one ADR-EL-001 construct with one carrier, `TsLean.Unknown`, owned by T-P0-45. This task becomes the **passthrough slice on that carrier** (its option (a), on `TsLean.Unknown` instead of `TslValue`); the `TslValue` / opaque-payload option is **withdrawn** (`TslValue` is the DRT wire view: no `null`, no `other` case). Option (b), keeping the refusal with a recorded reason, stays available if the carrier cannot express `params === undefined` faithfully.
+- `depends_on` += T-P0-45 (the carrier); title amended accordingly; `adrs` += ADR-EL-001. Instruction 1's choice (a) now reads "map `unknown` to `TsLean.Unknown`, with every use other than passthrough and `=== undefined` refused unless T-P0-45 admits it". The "Out of scope: inspecting/narrowing `unknown`" line now means: narrowing is T-P0-45's, not this task's.

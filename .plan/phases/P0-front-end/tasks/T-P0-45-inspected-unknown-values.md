@@ -31,8 +31,9 @@ touches:
   - "spec/components/016-construct-coverage.md"
   - ".plan/reports/P2-corpus-frontier.md"
   - ".reports/tsl/drt/pr.json"
+  - "packages/drt/test/**"
 kpis: [TSL-S2]
-adrs: [ADR-EL-005]
+adrs: [ADR-EL-005, ADR-EL-001]
 evidence: []
 ccr: null
 ---
@@ -91,6 +92,7 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - [ ] every declaration listed in Goal is either extracted and built, or still refused with a registered code and a written reason — `node scripts/gen-tsir-goldens.mjs --check`, manifest diff
 - [ ] `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
 - [ ] a negative test per new refusal (an `unknown` that is used non-inspectingly), a positive test per accepted inspection, `#guard`s against Node for the facade predicates
+- [ ] DRT against Node (H-14): narrowing round-trips (`typeof`, `Array.isArray`, `=== null`/`=== undefined`, `in`) over generated `TsLean.Unknown` values, and one case per `other` typeof tag (`object`, `function`, `symbol`, `bigint`) — the test file named in the handoff → exit 0
 - [ ] spec rows (008 diagnostics, 016 coverage) and one CCR-EL row
 - [ ] `pnpm check` exits 0
 - [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
@@ -113,3 +115,8 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 ### 2026-11-30T08:54Z · wf13-hygiene · todo (plan amendment, PROTOCOL §6.3)
 - Scope: `.reports/tsl/drt/pr.json` added to `touches`, and one acceptance criterion (the re-pin). Reason: T-P4-14 pin freshness: re-pin after changing corpus TSIR. Since T-P4-14 (EL-COMP-009 revision 1.12 §8.6, CCR-EL-251) `ts-lean drt --pin` (check-step 80) and the drt-gate freshness test fail on a pin whose `modules` (`{path, tsirHash}`) differ from the run's; this task changes corpus TSIR (its `touches` include the TSIR goldens or a new corpus module), so it re-pins in the same change.
 - `pr.json` is not a D-11 regenerated artifact (D-11 lists it as excluded; T-P4-14 decision (3) keeps it outside the closed class), so it is listed here and concurrent re-pinning tasks do not run together (§3.4). No ordering edge is added: V8 binds `.tasks` pairs only. On a rebase onto a `main` that re-pinned, regenerate the pin on the rebased tree; never merge it by hand.
+
+### 2026-12-01T12:00Z · wf17-plan-H14 · todo (plan amendment, PROTOCOL §6.3: H-14 makes this task the owner of the one `unknown` construct)
+- H-14 (owner, 2026-12-01) admits `unknown` as **one** ADR-EL-001 boundary construct carried by existing tasks, and this task owns its carrier. The design-note decision is taken: `TsLean.Unknown` = `null | undef | bool | num JsNum | str JsString | arr (List Unknown) | obj (List (JsString × Unknown)) | other (tag)`, with **one change** to the recommended design: `other` carries its `typeof` tag (`object`, `function`, `symbol`, `bigint`), so `typeof` is total over the sum. Identity, prototype and every other use of `other` stay refused. Extending `TslValue` is rejected (H-14, as this task already recommended).
+- Narrowing by `typeof`, `Array.isArray`, `=== null`/`=== undefined` and `in` is lowered to a match on the constructor. Acceptance += DRT against Node on narrowing round-trips and on each `typeof` tag; `touches` += `packages/drt/test/**`; `adrs` += ADR-EL-001.
+- Dependents (re-scoped in the same plan commit): T-P0-46 (passthrough on this carrier, its option (a)) and T-P5-09 (`JSON.parse` result = `TsLean.Unknown` restricted by an `isJson` predicate; no separate JSON value type). Spec 007 R6/R8 need no revision here as long as user predicates map only to `Bool` or to the carrier's own cases (`value is Record<string, unknown>`); a path that recovers a declared record from `unknown` (`x is DeclaredRecord`, a cast) stays refused here and belongs to the task that first admits it (T-P5-09).

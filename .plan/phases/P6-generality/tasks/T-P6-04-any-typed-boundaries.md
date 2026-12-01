@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P6-02]
+depends_on: [T-P6-02, T-P6-25, T-P6-26]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
@@ -26,7 +26,7 @@ ccr: null
 # T-P6-04 — Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`
 
 > **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
-> **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
+> **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P6-25](T-P6-25-adr-006-types-are-an-input.md) (ADR-EL-006 clauses (b) and (d)), [T-P6-26](T-P6-26-per-flag-strict-gate.md) (the per-flag gate; both edit `project.ts`)
 > **Filed by:** T-P6-02, generality census construct gap **#1** — `TSL-E100` *`any`*: 162 declarations in 2 libraries (luxon 146, zod 16) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
 ## Goal
@@ -82,3 +82,12 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T12:00Z · wf17-plan-H14 · todo → todo (plan amendment, PROTOCOL §6.3: H-14 settles instruction 2 and moves instruction 3 to the controls)
+- Scope kept. H-14 (owner, 2026-12-01) amends ADR-EL-006 ("Types are an input", T-P6-25) and settles this task's open choices:
+  - Instruction 2: take the **project-level** branch: `allowJs` without `checkJs` refuses the project configuration (ADR-EL-006 clause (b)). The per-declaration alternative is withdrawn; no DECISIONS-NEEDED entry is needed.
+  - Implicit `any` is unreachable in an admitted project: it is TS7006 (an error-category diagnostic) under the per-flag gate (`noImplicitAny`, T-P6-26), so the project is refused before lowering. Keep the `implicit` origin in the classification for completeness, and state in the handoff that no admitted project can produce it.
+  - Instruction 4 stands and is now clause (d): `any` of every origin (written, JSDoc, `.d.ts`, implicit) is never verified, and the checker's error type (`types.ts:1260`) is refused with it; `TSL-E100` names the origin.
+  - Instruction 3 (luxon with `checkJs: true`): luxon@4262a38 is now a census **control** (D-13 §7), not a corpus member. The measurement exists (713 errors, 365 TS7006; panel evidence `.tmp/p6dec/lux-checkjs.txt`); record it in the handoff as controls evidence for T-P6-29 instead of re-deciding the gate config. "Changing the generality corpus" stays out of scope (D-13, T-P6-01b).
+- `depends_on`: += T-P6-25 (the amended clauses), T-P6-26 (shares `project.ts`).
+- The census acceptance stands; T-P6-29 depends on this task (the controls' "0 declarations extracted from unchecked input" rests on the `allowJs` refusal).

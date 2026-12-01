@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: L
 priority: normal
-depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18]
+depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06, T-P6-04, T-P6-05, T-P6-06, T-P6-08, T-P6-13, T-P6-14, T-P6-18, T-P6-01b, T-P6-26, T-P6-27]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/Generality/C/**"
@@ -21,7 +21,7 @@ evidence: []
 # T-P6-03c — Demo properties on generality library C
 
 > **Status:** `todo` · **Size:** L · **Lane:** translate · **Priority:** normal
-> **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md); the construct tasks on the path to zod's parse core (library C = zod@ca42965): [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-05](T-P6-05-class-type-positions.md), [T-P6-06](T-P6-06-class-heritage.md), [T-P6-08](T-P6-08-primitive-unions.md), [T-P6-13](T-P6-13-generic-type-declarations.md), [T-P6-14](T-P6-14-literal-tag-unions.md), [T-P6-18](T-P6-18-es-global-functions.md) (see the 2026-12-01 handoff entry before scheduling)
+> **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P4-05](../../P4-drt/tasks/T-P4-05-drt-gate.md), [T-PS-07](../../PS-smt/tasks/T-PS-07-claim-levels.md), [T-P5-05](../../P5-adapters/tasks/T-P5-05-async-adapter.md), [T-P5-06](../../P5-adapters/tasks/T-P5-06-json-adapter.md); the construct tasks on the path to zod's parse core (library C = zod@ca42965): [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-05](T-P6-05-class-type-positions.md), [T-P6-06](T-P6-06-class-heritage.md), [T-P6-08](T-P6-08-primitive-unions.md), [T-P6-13](T-P6-13-generic-type-declarations.md), [T-P6-14](T-P6-14-literal-tag-unions.md), [T-P6-18](T-P6-18-es-global-functions.md); [T-P6-01b](T-P6-01b-generality-readmission.md) (records zod's D-13 gate config: both clause-(e) flags off), [T-P6-26](T-P6-26-per-flag-strict-gate.md) and [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md) (scheduled before any scoring; zod runs with both flags off) (see the 2026-12-01 handoff entries before scheduling)
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
 
 ## Goal
@@ -43,7 +43,7 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 
 ## Instructions
 
-1. Pick properties with the library's own tests as oracles. Record which test inspired each property.
+1. Prove at least 3 of the properties pre-registered in [D-13 §6](../../../../.tasks/decisions/D-13-generality-corpus-readmission.md) for zod (`z.string()`, `z.number()` on NaN, `z.literal`, `z.boolean()` through `safeParse`), or other properties taken from the same upstream tests (name the test).
 
 ## Acceptance criteria
 
@@ -67,3 +67,8 @@ The generality claim needs proofs, not only extraction rates (KPI-GATES P6 row 3
 - Core: zod's tests (`src/__tests__/*.test.ts`) test schemas, i.e. `ZodType#safeParse` → `_parse(input: ParseInput)` of the 36 exported `Zod*` classes (37 `_parse` methods). The path needs classes as records (T-P6-05), heritage from the generic abstract `ZodType` (T-P6-06), generic type declarations (T-P6-13), unions without a `_tag`-style tag (T-P6-14: `ParseReturnType`, the issue unions), `path: (string | number)[]` (T-P6-08), `String(input.data)` in the coercing parsers (T-P6-18), and T-P6-04 for the `any` origin. Not exhaustive: the census counts one refusal per declaration.
 - Finding: `ParseInput.data` is written `any` (`src/types.ts:63`, `ParseInputLazyPath`), and every `_parse` reads it; T-P6-04 keeps an explicit `any` refused (its instruction 4: admitting it is not sound). So zod's parse core cannot extract after all of the tasks above. The non-class helpers are not a substitute: `floatSafeRemainder` returns fractions (a model failure under ADR-EL-008), `timeRegexSource`/`datetimeRegex` take `precision?: number | null` (TSL-E123, refused by design since T-P0-37), and `isValidIP` is a regex test (PROVEN properties need T-P6-07's engine option b).
 - Consequence: library C needs a human decision (H-4 corpus, or a rule for written `any` at a parse boundary) before 3 meaningful PROVEN properties are reachable; reported to the orchestrator. The `depends_on` amendment keeps the task from being claimed before its constructs exist.
+
+### 2026-12-01T12:00Z · wf17-plan-H14 · todo → todo (plan amendment, PROTOCOL §6.3: zod stays under H-14 / D-13)
+- H-14 (owner, 2026-12-01) keeps zod@ca42965: it meets every approved criterion (D-13 §5: 6,338 lines by the D-13 count, MIT, `tsc` strict 0 errors; 87 with the two clause-(e) flags on, so both stay off). Its source is unchanged; its `TSL-E100` refusals and its clause-(e) site refusals stay in the denominator as honest refusals. No "any-free core" criterion was adopted.
+- `depends_on`: += T-P6-01b (zod's D-13 gate config is recorded there), T-P6-26 and T-P6-27 (no D-13 library is scored before them; clause (e) decides what zod's index reads and optional-key observations mean with both flags off).
+- Not settled by H-14, recorded so the scheduler sees it: the previous entry's finding stands. `ParseInput.data` is written `any`, every `_parse` reads it, and the amended ADR-EL-006 (clause (d)) keeps written `any` refused, so the parse core may still not extract after every task above; the D-13 §6 properties are stated on `safeParse` → `_parse`. If the re-measurement after T-P6-29 confirms it, the case goes to the owner (PROTOCOL §10; hard KPI-GATES P6 row 3), not to a soundness relaxation.
