@@ -3,9 +3,9 @@ id: T-P2-17
 title: "Normative layer for P2 ADRs"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf19-impl-T-P2-17
+claimed_at: 2026-12-01T06:52:01Z
 size: S
 priority: normal
 depends_on: [T-P2-12]
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-010, ADR-EL-013]
 evidence: []
+ccr: CCR-EL-267
 ---
 
 # T-P2-17 — Normative layer for P2 ADRs
