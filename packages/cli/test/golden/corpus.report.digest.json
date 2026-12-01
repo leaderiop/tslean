@@ -1,6 +1,8 @@
 {
   "format": "tsl-report-digest/0",
   "register": {
+    "a:nonNull.1": "nonNull",
+    "a:nonNull.2": "nonNull",
     "a:realm.1": "realm",
     "a:realm.2": "realm",
     "a:realm.3": "realm",
@@ -57,9 +59,9 @@
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation"
   },
   "report": {
-    "bytes": 1112701,
+    "bytes": 1115243,
     "format": "tsl-report/1",
-    "sha256": "5846b6f426543c06501ee344cc3570762a83feab5df0914dec80bbab81da5ee7"
+    "sha256": "c595b411a8a1c26a990792384301d365fd3e303e3360a31dc87d42f3c0ff0f2f"
   },
   "steps": {
     "audit": "pass",
@@ -74,9 +76,9 @@
     "declarationsWithProvenTheorems": 155,
     "extracted": 277,
     "extractionRefused": 75,
-    "proven": 582,
-    "theorems": 582,
-    "theoremsAboutNoDeclaration": 112,
+    "proven": 583,
+    "theorems": 583,
+    "theoremsAboutNoDeclaration": 113,
     "theoremsWithExternalHypotheses": 0,
     "translated": 277,
     "translationRefused": 0,
@@ -225,6 +227,7 @@
     "TsLeanProofs.FieldPathShape.shapeOf_of_split": "PROVEN",
     "TsLeanProofs.FieldPathShape.shapeOf_reach": "PROVEN",
     "TsLeanProofs.FieldPathShape.slice_dropLast": "PROVEN",
+    "TsLeanProofs.FieldPathShape.some_beq_dec": "PROVEN",
     "TsLeanProofs.FieldPathShape.sp_not_both": "PROVEN",
     "TsLeanProofs.FieldPathShape.strictEq_posInf": "PROVEN",
     "TsLeanProofs.InlineObjectParam.makeStamp_concrete": "PROVEN",

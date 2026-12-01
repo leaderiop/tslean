@@ -1,6 +1,42 @@
 {
   "assumptions": [
     {
+      "decls": [
+        "v:apps/simplify-policy.ts#simplify"
+      ],
+      "id": "a:nonNull.1",
+      "kind": "nonNull",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 11,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 118
+      },
+      "statement": "`!` non-null assertion recorded for TSL-S4"
+    },
+    {
+      "decls": [
+        "v:apps/simplify-policy.ts#simplify"
+      ],
+      "id": "a:nonNull.2",
+      "kind": "nonNull",
+      "level": "ASSUMED",
+      "modules": [
+        "apps/simplify-policy.ts"
+      ],
+      "scope": "declaration",
+      "source": {
+        "column": 11,
+        "file": "fixtures/apps/simplify-policy.ts",
+        "line": 125
+      },
+      "statement": "`!` non-null assertion recorded for TSL-S4"
+    },
+    {
       "decls": [],
       "id": "a:realm.1",
       "kind": "realm",
@@ -11175,10 +11211,10 @@
       "opaques": [],
       "span": {
         "column": 1,
-        "end": 2880,
+        "end": 2881,
         "file": "apps/json-get-by-path.ts",
         "line": 52,
-        "start": 2738
+        "start": 2739
       },
       "theorems": [],
       "translation": {
@@ -11211,7 +11247,7 @@
       "opaques": [],
       "span": {
         "column": 1,
-        "end": 2736,
+        "end": 2737,
         "file": "apps/json-get-by-path.ts",
         "line": 39,
         "start": 2281
@@ -17269,6 +17305,8 @@
     },
     {
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -17308,7 +17346,7 @@
       "opaques": [],
       "span": {
         "column": 25,
-        "end": 5652,
+        "end": 5654,
         "file": "apps/simplify-policy.ts",
         "line": 95,
         "start": 4339
@@ -18163,11 +18201,11 @@
       },
       {
         "path": "apps/field-path-project.ts",
-        "tsirHash": "e566b0605ac0401b952ad709c10fa65cffd13062f835fcd36985787c2693ce3c"
+        "tsirHash": "cce8f92eace10c03572aac453ed3be7b0d654f6da5486b20739cea2967fed14c"
       },
       {
         "path": "apps/field-path-shape.ts",
-        "tsirHash": "4053aa0978bc7ae59c98908201f383a9c5348415eae426fabc98962cc6d9111b"
+        "tsirHash": "9e7f370097ebcab43864ed003c09756a12fefd292636271d39986b021f8589c2"
       },
       {
         "path": "apps/group-by-head.ts",
@@ -18311,7 +18349,7 @@
       },
       {
         "path": "apps/simplify-policy.ts",
-        "tsirHash": "1c34e0f47c7293e3e051de5b477fa0befe712aeb1f262d4ac139a8089a9d8da8"
+        "tsirHash": "11d53b008240fa30e5f8aeeec5e79b22442ed725b514e9834ea43fcbfb4a8f4b"
       },
       {
         "path": "apps/spec-claims.ts",
@@ -18367,7 +18405,7 @@
       "step": "audit"
     },
     {
-      "detail": "582 theorems in TsLeanProofs, 582 PROVEN, 0 UNPROVEN; kernel replay of 1684 declarations ok",
+      "detail": "583 theorems in TsLeanProofs, 583 PROVEN, 0 UNPROVEN; kernel replay of 1685 declarations ok",
       "failures": [],
       "status": "pass",
       "step": "theorems"
@@ -18379,9 +18417,9 @@
     "declarationsWithProvenTheorems": 155,
     "extracted": 277,
     "extractionRefused": 75,
-    "proven": 582,
-    "theorems": 582,
-    "theoremsAboutNoDeclaration": 112,
+    "proven": 583,
+    "theorems": 583,
+    "theoremsAboutNoDeclaration": 113,
     "theoremsWithExternalHypotheses": 0,
     "translated": 277,
     "translationRefused": 0,
@@ -22150,7 +22188,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 70,
+      "line": 72,
       "name": "TsLeanProofs.FieldPathShape.beq_dec",
       "statement": "∀ (a b : TsLean.JsString), (a == b) = decide (a = b)",
       "status": "PROVEN"
@@ -22180,7 +22218,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 508,
+      "line": 513,
       "name": "TsLeanProofs.FieldPathShape.compareFieldPaths_dstar_vs_leaf",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths (TsLean.JsString.ofUtf16 \"a.**\") (TsLean.JsString.ofUtf16 \"a.b\") =\n    pure (TsLean.JsString.ofUtf16 \"BLessA\")",
       "status": "PROVEN"
@@ -22230,7 +22268,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 395,
+      "line": 400,
       "name": "TsLeanProofs.FieldPathShape.compareFieldPaths_of_shapes",
       "statement": "∀ {ε : Type} (specA specB : TsLean.JsString) (sa sb : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  TsLeanCorpus.Apps.FieldPathShape.shapeOf specA = pure sa →\n    TsLeanCorpus.Apps.FieldPathShape.shapeOf specB = pure sb →\n      TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths specA specB =\n        TsLeanCorpus.Apps.FieldPathShape.compareShapes sa sb",
       "status": "PROVEN"
@@ -22260,7 +22298,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 516,
+      "line": 521,
       "name": "TsLeanProofs.FieldPathShape.compareFieldPaths_star_vs_leaf",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths (TsLean.JsString.ofUtf16 \"a.*\") (TsLean.JsString.ofUtf16 \"a.b\") =\n    pure (TsLean.JsString.ofUtf16 \"Incomparable\")",
       "status": "PROVEN"
@@ -22309,7 +22347,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 403,
+      "line": 408,
       "name": "TsLeanProofs.FieldPathShape.compareFieldPaths_symm",
       "statement": "∀ {ε : Type} (specA specB : TsLean.JsString) (sa sb : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  TsLeanCorpus.Apps.FieldPathShape.shapeOf specA = pure sa →\n    TsLeanCorpus.Apps.FieldPathShape.shapeOf specB = pure sb →\n      TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths specB specA = do\n        let c ← TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths specA specB\n        pure (TsLeanProofs.FieldPathShape.swapContainment c)",
       "status": "PROVEN"
@@ -22365,7 +22403,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 440,
+      "line": 445,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_disjoint",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  a.path ≠ b.path →\n    TsLeanProofs.FieldPathShape.sp a.path b.path = false →\n      TsLeanProofs.FieldPathShape.sp b.path a.path = false →\n        TsLeanCorpus.Apps.FieldPathShape.compareShapes a b = pure (TsLean.JsString.ofUtf16 \"Incomparable\")",
       "status": "PROVEN"
@@ -22395,7 +22433,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 273,
+      "line": 280,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_frac_reach_refl",
       "statement": "∀ {ε : Type} (p : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.frac }\n      { path := p, reach := TsLean.JsNum.frac } =\n    TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
@@ -22425,7 +22463,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 265,
+      "line": 272,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_nan_reach_refl",
       "statement": "∀ {ε : Type} (p : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.nan }\n      { path := p, reach := TsLean.JsNum.nan } =\n    pure (TsLean.JsString.ofUtf16 \"BLessA\")",
       "status": "PROVEN"
@@ -22455,7 +22493,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 418,
+      "line": 423,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_nan_symm_fails",
       "statement": "∀ {ε : Type} (p : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.nan }\n        { path := p, reach := TsLean.JsNum.int 1 } =\n      pure (TsLean.JsString.ofUtf16 \"BLessA\") ∧\n    TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.int 1 }\n          { path := p, reach := TsLean.JsNum.nan } =\n        pure (TsLean.JsString.ofUtf16 \"BLessA\") ∧\n      ¬TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.int 1 }\n            { path := p, reach := TsLean.JsNum.nan } =\n          do\n          let c ←\n            TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.nan }\n                { path := p, reach := TsLean.JsNum.int 1 }\n          pure (TsLeanProofs.FieldPathShape.swapContainment c)",
       "status": "PROVEN"
@@ -22503,7 +22541,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 448,
+      "line": 453,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_prefix",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  a.path ≠ b.path →\n    TsLeanProofs.FieldPathShape.sp a.path b.path = true →\n      TsLeanCorpus.Apps.FieldPathShape.compareShapes a b =\n        pure\n          (if a.reach = TsLean.JsNum.posInf then TsLean.JsString.ofUtf16 \"BLessA\"\n          else TsLean.JsString.ofUtf16 \"Incomparable\")",
       "status": "PROVEN"
@@ -22551,7 +22589,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 247,
+      "line": 254,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_refl",
       "statement": "∀ {ε : Type} (a : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  a.reach ≠ TsLean.JsNum.nan →\n    a.reach ≠ TsLean.JsNum.frac →\n      TsLeanCorpus.Apps.FieldPathShape.compareShapes a a = pure (TsLean.JsString.ofUtf16 \"Equal\")",
       "status": "PROVEN"
@@ -22581,7 +22619,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 258,
+      "line": 265,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_refl_witness",
       "statement": "∀ {ε : Type} (p : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.int 1 }\n      { path := p, reach := TsLean.JsNum.int 1 } =\n    pure (TsLean.JsString.ofUtf16 \"Equal\")",
       "status": "PROVEN"
@@ -22611,7 +22649,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 457,
+      "line": 462,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_same_path_int",
       "statement": "∀ {ε : Type} (p : List TsLean.JsString) (i j : Int),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes { path := p, reach := TsLean.JsNum.int i }\n      { path := p, reach := TsLean.JsNum.int j } =\n    pure\n      (if i = j then TsLean.JsString.ofUtf16 \"Equal\"\n      else if i < j then TsLean.JsString.ofUtf16 \"ALessB\" else TsLean.JsString.ofUtf16 \"BLessA\")",
       "status": "PROVEN"
@@ -22659,7 +22697,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 282,
+      "line": 289,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_symm",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  a.reach ≠ TsLean.JsNum.nan →\n    b.reach ≠ TsLean.JsNum.nan →\n      TsLeanCorpus.Apps.FieldPathShape.compareShapes b a = do\n        let c ← TsLeanCorpus.Apps.FieldPathShape.compareShapes a b\n        pure (TsLeanProofs.FieldPathShape.swapContainment c)",
       "status": "PROVEN"
@@ -22690,7 +22728,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 218,
+      "line": 225,
       "name": "TsLeanProofs.FieldPathShape.compareShapes_unfold",
       "statement": "∀ {ε : Type} (a b : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  TsLeanCorpus.Apps.FieldPathShape.compareShapes a b =\n    if a.path = b.path then do\n      let e ← a.reach.strictEq b.reach\n      if e = true then pure (TsLean.JsString.ofUtf16 \"Equal\")\n        else do\n          let l ← a.reach.lt b.reach\n          pure (if l = true then TsLean.JsString.ofUtf16 \"ALessB\" else TsLean.JsString.ofUtf16 \"BLessA\")\n    else\n      if TsLeanProofs.FieldPathShape.sp a.path b.path = true then\n        pure\n          (if a.reach = TsLean.JsNum.posInf then TsLean.JsString.ofUtf16 \"BLessA\"\n          else TsLean.JsString.ofUtf16 \"Incomparable\")\n      else\n        if TsLeanProofs.FieldPathShape.sp b.path a.path = true then\n          pure\n            (if b.reach = TsLean.JsNum.posInf then TsLean.JsString.ofUtf16 \"ALessB\"\n            else TsLean.JsString.ofUtf16 \"Incomparable\")\n        else pure (TsLean.JsString.ofUtf16 \"Incomparable\")",
       "status": "PROVEN"
@@ -22716,7 +22754,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 73,
+      "line": 80,
       "name": "TsLeanProofs.FieldPathShape.everyIdxFromM_cb",
       "statement": "∀ {ε : Type} {q : List TsLean.JsString} (xs : List TsLean.JsString) (k : Nat),\n  k + xs.length ≤ q.length →\n    TsLean.Array.everyIdxFromM (TsLeanProofs.FieldPathShape.cb✝ q) k xs = pure (xs.isPrefixOf (List.drop k q))",
       "status": "PROVEN"
@@ -22733,7 +22771,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 355,
+      "line": 360,
       "name": "TsLeanProofs.FieldPathShape.getIndex_last",
       "statement": "∀ (init : List TsLean.JsString) (t : TsLean.JsString),\n  TsLean.Array.getIndex (init ++ [t]) (TsLean.JsNum.int (↑(init ++ [t]).length - 1)) = some t",
       "status": "PROVEN"
@@ -22761,7 +22799,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 126,
+      "line": 133,
       "name": "TsLeanProofs.FieldPathShape.isStrictPrefix_eq",
       "statement": "∀ {ε : Type} (s l : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix s l = pure (decide (s.length < l.length) && s.isPrefixOf l)",
       "status": "PROVEN"
@@ -22798,7 +22836,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 157,
+      "line": 164,
       "name": "TsLeanProofs.FieldPathShape.isStrictPrefix_not_both",
       "statement": "∀ {ε : Type} (p q : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix p q = pure true →\n    TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix q p = pure false",
       "status": "PROVEN"
@@ -22840,7 +22878,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 170,
+      "line": 177,
       "name": "TsLeanProofs.FieldPathShape.lt_asymm_of_ne",
       "statement": "∀ {ε : Type} (a b : TsLean.JsNum),\n  a ≠ TsLean.JsNum.nan →\n    b ≠ TsLean.JsNum.nan →\n      a ≠ b →\n        (∃ x, a.lt b = pure x ∧ b.lt a = pure !x) ∨\n          a.lt b = TsLean.failModel TsLean.ModelError.nonIntegral ∧\n            b.lt a = TsLean.failModel TsLean.ModelError.nonIntegral",
       "status": "PROVEN"
@@ -22869,7 +22907,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 478,
+      "line": 483,
       "name": "TsLeanProofs.FieldPathShape.parse_a_b",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.parseFieldPath (TsLean.JsString.ofUtf16 \"a.b\") =\n    pure [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"b\"]",
       "status": "PROVEN"
@@ -22898,7 +22936,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 470,
+      "line": 475,
       "name": "TsLeanProofs.FieldPathShape.parse_a_dstar",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.parseFieldPath (TsLean.JsString.ofUtf16 \"a.**\") =\n    pure [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"**\"]",
       "status": "PROVEN"
@@ -22927,7 +22965,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 474,
+      "line": 479,
       "name": "TsLeanProofs.FieldPathShape.parse_a_star",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.parseFieldPath (TsLean.JsString.ofUtf16 \"a.*\") =\n    pure [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"*\"]",
       "status": "PROVEN"
@@ -22955,7 +22993,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 100,
+      "line": 107,
       "name": "TsLeanProofs.FieldPathShape.samePath_eq",
       "statement": "∀ {ε : Type} (p q : List TsLean.JsString), TsLeanCorpus.Apps.FieldPathShape.samePath p q = pure (decide (p = q))",
       "status": "PROVEN"
@@ -22983,7 +23021,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 150,
+      "line": 157,
       "name": "TsLeanProofs.FieldPathShape.samePath_symm",
       "statement": "∀ {ε : Type} (p q : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.samePath p q = TsLeanCorpus.Apps.FieldPathShape.samePath q p",
       "status": "PROVEN"
@@ -23013,7 +23051,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 500,
+      "line": 505,
       "name": "TsLeanProofs.FieldPathShape.shapeOf_a_b",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.shapeOf (TsLean.JsString.ofUtf16 \"a.b\") =\n    pure { path := [TsLean.JsString.ofUtf16 \"a\", TsLean.JsString.ofUtf16 \"b\"], reach := TsLean.JsNum.posInf }",
       "status": "PROVEN"
@@ -23043,7 +23081,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 486,
+      "line": 491,
       "name": "TsLeanProofs.FieldPathShape.shapeOf_a_dstar",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.shapeOf (TsLean.JsString.ofUtf16 \"a.**\") =\n    pure { path := [TsLean.JsString.ofUtf16 \"a\"], reach := TsLean.JsNum.posInf }",
       "status": "PROVEN"
@@ -23073,7 +23111,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 493,
+      "line": 498,
       "name": "TsLeanProofs.FieldPathShape.shapeOf_a_star",
       "statement": "∀ {ε : Type},\n  TsLeanCorpus.Apps.FieldPathShape.shapeOf (TsLean.JsString.ofUtf16 \"a.*\") =\n    pure { path := [TsLean.JsString.ofUtf16 \"a\"], reach := TsLean.JsNum.int 1 }",
       "status": "PROVEN"
@@ -23121,7 +23159,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 365,
+      "line": 370,
       "name": "TsLeanProofs.FieldPathShape.shapeOf_of_split",
       "statement": "∀ {ε : Type} (spec t : TsLean.JsString) (init : List TsLean.JsString),\n  TsLeanCorpus.Apps.FieldPathShape.parseFieldPath spec = pure (init ++ [t]) →\n    ↑(init ++ [t]).length ≤ TsLean.JsNum.MAX_SAFE →\n      TsLeanCorpus.Apps.FieldPathShape.shapeOf spec =\n        if t = TsLean.JsString.ofUtf16 \"*\" then pure { path := init, reach := TsLean.JsNum.int 1 }\n        else\n          if t = TsLean.JsString.ofUtf16 \"**\" then pure { path := init, reach := TsLean.JsNum.posInf }\n          else pure { path := init ++ [t], reach := TsLean.JsNum.posInf }",
       "status": "PROVEN"
@@ -23160,7 +23198,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 323,
+      "line": 330,
       "name": "TsLeanProofs.FieldPathShape.shapeOf_reach",
       "statement": "∀ {ε : Type} (spec : TsLean.JsString) (s : TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape),\n  TsLeanCorpus.Apps.FieldPathShape.shapeOf spec = pure s → s.reach = TsLean.JsNum.int 1 ∨ s.reach = TsLean.JsNum.posInf",
       "status": "PROVEN"
@@ -23177,9 +23215,26 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 342,
+      "line": 347,
       "name": "TsLeanProofs.FieldPathShape.slice_dropLast",
       "statement": "∀ {ε α : Type} (xs : List α), TsLean.Array.slice xs (TsLean.JsNum.int 0) (TsLean.JsNum.int (-1)) = pure xs.dropLast",
+      "status": "PROVEN"
+    },
+    {
+      "about": [],
+      "assumptions": [],
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "boundaries": [],
+      "externals": [],
+      "file": "proof/TsLeanProofs/FieldPathShape.lean",
+      "hypotheses": [],
+      "kernelChecked": true,
+      "line": 75,
+      "name": "TsLeanProofs.FieldPathShape.some_beq_dec",
+      "statement": "∀ (a b : TsLean.JsString), (some a == some b) = decide (a = b)",
       "status": "PROVEN"
     },
     {
@@ -23203,7 +23258,7 @@
         }
       ],
       "kernelChecked": true,
-      "line": 242,
+      "line": 249,
       "name": "TsLeanProofs.FieldPathShape.sp_not_both",
       "statement": "∀ (p q : List TsLean.JsString), TsLeanProofs.FieldPathShape.sp p q = true → TsLeanProofs.FieldPathShape.sp q p = false",
       "status": "PROVEN"
@@ -23219,7 +23274,7 @@
       "file": "proof/TsLeanProofs/FieldPathShape.lean",
       "hypotheses": [],
       "kernelChecked": true,
-      "line": 213,
+      "line": 220,
       "name": "TsLeanProofs.FieldPathShape.strictEq_posInf",
       "statement": "∀ {ε : Type} (r : TsLean.JsNum), r.strictEq TsLean.JsNum.posInf = pure (decide (r = TsLean.JsNum.posInf))",
       "status": "PROVEN"
@@ -36098,6 +36153,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36140,6 +36197,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36183,6 +36242,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36224,6 +36285,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36256,6 +36319,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36288,6 +36353,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36321,6 +36388,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36353,6 +36422,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36386,6 +36457,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36429,6 +36502,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36470,6 +36545,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36502,6 +36579,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36534,6 +36613,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36566,6 +36647,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36598,6 +36681,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36630,6 +36715,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36670,6 +36757,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36702,6 +36791,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36734,6 +36825,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36775,6 +36868,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36807,6 +36902,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36847,6 +36944,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36880,6 +36979,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36914,6 +37015,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",
@@ -36954,6 +37057,8 @@
         "v:apps/simplify-policy.ts#simplify"
       ],
       "assumptions": [
+        "a:nonNull.1",
+        "a:nonNull.2",
         "a:realm.1",
         "a:realm.2",
         "a:realm.3",

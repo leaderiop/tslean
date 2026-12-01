@@ -31,11 +31,11 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "e566b0605ac0401b952ad709c10fa65cffd13062f835fcd36985787c2693ce3c"
+      "tsirHash": "cce8f92eace10c03572aac453ed3be7b0d654f6da5486b20739cea2967fed14c"
     },
     {
       "path": "apps/field-path-shape.ts",
-      "tsirHash": "4053aa0978bc7ae59c98908201f383a9c5348415eae426fabc98962cc6d9111b"
+      "tsirHash": "9e7f370097ebcab43864ed003c09756a12fefd292636271d39986b021f8589c2"
     },
     {
       "path": "apps/group-by-head.ts",
@@ -179,7 +179,7 @@
     },
     {
       "path": "apps/simplify-policy.ts",
-      "tsirHash": "1c34e0f47c7293e3e051de5b477fa0befe712aeb1f262d4ac139a8089a9d8da8"
+      "tsirHash": "11d53b008240fa30e5f8aeeec5e79b22442ed725b514e9834ea43fcbfb4a8f4b"
     },
     {
       "path": "apps/spec-claims.ts",
