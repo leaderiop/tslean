@@ -764,21 +764,22 @@ function runLoop(
   // iteration carries the carried locals' values at the throw, not at the loop's start.
   const err = frame.carry === null ? ctx.errName : `${ctx.errName} × type_of% ${frame.carry.state}`
   const bind = stateVars.map((v, i) => `let mut ${v} := ${projection(base, i, stateVars.length)}`)
-  const ctlName = frame.escapes.size === 0 ? "_" : `${base}_ctl`
-  const stName = carriedOuter.length === 0 ? "_" : `${base}_st`
-  const lines = [
-    `let (${ctlName}, ${stName}) ← TsLean.Loop.run (ε := ${err}) (ρ := ${flow.retType}) (fun (${base} : type_of% ${state0}) => do`,
-    ...indentBlock([...bind, ...iteration], 4),
-    `  ) ${state0}`,
-  ]
+  const run = `TsLean.Loop.run (ε := ${err}) (ρ := ${flow.retType}) (fun (${base} : type_of% ${state0}) => do`
+  // T-OUT-24: nothing after the loop reads its outcome (no escaping jump, no carried local): the call is a statement of
+  // its own, `discard <| …`, which may end a `do` block, so no `pure ()` follows it. Otherwise the outcome is bound
+  // through a tuple pattern and the carried locals and the dispatch read it; a block may end with either (a reassignment
+  // `s := …` or a `match`), so no `pure ()` follows them either. A `pure ()` after a `Loop.run` is a no-op that Lean's
+  // `do` elaborator pays for superlinearly: a dozen sequential loops in one block timed out its heartbeats at the
+  // function (measured in the T-OUT-24 handoff).
+  const head = frame.escapes.size === 0 && carriedOuter.length === 0 ? `discard <| ${run}` : `let (${frame.escapes.size === 0 ? "_" : `${base}_ctl`}, ${carriedOuter.length === 0 ? "_" : `${base}_st`}) ← ${run}`
+  const lines = [head, ...indentBlock([...bind, ...iteration], 4), `  ) ${state0}`]
   // Only the locals declared outside the loop outlive it; a `for`
   // initialiser's own locals are scoped to the loop (JS block scoping).
   carriedOuter.forEach((v) => {
     const i = stateVars.indexOf(v)
     lines.push(`${v} := ${projection(`${base}_st`, i, stateVars.length)}`)
   })
-  const after = dispatch(`${base}_ctl`, frame.escapes, flow, targetMap(flow), ctx)
-  return [...lines, ...(after.length === 0 ? ["pure ()"] : after)]
+  return [...lines, ...dispatch(`${base}_ctl`, frame.escapes, flow, targetMap(flow), ctx)]
 }
 
 /** In a block of a carrying `try`, the start of a `Loop.run` iteration that assigns a carried local: the lift of the
