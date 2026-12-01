@@ -3,7 +3,7 @@ id: T-P0-68
 title: "A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf30-impl-T-P0-68
 claimed_at: 2026-12-01T15:10:06Z
 size: S
