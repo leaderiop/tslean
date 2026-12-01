@@ -218,3 +218,26 @@ ccr: null
   - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → ok.
 - Pre-review gate: `npx vitest run packages/translate` → exit 0, 100 files, 1171 passed (switch unset, load 26.4 → 42.3). No other package is touched. No TSIR or Lean generator input changed, so check-steps 71–76 do not apply.
 - `pnpm check` exits 0: deferred to §9 step 5 (or the merge train). §7 exceptions (a)/(b) do not apply: no `scripts/**` and no `vitest.config.*` change in this round.
+
+### 2026-12-01T20:25Z · wf30-rev-T-P2-68 · review (approved (train))
+- Diff (§9 step 1), round 2: inside `touches` (amended for `stryker.setup.vitest.mjs`, §6.3; no active task lists it), plus the one `SPAWNING_TESTS` entry (§8, membership only). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Not a solo exception: no `scripts/**`, `package.json`, lockfile or schema; the `vitest.config.ts` hunk is membership only; not an exit task. Train.
+- Root cause checked at the source: vitest 5.0.1 `index.DzobfTyw.js:20621` copies a resolved root `testNamePattern` into `configOverride`, and `_serializeOverriddenConfig` (`:12280`) deep-merges `configOverride` over each project's config, so the per-run pattern Stryker sets on the project lost. Confirmed.
+- Deviations judged:
+  - `touches += stryker.setup.vitest.mjs`: needed for the fix; accepted.
+  - The tsir and front runs change too (the source-text skip moves from a config pattern to the setup file): it is the same skip list and the same bug; keeping the pattern there would keep whole-file mutant runs. Accepted. Main-config scores possibly holding time-based false Timeouts: flagged for the orchestrator, outside this task.
+- Acceptance re-run (step 2), rebased tree unless noted:
+  - `npx vitest run tests/stryker-lean-skip.test.ts tests/vitest-projects.test.ts tests/mutation-gate.test.ts tests/test-tree-purity.test.ts` → 4 files, 68 passed (before and after the rebase).
+  - `npx vitest run packages/translate`, switch unset, with a logging `TSL_LAKE` wrapper: branch → exit 0, 102 files, 1381 passed, 537 lake calls; main's `lean-probe.ts` swapped in → exit 0, 102 files, 1381 passed, 537 calls; identical breakdown (266 `env lean`, 263 `build TsLean`, 3 `build probe`, 2 `build …PermissionProvenance`, 1 `build tsl-oracle`, 2 multi-target builds). (Counts grew from 527 since round 1 because main added tests; the rebase brings 74 spawning translate files, 69 kept, still 5 out.)
+  - `vitest list --filesOnly`, `TSL_STRYKER_PACKAGE=translate`: main's config 28 files, branch 97.
+  - Stryker run with the committed config, `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/codec.ts:197-210 npx stryker run stryker.config.mjs` (pre-rebase head c4bbb398, load 44 at start, 35.6 at end): dry run succeeded, 964 tests in 4 min 16 s; 3 Killed, 4 Timeout, 18 Survived, 2 NoCoverage, 25.93 % (exit 1 only from the break threshold 80). The 4 Timeouts are all `Hit limit reached`: 201:23 `i < 0`, 201:31 `i += 1`, 209:23 `i < 0`, 209:31 `i += 1`. Same counts as the implementer's r2/r3 at a higher load; no time-based Timeout. Round-1 blocking finding resolved.
+  - Per-file table: present; killed/survived/timeout columns now marked provisional, NoCoverage column justified (mutant plan). Accepted.
+  - `pnpm check` exits 0: the merge train's full gate (§9.1).
+- Reviewer mutation probes (step 3), each alone against `tests/stryker-lean-skip.test.ts`:
+  - Killed: P1 setup never skips → "a run without a pattern (the dry run) …"; P5 setup skip condition inverted → both filter tests; P3 config reads the module's `TSL_STRYKER_PACKAGE` list instead of `name`'s → two config tests.
+  - Survived (nit, not blocking): P4 dropping the `TSL_STRYKER_SKIP_FILE` extras from the skip list. Pre-existing and untested on main as well (a developer aid for re-deriving the list); not a scoring path.
+  - Round-1 nits R11/R12 now covered by synthetic cases (implementer F6/F7); the test diff reads as described.
+- Cheap gates (step 4) on the rebased tree: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 591 tasks valid, 1 warning (stale tracker, expected on a branch); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → passed.
+- Step 5: rebased onto main cf4997ac (clean). R4: no regenerated artifact listed; nothing to regenerate. Pre-merge gate: `npx vitest run packages/translate` green (above) plus the root test files and cheap gates above. No other package touched; check-steps 71–76 do not apply (no TSIR/Lean generator input changed).
+- Verdict: approved (train). baseline-only: n/a (full gate is the train's).
+- Scratch (probe script, lake wrapper): reviewer private dir; nothing scratch committed.
+train: ready
