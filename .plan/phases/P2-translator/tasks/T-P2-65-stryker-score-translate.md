@@ -3,7 +3,7 @@ id: T-P2-65
 title: "First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf29-impl-T-P2-65
 claimed_at: 2026-12-01T10:30:13Z
 size: S
