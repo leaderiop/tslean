@@ -27,7 +27,9 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 17 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure |  | M | process | — |
 
 ## 3. External waits
 
@@ -35,7 +37,6 @@ _None._
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P0-69 | `claimed` | wf19-impl-T-P0-69 | T-TRK-29 |
 | T-P2-36 | `claimed` | wf23-impl-T-P2-36 | T-FLOW-31, T-FLOW-32, T-BLT-37, T-VAL-08, T-OUT-24, T-OUT-26 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
