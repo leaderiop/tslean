@@ -3,7 +3,7 @@ id: T-OUT-23
 title: "A long else-if ladder or || chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused"
 phase: OUT
 lane: translate
-status: review
+status: done
 owner: wf16-impl-T-OUT-23
 claimed_at: 2026-11-30T22:09:20Z
 size: M
@@ -156,3 +156,16 @@ Real programs are far below it (qadi, read-only census of `packages/`: longest `
   - `git diff --stat main...HEAD` → only `touches` paths; trackers untouched.
 - Baseline-only: yes (last full run, unchanged implementation).
 - Open: the `switch` ≥ ~67 cases follow-up is still not filed (not blocking).
+
+### 2026-12-01T02:50Z · wf16-rev-T-OUT-23 · review → done (approved, round 3)
+- Reviewed from the worktree, HEAD 6243b783 on main 64293282, then rebased onto main 53f35a82 (T-FLOW-33 and plan commits; front package only, no overlap with this diff).
+- §9.1: round diff is test-only (`git diff --stat 61b4e9ab HEAD -- packages vitest.config.ts` → only `expression-chain-depth.test.ts` and its fixture); `git diff --stat main...HEAD` → 11 files, all in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F4 (`armsLadder8`: 8 rungs, two-statement arms and final `else`, x ∈ [-1, 9]) and F5 (`bumpSecondOr`, only operand 2 writes back, nested, `#guard`s x = 0, 5, 50) are present as described; the fixture is pinned to `fixtureSource()` by the test's own "input.ts" row. Deviations of round 1 (funs.ts, vitest.config.ts, scale-bound.test.ts, `??`/`&&`/pure chains) stay justified as judged in round 1; no new deviation.
+- §9.2 acceptance re-run: `pnpm vitest run packages/translate/test/expression-chain-depth.test.ts tests/vitest-projects.test.ts` → exit 0, 23 passed (55.7 s).
+- §9.3 mutations (reviewer, `<scratchpad>/wf16-rev-T-OUT-23/rev-mutate3.py`, each judged by the whole new test file, sources restored, `git status` clean): 6 run, 6 KILLED, 0 SURVIVED.
+  - R21 `last: at.else.slice(0, 1)` and R22 `then: at.then.slice(0, 1)`: KILLED by "agrees with Node" (`armsLadder8` `#guard`), the round-2 survivors.
+  - R20 write-back check from `emitted.slice(2)`: KILLED by "the ladder and the chain are nested, and Lean computes the write-backs in order".
+  - N1 match arm index reversed (`some (n-1-k)`): KILLED (emission-shape, order and Node rows). N3 emitted final `else` truncated to its first line: KILLED ("agrees with Node"). N4 each emitted rung block truncated to its first line: KILLED ("agrees with Node").
+- §9.4 cheap gates (green): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (550 valid, 2 stale-tracker warnings by design); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `pnpm vitest run tests/vitest-projects.test.ts packages/translate/test/{long-function-body,elaboration-depth-spec,name-capture,conversion-point-guard}.test.ts packages/cli/test/scale-bound.test.ts` → 59 passed.
+- §9.5: rebased onto main 53f35a82; reviewer duty R4: the task lists no regenerated artifact (goldens and corpus byte-identical above; digest inputs unchanged), nothing regenerated. Full `pnpm check` (worktree, tree a686dd025130e98d5ada27ba8b625b3b1a10461e) → exit 0, "run-check: all steps passed"; vitest 3 failed | 12293 passed (12296), the 3 KNOWN-FAILURE `evaluate-decision.differential` tests only; ratchet 0 unexpected (load 3.79 5.52 6.51 at the end).
+- Baseline-only: yes
+- Open: the `switch` ≥ ~67 cases follow-up remains unfiled (agreed fair, non-blocking).
