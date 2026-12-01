@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: in-progress
+status: blocked
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
@@ -108,3 +108,44 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T06:55Z · wf18-impl-T-P6-27 · in-progress → blocked
+- Did: clause (e) in the front-end (`packages/front/src/lower/context.ts` `flagEvidence`; `lower/expr.ts` `uncheckedIndexReadType`/`useTakesAbsent`, `keyPresenceRefusal`, the `checkMergeSource` refusal; `diagnostics.ts` `TSL-E246`); `compilerOptionAssumptions` and `LoadedProject.assumptions` deleted from `project.ts`; spec EL-COMP-008 1.56 (row `TSL-E246`), EL-COMP-013 1.14, spec/README 1.262 (CCR-EL-266); test matrix `packages/front/test/flag-dependent-types.test.ts`; `project.test.ts` updated; TSIR goldens and Lean corpus regenerated. Commits ca3ceb3d, d305a7c7.
+- Inventory (construct · lowering site · flag · treatment, flag off; flag on: unchanged, the clause is not consulted):
+  - `a[i]`, `s[i]` (array / string index read) · `lower/expr.ts` `lowerElementAccess` · nUIA · option-typed (the flag-on TSIR, byte-identical) when the use takes `undefined`: left of `??`, operand of `===`/`!==`, operand of `!` (nonNull assumption as with the flag on), contextual type `T | undefined` (return, argument, optional field); otherwise `TSL-E246` at the read, including the initializer of a declaration and an assignment value (the checker narrows the variable to the weakened element type there: `const y: number | undefined = xs[i]; return y` returned `y` at `number`); unchanged when the checker type already admits `undefined` (element `T | undefined`, optional-chain receiver), for a tuple member, and for a deferred type refusal.
+  - element places `xs[i] = v`, `xs[i] += 1` · `lower/stmt.ts` `placeOf` · nUIA · unchanged: refused `TSL-E314`/`TSL-E215` under both flags, so the read is never emitted.
+  - array destructuring `const [a] = xs` · stmt · nUIA · unchanged: `TSL-E230` under both flags.
+  - index-signature reads `o[k]`, `o.k` on `Record<string, V>` / `{ [k: string]: V }` · `types.ts` · nUIA · unchanged: the type is refused `TSL-E104`/`TSL-E106` under both flags.
+  - `in` · `lowerBinary` · eOPT · unchanged: `TSL-E201` under both flags. `for…in`: `TSL-E233`.
+  - `Object.keys`/`values`/`entries`/`hasOwn`/`getOwnPropertyNames`/`getOwnPropertyDescriptor(s)`/`assign`, `.hasOwnProperty`/`.propertyIsEnumerable` · `lowerCall` (opaque `extCall`) · eOPT · `TSL-E246` at the call when an observed operand's type declares an optional property (any union member); a type without one is unchanged.
+  - object spread merged over earlier sources (`spreadMerge`) · `checkMergeSource` · eOPT · `TSL-E246` for a source with an optional key (after the flag-independent `TSL-E216` for `k?: T | undefined`).
+  - `{ ...p, b: 1 }` (`spreadUpdate`), `Partial<P>` value reads, `o.f === undefined`, `o.f ?? d` · eOPT · unchanged: value reads keep their meaning, and the DRT comparator already equates an absent optional field with one holding `undefined` (EL-COMP-009, `packages/drt/src/compare.ts`).
+  - schema literal `compilerOption` · `packages/tsir/src/schema.ts` · kept: removing a kind is `tsir/1` (EL-COMP-005 §8); no producer emits it; touches narrowed at claim to drop schema.ts/spec 005 (commit 83bee742 on main).
+- Acceptance:
+  - `npx vitest run packages/front/test/flag-dependent-types.test.ts packages/front/test/project.test.ts` → exit 0, 49 passed
+  - DRT agreement test: NOT DONE (blocked, see below; the home is the existing spawning `packages/translate/test/index-semantics.test.ts`, whose `unchecked/` rows assert today's narrowing and must be rewritten; `vitest.config.ts` is T-P6-28's, so no new spawning file)
+  - `grep -rn "compilerOption" packages/front/src` → hits only the tsconfig key `compilerOptions` (specs.ts:663, specs.ts:792, lower/module.ts:169,176,334); the criterion cannot be met as written. `grep -rnw compilerOption packages/front/src` → exit 1, no hit. No committed TSIR, report or digest carried `a:compilerOption` before or after (the assumption lived only on `LoadedProject`).
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` and `scripts/gen-corpus-lean.mjs` → exit 0, regenerated and committed; digest, check-step 80: not run (blocked)
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 196 links OK; 258 registered, 258 cited)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (5 warnings: append-only/regenerated overlaps)
+  - `npx vitest run packages/front` → exit 1: 7 failed / 7224 passed, all in files outside touches (below)
+  - `pnpm check` → deferred to §9 step 5 (never reached: blocked)
+- Tree: 5ba4ae3e269fe5e6876baff45465d1e0eec45c4d; base 83bee742
+- Baseline-only: no (not run)
+- Probes: implementer mutations not run (blocked before review)
+- Regenerated artifacts: TSIR goldens (4 modules + manifest) and Lean corpus changed; digest not regenerated
+- Flakes: none
+- Evidence: `.tmp/proofs-build.log`, `.tmp/front-suite.log` in the worktree (scratch); `.tmp/flagprobe/` (tsc with both flags on)
+- Deviations:
+  1. Touches narrowed at claim (§3.4; claim commit 83bee742): the broad test/translate/census/DRT-pin globs overlapped in-flight T-P0-69, T-P2-26, T-P6-28, T-TRK-40, and V10 against T-TRK-29/T-FLOW-32/T-BLT-22.
+  2. `===`/`!==` take an absent element whatever the other operand (`undefined` equals only `undefined` in both JavaScript and the model), wider than "compared to `undefined`".
+- Open (§10, the plan is wrong; this is the block):
+  - **Instruction 6's premise is false.** "the committed corpus config has both flags on": `fixtures/tsconfig.json` (the P2/P4 corpus, `CORPUS.tsconfig`) sets neither `noUncheckedIndexedAccess` nor `exactOptionalPropertyTypes`. With both on, `tsc` reports 4 errors (2 × TS2322, TS2345, TS2538 in `fixtures/apps/json-get-by-path.ts` and `fixtures/apps/simplify-policy.ts`), so by D-13's switch rule the corpus stays flags-off and clause (e) applies to it.
+  - Moved corpus declarations (manifest): refused `TSL-E246` `apps/field-path-project.ts#grantsWhole` (`(tail.length === 1 ? tail[0] : "")`), `apps/field-path-shape.ts#shapeOf` (`const terminal = segments[segments.length - 1]`), `apps/policy-relationship-signature.ts#hasRelationship` and `#hasSignature` (spread merge of `depthKey`/`fieldsKey` results with optional keys), `apps/simplify-policy.ts#simplify` (`flattened[0]` returned as `Policy`); `apps/field-path-shape.ts#compareFieldPaths` `TSL-E217` (uses `shapeOf`); `groupByHead` in `field-path-project.ts` and `group-by-head.ts` `TSL-E313` → `TSL-E246`; `samePath`/`isStrictPrefix` now read `getIndex` option-typed instead of `getDM`-narrowing (sound: they were model failures out of range); the `a:realm.6.simplify.1` reliance is gone.
+  - Proofs: `lake build` of `TsLeanProofs.FieldPathProject`, `.FieldPathShape`, `.PolicyRelationshipSignature`, `.SimplifyPolicy` fails (17/35/24/63 errors; those files hold 10/46/16/31 theorems); `.GroupByHead` builds. Check-step 76 would fail, and R3 blocks a merge where theorems leave PROVEN unless the acceptance names them.
+  - Front tests outside touches that encode the old flag-off behaviour: `lower-panic.test.ts` (5 new contained adapter reads need fixture coverage), `ownership-corpus.test.ts` (E313-local-builder-vanishes → TSL-E246 first; `fixtures/ownership/tsconfig.json` is flags-off), `ownership-integration.test.ts` (corpus census, realm-6 count), `receiver-mutation.test.ts` (groupByHead E313 → E246), `specs.test.ts` and `spec-libcall-guard.test.ts` (`test/support/specs-fixture.ts` builds a LowerContext with `program: undefined`). Not yet run but flags-off by config: translate `index-semantics` (`unchecked/`), `flow-conversions` (`unchecked/`), `index-eval-order`; CLI fixtures `analyze-*`, `fixtures/analyze-claims`, and the many CLI tests with inline `{ strict: true }` tsconfigs; the corpus digest (`verify.test.ts`) and `.reports/tsl/drt/pr.json` (held by T-P2-26).
+- Next (unblocking condition, a plan decision for the orchestrator/owner; not mine to take):
+  - (A) Keep the plan's premise: turn both flags on in `fixtures/tsconfig.json` (and `fixtures/ownership`, the CLI/translate `unchecked` fixtures as appropriate) after fixing the 4 `tsc` errors in the two fixtures. qadi itself runs with both flags on, but these fixtures are qadi copies, and a fixture deviation needs its own provenance/gate (fixtures/README). The corpus TSIR still changes (index reads become option-typed by the checker), so the FieldPathShape proofs still need review; or
+  - (B) Accept clause (e) on the flags-off corpus: amend T-P6-27 (or file follow-ups it depends on) to name the theorem losses in its acceptance and add `proof/TsLeanProofs/{FieldPathProject,FieldPathShape,PolicyRelationshipSignature,SimplifyPolicy}.lean`, the front/translate/CLI tests listed above, `test/support/specs-fixture.ts`, the digest and the DRT pin to touches (the DRT pin after T-P2-26 lands).
+  - Either way the acceptance line `grep -rn "compilerOption" packages/front/src → no hit` should read `grep -rnw compilerOption`.
+  - The branch `tsl/T-P6-27-clause-e-flag-types` holds the finished mechanism; resume from it once the decision is made.
