@@ -3,7 +3,7 @@ id: T-PS-24
 title: "Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010)"
 phase: PS
 lane: smt
-status: review
+status: in-progress
 owner: wf17-impl-T-PS-24
 claimed_at: 2026-12-01T01:35:52Z
 size: M
@@ -109,3 +109,21 @@ Harness CC-P3 (template T-5) accepts an ADR only when its behavior, invariant **
   4. The timeout scenario uses `--timeout 1` (Instructions 2): deterministic because the driver races each check against a 4 ms wall clock and the first check alone waits for the solver's WebAssembly start-up (tens of ms; later checks queue behind it); load only makes it surer. The step accepts either timeout wording (`timeout after 1ms` or `solver returned unknown (timeout 1ms or undecided)`). A time-independent `unknown` is covered separately (S50, model escape).
 - Open (observations, not filed; for the reviewer/orchestrator): (a) in an `smt-analyze/4` row the confirmation fact IS the verdict word: relabelling an `unconfirmed` row whose `replayStatus` is `ok` as REFUTED and re-summing the summary passes `claimInvariants` and `ts-lean report` headlines it REFUTED (the judges cannot tell forged evidence; the reason prose still says "not confirmed"). (b) a model satisfying `//@ requires x >= 0` was first replayed as `x = -0.5` ("the decoded inputs violate the requires") in a probe (`(x) => x + 1 > x`), and `squareIsNonNegative`'s witness is `-0.5`: the first fraction decoding may drop the model's sign; worth a look in `reify.ts` FRACTION_DECODINGS (outcome still `unconfirmed`, never a false claim).
 - Next: reviewer: §9 steps 1-4, then the single full run; S51 needs Lake (`PATH=$HOME/.elan/bin:$PATH`) like BDD-F13.
+
+### 2026-12-01T03:40Z · wf17-rev-T-PS-24 · review → in-progress (changes requested)
+- Reviewed: branch tsl/T-PS-24-analyze-claim-scenarios at b9a3ff40 (base 6745a611), PROTOCOL §9 steps 1-4; step 5 (rebase + full check) not run because the outcome is a change request.
+- Step 1: the diff stays in `touches` (13 files incl. the task file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1 (fixture outside `fixtures/apps`: `fixtures/tsconfig.json` includes `apps/**/*.ts`), 2 (`--lean-replay off`), 3 (BDD-S51 as the user-visible half of the refusal) and 5 (constant rename) accepted. Deviation 4 (`--timeout 1`): accepted; note the margin is speed-dependent in the *fast* direction: the checks of the timeout run are issued sequentially, one per 4 ms race (6 queries ≈ 24 ms), and all must lose the race before z3-solver's `init()` finishes; measured here `import + init()` ≈ 75 ms (load 7), so the margin is about 2-3x, and adding functions to `claims.ts` shrinks it.
+- Step 2 (acceptance, re-run): `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, 6 passed; `check-registries`, `check-links`, `check-ccr` → exit 0 each; citations present in EL-BEH-003, INV-EL-011/012, EL-RTM §2/§4/§5.
+- Step 3 (reviewer mutations, independent of M1-M3, each run on the whole feature file, restored with `git checkout`):
+  - R1 `judgeSpec`: a `timeout…` unknown query pushes depth 3 instead of `unknown ??=` → killed (1 failed, S49)
+  - R2 `isConfirmed` (analyze.ts) ignores `evidence.confirmed` (ran = confirmed) → killed (3 failed)
+  - R3 `solveOne` skips the escape tier (`if (false)`) → killed (3 failed)
+  - R4 `runTier`: a wall-clock timeout answers `unsat` → killed (1 failed, S49)
+  - R5 smt `claimInvariants` compares only `summary.functions` → killed (1 failed, S51)
+  - **R6 `judgeSpec`: `depths.push(q.depth)` → `depths.push(q.depth - 1)` (a function BOUNDED at depth 3 judged BOUNDED(2)) → SURVIVED (6 passed)**
+  - T1 feature S46 expected `"true"` → `"false"` → killed; T2 forge step writes nothing → killed (S51); T3 timeout step drops `--timeout` → killed (S49)
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (stale-tracker warning, by design on a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 0, 39 passed; `npx vitest run --project gherkin` → 0, 6 files, 37 passed.
+- Findings (to fix before re-review):
+  - [ ] F1 (R6 survivor; Deliverable 3 "BOUNDED(N) at the smallest depth"): BDD-S48 asserts only the per-query rows' `depth`, which is the solver's fact (`plainFacts(s)` in analyze.ts), not the judged level. The judged BOUNDED(N) of the function is user-visible only in `ts-lean report` (`declarations[].spec.headline` = `{"level":"BOUNDED","depth":3}` for `v:claims.ts#flagAsBit`, and for `countIsNonNegative`), and no scenario asserts it, so a wrong N from `claims.ts` `judgeSpec` passes every scenario. Add a step that asserts the combined (judged) level, e.g. in BDD-S51 (which already runs `report`) or a report run in S48: `the combined spec level of "flagAsBit" is BOUNDED at depth 3` reading `headline.level` and `headline.depth`; then show R6 is killed. Also correct the AnalyzeSteps.ts header claim "a wrong judgement in packages/cli/src/claims.ts fails a scenario" if any judged fact remains unasserted.
+  - [ ] F2 (PROTOCOL §6 step 5): the two observations in "Open" are discovered gaps and were left unfiled. (b) (a model satisfying `//@ requires x >= 0` decoded as `x = -0.5`: a sign dropped by a fraction decoding in `packages/smt/src/reify.ts`, which loses a refutation) is a candidate soundness-adjacent bug: file it as a task with the probe that reproduces it (plan commit on `main` under the lock), or record the evidence that it is not a bug. For (a) (a relabelled `smt-analyze/4` row passes `claimInvariants`), file it or state why it is by design (the judges cannot authenticate evidence), so the orchestrator does not lose it.
+- Baseline-only: n/a (no full run; change request).
