@@ -3,7 +3,7 @@ id: T-P2-60
 title: "Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf17-impl-T-P2-60
 claimed_at: "2026-12-01T01:34:24Z"
 size: S
