@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 83 |
-| `claimed` | 6 |
+| `todo` | 82 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -364,7 +364,7 @@ Sizes: S = 117, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-25](phases/P6-generality/tasks/T-P6-25-adr-006-types-are-an-input.md) | Amend ADR-EL-006 to "Types are an input" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR | process | M | ★ | — | H-14 | `claimed` | wf18-impl-T-P6-25 |
 | [T-P6-26](phases/P6-generality/tasks/T-P6-26-per-flag-strict-gate.md) | The project gate accepts `strict: true` with a strict-family flag turned off: check each strict-family flag on its own (TSL-E002 per flag) | front | S | ★ | — |  | `done` | wf18-impl-T-P6-26 |
 | [T-P6-27](phases/P6-generality/tasks/T-P6-27-clause-e-flag-dependent-types.md) | Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption | front | L | ★ | T-P6-25, T-P6-26 |  | `todo` | — |
-| [T-P6-28](phases/P6-generality/tasks/T-P6-28-extract-crash-freedom.md) | `ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus | front | M |  | T-P6-01b |  | `todo` | — |
+| [T-P6-28](phases/P6-generality/tasks/T-P6-28-extract-crash-freedom.md) | `ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus | front | M |  | T-P6-01b |  | `claimed` | wf18-impl-T-P6-28 |
 | [T-P6-29](phases/P6-generality/tasks/T-P6-29-census-controls-and-type-input.md) | Generality census: luxon and compare-versions move to a non-scored `controls` group (last rows frozen in retired.md), a per-library type-input line, and the re-measurement of the D-13 corpus | evidence | M | ★ | T-P6-01b, T-P6-26, T-P6-27, T-P6-28, T-P6-04 |  | `todo` | — |
 | [T-P6-30](phases/P6-generality/tasks/T-P6-30-unary-plus.md) | Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214 | front | S |  | T-P6-18 |  | `todo` | — |
 | [T-P6-31](phases/P6-generality/tasks/T-P6-31-default-parameter-values.md) | Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230 | front | M |  | T-P6-02 |  | `todo` | — |
