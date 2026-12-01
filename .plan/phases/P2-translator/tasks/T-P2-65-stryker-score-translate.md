@@ -3,7 +3,7 @@ id: T-P2-65
 title: "First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf30-impl-T-P2-65
 claimed_at: 2026-12-01T10:30:13Z
 size: S
@@ -41,7 +41,7 @@ Land the measurement and the first file: `packages/translate/test/mutation-type-
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
 - [x] the partial package measurement (per-file table) is in the handoff
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -104,3 +104,9 @@ Land the measurement and the first file: `packages/translate/test/mutation-type-
 - §9 step 5: rebased onto `main` b21cbad7 (clean). R4: no regenerated artifact listed or changed. Pre-merge gate = the whole translate suite and cheap gates above, all green. Check-steps: none applies (test-only diff). Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal).
 - `pnpm check` exits 0: for the merge train (§9.1).
 - train: ready
+
+### 2026-12-01T21:10Z · wf30-train-3 · review → done (merge train)
+- Train wf30-train-3 (§9.1), carrying T-P2-65 then T-P2-68, stacked on main cf4997ac by cherry-pick in a detached worktree (both applied cleanly). R4: neither task lists a regenerated artifact; nothing regenerated.
+- full gate: train wf30-train-3, `pnpm check` exit 1 on the stack top d1183e3e, baseline-only: yes. Vitest 4 failed / 12887 passed: the 3 known `evaluate-decision.differential` tests, and `packages/front/test/scale-sweep.test.ts > 10,000 interfaces … within 20 s` (22.2 s under load ~60, a timing load flake in a package neither carried task touches; re-run alone per §11 rule 10 on the same tree: passed, 16.9 s, load 63.72 59.50 51.44). Every other step, including every `scripts/check-steps/*.mjs` module, ok. This ticks the "`pnpm check` exits 0" line.
+- main did not move during the gate (cf4997ac).
+- Status: done.
