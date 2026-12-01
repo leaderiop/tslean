@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -171,3 +171,17 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
   - [ ] Implementer mutation for the fix: drop the new other-argument test → the new rows must be extracted (killed).
 - Not run (bounce before step 4/5): independent mutations beyond the probes above, cheap gate set, rebase, R4, full `pnpm check`.
 - Load during review: 1-min 17–18.
+
+### 2026-12-01T10:55Z · wf19-impl-T-P0-69 (continued by wf28-impl-T-P0-69) · in-progress → review
+- Did (review finding of `ab80ef31`): **[x] blocking, an object holding a method next to the table** — `packages/front/src/lower/module-init.ts` `inertCall(call, use)`: the judged argument `use` must still be no function (`callable`, as before), and every OTHER argument must have a primitive type (`isPrimitive`; a function, or an object holding a method at any depth, could be called with the table as an argument or as `this`). Fixture `module-statements/pkgobj/`: the package gains `visit(v, o)` (`index.js` calls `v.run(o)`); `input.ts` gains the reviewer's rev6 probe in both forms, `visit(V, T_V)` (bare import) and `P.visit(V, T_W)` (`import * as P`). Test (`module-statements.test.ts`, `packageObjectFixture` now also returns Node's `vVal(0)`/`wVal(0)`): `T_V`/`T_W` TSL-E244 and `vVal`/`wVal` TSL-E217 asserted; Node `[vVal(0), wVal(0)]` = `[2, 2]` asserted. Red before the fix (4 rows `extracted`), green after. Spec: EL-COMP-005 §2.1 body ("has no argument that can be a function" → "whose other arguments are all primitives (a function, or an object holding a method at any depth, could be called with the table as an argument or as `this`)"), its 1.23 Change History cell, and the CCR-EL-261 cell of `spec/README.md` narrowed the same way. Inside `touches`.
+- Reviewer probe re-run: `node --experimental-strip-types .tmp/revprobe/run.mts .tmp/rev6` → `T_V`/`T_W` TSL-E244, `vVal`/`wVal` TSL-E217 (as on main).
+- Mutations (`npx vitest run packages/translate/test/module-statements.test.ts`): **drop the new other-argument test** (other arguments back to `callable`, the pre-fix rule) → killed (pkgobj `T_V`/`vVal`/`T_W`/`wVal` extracted); other-argument test removed entirely (`: false`) → killed (same rows). Survivor: drop the `callable` test of the judged argument `use` → 8 passed; justified equivalent on every reachable input: the judged value is a target only through `inertTable`, a `const` whose initializer is an object literal of data properties none of which can be a function, so the value is never a function at run time; the test only refuses a table whose DECLARED type is `any`/`unknown` (conservative, kept as before the fix).
+- Qadi delta (re-run, `node --experimental-strip-types packages/cli/src/main.ts extract --project /home/yopu/Project/Perso/qadi/packages/core/tsconfig.src.json --json`, qadi @ a3ac039a, exit 1 = refusals present): **51 of 991 extracted** (unchanged: base 46 → 51); `CACHE_OUTCOMES_BY_OUTCOME`, `EVALUATION_ERROR_TAGS_BY_TAG`, `PORT_NAMES_BY_NAME`, `PREDICATE_PORT_NAMES_BY_NAME`, `DECISIVE_EFFECT_BY_COMBINING` extracted; TSL-E244 8 (unchanged). qadi's `Object.hasOwn(T, v)` (string `v`) and `Record.keys(T)` stay inert.
+- Rebased onto main `d3fa4486` (17 commits). Only conflict: the `spec/README.md` Change History cell; kept every main entry, the CCR-EL-261 entry is now labelled 1.268 and Revision bumped 1.267 → 1.268.
+- Acceptance:
+  - [x] probes refused or agreeing with Node: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed.
+  - [x] qadi rows: as above.
+  - [ ] `pnpm check` exits 0 — deferred to §9 step 5 (no §7 exception).
+- Pre-review gate (on the rebased tree): `npx vitest run packages/front` → exit 0, 99 files, 7209 passed; `npx vitest run packages/translate` → exit 0, 98 files, 1154 passed; check-steps one at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): 71-census-freshness 0 ("qadi.json is fresh (49/986 …, qadi @ a3ac039a)", census unchanged), 71-tsir-determinism 0, 72-tsir-goldens 0 (51 byte-identical), 73-assumptions 0 (50 modules, 0 undeclared). Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 "front hygiene: ok"; `node scripts/check-plan.mjs` 0 (584 valid, 10 warnings: stale trackers by design and active-overlap warnings of other tasks); `check-registries`/`check-links`/`check-ccr` 0 (264 registered, 264 cited); fixture `tsc --noEmit` for `pkgobj/` with the package installed 0. No tracker diff on the branch.
+- Flakes: none. Load 1-min 22–33 during the runs.
+- Next: reviewer re-runs §9.
