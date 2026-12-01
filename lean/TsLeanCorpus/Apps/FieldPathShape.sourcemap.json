@@ -48,22 +48,8 @@
     },
     {
       "kind": "function",
-      "lean": "TsLeanCorpus.Apps.FieldPathShape.compareFieldPaths",
-      "leanLine": 98,
-      "spanSource": "tsir",
-      "ts": {
-        "column": 34,
-        "end": 2967,
-        "file": "apps/field-path-shape.ts",
-        "line": 63,
-        "start": 2873
-      },
-      "tsirId": "v:apps/field-path-shape.ts#compareFieldPaths"
-    },
-    {
-      "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.compareShapes",
-      "leanLine": 59,
+      "leanLine": 57,
       "spanSource": "tsir",
       "ts": {
         "column": 30,
@@ -77,7 +63,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.isStrictPrefix",
-      "leanLine": 48,
+      "leanLine": 47,
       "spanSource": "tsir",
       "ts": {
         "column": 24,
@@ -91,7 +77,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.parseFieldPath",
-      "leanLine": 77,
+      "leanLine": 75,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -115,23 +101,38 @@
         "start": 1784
       },
       "tsirId": "v:apps/field-path-shape.ts#samePath"
+    }
+  ],
+  "module": "apps/field-path-shape.ts",
+  "refused": [
+    {
+      "codes": [
+        "TSL-E217"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2967,
+        "file": "apps/field-path-shape.ts",
+        "line": 63,
+        "start": 2840
+      },
+      "tsirId": "v:apps/field-path-shape.ts#compareFieldPaths"
     },
     {
-      "kind": "function",
-      "lean": "TsLeanCorpus.Apps.FieldPathShape.shapeOf",
-      "leanLine": 81,
-      "spanSource": "tsir",
+      "codes": [
+        "TSL-E246"
+      ],
+      "reporter": "front",
       "ts": {
-        "column": 24,
+        "column": 1,
         "end": 1765,
         "file": "apps/field-path-shape.ts",
         "line": 29,
-        "start": 1403
+        "start": 1380
       },
       "tsirId": "v:apps/field-path-shape.ts#shapeOf"
     }
   ],
-  "module": "apps/field-path-shape.ts",
-  "refused": [],
   "version": "tsl-map/1"
 }

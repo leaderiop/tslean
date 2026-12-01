@@ -226,6 +226,11 @@ export const CODES = {
     title: "`using` / `await using` in a function body",
     hint: "Use a `const` and call the disposal yourself: `using` disposes its value (and `await using` awaits the disposal) when the block ends, and the model does not run that.",
   },
+  "TSL-E246": {
+    block: "expr",
+    title: "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens",
+    hint: "Turn the flag on, or write the read so its use takes `undefined` (`xs[i] ?? d`, an annotation `T | undefined`), or observe a declared field's value instead of its key's presence (ADR-EL-006 clause (e)).",
+  },
   "TSL-E251": {
     block: "expr",
     title: "Generator function is not owned by a registered block entry",

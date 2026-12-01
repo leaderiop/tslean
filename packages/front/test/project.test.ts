@@ -71,7 +71,7 @@ describe("TypeScript project loader", () => {
       errorCodes: loaded.errors.map(({ code }) => code),
       sourceFileNames: loaded.sourceFiles.map(({ fileName }) => fileName),
       strict: loaded.options.strict,
-      assumptionIds: loaded.assumptions.map(({ id }) => id),
+      loadedKeys: Object.keys(loaded).sort(),
       timings: loaded.timings,
     }))
     const baselinePairs = baseline.map(({ file, code }) => `${file}:${code}`).sort()
@@ -82,10 +82,9 @@ describe("TypeScript project loader", () => {
     expect(summary.sourceFileNames.length).toBeGreaterThan(0)
     expect(summary.sourceFileNames.every((fileName) => fileName.includes("/fixtures/apps/"))).toBe(true)
     expect(summary.strict).toBe(true)
-    expect(summary.assumptionIds).toEqual([
-      "a:compilerOption:noUncheckedIndexedAccess",
-      "a:compilerOption:exactOptionalPropertyTypes",
-    ])
+    // ADR-EL-006 clause (e), T-P6-27: the fixtures run with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`
+    // off, and the loader records no assumption for it (the constructs those flags weaken are lowered or refused per site).
+    expect(summary.loadedKeys).not.toContain("assumptions")
     expect(summary.timings.programOpenMs).toBeGreaterThanOrEqual(0)
     expect(summary.timings.diagnosticsMs).toBeGreaterThanOrEqual(0)
   })
@@ -110,17 +109,15 @@ describe("TypeScript project loader", () => {
     expect(summary.advisory).toEqual([])
   })
 
-  it("refuses a project without strict and records recommended-option assumptions", () => {
+  it("refuses a project without strict, and records no compiler-option assumption", () => {
     const project = temporaryProject("export const value = 1\n", { noEmit: true, types: [] })
-    const summary = withProject(project, ({ errors, assumptions }) => ({ errors, assumptions }))
+    const summary = withProject(project, (loaded) => ({ errors: loaded.errors, keys: Object.keys(loaded) }))
 
     expect(summary.errors).toEqual([
       expect.objectContaining({ code: "TSL-E002", span: expect.objectContaining({ file: "tsconfig.json" }) }),
     ])
-    expect(summary.assumptions.map(({ id }) => id)).toEqual([
-      "a:compilerOption:noUncheckedIndexedAccess",
-      "a:compilerOption:exactOptionalPropertyTypes",
-    ])
+    // ADR-EL-006 clause (e), T-P6-27: `noUncheckedIndexedAccess` / `exactOptionalPropertyTypes` off is not an assumption.
+    expect(summary.keys).not.toContain("assumptions")
   })
 
   // ADR-EL-006 clause (a), T-P6-26: `strict: true` is not enough; every flag `strict` turns on must stay on.

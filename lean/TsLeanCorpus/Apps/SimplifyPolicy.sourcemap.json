@@ -179,23 +179,24 @@
         "start": 3680
       },
       "tsirId": "v:apps/simplify-policy.ts#flattenOneAnyOf"
-    },
+    }
+  ],
+  "module": "apps/simplify-policy.ts",
+  "refused": [
     {
-      "kind": "function",
-      "lean": "TsLeanCorpus.Apps.SimplifyPolicy.simplify",
-      "leanLine": 260,
-      "spanSource": "tsir",
+      "codes": [
+        "TSL-E246"
+      ],
+      "reporter": "front",
       "ts": {
-        "column": 25,
-        "end": 5652,
+        "column": 1,
+        "end": 5653,
         "file": "apps/simplify-policy.ts",
         "line": 95,
-        "start": 4339
+        "start": 4315
       },
       "tsirId": "v:apps/simplify-policy.ts#simplify"
     }
   ],
-  "module": "apps/simplify-policy.ts",
-  "refused": [],
   "version": "tsl-map/1"
 }

@@ -1,7 +1,7 @@
 import { pushAll } from "@ts-lean/tsir"
 // @ts-expect-error The workspace deliberately carries only the Node declarations used by production packages.
 import { basename, dirname, relative, resolve } from "node:path"
-import type { Assumption, Diagnostic, SourceSpan } from "@ts-lean/tsir"
+import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 
 import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { relativeToRoot } from "./span.ts"
@@ -62,7 +62,6 @@ export interface LoadedProject {
   readonly errors: ReadonlyArray<ProjectError>
   readonly advisory: ReadonlyArray<ProjectAdvisory>
   readonly options: CompilerOptions
-  readonly assumptions: ReadonlyArray<Assumption>
   readonly timings: ProjectTimings
 }
 
@@ -170,26 +169,6 @@ function advisoryFromTypeScript(
 
 function configSpan(tsconfig: string, repoRoot: string): SourceSpan {
   return { file: configFile(tsconfig, repoRoot), start: 0, end: 0, line: 1, column: 1 }
-}
-
-function compilerOptionAssumptions(
-  options: CompilerOptions,
-  tsconfig: string,
-  repoRoot: string,
-): ReadonlyArray<Assumption> {
-  const span = configSpan(tsconfig, repoRoot)
-  const assumptions: Array<Assumption> = []
-  for (const option of ["noUncheckedIndexedAccess", "exactOptionalPropertyTypes"] as const) {
-    if (options[option] !== true) {
-      assumptions.push({
-        id: `a:compilerOption:${option}`,
-        k: "compilerOption",
-        span,
-        note: `${option} is not enabled; translated types retain this compiler-option assumption.`,
-      })
-    }
-  }
-  return assumptions
 }
 
 /** The TypeScript strict family: every option `strict: true` turns on, sorted. ADR-EL-006 clause (a): TSIR soundness
@@ -380,7 +359,6 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         advisoryFromTypeScript(diagnostic, program, repoRoot, tsconfig),
       ),
       options,
-      assumptions: compilerOptionAssumptions(options, tsconfig, repoRoot),
       timings: { programOpenMs, diagnosticsMs },
     }
     return use(loaded)

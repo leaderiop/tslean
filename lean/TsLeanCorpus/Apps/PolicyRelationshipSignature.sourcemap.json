@@ -84,14 +84,6 @@
     },
     {
       "kind": "type",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128",
-      "leanLine": 35,
-      "spanSource": null,
-      "ts": null,
-      "tsirId": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128"
-    },
-    {
-      "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449",
       "leanLine": 25,
       "spanSource": null,
@@ -143,7 +135,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.depthKey",
-      "leanLine": 148,
+      "leanLine": 134,
       "spanSource": "tsir",
       "ts": {
         "column": 18,
@@ -157,7 +149,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.fieldsKey",
-      "leanLine": 156,
+      "leanLine": 142,
       "spanSource": "tsir",
       "ts": {
         "column": 19,
@@ -167,34 +159,6 @@
         "start": 2444
       },
       "tsirId": "v:apps/policy-relationship-signature.ts#fieldsKey"
-    },
-    {
-      "kind": "function",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.hasRelationship",
-      "leanLine": 164,
-      "spanSource": "tsir",
-      "ts": {
-        "column": 32,
-        "end": 2789,
-        "file": "apps/policy-relationship-signature.ts",
-        "line": 56,
-        "start": 2578
-      },
-      "tsirId": "v:apps/policy-relationship-signature.ts#hasRelationship"
-    },
-    {
-      "kind": "function",
-      "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.hasSignature",
-      "leanLine": 169,
-      "spanSource": "tsir",
-      "ts": {
-        "column": 29,
-        "end": 3958,
-        "file": "apps/policy-relationship-signature.ts",
-        "line": 88,
-        "start": 3670
-      },
-      "tsirId": "v:apps/policy-relationship-signature.ts#hasSignature"
     }
   ],
   "module": "apps/policy-relationship-signature.ts",
@@ -212,6 +176,34 @@
         "start": 4113
       },
       "tsirId": "v:apps/policy-relationship-signature.ts#hasCustom"
+    },
+    {
+      "codes": [
+        "TSL-E246"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 2789,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 56,
+        "start": 2547
+      },
+      "tsirId": "v:apps/policy-relationship-signature.ts#hasRelationship"
+    },
+    {
+      "codes": [
+        "TSL-E246"
+      ],
+      "reporter": "front",
+      "ts": {
+        "column": 1,
+        "end": 3958,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 88,
+        "start": 3642
+      },
+      "tsirId": "v:apps/policy-relationship-signature.ts#hasSignature"
     }
   ],
   "version": "tsl-map/1"

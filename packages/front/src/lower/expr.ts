@@ -30,7 +30,7 @@ import { exactLiteralText, staticPropertyKey } from "./literal-text.ts"
 import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMember, refuseEffectMember } from "../adapters/effect.ts"
 import { realmOperationRefusal } from "../ownership/realm.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
-import { bindLocal, findEmbeddedDiagnostic, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -372,8 +372,117 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   }
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
-  const type = deferredType(typeAt(ctx, node))
+  const checked = deferredType(typeAt(ctx, node))
+  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked)
+  if (type !== checked && "code" in type) return type
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+/** ADR-EL-006 clause (e) with `noUncheckedIndexedAccess` off (T-P6-27): the checker types `xs[i]` and `s[i]` as the
+ * element, where JavaScript reads `undefined` out of range, so that type is not evidence. The read is lowered from the
+ * model instead: option-typed exactly as with the flag on (EL-COMP-014: out of range is `none`) where its use takes the
+ * absent value ({@link useTakesAbsent}), and refused `TSL-E246` where the use needs the element (no in-range obligation
+ * exists yet: a later ADR-EL-001 construct). The type is kept as it is when the checker's type already admits
+ * `undefined` (an element `T | undefined`, an optional-chain receiver), when the receiver is a tuple (a fixed member is
+ * not read through an index signature), and when it is a deferred refusal (the declaration is refused anyway). */
+function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, type: TsirType): TsirType | Diagnostic {
+  if ("code" in type) return type
+  const decls = declarations(ctx.types)
+  const receiver = unaliased(arr.type.k === "option" ? arr.type.some : arr.type, decls)
+  if (receiver.k === "tuple") return type
+  const element = unaliased(type, decls)
+  if ((element.k === "option" && element.none === "undef") || element.k === "undef" || element.k === "void") return type
+  if (element.k !== "option" && useTakesAbsent(ctx, node)) return { k: "option", some: type, none: "undef" }
+  return refuseExpr(
+    ctx,
+    "TSL-E246",
+    node,
+    "an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range",
+  )
+}
+
+/** The use of an index read takes the absent value `undefined` as JavaScript produces it, so the option-typed read means
+ * what JavaScript does: the left operand of `??`, an operand of a strict comparison `===`/`!==`, the
+ * operand of a non-null assertion `!` (recorded as an assumption, as with the flag on), or a position whose contextual
+ * type admits `undefined` (a return, an argument, an optional field). Not the initializer of a declaration nor the value
+ * of an assignment, even when the declared type admits `undefined`: the checker narrows the variable to the value's
+ * (weakened) type there, so a later read of it would rest on that type. Parentheses are looked through. */
+function useTakesAbsent(ctx: LowerContext, node: Node): boolean {
+  let site = node
+  let parent = certain(() => ctx.adapter.parentOf(site))
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
+    site = parent
+    parent = certain(() => ctx.adapter.parentOf(site))
+  }
+  if (parent?.kind === SyntaxKind.NonNullExpression) return true
+  if (parent?.kind === SyntaxKind.BinaryExpression) {
+    const view = parent as unknown as { operatorToken: { kind: SyntaxKind }; left: Node; right: Node }
+    const operator = view.operatorToken.kind
+    if (operator === SyntaxKind.QuestionQuestionToken) return sameNode(view.left, site)
+    // A strict comparison reads the absent element as JavaScript does: `undefined` equals only `undefined`, so an
+    // out-of-range read compared with an element is unequal in both, and compared with `undefined` (or an option that
+    // is `none`) equal in both.
+    if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken) return true
+    // An assignment narrows its target to the type of the value (the weakened element type): a later read of the
+    // target would rest on it, whatever the target's declared type.
+    if (operator === SyntaxKind.EqualsToken) return false
+  }
+  // The initializer of a declaration narrows the declared variable the same way.
+  if (parent?.kind === SyntaxKind.VariableDeclaration) return false
+  const contextual = contextualType(ctx, site)
+  if (contextual === undefined) return false
+  const resolved = unaliased(contextual, declarations(ctx.types))
+  return resolved.k === "option" && resolved.none === "undef"
+}
+
+/** The ES members that observe which keys an object has (static members of `Object` read their arguments, the instance
+ * members of `Object.prototype` their receiver): the observations clause (e) names for `exactOptionalPropertyTypes`. */
+const KEY_PRESENCE_STATIC: ReadonlySet<string> = new Set(["keys", "values", "entries", "hasOwn", "getOwnPropertyNames", "getOwnPropertyDescriptor", "getOwnPropertyDescriptors", "assign"])
+const KEY_PRESENCE_INSTANCE: ReadonlySet<string> = new Set(["hasOwnProperty", "propertyIsEnumerable"])
+
+/** ADR-EL-006 clause (e) with `exactOptionalPropertyTypes` off (T-P6-27): an optional property `k?: T` may then be
+ * present with the value `undefined`, and the model has one absent value (an `Option` field, EL-COMP-005), so an
+ * observation of key presence (`Object.keys`/`values`/`entries`, `Object.hasOwn`, `Object.assign`, `hasOwnProperty`, …)
+ * on a value whose type declares an optional property has no meaning in the model: refused `TSL-E246` at the call.
+ * A value read (`o.k === undefined`) keeps its meaning. `undefined` when the call is not such an observation. */
+function keyPresenceRefusal(ctx: LowerContext, node: Node, ref: BuiltinRef | undefined, callee: Node, args: readonly Node[]): Diagnostic | undefined {
+  if (ref === undefined || ref.owner !== "Object") return undefined
+  const observed =
+    ref.placement === "static" && KEY_PRESENCE_STATIC.has(ref.member)
+      ? args
+      : ref.placement === "instance" && KEY_PRESENCE_INSTANCE.has(ref.member) && callee.kind === SyntaxKind.PropertyAccessExpression
+        ? [(callee as unknown as { expression: Node }).expression]
+        : []
+  for (const operand of observed) {
+    const optional = optionalPropertyName(ctx, operand)
+    if (optional !== undefined) {
+      return refuseExpr(
+        ctx,
+        "TSL-E246",
+        node,
+        `\`${ref.spelledOwner === "ObjectConstructor" ? "Object." : "."}${ref.member}\` observes key presence on a value whose optional property \`${optional}\` may hold an explicit undefined, with \`exactOptionalPropertyTypes\` off (indistinguishable from an absent key in the model)`,
+      )
+    }
+  }
+  return undefined
+}
+
+/** The name of the first optional property the checker's type of `node` declares (in any member of a union), or
+ * `undefined` when it declares none. */
+function optionalPropertyName(ctx: LowerContext, node: Node): string | undefined {
+  const type = certain(() => ctx.adapter.typeAt(node))
+  if (type === undefined) return undefined
+  for (const part of certain(() => ctx.adapter.unionParts(type)) ?? []) {
+    for (const property of certain(() => ctx.adapter.properties(part)) ?? []) {
+      if (ctx.adapter.symbolFacts(property).has("optional")) return ctx.adapter.symbolName(property)
+    }
+  }
+  return undefined
+}
+
+/** The same syntax node: identity, or the same kind over the same source range (a view may wrap a node twice). */
+function sameNode(a: Node, b: Node): boolean {
+  return a === b || (a.kind === b.kind && a.pos === b.pos && a.end === b.end)
 }
 
 /** An element access `o[e]` on a record (or a tagged union) reads the field
@@ -530,6 +639,11 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (ref !== undefined && ref.owner === "Object" && ref.member === "is" && ref.placement === "static") {
     return refuseExpr(ctx, "TSL-E207", node, "Object.is")
   }
+
+  // ADR-EL-006 clause (e) with `exactOptionalPropertyTypes` off (T-P6-27): a key-presence observation of a value with
+  // an optional property, by resolved origin.
+  const presence = flagEvidence(ctx).optionalPresence ? undefined : keyPresenceRefusal(ctx, node, ref, callee, view.arguments)
+  if (presence !== undefined) return presence
 
   // Realm operations refuse before anything else touches the call (T-BUG-05,
   // T-P3-12, T-BLT-05, spec 007 §10): the catalogue row's `facts.realm`.
@@ -1351,6 +1465,16 @@ function checkMergeSource(ctx: LowerContext, node: Node, value: TsirExpr): Diagn
         "TSL-E216",
         node,
         `object spread of a source whose optional key \`${ctx.adapter.symbolName(property)}\` may hold an explicit undefined (indistinguishable from an absent key)`,
+      )
+    }
+    // ADR-EL-006 clause (e) (T-P6-27): with `exactOptionalPropertyTypes` off, `k?: T` itself admits an explicit
+    // `undefined`, which overrides an earlier source in JavaScript; the declared type is not evidence that it cannot.
+    if (!flagEvidence(ctx).optionalPresence) {
+      return refuseExpr(
+        ctx,
+        "TSL-E246",
+        node,
+        `object spread of a source whose optional key \`${ctx.adapter.symbolName(property)}\` may hold an explicit undefined with \`exactOptionalPropertyTypes\` off (indistinguishable from an absent key in the model)`,
       )
     }
   }

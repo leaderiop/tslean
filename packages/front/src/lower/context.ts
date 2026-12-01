@@ -107,6 +107,33 @@ export function moduleDeclId(ctx: LowerContext, node: Node, shorthand?: Node): D
   return valueDeclId(ctx.repoRoot, (file as SourceFile).fileName, name)
 }
 
+/** ADR-EL-006 clause (e) (T-P6-27): which checker types the two compiler flags outside the strict family make evidence.
+ * `indexReads` is `noUncheckedIndexedAccess`: with it off the checker types an index read `xs[i]` as the element, where
+ * JavaScript reads `undefined` out of range. `optionalPresence` is `exactOptionalPropertyTypes`: with it off an optional
+ * property `k?: T` may be present with the value `undefined`, so its type does not tell a present key from an absent
+ * one. A flag that is off is never an assumption: each construct that would rest on the weakened type is lowered from
+ * the model or refused at its site (`TSL-E246`). */
+export interface FlagEvidence {
+  readonly indexReads: boolean
+  readonly optionalPresence: boolean
+}
+
+const flagEvidenceByProgram = new WeakMap<object, FlagEvidence>()
+
+/** The {@link FlagEvidence} of the context's program, read once per program from the options the checker runs with. */
+export function flagEvidence(ctx: LowerContext): FlagEvidence {
+  const key = ctx.program as unknown as object
+  const known = flagEvidenceByProgram.get(key)
+  if (known !== undefined) return known
+  const options = ctx.program.getCompilerOptions()
+  const evidence: FlagEvidence = {
+    indexReads: options.noUncheckedIndexedAccess === true,
+    optionalPresence: options.exactOptionalPropertyTypes === true,
+  }
+  flagEvidenceByProgram.set(key, evidence)
+  return evidence
+}
+
 /** Build a lowering context. `declIds` holds the collected module-level
  * declaration ids so references can point at declarations. */
 export function makeLowerContext(inputs: {
