@@ -26,7 +26,7 @@ touches:
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-011]
 evidence: []
-ccr: null
+ccr: CCR-EL-265
 ---
 
 # T-P2-26 — `Number.is*` are library functions, not externals
