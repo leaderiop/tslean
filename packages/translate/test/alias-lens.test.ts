@@ -24,6 +24,7 @@ const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
 const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true })
 const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" })
+const tuple = (elems: TsirType[]): TsirType => ({ k: "tuple", elems, readonly: true })
 const fn = (params: TsirType[], result: TsirType, rest = false): TsirType => ({ k: "fn", params, result, throws: null, ...(rest ? { rest: true } : {}) }) as TsirType
 const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: id(name), name, target }) as unknown as TsirTypeDecl
 const record = (name: string, fields: readonly (readonly [string, TsirType])[], path = P): TsirTypeDecl =>
@@ -60,6 +61,31 @@ const TYPES: readonly TsirTypeDecl[] = [
   alias("Rf2", fn([ref("Rf2")], NUM)),
   alias("Ro1", ref("Ro2")),
   alias("Ro2", option(ref("Ro2"))),
+  // An alias whose target mentions ANOTHER recursive alias with the same structural target (review F1): `X = Y[]` with
+  // `Y = Y[]`, and `Xf = [rest fn, Yf]` with `Yf = [rest fn, Yf]`. `X` is not on `Y`'s chain, so the walk expands `Y`
+  // once more before it stops, as on `main`.
+  alias("X", array(ref("Y"))),
+  alias("Y", array(ref("Y"))),
+  alias("Xf", tuple([fn([array(STR)], NUM, true), ref("Yf")])),
+  alias("Yf", tuple([fn([array(STR)], NUM, true), ref("Yf")])),
+  // Two chains that merge (`Em → L`, `Ym → L`, `L = Ym[]`): inside `Em`'s expansion `Ym` stops at `L`, the alias of the
+  // chain already being expanded, as on `main`.
+  alias("Em", ref("L")),
+  alias("Ym", ref("L")),
+  alias("L", array(ref("Ym"))),
+  // The same, with a rest function in the shared target: the inner `Ym2` marks nothing more (`restMarks`).
+  alias("Em2", ref("L2")),
+  alias("Ym2", ref("L2")),
+  alias("L2", tuple([fn([array(STR)], NUM, true), ref("Ym2")])),
+  // Recursive back to the HEAD of a chain (`Hd1 → Hd2 → Hd1[]`): the stop names the head, the alias re-entered.
+  alias("Hd1", ref("Hd2")),
+  alias("Hd2", array(ref("Hd1"))),
+  // The same structural target reached through a record: `Ar = [rest fn, Rr]`, `Rr = { f: Br }`, `Br = [rest fn, Rr]`.
+  alias("Ar", tuple([fn([array(STR)], NUM, true), ref("Rr")])),
+  record("Rr", [["f", ref("Br")]]),
+  alias("Br", tuple([fn([array(STR)], NUM, true), ref("Rr")])),
+  // A chain to a type with no Lean carrier (an option of null and undefined): `leanKey` names the last alias of the chain.
+  ...chain("Nb", { k: "option", some: STR, none: "both" } as TsirType),
 ]
 
 const program = indexProgram([
@@ -119,6 +145,16 @@ const CASES: readonly (readonly [string, TsirType])[] = [
   ["recursive through a chain and an option", ref("Ro1")],
   ["unknown id", ref("Missing")],
   ["alias of an unknown id", ref("Dangling")],
+  ["alias of an array of another recursive alias", ref("X")],
+  ["that recursive alias", ref("Y")],
+  ["alias of a tuple of a rest function and another recursive alias", ref("Xf")],
+  ["that recursive tuple alias", ref("Yf")],
+  ["chains that merge", ref("Em")],
+  ["chains that merge (other entry)", ref("Ym")],
+  ["alias of a tuple of a rest function and a record back to a twin alias", ref("Ar")],
+  ["chain of 3 to an option of null and undefined", ref("Nb1")],
+  ["chains that merge, with a rest function", ref("Em2")],
+  ["recursive back to the head of a chain", ref("Hd1")],
 ]
 
 /** The outputs on `main` before the change, per site and case. */
@@ -144,6 +180,16 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     [], // recursive through a chain and an option
     [], // unknown id
     [], // alias of an unknown id
+    [], // alias of an array of another recursive alias
+    [], // that recursive alias
+    [], // alias of a tuple of a rest function and another recursive alias
+    [], // that recursive tuple alias
+    [], // chains that merge
+    [], // chains that merge (other entry)
+    [], // alias of a tuple of a rest function and a record back to a twin alias
+    [], // chain of 3 to an option of null and undefined
+    [], // chains that merge, with a rest function
+    [], // recursive back to the head of a chain
   ],
   stringPart: [
     {"pure": "v"}, // chain of 3 to str
@@ -166,6 +212,16 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     null, // recursive through a chain and an option
     null, // unknown id
     null, // alias of an unknown id
+    null, // alias of an array of another recursive alias
+    null, // that recursive alias
+    null, // alias of a tuple of a rest function and another recursive alias
+    null, // that recursive tuple alias
+    null, // chains that merge
+    null, // chains that merge (other entry)
+    null, // alias of a tuple of a rest function and a record back to a twin alias
+    null, // chain of 3 to an option of null and undefined
+    null, // chains that merge, with a rest function
+    null, // recursive back to the head of a chain
   ],
   derivable: [
     true, // chain of 3 to str
@@ -188,6 +244,16 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // recursive through a chain and an option
     false, // unknown id
     false, // alias of an unknown id
+    false, // alias of an array of another recursive alias
+    false, // that recursive alias
+    false, // alias of a tuple of a rest function and another recursive alias
+    false, // that recursive tuple alias
+    false, // chains that merge
+    false, // chains that merge (other entry)
+    false, // alias of a tuple of a rest function and a record back to a twin alias
+    true, // chain of 3 to an option of null and undefined
+    false, // chains that merge, with a rest function
+    false, // recursive back to the head of a chain
   ],
   leanKey: [
     "TsLean.JsString", // chain of 3 to str
@@ -210,6 +276,16 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "(Option TsLeanCorpus.Input.Alias_Ro2)", // recursive through a chain and an option
     "TsLeanCorpus.Input.Record_Missing", // unknown id
     "TsLeanCorpus.Input.Record_Missing", // alias of an unknown id
+    "(List (List TsLeanCorpus.Input.Alias_Y))", // alias of an array of another recursive alias
+    "(List TsLeanCorpus.Input.Alias_Y)", // that recursive alias
+    "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × (((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_Yf))", // alias of a tuple of a rest function and another recursive alias
+    "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_Yf)", // that recursive tuple alias
+    "(List TsLeanCorpus.Input.Alias_L)", // chains that merge
+    "(List TsLeanCorpus.Input.Alias_Ym)", // chains that merge (other entry)
+    "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Record_Rr)", // alias of a tuple of a rest function and a record back to a twin alias
+    "TsLeanCorpus.Input.Alias_Nb3", // chain of 3 to an option of null and undefined
+    "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_L2)", // chains that merge, with a rest function
+    "(List TsLeanCorpus.Input.Alias_Hd1)", // recursive back to the head of a chain
   ],
   restMarks: [
     "", // chain of 3 to str
@@ -232,6 +308,16 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "", // recursive through a chain and an option
     "", // unknown id
     "", // alias of an unknown id
+    "", // alias of an array of another recursive alias
+    "", // that recursive alias
+    "(r)(r)", // alias of a tuple of a rest function and another recursive alias
+    "(r)", // that recursive tuple alias
+    "", // chains that merge
+    "", // chains that merge (other entry)
+    "(r)f:(r)", // alias of a tuple of a rest function and a record back to a twin alias
+    "", // chain of 3 to an option of null and undefined
+    "(r)", // chains that merge, with a rest function
+    "", // recursive back to the head of a chain
   ],
   mentionsFunction: [
     false, // chain of 3 to str
@@ -254,6 +340,16 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // recursive through a chain and an option
     false, // unknown id
     false, // alias of an unknown id
+    false, // alias of an array of another recursive alias
+    false, // that recursive alias
+    true, // alias of a tuple of a rest function and another recursive alias
+    true, // that recursive tuple alias
+    false, // chains that merge
+    false, // chains that merge (other entry)
+    true, // alias of a tuple of a rest function and a record back to a twin alias
+    false, // chain of 3 to an option of null and undefined
+    true, // chains that merge, with a rest function
+    false, // recursive back to the head of a chain
   ],
 }
 

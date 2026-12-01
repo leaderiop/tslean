@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, FunctionType, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
 import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
@@ -116,29 +116,39 @@ const typeKey = (t: TsirType): string => JSON.stringify(t, (name, field) => (nam
 
 const tyOf = (type: TsirType, scope: DeclarationScope): string => leanType(type, { decls: scope.program.facts.types, names: scope.lean, err: scope.errName })
 
+/** `ref id` read through the declaration lens, with the ids the lens looked up on the way, in order: the alias chain
+ * it followed and the declaration it stopped on (or the missing id). The lens follows the chain; the caller only
+ * observes it, through the `{ resolve }` form of a `DeclTable` (T-VAL-08). `leanKey` and `restMarks` need the
+ * intermediate aliases of a chain: their re-entry guard holds every alias being expanded, exactly as the walks they
+ * replace did, so a type recursive through an alias and a container stops at the same alias. */
+function resolveTraced(decls: ReadonlyMap<string, TsirTypeDecl>, id: string): { readonly resolved: Resolved; readonly chain: readonly string[] } {
+  const chain: string[] = []
+  const resolved = typeTable({ resolve: (next) => (chain.push(next), decls.get(next)) }).resolve({ k: "ref", decl: id } as TsirType)
+  return { resolved, chain }
+}
+
 /** The Lean type a TSIR type is, up to everything Lean treats as one type: an enum is `JsString`, an alias is its
  * target, a record is its canonical shape, a literal type is its carrier. `undefined` when it has none (an option
  * that holds both `null` and `undefined`, which the front-end refuses). An alias is read through the declaration lens
- * (T-VAL-08): an alias-only cycle, or an alias whose structural target is already being expanded (`expanding`, the
- * `typeKey`s of the targets on the way: a type recursive through an alias and a container), stays the alias's name. */
-export function leanKey(type: TsirType, scope: DeclarationScope, expanding: readonly string[] = []): string | undefined {
+ * (T-VAL-08); `stack` holds every alias being expanded (each alias of each chain on the way), and the first alias of a
+ * chain that is already on it stays its name: a type recursive through an alias and a container. */
+export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly string[] = []): string | undefined {
   const decls = scope.program.facts.types
-  const table = typeTable(decls)
   try {
     return leanType(type, {
       decls,
       names: scope.lean,
       err: scope.errName,
       refLean: (id) => {
-        const resolved = table.resolve({ k: "ref", decl: id } as TsirType)
+        const { resolved, chain } = resolveTraced(decls, id)
+        // Only aliases are ever on the stack, so the declaration a chain stops on (or a missing id) never matches.
+        const entered = chain.find((step) => stack.includes(step))
+        if (entered !== undefined) return scope.lean.ref(entered, "alias")
         // An unknown id names itself (`detail`); an alias-only cycle is the alias that closes it, the last id of the
         // lens's chain (`A -> B -> A`): the opaque type the cycle is emitted as, which an alias leading into it unfolds to.
         if (resolved.k === "unresolved") return resolved.reason === "unknown-id" ? scope.lean.ref(resolved.detail, undefined) : scope.lean.ref(resolved.detail.split(" -> ").at(-1)!, "alias")
-        if (resolved.k === "type") {
-          const key = typeKey(resolved.ty)
-          if (expanding.includes(key)) return scope.lean.ref(id, "alias")
-          return leanKey(resolved.ty, scope, [...expanding, key]) ?? scope.lean.ref(id, "alias")
-        }
+        // A structural target: every id of the chain is an alias; without a Lean carrier the type is the chain's last alias.
+        if (resolved.k === "type") return leanKey(resolved.ty, scope, [...stack, ...chain]) ?? scope.lean.ref(chain.at(-1)!, "alias")
         const decl = resolved.decl
         if (decl.k === "enum") return "TsLean.JsString"
         if (decl.k === "record") return shapeOfRecord(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, "record")
@@ -410,8 +420,8 @@ function etaRestFunction(src: FnType, dst: FnType, scope: DeclarationScope, dept
 
 /** The rest flags of the function types a type holds, in order (through aliases and the fields of records and variants): two types
  * of one Lean type are one value only when these agree (`plan`). An alias is read through the declaration lens (T-VAL-08);
- * `seen` holds what is already being expanded (a declaration's id, or the `typeKey` of an alias's structural target), so
- * a recursive type and an alias-only cycle mark nothing more. */
+ * `seen` holds every declaration being expanded (each id of each chain the lens followed on the way, `resolveTraced`), so a
+ * recursive type and an alias-only cycle mark nothing more. */
 export function restMarks(type: TsirType, scope: DeclarationScope, seen: ReadonlySet<string> = new Set()): string {
   const decls = scope.program.facts.types
   switch (type.k) {
@@ -428,11 +438,9 @@ export function restMarks(type: TsirType, scope: DeclarationScope, seen: Readonl
     case "tuple":
       return type.elems.map((e) => restMarks(e, scope, seen)).join("")
     case "ref": {
-      const resolved = typeTable(decls).resolve(type)
-      if (resolved.k === "unresolved") return ""
-      const key = resolved.k === "type" ? `type:${typeKey(resolved.ty)}` : resolved.decl.id
-      if (seen.has(key)) return ""
-      const next = new Set(seen).add(key)
+      const { resolved, chain } = resolveTraced(decls, type.decl)
+      if (chain.some((step) => seen.has(step)) || resolved.k === "unresolved") return ""
+      const next = new Set([...seen, ...chain])
       if (resolved.k === "type") return restMarks(resolved.ty, scope, next)
       const decl = resolved.decl
       if (decl.k === "record") return decl.fields.map((f) => `${f.name}:${restMarks(f.type, scope, next)}`).sort().join(",")
