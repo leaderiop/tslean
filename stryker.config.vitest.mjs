@@ -75,11 +75,17 @@ export function isLeanProbeOnly(file) {
 /** The SPAWNING_TESTS files the mutation run keeps, with the Lean step skipped (derived, not listed by hand). */
 export const LEAN_PROBE_ONLY_TESTS = SPAWNING_TESTS.filter(isLeanProbeOnly)
 
-/** What the mutation run of `name` excludes and which environment it sets: every spawning file but the package's
- * Lean-probe-only ones, and TSL_LEAN_PROBE=skip when it keeps any. */
+/**
+ * What the mutation run of `name` excludes, which environment it sets and whether it isolates test files: every
+ * spawning file but the package's Lean-probe-only ones; when it keeps any, TSL_LEAN_PROBE=skip and `isolate: true`.
+ * Isolation: Stryker's vitest setup file stores the worker's whole coverage map in each file's meta, so in one shared
+ * worker (`isolate: false`) the run holds a copy per file of a map that grows with every file. With the kept files the
+ * translate dry run ran out of heap twice (2026-12-01, T-P2-68); one worker per file holds each file's coverage once.
+ */
 export function mutationRunOf(name) {
   const kept = LEAN_PROBE_ONLY_TESTS.filter((file) => file.startsWith(`packages/${name}/`))
-  return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: kept.length === 0 ? {} : { TSL_LEAN_PROBE: "skip" } }
+  const keeps = kept.length > 0
+  return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: keeps ? { TSL_LEAN_PROBE: "skip" } : {}, isolate: keeps }
 }
 const run = mutationRunOf(pkg)
 
@@ -102,7 +108,7 @@ export default defineConfig({
     include: [`packages/${pkg}/test/**/*.test.ts`],
     exclude: [...configDefaults.exclude, ...run.exclude],
     env: run.env,
-    isolate: false,
+    isolate: run.isolate,
     pool: "threads",
     ...TIMEOUTS.unit,
     ...(testNamePattern === undefined ? {} : { testNamePattern }),
