@@ -1469,8 +1469,9 @@ function soleOrCheck(condNode: JNode, thenNode: JNode, ctx: Ctx): ElirExpr | und
   const arrNode = lenKids[0]
   if (arrNode === undefined || arrNode.kind !== "Identifier") return undefined
   if (oneLit === undefined || oneLit.kind !== "NumericLiteral" || oneLit.text !== "1") return undefined
-  if (thenNode.kind !== "ElementAccessExpression") return undefined
-  const thenKids = kids(thenNode)
+  const thenRead = thenNode.kind === "NonNullExpression" ? kids(thenNode)[0] : thenNode // T-P6-27: `arr[0]!` reads as `arr[0]`
+  if (thenRead?.kind !== "ElementAccessExpression") return undefined
+  const thenKids = kids(thenRead)
   const idxReceiver = thenKids[0]
   const idxExpr = thenKids[thenKids.length - 1]
   if (idxReceiver === undefined || idxReceiver.kind !== "Identifier" || idxReceiver.text !== arrNode.text) return undefined
@@ -2418,6 +2419,8 @@ function expr(node: JNode, ctx: Ctx): ElirExpr {
     }
     case "ParenthesizedExpression":
       return expr(kids(node)[0], ctx)
+    case "NonNullExpression": // T-P6-27: a v0 index read is total (never an Option), so `xs[i]!` lowers as `xs[i]`; any other operand falls to E026
+      if (kids(node)[0]?.kind === "ElementAccessExpression") return expr(kids(node)[0], ctx)
     default:
       fail(ctx, node, "E026", `expression kind "${node.kind}" is not in the v0 dialect: "${ctx.file.source.slice(node.pos, node.end).slice(0, 60)}"`)
   }

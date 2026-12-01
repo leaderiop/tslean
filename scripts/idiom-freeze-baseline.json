@@ -9,7 +9,7 @@
     },
     "extractLines": {
       "file": "src/extract.ts",
-      "max": 5108
+      "max": 5111
     },
     "diagnosticCodes": {
       "scope": "src/**/*.ts",
@@ -59,6 +59,17 @@
         "subsetRuleCount": 128,
         "extractLines": 5009,
         "diagnosticCodes": 31
+      }
+    },
+    {
+      "task": "T-P6-27",
+      "commit": "the T-P6-27 commit that adds this entry (git log -1 -- scripts/idiom-freeze-baseline.json)",
+      "ccr": "CCR-EL-266",
+      "reason": "Gate maintenance (ADR-EL-001 allows it; not an idiom round, no new subset rule or diagnostic code): T-P6-27 type-checks the fixtures with noUncheckedIndexedAccess on, so the in-range index reads of fixtures/apps/json-get-by-path.ts and simplify-policy.ts are written xs[i]!. A v0 index read is already total (getD, or the soleOr shape), never an Option, so the extractor reads the non-null assertion on an index read as the read itself (3 lines); the ELIR is byte-identical to the unasserted source (tests/v0-non-null-index-read.test.ts) and check:json-get-by-path+JsonGetByPath stays PROVEN. Any other ! operand is still refused E026.",
+      "from": {
+        "subsetRuleCount": 129,
+        "extractLines": 5108,
+        "diagnosticCodes": 32
       }
     }
   ]

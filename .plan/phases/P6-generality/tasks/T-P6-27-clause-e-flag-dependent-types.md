@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
@@ -48,6 +48,9 @@ touches:
   - "packages/translate/test/fixtures/flow-conversions/unchecked/input.ts"
   - "packages/translate/test/fixtures/index-eval-order/input.ts"
   - ".reports/tsl/census/generality/**"
+  - "src/extract.ts"
+  - "scripts/idiom-freeze-baseline.json"
+  - "tests/v0-non-null-index-read.test.ts"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-006, ADR-EL-001]
 evidence: []
