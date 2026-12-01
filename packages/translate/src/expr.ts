@@ -861,18 +861,22 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // (ECMA-262 §13.5.3): an option is its absent value's tag (`undefined`
       // for `undef`, `object` for `null`) when `none`, its payload's tag when
       // `some`. `null` and `undefined` therefore answer differently.
-      if (expr.op === "typeof" && typeof expr.value === "string") {
-        const decided = typeofDecision(expr.arg.type, expr.value, ctx)
-        if (decided !== undefined) {
-          if (decided === "none" || decided === "some") {
-            const test = `(${arg(a.doc)}).isNone`
-            return { bindings: a.bindings, doc: raw(decided === "none" ? test : `(!${test})`) }
-          }
-          return { bindings: a.bindings, doc: ident(decided ? "true" : "false") }
+      // `isUndef` / `isNull` / `isArray` (`Array.isArray`, ECMA-262 §7.2.2) are decided the same way (T-P2-36): an
+      // option's absent value is its own `undefined` or `null` and never an array, its payload answers when present.
+      const decided =
+        expr.op === "typeof" ? (typeof expr.value === "string" ? typeofDecision(expr.arg.type, expr.value, ctx) : undefined)
+        : expr.op === "isUndef" || expr.op === "isNull" || expr.op === "isArray" ? typeTestDecision(expr.op, expr.arg.type, ctx)
+        : undefined
+      if (decided !== undefined) {
+        if (decided === "none" || decided === "some") {
+          const test = `(${arg(a.doc)}).isNone`
+          return { bindings: a.bindings, doc: raw(decided === "none" ? test : `(!${test})`) }
         }
+        return { bindings: a.bindings, doc: ident(decided ? "true" : "false") }
       }
-      // A runtime type test the static type does not decide (`isUndef`,
-      // `isNull`, `isArray`, an undecided `typeof`) would need a dynamic value
+      // A runtime type test the static type does not decide (an operand of an
+      // opaque or library type, an option whose absent value is both `null`
+      // and `undefined` asked which one it is) would need a dynamic value
       // representation the typed carriers do not have.
       return refuse("TSL-E500", `the type test \`${expr.op}${expr.value === null ? "" : ` ${JSON.stringify(expr.value)}`}\` on a \`${expr.arg.type.k}\` value is not decided by its static type`)
     }
@@ -1503,12 +1507,36 @@ function typeofDecision(type: TsirType, wanted: string, ctx: DeclarationScope): 
     const tag = typeofTag(type, ctx)
     return tag === undefined ? undefined : tag === wanted
   }
-  if (type.none === "both") return undefined
-  const noneTag = type.none === "undef" ? "undefined" : "object"
   const someTag = typeofTag(type.some, ctx)
   if (someTag === undefined) return undefined
+  // `null` and `undefined` are one absent value in the model: their tags differ, so only a tag neither has is decided.
+  if (type.none === "both") {
+    if (wanted === "undefined" || wanted === "object") return undefined
+    return someTag === wanted ? "some" : false
+  }
+  const noneTag = type.none === "undef" ? "undefined" : "object"
   const noneHit = noneTag === wanted
   const someHit = someTag === wanted
+  return noneHit && someHit ? true : !noneHit && !someHit ? false : noneHit ? "none" : "some"
+}
+
+/** `isUndef` / `isNull` / `isArray` of a value of `type`, decided by the type as {@link typeofDecision} decides `typeof`:
+ * a boolean when the answer is constant, `"none"`/`"some"` when it is exactly "absent"/"present", `undefined` when the
+ * type does not fix it (an opaque or library type, or `isUndef`/`isNull` of an option whose absent value is both). */
+function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, ctx: DeclarationScope): boolean | "none" | "some" | undefined {
+  /** The answer for a value of a non-option type: a list (array, tuple) is an array, `undefined`/`void` is
+   * `undefined`, `null` is `null`; every other type whose `typeof` is fixed is none of them. */
+  const hit = (t: TsirType): boolean | undefined => {
+    if (op === "isArray" && (t.k === "array" || t.k === "tuple")) return true
+    if (op === "isUndef" && (t.k === "undef" || t.k === "void")) return true
+    if (op === "isNull" && t.k === "null") return true
+    return typeofTag(t, ctx) === undefined ? undefined : false
+  }
+  if (type.k !== "option") return hit(type)
+  if (op !== "isArray" && type.none === "both") return undefined
+  const noneHit = op === "isUndef" ? type.none === "undef" : op === "isNull" ? type.none === "null" : false
+  const someHit = hit(type.some)
+  if (someHit === undefined) return undefined
   return noneHit && someHit ? true : !noneHit && !someHit ? false : noneHit ? "none" : "some"
 }
 
@@ -1528,15 +1556,42 @@ function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
   }
 }
 
-/** The list a `for…of` iterates (ECMA-262 §14.7.5): an array's elements, or
- * a set's values in insertion order. Other iterables (strings by code point,
- * maps by entry) have no emission. */
+/** The list a `for…of` iterates (ECMA-262 §14.7.5): an array's elements, a
+ * set's values in insertion order, a string's code points (§22.1.5) or a
+ * map's entries in insertion order (§24.1.5), each a `[key, value]` pair
+ * (T-P2-36). Any other iterable (a tuple, an option) has no emission. */
 export function iterableList(expr: TsirExpr, ctx: DeclarationScope): { readonly bindings: readonly string[]; readonly text: string } {
-  if (expr.type.k !== "array" && expr.type.k !== "set") {
-    return refuse("TSL-E500", `\`for…of\` over a \`${expr.type.k}\` value has no emission (arrays and sets only)`)
+  const type = expr.type
+  if (type.k !== "array" && type.k !== "set" && type.k !== "str" && type.k !== "map") {
+    return refuse("TSL-E500", `\`for…of\` over a \`${type.k}\` value has no emission (arrays, sets, strings and maps only)`)
   }
   const e = emitExpr(expr, ctx)
-  return { bindings: e.bindings, text: expr.type.k === "set" ? setValues(arg(e.doc), expr.type.elem) : render(e.doc) }
+  const text = type.k === "set" ? setValues(arg(e.doc), type.elem) : type.k === "str" ? codePoints(arg(e.doc)) : type.k === "map" ? mapEntries(arg(e.doc), type.key) : render(e.doc)
+  return { bindings: e.bindings, text }
+}
+
+/** The element type of a `for…of` over `type` (see {@link iterableList}): a string's code point is a string, a map's
+ * entry the pair `[key, value]` (a Lean product); `undefined` for an iterable without an emission. */
+export function iterableElem(type: TsirType): TsirType | undefined {
+  if (type.k === "array" || type.k === "set") return type.elem
+  if (type.k === "str") return { k: "str" }
+  if (type.k === "map") return { k: "tuple", elems: [type.key, type.value], readonly: false }
+  return undefined
+}
+
+/** A string's code points (ECMA-262 §22.1.5.1, `%StringIteratorPrototype%.next`, through §11.1.4 CodePointAt) as a
+ * `List JsString`: a high surrogate followed by a low one is one element of two code units, every other code unit
+ * (a lone surrogate included) an element of its own. The right fold pairs a unit with the single-unit group after it. */
+function codePoints(s: string): string {
+  const pairs = "if (0xD800 : _root_.UInt16) ≤ u ∧ u ≤ 0xDBFF ∧ (0xDC00 : _root_.UInt16) ≤ l ∧ l ≤ 0xDFFF then [u, l] :: rest else [u] :: acc"
+  const step = `(fun (u : _root_.UInt16) (acc : _root_.List (_root_.List _root_.UInt16)) => match acc with | [l] :: rest => ${pairs} | _ => [u] :: acc)`
+  return `(_root_.List.map (fun us => TsLean.JsString.ofUnits us.toArray) (_root_.List.foldr ${step} [] ${s}.units.toList))`
+}
+
+/** A map's entries in insertion order as a `List (K × V)`: `JsMap.entriesOf` yields `JsKey` keys, and a map keyed
+ * by `K` only ever holds the key constructor `setKey(K)` builds (as for {@link setValues}). */
+function mapEntries(map: string, key: TsirType): string {
+  return `(_root_.List.filterMap (fun e => match e with | (${setKey(key)} k, v) => some (k, v) | _ => none) (TsLean.JsMap.entriesOf ${map}))`
 }
 
 /** The elements of a `JsSet` as a `List` of the element type: `JsSet.values`

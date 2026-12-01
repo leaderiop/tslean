@@ -5,7 +5,7 @@ import { print } from "./print.ts"
 import type { Emission } from "./expr.ts"
 import type { DeclarationScope } from "./scope.ts"
 import { CodecRefused, codecView, leanEncoder } from "./codec.ts"
-import { FLAT_CHAIN_MIN, emitExpr, flatChains, emitIndex, indentBlock, declsOf, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
+import { FLAT_CHAIN_MIN, emitExpr, flatChains, emitIndex, indentBlock, declsOf, iterableElem, iterableList, testDoc, thunkList, tupleProjection, tyOf, writesLocal } from "./expr.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { declaredIndexKeepsOption, keptIndexConversion, siteOf } from "./convert.ts"
 import { mangleIdent } from "./names.ts"
@@ -103,6 +103,64 @@ export function unreachableEnd(stmts: readonly TsirStmt[], result: TsirType | un
   if (result === undefined || !completesNormally(stmts)) return []
   if (isNilType(result) || isOptionType(result)) return []
   return ["TsLean.failModel TsLean.ModelError.unsupported"]
+}
+
+/** A well-typed starting value for a local of `type` that is written before it is read (never observed): a number,
+ * string, boolean, bigint or literal type takes a literal of it, an array the empty list. `undefined` for any other
+ * type (a record, a union, a map, …), which keeps its `TSL-E508`. */
+function placeholderOf(type: TsirType, ctx: DeclarationScope): string | undefined {
+  const lit = (value: unknown, t: TsirType): string => renderDoc(emitExpr({ k: "lit", value, type: t, span: PLACEHOLDER_SPAN } as unknown as TsirExpr, ctx).doc)
+  switch (type.k) {
+    case "num": return lit(0, type)
+    case "str": return lit("", type)
+    case "bool": return lit(false, type)
+    case "bigint": return lit({ bigint: "0" }, type)
+    case "lit": return lit(type.value, type)
+    case "array": return "[]"
+    default: return undefined
+  }
+}
+const PLACEHOLDER_SPAN = { file: "", start: 0, end: 0, line: 1, column: 1 }
+
+/** Is the local `id`, declared without an initialiser, written on every path through `rest` (the statements after its
+ * declaration in its block) before any read? Conservative: a statement that names `id` anywhere (a lambda included)
+ * is a read, unless it is a plain write `id = e` whose `e` does not name it, or an `if` whose test does not name it
+ * and whose branches each write it first or leave the block. A path that leaves (`return`, `throw`, `break`,
+ * `continue`) never reads it; a block that ends without naming it leaves it unread. */
+export function definitelyAssigned(id: string, rest: readonly TsirStmt[]): boolean {
+  return written(id, rest) !== "read"
+}
+
+type Written = "written" | "leaves" | "open" | "read"
+
+function written(id: string, stmts: readonly TsirStmt[]): Written {
+  for (const stmt of stmts) {
+    if (!names(stmt, id)) {
+      if (!completesNormally([stmt])) return "leaves"
+      continue
+    }
+    if (stmt.k === "assign" && stmt.target.k === "local" && String(stmt.target.local) === id && !names(stmt.value, id)) return "written"
+    if (stmt.k === "if" && !names(stmt.cond, id)) {
+      const t = written(id, stmt.then)
+      const e = written(id, stmt.else)
+      if (t === "read" || e === "read") return "read"
+      if (t !== "open" && e !== "open") return t === "leaves" && e === "leaves" ? "leaves" : "written"
+      // One branch completes without writing it: it is unwritten on that path, so the walk goes on (a later write
+      // still writes it on every path; a later read is a read).
+      continue
+    }
+    return "read"
+  }
+  return "open"
+}
+
+/** Does `node` (a statement or an expression, lambdas included) name the local `id` anywhere? Any string field
+ * equal to the id counts, so an unrelated string that spells it only makes the answer more conservative. */
+function names(node: unknown, id: string): boolean {
+  if (node === id) return true
+  if (node === null || typeof node !== "object") return false
+  if (Array.isArray(node)) return node.some((n) => names(n, id))
+  return Object.entries(node as Record<string, unknown>).some(([key, v]) => key !== "span" && names(v, id))
 }
 
 export function renderDoc(doc: LeanDoc): string {
@@ -242,8 +300,8 @@ export function emitStmts(stmts: readonly TsirStmt[], ctx: DeclarationScope): St
 
 function emitIn(stmts: readonly TsirStmt[], ctx: DeclarationScope, flow: Flow): StmtEmission {
   const lines: string[] = []
-  for (const stmt of stmts) {
-    pushAll(lines, flat(emitStmt(stmt, ctx, flow)))
+  for (const [i, stmt] of stmts.entries()) {
+    pushAll(lines, flat(emitStmt(stmt, ctx, flow, stmts.slice(i + 1))))
     pushAll(lines, retag(stmt, ctx, flow))
   }
   return { lines }
@@ -360,7 +418,8 @@ const targetMap = (flow: Flow): ReadonlyMap<number, Target> => new Map(flow.targ
  * Statements
  * ------------------------------------------------------------------ */
 
-function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly string[] {
+/** `rest` is what follows `stmt` in its block (a `let` without an initialiser reads it, {@link definitelyAssigned}). */
+function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow, rest: readonly TsirStmt[]): readonly string[] {
   switch (stmt.k) {
     case "let": {
       const name = ctx.lean.local(String(stmt.id)) || stmt.name
@@ -369,7 +428,17 @@ function emitStmt(stmt: TsirStmt, ctx: DeclarationScope, flow: Flow): readonly s
       const keyword = stmt.mutable || ctx.writtenBack.has(String(stmt.id)) ? "let mut" : "let"
       if (stmt.init === null) {
         if (!isOptionType(stmt.type) && !isNilType(stmt.type)) {
-          return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from`)
+          // TypeScript's definite-assignment check (strict) does not see a read inside a closure, so the translator
+          // proves it itself: a placeholder only where every path writes the local before any read (T-P2-36).
+          const placeholder = placeholderOf(stmt.type, ctx)
+          if (placeholder === undefined) {
+            return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from (nor a placeholder value)`)
+          }
+          if (!definitelyAssigned(String(stmt.id), rest)) {
+            return refuse("TSL-E508", `\`let ${stmt.name}\` has no initialiser and its type has no \`undefined\` to start from (a read is not proven to follow a write on every path)`)
+          }
+          ctx.locals.set(String(stmt.id), stmt.type)
+          return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${placeholder}`]
         }
         ctx.locals.set(String(stmt.id), stmt.type)
         return [`let mut ${lean} : ${tyOf(stmt.type, ctx)} := ${isOptionType(stmt.type) ? "none" : "()"}`]
@@ -787,7 +856,7 @@ function labelledJumpFromNestedLoop(body: readonly TsirStmt[], label: string, ne
 function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: DeclarationScope, flow: Flow): readonly string[] {
   const iterable = iterableList(stmt.iterable, ctx)
   const name = ctx.lean.local(String(stmt.binding))
-  const elem = stmt.iterable.type.k === "array" || stmt.iterable.type.k === "set" ? stmt.iterable.type.elem : undefined
+  const elem = iterableElem(stmt.iterable.type)
   if (elem !== undefined) ctx.locals.set(String(stmt.binding), elem)
   // `for (let x of xs) { x = … }`: the binding is a mutable local of the
   // iteration (a Lean `for` binder is not).
