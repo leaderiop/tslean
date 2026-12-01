@@ -3,7 +3,7 @@ id: T-P0-73
 title: "A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf31-impl-T-P0-73
 claimed_at: 2026-12-01T19:02:53Z
 size: S
