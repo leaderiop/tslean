@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -41,8 +41,43 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
 
 ## Acceptance criteria
 
-- [ ] each item has a Node-vs-Lean row (real compiler) or keeps a documented refusal
+- [x] each item has a Node-vs-Lean row (real compiler) or keeps a documented refusal
 - [ ] `pnpm check` exits 0
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/translate/test/**` → `packages/translate/test/narrow-translator-refusals.test.ts`, `packages/translate/test/fixtures/narrow-translator-refusals/**`, `packages/translate/test/expr.test.ts`, `packages/translate/test/stmt.test.ts`
+
+### 2026-12-01T08:40Z · wf23-impl-T-P2-36 · in-progress → review
+- Did:
+  - `packages/translate/src/expr.ts`: `typeTestDecision` (beside `typeofDecision`) decides `isArray` (true on array/tuple), `isUndef` (undef/void), `isNull` (null), false on every other type whose `typeof` is fixed, and on an option `isNone` / `!isNone` (the option's absent value is the `undefined` or the `null` it was declared with); the operand's bindings are kept. Still `TSL-E500`: an operand of an opaque or library type, alone or in an option (and `none: "both"`, which has no Lean carrier: the front refuses it `TSL-E123`, `leanType` throws, so never reached). `iterableList` iterates a string by code point (a closed right fold over the UTF-16 units: a high surrogate followed by a low one is one element, any other unit, lone surrogates included, its own; ECMA-262 §22.1.5) and a `Map` by entry (`JsMap.entriesOf`, insertion order, keys unwrapped with the `setKey` constructor the key type names, as `setValues`); `iterableElem` gives the binding's type (string, `[K, V]` tuple). Other iterables (tuple, option) keep `TSL-E500`.
+  - `packages/translate/src/stmt.ts`: `let x: T;` (no `undefined` in `T`) is emitted `let mut x : T := <placeholder>` when `placeholderOf` has one (num `0`, str `""`, bool `false`, bigint `0`, a literal, array `[]`) AND `definitelyAssigned` proves, over the statements after it in its block (`emitIn` now passes them to `emitStmt`), that every path writes it (`x = e` with `e` not naming it, or an `if` whose test does not name it and whose branches each write it or leave) or leaves (`return`/`throw`/`break`/`continue`) before naming it; any other mention (closure, loop, `try`, compound assignment, a read after a branch that skipped the write) keeps `TSL-E508`, as does every type without a placeholder (record, union, map, set).
+  - Tests: new `packages/translate/test/narrow-translator-refusals.test.ts` + fixture `packages/translate/test/fixtures/narrow-translator-refusals/` (Node-vs-Lean, real compiler, 40 `#guard` rows + a contradicting control; `missing`/`nulled` are rewritten to `isUndef`/`isNull` typeTests since the front lowers `x === undefined` to an equality); `expr.test.ts` (6 type-test cases, 2 iterable cases), `stmt.test.ts` (3 placeholder/E508 cases; the old E508 and isArray refusal assertions now use a read-after-declaration and a library-typed operand); `tuples.test.ts` audit row 9 (`mapForOf`) moves from REFUSALS to "emitted".
+  - Spec: EL-COMP-008 1.56 (E500 trigger list, E508 row, example and fix), spec/README 1.263, CCR-EL-268 (reserved at claim).
+  - `vitest.config.ts`: one `SPAWNING_TESTS` entry (the new test file elaborates Lean); append-only per §8, not listed in touches.
+- Node values (`node --experimental-strip-types` on the fixture, 2026-12-01): isArrNums [true,true], isArrTuple true, isArrStr false, isArrOpt [false,true,true], missing [true,false], nulled [true,false], countCodePoints ["",abc,a😀b,\uD800,\uDC00\uD800,\uD83D\uD83D\uDE00,😀😀,\uD800\uD800,a\uDC00] = [0,3,12,1,2,11,20,2,2], joinCodePoints ["", "[a][b]", "[a][😀]"], sumMap [0,6,6], valuesInOrder ["xyz","a","cb"], pick [1,2], sign [pos,neg,zero], lateWrite [0,6].
+- Acceptance:
+  - each item has a Node-vs-Lean row: `npx vitest run packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 3 passed (items 1, 2, 3 each with real-compiler rows; item 4 `yield*`/generator blocks unchanged, `TSL-E500`, P5); documented remaining refusals: EL-COMP-008 E500/E508 rows.
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7 as amended 2026-12-01; no exception (a)/(b): the `vitest.config.ts` hunk is a SPAWNING_TESTS membership change).
+- Pre-review gate (§7):
+  - `npx vitest run packages/translate` → exit 0, 98 files, 1169 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `--step 74-corpus-lean` → exit 0; `--step 75-lake-corpus` → exit 0
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 10 passed (membership-only SPAWNING_TESTS change)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (stale-tracker and append-only overlap warnings only); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 corpus files byte-identical; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 each.
+- Tree: see `git rev-parse HEAD^{tree}` of this commit; base main 80a3e39d (claim).
+- Baseline-only: n/a for the implementer (no full run).
+- Probes (implementer mutations, each applied alone, the named test file(s) run, then restored): 29 run, 28 killed, 1 equivalent.
+  - M1 isArray tuple→false → expr.test "isArray: an array or a tuple…"; M2 isUndef drops void → expr.test "isUndef…"; M3 isNull null removed → expr.test "isNull…"; M4 undecided tag → false → expr.test "keeps TSL-E500 for a test the static type does not decide"; M5 isUndef noneHit inverted → expr.test "isUndef…" + narrow (real compiler); M6 undecided payload taken as false → expr.test "keeps TSL-E500…"; M7 type tests not dispatched → expr.test isUndef/isNull/isArray; M8 none/some swapped → expr.test isUndef/isNull/isArray
+  - M9 string iterable refused → narrow + expr.test "a string iterates…"; M10 map iterable refused → tuples.test + expr.test; M11 iterable guard removed → expr.test "keeps TSL-E500 for any other iterable"; M12 pairing drops low check → narrow (Lean guard `u #[0xD800, 0xD800]`); M13 pairing drops high check → narrow (`u #[0x61, 0xDC00]`); M14 map key constructor always str → narrow (`valuesInOrder`); M15 string iterated by code unit → narrow
+  - M16 map element type not recorded in `ctx.locals` → SURVIVED, equivalent: `ctx.locals` is read only by `localType`, whose consumers (`leanIsOption`, `optionCallee`, `assertCalleeApplicable`, `narrow`, `optionNone`, `calleeParams`) act only on a declared option, union or function type; the binding's declared type is a tuple (map) or a string, neither, so every reachable emission is identical. Kept for symmetry with arrays/sets.
+  - M17 a leaving statement not a leave → stmt.test "emits the placeholder…"; M18 self-reading write counts → stmt.test "keeps TSL-E508 for a read…"; M19 `if` test naming it allowed → same; M20 branch read ignored → same; M21 both-written `if` → open → stmt.test "emits…" + narrow; M22 open branch counts as written → stmt.test "keeps TSL-E508…"; M23 end of block a read → stmt.test "emits…"; M24 `names` skips lambdas (closure hole) → stmt.test "keeps TSL-E508…"; M25 rest not passed → stmt.test (2); M26 proof skipped → stmt.test (2); M27 array placeholder dropped → stmt.test "emits…"; M28 placeholder for every type → stmt.test "keeps TSL-E508 for a type with no placeholder value"; M29 wrong num placeholder → stmt.test "emits…" + narrow.
+- Regenerated artifacts: unchanged (no corpus occurrence: `gen-corpus-lean --check` byte-identical, check-step 74/75 green; no TSIR change).
+- Flakes: none (load 15–52 during the runs, other waves).
+- Evidence: this branch; fixture and test above.
+- Deviations:
+  1. Goal item 3 says "a TSIR flag" from the front-end. The proof is the translator's own, over TSIR (`definitelyAssigned` in stmt.ts): a front-end flag needs `packages/tsir/src/schema.ts` and `packages/front/**` (outside touches, and §7 exception (a)). The translator's check is stricter than TypeScript's (it also refuses a read inside a closure, which TS's definite-assignment analysis does not see), so the Goal (placeholder only where unobservable, otherwise the refusal) holds. Reviewer to accept or file a follow-up for the flag.
+  2. Touches amended (§6.3): `spec/README.md` (the CCR register: CCR-EL-268 needs its Change History entry; append-only cell, overlaps T-P2-16/T-P2-17/T-P6-27 only there) and `packages/translate/test/tuples.test.ts` (it pinned the `for…of` over a Map refusal as tuple-audit row 9; no in-flight task lists it, check-plan V9/V10 clean).
+  3. Claim commit 80a3e39d added `T-P2-36` to `depends_on` of T-FLOW-31, T-FLOW-32, T-BLT-37, T-VAL-08 (expr.ts) and T-OUT-24, T-OUT-26 (stmt.ts): check-plan V10 refused the claim otherwise (precedent 8c202d6c, 749e7e02).
+  4. The none-`both` option is left undecided in `typeTestDecision` (unreachable: no Lean carrier).
+- Open: `packages/translate/src/model-run.ts` (the reference run of module-constant initialisers, outside touches) still treats a `for…of` over a string or a Map as undecided, so a constant whose initialiser runs one is refused `TSL-E502` (loud, not wrong). EL-COMP-008 is also in T-P6-27's touches: this branch edits the E500/E508 rows in place and the Document Control revision (1.56); a rebase conflict there is resolved by keeping both Change History rows and re-bumping.
+- Next: reviewer — §9; the full gate is the reviewer's / the train's.
+
