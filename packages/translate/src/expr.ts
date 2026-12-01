@@ -875,9 +875,8 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return { bindings: a.bindings, doc: ident(decided ? "true" : "false") }
       }
       // A runtime type test the static type does not decide (an operand of an
-      // opaque or library type, an option whose absent value is both `null`
-      // and `undefined` asked which one it is) would need a dynamic value
-      // representation the typed carriers do not have.
+      // opaque or library type, or an option of one) would need a dynamic
+      // value representation the typed carriers do not have.
       return refuse("TSL-E500", `the type test \`${expr.op}${expr.value === null ? "" : ` ${JSON.stringify(expr.value)}`}\` on a \`${expr.arg.type.k}\` value is not decided by its static type`)
     }
     case "yieldStar":
@@ -1507,14 +1506,10 @@ function typeofDecision(type: TsirType, wanted: string, ctx: DeclarationScope): 
     const tag = typeofTag(type, ctx)
     return tag === undefined ? undefined : tag === wanted
   }
+  if (type.none === "both") return undefined
+  const noneTag = type.none === "undef" ? "undefined" : "object"
   const someTag = typeofTag(type.some, ctx)
   if (someTag === undefined) return undefined
-  // `null` and `undefined` are one absent value in the model: their tags differ, so only a tag neither has is decided.
-  if (type.none === "both") {
-    if (wanted === "undefined" || wanted === "object") return undefined
-    return someTag === wanted ? "some" : false
-  }
-  const noneTag = type.none === "undef" ? "undefined" : "object"
   const noneHit = noneTag === wanted
   const someHit = someTag === wanted
   return noneHit && someHit ? true : !noneHit && !someHit ? false : noneHit ? "none" : "some"
@@ -1522,7 +1517,7 @@ function typeofDecision(type: TsirType, wanted: string, ctx: DeclarationScope): 
 
 /** `isUndef` / `isNull` / `isArray` of a value of `type`, decided by the type as {@link typeofDecision} decides `typeof`:
  * a boolean when the answer is constant, `"none"`/`"some"` when it is exactly "absent"/"present", `undefined` when the
- * type does not fix it (an opaque or library type, or `isUndef`/`isNull` of an option whose absent value is both). */
+ * type does not fix it (an opaque or library type, alone or in an option). */
 function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, ctx: DeclarationScope): boolean | "none" | "some" | undefined {
   /** The answer for a value of a non-option type: a list (array, tuple) is an array, `undefined`/`void` is
    * `undefined`, `null` is `null`; every other type whose `typeof` is fixed is none of them. */
@@ -1533,7 +1528,8 @@ function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, 
     return typeofTag(t, ctx) === undefined ? undefined : false
   }
   if (type.k !== "option") return hit(type)
-  if (op !== "isArray" && type.none === "both") return undefined
+  // `null | undefined` has no Lean carrier (the front-end refuses it, `TSL-E123`): never reached, left undecided.
+  if (type.none === "both") return undefined
   const noneHit = op === "isUndef" ? type.none === "undef" : op === "isNull" ? type.none === "null" : false
   const someHit = hit(type.some)
   if (someHit === undefined) return undefined

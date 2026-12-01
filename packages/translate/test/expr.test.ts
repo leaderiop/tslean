@@ -210,3 +210,76 @@ describe("do-block emission", () => {
     expect(lines[lines.length - 1]).toMatch(/^return add_\d+$/)
   })
 })
+
+describe("type tests decided by the static type (T-P2-36)", () => {
+  const BOOL: TsirType = { k: "bool" }
+  const LIB = { k: "lib", model: "lib:es/Promise#value", args: [NUM] } as unknown as TsirType
+  const opt = (some: TsirType, none: "undef" | "null" | "both"): TsirType => ({ k: "option", some, none })
+  const ARR: TsirType = { k: "array", elem: NUM, readonly: false }
+  /** The returned term of `op` (and `value`, for `typeof`) on a parameter `x` of `type`, or the refusal. */
+  const test = (op: string, type: TsirType, value: string | null = null): string => {
+    const e = expr({ k: "typeTest", op, arg: expr({ k: "var", ref: "l:x" }, type), value }, BOOL)
+    const { outcome, bodyLines } = translateOne({ expr: e }, { params: { x: type }, functions: SIBLINGS, result: BOOL })
+    return outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : bodyLines[bodyLines.length - 1]!
+  }
+
+  it("isUndef: an option's absent value when it is `undefined`, a constant otherwise", () => {
+    expect(test("isUndef", opt(NUM, "undef"))).toBe("return (x).isNone")
+    expect(test("isUndef", opt(NUM, "null"))).toBe("return false")
+    expect(test("isUndef", NUM)).toBe("return false")
+    expect(test("isUndef", { k: "undef" })).toBe("return true")
+    expect(test("isUndef", { k: "void" })).toBe("return true")
+    expect(test("isUndef", { k: "null" })).toBe("return false")
+  })
+
+  it("isNull: an option's absent value when it is `null`, a constant otherwise", () => {
+    expect(test("isNull", opt({ k: "str" }, "null"))).toBe("return (x).isNone")
+    expect(test("isNull", opt({ k: "str" }, "undef"))).toBe("return false")
+    expect(test("isNull", { k: "null" })).toBe("return true")
+    expect(test("isNull", { k: "undef" })).toBe("return false")
+    expect(test("isNull", ARR)).toBe("return false")
+  })
+
+  it("isArray: an array or a tuple is one, an option of one when present, any other fixed type is not", () => {
+    expect(test("isArray", ARR)).toBe("return true")
+    expect(test("isArray", { k: "tuple", elems: [NUM, { k: "str" }], readonly: false })).toBe("return true")
+    expect(test("isArray", opt(ARR, "undef"))).toBe("return (!(x).isNone)")
+    expect(test("isArray", opt(NUM, "null"))).toBe("return false")
+    for (const t of [NUM, { k: "str" }, BOOL, { k: "set", elem: NUM }, { k: "map", key: NUM, value: NUM }, { k: "null" }] as TsirType[]) expect(test("isArray", t)).toBe("return false")
+  })
+
+  it("keeps TSL-E500 for a test the static type does not decide", () => {
+    expect(test("isNull", LIB)).toMatch(/^TSL-E500: the type test `isNull`/)
+    expect(test("typeof", LIB, "object")).toMatch(/^TSL-E500: the type test `typeof "object"`/)
+    expect(test("isArray", LIB)).toMatch(/^TSL-E500: the type test `isArray`/)
+    expect(test("isArray", opt(LIB, "undef"))).toMatch(/^TSL-E500: the type test `isArray`/)
+    expect(test("isUndef", opt(LIB, "undef"))).toMatch(/^TSL-E500: the type test `isUndef`/)
+  })
+
+  it("keeps the operand's bindings when the answer is a constant", () => {
+    const call = expr({ k: "call", callee: "v:input.ts#f", args: [] })
+    const e = expr({ k: "typeTest", op: "isArray", arg: call, value: null }, BOOL)
+    const { bodyLines } = translateOne({ expr: e }, { params: { x: NUM }, functions: SIBLINGS, result: BOOL })
+    expect(bodyLines.some((l) => /← TsLeanCorpus\.Input\.f$/.test(l))).toBe(true)
+    expect(bodyLines[bodyLines.length - 1]).toBe("return false")
+  })
+})
+
+describe("for…of iterables (T-P2-36)", () => {
+  const forOf = (type: TsirType): string => {
+    const loop = { k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:x" }, type), label: null, body: [] }
+    const { outcome, bodyLines } = translateOne({ stmts: [loop as never] }, { params: { x: type }, functions: SIBLINGS })
+    return outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : bodyLines.join("\n")
+  }
+
+  it("a string iterates its code points, a map its entries with the key the key type names", () => {
+    expect(forOf({ k: "str" })).toMatch(/^for i in \(_root_\.List\.map \(fun us => TsLean\.JsString\.ofUnits us\.toArray\) \(_root_\.List\.foldr .* \[\] x\.units\.toList\)\) do/)
+    expect(forOf({ k: "map", key: NUM, value: { k: "str" } })).toContain("| (TsLean.JsKey.num k, v) => some (k, v) | _ => none) (TsLean.JsMap.entriesOf x))")
+    expect(forOf({ k: "map", key: { k: "str" }, value: NUM })).toContain("| (TsLean.JsKey.str k, v) => some (k, v)")
+  })
+
+  it("keeps TSL-E500 for any other iterable", () => {
+    expect(forOf({ k: "tuple", elems: [NUM, NUM], readonly: false })).toMatch(/^TSL-E500: `for…of` over a `tuple` value has no emission \(arrays, sets, strings and maps only\)/)
+    expect(forOf({ k: "option", some: { k: "array", elem: NUM, readonly: false }, none: "undef" })).toMatch(/^TSL-E500: `for…of` over a `option` value/)
+  })
+})

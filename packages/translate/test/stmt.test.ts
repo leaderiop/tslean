@@ -23,6 +23,8 @@ const lit = (value: number): TsirExpr => expr({ k: "lit", value })
 const COMPARISONS = new Set(["lt", "le", "gt", "ge", "eq", "ne"])
 const numOp = (op: string, ...args: readonly TsirExpr[]): TsirExpr => expr({ k: "num", op, args, ...(COMPARISONS.has(op) ? { type: { k: "bool" } } : {}) })
 const XB = expr({ k: "var", ref: "l:x", type: { k: "bool" } })
+/** A library type: its values have no `typeof` the static type fixes. */
+const LIB: TsirType = { k: "lib", model: "lib:es/Promise#value", args: [NUM] } as unknown as TsirType
 
 function stmt(s: Record<string, unknown>): TsirStmt {
   return s as unknown as TsirStmt
@@ -272,10 +274,10 @@ describe("statement emission", () => {
 
   it("refuses constructs it has no emission for, with a registered code (never a comment in place)", () => {
     expect(refusal([stmt({ k: "genBlock", lib: "lib:effect/Effect#gen", body: [] })])).toMatch(/^TSL-E500: a generator block/)
-    expect(refusal([stmt({ k: "let", id: "l:n", name: "n", type: NUM, mutable: true, init: null })])).toMatch(/^TSL-E508: `let n`/)
+    expect(refusal([stmt({ k: "let", id: "l:n", name: "n", type: NUM, mutable: true, init: null }), stmt({ k: "return", value: expr({ k: "var", ref: "l:n" }) })], RETURNS_NUM)).toMatch(/^TSL-E508: `let n`/)
     expect(refusal([stmt({ k: "assign", target: { k: "index", base: { k: "local", local: "l:xs" }, index: lit(0) }, value: lit(1) })], { params: { xs: { k: "array", elem: NUM, readonly: false } } })).toMatch(/^TSL-E500: an assignment to an array element/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "yieldStar", arg: X }) })])).toMatch(/^TSL-E500: `yield\*`/)
-    expect(refusal([stmt({ k: "expr", expr: expr({ k: "typeTest", op: "isArray", arg: X, value: null, type: { k: "bool" } }) })])).toMatch(/^TSL-E500: the type test `isArray`/)
+    expect(refusal([stmt({ k: "expr", expr: expr({ k: "typeTest", op: "isArray", arg: expr({ k: "var", ref: "l:x", type: LIB }), value: null, type: { k: "bool" } }) })], { params: { x: LIB } })).toMatch(/^TSL-E500: the type test `isArray`/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "libCall", model: "lib:es/Array#prototype.nope", form: null, receiver: X, args: [] }) })])).toMatch(/^TSL-E500: the library call/)
     expect(refusal([stmt({ k: "expr", expr: expr({ k: "libConst", model: "lib:es/Math#LN2" }) })])).toMatch(/^TSL-E500: the library constant/)
     // An uninitialised optional local starts at `none` (JS `undefined`).
@@ -368,5 +370,49 @@ describe("loops (T-P2-32)", () => {
     const out = lines([outer]).join("\n")
     expect(out).toContain("return (TsLean.Loop.Step.done (.brk 1) ())")
     expect(out).toMatch(/match loop_2_ctl with\n\s+\| \.brk 1 =>\n\s+return \(TsLean\.Loop\.Step\.done \.normal \(\)\)\n\s+\| _ => pure \(\)/)
+  })
+})
+
+describe("a let without an initialiser starts from a placeholder only where it is written before any read (T-P2-36)", () => {
+  const N = expr({ k: "var", ref: "l:n" })
+  const decl = (type: TsirType = NUM) => stmt({ k: "let", id: "l:n", name: "n", type, mutable: true, init: null })
+  const write = (value: TsirExpr = lit(1)) => stmt({ k: "assign", target: { k: "local", local: "l:n" }, value })
+  const ret = (value: TsirExpr = N) => stmt({ k: "return", value })
+  const iff = (then: readonly TsirStmt[], els: readonly TsirStmt[], cond: TsirExpr = XB) => stmt({ k: "if", cond, then, else: els })
+  const frame: Frame = { ...RETURNS_NUM, params: { x: { k: "bool" } } }
+
+  it("emits the placeholder when every path writes it first, or leaves, or never names it", () => {
+    expect(lines([decl(), iff([write()], [write(lit(2))]), ret()], frame)[0]).toBe("let mut n : TsLean.JsNum := (TsLean.JsNum.int 0)")
+    expect(refusal([decl(), iff([write()], [ret(lit(0))]), ret()], frame)).toBe("emitted")
+    // a branch that does not write it, then an unconditional write
+    expect(refusal([decl(), iff([write()], []), write(lit(3)), ret()], frame)).toBe("emitted")
+    // never named again: unobservable
+    expect(refusal([decl(), ret(lit(0))], frame)).toBe("emitted")
+    // the placeholder of each primitive type
+    expect(lines([decl({ k: "str" }), ret(lit(0))], frame)[0]).toBe('let mut n : TsLean.JsString := (TsLean.JsString.ofUtf16 "")')
+    expect(lines([decl({ k: "bool" }), ret(lit(0))], frame)[0]).toBe("let mut n : Bool := false")
+    expect(lines([decl({ k: "array", elem: NUM, readonly: false }), ret(lit(0))], frame)[0]).toBe("let mut n : (List TsLean.JsNum) := []")
+  })
+
+  it("keeps TSL-E508 for a read that a write does not precede on every path", () => {
+    const e508 = /^TSL-E508: `let n` .*not proven to follow a write/
+    // read straight away; a write that reads it (`n = n + 1`)
+    expect(refusal([decl(), ret()], frame)).toMatch(e508)
+    expect(refusal([decl(), write(numOp("add", N, lit(1))), ret()], frame)).toMatch(e508)
+    // one branch completes without writing it, then a read
+    expect(refusal([decl(), iff([write()], []), ret()], frame)).toMatch(e508)
+    // a branch reads it before writing it; the test reads it
+    expect(refusal([decl(), iff([ret(), write()], [write()]), ret()], frame)).toMatch(e508)
+    expect(refusal([decl(), iff([write()], [write()], expr({ k: "num", op: "eq", args: [N, lit(1)], type: { k: "bool" } })), ret()], frame)).toMatch(e508)
+    // a closure that reads it, built before the write (TypeScript's definite-assignment check does not see it)
+    const reader = stmt({ k: "let", id: "l:f", name: "f", type: { k: "fn", params: [], result: NUM, throws: null }, mutable: false, init: expr({ k: "lambda", params: [], body: N, captures: ["l:n"], type: { k: "fn", params: [], result: NUM, throws: null } }) })
+    expect(refusal([decl(), reader, write(), ret()], frame)).toMatch(e508)
+    // a write inside a loop or a try is not followed into
+    const loop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [write()] })
+    expect(refusal([decl(), loop, ret()], { ...frame, params: { x: { k: "bool" }, xs: { k: "array", elem: NUM, readonly: true } } })).toMatch(e508)
+  })
+
+  it("keeps TSL-E508 for a type with no placeholder value", () => {
+    expect(refusal([decl({ k: "map", key: { k: "str" }, value: NUM }), iff([write()], [write()]), ret(lit(0))], frame)).toMatch(/^TSL-E508: `let n` .*nor a placeholder value/)
   })
 })
