@@ -11,6 +11,12 @@ Feature: Extract contract of the `ts-lean extract` CLI
   # refuses the project on the front loader's project errors (`loaded.errors`:
   # TSL-E001 ill-typed file, TSL-E002 missing strict) before anything is
   # lowered, so S38/S39 assert the contract itself.
+  #
+  # S52..S56 (T-P3-09, CCR-EL-263) are the user-visible contract of the Tier-1
+  # ownership rules of ADR-EL-012 (EL-BEH-004, BEH-EL-013..016): what the
+  # functional model cannot carry is refused with a located TSL-E3xx code,
+  # only the offending declaration is refused, and every extracted module
+  # states the realm assumptions verbatim.
 
   Rule: a clean project extracts with exit 0 and a stable summary line
     @BDD-S37 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
@@ -51,3 +57,50 @@ Feature: Extract contract of the `ts-lean extract` CLI
       # TSL-E213 (callee does not resolve). Reaching the registered block
       # owner THROUGH THE RENAME fails later in the gen lowering (TSL-E101,
       # the known gen-lowering gap) — the rename did not break resolution.
+
+  Rule: a mutation another name can observe is refused, an unaliased local update extracts
+    @BDD-S52 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: An interior assignment to a record another local holds is refused with a located TSL-E314
+      Given a temp project where one function updates a local record another name holds and one updates a local record nobody else holds
+      When extraction runs with "--project <tsconfig>"
+      Then the exit status is 1
+      And the diagnostics list contains "TSL-E314" at file "index.ts" line "5"
+      And the summary line reads "extract: 3 declarations, 1 extracted, 1 refused, 1 error diagnostics"
+
+  Rule: a closure never mutates a captured local
+    @BDD-S53 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: A callback that increments a captured counter is refused with a located TSL-E302
+      Given a temp project where a callback increments a captured counter and a fold returns its accumulator
+      When extraction runs with "--project <tsconfig>"
+      Then the exit status is 1
+      And the diagnostics list contains "TSL-E302" at file "index.ts" line "3"
+      And the summary line reads "extract: 2 declarations, 1 extracted, 1 refused, 1 error diagnostics"
+
+  Rule: identity is observed only on primitive operands
+    @BDD-S54 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: Record identity and record membership are refused, a primitive key comparison extracts
+      Given a temp project comparing records by identity, comparing them by a primitive field, and searching an array of records for a record
+      When extraction runs with "--project <tsconfig>"
+      Then the exit status is 1
+      And the diagnostics list contains "TSL-E303" at file "index.ts" line "3"
+      And the diagnostics list contains "TSL-E304" at file "index.ts" line "8"
+      And the summary line reads "extract: 4 declarations, 1 extracted, 2 refused, 2 error diagnostics"
+
+  Rule: a reflective operation needs an exact value
+    @BDD-S55 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: Counting the keys of a record parameter that may carry excess keys is refused with a located TSL-E305
+      Given a temp project counting the keys of a record parameter and reading one of its fields
+      When extraction runs with "--project <tsconfig>"
+      Then the exit status is 1
+      And the diagnostics list contains "TSL-E305" at file "index.ts" line "2"
+      And the summary line reads "extract: 3 declarations, 1 extracted, 1 refused, 1 error diagnostics"
+
+  Rule: the realm is assumed out loud, and a reflected realm operation is refused
+    @BDD-S56 @UC-TOOL @cmd:extract @verdict:VERIFIED @EV:cli-extract @criticality:high @oracle:cli
+    Scenario: Reflect.get is refused with a located TSL-E310 and the extracted module states the six realm assumptions
+      Given a temp project reading a record field through Reflect.get and directly
+      When extraction runs with "--project <tsconfig> --out <dir>"
+      Then the exit status is 1
+      And the diagnostics list contains "TSL-E310" at file "index.ts" line "3"
+      And the summary line reads "extract: 3 declarations, 1 extracted, 1 refused, 1 error diagnostics"
+      And the TSIR module "index.ts" states the six realm assumptions verbatim

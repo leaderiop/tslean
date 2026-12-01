@@ -6,10 +6,16 @@
  * carries a `node_modules` symlink to the repository's, so the `effect`
  * package resolves to the same real path it has for the corpus fixtures and
  * the origin resolver sees the real package layout.
+ *
+ * BDD-S52..S56 (T-P3-09, REQ-EL-011): the Tier-1 ownership rules of
+ * ADR-EL-012 (EL-BEH-004). Each temp project holds the spec 007
+ * counterexample of one rule next to a declaration the rule admits, so a
+ * scenario fails both when the refusal disappears and when it spreads to the
+ * admitted declaration (the summary line counts both).
  */
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { defineSteps } from "@effect-cucumber/vitest"
@@ -24,6 +30,8 @@ interface ExtractRun {
   readonly stdout: string
   readonly stderr: string
   readonly wroteProgramJson: boolean
+  /** The written `program.tsir.json`, read before the temp project is removed. */
+  readonly programJson: string | undefined
 }
 
 let lastRun: ExtractRun | undefined
@@ -53,11 +61,14 @@ function runExtract(tsconfigDir: string, extraArgs: readonly string[]): ExtractR
     ],
     { encoding: "utf8", cwd: REPO_ROOT },
   )
+  const programPath = path.join(outDir, "program.tsir.json")
+  const wroteProgramJson = existsSync(programPath)
   return {
     status: run.status ?? 1,
     stdout: run.stdout ?? "",
     stderr: run.stderr ?? "",
-    wroteProgramJson: existsSync(path.join(outDir, "program.tsir.json")),
+    wroteProgramJson,
+    programJson: wroteProgramJson ? readFileSync(programPath, "utf8") : undefined,
   }
 }
 
@@ -81,6 +92,23 @@ const TSCONFIG_NO_STRICT = JSON.stringify({
   },
   include: ["./**/*.ts"],
 })
+
+/** The six realm assumptions, verbatim from spec 007 §10 (ADR-EL-012 names the
+ * first five; H-12 added the sixth). Written out here, not imported from
+ * `ownership/realm.ts`, so the scenario fails if the producer's text drifts. */
+const REALM_ASSUMPTIONS_VERBATIM: readonly string[] = [
+  "builtins unmodified",
+  "no Proxies",
+  "no accessors/`valueOf` on data types",
+  "no cross-`await` shared mutable state",
+  "bounded recursion depth (no `RangeError` stack overflow)",
+  "declared properties are own, enumerable data properties",
+]
+
+function project(lines: readonly string[]): void {
+  lastRun = undefined
+  pendingDir = makeTempProject({ "tsconfig.json": TSCONFIG, "index.ts": `${lines.join("\n")}\n` })
+}
 
 function runPending(extraFlags: readonly string[]): void {
   const dir = pendingDir
@@ -136,6 +164,93 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
     })
   })
 
+  // BDD-S52 (R-InteriorAssignment, spec 007 §4a): `alias` would keep 7 in JS
+  // and the stale value in a model that rebinds only `box`.
+  Given(
+    "a temp project where one function updates a local record another name holds and one updates a local record nobody else holds",
+    function* () {
+      project([
+        "interface Box { v: number }",
+        "export function aliased(n: number): number {",
+        "  let box: Box = { v: n }",
+        "  const alias = box",
+        "  box.v = 7",
+        "  return alias.v",
+        "}",
+        "export function local(n: number): number {",
+        "  let box: Box = { v: n }",
+        "  box.v = box.v + 1",
+        "  return box.v",
+        "}",
+      ])
+    },
+  )
+
+  // BDD-S53 (R-Capture, spec 007 §9): JS counts the items, a model that hands
+  // the callback a copy of `n` returns 0.
+  Given("a temp project where a callback increments a captured counter and a fold returns its accumulator", function* () {
+    project([
+      "export function countItems(items: readonly number[]): number {",
+      "  let n = 0",
+      "  items.forEach(() => {",
+      "    n += 1",
+      "  })",
+      "  return n",
+      "}",
+      "export function total(items: readonly number[]): number {",
+      "  return items.reduce((acc, x) => acc + x, 0)",
+      "}",
+    ])
+  })
+
+  // BDD-S54 (R-Identity, spec 007 §5): two equal records are distinct in JS
+  // and equal in a structural model.
+  Given(
+    "a temp project comparing records by identity, comparing them by a primitive field, and searching an array of records for a record",
+    function* () {
+      project([
+        "interface Account { id: string; balance: number }",
+        "export function sameAccount(a: Account, b: Account): boolean {",
+        "  return a === b",
+        "}",
+        "export function sameId(a: Account, b: Account): boolean {",
+        "  return a.id === b.id",
+        "}",
+        "export function holds(xs: readonly Account[], a: Account): boolean {",
+        "  return xs.includes(a)",
+        "}",
+      ])
+    },
+  )
+
+  // BDD-S55 (R-Exact, spec 007 §6): a `Point` passed structurally may carry an
+  // excess key, so JS may count 3 where the declaration has 2 fields.
+  Given("a temp project counting the keys of a record parameter and reading one of its fields", function* () {
+    project([
+      "interface Point { x: number; y: number }",
+      "export function keyCount(p: Point): number {",
+      "  return Object.keys(p).length",
+      "}",
+      "export function first(p: Point): number {",
+      "  return p.x",
+      "}",
+    ])
+  })
+
+  // BDD-S56 (realm, spec 007 §10): a reflected realm operation is refused
+  // whatever its operand; the plain read extracts under the realm assumptions.
+  Given("a temp project reading a record field through Reflect.get and directly", function* () {
+    project([
+      "interface Box { v: number }",
+      "export function reflectRead(b: Box): unknown {",
+      '  return Reflect.get(b, "v")',
+      "}",
+      "export function plainRead(b: Box): number {",
+      "  return b.v",
+      "}",
+    ])
+  })
+
   When('extraction runs with "--project <tsconfig>"', function* () {
     runPending([])
   })
@@ -167,6 +282,21 @@ export const extractSteps = defineSteps<World>(({ Given, When, Then }) => {
     const located = lastRun.stdout.split("\n").find((l) => l.startsWith(`${file}:`) && l.includes(`: ${code} `))
     assert.ok(located !== undefined, `no ${code} diagnostic for ${file} in stdout:\n${lastRun.stdout}`)
     assert.equal(located.split(":")[1], line, `expected line ${line}, got: ${located}`)
+  })
+
+  Then("the TSIR module {string} states the six realm assumptions verbatim", function* (modulePath: string) {
+    assert.ok(lastRun !== undefined, "no extraction ran")
+    assert.ok(lastRun.programJson !== undefined, "program.tsir.json was not written")
+    const program = JSON.parse(lastRun.programJson) as {
+      readonly modules: ReadonlyArray<{ readonly path: string; readonly assumptions: ReadonlyArray<{ readonly id: string; readonly k: string; readonly note: string }> }>
+    }
+    const mod = program.modules.find((m) => m.path === modulePath)
+    assert.ok(mod !== undefined, `no TSIR module ${modulePath}: ${program.modules.map((m) => m.path).join(", ")}`)
+    const realm = mod.assumptions.filter((a) => /^a:realm\.\d+$/.test(a.id))
+    assert.deepEqual(
+      realm.map((a) => [a.id, a.k, a.note]),
+      REALM_ASSUMPTIONS_VERBATIM.map((note, i) => [`a:realm.${i + 1}`, "realm", note]),
+    )
   })
 
   Then("the output directory was not written", function* () {

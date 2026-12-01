@@ -16,6 +16,10 @@ touches:
   - "spec/invariants.md"
   - "spec/traceability.md"
   - "spec/README.md"
+  - "features/ts_lean_extract.feature"
+  - "features/ts_lean_extract.steps.test.ts"
+  - "features/step-definitions/ExtractSteps.ts"
+  - "features/README.md"
 kpis: []
 adrs: [ADR-EL-012]
 evidence: []
