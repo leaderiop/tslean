@@ -3,7 +3,7 @@ id: T-OUT-23
 title: "A long else-if ladder or || chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused"
 phase: OUT
 lane: translate
-status: in-progress
+status: review
 owner: wf16-impl-T-OUT-23
 claimed_at: 2026-11-30T22:09:20Z
 size: M
@@ -139,3 +139,20 @@ Real programs are far below it (qadi, read-only census of `packages/`: longest `
   - [ ] F4 (required, soundness-bearing): pin multi-statement blocks in the flat ladder. Add a `flat` row with ≥ 8 rungs whose arms and final `else` each hold ≥ 2 statements (e.g. `armsLadder8` above), Node vs Lean on every branch, fixture regenerated; it must kill R21 and R22.
   - [ ] F5 (nit, optional): a chain where only operand 2 has a write-back operand (kills R20; loud today).
 - Baseline-only: n/a (no full check run on a bounce).
+
+### 2026-12-01T02:10Z · wf16-impl-T-OUT-23 · in-progress → review
+- Did (test-only; `stmt.ts`, `expr.ts`, `funs.ts` unchanged since 61b4e9ab): fixture regenerated from `fixtureSource()` (`input.ts` +24 lines; `loader/input.ts` unchanged).
+  - [x] F4: row `armsLadder8` (shape `flat`): `let r = 0`, an 8-rung ladder whose arms are `r = k + 1; r = r * 2` and whose final `else` is `r = 99; r = r + 100`, `return r`; Node vs Lean on x ∈ [-1, 9].
+  - [x] F5: hand-built TSIR `bumpSecondOr` in "a test or operand that writes a local keeps the nested emission": a 9-operand `||` where only operand 2 (`bump(c) > 100`) writes back; asserted nested (no `_root_.List.`), and Lean `#guard`s at x = 0 (`c.n` 0), 5 and 50 (`c.n` 1).
+- Mutations (`<scratchpad>/wf16-impl-T-OUT-23-fix/mutate-fix2.sh`, each judged by the whole test file, sources restored after, `git diff --quiet -- packages/translate/src` → clean): 3 run, 3 KILLED.
+  - R21 `ladderOf` `last: at.else` → `at.else.slice(0, 1)`: KILLED by "the checked module elaborates whole and agrees with Node" (`armsLadder8` `#guard`).
+  - R22 `then: at.then` → `at.then.slice(0, 1)`: KILLED by the same test (`armsLadder8` `#guard`).
+  - R20 write-back check `rest.some` → `emitted.slice(2).some`: KILLED by "the ladder and the chain are nested, and Lean computes the write-backs in order" (`bumpSecondOr` is emitted flat under R20).
+- Acceptance / gates (load 4.29 5.11 8.97 at the test run, 7.14 6.62 8.81 at the gates):
+  - `pnpm vitest run packages/translate/test/expression-chain-depth.test.ts tests/vitest-projects.test.ts` → exit 0, 23 passed (57 s).
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (550 valid, 2 stale-tracker warnings by design on a branch).
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+  - Full `pnpm check`: not re-run (test file and fixture only; §7 does not require it). Last full run (HEAD 61b4e9ab, same implementation): baseline-only.
+  - `git diff --stat main...HEAD` → only `touches` paths; trackers untouched.
+- Baseline-only: yes (last full run, unchanged implementation).
+- Open: the `switch` ≥ ~67 cases follow-up is still not filed (not blocking).

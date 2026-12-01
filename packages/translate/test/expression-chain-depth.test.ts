@@ -101,6 +101,15 @@ const ROWS: readonly Row[] = [
   // the bound: FLAT_CHAIN_MIN - 1 rungs keep the nested emission, FLAT_CHAIN_MIN rungs are flat
   { name: "ladder7", result: "num", body: ladder("  ", 7, (k) => `x === ${k}`, (k) => `return ${k}`, "return -1"), inputs: range(10, -1), shape: "nested", deepWhenNested: false },
   { name: "ladder8", result: "num", body: ladder("  ", 8, (k) => `x === ${k}`, (k) => `return ${k}`, "return -1"), inputs: range(11, -1), shape: "flat", deepWhenNested: false },
+  // multi-statement blocks: every rung's block and the final `else` keep all their statements (two each here)
+  {
+    name: "armsLadder8",
+    result: "num",
+    body: `  let r = 0\n${ladder("  ", 8, (k) => `x === ${k}`, (k) => `r = ${k + 1}; r = r * 2`, "r = 99; r = r + 100")}  return r\n`,
+    inputs: range(11, -1),
+    shape: "flat",
+    deepWhenNested: false,
+  },
   // the ladder's boundary: an `else` that holds an `if` ladder followed by another statement is a final `else` block, not
   // more rungs (4 + 5 rungs: joined they would reach the bound, be emitted flat and drop the `r = r + 100` after the inner one)
   {
@@ -382,12 +391,16 @@ describe("a test or operand that writes a local keeps the nested emission", () =
   }
   const orChain = (operands: number): TsirExpr =>
     range(operands - 1).reduce((acc: TsirExpr, k) => e("logic", BOOL, { op: "or", l: acc, r: bumpTest(k) }), strictEq(x, lit(0)))
+  // only the second operand writes back (the check reads every operand after the first, not from the third on)
+  const secondBumpsOr = (operands: number): TsirExpr =>
+    range(operands - 2).reduce((acc: TsirExpr, k) => e("logic", BOOL, { op: "or", l: acc, r: strictEq(x, lit(k + 2)) }), e("logic", BOOL, { op: "or", l: strictEq(x, lit(0)), r: bumpTest(0) }))
   const MOD = moduleOf(REL, {
     types: TYPES,
     functions: [
       fn("bump", C, NUM, [{ k: "assign", target: { k: "field", base: { k: "local", local: "l:c" }, name: "n" }, value: num("add", field(local("c", COUNTER), "n", NUM), lit(1)) } as TsirStmt, ret(field(local("c", COUNTER), "n", NUM))], { mutates: ["c"] }),
       fn("bumpLadder", [["x", NUM]], NUM, ladderBody(9)),
       fn("bumpOr", [["x", NUM]], NUM, [let_("c", COUNTER, counterOf(0)), let_("b", BOOL, orChain(9)), ret(num("add", field(local("c", COUNTER), "n", NUM), lit(0)))]),
+      fn("bumpSecondOr", [["x", NUM]], NUM, [let_("c", COUNTER, counterOf(0)), let_("b", BOOL, secondBumpsOr(9)), ret(num("add", field(local("c", COUNTER), "n", NUM), lit(0)))]),
     ],
   })
 
@@ -396,7 +409,8 @@ describe("a test or operand that writes a local keeps the nested emission", () =
     const ladderText = text.slice(text.indexOf("bumpLadder "), text.indexOf("bumpOr "))
     expect(ladderText).not.toMatch(/_root_\.List\./)
     expect(ladderText).toMatch(/^\s+else$/m)
-    expect(text.slice(text.indexOf("bumpOr "))).not.toMatch(/_root_\.List\./)
+    expect(text.slice(text.indexOf("bumpOr "), text.indexOf("bumpSecondOr "))).not.toMatch(/_root_\.List\./)
+    expect(text.slice(text.indexOf("bumpSecondOr "))).not.toMatch(/_root_\.List\./)
     const name = (n: string): string => `${moduleText(MOD).find((l) => l.startsWith("namespace "))!.slice("namespace ".length)}.${n}`
     const guards = [
       // x = 0: the first test decides, no bump; otherwise the eight bump tests run (all false) and `c.n` is 8
@@ -404,6 +418,10 @@ describe("a test or operand that writes a local keeps the nested emission", () =
       `#guard match (${name("bumpLadder")} (ε := TsLean.TslValue) (TsLean.JsNum.int 5)).run with | some (.ok r) => decide (r = TsLean.JsNum.int 8) | _ => false`,
       `#guard match (${name("bumpOr")} (ε := TsLean.TslValue) (TsLean.JsNum.int 0)).run with | some (.ok r) => decide (r = TsLean.JsNum.int 0) | _ => false`,
       `#guard match (${name("bumpOr")} (ε := TsLean.TslValue) (TsLean.JsNum.int 5)).run with | some (.ok r) => decide (r = TsLean.JsNum.int 8) | _ => false`,
+      // x = 0: the first operand decides, no bump; otherwise the second operand bumps once, then `x === k` runs
+      `#guard match (${name("bumpSecondOr")} (ε := TsLean.TslValue) (TsLean.JsNum.int 0)).run with | some (.ok r) => decide (r = TsLean.JsNum.int 0) | _ => false`,
+      `#guard match (${name("bumpSecondOr")} (ε := TsLean.TslValue) (TsLean.JsNum.int 5)).run with | some (.ok r) => decide (r = TsLean.JsNum.int 1) | _ => false`,
+      `#guard match (${name("bumpSecondOr")} (ε := TsLean.TslValue) (TsLean.JsNum.int 50)).run with | some (.ok r) => decide (r = TsLean.JsNum.int 1) | _ => false`,
     ]
     const run = await lean(`${HEADER([MOD])}\n${text}\n${guards.join("\n")}\n`, { name: "ChainWriteBack" })
     expect(run.output).not.toContain(": error:")

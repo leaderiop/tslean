@@ -1134,6 +1134,30 @@ export function ladder8(x: number): number {
   }
 }
 
+export function armsLadder8(x: number): number {
+  let r = 0
+  if (x === 0) {
+    r = 1; r = r * 2
+  } else if (x === 1) {
+    r = 2; r = r * 2
+  } else if (x === 2) {
+    r = 3; r = r * 2
+  } else if (x === 3) {
+    r = 4; r = r * 2
+  } else if (x === 4) {
+    r = 5; r = r * 2
+  } else if (x === 5) {
+    r = 6; r = r * 2
+  } else if (x === 6) {
+    r = 7; r = r * 2
+  } else if (x === 7) {
+    r = 8; r = r * 2
+  } else {
+    r = 99; r = r + 100
+  }
+  return r
+}
+
 export function tailAfterIf(x: number): number {
   let r = 0
   if (x === 0) {
