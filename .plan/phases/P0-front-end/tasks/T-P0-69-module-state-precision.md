@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf28-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -57,7 +57,7 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 - [x] every probe of `module-statements.test.ts` still refused or agreeing with Node in real Lean
 - [x] the qadi rows above extracted, or each refusal justified by a real write in the handoff
 - [x] the generality census regenerated with `node scripts/tsl-census.mjs --corpus generality` (D-11/D-14 regenerated artifact) and fresh: check-step 88-census-generality-fresh exits 0
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -278,3 +278,10 @@ train: ready
 - Flakes: none. Load (1-min) 13–27 during the review.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T12:55Z · wf28-train-2 · review → done (merge train wf28-train-2)
+- Train wf28-train-2 (§9.1) boarded `2e171522` alone (main `9c7edcd8`). Stacked by rebase onto main; the only conflicts were the append-only `spec/README.md` Change History cell (§8: both entries kept) and the regenerated generality census (R4/R5: regenerated, never hand-edited).
+- First full gate on the stack over main `9c7edcd8`: `pnpm check` exit 0, "run-check: all steps passed"; vitest 1 failed | 350 passed files, 3 failed | 12466 passed tests, the 3 failures the known `evaluate-decision.differential` baseline. Main then moved to `8c73d453` (T-P6-27 merged, touching `packages/front`, `packages/translate`, the generality census and `spec/README.md`), so §9.1 step 6 / §9 step 3 required the full gate again on the whole stack.
+- Re-stacked onto main `8c73d453`: `spec/README.md` resolved per §8 (CCR-EL-266 stays 1.270, CCR-EL-272 1.269, CCR-EL-261 re-bumped to 1.271 on top, Revision 1.271; the CCR-EL-261 text unchanged); the census conflict resolved by regeneration on the top (`node scripts/tsl-census.mjs --corpus generality`), committed as `03561f5c` "regenerate the generality census after rebase onto main 8c73d453". Delta against main is the same single change: tempo 5 → 6 extracted (130 → 129 refused), TSL-E244 55 → 54, TSL-C3 40 → 41/962 (4.16 % → 4.26 %), values 37/40 → 38/41 emitted. H-15 untouched. No TSIR goldens, Lean corpus or digest in `touches`; their gates (72, 74, 77, verify.test.ts) passed in the full gate.
+- full gate: train wf28-train-2, `pnpm check` exit 0 on stack `03561f5c` (main `8c73d453`): "run-check: all steps passed"; vitest Test Files 1 failed | 353 passed (354), Tests 3 failed | 12518 passed (12521), the only failures the 3 known `evaluate-decision.differential` KNOWN-FAILURE tests. baseline-only: yes. Load at start 9.09 27.66 28.40, end 30.71 30.22 25.30. Flakes: none.
+- Status: done; merged by `--ff-only` under the §5 lock with both trackers regenerated on `main`.
