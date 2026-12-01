@@ -15,13 +15,4 @@ Types local to a module are generalised to the variables `α0 α1 …`.
 
 namespace TsLeanCorpus.External
 
-/-- `x:es/NumberConstructor#isFinite` -/
-opaque ext_es_NumberConstructor_isFinite_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
-
-/-- `x:es/NumberConstructor#isInteger` -/
-opaque ext_es_NumberConstructor_isInteger_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
-
-/-- `x:es/NumberConstructor#isNaN` -/
-opaque ext_es_NumberConstructor_isNaN_0da01d74 {ε : Type} (p0 : TsLean.JsNum) : TsLean.JsResult ε Bool
-
 end TsLeanCorpus.External

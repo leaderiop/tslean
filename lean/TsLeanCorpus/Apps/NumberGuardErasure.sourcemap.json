@@ -17,7 +17,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue",
-      "leanLine": 18,
+      "leanLine": 17,
       "spanSource": "tsir",
       "ts": {
         "column": 31,
@@ -31,7 +31,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits",
-      "leanLine": 32,
+      "leanLine": 25,
       "spanSource": "tsir",
       "ts": {
         "column": 33,
@@ -45,7 +45,7 @@
     {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits",
-      "leanLine": 41,
+      "leanLine": 33,
       "spanSource": "tsir",
       "ts": {
         "column": 31,

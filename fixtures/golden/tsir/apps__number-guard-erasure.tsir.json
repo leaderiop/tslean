@@ -122,68 +122,7 @@
     }
   ],
   "constants": [],
-  "externals": [
-    {
-      "id": "x:es/NumberConstructor#isInteger",
-      "origin": {
-        "k": "lib",
-        "name": "es/NumberConstructor#isInteger"
-      },
-      "params": [
-        {
-          "k": "opaque",
-          "origin": {
-            "k": "lib",
-            "name": "es/NumberConstructor#isInteger"
-          }
-        }
-      ],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/NumberConstructor#isFinite",
-      "origin": {
-        "k": "lib",
-        "name": "es/NumberConstructor#isFinite"
-      },
-      "params": [
-        {
-          "k": "opaque",
-          "origin": {
-            "k": "lib",
-            "name": "es/NumberConstructor#isFinite"
-          }
-        }
-      ],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    },
-    {
-      "id": "x:es/NumberConstructor#isNaN",
-      "origin": {
-        "k": "lib",
-        "name": "es/NumberConstructor#isNaN"
-      },
-      "params": [
-        {
-          "k": "opaque",
-          "origin": {
-            "k": "lib",
-            "name": "es/NumberConstructor#isNaN"
-          }
-        }
-      ],
-      "result": {
-        "k": "bool"
-      },
-      "throws": null
-    }
-  ],
+  "externals": [],
   "functions": [
     {
       "body": [
@@ -229,8 +168,10 @@
                   }
                 }
               ],
-              "ext": "x:es/NumberConstructor#isNaN",
-              "k": "extCall",
+              "form": "Number.isNaN",
+              "k": "libCall",
+              "model": "lib:es/NumberConstructor#isNaN",
+              "receiver": null,
               "span": {
                 "column": 55,
                 "end": 1836,
@@ -265,10 +206,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/NumberConstructor#isNaN"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/number-guard-erasure.ts#clampDepth",
@@ -300,13 +243,7 @@
         "start": 1789
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -334,8 +271,10 @@
                     }
                   }
                 ],
-                "ext": "x:es/NumberConstructor#isFinite",
-                "k": "extCall",
+                "form": "Number.isFinite",
+                "k": "libCall",
+                "model": "lib:es/NumberConstructor#isFinite",
+                "receiver": null,
                 "span": {
                   "column": 3,
                   "end": 1717,
@@ -365,8 +304,10 @@
                     }
                   }
                 ],
-                "ext": "x:es/NumberConstructor#isFinite",
-                "k": "extCall",
+                "form": "Number.isFinite",
+                "k": "libCall",
+                "model": "lib:es/NumberConstructor#isFinite",
+                "receiver": null,
                 "span": {
                   "column": 29,
                   "end": 1743,
@@ -449,10 +390,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/NumberConstructor#isFinite"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/number-guard-erasure.ts#isBoundedValue",
@@ -492,13 +435,7 @@
         "start": 1650
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -525,8 +462,10 @@
                     }
                   }
                 ],
-                "ext": "x:es/NumberConstructor#isInteger",
-                "k": "extCall",
+                "form": "Number.isInteger",
+                "k": "libCall",
+                "model": "lib:es/NumberConstructor#isInteger",
+                "receiver": null,
                 "span": {
                   "column": 65,
                   "end": 2400,
@@ -611,10 +550,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/NumberConstructor#isInteger"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/number-guard-erasure.ts#isInvalidPermits",
@@ -646,13 +587,7 @@
         "start": 2343
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     },
     {
@@ -678,8 +613,10 @@
                   }
                 }
               ],
-              "ext": "x:es/NumberConstructor#isInteger",
-              "k": "extCall",
+              "form": "Number.isInteger",
+              "k": "libCall",
+              "model": "lib:es/NumberConstructor#isInteger",
+              "receiver": null,
               "span": {
                 "column": 61,
                 "end": 1603,
@@ -752,10 +689,12 @@
       ],
       "effects": {
         "async": false,
-        "libEffects": [],
+        "libEffects": [
+          "lib:es/NumberConstructor#isInteger"
+        ],
         "mutatesCaptures": false,
         "mutatesParams": [],
-        "throws": true
+        "throws": false
       },
       "exported": true,
       "id": "v:apps/number-guard-erasure.ts#isValidPermits",
@@ -787,13 +726,7 @@
         "start": 1548
       },
       "specs": null,
-      "throws": {
-        "k": "opaque",
-        "origin": {
-          "k": "lib",
-          "name": "unknown"
-        }
-      },
+      "throws": null,
       "typeParams": []
     }
   ],

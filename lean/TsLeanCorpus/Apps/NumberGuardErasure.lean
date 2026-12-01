@@ -11,47 +11,35 @@ end TsLeanCorpus.Apps.NumberGuardErasure
 
 namespace TsLeanCorpus.Apps.NumberGuardErasure
 -- generated from apps/number-guard-erasure.ts — do not edit
-def clampDepth (depth : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue TsLean.JsNum :=
+def clampDepth {ε : Type} (depth : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=
   do
-    let es_NumberConstructor_isNaN_1 ← TsLeanCorpus.External.ext_es_NumberConstructor_isNaN_0da01d74 depth
-    return (if es_NumberConstructor_isNaN_1 then (TsLean.JsNum.int 0) else depth)
-def isBoundedValue (value : TsLean.JsNum) (bound : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
+    return (if (TsLean.JsNum.isNaN depth) then (TsLean.JsNum.int 0) else depth)
+def isBoundedValue {ε : Type} (value : TsLean.JsNum) (bound : TsLean.JsNum) : TsLean.JsResult ε Bool :=
   do
-    let es_NumberConstructor_isFinite_2 ← TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74 value
-    let and_4 ← if es_NumberConstructor_isFinite_2 then do
-        let es_NumberConstructor_isFinite_3 ← TsLeanCorpus.External.ext_es_NumberConstructor_isFinite_0da01d74 bound
-        pure es_NumberConstructor_isFinite_3
+    let and_2 ← if ((TsLean.JsNum.isFinite value) && (TsLean.JsNum.isFinite bound)) then do
+        let ge_1 ← TsLean.JsNum.ge value bound
+        pure ge_1
       else do
         pure false
-    let and_6 ← if and_4 then do
-        let ge_5 ← TsLean.JsNum.ge value bound
-        pure ge_5
+    return and_2
+def isInvalidPermits {ε : Type} (permits : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+  do
+    let and_4 ← if (TsLean.JsNum.isInteger permits) then do
+        let gt_3 ← TsLean.JsNum.gt permits (TsLean.JsNum.int 0)
+        pure gt_3
+      else do
+        pure false
+    return (!and_4)
+def isValidPermits {ε : Type} (permits : TsLean.JsNum) : TsLean.JsResult ε Bool :=
+  do
+    let and_6 ← if (TsLean.JsNum.isInteger permits) then do
+        let gt_5 ← TsLean.JsNum.gt permits (TsLean.JsNum.int 0)
+        pure gt_5
       else do
         pure false
     return and_6
-def isInvalidPermits (permits : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
-  do
-    let es_NumberConstructor_isInteger_7 ← TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74 permits
-    let and_9 ← if es_NumberConstructor_isInteger_7 then do
-        let gt_8 ← TsLean.JsNum.gt permits (TsLean.JsNum.int 0)
-        pure gt_8
-      else do
-        pure false
-    return (!and_9)
-def isValidPermits (permits : TsLean.JsNum) : TsLean.JsResult TsLean.TslValue Bool :=
-  do
-    let es_NumberConstructor_isInteger_10 ← TsLeanCorpus.External.ext_es_NumberConstructor_isInteger_0da01d74 permits
-    let and_12 ← if es_NumberConstructor_isInteger_10 then do
-        let gt_11 ← TsLean.JsNum.gt permits (TsLean.JsNum.int 0)
-        pure gt_11
-      else do
-        pure false
-    return and_12
 end TsLeanCorpus.Apps.NumberGuardErasure
 
 namespace TsLeanCorpus.Apps.NumberGuardErasure
 -- extern signatures for apps/number-guard-erasure.ts (T-P2-07 regeneration)
--- extern x:es/NumberConstructor#isInteger
--- extern x:es/NumberConstructor#isFinite
--- extern x:es/NumberConstructor#isNaN
 end TsLeanCorpus.Apps.NumberGuardErasure

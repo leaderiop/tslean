@@ -10,26 +10,26 @@ namespace TsLeanCorpus.Oracle.Apps.NumberGuardErasure
 def entry_0 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decNum a0
-      pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.NumberGuardErasure.clampDepth x0))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encNum TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.NumberGuardErasure.clampDepth (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/number-guard-erasure.ts#isBoundedValue`. -/
 def entry_1 : TsLean.Oracle.Entry
   | [a0, a1] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decNum a0
       let x1 ← TsLean.Oracle.decNum a1
-      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue x0 x1))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.NumberGuardErasure.isBoundedValue (ε := Empty) x0 x1))
   | args => TsLean.Oracle.arity 2 args
 /-- `v:apps/number-guard-erasure.ts#isInvalidPermits`. -/
 def entry_2 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decNum a0
-      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits x0))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.NumberGuardErasure.isInvalidPermits (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 /-- `v:apps/number-guard-erasure.ts#isValidPermits`. -/
 def entry_3 : TsLean.Oracle.Entry
   | [a0] => TsLean.Oracle.runDecoded do
       let x0 ← TsLean.Oracle.decNum a0
-      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encRaw true (TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits x0))
+      pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.NumberGuardErasure.isValidPermits (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
