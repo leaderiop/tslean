@@ -3,8 +3,8 @@ id: T-P2-65
 title: "First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement"
 phase: P2
 lane: translate
-status: blocked
-owner: wf29-impl-T-P2-65
+status: review
+owner: wf30-impl-T-P2-65
 claimed_at: 2026-12-01T10:30:13Z
 size: S
 priority: normal
@@ -37,10 +37,10 @@ Land the measurement and the first file: `packages/translate/test/mutation-type-
 
 ## Acceptance criteria
 
-- [ ] `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/type-decls.ts TSL_STRYKER_BREAK=0 npx stryker run stryker.config.mjs` → `type-decls.ts` ≥ 80 (cite the score)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*'` is empty
-- [ ] the partial package measurement (per-file table) is in the handoff
+- [x] `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/type-decls.ts TSL_STRYKER_BREAK=0 npx stryker run stryker.config.mjs` → `type-decls.ts` ≥ 80 (cite the score)
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
+- [x] the partial package measurement (per-file table) is in the handoff
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -78,3 +78,16 @@ Land the measurement and the first file: `packages/translate/test/mutation-type-
 
 ### 2026-12-01 · orchestrator · re-scoped
 - Owner decision on the wf29 blocker: "Skip-Lean switch, then split". Re-scoped to the first file (size S): the branch's measurement and `mutation-type-decls.test.ts` land as they are. Filed T-P2-68 (the switch, re-measure) and T-P2-69 (package ≥ 80, closing run); T-P2-EXIT now depends on both.
+
+### 2026-12-01T17:45Z · wf30-impl-T-P2-65 · blocked → review
+- Did: rebased onto `main` (22ad9eb5). The only conflict was the task file: took main's re-scoped Goal/Instructions/Acceptance and kept both handoff entries in date order (wf29 entry 12:10Z, orchestrator re-scope 15:09Z). Owner set to wf30-impl-T-P2-65 (same task, new wave). Diff vs main: this task file + `packages/translate/test/mutation-type-decls.test.ts` (inside touches; unchanged by the rebase).
+- Per-file partial table (run 1, 7,165 of 13,612 mutants; survived + no-coverage, killed): see the wf29 entry above (`model-run.ts` 447+674 / 1,524; `expr.ts` 167+781 / 262; `funs.ts` 94+303 / 24; `stmt.ts` 118+174 / 353; `convert.ts` 42+200 / 304; `backward-mode.ts` 49+154 / 39; `facade.ts` 25+81 / 17; `print.ts` 31+69 / 38; `program.ts` 48+59 / 33; `sourcemap.ts` 77+18 / 174; `type-decls.ts` 3+85 / 1; `codec.ts` 15+60 / 48; `externals.ts` 48+4 / 71; `names.ts` 32+22 / 17). It stays a partial measurement; the package score is T-P2-69's.
+- Acceptance:
+  - [x] Narrowed Stryker on `type-decls.ts` → **81.45 %** (killed 224, survived 39, no-coverage 12), cited from the wf29 run. Not re-run: since that run, `main` changed `packages/translate/src/type-decls.ts` only in a comment (T-VAL-08, 5774e2fa, `git diff 022a1f48 main -- packages/translate/src/type-decls.ts` = 3 comment lines), so the mutant set and the code under test are the same.
+  - [x] `npx vitest run packages/translate` → exit 0, 103 files, 1396 passed (217.7 s, load 23.5 → 18.1). A first run before refreshing the worktree `.lake` failed only in `oracle.test.ts` (Lake "no such file … Fixpoint.olean": the copied `.lake` predated the Lean library changes on main, and parallel spawning tests raced the rebuild); after `cp -a --reflink=auto <primary>/.lake ./.lake` + `lake build TsLean`, `oracle.test.ts` alone → 14 passed, then the whole-package run above passed (§11.10; load 30-42 at the first failure).
+  - [x] `git diff main...HEAD -- 'stryker.config.*'` → empty (0 lines).
+  - [x] Per-file table: above and in the wf29 entry.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: no scripts/, package.json, lockfile, lakefile, vitest.config change).
+- Gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (589 tasks valid, 1 warning); `npx vitest run tests/vitest-projects.test.ts` → 7 passed (the new file is in-process, not spawning). Check-steps: none applies (the diff adds a test file only: no refusal codes, TSIR, translator output or Lean changes). No tracker edits on the branch.
+- Implementer mutations: the task adds tests only; the narrowed Stryker run on `type-decls.ts` is the mutation evidence (224 of 275 mutants killed).
+- Open: none. Next: T-P2-68 (Lean-skip switch), T-P2-69 (package ≥ 80).
