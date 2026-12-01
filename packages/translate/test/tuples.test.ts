@@ -356,7 +356,7 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   spreadTupleIntoArray: { row: "[...t] into an array", where: "translator", code: "TSL-E512", message: "[num, num] → num[] has no conversion" },
   tupleToArrayParam: { row: "a tuple passed where an array is declared", where: "translator", code: "TSL-E512", message: "[num, num] → num[] has no conversion" },
   widenTuple: { row: "a tuple widened member by member", where: "translator", code: "TSL-E512", message: "no conversion" },
-  concatStr: { row: "a tuple in a string concatenation", where: "translator", code: "TSL-E500", message: "a `tuple` value in a string concatenation" },
+  concatStr: { row: "a tuple in a string concatenation (T-P0-51: refused at the front)", where: "front", code: "TSL-E219", message: "a tuple" },
   mathSpread: { row: "Math.max(...t)", where: "front", code: "TSL-E214" },
   tupleObjectSpread: { row: "{...t}", where: "front", code: "TSL-E104" },
   optionalChainRead: { row: "t?.[0]", where: "translator", code: "TSL-E500", message: "of an optional tuple" },

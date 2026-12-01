@@ -676,6 +676,7 @@ describe("implicit ToString of a non-primitive operand is refused (TSL-E219, T-P
   it.each([
     "tmplNum", "tmplStr", "tmplBool", "tmplBig", "plusNum", "plusLit", "plusStrs", "tmplOptionNum",
     "plusOptionStr", "tmplAlias", "tmplOptionAlias", "tmplEnum", "tmplField", "plusAssignNum",
+    "plusNull", "tmplUndef", "tmplUndefParam",
   ])("%s (a primitive operand) is extracted", async (name) => {
     const result = await extractToString()
     expect(outcome(result, name)).toEqual({ status: "extracted", codes: [] })

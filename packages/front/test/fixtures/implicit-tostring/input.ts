@@ -46,6 +46,9 @@ export const tmplAlias = (s: Name): string => `${s}`
 export const tmplOptionAlias = (s: MaybeName): string => `${s}`
 export const tmplEnum = (c: Color): string => `${c}`
 export const tmplField = (p: P): string => `${p.n}`
+export const plusNull = (): string => "x" + null
+export const tmplUndef = (): string => `${undefined}`
+export const tmplUndefParam = (u: undefined): string => `a${u}`
 export function plusAssignNum(n: number): string {
   let s = "x"
   s += n

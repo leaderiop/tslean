@@ -3,7 +3,7 @@ id: T-P0-51
 title: "Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf17-impl-T-P0-51
 claimed_at: 2026-12-01T02:35:26Z
 size: S
@@ -18,6 +18,7 @@ touches:
   - "packages/front/test/fixtures/implicit-tostring/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "packages/translate/test/tuples.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
@@ -103,3 +104,20 @@ export const plusArr = (xs: number[]): string => "x" + xs // extracted; JsString
 - Findings (checklist):
   - [ ] **F1 (blocking, regression).** `npx vitest run packages/translate/test/tuples.test.ts -t "each refused position"` fails on 2e4cfc68 (and alone, unmutated; load 9–13): `concatStr (a tuple in a string concatenation): expected undefined to be 'refused'` at `packages/translate/test/tuples.test.ts:407`. Cause: `concatStr` (`packages/translate/test/fixtures/tuples/refused.ts:84`, `"x" + p` with `p: readonly [number, string]`) is now refused at the front `TSL-E219`, so it never reaches the translator, while the `REFUSALS` row at `tuples.test.ts:359` still says `where: "translator", code: "TSL-E500"`. The full `pnpm check` would fail. Fix: amend touches under §6.3 with `packages/translate/test/tuples.test.ts` (no active task touches it; T-CHK-EXIT is done), change that row to `where: "front", code: "TSL-E219", message: "a tuple"`, and run the whole `npx vitest run packages/translate` suite (now a touched package) in the pre-review gate. Search the other packages' tests for every assertion on the translator's `TSL-E500` "value in a string concatenation" refusal of a front-extracted declaration (the reviewer found only this one; `tuples.test.ts:521` builds TSIR directly and stays valid).
   - [ ] **F2 (test gap).** Add positive controls for the bare `undefined` / `null` operands the spec row says are kept (e.g. `export const plusNull = (): string => "x" + null`, `` export const tmplUndef = (): string => `${undefined}` ``, and a `u: undefined` parameter) to `packages/front/test/fixtures/implicit-tostring/input.ts` and to the positive `it.each` list, so that reviewer mutation R9b is killed. Record the killing test in the next handoff.
+
+### 2026-12-01T04:25Z · wf17-impl-T-P0-51 · in-progress → review
+- Did (review findings of 2026-12-01T03:16Z):
+  - [x] **F1.** Touches amended (§6.3) with `packages/translate/test/tuples.test.ts`: the `concatStr` fixture (`"x" + p`, `p: readonly [number, string]`) is now refused at the front, so its `REFUSALS` row reads `where: "front", code: "TSL-E219", message: "a tuple"` (row label notes T-P0-51). Overlap check at amendment time: the active tasks on main (T-P2-60: `packages/translate/test/index-semantics.test.ts`, `fixtures/index-semantics/**`; T-FLOW-34: `packages/front/src/lower/call-flows.ts`, its test and fixtures) do not touch it. `tuples.test.ts:521` builds TSIR directly and is unchanged. Search for other assertions on the translator's string-concatenation `TSL-E500` of a front-extracted declaration (`grep -rn "E500\|string concatenation" packages/*/test`): none other (the `scale-bound` "string concatenation" row concatenates strings).
+  - [x] **F2.** Positive controls `plusNull` (`"x" + null`), `tmplUndef` (`` `${undefined}` ``) and `tmplUndefParam` (`u: undefined`, `` `a${u}` ``) added to `packages/front/test/fixtures/implicit-tostring/input.ts` and to the positive `it.each` list.
+- Commands:
+  - `npx vitest run packages/front/test/lower-expr.test.ts packages/translate/test/tuples.test.ts` → exit 0, 2 files, 96 passed
+  - pre-review gate, whole touched packages: `npx vitest run packages/translate` → exit 0, 96 files, 1155 passed; `npx vitest run packages/front` → exit 0, 96 files, 7157 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (562 tasks valid; stale-tracker warning expected on a branch)
+  - check-steps: not re-run; this round changes only test files and a test fixture (no source, refusal code, TSIR, translator or Lean input; `grep` finds no check-step reading `implicit-tostring` or the translate tests). The previous round's 71-census-freshness / 71-tsir-determinism / 72 / 73 / 74 / 75 results (exit 0) stand.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Mutations:
+  - R9b (`undef` / `null` / `void` moved to a refusing case of `structuralToStringKind`) → killed by `lower-expr.test.ts` "plusNull (a primitive operand) is extracted", "tmplUndef …", "tmplUndefParam …" and "every refused declaration is absent … no TSL-E219 lands outside them" (4 failed / 76 passed); reverted.
+  - F1 needs no mutation of its own: the row is the regression assertion; on the unfixed row the test fails (reviewer's observation, reproduced before the edit was made is not needed: the old expectation `where: "translator"` cannot hold while E219 refuses at the front).
+- Baseline-only: n/a (no full run by the implementer, §7 as amended 2026-12-01).
+- Flakes: none (load 7.3 to 8.6).
+- Next: reviewer re-runs F1/F2 tests and mutations, then the §9 step 5 full `pnpm check`.
