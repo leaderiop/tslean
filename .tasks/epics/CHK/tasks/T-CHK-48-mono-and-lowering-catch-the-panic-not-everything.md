@@ -3,9 +3,9 @@ id: T-CHK-48
 title: "The four catch-alls around checker reads in mono.ts and lower/module.ts catch the contained panic, not every error: a defect is thrown"
 phase: CHK
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-CHK-48
+claimed_at: "2026-12-01T01:33:33Z"
 size: S
 priority: normal
 depends_on: [T-CHK-13, T-CHK-41]
