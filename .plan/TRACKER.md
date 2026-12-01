@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 76 |
+| `todo` | 83 |
 | `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 251 |
 | `dropped` | 4 |
-| **total** | **334** |
+| **total** | **341** |
 
-Sizes: S = 127, M = 159, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 128, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -241,8 +241,15 @@ Sizes: S = 127, M = 159, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Enforce the Stryker score gate per PR in CI (TSL_MUTATION=pr, DoD merge-gate 45) | process | S |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
 | [T-P2-68](phases/P2-translator/tasks/T-P2-68-stryker-lean-probe-skip.md) | Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped | process | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-68 |
-| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69 |  | `todo` | — |
+| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
+| [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `todo` | — |
+| [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker raise, area expr: expr.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-73](phases/P2-translator/tasks/T-P2-73-stryker-translate-convert.md) | Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-74](phases/P2-translator/tasks/T-P2-74-stryker-translate-stmt.md) | Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-75](phases/P2-translator/tasks/T-P2-75-stryker-translate-names.md) | Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-76](phases/P2-translator/tasks/T-P2-76-stryker-translate-emit.md) | Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 

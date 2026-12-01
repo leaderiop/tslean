@@ -25,6 +25,15 @@ touches:
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
+  - "packages/front/src/diagnostics.ts"
+  - ".reports/tsl/census/qadi.json"
+  - "packages/front/test/internal-error-sweep.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/call-flows.test.ts"
+  - "packages/front/test/rest-function-types.test.ts"
+  - "packages/front/test/externals-params.test.ts"
+  - "packages/front/test/externals-register.test.ts"
+  - "packages/front/test/ownership-realm.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
@@ -74,3 +83,7 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 
 ### 2026-12-01T08:24Z · wf23-impl-T-P3-10 · todo → claimed (claim; touches narrowed, PROTOCOL §6.3)
 - touches narrowed at claim: `packages/front/src/ownership/**` → `ownership/params.ts`, `ownership/integrate.ts`, `ownership/local.ts`, `ownership/external.ts` (new). The glob covered `ownership/exact.ts`, which the open `.tasks` task T-FLOW-31 also touches, so `check-plan --write` refused the claim (D-01 V10: T-FLOW-31 would have to wait on T-P3-10). This task has no change to make in `exact.ts` (R-Exact), so the glob is narrowed instead of adding an ordering edge to another task. CCR reserved: CCR-EL-270.
+
+### 2026-12-01 · orchestrator · re-planned (blocker cleared)
+- T-P6-27 merged, so `diagnostics.ts` is free; T-TRK-29 merged, so `qadi.json` is free. Decision (orchestrator recommendation under the owner's standing instruction): keep the spec 007 R-External refusal as specified. The 7 front and 6 translate fixtures that hand a record or array to a function value or package callee get updated expectations (TSL-E309), and the qadi census is regenerated (Wording.ts#fieldsClause refused, 47 → 46).
+- §6.3: touches += `diagnostics.ts`, `qadi.json`, the 7 front test files. The resumed implementer adds the 6 translate test files (and their fixtures) by name in its first commit with this entry as the reason.

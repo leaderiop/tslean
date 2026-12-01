@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P2-65, T-P2-68]
+depends_on: [T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76]
 human_gate: null
 touches:
   - "packages/translate/test/mutation-*.test.ts"
@@ -30,7 +30,7 @@ ccr: null
 
 ## Instructions
 
-1. Run the full package once, `TSL_STRYKER_INCREMENTAL=1` so earlier per-area results are reused, under the §14 load guard. T-P2-65 measured about 20 h at concurrency 4 for a cold run, because 6,504 mutants are covered by nearly every test. Before starting, report the expected wall time; a concurrency above 4 is a §14 machine-time decision for the owner (§10), not this task's.
+1. (Re-scoped 2026-12-01: T-P2-70 turns on `ignoreStatic` for translate; cite the Ignored count with the score.) Run the full package once, `TSL_STRYKER_INCREMENTAL=1` so earlier per-area results are reused, under the §14 load guard. T-P2-65 measured about 20 h at concurrency 4 for a cold run, because 6,504 mutants are covered by nearly every test. Before starting, report the expected wall time; a concurrency above 4 is a §14 machine-time decision for the owner (§10), not this task's.
 2. Kill what remains below 80 in `mutation-*.test.ts` files; equivalent mutants are recorded with the reason (over 2 % of the package → stop, §10).
 3. Cite the score and `.reports/tmp/stryker/translate/mutation.json`.
 
@@ -51,3 +51,6 @@ ccr: null
 
 ### 2026-12-01 · orchestrator · created
 - Filed on the owner decision for T-P2-65's blocker; takes over T-P2-65's package acceptance.
+
+### 2026-12-01 · orchestrator · re-scoped
+- T-P2-68 measured that a static mutant runs all 994 tests (about 5.5 min), so a full run is infeasible. Decision (orchestrator recommendation, owner standing instruction): `ignoreStatic` for translate (T-P2-70); per-area tasks T-P2-71..76 filed and added to depends_on.
