@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 80 |
+| `todo` | 81 |
 | `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 233 |
 | `dropped` | 4 |
-| **total** | **325** |
+| **total** | **326** |
 
-Sizes: S = 120, M = 156, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 120, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -281,7 +281,8 @@ Sizes: S = 120, M = 156, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `done` | claude-impl-bug03 |
 | [T-P4-13](phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md) | DRT: detect translation defects that only turn answers into model failures (outside-only mutants) | drt | M |  | T-P4-07 |  | `done` | wf9-impl-T-P4-13 |
 | [T-P4-14](phases/P4-drt/tasks/T-P4-14-outside-pin-freshness.md) | DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate) | drt | S |  | T-P4-13 |  | `done` | wf10-impl-T-P4-14 |
-| [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
+| [T-P4-15](phases/P4-drt/tasks/T-P4-15-drt-aliased-and-function-inputs.md) | DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR) | drt | M |  | T-P4-09 |  | `todo` | — |
+| [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks
 
