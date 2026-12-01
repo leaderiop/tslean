@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 81 |
-| `claimed` | 9 |
+| `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 234 |
+| `done` | 235 |
 | `dropped` | 4 |
 | **total** | **328** |
 
@@ -275,7 +275,7 @@ Sizes: S = 122, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-06](phases/P4-drt/tasks/T-P4-06-test262-subset.md) | Curated test262 subset for the built-in models | drt | M |  | T-P4-05, T-M0-03 | H-1 | `todo` | — |
 | [T-P4-07](phases/P4-drt/tasks/T-P4-07-drt-mutation.md) | DRT harness mutation check (seeded translator bugs) | drt | M |  | T-P4-05 |  | `done` | claude-impl-p407 |
 | [T-P4-08](phases/P4-drt/tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M |  | T-P4-05, T-P0-17, T-P1-11, T-M0-14 | H-10 | `todo` | — |
-| [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `claimed` | wf19-impl-T-P4-09 |
+| [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `done` | wf19-impl-T-P4-09 |
 | [T-P4-10](phases/P4-drt/tasks/T-P4-10-arbitrary-depth-bound.md) | Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound) | drt | S | ★ | — |  | `done` | omp-drt-cli |
 | [T-P4-11](phases/P4-drt/tasks/T-P4-11-oracle-key-membership.md) | Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind | drt | S |  | T-P4-10 |  | `done` | omp-lean-245 |
 | [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `done` | claude-impl-bug03 |
