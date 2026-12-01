@@ -117,7 +117,7 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
 - [x] `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → the `REGENERATED` entry and the §8 table row.
 - [x] `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
 - [x] Mutations M1 to M5 each killed, listed in the handoff.
-- [ ] `pnpm check` exits 0 (reviewer, §9 step 5; implementer run under §7 exception (a): exit 0, baseline-only, see the 2026-12-01T08:10Z entry). The diff touches `scripts/**`, so §7 exception (a) applies: the implementer runs the full check once too.
+- [ ] `pnpm check` exits 0 (reviewer, §9 step 5; implementer run under §7 exception (a): exit 0, baseline-only, see the 2026-12-01T08:15Z entry). The diff touches `scripts/**`, so §7 exception (a) applies: the implementer runs the full check once too.
 - [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
