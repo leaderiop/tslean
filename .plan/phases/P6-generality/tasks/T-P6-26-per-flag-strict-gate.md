@@ -3,7 +3,7 @@ id: T-P6-26
 title: "The project gate accepts `strict: true` with a strict-family flag turned off: check each strict-family flag on its own (TSL-E002 per flag)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf18-impl-T-P6-26
 claimed_at: 2026-12-01T04:34:45Z
 size: S
@@ -71,7 +71,7 @@ ts-lean translate → TSL-E512 v:src/a.ts#f: refused by the translator   (caught
 - [x] the repro above is refused at the project gate (a test or a handoff command line), and `TSL-E512` still exists in the translator
 - [x] `node scripts/check-front-hygiene.mjs` and `pnpm typecheck:packages` → exit 0; check-step `71-census-freshness` run alone → pass (no committed corpus changed outcome), or the delta is listed in the handoff
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -111,3 +111,13 @@ ts-lean translate → TSL-E512 v:src/a.ts#f: refused by the translator   (caught
 - Not done: no `fixtures/README.md` provenance row for the repro fixture (outside touches; front test fixtures under `packages/front/test/fixtures/` carry none, its provenance is the comment above the repro test and the Why section here). `packages/front/src/diagnostics.ts` `CODES["TSL-E002"].title` stays "Required compiler option missing" (outside touches; the per-flag message reads "disabled").
 - `git diff --stat main...HEAD`: 7 files, all in touches (+ this task file); no tracker edits.
 - Open: none. Next: T-P6-27 (clause (e)) and T-P6-04 can build on `STRICT_FAMILY_FLAGS`.
+
+### 2026-12-01T06:40Z · wf18-rev-T-P6-26 · review → done
+- Reviewed (§9, from the worktree, independent of the implementer's log): the diff matches the Deliverables (one exported sorted `STRICT_FAMILY_FLAGS`, read by the gate and the tests; effective value = set `true`, or unset under `strict`; one `TSL-E002` per flag turned off; `strict` off keeps its single message), Out of scope (`allowJs`/`checkJs`, clause (e)) and Pitfalls (`alwaysStrict` in the family; `compilerOptionAssumptions` untouched). `TSL-E512` still in `packages/translate/src/convert.ts:488,564`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff --stat main...HEAD` → 7 files, all in touches.
+- Deviations judged: (1) 9 flags: accepted. TS 7.0.2 `dist/api/compilerOptions.d.ts` declares `strictBuiltinIteratorReturn` with the other family flags, and `strict` enables it, so the Goal's "any strict-family flag" covers it. (2) `alwaysStrict`: accepted; the gate names it alongside TS5108/TSL-E001 (Pitfall 1). (3) membership pin: accepted (Instruction 1: the pin is the only restatement). (4) no `fixtures/README.md` row: accepted; it is outside touches, and the other ~30 `packages/front/test/fixtures/*` dirs carry none. (5) Change History overlap with T-P0-66: moot; T-P0-66 merged without spec edits and the rebase had no conflicts.
+- Observation (non-blocking): with `strict` off, a flag set to `false` is not named (probe `{strictNullChecks:false}`, strict unset → only `strict must be enabled.`). The Goal's "naming that flag, whether or not `strict: true` is set" reads wider, but the Deliverable "`strict` missing keeps its current message" covers it, the project is still refused, and the next run names the flag. No soundness impact.
+- Acceptance re-run: `npx vitest run packages/front/test/project.test.ts` → exit 0, 20 passed. Repro: a copy of the fixture, `node --experimental-strip-types packages/cli/src/main.ts extract --project tsconfig.json --out out` → exit 2, `TSL-E002 … strictNullChecks is turned off …`, `project refused … nothing written`. `node scripts/check-front-hygiene.mjs` → 0; `pnpm typecheck:packages` → 0; check-step `71-census-freshness` alone → pass (qadi 47/986, fresh, no delta). `check-registries` / `check-links` / `check-ccr` → 0 (`256 registered, 256 cited`).
+- Probes at the interface (throwaway `withProject` test, deleted): `extends` base `strict:true` + child `strictNullChecks:false` → TSL-E002 strictNullChecks; base `noImplicitAny:false` + child `strict:true` → TSL-E002 noImplicitAny; `strict:true` + 8 flags `false` → 8 TSL-E002 in sorted order; strict unset with flags on, or with one flag off → the single strict message.
+- Reviewer mutations (independent; each applied, `project.test.ts` run, restored): R1 drop `...strictErrors` at the call site → killed (per-flag tests, strict-missing test); R2 category `warning` → killed (per-flag); R3 hint text → killed (per-flag); R4 span at another file → killed (per-flag); R5 unset flag treated as off → killed (fixture baseline, TSL-E001, per-flag); R6 explicit `true` ignored → killed (`accepts … unset or explicitly on`); R7 strict-off also lists explicit-false flags → killed (`keeps the single strict message…`); R8 `alwaysStrict` dropped from the constant → killed (membership pin); R9 only the first flag reported → killed (`names every … sorted order`); test mutation T1 per-flag tsconfig without `[flag]: false` → killed; T2 repro fixture `strictNullChecks: true` → killed (repro test). Survivors: none.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (warnings: stale trackers on the branch by design; the T-P0-66 append-only overlap). Pre-review gate: `npx vitest run packages/front` → 0, 96 files, 7194 passed; check-steps alone: `71-census-freshness`, `71-tsir-determinism` (2 files), `72-tsir-goldens` (51 byte-identical), `73-assumptions` (50 modules, 346, 0 undeclared) → all pass.
+- §9 step 5: rebased onto `main` 1f883db5 (T-P0-66 merged; no conflicts). R4: no regenerated artifact in touches, nothing to regenerate. `pnpm check` (detached, worktree) → exit 0, `run-check: all steps passed`; vitest 3 failed | 12385 passed (12388), and the 3 failures are the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` tests. baseline-only: yes. Load during the run peaked at 43 (another wave); no flake re-run was needed.
