@@ -92,6 +92,17 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
       ["m", structural("TgM", JSON.stringify({ tag: "m", union: "Tg" })), [["m", NUM]]],
       ["o", "TgO", [["o", STR]]],
     ])
+    // type WvC (a union alias, declared AFTER Wv) and Wv's variant `c`.
+    expect(variantsOf(input, "wv")).toEqual([
+      ["c", structural("WvC", JSON.stringify({ tag: "c", union: "Wv" })), [["n", NUM]]],
+      ["d", "WvD", [["m", NUM]]],
+    ])
+    expect(nameOf(paramDecl(input, "wvc"))).toBe("WvC")
+    // enum EnumRS { r = "s", s = "r" } and the literal union `"r" | "s"`: same member names, other values, never one enum.
+    const rsUser = paramDecl(input, "rsEnum")
+    const rs = paramDecl(input, "rs")
+    expect(nameOf(rsUser)).toBe("EnumRS")
+    expect([nameOf(rs), rs.k === "enum" ? rs.members : undefined]).toEqual([structural("EnumRS", JSON.stringify(["r", "s"])), ["r", "s"]])
     // interface RecordQ and the anonymous `{ q: number }` (anonymous records are structural since T-CHK-11).
     expect([nameOf(paramDecl(input, "r1")), fieldsOf(paramDecl(input, "r1"))]).toEqual(["RecordQ", [["r", STR]]])
     expect(fieldsOf(paramDecl(input, "q1"))).toEqual([["q", NUM]])

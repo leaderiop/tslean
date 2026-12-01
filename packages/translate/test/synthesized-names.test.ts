@@ -35,6 +35,8 @@ const INPUT_ROWS: readonly Row[] = [
   { fn: "tgRow", result: "n" },
   { fn: "uRow", result: "s" },
   { fn: "vRow", result: "s" },
+  { fn: "wvRow", result: "n" },
+  { fn: "rsRow", result: "s" },
 ]
 const SCHEMA_ROWS: readonly Row[] = [{ fn: "suRow", result: "n" }]
 

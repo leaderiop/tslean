@@ -68,6 +68,17 @@ export type VA = { readonly kind: "b"; readonly s: string; readonly k: number } 
 export const va = (w: VA): string => (w.kind === "b" ? `${w.s}${w.k}` : w.e)
 export const v = (w: V): string => (w.kind === "aB" ? `${w.z}` : va(w.inner))
 
+// 11. A named union's variant record spells a user ALIAS of a union, declared after it: `Wv` + `C` and `type WvC`.
+export type Wv = { readonly kind: "c"; readonly n: number } | { readonly kind: "d"; readonly m: number }
+export type WvC = { readonly kind: "x"; readonly a: number } | { readonly kind: "y"; readonly b: number }
+export const wv = (w: Wv): number => (w.kind === "c" ? w.n : w.m)
+export const wvc = (w: WvC): number => (w.kind === "x" ? w.a : w.b)
+
+// 12. A user string enum named like the synthesized enum of the same member NAMES, but other values.
+export enum EnumRS { r = "s", s = "r" }
+export const rs = (e: "r" | "s"): string => e
+export const rsEnum = (e: EnumRS): string => e
+
 // Rows: each takes a number, builds the colliding shapes and reads them back (compared with Node in real Lean).
 export const p1Row = (n: number): number => p1({ p: n })
 export const p2Row = (n: number): string => p2({ p: `s${n}` })
@@ -97,3 +108,5 @@ export const vOf = (n: number): V => {
   return { kind: "c", inner: vaOf(n) }
 }
 export const vRow = (n: number): string => `${v(vOf(n))}${va({ kind: "d", e: "x" })}`
+export const wvRow = (n: number): number => wv(n > 0 ? { kind: "c", n } : { kind: "d", m: -n }) * 10 + wvc(n > 1 ? { kind: "x", a: n } : { kind: "y", b: 1 })
+export const rsRow = (n: number): string => rs(n > 0 ? "r" : "s")
