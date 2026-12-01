@@ -1,0 +1,146 @@
+// T-P3-10: mutation the built-in table cannot see (spec 007 R-External, TSL-E309). Each `refused*`
+// declaration hands a value that can hold a writable slot, and that another name can observe, to code
+// whose body is not in the program; each `kept*` declaration is the safe variant. The test lists the
+// expected finding of every declaration.
+import { fmt, make, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
+import type { Box } from "tsl-probe"
+
+// 1. Package externals (no TSIR external carries a `modifies` clause).
+export function refusedPkgLocal(): number {
+  const box = { v: 1 }
+  sink(box)
+  return box.v
+}
+export function refusedPkgParam(b: Box): number {
+  sink(b)
+  return b.v
+}
+export function refusedPkgArrayLocal(): number {
+  const xs = [1]
+  sinkArr(xs)
+  return xs.length
+}
+export function refusedPkgReadonly(xs: readonly number[]): number {
+  return sinkRo(xs)
+}
+export function refusedPkgField(o: { readonly box: Box }): number {
+  sink(o.box)
+  return o.box.v
+}
+export function refusedPkgFreshHoldingShared(xs: number[]): number {
+  sinkNested([xs])
+  return xs.length
+}
+export function keptPkgFresh(): number {
+  sink({ v: 1 })
+  return 1
+}
+export function keptPkgPrimitive(n: number): string {
+  return fmt(n, "a")
+}
+export function keptPkgCallback(): number {
+  sinkCb((ys) => {
+    ys.length
+  })
+  return 0
+}
+export function keptPkgResult(): number {
+  return make().v
+}
+
+// 2. Function values whose body is not in the program.
+export function refusedFnParam(f: (xs: number[]) => void): number {
+  const xs = [1]
+  f(xs)
+  return xs.length
+}
+export function refusedFnParamReadonly(f: (xs: readonly number[]) => number): number {
+  const xs = [1]
+  return f(xs)
+}
+export function refusedFnSharedArgument(b: Box, f: (b: Box) => void): number {
+  f(b)
+  return b.v
+}
+export function refusedFnLambdaParameter(xs: number[]): number {
+  return [(ys: number[]) => ys.length].map((g) => g(xs))[0] ?? 0
+}
+export function refusedFnMutableLocal(xs: number[], other: (ys: number[]) => number): number {
+  let g = (ys: number[]): number => ys.length
+  g = other
+  return g(xs)
+}
+const chosen: (ys: number[]) => number = Math.random() > 2 ? (ys) => ys.length : (ys) => ys.length + 1
+export function refusedFnModuleConstant(xs: number[]): number {
+  return chosen(xs)
+}
+export function keptFnFresh(f: (xs: number[]) => number): number {
+  return f([1, 2])
+}
+export function keptFnPrimitive(f: (n: number) => number): number {
+  return f(1)
+}
+export function keptFnKnownLocal(xs: number[]): number {
+  const g = (ys: number[]): number => ys.length
+  return g(xs)
+}
+export const knownConstant = (ys: number[]): number => ys.length
+export function keptFnKnownConstant(xs: number[]): number {
+  return knownConstant(xs)
+}
+function helper(ys: number[]): number {
+  return ys.length
+}
+export function keptFnKnownFunction(xs: number[]): number {
+  const g = helper
+  return g(xs) + helper(xs)
+}
+
+// 3. A built-in that calls a function value of unknown body with what its catalogue row says.
+export function refusedCbReceiver(xs: number[], f: (n: number) => number): number[] {
+  return xs.map(f)
+}
+export function refusedCbElements(xss: number[][], f: (xs: number[]) => void): number {
+  xss.forEach(f)
+  return xss.length
+}
+export function refusedCbStatic(xss: number[][], f: (xs: number[]) => number): number[] {
+  return Array.from(xss, f)
+}
+export function refusedCbSeed(xs: number[], acc: { n: number }, f: (acc: { n: number }, x: number) => { n: number }): number {
+  return xs.reduce(f, acc).n
+}
+export function keptCbComparator(xs: number[], cmp: (a: number, b: number) => number): number[] {
+  return [...xs].sort(cmp)
+}
+export function keptCbLambda(xs: number[]): number[] {
+  return xs.map((x) => x + 1)
+}
+export function keptCbKnownFunction(xss: number[][]): number[] {
+  return xss.map(helper)
+}
+export function keptCbString(s: string, f: (m: string) => string): string {
+  return s.replace("a", f)
+}
+
+// Non-ES receivers the lib reaches through DOM: each is refused upstream with a registered code
+// (the decision of T-P3-10: refuse as unmodelled, no table row).
+export function nonEsSearchParams(): string {
+  const u = new URLSearchParams("a=1")
+  u.append("b", "2")
+  return u.toString()
+}
+export function nonEsSearchParamsParam(u: URLSearchParams): string {
+  u.append("b", "2")
+  return u.toString()
+}
+export function nonEsAbort(c: AbortController): boolean {
+  c.abort()
+  return c.signal.aborted
+}
+export function nonEsStructuredClone(b: Box): Box {
+  return structuredClone(b)
+}
+export function nonEsStructuredCloneTransfer(buf: ArrayBuffer): ArrayBuffer {
+  return structuredClone(buf, { transfer: [buf] })
+}

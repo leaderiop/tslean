@@ -1,0 +1,273 @@
+import { idName, isPrimitiveType, typeTable, walkExpr, walkStmts, type DeclId, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TypeTable } from "@ts-lean/tsir"
+import { builtinCallOf, type FlowSource } from "@ts-lean/tsir/builtins"
+import { freshnessWitness, isUniquelyOwned } from "../value-sources.ts"
+
+/** R-External (spec 007 §9, `TSL-E309`; T-P3-10): a value handed to code whose body is not in the program.
+ *
+ * T-P0-47's receiver-mutation check (`lower/receiver-mutation.ts`, `TSL-E313`) is exact for the ES built-ins
+ * the catalogue names: their `writes` fact says which operand they change. Three callees are outside it, and
+ * each can write the value it is handed while the emitted Lean, which has no in-place update, keeps the
+ * value from before the call (`const box = { v: 1 }; sink(box); return box.v` is 2 in JavaScript when the
+ * host's `sink` writes `box.v = 2`, and 1 in the model):
+ *
+ *  1. an **uncontracted external**: an `extCall` or `libCall` whose id is no ES built-in of the catalogue
+ *     (`builtinCallOf` answers `undefined`): a package export (`x:<pkg>/…`, a `pkg:` model) or a host
+ *     global outside ECMA-262 (DOM, Node). The TSIR external record carries no `modifies` / `captures`
+ *     clause (EL-COMP-005), so no external is contracted and every one is judged by this rule;
+ *  2. a **function value whose body is not in the program**: a `call` whose callee is a parameter, a lambda
+ *     parameter, a mutable local, a module constant that is not a lambda, or a program function that
+ *     writes its own parameters (`mutatesParams`) reached through a value;
+ *  3. a built-in that **calls such a function value** for each element (`xs.forEach(f)`, `xs.map(f)`,
+ *     `m.forEach(f)`, `xs.reduce(f, acc)`): it hands the callback its elements, the receiver itself (the
+ *     third argument of every `Array` iteration callback, `(x, i, arr) => arr.push(1)` is assignable to
+ *     `(x: number) => void`) and its other operands.
+ *
+ * A function value is KNOWN, and not this rule's business, when its body is in the program and the other
+ * rules already judge what it does with its arguments: a lambda literal (the lowering refuses a write to
+ * its parameters, `TSL-E313` / `TSL-E314`, and its own calls are walked here), a program function with an
+ * empty `mutatesParams` (R-UniqueParam, `params.ts`, judges a direct call of one that writes), a module
+ * constant or an immutable local bound to a known value.
+ *
+ * The refusal: a case-1 or case-2 call is refused when one of its operands can hold a writable value
+ * ({@link holdsWritable}: anything but a primitive, an option of one, or a function) and is not uniquely
+ * owned (`isUniquelyOwned`, `value-sources.ts`: a fresh allocation holding nothing another name reaches,
+ * so no one can observe the callee's write). A case-3 call is refused when what the catalogue row says the
+ * callback receives (`CallbackFlow.params`: the receiver, its elements, keys or values, an accumulator
+ * seeded by an operand) can hold a writable value; the receiver and its contents fresh or not, since the
+ * built-in itself reads them again after each callback (`[1, 2].map(f)` with `f` writing `arr[1]` changes
+ * the result). A comparator (`sort`: two elements) over primitives, or a callback of a string method, is
+ * handed nothing writable.
+ *
+ * `readonly` is not a contract (spec 007 §2: readonly is not frozen), and neither is a declared parameter
+ * list: an implementation `(x: unknown, i?: unknown, a?: unknown) => { if (Array.isArray(a)) a.push(1) }`
+ * is assignable to `(x: number) => void` and to `(x: readonly number[]) => number` without a cast. A
+ * function argument is not a writable operand: a lambda's captures cannot be written by it (R-Capture),
+ * and what an external does with the values IT passes to a callback is not observable by the program.
+ *
+ * Status (T-P3-10): the pass is computed here and tested over extracted programs
+ * (`external-and-callback-mutation.test.ts`); refusing the declaration through `integrate.ts` needs the
+ * `TSL-E309` row of `CODES` (`diagnostics.ts`), see the T-P3-10 handoff. */
+
+export interface ExternalHandOffViolation {
+  readonly decl: DeclId
+  readonly code: "TSL-E309"
+  readonly message: string
+}
+
+/** Whether a value of this type can hold a slot a callee can write: everything but a primitive, an
+ * option of one, a function, and a reference to an enum. A type the table cannot resolve is writable. */
+function holdsWritable(type: TsirType | undefined, types: TypeTable): boolean {
+  if (type === undefined) return true
+  if (isPrimitiveType(type)) return false
+  switch (type.k) {
+    case "option":
+      return holdsWritable(type.some, types)
+    case "fn":
+      return false
+    case "ref": {
+      const resolved = types.resolve(type)
+      if (resolved.k === "type") return holdsWritable(resolved.ty, types)
+      return !(resolved.k === "decl" && resolved.decl.k === "enum")
+    }
+    default:
+      return true
+  }
+}
+
+const typeOf = (expr: TsirExpr): TsirType | undefined => (expr as { readonly type?: TsirType }).type
+
+/** One declaration's view: which locals are bound once, immutably, and to what. */
+function immutableBindings(root: readonly TsirStmt[] | TsirExpr): ReadonlyMap<string, TsirExpr | null> {
+  // `null`: bound more than once (or without an initialiser), never known.
+  const bound = new Map<string, TsirExpr | null>()
+  const stmt = (s: TsirStmt): void => {
+    if (s.k !== "let") return
+    const id = String(s.id)
+    bound.set(id, bound.has(id) || s.mutable || s.init === null ? null : s.init)
+  }
+  if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { stmt })
+  else walkExpr(root as TsirExpr, { stmt })
+  return bound
+}
+
+interface ProgramView {
+  readonly types: TypeTable
+  readonly functions: ReadonlyMap<string, { readonly mutatesParams: readonly string[] }>
+  readonly constants: ReadonlyMap<string, TsirExpr>
+  readonly externals: ReadonlyMap<string, string>
+}
+
+/** Whether `expr`, a function value, has a body in the program that the other rules judge. */
+function isKnownFunctionValue(expr: TsirExpr, locals: ReadonlyMap<string, TsirExpr | null>, view: ProgramView, seen: Set<string> = new Set()): boolean {
+  if (expr.k === "lambda") return true
+  if (expr.k !== "var") return false
+  return isKnownCallee(String(expr.ref), locals, view, seen)
+}
+
+function isKnownCallee(ref: string, locals: ReadonlyMap<string, TsirExpr | null>, view: ProgramView, seen: Set<string>): boolean {
+  if (seen.has(ref)) return false
+  seen.add(ref)
+  const fn = view.functions.get(ref)
+  if (fn !== undefined) return fn.mutatesParams.length === 0
+  const constant = view.constants.get(ref)
+  if (constant !== undefined) return isKnownFunctionValue(constant, new Map(), view, seen)
+  const init = locals.get(ref)
+  return init !== undefined && init !== null && isKnownFunctionValue(init, locals, view, seen)
+}
+
+/** How the callee of an uncontracted external call is named in a message. */
+function externalLabel(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, view: ProgramView): string {
+  if (expr.k === "libCall") return String(expr.model)
+  return view.externals.get(String(expr.ext)) ?? String(expr.ext).replace(/^x:/, "")
+}
+
+/** Every R-External finding of the program, one per (declaration, message), in declaration order. */
+export function externalHandOffViolations(program: TsirProgram): readonly ExternalHandOffViolation[] {
+  const functions = new Map<string, { readonly mutatesParams: readonly string[] }>()
+  const constants = new Map<string, TsirExpr>()
+  const externals = new Map<string, string>()
+  const decls = []
+  for (const module of program.modules) {
+    decls.push(...module.types)
+    for (const fn of module.functions) functions.set(fn.id, { mutatesParams: fn.effects.mutatesParams })
+    for (const constant of module.constants) constants.set(constant.id, constant.value)
+    for (const external of module.externals) {
+      const origin = external.origin
+      externals.set(external.id, origin.k === "package" ? `${origin.module}#${origin.export}` : origin.k === "lib" ? origin.name : String(external.id))
+    }
+  }
+  const view: ProgramView = { types: typeTable(decls), functions, constants, externals }
+  const out: ExternalHandOffViolation[] = []
+
+  const scan = (decl: DeclId, name: string, root: readonly TsirStmt[] | TsirExpr, params: ReadonlySet<string>): void => {
+    const locals = immutableBindings(root)
+    const messages = new Set<string>()
+    const handedOff = (operand: TsirExpr): string | undefined =>
+      holdsWritable(typeOf(operand), view.types) && !isUniquelyOwned(operand) ? (freshnessWitness(operand, params) ?? "a fresh value that holds a value another name reaches") : undefined
+    const visit = (expr: TsirExpr): void => {
+      if (expr.k === "extCall" || expr.k === "libCall") {
+        const builtin = builtinCallOf(expr)
+        if (builtin === undefined) {
+          // Case 1: an uncontracted external.
+          const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver
+          for (const operand of [...(receiver === undefined || receiver === null ? [] : [receiver]), ...expr.args]) {
+            const what = handedOff(operand)
+            if (what !== undefined) {
+              messages.add(`${name} hands ${what} to the external \`${externalLabel(expr, view)}\`, whose contract declares no \`modifies\` clause: a write by the external would not reach the model (spec 007 R-External)`)
+            }
+          }
+          return
+        }
+        // Case 3: a built-in that calls an unknown function value with what its catalogue row says the
+        // callback receives (`CallbackFlow.params`).
+        const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver ?? undefined
+        const slots = new Set(builtin.row.facts.callbacks.map((callback) => callback.arg))
+        // The collection whose elements, keys or values the callback receives: the receiver, or for a static
+        // (`Array.from(xs, f)`, `Map.groupBy(xs, f)`) the first operand that is no callback.
+        const collection = receiver ?? expr.args.find((_, i) => !slots.has(i))
+        for (const callback of builtin.row.facts.callbacks) {
+          const value = expr.args[callback.arg]
+          if (value === undefined || isKnownFunctionValue(value, locals, view)) continue
+          const handed = callback.params
+            .map((source) => handedToCallback(source, receiver, collection, expr.args.filter((_, i) => !slots.has(i)), view.types))
+            .find((what) => what !== undefined)
+          if (handed === undefined) continue
+          const label = `${builtin.ref.spelledOwner}${builtin.ref.placement === "instance" ? "#" : "."}${builtin.ref.member}`
+          const what = handed.k === "itself" ? (freshnessWitness(handed.of, params) ?? "a fresh value") : `the ${handed.k} of ${freshnessWitness(handed.of, params) ?? "a fresh value"}`
+          messages.add(
+            `${name} passes ${calleeLabel(value, params)} to \`${label}\`, which calls it with ${what}; the function's body is not in the program, so a write by it would not reach the model (spec 007 R-External)`,
+          )
+        }
+        return
+      }
+      if (expr.k === "call") {
+        // Case 2: a call of a function value whose body is not in the program. A direct call of a declaration
+        // (`v:`) is not one: a program function's call sites are R-UniqueParam's (`params.ts`), and a
+        // declaration that is no longer in the program was refused, so its caller is `TSL-E217`.
+        const callee = String(expr.callee)
+        if (callee.startsWith("v:") ? !view.constants.has(callee) || isKnownCallee(callee, locals, view, new Set()) : isKnownCallee(callee, locals, view, new Set())) return
+        for (const operand of expr.args) {
+          const what = handedOff(operand)
+          if (what !== undefined) {
+            messages.add(`${name} hands ${what} to the function value \`${idName(String(expr.callee))}\`, whose body is not in the program: a write by it would not reach the model (spec 007 R-External)`)
+          }
+        }
+      }
+    }
+    if (Array.isArray(root)) walkStmts(root as readonly TsirStmt[], { expr: visit })
+    else walkExpr(root as TsirExpr, { expr: visit })
+    for (const message of messages) out.push({ decl, code: "TSL-E309", message })
+  }
+
+  for (const module of program.modules) {
+    for (const fn of module.functions) scan(fn.id, fn.name, fn.body, new Set(fn.params.map((p) => String(p.id))))
+    for (const constant of module.constants) scan(constant.id, constant.name, constant.value, new Set())
+  }
+  return out
+}
+
+/** What a built-in hands its callback for one parameter source of its catalogue row, when that can hold a
+ * writable slot: the operand itself (`receiver`; an `accumulator` seeded by an operand) or its contents
+ * (`element`, `key`, `value`, and an `accumulator` seeded by an element). Freshness does not matter: the
+ * built-in reads the receiver and its contents again after each callback (and every catalogue row with an
+ * `accumulator` also hands the receiver). `index` is a number; no catalogue row hands a callback a `result`
+ * source today, and one that did would be judged writable. */
+function handedToCallback(
+  source: FlowSource,
+  receiver: TsirExpr | undefined,
+  collection: TsirExpr | undefined,
+  others: readonly TsirExpr[],
+  types: TypeTable,
+): { readonly k: "itself" | "elements"; readonly of: TsirExpr } | undefined {
+  switch (source) {
+    case "index":
+      return undefined
+    case "receiver":
+      return receiver !== undefined && holdsWritable(typeOf(receiver), types) ? { k: "itself", of: receiver } : undefined
+    case "element":
+    case "key":
+    case "value":
+      return collection !== undefined && contentsWritable(typeOf(collection), types) ? { k: "elements", of: collection } : undefined
+    case "accumulator": {
+      const seed = others.find((operand) => operand !== collection && holdsWritable(typeOf(operand), types))
+      if (seed !== undefined) return { k: "itself", of: seed }
+      return collection !== undefined && contentsWritable(typeOf(collection), types) ? { k: "elements", of: collection } : undefined
+    }
+    default:
+      return collection !== undefined ? { k: "itself", of: collection } : receiver !== undefined ? { k: "itself", of: receiver } : undefined
+  }
+}
+
+/** Whether the elements, keys or values of a collection of this type can hold a writable slot. A string
+ * iterates strings; a type whose contents this does not know is judged writable. */
+function contentsWritable(type: TsirType | undefined, types: TypeTable): boolean {
+  if (type === undefined) return true
+  switch (type.k) {
+    case "str":
+    case "lit":
+      return false
+    case "array":
+    case "set":
+      return holdsWritable(type.elem, types)
+    case "tuple":
+      return type.elems.some((elem) => holdsWritable(elem, types))
+    case "map":
+      return holdsWritable(type.key, types) || holdsWritable(type.value, types)
+    case "option":
+      return contentsWritable(type.some, types)
+    case "ref": {
+      const resolved = types.resolve(type)
+      return resolved.k === "type" ? contentsWritable(resolved.ty, types) : true
+    }
+    default:
+      return true
+  }
+}
+
+/** How a function value handed to a built-in is named in a message. */
+function calleeLabel(expr: TsirExpr, params: ReadonlySet<string>): string {
+  if (expr.k !== "var") return "a function value"
+  const ref = String(expr.ref)
+  if (ref.startsWith("v:")) return `the function value \`${idName(ref)}\``
+  return params.has(ref) ? `the parameter \`${idName(ref)}\`` : `the function value \`${idName(ref)}\``
+}
