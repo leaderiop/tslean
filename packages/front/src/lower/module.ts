@@ -1145,6 +1145,12 @@ function lowerFunctionLikeBound(
   }
   for (const parameter of view.parameters) {
     const parameterName = identifierText(parameter.name)
+    // A `this` parameter (`function f(this: void, x) {..}`, a method's `m(this: C, k)`; `this` is a reserved word, so a
+    // parameter of that name is always this one) is a type annotation, not an argument: JS never passes it, and the
+    // checker's signature omits it, so every call site passes one argument fewer. Dropped, as a lambda's is (T-P0-66,
+    // expr.ts; T-P0-71: kept, `declThis(this: void, x)` was lowered with params `[this, x]`). A method keeps its receiver
+    // `self` above. A function body that reads `this` is still refused at the read (TSL-E211).
+    if (parameterName === "this") continue
     if (parameterName === undefined) {
       return refuseExpr(ctx, "TSL-E230", parameter.name, `parameter of ${name} has no simple name`)
     }
