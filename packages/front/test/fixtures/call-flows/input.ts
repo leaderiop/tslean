@@ -807,3 +807,16 @@ export const recordOrWeakArrays = (r: Readonly<Record<string, ReadonlyArray<numb
 // (`Phantom`): the kinds differ, so the Map's values are not read as the index signature's.
 declare function takesPhantomLenIdx(p: Phantom<{ readonly [k: string]: Len }>): void
 export const phantomKeyMap = (p: Phantom<ReadonlyMap<Len, ReadonlyArray<number>>>): void => takesPhantomLenIdx(p)
+// T-FLOW-36 (C01.30): a MAPPED record argument against a parameter with a property beside its index signature (`takesOptLenIdx`): each
+// field is related against the property of its name as well as against the index signatures (the `unknown` index relates it vacuously,
+// while the callee reads `x.a` as a `Len`). Beside a numeric index too (`takesLenBesideNumIdx`).
+export const optLenIdxLiteral = (): void => takesOptLenIdx({ a: [1, 2] })
+export const optLenIdxRecord = (o: { readonly a: ReadonlyArray<number> }): void => takesOptLenIdx(o)
+export const optLenIdxLenLiteral = (): void => takesOptLenIdx({ a: { length: 2 } })
+export const optLenIdxOtherKey = (): void => takesOptLenIdx({ b: [1, 2] })
+declare function takesLenBesideNumIdx(x: { readonly a: Len; readonly [i: number]: unknown }): void
+export const lenBesideNumIdxArray = (): void => takesLenBesideNumIdx({ a: [1, 2] })
+export const lenBesideNumIdxLen = (): void => takesLenBesideNumIdx({ a: { length: 2 } })
+// A property beside the index that the relation cannot relate (an object type the mapper refuses): a residual, not R7.
+declare function takesHandledBesideIdx(x: { readonly a: { readonly h: Handle<Len>; readonly meta?: any }; readonly [k: string]: unknown }): void
+export const handledBesideIdx = (h: Handle<Len>): void => takesHandledBesideIdx({ a: { h } })

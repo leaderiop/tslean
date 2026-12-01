@@ -504,15 +504,27 @@ function returnTypeOf(walk: Walk, source: CheckerType | undefined): CheckerType 
 
 /** R7: a type with index signatures (`Object.values<T>`'s `{ [s: string]: T }`) is
  * related by its value type against the argument's property values (a numeric index:
- * the index fields only; an array's or a tuple's elements). */
+ * the index fields only; an array's or a tuple's elements). A record argument's field is also related against the parameter's
+ * property of its name, when it has one (T-FLOW-36, C01.30): `{ readonly a?: Len; readonly [k: string]: unknown }` reads `x.a` as a
+ * `Len` whatever its `unknown` index relates. */
 function indexRule(walk: Walk, site: Site, param: CheckerType, depth: number): Verdict {
   const infos = certain(() => walk.adapter.indexInfos(param))
   if (infos.length === 0) return NOT_APPLICABLE
   const arg = unaliased(site.mapped, decls(walk))
-  if (arg.k !== "array" && arg.k !== "tuple" && recordsOf(arg, decls(walk)).length === 0) return NOT_APPLICABLE
+  const records = arg.k === "array" || arg.k === "tuple" ? [] : recordsOf(arg, decls(walk))
+  if (arg.k !== "array" && arg.k !== "tuple" && records.length === 0) return NOT_APPLICABLE
   const elementOfArray = arg.k === "array" ? elementSource(walk, site.source) : undefined
   const argParts = tupleParts(walk, site, arg)
   let residual: Settled | undefined
+  const properties = records.length === 0 ? [] : certain(() => walk.adapter.properties(param))
+  for (const field of records.flatMap((record) => record.fields)) {
+    const property = properties.find((symbol) => walk.adapter.symbolName(symbol) === field.name)
+    if (property === undefined) continue
+    const type = certain(() => walk.adapter.typeOfSymbol(property))
+    const verdict = type === undefined ? residualOf(walk, param) : relate(walk, { mapped: fieldValueType(field), source: memberSource(walk, site.source, field.name) }, type, depth + 1)
+    if (verdict.k === "flow") return below(verdict, field.name)
+    if (verdict.k === "residual") residual ??= verdict
+  }
   for (const info of infos) {
     const values = indexedValues(site.mapped, decls(walk), info.key === "string")
     for (const [k, [label, value]] of values.entries()) {

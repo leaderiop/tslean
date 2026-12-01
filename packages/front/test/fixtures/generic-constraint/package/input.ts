@@ -46,3 +46,7 @@ export const visitsLenRecordList = (): void => s.visitsLenRecordList((rs: Readon
 // T-FLOW-33 review F1: the callback's parameter has a property beside its string index (refused where the callee passes arrays).
 export const visitsArrayRecordAtProperty = (): void => s.visitsArrayRecordAtProperty((r: { readonly a?: Len; readonly [k: string]: unknown }) => (r.a === undefined ? 0 : 1))
 export const visitsLenRecordAtProperty = (): void => s.visitsLenRecordAtProperty((r: { readonly a?: Len; readonly [k: string]: unknown }) => (r.a === undefined ? 0 : 1))
+// T-FLOW-36 (C01.30): a mapped record argument against a property beside an `unknown` string index (refused where `a` is an array).
+export const optLenIdxLiteral = (): void => s.optLenIdxLiteral({ a: [1, 2] })
+export const optLenIdxRecord = (o: { readonly a: ReadonlyArray<number> }): void => s.optLenIdxRecord(o)
+export const optLenIdxLen = (): void => s.optLenIdxLen({ a: { length: 2 } })

@@ -1252,6 +1252,49 @@ describe("review round 1 of T-FLOW-33", () => {
   })
 })
 
+/** T-FLOW-36 (C01.30): R7 relates a MAPPED record argument against the parameter's property of each field's name as well as against
+ * its index signatures. `takesOptLenIdx`'s `unknown` index relates every field vacuously, while the callee reads `x.a` as a `Len`. */
+describe("a mapped record argument against a parameter with a property beside its index signatures (T-FLOW-36)", () => {
+  const spreadLength = (value: unknown): number | undefined => ({ ...(value as object) } as { length?: number }).length
+  const rows: ReadonlyArray<readonly [string, string, string, string | undefined, unknown]> = [
+    ["optLenIdxLiteral", "takesOptLenIdx", "{ a: [1, 2] }", "into its parameter type Len | undefined at `a`: the value there is an array", [1, 2]],
+    ["optLenIdxRecord", "takesOptLenIdx", "o", "into its parameter type Len | undefined at `a`: the value there is an array", [1, 2]],
+    ["lenBesideNumIdxArray", "takesLenBesideNumIdx", "{ a: [1, 2] }", "into its parameter type Len at `a`: the value there is an array", [1, 2]],
+    // The controls: a `Len` at `a`, and an array under a key the parameter has no property for (only the `unknown` index reads it).
+    ["optLenIdxLenLiteral", "takesOptLenIdx", "", undefined, { length: 2 }],
+    ["optLenIdxOtherKey", "takesOptLenIdx", "", undefined, { length: 2 }],
+    ["lenBesideNumIdxLen", "takesLenBesideNumIdx", "", undefined, { length: 2 }],
+  ]
+  it.each(rows)("%s: refused TSL-E305 at the argument exactly when an array lands at the property's `Len`", async (name, callee, argument, flow, atA) => {
+    await callFlowsFixture(({ ctx, callOf }) => {
+      const found = libraryCallFlowRefusal(ctx, callOf(name), callee)
+      if (flow === undefined) {
+        expect(found, name).toBeUndefined()
+        expect(ctx.diagnostics).toEqual([])
+        expect(spreadLength(atA), `Node: ${name} keeps length at \`a\``).toBe(2)
+        return
+      }
+      expect(found?.code, name).toBe("TSL-E305")
+      expect(found?.message).toContain(`structural flow of argument 1 of ${callee} (`)
+      expect(found?.message).toContain(flow)
+      expect(found === undefined ? undefined : ctx.sf.text.slice(found.span.start, found.span.end)).toBe(argument)
+      expect(ctx.diagnostics.filter((d) => d.code === "TSL-E305")).toHaveLength(1)
+      expect(spreadLength(atA), `Node: ${name} loses length at \`a\``).toBeUndefined()
+    })
+  })
+
+  it("relates the mapped argument at the property: a flow at `a`, and R7 for the controls", async () => {
+    await callFlowsFixture(({ relationOf }) => {
+      expect(relationOf("optLenIdxLiteral")).toMatchObject({ k: "flow", path: "a", kind: "an array" })
+      expect(relationOf("optLenIdxRecord")).toMatchObject({ k: "flow", path: "a", kind: "an array" })
+      expect(relationOf("optLenIdxLenLiteral")).toEqual({ k: "related", rule: "R7" })
+      expect(relationOf("optLenIdxOtherKey")).toEqual({ k: "related", rule: "R7" })
+      // A property the relation cannot relate is a residual (R9b), not related by the `unknown` index.
+      expect(relationOf("handledBesideIdx")).toMatchObject({ k: "residual", kind: "object type the mapper refuses" })
+    })
+  })
+})
+
 describe("a package callee whose parameter is a constrained type parameter, end to end (T-FLOW-22)", () => {
   const source = `${repositoryRoot()}/packages/front/test/fixtures/generic-constraint/package`
 
@@ -1278,8 +1321,12 @@ describe("a package callee whose parameter is a constrained type parameter, end 
       // T-FLOW-33: a callback the detached mapper does not map is related by its checker type, not skipped.
       "visitsArrayRecord", "visitsArrayRecordOrNone", "visitsArrayRecordPair", "visitsArrayRecordList",
       // T-FLOW-33 review F1: an index-signature value lands at the callback parameter's property beside its string index.
-      "visitsArrayRecordAtProperty"]
-    const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen", "nestedMapLens", "nestedIndexLens"]
+      "visitsArrayRecordAtProperty",
+      // T-FLOW-36: a mapped record argument's field lands at the parameter's property beside its `unknown` string index.
+      "optLenIdxLiteral", "optLenIdxRecord"]
+    const accepted = ["iterLens", "iterTupleLens", "boundLen", "chainedLens", "freeArrays", "secondFree", "manyLens", "nestedLens", "nestedBoxLen", "nestedVisitorLens", "eitherLen", "nestedMapLens", "nestedIndexLens",
+      // T-FLOW-36's control: a `Len` at `a`.
+      "optLenIdxLen"]
     // T-FLOW-33's controls: the relation accepts them (`call-flows.test.ts` rows above), and the external's signature is then refused by the
     // mapper (its callback parameter is an unresolved mapped type), so no control of these shapes is extracted end to end.
     const unmappedSignature = ["visitsLenRecord", "visitsLenRecordOrNone", "visitsLenRecordPair", "visitsLenRecordList"]
