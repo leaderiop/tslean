@@ -3,7 +3,7 @@ id: T-P4-09
 title: "Normative layer for ADR-EL-014"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf19-impl-T-P4-09
 claimed_at: 2026-12-01T08:23:27Z
 size: S
@@ -57,7 +57,7 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 
 - [x] spec gates exit 0
 - [x] each listed ADR has ≥ 1 BEH, ≥ 1 INV and a traceability row
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (`pnpm check`: deferred to §9 step 5; the rest of §7: see the handoff)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (`pnpm check`: reviewer's §9 step 5 run, see the reviewer handoff: baseline plus two load flakes that pass alone; the rest of §7: see the handoff)
 
 ## Pitfalls
 
@@ -104,3 +104,12 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Regenerated artifacts: none touched.
 - Load: `cat /proc/loadavg` → 43.43 36.35 39.00 at the last scenario run (the BDD runner is unaffected: 4 passed).
 - Open: none. Next: T-P4-15 (then T-P4-EXIT can flip ADR-EL-014).
+
+### 2026-12-01T10:45Z · wf19-rev-T-P4-09 · review → done
+- Verdict: approved (solo, §9 step 5; the wave-19 prompt does not name the merge train, §9.1 Transition).
+- §9.1 diff review: `git diff --stat main...HEAD` → 10 files, all inside `touches` (the §6.3 amendment 32240c53 adds the four `features/` paths: justified, the Goal asks for @REQ-EL scenarios where user-visible, and no active task touches `features/`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Spec claims spot-checked against the code: `RETRY_FACTOR = 6` (run.ts), `OUTSIDE_PIN_EXEMPT` = crash/div?/node-stack, ratio warning `> 0.5`, `heapShapedFor` called only from `packages/drt/test/arbitrary.test.ts`, `FORM_REFUSALS.fn` in value.ts, replay string format (run.ts:928), pin refusals exit 2 (commands/drt.ts). The anchors of EL-BEH-006 (three INV slugs, `merge-gate`) resolve against the headings. Deviation 2 (T-P4-15 filed in bc0adfaa, T-P4-EXIT waits on it): agreed; ADR-EL-014 line 15 states both generator promises, and §13 accepts an ADR only when the code obeys it. Deviations 3–5: no effect on the review.
+- Acceptance re-run (clean branch b6599f85): `check-registries`, `check-links`, `check-ccr`, `check-contracts`, `check-doc-examples`, `check-dod-table` → exit 0 each; `node scripts/check-harness.mjs` → exit 0; `grep -n "ADR-EL-014" spec/traceability.md` → §3 row naming INV-EL-018..020; BEH-EL-021..024 cite ADR-EL-014. `npx vitest run features/ts_lean_drt.steps.test.ts` → 4 passed (8.6 s).
+- Reviewer mutations (independent; each reverted; runner the feature file): P1 compare.ts lean `fail` → `agree` → killed (1 failed); P2 run.ts confirmation `!sameKind(again)` inverted → killed; P3 replay `--seed ${seed + 1}` → killed; P4 shrinking skipped (`if (true)` at run.ts:974) → killed; P5 pin `now > before` → `now < before` → killed; P6 test proxy plus-one → plus-zero → killed (S63); P7 test proxy never matches the target → killed (3 failed); P8 totals.agree counts outOfModel → killed; P9 report modules empty → killed (2 failed); P10 ratio warning threshold `> 1` → killed. Survivors: none.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (582 valid, 7 warnings: active overlaps and stale trackers on the branch, by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table` → both ok. No package touched (no package suite due); no regenerated artifact listed (R4: nothing to regenerate).
+- Full gate (§9 step 5, once, on b6599f85 = main bc0adfaa + branch, detached, started at load 24.15): `pnpm check` → exit 1: vitest 5 failed / 12419 passed; every check-step ok (71-census-freshness, 72–80, 80-drt-pr, 80-lake-oracle, 81, 88, 90 …). Failures: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) and 2 unexpected, both timing under load: `packages/cli/test/drt-gate.test.ts > … a request that never answers is div? …` (verdict fail) and `packages/front/test/scale-sweep.test.ts > … 10,000 interfaces … within 20 s` (21609 ms). Re-run alone once (§11.10): drt-gate `-t "a request that never answers is div"` → 1 passed at load 41.83; scale-sweep `-t "10,000 interfaces, each with an object literal"` → 1 passed at load 41.68. The diff touches no package code. baseline-only: no (baseline + 2 load flakes, each passing alone).
+- Main moved after the full run (15da21b0 and successors, plan commits only): rebased; re-ran check-plan and the spec gates on the rebased tree (see the merge).
