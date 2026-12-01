@@ -3,7 +3,7 @@ id: T-P2-26
 title: "Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P2-26
 claimed_at: 2026-12-01T05:02:10Z
 size: S
