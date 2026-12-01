@@ -6,7 +6,7 @@ import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
-import { lowerExpr, recordElementKey, type Lowered } from "./expr.ts"
+import { lowerExpr, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -434,6 +434,9 @@ function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget
   // arithmetic desugar with the expression lowering.
   const lhsType = typeAt(ctx, (node as unknown as { left: Node }).left)
   if (isStringType(lhsType) && target.compoundToken.kind === SyntaxKind.PlusEqualsToken) {
+    // `s += v` converts `v` with ToString, as `s + v` does (T-P0-51).
+    const refusal = refuseImplicitToString(ctx, loweredValue, target.valueNode)
+    if (refusal !== undefined) return refusal
     return [ { k: "assign", target: target.place, value: { k: "strConcat", parts: [target.read, loweredValue], type: lhsType, span: span(ctx, node) } } ]
   }
   // ToNumeric of a non-number (a bigint, an object with `valueOf`) is not in

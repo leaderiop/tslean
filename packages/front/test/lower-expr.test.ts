@@ -659,7 +659,8 @@ describe("implicit ToString of a non-primitive operand is refused (TSL-E219, T-P
     expect(outcome(result, name)).toEqual({ status: "refused", codes: ["TSL-E219"] })
     const source = readFileSync(join(repositoryRoot(), TOSTRING_SOURCE), "utf8")
     // The declaration runs from its name to the next `export` (or the end of the file).
-    const start = source.indexOf(` ${name} `)
+    const start = source.search(new RegExp(`^export (const|function) ${name}\\b`, "m"))
+    expect(start).toBeGreaterThan(-1)
     const next = source.indexOf("\nexport", start)
     const end = next === -1 ? source.length : next
     const inDecl = result.program.diagnostics.filter((d) => d.code === "TSL-E219" && d.span.start > start && d.span.end <= end)

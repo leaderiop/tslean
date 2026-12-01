@@ -857,6 +857,67 @@ export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
   }
 }
 
+/** The kind of a non-primitive operand of an implicit ToString, or `undefined` when its ToString is primitive
+ * (T-P0-51). A template literal `${v}`, a string `+` and a string `+=` convert their operand with ToString (ECMA-262
+ * §7.1.17); on an object that is ToPrimitive (§7.1.1), which calls the object's own `toString` / `valueOf`: user or
+ * library code the model does not run (a record's `[object Object]`, an array's `join`, a function's source text).
+ * Primitives (numbers, strings, booleans, bigints, `undefined`, `null`, literals), options of them, string enums and
+ * aliases of any of these are kept; the translator converts them (`stringPart`). An operand whose type the mapper
+ * refused carries that refusal (`deferredType`): the declaration guard reports it with its own code. */
+function implicitToStringKind(ctx: LowerContext, type: TsirType): string | undefined {
+  if ("code" in type) return undefined
+  const types = typeTable(declarations(ctx.types))
+  // An option peels to its payload and an alias resolves to its target; an id met again is a ring through an option
+  // (`X = option(ref X)`, which the decoder accepts and a checked program does not spell): never primitive.
+  const seen = new Set<string>()
+  let held: TsirType = type
+  for (;;) {
+    while (held.k === "option") held = held.some
+    if (held.k !== "ref") return structuralToStringKind(held)
+    if (seen.has(held.decl)) return "a value of a recursive optional type"
+    seen.add(held.decl)
+    const resolved = types.resolve(held)
+    if (resolved.k === "unresolved") return "a value whose type does not resolve"
+    if (resolved.k === "decl") return resolved.decl.k === "enum" ? undefined : resolved.decl.k === "union" ? "a union" : "a record"
+    held = resolved.ty
+  }
+}
+
+function structuralToStringKind(type: Exclude<TsirType, { readonly k: "ref" | "option" }>): string | undefined {
+  switch (type.k) {
+    case "num":
+    case "bigint":
+    case "str":
+    case "bool":
+    case "undef":
+    case "null":
+    case "void":
+    case "lit":
+      return undefined
+    case "array":
+      return "an array"
+    case "tuple":
+      return "a tuple"
+    case "map":
+      return "a Map"
+    case "set":
+      return "a Set"
+    case "fn":
+      return "a function"
+    case "lib":
+    case "opaque":
+      return "an object the model cannot see into"
+  }
+}
+
+/** Refuse an operand of an implicit ToString (a template literal part, a string `+` or `+=` operand) whose type is not
+ * primitive: TSL-E219, located at the operand (T-P0-51). `undefined` when the operand converts in the model. */
+export function refuseImplicitToString(ctx: LowerContext, operand: TsirExpr, node: Node): Diagnostic | undefined {
+  const kind = implicitToStringKind(ctx, operand.type)
+  if (kind === undefined) return undefined
+  return refuseExpr(ctx, "TSL-E219", node, `the implicit ToString of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
+}
+
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric
  * comparisons become `num` relations; strict equality keeps operand types
  * only primitive-typed operands pass (R-Identity, TSL-E303). Loose equality
@@ -892,6 +953,8 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
       return { k: "num", op: "add", args: [l, r], type, span: ctxSpan(ctx, node) }
     }
     if (isStrType(l.type) || isStrType(r.type)) {
+      const refusal = refuseImplicitToString(ctx, l, left) ?? refuseImplicitToString(ctx, r, right)
+      if (refusal !== undefined) return refusal
       return { k: "strConcat", parts: [l, r], type, span: ctxSpan(ctx, node) }
     }
     return refuseExpr(ctx, "TSL-E212", node, "`+` operands are neither both numeric nor string-involved")
@@ -1719,6 +1782,8 @@ function lowerTemplate(ctx: LowerContext, node: Node): Lowered {
     // strConcat and the translator applies the JsNum conversion.
     const lowered = lowerExpr(ctx, templateSpan.expression)
     if (isDiagnostic(lowered)) return lowered
+    const refusal = refuseImplicitToString(ctx, lowered, templateSpan.expression)
+    if (refusal !== undefined) return refusal
     parts.push(lowered)
     const text = exactLiteralText(ctx.sf, templateSpan.literal)
     if (text !== "") {
