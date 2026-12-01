@@ -3,7 +3,7 @@ id: T-PS-24
 title: "Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010)"
 phase: PS
 lane: smt
-status: review
+status: done
 owner: wf17-impl-T-PS-24
 claimed_at: 2026-12-01T01:35:52Z
 size: M
@@ -72,7 +72,7 @@ Harness CC-P3 (template T-5) accepts an ADR only when its behavior, invariant **
 - [x] `pnpm vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, every new scenario executes (none `@skip`)
 - [x] mutation: making `judgeSpec` return REFUTED for an unconfirmed replay, or BOUNDED for an `unknown` query, fails a scenario
 - [x] spec gates (`check-registries`, `check-links`, `check-ccr`) exit 0; BEH-EL-010/011, INV-EL-011/012 and traceability cite the scenarios
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
 
@@ -145,3 +145,22 @@ Harness CC-P3 (template T-5) accepts an ADR only when its behavior, invariant **
 - Flakes: none (load 7.7-8.3).
 - Deviations: none beyond the earlier entry's; no touches change.
 - Open: none. Next: reviewer re-runs F1/F2 checks and the single full run (§9 step 5); the branch base is 6745a611, main has since gained ca46d6d9 (plan-only).
+
+### 2026-12-01T02:55Z · wf17-rev-T-PS-24 · review → done (approved)
+- Reviewed: branch tsl/T-PS-24-analyze-claim-scenarios at 8c967c15 (findings F1/F2 of the change request), PROTOCOL §9 steps 1-5; rebased onto main 11abcc5b → 18f209dc (clean, 7 commits; main gained only plan commits).
+- Step 1: diff stays in `touches` (13 files, no change since the first review beyond features/ts_lean_analyze.feature, features/step-definitions/AnalyzeSteps.ts, spec/behaviors/003-claim-levels.md, spec/invariants.md and this file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Findings:
+  - [x] F1: BDD-S51 asserts the judged headline of every fixture function (`flagAsBit` and `countIsNonNegative` deep-equal `{level: BOUNDED, depth: 3}`); header and citations corrected. Verified by R6 below. No revision bump for the EL-BEH-003/EL-INV wording: accepted (same CCR-EL-257 change, spec gates green).
+  - [x] F2(a): T-PS-25 exists on main (ca46d6d9, `.plan/phases/PS-smt/tasks/T-PS-25-smt-row-confirmation-from-verdict.md`, T-PS-EXIT depends on it). The 03:20Z timestamp in that T-PS-EXIT entry is cosmetic: accepted.
+  - [x] F2(b): not a bug, verified independently in `packages/smt/src/reify.ts`: `FRACTION_SETS` holds a positive and a negative set, `replayModel` tries `"model"`, then the sets in order, returns on the first confirmation and otherwise reports the last attempt, so the `-0.5` is the negative set's, and no refutation is lost.
+  - `minOf` → max equivalence (one `--depth` per run): accepted.
+- Step 2 (acceptance, re-run): `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, 6 passed (6); `node spec/scripts/check-registries.mjs` 0, `check-links.mjs` 0, `check-ccr.mjs` 0; citations present.
+- Step 3 (reviewer mutations, each on the whole feature file, restored from a copy):
+  - R6 `judgeSpec` `depths.push(q.depth - 1)` → killed (S51, `expected: { level: 'BOUNDED', depth: 3 }`)
+  - R7 `judgeSpec` `unknown ?? unconfirmed ?? BOUNDED` (priority swap) → survives the feature (no fixture function has both an unconfirmed and an unknown query; not a Deliverable), killed by `packages/cli/test/claims.test.ts` (1 failed)
+  - R8 `headline` order with REFUTED last, R9 `headline` fallback only `unconfirmed` → survive the feature: equivalent on its inputs (the smt input is the only spec source per declaration in these scenarios; the multi-source headline is CLAIM-epic scope, Out of scope)
+  - T4 feature `flagAsBit … depth 3` → `depth 2` → killed; T5 `firstIsBoolean is unknown` → `unconfirmed` → killed; T6 `grantIgnoringRevocation is REFUTED` → `unknown` → killed; T7 BOUNDED step expects `depth + 1` → killed
+- Step 4 (cheap gates): `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (551 tasks valid, stale-tracker warning, by design on a branch); `npx vitest run --project gherkin` → 0, 6 files, 37 passed; `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 0, 39 passed.
+- Step 5: R4: no regenerated artifact listed or changed (nothing to regenerate). Full `pnpm check` once on the rebased tree 18f209dc (detached, worktree): exit 0, "run-check: all steps passed"; vitest 3 failed | 12299 passed (12302), the 3 failures are the KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` tests (INV-QD-018), nothing else. Load 11-13 during the run.
+- Baseline-only: yes.
+- Flakes: none.
+- Outcome: approved; acceptance line "`pnpm check` exits 0" ticked from this run.
