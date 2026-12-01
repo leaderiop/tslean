@@ -3,7 +3,7 @@ id: T-P2-26
 title: "Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf19-impl-T-P2-26
 claimed_at: 2026-12-01T05:02:10Z
 size: S
@@ -118,3 +118,15 @@ ccr: CCR-EL-265
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0.
 - Mutations: none new; this round changes test fixtures and two expected constants only (no guard, branch, refusal or fallback added). The previous entry's mutation list stands.
 - AC3 `pnpm check` → deferred to §9 step 5. Load during runs 17-24 (`/proc/loadavg`). Branch not rebased onto the newer `main` (264bbb1d: protocol-only commits). No tracker edited on the branch.
+
+### 2026-12-01T09:05Z · wf19-rev-T-P2-26 · review → in-progress (changes requested, round 2)
+- Rebased onto `main` `264bbb1d` (clean; the new commits change only `.plan/PROTOCOL.md`). Solo §9 step 5 (this wave's prompt does not name the merge train, §9.1 transition).
+- Previous findings: 1 (check-step 81) fixed and verified: the six re-recorded scenarios reviewed (statements gain `(ε := TslValue)`; `external-hypothesis` carries the `ScratchCorpus` library in the generated External layout; `project-external-hypothesis` calls the form-less `Number.isSafeInteger`); deviation accepted. 2 (pre-review gate gap) fixed.
+- §9.1: tracker diff empty; every changed path inside touches.
+- Acceptance re-run: AC1 `rg ext_es_NumberConstructor lean/TsLeanCorpus` → 0 matches; AC2 `rg … NumberGuardErasure.lean` → docstring only; AC3 `lake build TsLeanCorpus TsLeanProofs` → exit 0 (108 jobs), `node scripts/check-lean-axioms.mjs TsLeanProofs` → exit 0 (clean), `pnpm check` → **exit 1 (finding 3)**; AC4 check-step 80-drt-pr (m.run()) → exit 0 (`0 rise(s), 0 stale module(s), 0 unpinned`, 20803 cases PASS); `npx vitest run packages/cli/test/{drt-gate,lean-scenarios,pipeline}.test.ts` → 130 passed. Check-steps 80-lake-oracle, 81-lean-scenarios (12 equal), 82-lean-seam → exit 0 each.
+- Reviewer mutations (fixtures of this round): `external-hypothesis` recorded hypothesis kind `external` → `premise` → killed (lean-scenarios.test.ts "external-hypothesis: …"); `ScratchCorpus` external `opaque` → `def … := pure true` → killed (`node scripts/lean-scenarios.mjs --check external-hypothesis` exit 1, 2 problems); `project-external-hypothesis` project back to `Number.isNaN` → killed (`--check project-external-hypothesis` exit 1: driver made 1 call, scenario records 4, i.e. isNaN is interpreted and the external is gone). No survivor.
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (575 valid, 1 warning not of this task); check-steps 71-tsir-determinism, 72-tsir-goldens, 74-corpus-lean, 77-regeneration → 0 each. R4: goldens/corpus fresh after the rebase (72/74/77 green), nothing regenerated.
+- Full check (load 19.8 at start): **exit 1, only `83-builtin-ids` FAILED**; the gate stops there, so the vitest steps did not run. baseline-only: **no**. `node scripts/check-builtin-ids.mjs` → 0 findings on `main`, 3 on the branch.
+- Findings (to fix before the next review):
+  - [ ] **3. check-step 83 (`node scripts/check-builtin-ids.mjs`, rule (b) `form-id`) fails: the three new `FormId`s `Number.isInteger`, `Number.isFinite`, `Number.isNaN` (`packages/tsir/src/builtins/forms.ts:43-45`) are named in none of the specifications the gate reads (EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6).** EL-COMP-006 (`spec/components/006-jsnum-semantics.md` l.155-158) already names them but the gate does not read it. Fix: make the specification name them as call forms where the gate looks (either a `Form`/`FormId` table or "call form" paragraph in a spec the gate reads, or add an EL-COMP-006 section to the gate's source list in `scripts/check-builtin-ids.mjs`, with its `--self-test` updated). Pitfall: rule (b) is two-way: once `Number` owns FormIds, every backticked `Number.<member>` token in a "call form" context of a read text must be a FormId (keep `Number.isSafeInteger` out of such a context, or it is a finding). A `spec/` change needs a CCR-EL row and the spec registry/link/ccr checks (§7, §8); a `scripts/**` change is §7 exception (a) (implementer runs the full check once). Amend touches per §6.3 after the §3.4 check. Then `node scripts/check-builtin-ids.mjs` → exit 0 and cite check-step 83 in the pre-review gate.
+  - [ ] **4. Pre-review gate gap:** a diff that adds a `FormId` changes the input of `83-builtin-ids`; run it (and any other check-step whose input `packages/tsir/src/builtins/**` is) one module at a time and cite it.
