@@ -3,7 +3,7 @@ id: T-P3-09
 title: "Normative layer for ADR-EL-012"
 phase: P3
 lane: front
-status: review
+status: in-progress
 owner: wf19-impl-T-P3-09
 claimed_at: 2026-12-01T06:12:29Z
 size: S
@@ -99,3 +99,25 @@ Review I6: without the normative layer, flipping the ADR violates the repo's cha
 - Regenerated artifacts: none touched.
 - Load: `cat /proc/loadavg` → 9.71 12.19 18.29.
 - Open: none. Next: T-P3-EXIT can flip ADR-EL-012 to Accepted (the CC-P3 precondition is met by this layer); T-P0-72 is eligible.
+
+### 2026-12-01T07:35Z · wf19-rev-T-P3-09 · review → in-progress (changes requested)
+- Reviewed head 49c3af09 (base fb05a69b; main at 5f24b53a) from the task worktree, PROTOCOL §9 steps 1–4; step 5 not run (outcome is not approve).
+- Step 1: diff is inside `touches` (10 files incl. the §6.3 amendment); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviation 1 (features/ touches) accepted: no claimed/in-progress/review task touches `features/` (active: T-P2-16, T-P0-69, T-P2-26, T-P6-28, T-TRK-40). Deviation 2 reproduced: `pnpm ts-lean extract --project fixtures/ownership/tsconfig.json` → uncaught `SchemaError: Expected <Declaration>`, exit 1; T-P0-72 filing is right; leaving it off T-P3-EXIT's depends_on is acceptable (the EXIT reviewer may revisit). Deviation 3 not re-checked (unchanged file).
+- Step 2 (re-run): check-registries → 0 (5 OK); check-links → 0 (218); check-ccr → 0 (258/258); check-contracts, check-doc-examples, check-dod-table, check-subset-rules, check-ir-doc, check-source-maps → 0; `node scripts/check-harness.mjs` → 0; `node scripts/check-plan.mjs` → 0 (576 valid, 2 warnings); `npx vitest run features/ts_lean_extract.steps.test.ts` → 9 passed. Anchors of EL-BEH-004 (three INV slugs, EL-COMP-008 ownership block, DoD merge gate) resolve. ADR-EL-012 has BEH-EL-013..016, INV-EL-013..015 and the §3 row.
+- Step 3 (reviewer mutations, each reverted; runner `features/ts_lean_extract.steps.test.ts`):
+  - M1 T-P0-48 re-admission off (`findInteriorAssignments` ignores `admitted`) → BDD-S52 fails (refusal spreads to `local`). killed
+  - M2 `isPrimitiveIdentityType` true for `ref` → BDD-S54 fails (`4 declarations, 3 extracted, 0 refused`). killed
+  - M3 realm notes 1/2 swapped in `REALM_ASSUMPTIONS` → BDD-S56 fails (order). killed
+  - M4 `reflectiveReads` returns [] (exact.ts) → BDD-S55 fails. killed
+  - M5 `Reflect#get` removed from `REFUSED_REALM_ROWS` → BDD-S56 fails. killed
+  - M6b `realmAssumptions(span)` not pushed in `extract.ts:184` → BDD-S56 fails. killed
+  - M7 (test) S53 expected line 3 → 4 → fails. killed
+  - M6 `attachRealmAssumptions` made a no-op → SURVIVES (9 passed): the function has no production caller (`grep -rn attachRealmAssumptions packages/*/src` → only its definition; extraction uses `realmAssumptions` in `packages/front/src/extract.ts:184`).
+  - M8 `scanCaptureMutations` returns [] → SURVIVES the BDD runner AND `ownership-corpus.test.ts capture-read.test.ts block-lambda.test.ts` (141 passed): it has no production caller (only `packages/front/test/ownership-realm.test.ts`); the TSL-E302 producers are in `packages/front/src/lower/expr.ts` (`lateCapturedWrite` at ~1871, `assignedIdentifiers` at ~1896, `foreignWrite` at ~1907/1956).
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; diff stat 10 files.
+- Load: 12.16 10.99 16.23.
+- Findings (fix, then re-request review):
+  - [ ] F1 `spec/invariants.md` INV-EL-013 **Source** names `packages/front/src/ownership/captures.ts` (`scanCaptureMutations`, `lateCapturedWrite`: `TSL-E302`) as "the lowering's refusals". `scanCaptureMutations` is not called by any production source (M8: emptying it changes no extraction result). Cite the real producer: `packages/front/src/lower/expr.ts` (the capture checks of the lambda lowering: `lateCapturedWrite`, `assignedIdentifiers`, `foreignWrite`) and keep `captures.ts` only for `lateCapturedWrite`/`assignedIdentifiers`. Mirror the fix in `spec/traceability.md` §1 BEH-EL-013 row (add `packages/front/src/lower/expr.ts`), and in the handoff drop "all checked to exist" as evidence of enforcement.
+  - [ ] F2 `spec/invariants.md` INV-EL-015 **Source** names `attachRealmAssumptions` as a producer; it has no production caller (M6 survives). Cite `packages/front/src/extract.ts` (`realmAssumptions(span)` pushed into every module's assumptions) with `REALM_ASSUMPTIONS`/`realmAssumptions` from `realm.ts`; add `packages/front/src/extract.ts` to the §1 BEH-EL-016 traceability row. (The stale `realm.ts` docstring "T-P3-08 wires the call" is outside touches: leave it, or note it for a follow-up.)
+  - [ ] F3 after F1/F2, re-run the spec gates (check-registries, check-links, check-ccr) and record them; the CCR-EL-263 entries need no new number (same task), but extend the invariants/traceability change-history text only if it names the corrected sources.
+- Verdict: changes requested. baseline-only: n/a (no full check run).
