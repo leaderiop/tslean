@@ -3,7 +3,7 @@ id: T-P2-63
 title: "Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45)"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf26-impl-T-P2-63
 claimed_at: 2026-12-01T07:18:12Z
 size: L
@@ -50,7 +50,7 @@ T-P2-16's full tsir run (2026-12-01, 54 min at concurrency 4): Killed 4,864, Tim
 - [x] `TSL_STRYKER_PACKAGE=tsir npx stryker run stryker.config.mjs` exits 0, score ≥ 80 (cite the score and `.reports/tmp/stryker/tsir/mutation.json`) — 88.07 %, exit 0 (handoff 2026-12-01T09:30Z)
 - [x] `npx vitest run packages/tsir` green
 - [x] the threshold (80), the `mutate` set and `stryker.config.skip.json` are unchanged — `git diff main...HEAD -- 'stryker.config.*'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -144,3 +144,10 @@ T-P2-16's full tsir run (2026-12-01, 54 min at concurrency 4): Killed 4,864, Tim
   - [ ] Nit: `owners[].members` keeps registration order, so a reorder with no change in meaning changes the golden. The failing test's message does not name `TSL_UPDATE_CATALOGUE_GOLDEN=1`; only the file's doc comment does.
 - Verdict: approved (train). `pnpm check` exits 0 is left to the merge train (§9.1). baseline-only: n/a (no full gate run by the reviewer).
 - train: ready
+
+### 2026-12-01T13:05Z · wf26-train-1 · review → done
+- Train wf26-train-1 (PROTOCOL §9.1), carrying T-P2-63 alone. Boarded 12:19Z on main ffbccd7f; I am not this task's reviewer.
+- Stack: cherry-picked the branch's 8 commits (d3fa4486..21c64ccf) onto main ffbccd7f with no conflict. Top of the stack: c283e01f. Main had not changed `packages/tsir` since d3fa4486, so the catalogue golden did not need regenerating. R4: the task lists no D-11 regenerated artifact, so there was nothing to run.
+- full gate: train wf26-train-1, `pnpm check` on c283e01f (detached worktree, load at start 20.92) → exit 0, "run-check: all steps passed"; vitest 356 of 357 files passed, 12576 passed, 3 failed. The 3 failures are the known KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes.
+- Main did not move during the gate (ffbccd7f..main is empty).
+- Ticked the acceptance line "`pnpm check` exits 0" from this run. Status: done.
