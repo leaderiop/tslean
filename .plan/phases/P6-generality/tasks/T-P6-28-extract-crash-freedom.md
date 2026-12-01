@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -160,3 +160,16 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - Pre-review gate: `npx vitest run packages/front` → exit 0 (99 files, 7208 tests). The check-steps are not re-run: the diff changes no refusal code, extraction outcome, TSIR or translator input (test file only); the previous entry's runs stand. `packages/cli` is untouched by this round.
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (575 valid; stale-tracker warnings only, by design on a branch).
 - Open: unchanged from the previous implementer entry ((a) extract.ts catch-all, (b) global id uniqueness), not filed.
+
+### 2026-12-01T08:10Z · wf18-rev-T-P6-28 · review → in-progress (changes requested, round 2)
+- Reviewed the head `55a97baf` (based on main `90c61118`; main is now `391da024`, and the new commits there touch `packages/translate`, `spec/**` and plan files only).
+- Step 1: the round-2 diff is 4 entries in `distinct` in `packages/front/test/instance-id-schema.test.ts` plus this task file; `mono.ts` is unchanged. Tracker diff vs main is empty; every changed path is in `touches`. No deviation claimed; the decision not to re-run the check-steps or the cli suite is accepted (the round changes one front test file).
+- Step 2, re-run: `npx vitest run` instance-id-schema, valita-instance-id, mono, hardening, mono-defaults, `tests/vitest-projects.test.ts`, `packages/cli/test/extract-crash-freedom.test.ts` → 7 files, 57 passed.
+- Step 3, mutations of `packages/front/src/mono.ts`, run against the 5 front test files (`mono.ts` restored and `cmp`-equal after each):
+  - F1/F2 re-checked, all killed by "distinct type arguments get distinct keys": P1 (`package` drops `export`), P1b (drops `pkg`), P1c (drops `module`), P4 (`fn` throws separator `;` → `,`). Also killed: P10 (`originAtoms` without `keyAtom`), P13 (`lib` model not escaped, 2 failed).
+  - Equivalent: P11 (origin kind atom dropped in all three cases: lib/local/package have 1/2/3 escaped atoms, so the `;` count still separates them); P12 (`lib` args joined by `;` instead of `,`: a term never ends where a `;`-suffix could start a valid term; this join is also unchanged from main).
+  - **Survived: P9** (findings below).
+- Step 4: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0.
+- Findings (fix these, then return to review):
+  - [ ] **F3. The `local` opaque origin's `name` is not pinned.** Mutation P9 drops `origin.name` from the `local` case of `originAtoms` (`[origin.k, origin.module, origin.name]` → `[origin.k, origin.module]`); all 42 tests still pass. Two local opaque types from the same module (`{k:"local",module:"a.ts",name:"C"}` and `{…,name:"D"}`) then share an instance key, and so an instance DeclId: the F1 defect for the `local` case. `distinct` has only a pair differing in `module`. Add `{ k: "opaque", origin: { k: "local", module: "a.ts", name: "D" } }` to `distinct`, re-run P9 and record its killing test.
+- Not run: the full `pnpm check` (this review does not approve, §9 step 5).
