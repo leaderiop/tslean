@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
-import path from "node:path"
-import { extractProgram } from "../src/extract.ts"
+import { afterEach, describe, expect, it } from "vitest"
+import { buildProgram } from "../src/lower/module.ts"
+import { libraryRegistry } from "../src/registry/index.ts"
 import { planMonomorphization, planMonomorphizationSafe, type PlanMonomorphizationInputs } from "../src/mono.ts"
 import { withProject } from "../src/project.ts"
-import { CheckerPanicError } from "../src/tsapi.ts"
+import { CheckerPanicError, type CheckerAdapter } from "../src/tsapi.ts"
 
 /** The four catchers around checker-reaching code outside `tsapi.ts` (T-CHK-48, C09.51) catch the contained checker panic
  * (`CheckerPanicError`) and keep their fallback for it; any other error is a defect and is thrown, as T-CHK-13 made the
@@ -12,26 +12,37 @@ import { CheckerPanicError } from "../src/tsapi.ts"
  * containment that refuses it with its cause) and a control (a `CheckerPanicError` at the same read keeps today's
  * fallback). */
 
-/** A fault the wrapped `mapType` raises when its direct caller is the named closure of `lower/module.ts`: `mapArg` (the
- * planner's argument mapper) or `mapBinding` (the instance's binding re-mapping). Other callers map as usual. */
-const fault: { caller?: "mapArg" | "mapBinding"; error?: () => Error; fired: number } = { fired: 0 }
+/** A fault every adapter query raises while the type mapper runs directly under the named closure of `lower/module.ts`:
+ * `mapArg` (the planner's argument mapper) or `mapBinding` (the instance's binding re-mapping), i.e. inside the `try` of
+ * that catcher. Queries from anywhere else answer as usual. (A proxy adapter, not a module mock: the suite runs with
+ * `isolate: false`, so `lower/module.ts` may already be loaded with the real `types.ts`.) */
+const fault: { caller: "mapArg" | "mapBinding" | undefined; error: (() => Error) | undefined; fired: number } = { caller: undefined, error: undefined, fired: 0 }
 
-vi.mock("../src/types.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/types.ts")>()
-  return {
-    ...actual,
-    mapType: (...args: Parameters<typeof actual.mapType>) => {
-      if (fault.caller !== undefined && fault.error !== undefined) {
-        const caller = (new Error().stack ?? "").split("\n")[2] ?? ""
-        if (new RegExp(`at (?:\\S+\\.)?${fault.caller} `).test(caller)) {
+const underCatcher = (caller: string): boolean => {
+  const traces = Error as unknown as { stackTraceLimit: number }
+  const limit = traces.stackTraceLimit
+  traces.stackTraceLimit = Infinity
+  const frames = (new Error().stack ?? "").split("\n")
+  traces.stackTraceLimit = limit
+  const at = frames.findIndex((frame) => new RegExp(`at (?:\\S+\\.)?${caller} \\(`).test(frame))
+  return at > 0 && /at (?:\S+\.)?mapType \(/.test(frames[at - 1] ?? "")
+}
+
+function faulty(adapter: CheckerAdapter): CheckerAdapter {
+  return new Proxy(adapter, {
+    get(target, property, receiver) {
+      const value: unknown = Reflect.get(target, property, receiver)
+      if (typeof value !== "function") return value
+      return (...args: unknown[]) => {
+        if (fault.caller !== undefined && fault.error !== undefined && underCatcher(fault.caller)) {
           fault.fired += 1
           throw fault.error()
         }
+        return (value as (...args: unknown[]) => unknown).apply(target, args)
       }
-      return actual.mapType(...args)
     },
-  }
-})
+  })
+}
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -49,9 +60,11 @@ const panic = (): Error => new CheckerPanicError("an injected query")
 const defect = (): Error => new TypeError("a defect of the lowering")
 
 async function extractUnder(caller: "mapArg" | "mapBinding", error: () => Error) {
+  const registry = await libraryRegistry
+  const repoRoot = repositoryRoot()
   fault.caller = caller
   fault.error = error
-  return extractProgram(MONO_TSCONFIG, { repoRoot: repositoryRoot() })
+  return withProject({ repoRoot, tsconfig: MONO_TSCONFIG }, (project) => buildProgram({ ...project, adapter: faulty(project.adapter) }, registry, MONO_TSCONFIG, repoRoot))
 }
 
 const messages = (diagnostics: readonly { readonly message: string }[]): string[] => diagnostics.map((diagnostic) => diagnostic.message)
@@ -69,7 +82,7 @@ function withPlannerInputs<A>(
       sourceFiles,
       cap: 16,
       mapArg,
-      relOf: (file) => path.relative(repoRoot, file.fileName),
+      relOf: (file) => (file.fileName.startsWith(`${repoRoot}/`) ? file.fileName.slice(repoRoot.length + 1) : file.fileName),
     }),
   )
 }
