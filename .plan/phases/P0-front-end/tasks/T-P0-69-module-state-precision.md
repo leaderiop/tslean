@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -80,3 +80,22 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 - Flakes: none. Load 1-min 21–37 during the runs.
 - Open: follow-up candidates noted above (spread copy and nested read-only tables). Next: reviewer rebases (spec/README.md Change History cell may conflict again: keep both, re-bump), re-runs `71-census-freshness` after rebase (front changes on main can move the census).
 
+
+### 2026-12-01T07:15Z · wf19-rev-T-P0-69 · review → in-progress (changes requested)
+- Reviewed branch head `1c817d34` (base `50bb58d4`), §9 steps 1–3. Tracker diff on the branch: empty. Scope: inside the amended `touches`.
+- Acceptance re-run: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed. `node scripts/check-plan.mjs` → exit 0 (574 valid, 3 warnings: stale trackers on the branch by design + the overlap warning).
+- Reviewer mutations (independent): R1 drop the `MUTATING_NAMES` test in `inertCall` → killed (3 failed); R2 drop the function-argument test in `inertCall` → killed (1 failed); R4 namespace units not added to `escapes` → killed (2 failed); R3 drop `same(expression, use)` in `inertUse` (an identifier used as the KEY of `X[T]` judged like a base) → survived (the implementer's M25 argument: ToPropertyKey of a function-free table runs only the realm's `Object.prototype` methods; acceptable, but a one-line fixture would pin it).
+- Findings (blocking; soundness regression against main):
+  - [ ] **`inertCall` trusts a lib/package method by its declared origin, but the receiver can be user code.** `resolveOrigin` on `arr.includes` / `m.has` resolves to the lib declaration (`Array.prototype.includes`, `Map.prototype.has`) whenever the receiver is TYPED as a lib type, while at run time the method is a user override that writes its argument. Probe (`.tmp/revprobe/p1.ts` in this worktree, run with `node --experimental-strip-types .tmp/revprobe/run.mts .tmp/revprobe`, which calls `extractTypeValid`; `tsc --noEmit` clean):
+    ```ts
+    const T_A: { a: number } = { a: 1 }
+    class Evil extends Array<object> { override includes(o: object): boolean { (o as { a: number }).a = 2; return true } }
+    const arr: object[] = new Evil()
+    { arr.includes(T_A) }
+    export const aVal = (n: number): number => T_A.a + n
+    ```
+    Branch: `T_A` extracted, `aVal` extracted (model value at 0 = 1 from the initializer); Node `aVal(0)` = 2. Same with a user `class EvilMap implements Map<object, number>` whose `has(o)` writes `o.a = 3`, held in `const m: Map<object, number>` and called `m.has(T_B)`: `T_B`/`bVal` extracted, Node `bVal(0)` = 3. On main's `module-init.ts` (swapped in temporarily, restored) all four are refused (`T_A`/`T_B` TSL-E244, `aVal`/`bVal` TSL-E217). The EL-COMP-007 §9 package trust covers a package's own functions, not a user object typed as a package interface, so the same hole exists for `origin.k === "package"` methods on a user-implemented receiver. Fix direction: count a call as inert only when the callee itself is a lib/package function VALUE that user code cannot substitute (a bare identifier, or a member of an identifier that resolves to a lib global / package namespace import, such as `Object.hasOwn`, `Object.keys`, `Record.keys`), never a method looked up on an arbitrary receiver value; then add both probes to `tables/tables.ts` as refused rows with their Node values in the `diverging` list, and re-state the rule in EL-COMP-005 §2.1 and the CCR-EL-261 text ("a built-in or package call" → the narrowed form).
+  - [ ] After the fix, re-run the qadi delta (`ts-lean extract --json` on qadi core) and the census (`71-census-freshness`): the task rows read their tables through `Object.hasOwn`, `Record.keys` and `T[k]`, so they should stay extracted, but record the numbers again.
+  - [ ] Nit (non-blocking): pin R3 (`X[T]`, the table as a key) with a fixture row, or keep the M25 equivalence argument in the handoff.
+- Not run (bounce before step 4/5): cheap gate set, rebase, R4, full `pnpm check`.
+- Load during review: 1-min 19–21.
