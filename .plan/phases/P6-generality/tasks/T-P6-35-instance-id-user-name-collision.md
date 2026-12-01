@@ -3,7 +3,7 @@ id: T-P6-35
 title: "A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf27-impl-T-P6-35
 claimed_at: "2026-12-01T09:03:53Z"
 size: S
@@ -26,7 +26,7 @@ ccr: CCR-EL-271
 
 # T-P6-35 — instance ids cannot collide with user declarations
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-28's review (wf24, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -87,3 +87,16 @@ Two different declarations never share a `DeclId`. A monomorphised instance is n
 - Rebase note for the reviewer: `spec/README.md` (revision 1.267) and spec 008 (revision 1.56) Change History cells are append-only; T-P6-27, T-P3-10 and T-P2-36 also edit them, so on a conflict keep both entries and re-bump.
 - Open: none.
 
+
+### 2026-12-01T11:00Z · wf27-rev-T-P6-35 · review → in-progress (changes requested)
+- §9.1 diff: inside the amended touches; tracker diff empty; deviations (1) reuse of TSL-E122 at the generic's declaration, (2) touches amended, (3) classes/enums reserved, accepted: the refusal keeps committed output byte-identical, and a probe showed type aliases/interfaces need no reservation (the translator spells them `Record_<name>`, no Lean clash with the instance `def`).
+- §9.2 acceptance re-run: `npx vitest run packages/front/test/instance-id-user-collision.test.ts` → 12 passed; with `mono.ts` from main (the assertion kept) → 7 failed | 5 passed. `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+- §9.3 probes (throwaway fixture under `.tmp/probe`): cross-module (generic `k` + user `k__num` in c.ts, call `k(n)` in b.ts) → `k` TSL-E122, `useK` TSL-E217: correct. Nested destructuring `{ a: { p__num } }` → `p` refused TSL-E122: correct. Reviewer mutations, each alone, `npx vitest run packages/front/test/instance-id-user-collision.test.ts`:
+  - R1 clash looked up in the **caller's** module (`declaredByRel.get(relOf(file))`) instead of the generic's (`generic.rel`) → **survives** (12 passed). On the cross-module probe it makes extraction throw the internal duplicate-id error, and with the generic past the cap it is exactly the silent wrong translation this task closes (the call keeps `v:<A>#k__num`, the user's id).
+  - R3 drop the `continue` after the clash refusal → **survives**. The generic is then added to `genericDeclIds`, so its callers are refused **TSL-E122** at the call (`lower/expr.ts:683`) instead of the **TSL-E217** the handoff and the spec 008 row state; no test pins the caller's code.
+  - R2 binding patterns bind only direct identifiers (no recursion into nested patterns) → survives (low: destructured module constants are refused TSL-E230 anyway; nit).
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan.mjs` → 0; spec `check-registries`, `check-links` → 0, `check-ccr` → 263/263 OK.
+- Findings (fix, then re-request review):
+  - [ ] F1 (R1): add a cross-module case to the fixture (a generic and a user `<generic>__<key>` declaration in module A, the call in module B; ideally also one past the instance cap) asserting the generic is refused TSL-E122 and B's caller is refused, not extracted; it must kill R1.
+  - [ ] F2 (R3): assert the use-site code, e.g. `useInstance` / `useCapped` outcomes `toMatchObject({ status: "refused", codes: ["TSL-E217"] })`; it must kill R3.
+  - [ ] F3 (nit, R2): optionally a nested-pattern name (`const { a: { x__str } } = …`) in `destructured.ts`.
