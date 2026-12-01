@@ -3,9 +3,9 @@ id: T-P4-09
 title: "Normative layer for ADR-EL-014"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf19-impl-T-P4-09
+claimed_at: 2026-12-01T08:23:27Z
 size: S
 priority: normal
 depends_on: [T-P4-07]
@@ -19,6 +19,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-269
 ---
 
 # T-P4-09 — Normative layer for ADR-EL-014
