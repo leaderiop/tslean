@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -185,3 +185,23 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 - Pre-review gate (on the rebased tree): `npx vitest run packages/front` → exit 0, 99 files, 7209 passed; `npx vitest run packages/translate` → exit 0, 98 files, 1154 passed; check-steps one at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): 71-census-freshness 0 ("qadi.json is fresh (49/986 …, qadi @ a3ac039a)", census unchanged), 71-tsir-determinism 0, 72-tsir-goldens 0 (51 byte-identical), 73-assumptions 0 (50 modules, 0 undeclared). Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 "front hygiene: ok"; `node scripts/check-plan.mjs` 0 (584 valid, 10 warnings: stale trackers by design and active-overlap warnings of other tasks); `check-registries`/`check-links`/`check-ccr` 0 (264 registered, 264 cited); fixture `tsc --noEmit` for `pkgobj/` with the package installed 0. No tracker diff on the branch.
 - Flakes: none. Load 1-min 22–33 during the runs.
 - Next: reviewer re-runs §9.
+
+### 2026-12-01T10:55Z · wf28-rev-T-P0-69 · review → in-progress (changes requested, round 5)
+- Reviewed branch head `43907bf6` (base = main `d3fa4486`, no rebase needed), §9 steps 1–4. Tracker diff on the branch: empty. Scope: inside `touches`. Round-4 finding (an object holding a method next to the table) is fixed: `pkgobj` `T_V`/`T_W` TSL-E244, `vVal`/`wVal` TSL-E217, Node 2/2, asserted by the test.
+- Acceptance re-run: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed.
+- Reviewer probes (`.tmp/rev7`–`.tmp/rev9`, `node --experimental-strip-types .tmp/revprobe/run.mts <dir>`, `tsc --noEmit` clean): `__proto__: P` tables reached through `JSON.stringify`/`String` (inherited `toJSON`/`toString` writing `this`) are refused by the lowering (`TSL-E214`), readers `TSL-E217`/`TSL-E310`: no divergence. `Reflect.set`, `Reflect.deleteProperty`, `Reflect.setPrototypeOf`, `Reflect.preventExtensions` on a table: refused `TSL-E244`. `T.a ||= / &&= / ??= / **=`, object and array destructuring targets `({ a: T.a } = …)`, `[T.a] = …`: refused `TSL-E244`/`TSL-E217`. No soundness hole found in the branch code.
+- Reviewer mutations (independent, `packages/front/src/lower/module-init.ts`, each run with the acceptance test file): killed — drop the assignment-target test of `primitiveRead` (4 failed), drop `++/--` (1), drop `delete` (1), drop the array-literal case (1), drop the `for…in/of` target test (1), drop the `MUTATING_NAMES` test of `inertCall` (1), accept any array result (1), accept any result (1), never record escapes (4), drop the namespace-module escapes in `reach` (2). Survivors:
+  - **M18: drop `ObjectLiteralExpression`/`PropertyAssignment`/`ShorthandPropertyAssignment`/`SpreadElement`/`SpreadAssignment` from `primitiveRead`'s write-target cases → 8 passed, and it is UNSOUND**: probe `.tmp/rev9/p.ts`
+    ```ts
+    const T_DS: { a: number } = { a: 1 }
+    { ({ a: T_DS.a } = { a: 9 }) }
+    export const dsVal = (n: number): number => T_DS.a + n
+    ```
+    branch: `T_DS` TSL-E244, `dsVal` TSL-E217 (correct); with M18: `T_DS`, `dsVal` extracted (model 1), Node `dsVal(0)` = 9. A guard this task adds whose removal is a silent wrong translation has no test (§7 implementer mutations; repo DoD).
+  - M12 (`let` tables accepted by `inertTable`), M13 (any property kind accepted), M14 (drop the non-callable test of the values): equivalent on today's outcomes only because the lowering refuses those tables (`T_FN` TSL-E211, `T_MD` TSL-E214) or a reassignment of the name escapes; M15 (`use` callable test) as the implementer justified; M16 (no wrapper unwrapping in `inertUse`, more conservative); M17 (`inertOrPanic` returns true on a panic: no fixture reaches a checker panic there); M6 (`T in X`, table as the left operand: `ToPropertyKey` runs the realm's `toString`, equivalent under EL-COMP-007 §10).
+- Cheap gates (step 4, recorded for the next round): `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0 "front hygiene: ok"; `node scripts/check-plan.mjs` 0; check-registries/links/ccr 0 (264 registered, 264 cited).
+- Findings:
+  - [ ] **Blocking (test gap on a soundness guard): pin the object-literal write-target case of `primitiveRead`.** Add the probe above as a refused row in `module-statements/tables/tables.ts` (`T_DS` TSL-E244, `dsVal` TSL-E217, Node `dsVal(0)` = 9 in `diverging`), and if cheap a shorthand/spread form if one is reachable; show M18 (remove those five cases) is killed by it in the handoff.
+  - [ ] Non-blocking: for M12/M13/M14/M17 either pin a row or state in the handoff the equivalence argument above (the lowering refuses those tables today; `inertTable` is the defence that keeps the analysis sound if the lowering widens).
+- Not run (bounce before step 5): rebase (not needed: base = main), R4 (no regenerated artifact listed except the census, fresh), pre-merge gate, full `pnpm check`.
+- Load during review: 1-min 10–21.
