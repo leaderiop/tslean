@@ -14,6 +14,8 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/translate/test/schema-nested-record.test.ts"
   - "packages/translate/test/fixtures/schema-nested-record/**"
+  - "packages/translate/test/schema-tagged-struct.test.ts"
+  - "packages/translate/test/fixtures/schema-tagged-struct/**"
   - "vitest.config.ts"
 kpis: [TSL-C1]
 adrs: []
@@ -43,23 +45,28 @@ export const wuOf = (n: number): WU => { if (n === 0) return { _tag: "W", inner:
 export const wuVal = (n: number): number => { const w = wuOf(n); return w._tag === "W" ? w.inner.m.length + w.v : w.m }
 ```
 
-`WU` maps by text: `WUW.inner` refs the anonymous `Record_tagM-…` that `mapSchemaTypeText` registers. In `wuVal`, the checker path maps `w`'s type to a synthesized `UnionYW-…` instead of `WU`, because `namedUnionOf` compares field types with `sameType` and the checker's record for `inner` has a different id. Lean then fails: `Application type mismatch: w has type Union_WU but is expected to have type Union_UnionYWᵤ002D…` (11 errors, `wuVal` and a reader of `w.inner._tag`). The same happens with a `Schema.TaggedStruct("W", { inner: TB, … })` member since T-P2-52. It is LOUD (Lean compile error, no wrong value). On main before T-P2-52 the TaggedStruct form was refused TSL-E103 at the alias; the Struct form already failed this way.
+`WU` maps by text: `WUW.inner` refs the anonymous `Record_tagM-…` that `mapSchemaTypeText` registers. In `wuVal`, the checker path maps `w`'s type to a synthesized `UnionYW-…` instead of `WU`, because `namedUnionOf` compares field types with `sameType` and the checker's record for `inner` has a different id. Lean then fails: `Application type mismatch: w has type Union_WU but is expected to have type Union_UnionYWᵤ002D…` (11 errors, `wuVal` and a reader of `w.inner._tag`). It is LOUD (Lean compile error, no wrong value).
+
+The TaggedStruct form does **not** fail this way on main: `mapSchemaTypeText`'s `Schema.TaggedStruct` site (a TaggedStruct used as a field) returns `undefined`, so `WU = Schema.Union([TW, NB])` with `TW = Schema.TaggedStruct("W", { inner: TB, … })` is refused TSL-E103 at the alias (located) and `wuOf`/`wuVal` extract through the checker path, which compiles and agrees with Node. T-P2-52 first enabled that site, and its review measured the same failure (8 Lean `Application type mismatch` errors, every declaration of the module lost), so T-P2-52 keeps it refused. **Enabling the TaggedStruct field site belongs to this task**, once the identities agree.
 
 ## Read first
 
 - `packages/front/src/types.ts`: `mapSchemaTypeText` (Struct / TaggedStruct branches, `registerAnonymousRecord`), `namedUnionOf`, `sameType`, `mapSchemaUnionMembers`.
-- T-P2-52's test `packages/translate/test/schema-tagged-struct.test.ts` (`WU` / `wuOf` rows left out the narrowing readers for this reason).
+- T-P2-52's test `packages/translate/test/schema-tagged-struct.test.ts` and its fixture: `WU` is asserted refused TSL-E103 (line 64, "Schema.Union member W has a property outside the schema subset") and the narrowing reader `wuVal` is a Node-vs-Lean row through the checker path.
+- `schemaTaggedStruct` in `types.ts` (T-P2-52): reads a TaggedStruct's cooked tag and fields; use it for the field site.
 
 ## Instructions
 
 1. Make the text path and the checker path agree on a nested schema record's identity (or make `namedUnionOf` compare structurally through anonymous records), whichever the code supports without changing corpus output.
 2. Test the probe above (Struct and TaggedStruct fields) in real Lean against Node: narrowing, nested field reads, nested `_tag`. It must be red on main.
-3. Corpus byte-identical (`gen-corpus-lean --check`, `gen-tsir-goldens --check`).
+3. Enable the `Schema.TaggedStruct` site in `mapSchemaTypeText` (it returns `undefined` since T-P2-52's review) with `schemaTaggedStruct`, registering the field's record under the identity step 1 settles. Then update T-P2-52's test: `WU` maps (`typeOnly`), drops out of the refused/located lists, and the `wuVal` rows stay green in real Lean.
+4. Corpus byte-identical (`gen-corpus-lean --check`, `gen-tsir-goldens --check`).
 
 ## Acceptance criteria
 
 - [ ] every row agrees with Node in the real Lean compiler — `pnpm vitest run packages/translate/test/schema-nested-record.test.ts`
 - [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
+- [ ] the TaggedStruct field site maps and T-P2-52's narrowing rows pass — `pnpm vitest run packages/translate/test/schema-tagged-struct.test.ts` (`WU` is `typeOnly`)
 - [ ] `pnpm check` exits 0
 
 ## Out of scope
@@ -72,3 +79,6 @@ export const wuVal = (n: number): number => { const w = wuOf(n); return w._tag =
 
 ### 2026-12-01 · wf19-impl-T-P2-52 · created
 - Probe above on the T-P2-52 branch (`tsl/T-P2-52-tagged-struct-text`): 11 Lean errors with Struct fields (pre-existing) and the same with TaggedStruct fields.
+
+### 2026-12-01 · wf19-impl-T-P2-52 · amended
+- T-P2-52's review (wf19-rev-T-P2-52) rejected enabling `mapSchemaTypeText`'s TaggedStruct field site in T-P2-52: it turned a module that compiles on main (TaggedStruct `TB` reused as the field `inner` of `WU`'s member, narrowing reader `wuVal`) into 8 Lean errors. T-P2-52 keeps that site refused. Why corrected (the TaggedStruct form does not fail on main; it is refused at the alias), Instructions step 3 and an acceptance line added: enabling the site and flipping T-P2-52's `WU` assertions belong here. Touches += T-P2-52's test and fixture (they change when the site is enabled; T-P2-62 already depends on T-P2-52).
