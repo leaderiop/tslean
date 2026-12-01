@@ -84,3 +84,25 @@ No two outcome rows of one program share a `DeclId`. Today a declaration with no
 - Open: T-P6-38 (merged/redeclared declarations; the program-wide outcome-id assertion).
 - Next: reviewer: §9 step 5 / merge train; the `pnpm check` acceptance line is yours.
 
+
+### 2026-12-01T20:40Z · wf31-rev-T-P6-36 · review (approved (train))
+- Reviewed: diff `main...tsl/T-P6-36-anonymous-outcome-id` against Goal/Instructions/Out of scope; files inside `touches` (the two §6.3 amendments are justified: `fixtures/README.md` is append-only, `sibling-declarators.test.ts` asserted the old row key); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No spec/, no Lean, no regenerated artifact listed (R4: nothing to regenerate; goldens/corpus `--check` byte-identical).
+- Acceptance (re-run by the reviewer, clean branch, then on the rebased tree):
+  - `npx vitest run packages/front/test/anonymous-outcome-id.test.ts packages/front/test/sibling-declarators.test.ts` → exit 0, 136 passed; with `main`'s `module.ts` restored under the new test → 4 of 5 failed (distinct ids, names/position, ambient, `anonymous` constant's sole row): fails on main, confirmed.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 goldens byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 138 files byte-identical.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>` one at a time: 71-census-freshness 0 (qadi.json fresh, 49/986), 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 88-census-generality-fresh 0.
+  - `pnpm check` exits 0: left to the merge train (§9.1); not ticked here.
+- Pre-merge gate (rebased onto main cf4997ac; main moved by plan-only commits): `npx vitest run packages/front` → exit 0, 107 files, 7323 passed; check-steps above; cheap gates: `pnpm typecheck:packages` 0, `node scripts/check-front-hygiene.mjs` 0 (ok), `node scripts/check-plan.mjs` 0 (591 valid, 1 warning: stale tracker on the branch, by design §2).
+- Reviewer mutations (independent; each on anonymous-outcome-id + sibling-declarators):
+  - R1 `patternNames` skips rest elements → killed (1, `{x,z,rest}@5:14`)
+  - R2 names sorted → killed (1)
+  - R3 line/column swapped → killed (27)
+  - R4 `lowerAmbient` id without the position → killed (1, ambient test)
+  - Survivors: none. Implementer's M7 (the `contained` fallback) accepted as equivalent: `lowerModuleDeclarator` returns the TSL-E230 refusal for a pattern right after `declaratorName`.
+- Probes at the interface (`extractProgram`): holes/defaults/nested (`const [a = 1, , ...b]` → `{a,b}@1:7`, `const { x: { y }, z = 2 }` → `{y,z}@2:7`), two patterns in one statement (`{m}@3:7`, `{n}@3:18`), top-level expression statements (`top-level@4`, `top-level@5`, distinct): all distinct. DeclId codec (`isPathId`) accepts the new form (one `#`); `programNames` in the generality census skips it (not an identifier), as it should.
+- Deviation 1 (instruction 3 → T-P6-38): reproduced on the branch: `var v` twice → two `v:#v` (TSL-E231), merged `interface I` → two `t:#I`, `function f` + `namespace f` → `v:#f` extracted and refused. An internal-error assertion would fire on valid TypeScript; filing it per §6 step 5 (801941c3, depends_on T-P6-36) is correct, not silent scope loss. Accepted.
+- Deviation 2 (touches amended): accepted.
+- Flakes: none. Load 28–91 (1-min) during the runs.
+- Baseline-only: n/a (no full check by the reviewer: merge train).
+- Verdict: approved (train)
+train: ready
