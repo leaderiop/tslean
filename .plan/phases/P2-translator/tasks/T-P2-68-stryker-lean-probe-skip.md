@@ -3,7 +3,7 @@ id: T-P2-68
 title: "Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf30-impl-T-P2-68
 claimed_at: 2026-12-01T15:10:15Z
 size: S
