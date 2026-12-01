@@ -76,3 +76,20 @@ ccr: null
 - baseline-only: n/a (no implementer full run).
 - Filed: T-P0-73 (0b81547e), generic declarations with a `this` parameter (mono.ts).
 - Open: none.
+
+### 2026-12-01T15:30Z · wf23-rev-T-P0-71 · review (approved (train))
+- §9.1: diff = `packages/front/src/lower/module.ts` (one guard in `lowerFunctionLikeBound`), new test + fixture, task file; all inside touches. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No spec/, no vitest.config, no §7 exception (a)/(b); no regenerated artifact listed. Other positional consumers checked: spec wrappers (`specs.ts`) are built from the TSIR `fn.params`, so they follow the drop; `externalParameters` already reads the checker signature (no `this`); `mono.ts` is T-P0-73.
+- Deviations, reproduced (independent probe `.tmp/rev-probe2`, `ts-lean extract`): (1) a class method reading `this` → TSL-E211 with or without a `this` parameter, the class TSL-E107: accepted, methods' params are asserted only; (2) `gen<T>(this: void, x: T)` called `gen(n)` → TSL-E122 ("no resolvable type-argument tuple"), `gen<number>(n)` extracted: a loud refusal, filed as T-P0-73 (on main, 0b81547e): accepted.
+- §9.2 acceptance: `npx vitest run packages/front/test/this-parameter-declaration.test.ts` → 11 passed. Lean (own probe, CLI path, not the implementer's script): `ts-lean extract` of a copy of the fixture without `declReadsThis`/`Box`, plus `constThis = function (this: void, a, b)` and its caller → 9/9 extracted; `ts-lean translate --namespace RevProbe` → `def declThis {ε} (x : JsNum)`, `def onlyThis {ε} : JsResult ε JsNum`, `declUnknown (x) (y)`; 36 `#guard` rows (5 inputs × declThis/callsIt/declUnknown/callsUnknown/callsOnlyThis/constThis/callsConst + onlyThis), expectations from running the fixture in Node → `lake env lean` exit 0. Control: 3 expectations changed to 999 → `did not evaluate to true`, exit 1. Pre-fix tree (guard removed): declThis extracted with `this`, declUnknown/callsUnknown refused TSL-E101/TSL-E217.
+- §9.3 reviewer mutations (independent of the implementer's list):
+  - guard removed → killed, 7 failed
+  - guard only when the function has >1 parameter → killed, 2 failed (onlyThis, arity)
+  - drop also `bindLocal`s the `this` name → survived; equivalent: a `this` read is a `ThisKeyword`, never an identifier lookup, so the extra binding is never read (it only shifts local-id numbering)
+  - test: params assertion removed (guard removed) → still killed, 4 failed (status/arity tests)
+  - test: arity loop emptied (guard removed) → still killed, 7 failed
+  - fixture: `declReadsThis` moved one line → killed (the TSL-E211 location assertion)
+- §9.4 cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 586 tasks valid (stale-tracker warning, by design on a branch); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- §9.5 rebased onto main 0b81547e (clean). R4: no regenerated artifact listed, nothing to regenerate. Pre-merge gate: `npx vitest run packages/front` → exit 0, 104 files, 7308 passed; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0 (51 byte-identical), 73-assumptions 0, 74-corpus-lean 0 (138 byte-identical), 88-census-generality-fresh 0. Load 4.9–5.3.
+- Full gate: deferred to the merge train (§9.1); "`pnpm check` exits 0" stays unticked until the train's line.
+- Verdict: approved (train).
+train: ready
