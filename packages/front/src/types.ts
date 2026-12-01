@@ -2691,18 +2691,11 @@ function schemaMemberShape(
   let tagValue: string | undefined
   let fields: TsirField[] = []
   if (trimmed.startsWith("Schema.TaggedStruct(")) {
-    const tagInner = trimmed.slice("Schema.TaggedStruct(".length, trimmed.lastIndexOf(")")).trim()
-    const comma = topLevelComma(tagInner)
-    if (comma === -1) return undefined
-    const literalText = tagInner.slice(0, comma).trim()
-    const rawTag = schemaLiteralValue(literalText)
-    if (typeof rawTag !== "string") return undefined
-    tagValue = rawTag
-    const fieldsText = tagInner.slice(comma + 1).trim()
-    const props = fieldsText.startsWith("{") ? schemaStructProperties(fieldsText) : undefined
-    if (props === undefined) return undefined
-    fields.push({ name: "_tag", type: { k: "lit", value: rawTag }, optional: false })
-    for (const prop of props) {
+    const tagged = schemaTaggedStruct(trimmed)
+    if (tagged === undefined) return undefined
+    tagValue = tagged.tag
+    fields.push({ name: "_tag", type: { k: "lit", value: tagged.tag }, optional: false })
+    for (const prop of tagged.props) {
       const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
       if (mapped === undefined || isDiagnostic(mapped)) return undefined
       fields.push({ name: prop.name, type: mapped, optional: false })
@@ -2733,6 +2726,30 @@ function schemaStructProperties(structText: string): readonly SchemaStructProper
   const close = structText.lastIndexOf(")")
   if (open === -1 || close <= open) return undefined
   const body = structText.slice(open + 1, close).trim()
+  return schemaObjectProperties(body)
+}
+
+/** `Schema.TaggedStruct("Tag", { … })` read from its initializer text
+ * (T-P2-52): the tag is the first argument as ONE whole quoted literal,
+ * cooked (`"\uD800"` is one code unit, `"a\"b"` three), and the second
+ * argument an object literal of plain or quoted keys. A non-literal tag, a
+ * spread or computed field, a `_tag` field of its own, or any trailing text
+ * (`.pipe(…)`) is outside the subset: `undefined`, which the callers refuse. */
+function schemaTaggedStruct(text: string): { tag: string; props: readonly SchemaStructProperty[] } | undefined {
+  const trimmed = text.trim()
+  const head = "Schema.TaggedStruct("
+  if (!trimmed.startsWith(head) || !trimmed.endsWith(")")) return undefined
+  const inner = trimmed.slice(head.length, -1).trim()
+  const comma = topLevelComma(inner)
+  if (comma === -1) return undefined
+  const tag = cookQuotedLiteral(inner.slice(0, comma).trim())
+  if (tag === undefined) return undefined
+  const props = schemaObjectProperties(inner.slice(comma + 1).trim())
+  if (props === undefined || props.some((p) => p.name === "_tag")) return undefined
+  return { tag, props }
+}
+
+function schemaObjectProperties(body: string): readonly SchemaStructProperty[] | undefined {
   if (!(body.startsWith("{") && body.endsWith("}"))) return undefined
   const inner = body.slice(1, -1)
   const out: SchemaStructProperty[] = []
@@ -2813,16 +2830,10 @@ function mapSchemaTypeText(
   if (trimmed.startsWith("Schema.TaggedStruct(")) {
     // Schema.TaggedStruct("Tag", { fields }) — the tag is the first
     // argument, the fields the second (T-P1-17: the qadi member shape).
-    const inner = trimmed.slice("Schema.TaggedStruct(".length, -1).trim()
-    const comma = topLevelComma(inner)
-    if (comma === -1) return undefined
-    const tagValue = schemaLiteralValue(inner.slice(0, comma).trim())
-    const fieldsText = inner.slice(comma + 1).trim()
-    if (typeof tagValue !== "string" || !fieldsText.startsWith("{")) return undefined
-    const props = schemaStructProperties(fieldsText)
-    if (props === undefined) return undefined
-    const fields: TsirField[] = [{ name: "_tag", type: { k: "lit", value: tagValue }, optional: false }]
-    for (const prop of props) {
+    const tagged = schemaTaggedStruct(trimmed)
+    if (tagged === undefined) return undefined
+    const fields: TsirField[] = [{ name: "_tag", type: { k: "lit", value: tagged.tag }, optional: false }]
+    for (const prop of tagged.props) {
       const mapped = mapSchemaTypeText(ctx, prop.valueText, at, depth + 1)
       if (mapped === undefined || isDiagnostic(mapped)) return mapped
       fields.push({ name: prop.name, type: mapped, optional: false })
@@ -2886,6 +2897,9 @@ function mapSchemaUnionMembers(
   const memberList: (readonly SchemaStructProperty[])[] = []
   for (const memberText of memberTexts) {
     let props = schemaStructProperties(memberText.trim())
+    // A TaggedStruct member carries its tag as a cooked VALUE (T-P2-52),
+    // never re-encoded as text.
+    let taggedTag: string | undefined
     if (props === undefined) {
       // Identifier member: the sibling const's own initializer is the
       // member shape (Schema.Struct) or a nested union (mapped as a named
@@ -2911,22 +2925,10 @@ function mapSchemaUnionMembers(
           break
         }
         if (inner !== undefined && inner.startsWith("Schema.TaggedStruct(")) {
-          // The member const carries its tag as the first argument; normalize
-          // to a _tag prop so the union member path is uniform.
-          const tagInner = inner.slice("Schema.TaggedStruct(".length, inner.lastIndexOf(")")).trim()
-          const comma = topLevelComma(tagInner)
-          if (comma === -1) {
-            props = undefined
-          } else {
-            const tagValue = schemaLiteralValue(tagInner.slice(0, comma).trim())
-            const fieldsText = tagInner.slice(comma + 1).trim()
-            const structProps = fieldsText.startsWith("{") ? schemaStructProperties(fieldsText) : undefined
-            if (typeof tagValue !== "string" || structProps === undefined) {
-              props = undefined
-            } else {
-              props = [{ name: "_tag", valueText: JSON.stringify(tagValue) }, ...structProps]
-            }
-          }
+          // The member const carries its tag as the first argument.
+          const tagged = schemaTaggedStruct(inner)
+          props = tagged?.props
+          taggedTag = tagged?.tag
         } else if (inner !== undefined && inner.startsWith("Schema.Struct(")) {
           props = schemaStructProperties(inner.trim())
         }
@@ -2938,7 +2940,7 @@ function mapSchemaUnionMembers(
     }
     const tagProperty = props.find((p) => p.name === tagField)
     const tagValue: string | number | boolean | undefined =
-      tagProperty === undefined ? undefined : schemaLiteralValue(tagProperty.valueText)
+      taggedTag ?? (tagProperty === undefined ? undefined : schemaLiteralValue(tagProperty.valueText))
     if (typeof tagValue !== "string" || tagValues.includes(tagValue)) {
       tagValues.length = 0
       break

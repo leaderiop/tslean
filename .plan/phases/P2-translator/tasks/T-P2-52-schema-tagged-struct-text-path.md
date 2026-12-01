@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/translate/test/schema-tagged-struct.test.ts"
   - "packages/translate/test/fixtures/schema-tagged-struct/**"
+  - "vitest.config.ts"
 kpis: [TSL-C1]
 adrs: []
 evidence: []

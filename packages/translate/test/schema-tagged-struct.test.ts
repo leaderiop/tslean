@@ -1,0 +1,77 @@
+import { pathToFileURL } from "node:url"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { errorTypeOf } from "../src/funs.ts"
+import { indexProgram } from "../src/program.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
+import { jsStringTerm } from "../src/print.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+
+/** T-P2-52: a `Schema.Union` of `Schema.TaggedStruct("Tag", { … })` consts
+ * maps from its declaration TEXT: the tag argument is read as ONE whole quoted
+ * literal and cooked (a lone surrogate, a BOM, an escaped quote), so the alias
+ * is no longer refused TSL-E103 and its uses ref the alias's own union. Every
+ * row runs in the real Lean compiler against FRESH Node; a non-literal tag, a
+ * spread or computed field and a non-struct member stay refused, located. */
+
+const DIR = "packages/translate/test/fixtures/schema-tagged-struct"
+const INPUT = `${DIR}/input.ts`
+
+type Slot = "s" | "b" | "n"
+const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
+const term = (v: unknown, slot: Slot): string =>
+  slot === "s" ? jsStringTerm(v as string) : slot === "b" ? (v ? "true" : "false") : num(v as number)
+
+interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly slots: readonly Slot[]; readonly result: Slot }
+
+const PROBES = ["\uD800", "\uDC00", "�", "���", "B", "b", "﻿c", "c", "a\"b,c", "a\\\"b,c", "a", ""]
+const range = (n: number): readonly number[] => [...Array(n).keys()]
+const ROWS: readonly Row[] = [
+  ...range(4).map((i): Row => ({ fn: "tuTag", args: [i], slots: ["n"], result: "s" })),
+  ...range(4).flatMap((i) => PROBES.map((s): Row => ({ fn: "tuEq", args: [i, s], slots: ["n", "s"], result: "b" }))),
+  ...range(4).map((i): Row => ({ fn: "tuVal", args: [i], slots: ["n"], result: "n" })),
+  ...["", "x", "\uD800"].map((s): Row => ({ fn: "tuMade", args: [s], slots: ["s"], result: "n" })),
+]
+
+describe("Schema.TaggedStruct members on the Schema text path (T-P2-52)", () => {
+  it("a Schema.Union of TaggedStruct consts maps by text, cooked tags agree with Node in the real Lean compiler", { timeout: 600000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
+    const status = new Map(outcomes.map((o) => [o.decl, o]))
+    // The alias maps by text: one union, its own cooked tags, no second
+    // same-shape `Union<tags>` inductive for the uses (they ref the alias).
+    // (a type declaration that maps is `typeOnly`; refused is the failure)
+    expect(status.get(`t:${INPUT}#TU`)?.status).toBe("typeOnly")
+    const unions = mod.types.filter((t) => t.k === "union")
+    // Narrowing residues (`tuVal`'s fall-through) are their own subset
+    // unions; the FULL tag set is the alias's union only.
+    const full = unions.filter((u) => u.k === "union" && u.variants.length === 4)
+    expect(full.map((u) => [u.id, u.k === "union" ? u.variants.map((v) => v.tag) : []])).toEqual([[`t:${INPUT}#TU`, ["\uD800", "B", "\uFEFFc", "a\"b,c"]]])
+    for (const fn of ["tuOf", "tuTag", "tuEq", "tuVal", "tuMake", "tuMade"]) expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
+    const index = indexProgram([mod])
+    const generic = new Set(mod.functions.filter((f) => errorTypeOf(f, index.throws(f.id as string)) === "generic").map((f) => f.name))
+    const exports = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...xs: unknown[]) => unknown>
+    const prefix = prefixUnder(INPUT, DEFAULT_LEAN_ROOT)
+    const guards = ROWS.map((row) => {
+      const node = exports[row.fn]!(...row.args)
+      const c = `(${prefix}.${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""}${row.args.map((a, i) => ` ${term(a, row.slots[i]!)}`).join("")})`
+      return `-- ${row.fn}(${row.args.map((a) => JSON.stringify(a)).join(", ")}) — Node: ${JSON.stringify(node)}\n#guard (match ${c}.run with | some (.ok v) => decide (v = ${term(node, row.result)}) | _ => false)`
+    })
+    expect(guards.length).toBe(4 + 4 * PROBES.length + 4 + 3)
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).not.toMatch(/-- TSL-E5/)
+    const result = await lean(`${HEADER([mod])}\n${emitted}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    // Outside the subset stays refused at the alias, located: a non-literal
+    // tag (identifier, concatenation), a spread or computed field object, a
+    // member that is neither Struct nor TaggedStruct.
+    const refusedTypes = outcomes.filter((o) => o.status === "refused" && o.decl.startsWith("t:")).map((o) => [o.decl.split("#")[1], o.codes])
+    expect(refusedTypes.sort()).toEqual([["CU", ["TSL-E103"]], ["MU", ["TSL-E103"]], ["NU", ["TSL-E103"]], ["OU", ["TSL-E103"]], ["SU", ["TSL-E103"]]])
+    const located = (program.diagnostics as readonly { code: string; message: string; span: { file: string; line: number } }[])
+      .filter((d) => d.span.file === INPUT && d.code === "TSL-E103").map((d) => [d.span.line, d.message.includes("Schema.Union without literal _tag members")])
+    expect(located.sort()).toEqual([[33, true], [38, true], [42, true], [46, true], [50, true]])
+  })
+})

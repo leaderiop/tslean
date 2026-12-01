@@ -1,0 +1,50 @@
+// T-P2-52: a Schema.Union of Schema.TaggedStruct consts maps from its
+// declaration TEXT: the tag is the first argument, read as ONE whole quoted
+// literal and cooked (`"\uD800"` is one code unit, `"a\"b"` three).
+import * as Schema from "effect/Schema"
+
+const TA = Schema.TaggedStruct("\uD800", { n: Schema.Number })
+const TB = Schema.TaggedStruct("B", { m: Schema.String })
+const TC = Schema.TaggedStruct('\uFEFFc', { k: Schema.Number })
+const TD = Schema.TaggedStruct("a\"b,c", { d: Schema.Boolean })
+const TU = Schema.Union([TA, TB, TC, TD])
+export type TU = typeof TU.Type
+
+export const tuOf = (n: number): TU =>
+  n === 0 ? { _tag: "\uD800", n: 1 } : n === 1 ? { _tag: "B", m: "bee" } : n === 2 ? { _tag: "\uFEFFc", k: 3 } : { _tag: "a\"b,c", d: n > 2 }
+export const tuTag = (n: number): string => tuOf(n)._tag
+export const tuEq = (n: number, s: string): boolean => tuOf(n)._tag === s
+// (the BOM test below is spelled RAW, U+FEFF in the source; TC spells it escaped)
+export const tuVal = (n: number): number => {
+  const t = tuOf(n)
+  if (t._tag === "\uD800") return t.n
+  if (t._tag === "B") return t.m.length
+  if (t._tag === "﻿c") return t.k
+  return t.d ? 40 : 41
+}
+export const tuMake = (s: string): TU => ({ _tag: "B", m: s })
+export const tuMade = (s: string): number => (tuMake(s)._tag === "B" ? tuVal(1) : tuVal(0))
+
+// Outside the subset: refused at the alias, located (never silent).
+const Tag = "X"
+const NA = Schema.TaggedStruct(Tag, { n: Schema.Number })
+const NB = Schema.TaggedStruct("Y", { m: Schema.Number })
+const NU = Schema.Union([NA, NB])
+export type NU = typeof NU.Type
+
+const extra = { q: Schema.Number }
+const SA = Schema.TaggedStruct("S", { ...extra })
+const SU = Schema.Union([SA, NB])
+export type SU = typeof SU.Type
+
+const CA = Schema.TaggedStruct("C", { ["c"]: Schema.Number })
+const CU = Schema.Union([CA, NB])
+export type CU = typeof CU.Type
+
+const OA = Schema.Array(Schema.Number)
+const OU = Schema.Union([OA, NB])
+export type OU = typeof OU.Type
+
+const MA = Schema.TaggedStruct("M" + "1", { n: Schema.Number })
+const MU = Schema.Union([MA, NB])
+export type MU = typeof MU.Type

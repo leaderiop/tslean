@@ -115,6 +115,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/record-identity.test.ts",
   "packages/translate/test/recursive.test.ts",
   "packages/translate/test/rest-params.test.ts",
+  "packages/translate/test/schema-tagged-struct.test.ts",
   "packages/translate/test/set-has.test.ts",
   "packages/translate/test/shadowing.test.ts",
   "packages/translate/test/shapes.test.ts",
