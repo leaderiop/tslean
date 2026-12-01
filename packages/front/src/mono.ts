@@ -489,6 +489,16 @@ function identifierText(node: Node): string | undefined {
   return (node as unknown as { text?: string }).text
 }
 
+/** A declaration's value parameters: its syntactic `parameters` without the `this` parameter (`function f<T>(this: void, x: T)`;
+ * `this` is a reserved word, so a parameter of that name is always this one). JS never passes it and the checker's signatures omit
+ * it, so pairing the syntactic list with a call's arguments or with the resolved signature must skip it, as lowering drops it
+ * (`lowerFunctionLikeBound`, T-P0-71). T-P0-73: kept, every inferred call of such a generic was refused TSL-E122 (one parameter
+ * more than the resolved signature). */
+function valueParameters(declaration: Node): readonly Node[] {
+  const parameters = (declaration as unknown as { parameters: readonly Node[] }).parameters
+  return parameters.filter((parameter) => identifierText((parameter as unknown as { name: Node }).name) !== "this")
+}
+
 /** Panic-safe planning wrapper: a contained checker panic (`CheckerPanicError`) degrades to an
  * empty plan — generics keep their refusals instead of taking the run down
  * (the same contract as the type mapper's panic degradation). Any other error
@@ -642,13 +652,13 @@ function resolveTuple(
       candidates.set(paramName, [{ encoded: mapped, checkerType: argType, at: argNode }])
     }
   } else {
-    const view = generic.node as unknown as { parameters: readonly Node[] }
+    const parameters = valueParameters(generic.node)
     const argumentsView = call as unknown as { arguments: readonly Node[] }
-    const pairCount = Math.min(view.parameters.length, argumentsView.arguments.length)
-    const instantiated = instantiatedParameterTypes(call, generic, view.parameters.length, adapter)
+    const pairCount = Math.min(parameters.length, argumentsView.arguments.length)
+    const instantiated = instantiatedParameterTypes(call, generic, parameters.length, adapter)
     if (instantiated === undefined) return NO_INSTANTIATION
     for (let i = 0; i < pairCount; i += 1) {
-      const formalNode = view.parameters[i]
+      const formalNode = parameters[i]
       const actualNode = argumentsView.arguments[i]
       if (formalNode === undefined || actualNode === undefined) return NO_TUPLE
       const formal = certain(() => adapter.typeAt(formalNode))
@@ -724,7 +734,7 @@ function instantiatedParameterTypes(call: Node, generic: CollectedGeneric, param
  * the argument, so the unifier finding no candidate there is an inference gap, never a licence to use the default. A type query
  * (`typeof x`) may reach any parameter through another one, so it counts for all of them; a spread argument reaches every parameter. */
 function suppliedMentions(call: Node, declaration: Node, defaulted: ReadonlySet<string>, symbolIds: ReadonlyMap<string, number>, adapter: CheckerAdapter): Set<string> {
-  const parameters = (declaration as unknown as { parameters: readonly Node[] }).parameters
+  const parameters = valueParameters(declaration)
   const args = (call as unknown as { arguments: readonly Node[] }).arguments
   const spread = args.some((argument) => argument.kind === SyntaxKind.SpreadElement)
   const supplied = spread ? parameters : parameters.slice(0, args.length)
