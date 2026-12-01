@@ -3,7 +3,7 @@ id: T-P6-25
 title: "Amend ADR-EL-006 to \"Types are an input\" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR"
 phase: P6
 lane: process
-status: review
+status: in-progress
 owner: wf18-impl-T-P6-25
 claimed_at: "2026-12-01T05:28:36Z"
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-262
 
 # T-P6-25 — Amend ADR-EL-006 to "Types are an input"
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** —
 > **Filed by:** wf17-plan-H14 (H-14 plan change 2). The owner approved the amendment text below on 2026-12-01; this task lands it through the spec change-control process (a CCR reserved at claim, PROTOCOL §8), which a plan commit cannot do.
 > **Unblocks:** [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md), [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -126,3 +126,16 @@ H-14 (owner, 2026-12-01). The decision (P6 judge panel, approved by the owner) i
 - Implementer mutations: lookbehind removed from `check-subset-rules.mjs` → the gate fails on subset 002 (`names E002`, exit 2) — killed by the STATIC_PRE gate itself. Text changes add no guard/branch otherwise.
 - `git diff --stat main...HEAD` → 8 files, all in touches (incl. the amendment); no tracker edits.
 - Open: none. Next: T-P6-27 (clause e, located codes; decides the assumption literal in 005/013), T-P6-04 (b, d).
+
+### 2026-12-01T06:50Z · wf18-rev-T-P6-25 · review → in-progress (changes requested)
+- Reviewed in /home/yopu/Project/Perso/tsl-T-P6-25 at 1a321e25 (merge-base = main = 69827932, no rebase needed).
+- §9.1: diff vs Deliverables / Out of scope / Pitfalls is as described; 8 files, all in touches (incl. the §6.3 amendment); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No code, PRD, 005/013 untouched. Deviations 2 (9 flags, matching spec 008 and `STRICT_FAMILY_FLAGS`), 3 (two retirement hits) and 4 (old title in three docs outside touches) are accepted. Deviation 1 (`check-subset-rules.mjs` lookbehind) is accepted: the gate is not weakened (probes below).
+- §9.2 acceptance re-run: `grep -n 'Amendment (2026-12-01, H-14)' …006…` → 1 hit (l.39); `grep -n compilerOption` → 006:53, 008:101, both retirement statements; subset 002 `## R-0` l.21, spec 014 cites clause (e) l.86-88; `check-registries && check-links && check-ccr` → exit 0 (5 registries; 196 links; 257/257); `node scripts/check-plan.mjs` → exit 0 (575 valid, 2 warnings: T-P2-16 append-only overlap on spec/README.md, stale tracker on branch).
+- §9.3 reviewer mutations on `spec/scripts/check-subset-rules.mjs` / subset 002: lookbehind removed → exit 2 `names E002` (killed); bare `E099` appended → exit 2 (killed); `TSL-E099` appended → exit 0 (intended); legacy `E013` removed from the doc → exit 2 `E013 is raised … but has no rule row` (killed); lookbehind widened to `(?<![A-Z]-)` → exit 0 (survivor, equivalent on the current doc: no other `X-E0xx` spelling occurs).
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-builtin-ids` → ok; `npx vitest run tests/check-builtin-ids.test.ts tests/spec-gate.test.ts` → 34 passed; `check-subset-rules` → 134 rules OK; `check-doc-examples` → OK; `check-ir-doc`, `check-source-maps`, `check-contracts` → 0; check-steps 10, 11, 83 → 0.
+- §9.5 full run (load 23.3 at start): `pnpm check` → **exit 1** at check-step 13: `idiom-freeze: SUB-R rule count grew: 134 > 129 (ADR-EL-001 freezes idiom rounds; …)`. Reproduced alone: `node --input-type=module -e '<run>' ./scripts/check-steps/13-idiom-freeze.mjs` → exit 1 on the branch; main has 129 `| SUB-R-` rows. Not a baseline failure; baseline-only: no. The gate aborts there, so steps after 13 were not exercised.
+
+Findings (checklist):
+- [ ] **F1 (blocking): check-step 13-idiom-freeze fails.** The five R-0 rows start with `| SUB-R-30x |`, and step 13 counts every line starting `| SUB-R-` in subset 002 against the frozen max 129 (`scripts/idiom-freeze-baseline.json`). Fix inside touches: give the R-0 rows ids outside the frozen legacy `SUB-R-` series (e.g. `TYPE-IN-1` … `TYPE-IN-5`), and update the ids where they are cited: the subset 002 rev 1.4 Change History ("the `SUB-R-30x` series") and the spec/README.md CCR-EL-262 row. Do not raise the idiom-freeze baseline: R-0 states ts-lean front-end rules (`TSL-E` codes), not a legacy idiom round, and the baseline file is outside touches (and `scripts/**` would trigger §7 exception (a)). Reviewer probe: renaming the five ids to `TYPE-IN-1..5` → step 13 exit 0 (`SUB-R rules 129/129`), `check-subset-rules` exit 0 (129 rules), registries/links exit 0. Add check-step 13 to the pre-review gate (its input, subset 002, changes) and cite it.
+- [ ] **F2 (non-blocking, recommended in the same pass): SUB-R-305 narrows clause (e).** The ADR says a read whose checker type omits `undefined` and whose use needs the element is refused "unless a later ADR-EL-001 construct discharges an in-range obligation"; the subset row drops that exception, so the restatement is stricter than the ADR it restates. Add the exception (or say the row restates clause (e) without it until such a construct exists).
+- Note for the next reviewer: the worktree's `.lake` held only `config` (the implementer removed the nested copy); the reviewer copied `/home/yopu/Project/Perso/tslean/.lake/build` into it before the full run.
