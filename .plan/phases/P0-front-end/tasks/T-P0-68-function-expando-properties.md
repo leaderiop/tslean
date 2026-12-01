@@ -3,7 +3,7 @@ id: T-P0-68
 title: "A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf30-impl-T-P0-68
 claimed_at: 2026-12-01T15:10:06Z
 size: S
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P0-68 — Function expando properties
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** the T-P2-56 reviewer (2026-09-30), probing module state written at load.
 
 ## Goal
@@ -59,7 +59,7 @@ export const hVal = (n: number): number => h.v + n
 ## Acceptance criteria
 
 - [x] every row agrees with Node in the real Lean compiler, or is refused with a located code
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 (reviewer, §9 step 5; full gate: train wf30-train-2)
 
 ## Handoff log
 
@@ -110,3 +110,8 @@ export const hVal = (n: number): number => h.v + n
 - Flakes: none.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T17:45Z · wf30-train-2 · review → done
+- full gate: train wf30-train-2, `pnpm check` exit 0 (baseline-only: yes; `Test Files 1 failed | 363 passed (364)`, `Tests 3 failed | 12852 passed (12855)`, the 3 failures the KNOWN-FAILURE `evaluate-decision.differential` tests; `run-check: all steps passed`), on the stack top 5a8ecf55 = main 0d3e6db6 (T-VAL-08 and T-P2-61 merged by wf23-train-8, then the T-OUT-24 claim) + this branch's 6 commits, cherry-picked cleanly (patch-id identical to the reviewed branch). Load 1-min 12–52 during the run; no flake.
+- R4: no regenerated artifact listed; check-steps 72-tsir-goldens / 74-corpus-lean passed within the full gate.
+- Main did not move during the gate.
