@@ -3,7 +3,9 @@
   "corpus": "qadi",
   "qadi": {
     "src": "packages/core/src",
-    "sha": "a3ac039aae19539c82038714fbed16685dc96f84"
+    "sha": "a3ac039aae19539c82038714fbed16685dc96f84",
+    "tree": "f4204e90c62c3c41e26e40f80660d3c27b68396b",
+    "snapshot": "git-archive"
   },
   "modules": [
     {

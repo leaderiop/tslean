@@ -2,7 +2,9 @@ import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { checkJobs, runPool } from "./lib/check-pool.mjs"
+import { openQadi } from "./lib/qadi-snapshot.mjs"
 
 const NODE_ARGS = ["--experimental-strip-types", "src/cli.ts"]
 
@@ -284,15 +286,16 @@ async function checkFixture(fixture, firstDirectory, secondDirectory) {
 }
 
 function runQadiPass(directory, qadiSource) {
-  const result = runNode(["scripts/qadi-census.mjs", "--out", directory], {
-    env: {
-      ...process.env,
-      QADI_SRC: qadiSource,
-      // qadi-census keeps its normal wall-clock default. The standard
-      // reproducible-build override makes the evidence metadata comparable.
-      SOURCE_DATE_EPOCH: "0",
-    },
-  })
+  const env = {
+    ...process.env,
+    // qadi-census keeps its normal wall-clock default. The standard
+    // reproducible-build override makes the evidence metadata comparable.
+    SOURCE_DATE_EPOCH: "0",
+  }
+  // Without QADI_SRC each pass exports the pinned qadi commit itself (T-TRK-29).
+  if (qadiSource === undefined) delete env.QADI_SRC
+  else env.QADI_SRC = qadiSource
+  const result = runNode(["scripts/qadi-census.mjs", "--out", directory], { env })
   if (result.status !== 0) {
     const message = result.stderr.toString("utf8").trim()
     throw new Error(`qadi census failed (exit ${result.status ?? 4}): ${message}`)
@@ -300,11 +303,26 @@ function runQadiPass(directory, qadiSource) {
   return fs.readFileSync(path.join(directory, "qadi-census.json"))
 }
 
+/**
+ * T-TRK-29: with no QADI_SRC, both passes read the qadi commit pinned in scripts/qadi-pin.json, each through its
+ * own export of that commit, so an edit to ../qadi between the passes cannot change their input. A pin absent from
+ * the checkout (or no checkout) is a skip; the drift notes are printed, never a failure.
+ */
 function checkQadi(firstDirectory, secondDirectory) {
-  const qadiSource = process.env.QADI_SRC ?? "../qadi/packages/core/src"
-  if (!fs.existsSync(qadiSource)) {
-    console.log("qadi census: skipped (no checkout)")
-    return
+  const qadiSource = process.env.QADI_SRC === "" ? undefined : process.env.QADI_SRC
+  if (qadiSource !== undefined) {
+    if (!fs.existsSync(qadiSource)) {
+      console.log("qadi census: skipped (no checkout)")
+      return
+    }
+  } else {
+    const snapshot = openQadi({ repoRoot: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..") })
+    if (snapshot.kind === "skipped") {
+      console.log(snapshot.reason)
+      return
+    }
+    for (const note of snapshot.notes) console.log(note)
+    snapshot.dispose()
   }
 
   const first = runQadiPass(path.join(firstDirectory, "qadi"), qadiSource)

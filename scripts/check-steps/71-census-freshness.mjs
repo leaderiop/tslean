@@ -1,23 +1,21 @@
 // T-P0-64: the committed front census `.reports/tsl/census/qadi.json` (TSL-C1, `scripts/tsl-census.mjs`)
 // states what the CURRENT front end extracts from qadi at the commit the file records (`qadi.sha`).
 //
-// The step replays the census on that commit and compares bytes with the committed file:
-//   1. The commit is exported from qadi's object database (`git archive`, read-only on `../qadi`) into a
-//      scratch directory, so neither a moved `HEAD` nor uncommitted edits in `../qadi` change the input.
-//      qadi's `node_modules` is not under git: the export links the checkout's own dependencies (entry by
-//      entry, so the census cache it writes under `node_modules/.cache` lands in the scratch directory).
-//   2. `tsl-census.mjs` runs on the export through a scratch repository root (a copy of the script, with
-//      `packages/` and `src/` linked to this checkout), so it writes its `qadi.json` there and never into a
-//      tracked file.
-//   3. The export has no qadi `.git`, so the replay's `qadi.sha` is set back to the committed one before the
-//      byte comparison; every other byte must be equal.
-// Skips (exit 0, with a notice): no qadi checkout, or the recorded commit is not in it (rewritten or
-// another clone). Fails: a census that differs, a committed file without `qadi.sha`, a failing replay.
+// T-TRK-29: that commit is the committed pin `scripts/qadi-pin.json`, and the census itself reads it through
+// `scripts/lib/qadi-snapshot.mjs` (an export from qadi's object database, read-only on `../qadi`). The step:
+//   1. requires the committed file's `qadi.sha`/`qadi.tree` to equal the pin (a pin bump regenerates the
+//      census in the same diff, and a census regenerated elsewhere names the wrong commit);
+//   2. replays `tsl-census.mjs` through a scratch repository root (the script and the snapshot module copied,
+//      `packages/`, `src/` and `node_modules` linked to this checkout), so the replay's `qadi.json` and the
+//      export land there and never in a tracked file or under qadi;
+//   3. compares the replay's bytes with the committed file.
+// Skips (exit 0, with a notice): no qadi checkout, or the pinned commit is not in it (rewritten or another
+// clone). Fails: a census that differs, a committed file that does not name the pin, a failing replay.
 //
-// Refresh rule: a change that moves the census (front end, refusal codes, registry) regenerates the file in
-// its own diff with `node --experimental-strip-types scripts/tsl-census.mjs` from a qadi checkout whose
-// `packages/core` is clean; the file then records that checkout's `HEAD`, and this step replays it.
-// Moving qadi alone never fails this step (T-TRK-29 later replaces the recorded commit by a committed pin).
+// Refresh rule (T-TRK-29, stated in the tsl-census.mjs header): a change that moves the census (front end,
+// refusal codes, registry) regenerates the file in its own diff with
+// `node --experimental-strip-types scripts/tsl-census.mjs` against the unchanged pin; a pin bump
+// (`node scripts/qadi-pin.mjs <rev>`) regenerates it in the bump's diff. Moving or editing qadi never fails this step.
 
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -31,50 +29,23 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const COMMITTED = ".reports/tsl/census/qadi.json"
 const GIT_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: "0" }
 
-/** The qadi checkout root: `QADI_SRC` (as the census reads it) walked up to the directory owning
- * `packages/core/tsconfig.src.json`, else `../qadi`. */
+const PIN = "scripts/qadi-pin.json"
+
+/** The qadi checkout the census exports from: `QADI_ROOT`, else `../qadi` (as `openQadi` resolves it). */
 function qadiCheckout() {
-  const src = path.resolve(REPO_ROOT, process.env.QADI_SRC ?? path.join("..", "qadi", "packages", "core", "src"))
-  let root = src
-  for (let i = 0; i < 4; i += 1) {
-    root = path.dirname(root)
-    if (fs.existsSync(path.join(root, "packages", "core", "tsconfig.src.json"))) return root
-  }
-  return path.dirname(path.dirname(path.dirname(src)))
+  return path.resolve(process.env.QADI_ROOT ?? path.join(REPO_ROOT, "..", "qadi"))
 }
 
 function git(qadi, args, options = {}) {
   return spawnSync("git", ["-C", qadi, ...args], { encoding: "utf8", env: GIT_ENV, ...options })
 }
 
-/** Exports commit `sha` of `qadi` into `dir` and links the checkout's dependencies. */
-function exportCommit(qadi, sha, dir) {
-  fs.mkdirSync(dir, { recursive: true })
-  const archive = spawnSync("git", ["-C", qadi, "archive", "--format=tar", sha], {
-    env: GIT_ENV,
-    maxBuffer: 1 << 30,
-  })
-  if (archive.status !== 0) throw new Error(`git archive ${sha} failed: ${String(archive.stderr).trim()}`)
-  const untar = spawnSync("tar", ["-x", "-C", dir], { input: archive.stdout })
-  if (untar.status !== 0) throw new Error(`tar -x failed: ${String(untar.stderr).trim()}`)
-  // Root node_modules: a real directory of links, so the census's `node_modules/.cache` stays in the export.
-  const liveModules = path.join(qadi, "node_modules")
-  if (fs.existsSync(liveModules)) {
-    const modules = path.join(dir, "node_modules")
-    fs.mkdirSync(modules, { recursive: true })
-    for (const entry of fs.readdirSync(liveModules)) {
-      if (entry === ".cache") continue
-      fs.symlinkSync(path.join(liveModules, entry), path.join(modules, entry))
-    }
-  }
-  const coreModules = path.join(qadi, "packages", "core", "node_modules")
-  if (fs.existsSync(coreModules)) fs.symlinkSync(coreModules, path.join(dir, "packages", "core", "node_modules"))
-}
-
-/** A scratch repository root: the census script copied, the code it imports linked. */
+/** A scratch repository root: the census script and its snapshot module copied, the code it imports linked. */
 function scratchRepo(dir) {
-  fs.mkdirSync(path.join(dir, "scripts"), { recursive: true })
-  fs.copyFileSync(path.join(REPO_ROOT, "scripts", "tsl-census.mjs"), path.join(dir, "scripts", "tsl-census.mjs"))
+  fs.mkdirSync(path.join(dir, "scripts", "lib"), { recursive: true })
+  for (const file of ["tsl-census.mjs", path.join("lib", "qadi-snapshot.mjs")]) {
+    fs.copyFileSync(path.join(REPO_ROOT, "scripts", file), path.join(dir, "scripts", file))
+  }
   for (const linked of ["packages", "src", "node_modules"]) {
     fs.symlinkSync(path.join(REPO_ROOT, linked), path.join(dir, linked))
   }
@@ -97,8 +68,14 @@ export function run() {
   const committedText = fs.readFileSync(committedPath, "utf8")
   const committed = JSON.parse(committedText)
   const sha = committed.qadi?.sha
-  if (typeof sha !== "string" || !/^[0-9a-f]{40}$/.test(sha)) {
-    console.error(`census freshness: ${COMMITTED} records no qadi commit (qadi.sha = ${JSON.stringify(sha)}); regenerate it from a qadi git checkout`)
+  const tree = committed.qadi?.tree
+  if (typeof sha !== "string" || !/^[0-9a-f]{40}$/.test(sha) || typeof tree !== "string" || !/^[0-9a-f]{40}$/.test(tree)) {
+    console.error(`census freshness: ${COMMITTED} records no pinned qadi commit (qadi.sha = ${JSON.stringify(sha)}, qadi.tree = ${JSON.stringify(tree)}); regenerate it with node --experimental-strip-types scripts/tsl-census.mjs`)
+    return 1
+  }
+  const pin = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, PIN), "utf8"))
+  if (pin.sha !== sha || pin.tree !== tree) {
+    console.error(`census freshness: ${COMMITTED} records qadi ${sha.slice(0, 8)} (tree ${tree.slice(0, 8)}) but ${PIN} pins ${String(pin.sha).slice(0, 8)} (tree ${String(pin.tree).slice(0, 8)}); regenerate the census at the pin in the same diff (node --experimental-strip-types scripts/tsl-census.mjs)`)
     return 1
   }
   const qadi = qadiCheckout()
@@ -106,8 +83,8 @@ export function run() {
     console.log(`census freshness: skipped (no qadi checkout at ${path.relative(REPO_ROOT, qadi) || "."})`)
     return 0
   }
-  if (git(qadi, ["cat-file", "-e", `${sha}^{commit}`]).status !== 0) {
-    console.log(`census freshness: skipped (qadi commit ${sha.slice(0, 8)} recorded in ${COMMITTED} is not in ${path.relative(REPO_ROOT, qadi)})`)
+  if (git(qadi, ["cat-file", "-e", `${sha}^{commit}`]).status !== 0 || git(qadi, ["rev-parse", `${sha}^{tree}`]).stdout.trim() !== tree) {
+    console.log(`census freshness: skipped (pinned qadi commit ${sha.slice(0, 8)} recorded in ${COMMITTED} is not in ${path.relative(REPO_ROOT, qadi)})`)
     return 0
   }
   const head = git(qadi, ["rev-parse", "HEAD"]).stdout.trim()
@@ -115,17 +92,17 @@ export function run() {
 
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "tsl-census-freshness-"))
   try {
-    const exportRoot = path.join(scratch, "qadi")
     const repo = path.join(scratch, "repo")
-    exportCommit(qadi, sha, exportRoot)
     scratchRepo(repo)
+    const env = { ...process.env, QADI_ROOT: qadi, QADI_PIN: path.join(REPO_ROOT, PIN) }
+    delete env.QADI_SRC
     const replayOnce = () => {
       const census = spawnSync(process.execPath, ["--experimental-strip-types", path.join(repo, "scripts", "tsl-census.mjs")], {
         cwd: repo,
         encoding: "utf8",
         maxBuffer: 1 << 28,
-        // The export has no .git; the ceiling keeps git from finding this repository above the scratch directory.
-        env: { ...process.env, QADI_SRC: path.join(exportRoot, "packages", "core", "src"), GIT_CEILING_DIRECTORIES: scratch },
+        // The census exports the pinned commit itself, into the scratch root's `.tmp/`.
+        env,
       })
       const replayPath = path.join(repo, ".reports", "tsl", "census", "qadi.json")
       if (census.status !== 0 || !fs.existsSync(replayPath)) {
@@ -136,7 +113,6 @@ export function run() {
       }
       const replay = JSON.parse(fs.readFileSync(replayPath, "utf8"))
       fs.rmSync(replayPath)
-      replay.qadi = { ...replay.qadi, sha }
       const degraded = (census.stdout ?? "").split("\n").filter((line) => line.includes(" degraded ("))
       return { replay, replayText: JSON.stringify(replay, null, 2) + "\n", degraded }
     }
@@ -163,7 +139,7 @@ export function run() {
     const lines = moduleDelta(committed, replay)
     for (const line of lines.length > 0 ? lines : ["  (module rows equal; the difference is in the summary, ranking or legacy comparison)"]) console.error(line)
     for (const line of degraded) console.error(`  ${line}`)
-    console.error("census freshness: regenerate it in the change that moved it: node --experimental-strip-types scripts/tsl-census.mjs (from a qadi checkout whose packages/core is clean), and explain the delta in the handoff")
+    console.error("census freshness: regenerate it in the change that moved it: node --experimental-strip-types scripts/tsl-census.mjs (it reads the pinned qadi commit), and explain the delta in the handoff")
     return 1
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true })

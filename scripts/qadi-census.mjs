@@ -8,12 +8,29 @@
  * a diagnostic code — so the next dialect extension is bought by evidence,
  * not taste.
  *
- * Deterministic per qadi checkout. Usage: node scripts/qadi-census.mjs
+ * Deterministic per qadi PIN (T-TRK-29): the census reads the commit named by
+ * `scripts/qadi-pin.json`, exported from qadi's git object database into a
+ * scratch directory under `.tmp/` (`scripts/lib/qadi-snapshot.mjs`), never the
+ * live `../qadi` working tree; a dirty or moved checkout prints a note, and a
+ * pin absent from it is a skip (exit 0, no output). `source` is then
+ * `qadi@<sha7>:packages/core/src`. `QADI_SRC` reads a directory as given
+ * (explicit mode; `source` is that string).
+ *
+ * Refresh rule: this file and .reports/tsl/census/qadi.json are regenerated
+ * only by a task that changes census output (against the unchanged pin), by a
+ * pin-bump task (`node scripts/qadi-pin.mjs <rev>`, pin and both files in one
+ * diff), or by T-TRK-29; never by hand, never against the live checkout.
+ *
+ * Usage: node scripts/qadi-census.mjs [--out <dir>]
+ *   env: QADI_ROOT (default ../qadi), QADI_PIN (default scripts/qadi-pin.json), QADI_SRC (explicit mode)
  */
 import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { extractCensus } from "../src/extract.ts"
+import { openQadi } from "./lib/qadi-snapshot.mjs"
 
-const SRC = process.env.QADI_SRC ?? "../qadi/packages/core/src"
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const args = process.argv.slice(2)
 let OUT = ".reports/pilot"
 for (let index = 0; index < args.length; index++) {
@@ -35,86 +52,103 @@ if (sourceDateSeconds !== undefined && !Number.isFinite(sourceDateSeconds)) {
 // a wall-clock stamp made every run dirty the tree (T-M0-19). The SOURCE_DATE_EPOCH
 // override stays accepted for the determinism harness, with no output effect.
 
-const files = fs
-  .readdirSync(SRC)
-  .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
-  .sort()
+const snapshot = openQadi({ repoRoot: REPO_ROOT })
+if (snapshot.kind === "skipped") {
+  console.log(snapshot.reason)
+  process.exit(0)
+}
+for (const note of snapshot.notes) console.log(note)
+try {
+  census(snapshot)
+} finally {
+  snapshot.dispose()
+}
 
-const modules = []
-const codeTally = new Map()
-let declaredTotal = 0
-let extractedTotal = 0
-let refusedTotal = 0
-let reexportsTotal = 0
-let wiringTotal = 0
+function census(snapshot) {
+  const SRC = snapshot.kind === "pinned" ? snapshot.srcDir : process.env.QADI_SRC
+  // Never a scratch path: it would differ per run.
+  const SOURCE = snapshot.kind === "pinned" ? `qadi@${snapshot.sha.slice(0, 7)}:packages/core/src` : SRC
+  const files = fs
+    .readdirSync(SRC)
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
+    .sort()
 
-for (const f of files) {
-  const path = `${SRC}/${f}`
-  let census
-  try {
-    census = extractCensus(path)
-  } catch (e) {
-    // parse-level failure (the whole file is beyond the dialect) — record it
-    // as one refused module with the parser's message
+  const modules = []
+  const codeTally = new Map()
+  let declaredTotal = 0
+  let extractedTotal = 0
+  let refusedTotal = 0
+  let reexportsTotal = 0
+  let wiringTotal = 0
+
+  for (const f of files) {
+    const path = `${SRC}/${f}`
+    let census
+    try {
+      census = extractCensus(path)
+    } catch (e) {
+      // parse-level failure (the whole file is beyond the dialect) — record it
+      // as one refused module with the parser's message
+      modules.push({
+        source: f,
+        declared: null,
+        extracted: null,
+        refused: null,
+        reexports: null,
+        parseError: String(e.message ?? e).slice(0, 200),
+      })
+      continue
+    }
+    const extracted = census.summary.extracted
+    const refused = census.summary.refused
+    const reexports = census.summary.reexports
+    const wiring = census.summary.wiring
+    declaredTotal += census.summary.declared
+    extractedTotal += extracted
+    refusedTotal += refused
+    reexportsTotal += reexports
+    wiringTotal += wiring
+    for (const d of census.declarations) {
+      if (d.verdict === "refused" && d.code !== undefined) {
+        codeTally.set(d.code, (codeTally.get(d.code) ?? 0) + 1)
+      }
+    }
     modules.push({
       source: f,
-      declared: null,
-      extracted: null,
-      refused: null,
-      reexports: null,
-      parseError: String(e.message ?? e).slice(0, 200),
+      declared: census.summary.declared,
+      extracted,
+      refused,
+      reexports,
+      wiring,
+      refusals: census.declarations
+        .filter((d) => d.verdict === "refused")
+        .map((d) => ({ name: d.name, code: d.code, snippet: d.snippet })),
     })
-    continue
   }
-  const extracted = census.summary.extracted
-  const refused = census.summary.refused
-  const reexports = census.summary.reexports
-  const wiring = census.summary.wiring
-  declaredTotal += census.summary.declared
-  extractedTotal += extracted
-  refusedTotal += refused
-  reexportsTotal += reexports
-  wiringTotal += wiring
-  for (const d of census.declarations) {
-    if (d.verdict === "refused" && d.code !== undefined) {
-      codeTally.set(d.code, (codeTally.get(d.code) ?? 0) + 1)
-    }
+
+  const codeRanking = [...codeTally.entries()].sort((a, b) => b[1] - a[1])
+  const out = {
+    censusVersion: "el-census/0",
+    source: SOURCE,
+    modules,
+    summary: {
+      modules: modules.length,
+      declaredTotal,
+      extractedTotal,
+      refusedTotal,
+      reexportsTotal,
+      wiringTotal,
+      extractionRate: declaredTotal === 0 ? 0 : Number((extractedTotal / declaredTotal).toFixed(4)),
+      codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
+    },
   }
-  modules.push({
-    source: f,
-    declared: census.summary.declared,
-    extracted,
-    refused,
-    reexports,
-    wiring,
-    refusals: census.declarations
-      .filter((d) => d.verdict === "refused")
-      .map((d) => ({ name: d.name, code: d.code, snippet: d.snippet })),
-  })
-}
+  fs.mkdirSync(OUT, { recursive: true })
+  fs.writeFileSync(`${OUT}/qadi-census.json`, JSON.stringify(out, null, 2) + "\n")
 
-const codeRanking = [...codeTally.entries()].sort((a, b) => b[1] - a[1])
-const out = {
-  censusVersion: "el-census/0",
-  source: SRC,
-  modules,
-  summary: {
-    modules: modules.length,
-    declaredTotal,
-    extractedTotal,
-    refusedTotal,
-    reexportsTotal,
-    wiringTotal,
-    extractionRate: declaredTotal === 0 ? 0 : Number((extractedTotal / declaredTotal).toFixed(4)),
-    codeRanking: codeRanking.map(([code, count]) => ({ code, count })),
-  },
+  console.log(`qadi-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (${((extractedTotal / Math.max(declaredTotal, 1)) * 100).toFixed(1)}%)`)
+  console.log(`  refused: ${refusedTotal}, re-export barrels (excluded from refusal accounting): ${reexportsTotal}, schema-wiring (produces no ELIR content, excluded from refusal accounting): ${wiringTotal}`)
+  console.log("refusal-code ranking:")
+  for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
+  const parseFailed = modules.filter((m) => m.parseError !== undefined)
+  if (parseFailed.length > 0) console.log(`parse-level failures: ${parseFailed.map((m) => m.source).join(", ")}`)
 }
-fs.mkdirSync(OUT, { recursive: true })
-fs.writeFileSync(`${OUT}/qadi-census.json`, JSON.stringify(out, null, 2) + "\n")
-
-console.log(`qadi-census: ${extractedTotal}/${declaredTotal} declarations extract across ${modules.length} modules (${((extractedTotal / Math.max(declaredTotal, 1)) * 100).toFixed(1)}%)`)
-console.log(`  refused: ${refusedTotal}, re-export barrels (excluded from refusal accounting): ${reexportsTotal}, schema-wiring (produces no ELIR content, excluded from refusal accounting): ${wiringTotal}`)
-console.log("refusal-code ranking:")
-for (const [code, n] of codeRanking) console.log(`  ${code}: ${n}`)
-const parseFailed = modules.filter((m) => m.parseError !== undefined)
-if (parseFailed.length > 0) console.log(`parse-level failures: ${parseFailed.map((m) => m.source).join(", ")}`)
