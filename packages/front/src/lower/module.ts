@@ -18,7 +18,7 @@ import type {
   TsirTypeDecl,
 } from "@ts-lean/tsir"
 import { pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
-import { certain, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
+import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
@@ -249,9 +249,11 @@ export function buildProgram(
       try {
         const mapped = mapType(types, type, at, 0)
         return "code" in mapped ? null : mapped
-      } catch {
-        // Exotic actual types can panic the native checker: the candidate
-        // is simply not inferable, so the tuple stays unresolvable.
+      } catch (error) {
+        // A contained checker panic on an exotic actual type: the candidate
+        // is simply not inferable, so the tuple stays unresolvable. Any other
+        // error is a defect of the type mapper and is thrown (T-CHK-48, C09.51).
+        if (!(error instanceof CheckerPanicError)) throw error
         return null
       } finally {
         types.typeBindings = outer
@@ -1028,7 +1030,10 @@ function lowerGenericInstances(
     try {
       const mapped = mapType(ctx.types, binding.checkerType, binding.at, 0)
       return "code" in mapped ? null : mapped
-    } catch {
+    } catch (error) {
+      // A contained checker panic: the binding does not map, so the instance refuses. Any other error is a defect of the
+      // type mapper and is thrown (T-CHK-48, C09.51).
+      if (!(error instanceof CheckerPanicError)) throw error
       return null
     } finally {
       ctx.types.typeBindings = outer

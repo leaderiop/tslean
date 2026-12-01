@@ -1,6 +1,6 @@
 import type { TsirType, DeclId } from "@ts-lean/tsir"
 import type { DiagnosticCode } from "./diagnostics.ts"
-import { certain, SyntaxKind } from "./tsapi.ts"
+import { certain, CheckerPanicError, SyntaxKind } from "./tsapi.ts"
 import type { CheckerAdapter, Node, SourceFile, SymbolRef } from "./tsapi.ts"
 import type { CheckerType } from "./types.ts"
 import { exactPropertyName } from "./types.ts"
@@ -439,13 +439,15 @@ function identifierText(node: Node): string | undefined {
   return (node as unknown as { text?: string }).text
 }
 
-/** Panic-safe planning wrapper: any native checker failure degrades to an
+/** Panic-safe planning wrapper: a contained checker panic (`CheckerPanicError`) degrades to an
  * empty plan — generics keep their refusals instead of taking the run down
- * (the same contract as the type mapper's panic degradation). */
+ * (the same contract as the type mapper's panic degradation). Any other error
+ * is a defect of the planner and is thrown (T-CHK-48, C09.51). */
 export function planMonomorphizationSafe(inputs: PlanMonomorphizationInputs): MonoPlan {
   try {
     return planMonomorphization(inputs)
-  } catch {
+  } catch (error) {
+    if (!(error instanceof CheckerPanicError)) throw error
     return {
       instancesByDecl: new Map(),
       instanceByCall: new Map(),
@@ -501,9 +503,11 @@ export function planMonomorphization(inputs: PlanMonomorphizationInputs): MonoPl
             })
           }
         }
-        } catch {
-          // The native checker panicked on this call (unstable API): skip
-          // the call site — its generic stays uninstantiated and refuses.
+        } catch (error) {
+          // A contained checker panic on this call: skip the call site — its
+          // generic stays uninstantiated and refuses. Any other error is a
+          // defect of the planner and is thrown (T-CHK-48, C09.51).
+          if (!(error instanceof CheckerPanicError)) throw error
         }
       }
       const nextEnclosing =
