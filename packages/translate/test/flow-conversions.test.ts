@@ -224,33 +224,29 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     expect(emitted).toMatch(/applyTwo \(fun p_\d+ p_\d+ => f \(let x := p_\d+; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\) p_\d+\)/)
   })
 
-  it("without noUncheckedIndexedAccess: a kept index Option converts under the option, and `xs[i]!` is the unwrap of the read", { timeout: 900000 }, async () => {
+  it("without noUncheckedIndexedAccess: a read whose use needs the element is refused TSL-E246 (T-P6-27), and `xs[i]!` is the unwrap of the read", { timeout: 900000 }, async () => {
     const rel = `${UNCHECKED_DIR}/input.ts`
     const { mod, outcomes } = await extracted(UNCHECKED_DIR)
     const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, Fn>
+    // ADR-EL-006 clause (e): the checker's element type of `xs[i]` is not evidence with the flag off. The declared local
+    // (`const r: Rule = xs[i]`, which the checker narrows to `Rule`) and the cast (`xs[i] as T`) are refused at the read.
+    for (const name of ["keptDrop", "keptSame", "castPlain", "castKept"]) {
+      const outcome = outcomes.find((o) => o.decl === `v:${rel}#${name}`)
+      expect({ name, status: outcome?.status, e246: JSON.stringify(outcome).includes("TSL-E246") }).toEqual({ name, status: "refused", e246: true })
+    }
     const rows: readonly Row[] = [
-      { fn: "keptDrop", args: [[NOTED], 0] },
-      { fn: "keptDrop", args: [[NOTED], 3] },
-      { fn: "keptDrop", args: [[NOTED], -1] },
-      { fn: "keptDrop", args: [[], 0] },
-      { fn: "keptSame", args: [[RULE], 0] },
-      { fn: "keptSame", args: [[RULE], 1] },
       { fn: "bangPlain", args: [[1, 2, 3], 1] },
+      { fn: "bangPlain", args: [[1, 2, 3], 0] },
       { fn: "bangPlain", args: [[1], 5], lean: "error", node: "undefined" },
-      // `xs[i] as T` without `noUncheckedIndexedAccess`: the read unwraps itself, exactly as under `!` (T-FLOW-16).
-      { fn: "castPlain", args: [[1, 2, 3], 1] },
-      { fn: "castPlain", args: [[1], 5], lean: "error", node: "undefined" },
-      { fn: "castKept", args: [[RULE], 0] },
-      { fn: "castKept", args: [[RULE], 3], lean: "error", node: "throws" },
+      { fn: "bangPlain", args: [[], 0], lean: "error", node: "undefined" },
     ]
     for (const name of new Set(rows.map((r) => r.fn))) expect({ name, status: outcomes.find((o) => o.decl === `v:${rel}#${name}`)?.status }).toEqual({ name, status: "extracted" })
     const emitted = moduleText(mod).join("\n")
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(rel)}\n${rows.map((row) => guardFor(row, exports[row.fn] as Fn)).join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    // The kept Option is mapped to the declared record; the same-type case is the read itself.
-    expect(emitted).toMatch(/let r := \(_root_\.Option\.map \(fun x => \(let x := x; \(\{ condition := x\.condition, effect := x\.effect \} : \S+\.Record_Rule\)\)\) \(TsLean\.Array\.getIndex xs i\)\)/)
-    expect(emitted).toContain("let r := TsLean.Array.getIndex xs i")
+    // `!` unwraps the option the read returns.
+    expect(emitted).toContain("(TsLean.Array.getIndex xs i).getDM")
   })
 
   it("control: a guard that asserts the Node outcome for `xs = []` as a value is rejected by the same probe", { timeout: 900000 }, async () => {

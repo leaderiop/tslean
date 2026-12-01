@@ -99,6 +99,8 @@ const FIXTURES: readonly Target[] = [
   { fixture: "effect-adapter", keepEffects: true },
   // T-P5-05: the async adapter (awaited calls, Promise.all, the awaited result and contextual types, the scheduling and shared-state refusals).
   { fixture: "adapter-async" },
+  // T-P6-27: ADR-EL-006 clause (e) with both flags off (the use of an unchecked index read, the optional properties of a key-presence operand).
+  { fixture: "flag-dependent-types" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`

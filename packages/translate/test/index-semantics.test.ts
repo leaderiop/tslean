@@ -103,35 +103,42 @@ function guardFor(row: Row, node: unknown): string {
   return `${head}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${expected}) | _ => false)`
 }
 
-async function fixture(dir: string): Promise<{ readonly mod: TsirModule; readonly rel: string }> {
+/** `refused`: the declarations of the fixture the front end refuses, with the code each carries; every other one is extracted. */
+async function fixture(dir: string, refused: Readonly<Record<string, string>> = {}): Promise<{ readonly mod: TsirModule; readonly rel: string }> {
   const rel = `packages/translate/test/fixtures/index-semantics/${dir}input.ts`
   const { program, outcomes } = await extractTypeValid(`packages/translate/test/fixtures/index-semantics/${dir}tsconfig.json`, { repoRoot: REPO })
-  expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
+  const ours = outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`))
+  expect(ours.filter((o) => o.status !== "extracted").map((o) => o.decl.slice(`v:${rel}#`.length)).sort()).toEqual(Object.keys(refused).sort())
+  for (const [name, code] of Object.entries(refused)) expect(JSON.stringify(ours.find((o) => o.decl === `v:${rel}#${name}`)), name).toContain(code)
   return { mod: program.modules.find((m) => m.path === rel) as TsirModule, rel }
 }
 
-async function probe(dir: string, rows: readonly Row[]): Promise<{ readonly emitted: string; readonly result: { readonly output: string; readonly status: number | null } }> {
-  const { mod, rel } = await fixture(dir)
+async function probe(dir: string, rows: readonly Row[], refused: Readonly<Record<string, string>> = {}): Promise<{ readonly emitted: string; readonly result: { readonly output: string; readonly status: number | null } }> {
+  const { mod, rel } = await fixture(dir, refused)
   const exports = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, Fn>
   const guards = rows.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg, row.x)))
   const emitted = moduleText(mod).join("\n")
   return { emitted, result: await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(rel)}\n${guards.join("\n")}\n`) }
 }
 
-/** Without `noUncheckedIndexedAccess` (`unchecked/`): the element type is `T`, so the read is narrowed. */
+/** Without `noUncheckedIndexedAccess` (`unchecked/`): the checker types the read as the element `T`, which ADR-EL-006
+ * clause (e) does not take as evidence (T-P6-27). A read whose use needs the element (`return xs[i]`, the initializer
+ * `const x = xs[i]`, which the checker narrows to `T`) is refused TSL-E246 at the read; `xs[i]!` is the non-null
+ * assertion as with the flag on (an assumption, the option unwrapped). */
+const UNCHECKED_REFUSED: Readonly<Record<string, string>> = {
+  plainAt: "TSL-E246",
+  plainStr: "TSL-E246",
+  plainNarrowed: "TSL-E246",
+  plainStrNarrowed: "TSL-E246",
+}
 const UNCHECKED_ROWS: Row[] = [
-  // In range: the element. Out of range: Node `undefined` is not a `number`, so the model fails (never a value).
-  ...[0, 1, 2].map((x) => ({ fn: "plainAt", arg: [10, 20, 30], x })),
-  ...INDEXES.filter((x) => ![0, 1, 2].includes(x)).map((x) => ({ fn: "plainAt", arg: [10, 20, 30], x, lean: "error" as const })),
-  ...[0, 1, 2].map((x) => ({ fn: "plainStr", arg: "abc", x })),
-  ...INDEXES.filter((x) => ![0, 1, 2].includes(x)).map((x) => ({ fn: "plainStr", arg: "abc", x, lean: "error" as const })),
-  // The `keepsOption` path: the option itself is compared with `undefined`, so every index agrees with Node.
-  ...ARRAYS.flatMap((xs) => INDEXES.map((x) => ({ fn: "plainNarrowed", arg: xs, x }))),
-  ...STRINGS.flatMap((s) => INDEXES.map((x) => ({ fn: "plainStrNarrowed", arg: s, x }))),
-  // `xs[i]!` over an in-range index (the non-null unwrap is a no-op at type `number`).
+  // `xs[i]!` over an in-range index: the element; out of range Node's `undefined` is not a `number`, so the model fails.
   { fn: "bang", arg: [10, 20, 30], x: 0 },
   { fn: "bang", arg: [10, 20, 30], x: 2 },
   { fn: "bang", arg: [10, 20, 30], x: -1, lean: "error" },
+  { fn: "bang", arg: [10, 20, 30], x: 3, lean: "error" },
+  { fn: "bang", arg: [10, 20, 30], x: 1.5, lean: "error" },
+  { fn: "bang", arg: [], x: 0, lean: "error" },
 ]
 
 describe("bracket indexing is not `.at()`, in the real Lean compiler against fresh Node runs (T-BLT-13)", () => {
@@ -155,13 +162,12 @@ describe("bracket indexing is not `.at()`, in the real Lean compiler against fre
     expect(emitted).toMatch(/def strNanLit [^\n]*\n\s+do\n\s+return TsLean\.JsString\.get s TsLean\.JsNum\.nan\n/)
   })
 
-  it("the narrowed forms (no `noUncheckedIndexedAccess`): `const x = xs[i]` keeps the option, `xs[i]` narrows, `xs[i]!`", { timeout: 600000 }, async () => {
-    const { emitted, result } = await probe("unchecked/", UNCHECKED_ROWS)
+  it("without `noUncheckedIndexedAccess`: a read whose use needs the element is refused TSL-E246 (T-P6-27), `xs[i]!` unwraps the option", { timeout: 600000 }, async () => {
+    const { emitted, result } = await probe("unchecked/", UNCHECKED_ROWS, UNCHECKED_REFUSED)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    expect(emitted).toContain("let x := TsLean.Array.getIndex xs i")
-    expect(emitted).toContain("let c := TsLean.JsString.get s i")
-    expect(emitted).toContain(".getDM")
+    expect(emitted).toContain("(TsLean.Array.getIndex xs i).getDM")
+    expect(emitted).not.toContain("plainAt")
     expect(emitted).not.toContain("atIndex")
     expect(emitted).not.toContain("atIdx")
   })

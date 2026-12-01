@@ -1,6 +1,6 @@
-// T-FLOW-05, without `noUncheckedIndexedAccess`: `xs[i]` has the element type, so `const r = xs[i]` keeps the
-// `Option` the read returns (`declaredIndexKeepsOption`), and the declared type of the local is a conversion of the
-// ELEMENT under that option.
+// T-FLOW-05, without `noUncheckedIndexedAccess`: `xs[i]` has the element type. Since T-P6-27 (ADR-EL-006 clause (e))
+// that type is not evidence: `const r: Rule = xs[i]` and `xs[i] as T` are refused TSL-E246 at the read, and `xs[i]!`
+// unwraps the `Option` the read returns.
 
 export interface Rule {
   readonly condition: string

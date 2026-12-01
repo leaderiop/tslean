@@ -49,7 +49,7 @@ export async function specsFixture<A>(
     writeFileSync(tsconfigPath, JSON.stringify({ ...tsconfig, files: [...tsconfig.files, synthetic.fileName] }, null, 2) + "\n")
     return await withProject(
       { repoRoot: root, tsconfig: tsconfigPath },
-      ({ adapter, sourceFiles }) => {
+      ({ adapter, program, sourceFiles }) => {
         const syntheticSource = sourceFiles.find((file) =>
           file.fileName.endsWith(synthetic.fileName),
         )
@@ -58,7 +58,7 @@ export async function specsFixture<A>(
         collectTypeDecls(typesCtx, sourceFiles)
         const ctx = makeLowerContext({
           adapter,
-          program: undefined as never,
+          program,
           sf: syntheticSource,
           sourceFiles,
           repoRoot: root,
