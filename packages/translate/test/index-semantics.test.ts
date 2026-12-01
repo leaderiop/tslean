@@ -45,6 +45,11 @@ const ROWS: Row[] = [
   { fn: "last", arg: [] },
   { fn: "strLast", arg: "abc" },
   { fn: "strLast", arg: "" },
+  // A literal NaN index (T-P2-60): `undefined`, where `.at(NaN)` reads index 0.
+  { fn: "nanLit", arg: [1, 2, 3] },
+  { fn: "nanLit", arg: [] },
+  { fn: "strNanLit", arg: "abc" },
+  { fn: "strNanLit", arg: "" },
   // Optional chain.
   { fn: "chainNeg", arg: { a: [1, 2, 3] } },
   { fn: "chainNeg", arg: { a: [] } },
@@ -68,7 +73,7 @@ const ROWS: Row[] = [
 /** Parameter 1 is `T | undefined` (an `Option` in Lean). */
 const OPTIONAL_ARG = new Set(["chainNeg", "chainZero", "chainStr", "optArr", "optArrAt"])
 /** The result is `T | undefined` (an `Option` in Lean). */
-const OPTIONAL_RESULT = new Set(["at1", "last", "strAt", "strLast", "chainNeg", "chainZero", "chainStr", "optArr", "optArrAt", "computed"])
+const OPTIONAL_RESULT = new Set(["at1", "last", "strAt", "strLast", "nanLit", "strNanLit", "chainNeg", "chainZero", "chainStr", "optArr", "optArrAt", "computed"])
 
 function num(v: number): string {
   if (Number.isNaN(v)) return "TsLean.JsNum.nan"
@@ -135,6 +140,8 @@ describe("bracket indexing is not `.at()`, in the real Lean compiler against fre
     // The headline rows are real: Node gives `undefined` for `xs[-1]`.
     expect((exports.last as Fn)([1, 2, 3])).toBeUndefined()
     expect((exports.strLast as Fn)("abc")).toBeUndefined()
+    expect((exports.nanLit as Fn)([1, 2, 3])).toBeUndefined()
+    expect((exports.strNanLit as Fn)("abc")).toBeUndefined()
     const { emitted, result } = await probe("", ROWS)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
@@ -143,6 +150,9 @@ describe("bracket indexing is not `.at()`, in the real Lean compiler against fre
     expect(emitted).toContain("TsLean.JsString.get ")
     expect(emitted).not.toContain("atIndex")
     expect(emitted).not.toContain("atIdx")
+    // T-P2-60: the literal NaN reads go through the bracket functions too.
+    expect(emitted).toMatch(/def nanLit [^\n]*\n\s+do\n\s+return TsLean\.Array\.getIndex xs TsLean\.JsNum\.nan\n/)
+    expect(emitted).toMatch(/def strNanLit [^\n]*\n\s+do\n\s+return TsLean\.JsString\.get s TsLean\.JsNum\.nan\n/)
   })
 
   it("the narrowed forms (no `noUncheckedIndexedAccess`): `const x = xs[i]` keeps the option, `xs[i]` narrows, `xs[i]!`", { timeout: 600000 }, async () => {

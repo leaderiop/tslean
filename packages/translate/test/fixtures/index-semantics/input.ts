@@ -49,3 +49,12 @@ export function optArrAt(xs: number[] | undefined, i: number): number | undefine
 export function computed(xs: number[], k: number): number | undefined {
   return xs[xs.length - 1 - k]
 }
+
+// T-P2-60: a literal NaN index reads nothing (`.at(NaN)` would read index 0).
+export function nanLit(xs: number[]): number | undefined {
+  return xs[NaN]
+}
+
+export function strNanLit(s: string): string | undefined {
+  return s[NaN]
+}
