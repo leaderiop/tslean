@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/test/long-function-body.test.ts"
+  - "packages/translate/test/stmt.test.ts"
   - "packages/translate/test/fixtures/long-function-body/**"
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"

@@ -75,6 +75,8 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
   whilebrk: (n) => `  let s = x\n${repeat(n, (i) => `  while (true) {\n    if (s >= ${i}) { break }\n    s = s + 1\n  }\n`)}  return s\n`,
   // a loop that carries nothing out and has no escape: nothing reads its outcome (a `discard` statement)
   nocarry: (n) => `  let s = x\n${repeat(n, (i) => `  for (let j = 0; j < 2; j++) {\n    const t${i} = j + s\n  }\n`)}  return s\n`,
+  // `nocarry` beside source locals spelled like the head of the `discard` statement: they cannot capture it
+  shadow: (n) => `  const discard = x\n  const Functor = x + 1\n${repeat(n, (i) => `  for (let j = 0; j < 2; j++) {\n    const v${i} = j + discard + Functor\n  }\n`)}  return discard + Functor\n`,
   // a loop as the last statement of a block: the `if` blocks end with the loop's rebinding of `s`, or its `discard`
   lastloop: (n) => `  let s = x\n${repeat(n, (i) => `  if (s > ${i - 1}) {\n    while (s < ${i + 2}) {\n      s = s + 1\n    }\n  }\n  if (s > ${i + 1000}) {\n    for (let j = 0; j < 2; j++) {\n      const u${i} = j\n    }\n  }\n`)}  return s\n`,
 }
@@ -131,6 +133,7 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["nocarry", 20, "emitted"],
   ["nocarry", 40, "emitted"],
   ["lastloop", 20, "emitted"],
+  ["shadow", 3, "emitted"],
 ]
 
 const fnName = (family: string, n: number): string => `${family}${n}`
@@ -224,7 +227,7 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
     ["a bind costs 2", ["let a ← f x", "pure a"], 3],
     ["a bind through a tuple pattern costs 7", ["let (c, st) ← g x", "pure st"], 8],
     // T-OUT-24: a loop nothing reads the outcome of is a statement of its own
-    ["a `discard <|` statement costs 1", ["discard <| g x", "pure s"], 2],
+    ["a `_root_.Functor.discard <|` statement costs 1", ["_root_.Functor.discard <| g x", "pure s"], 2],
     ["a tuple pattern without a bind costs 5", ["let (a, b) := p", "pure a"], 6],
     ["`if` without `else` costs 2", ["if b then", "  s := x", "pure s"], 8],
     ["`if … else` costs 1 and its `else` 0", ["if b then", "  s := x", "else", "  s := y", "pure s"], 7],

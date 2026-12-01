@@ -326,8 +326,16 @@ describe("loops (T-P2-32)", () => {
     expect(out).toMatch(/let mut total := loop_1\.1\n\s+let mut x := loop_1\.2\n/)
     // The test comes first: a false test leaves with the state.
     expect(out).toMatch(/if !lt_\d+ then\n\s+return \(TsLean\.Loop\.Step\.done \.normal \(total, x\)\)/)
-    // The update runs after the body; the iteration ends with the next state.
-    expect(out).toMatch(/total := add_\d+\n[^]*x := add_\d+\n\s+pure \(TsLean\.Loop\.Step\.next \(total, x\)\)\n\s+\) \(total, x\)\ntotal := loop_1_st\.1\nx := loop_1_st\.2\npure \(\)$/)
+    // The update runs after the body; the iteration ends with the next state. The loop's lines end with the rebinding:
+    // no no-op `pure ()` after it (T-OUT-24, a dozen of those timed out Lean's heartbeats).
+    expect(out).toMatch(/total := add_\d+\n[^]*x := add_\d+\n\s+pure \(TsLean\.Loop\.Step\.next \(total, x\)\)\n\s+\) \(total, x\)\ntotal := loop_1_st\.1\nx := loop_1_st\.2$/)
+  })
+
+  it("a loop nothing reads the outcome of is a rooted `discard` statement, with nothing after it (T-OUT-24)", () => {
+    const quiet = lines([stmt({ ...(loop as object), update: [], body: [] })], { declare: ["total", "x"] }).join("\n")
+    expect(quiet.startsWith("_root_.Functor.discard <| TsLean.Loop.run (ε := ε) (ρ := Unit) (fun (loop_1 : type_of% ()) => do\n")).toBe(true)
+    expect(quiet).toMatch(/\n\s+\) \(\)$/)
+    expect(quiet).not.toContain("let (")
   })
 
   it("do…while tests after the body; a for initialiser's locals are the loop's own", () => {

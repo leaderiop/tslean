@@ -5765,6 +5765,21 @@ export function lastloop20(x: number): number {
   return s
 }
 
+export function shadow3(x: number): number {
+  const discard = x
+  const Functor = x + 1
+  for (let j = 0; j < 2; j++) {
+    const v0 = j + discard + Functor
+  }
+  for (let j = 0; j < 2; j++) {
+    const v1 = j + discard + Functor
+  }
+  for (let j = 0; j < 2; j++) {
+    const v2 = j + discard + Functor
+  }
+  return discard + Functor
+}
+
 export function callsLine200(x: number): number {
   return line200(x) + 1
 }

@@ -766,12 +766,13 @@ function runLoop(
   const bind = stateVars.map((v, i) => `let mut ${v} := ${projection(base, i, stateVars.length)}`)
   const run = `TsLean.Loop.run (ε := ${err}) (ρ := ${flow.retType}) (fun (${base} : type_of% ${state0}) => do`
   // T-OUT-24: nothing after the loop reads its outcome (no escaping jump, no carried local): the call is a statement of
-  // its own, `discard <| …`, which may end a `do` block, so no `pure ()` follows it. Otherwise the outcome is bound
-  // through a tuple pattern and the carried locals and the dispatch read it; a block may end with either (a reassignment
-  // `s := …` or a `match`), so no `pure ()` follows them either. A `pure ()` after a `Loop.run` is a no-op that Lean's
-  // `do` elaborator pays for superlinearly: a dozen sequential loops in one block timed out its heartbeats at the
-  // function (measured in the T-OUT-24 handoff).
-  const head = frame.escapes.size === 0 && carriedOuter.length === 0 ? `discard <| ${run}` : `let (${frame.escapes.size === 0 ? "_" : `${base}_ctl`}, ${carriedOuter.length === 0 ? "_" : `${base}_st`}) ← ${run}`
+  // its own, `_root_.Functor.discard <| …` (rooted, so a source local `discard` or `Functor` cannot capture it), which
+  // may end a `do` block, so no `pure ()` follows it. Otherwise the outcome is bound through a tuple pattern and the
+  // carried locals and the dispatch read it; a block may end with either (a reassignment `s := …` or a `match`), so no
+  // `pure ()` follows them either. A `pure ()` after a `Loop.run` is a no-op that Lean's `do` elaborator pays for
+  // superlinearly: a dozen sequential loops in one block timed out its heartbeats at the function (measured in the
+  // T-OUT-24 handoff).
+  const head = frame.escapes.size === 0 && carriedOuter.length === 0 ? `_root_.Functor.discard <| ${run}` : `let (${frame.escapes.size === 0 ? "_" : `${base}_ctl`}, ${carriedOuter.length === 0 ? "_" : `${base}_st`}) ← ${run}`
   const lines = [head, ...indentBlock([...bind, ...iteration], 4), `  ) ${state0}`]
   // Only the locals declared outside the loop outlive it; a `for`
   // initialiser's own locals are scoped to the loop (JS block scoping).
