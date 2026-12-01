@@ -26,7 +26,8 @@ export const APPEND_ONLY = [
 /** D-11: deterministic outputs of in-repo generators whose staleness a `pnpm check` gate catches. Listed in
  * `touches` for visibility, exempt from V8/V9/V10 and the eligibility overlap test like APPEND_ONLY, in both
  * roots; the reviewer regenerates them after rebasing (PROTOCOL §9 R4), in this order. The class is closed:
- * adding a glob needs a superseding decision. PROTOCOL §8 "Regenerated artifacts" names every glob and generator. */
+ * adding a glob needs a superseding decision (D-14 admitted the generality census, gated by check-step 88).
+ * PROTOCOL §8 "Regenerated artifacts" names every glob and generator. */
 export const REGENERATED = [
   { glob: "fixtures/golden/tsir/**", generator: "node --experimental-strip-types scripts/gen-tsir-goldens.mjs", gate: "check-step 72" },
   { glob: "lean/TsLeanCorpus/**", generator: "node --experimental-strip-types scripts/gen-corpus-lean.mjs", gate: "check-steps 74, 77" },
@@ -38,6 +39,7 @@ export const REGENERATED = [
   },
   { glob: ".plan/TRACKER.md", generator: "node scripts/check-plan.mjs --write", gate: "check-step 10 (`--check-trackers` on `main`)" },
   { glob: ".tasks/TRACKER.md", generator: "node scripts/check-plan.mjs --write", gate: "check-step 10 (`--check-trackers` on `main`)" },
+  { glob: ".reports/tsl/census/generality/**", generator: "node scripts/tsl-census.mjs --corpus generality", gate: "check-step 88" },
 ]
 
 const TASKS_ID = new RegExp(`^T-(${EPIC_ORDER.join("|")})-(\\d{2}[a-z]?|EXIT)$`)

@@ -500,6 +500,15 @@ describe("check-plan federation: V8 static serialisation of shared files", () =>
     expect(errorsOf(shared("fixtures/golden/other/a.json", "fixtures/golden/other/a.json"))).toContainEqual(expect.stringContaining("unordered overlap"))
   })
 
+  it("exempts the generality census (D-14) but not the qadi census, which stays exclusive", () => {
+    const census = ".reports/tsl/census/generality/census.json"
+    expect(errorsOf(shared(census, census))).toEqual([])
+    expect(errorsOf(shared(".reports/tsl/census/generality/**", census))).toEqual([])
+    expect(errorsOf(shared(".reports/tsl/census/qadi.json", ".reports/tsl/census/qadi.json"))).toContainEqual(
+      expect.stringContaining("unordered overlap: T-TRK-01 and T-TRK-02 both touch .reports/tsl/census/qadi.json"),
+    )
+  })
+
   it("ignores done and dropped tasks", () => {
     const root = makePlan([], own({ id: "T-TRK-01", touches: ["a"] }, { id: "T-TRK-02", touches: ["a"], status: "done" }, { id: "T-TRK-03", touches: ["a"], status: "dropped" }))
     expect(errorsOf(root).filter((error) => error.includes("unordered overlap"))).toEqual([])
@@ -762,7 +771,7 @@ describe("PROTOCOL §8 and the exported lists", () => {
     expect(section8).toContain("packages/tsir/src/builtins/es/index.ts")
   })
 
-  it("lists exactly the six regenerated globs of D-11 and names each glob and generator in §8", () => {
+  it("lists exactly the seven regenerated globs of D-11 and D-14 and names each glob and generator in §8", () => {
     expect(REGENERATED.map((entry) => entry.glob)).toEqual([
       "fixtures/golden/tsir/**",
       "lean/TsLeanCorpus/**",
@@ -770,7 +779,9 @@ describe("PROTOCOL §8 and the exported lists", () => {
       "packages/cli/test/golden/corpus.report.digest.json",
       ".plan/TRACKER.md",
       ".tasks/TRACKER.md",
+      ".reports/tsl/census/generality/**",
     ])
+    expect(REGENERATED.at(-1)).toEqual({ glob: ".reports/tsl/census/generality/**", generator: "node scripts/tsl-census.mjs --corpus generality", gate: "check-step 88" })
     expect(section8).toContain("Regenerated artifacts")
     for (const entry of REGENERATED) {
       expect(section8, entry.glob).toContain(entry.glob)
