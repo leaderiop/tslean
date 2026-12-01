@@ -245,6 +245,8 @@ The orchestrator runs at most one **train agent** at a time; it counts against t
 
 If more than 1 train in 5 goes red, the cap drops to 2 and the owner revisits this rule.
 
+**Transition.** The train applies only to reviews whose orchestration prompt names the merge train (§9.1). A reviewer whose prompt does not, i.e. in a wave started before this rule, runs step 5 **solo** (full gate once, tick, merge), as before.
+
 ## 10. Blocked, human gates, and escalation
 
 - **Blocked by another task:** set `blocked`, name the blocker id and the unblocking condition.
