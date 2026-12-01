@@ -3,9 +3,9 @@ id: T-VAL-08
 title: "The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist"
 phase: VAL
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf23-impl-T-VAL-08
+claimed_at: 2026-12-01T14:16:26Z
 size: M
 priority: normal
 depends_on: [T-VAL-05, T-VAL-07, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36]
