@@ -12,7 +12,9 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/mono.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/instance-id-schema.test.ts"
+  - "packages/front/test/fixtures/instance-id-schema/**"
+  - "packages/front/test/mono.test.ts"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
 kpis: [TSL-S1]
@@ -45,3 +47,6 @@ ccr: null
 
 ### 2026-09-30T23:30Z · claude-impl-p315 · (new) → todo
 - Filed by T-P3-15 (generic probes through `ts-lean extract --out` crashed on main and on the branch alike).
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/instance-id-schema.test.ts`, `packages/front/test/fixtures/instance-id-schema/**`, `packages/front/test/mono.test.ts`

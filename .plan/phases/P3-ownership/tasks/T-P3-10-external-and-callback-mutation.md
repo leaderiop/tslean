@@ -13,7 +13,12 @@ human_gate: null
 touches:
   - "packages/front/src/lower/receiver-mutation.ts"
   - "packages/front/src/ownership/**"
-  - "packages/front/test/**"
+  - "packages/front/test/external-and-callback-mutation.test.ts"
+  - "packages/front/test/fixtures/external-and-callback-mutation/**"
+  - "packages/front/test/ownership-params.test.ts"
+  - "packages/front/test/throws.test.ts"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "packages/front/test/ownership-corpus.test.ts"
   - "spec/components/007-ownership-tier1.md"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
@@ -60,3 +65,6 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/external-and-callback-mutation.test.ts`, `packages/front/test/fixtures/external-and-callback-mutation/**`, `packages/front/test/ownership-params.test.ts`, `packages/front/test/throws.test.ts`, `packages/front/test/receiver-mutation.test.ts`, `packages/front/test/ownership-corpus.test.ts`

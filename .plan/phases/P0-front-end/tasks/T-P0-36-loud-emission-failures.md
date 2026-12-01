@@ -13,9 +13,19 @@ human_gate: null
 touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/expr.ts"
-  - "packages/translate/src/**"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/translate/src/expr.ts"
+  - "packages/translate/src/stmt.ts"
+  - "packages/translate/src/funs.ts"
+  - "packages/translate/src/scoped-names.ts"
+  - "packages/front/test/loud-emission-failures.test.ts"
+  - "packages/front/test/fixtures/loud-emission-failures/**"
+  - "packages/front/test/lower-stmt.test.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/translate/test/loud-emission-failures.test.ts"
+  - "packages/translate/test/fixtures/loud-emission-failures/**"
+  - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/stmt.test.ts"
+  - "packages/translate/test/funs.test.ts"
   - "spec/components/016-construct-coverage.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
@@ -65,3 +75,6 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 
 ### 2026-09-29T21:15Z · omp-reviewer · addendum (found in the T-P0-41 review)
 - A fifth loud shape: a `catch` HANDLER whose body assigns or binds is emitted as a bare lambda body, `(fun e => r := (TsLean.JsNum.int 7))` / `(fun e => let neg_4 ← … ; r := neg_4)`, which does not parse ("unexpected token ':='", "unexpected token '←'"). Probe: `let r = 0; try { r = f() } catch { r = -1 } return r` (reviewer scratchpad `rv-50`, `rv-50b`). No corpus module uses `tryCatch` today. T-P0-50's catch probes depend on this being fixed.
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/translate/src/**` → `packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`, `packages/translate/src/funs.ts`, `packages/translate/src/scoped-names.ts`; `packages/front/test/**` → `packages/front/test/loud-emission-failures.test.ts`, `packages/front/test/fixtures/loud-emission-failures/**`, `packages/front/test/lower-stmt.test.ts`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/loud-emission-failures.test.ts`, `packages/translate/test/fixtures/loud-emission-failures/**`, `packages/translate/test/expr.test.ts`, `packages/translate/test/stmt.test.ts`, `packages/translate/test/funs.test.ts`

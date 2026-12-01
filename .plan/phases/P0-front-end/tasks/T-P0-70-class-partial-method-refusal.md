@@ -12,7 +12,9 @@ depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/module.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/class-partial-method-refusal.test.ts"
+  - "packages/front/test/fixtures/class-partial-method-refusal/**"
+  - "packages/front/test/lower-module.test.ts"
 kpis: [TSL-S1, TSL-M3]
 adrs: []
 evidence: []
@@ -55,3 +57,6 @@ gives the outcomes `Acc.m2` refused `TSL-E101` and nothing for `t:…#Acc` or `A
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/class-partial-method-refusal.test.ts`, `packages/front/test/fixtures/class-partial-method-refusal/**`, `packages/front/test/lower-module.test.ts`

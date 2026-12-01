@@ -13,7 +13,9 @@ human_gate: null
 touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
-  - "packages/tsir/test/**"
+  - "packages/tsir/test/schema.test.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/expr-codec-forms.test.ts"
   - "packages/front/src/lower/expr.ts"
   - "packages/translate/src/expr.ts"
   - "packages/smt/src/encode.ts"
@@ -49,3 +51,6 @@ ccr: null
 
 ### 2026-09-30 · omp-reviewer · note
 - T-P0-60 (filed independently for the same `floorDiv` miscompilation) is dropped as absorbed by T-P0-52's refusal. Its instruction 1 names a cheaper route this task may take first: lower `a ** b` to the `lib:es/Math#pow` libCall (same argument order; the facade row is exact for safe integer bases and non-negative exponents and fails `unsupported` otherwise, T-P2-20), which needs no new `NumOp` and no version step; the SMT encoder then reports it unsupported until it encodes `Math.pow`.
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/tsir/test/**` → `packages/tsir/test/schema.test.ts`, `packages/tsir/test/version.test.ts`, `packages/tsir/test/expr-codec-forms.test.ts`

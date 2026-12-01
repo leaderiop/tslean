@@ -13,7 +13,8 @@ human_gate: null
 touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/translate/test/unknown-passthrough-params.test.ts"
+  - "packages/translate/test/fixtures/unknown-passthrough-params/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/components/016-construct-coverage.md"
   - "spec/README.md"
@@ -62,3 +63,6 @@ Found by T-P2-11d: the three theorems are the only ones of 21 in that task that 
 ### 2026-12-01T12:00Z · wf17-plan-H14 · todo (plan amendment, PROTOCOL §6.3: re-scoped as a dependent slice of the one `unknown` construct)
 - H-14 (owner, 2026-12-01): `unknown` is one ADR-EL-001 construct with one carrier, `TsLean.Unknown`, owned by T-P0-45. This task becomes the **passthrough slice on that carrier** (its option (a), on `TsLean.Unknown` instead of `TslValue`); the `TslValue` / opaque-payload option is **withdrawn** (`TslValue` is the DRT wire view: no `null`, no `other` case). Option (b), keeping the refusal with a recorded reason, stays available if the carrier cannot express `params === undefined` faithfully.
 - `depends_on` += T-P0-45 (the carrier); title amended accordingly; `adrs` += ADR-EL-001. Instruction 1's choice (a) now reads "map `unknown` to `TsLean.Unknown`, with every use other than passthrough and `=== undefined` refused unless T-P0-45 admits it". The "Out of scope: inspecting/narrowing `unknown`" line now means: narrowing is T-P0-45's, not this task's.
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/translate/test/**` → `packages/translate/test/unknown-passthrough-params.test.ts`, `packages/translate/test/fixtures/unknown-passthrough-params/**`

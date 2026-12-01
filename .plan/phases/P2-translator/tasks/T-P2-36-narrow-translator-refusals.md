@@ -13,7 +13,10 @@ human_gate: null
 touches:
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/stmt.ts"
-  - "packages/translate/test/**"
+  - "packages/translate/test/narrow-translator-refusals.test.ts"
+  - "packages/translate/test/fixtures/narrow-translator-refusals/**"
+  - "packages/translate/test/expr.test.ts"
+  - "packages/translate/test/stmt.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-C1]
 adrs: []
@@ -37,3 +40,6 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
 
 - [ ] each item has a Node-vs-Lean row (real compiler) or keeps a documented refusal
 - [ ] `pnpm check` exits 0
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/translate/test/**` → `packages/translate/test/narrow-translator-refusals.test.ts`, `packages/translate/test/fixtures/narrow-translator-refusals/**`, `packages/translate/test/expr.test.ts`, `packages/translate/test/stmt.test.ts`

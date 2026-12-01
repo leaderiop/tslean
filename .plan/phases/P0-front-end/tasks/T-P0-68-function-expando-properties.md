@@ -13,8 +13,12 @@ human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
   - "packages/front/src/lower/module-init.ts"
-  - "packages/front/test/**"
-  - "packages/translate/test/**"
+  - "packages/front/test/function-expando-properties.test.ts"
+  - "packages/front/test/fixtures/function-expando-properties/**"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/module-init-names.test.ts"
+  - "packages/translate/test/function-expando-properties.test.ts"
+  - "packages/translate/test/fixtures/function-expando-properties/**"
 kpis: [TSL-S2, TSL-M2]
 adrs: []
 evidence: []
@@ -60,3 +64,6 @@ export const hVal = (n: number): number => h.v + n
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/function-expando-properties.test.ts`, `packages/front/test/fixtures/function-expando-properties/**`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/module-init-names.test.ts`; `packages/translate/test/**` → `packages/translate/test/function-expando-properties.test.ts`, `packages/translate/test/fixtures/function-expando-properties/**`

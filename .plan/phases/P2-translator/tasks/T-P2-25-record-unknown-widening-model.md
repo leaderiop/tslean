@@ -12,7 +12,9 @@ depends_on: [T-P2-11l]
 human_gate: null
 touches:
   - "packages/front/src/types.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/record-unknown-widening-model.test.ts"
+  - "packages/front/test/fixtures/record-unknown-widening-model/**"
+  - "packages/front/test/types.test.ts"
   - "packages/translate/src/**"
   - "fixtures/golden/tsir/**"
   - "lean/TsLeanCorpus/**"
@@ -55,3 +57,6 @@ ccr: null
 ### 2026-11-30T08:54Z · wf13-hygiene · todo (plan amendment, PROTOCOL §6.3)
 - Scope: `.reports/tsl/drt/pr.json` added to `touches`, and one acceptance criterion (the re-pin). Reason: T-P4-14 pin freshness: re-pin after changing corpus TSIR. Since T-P4-14 (EL-COMP-009 revision 1.12 §8.6, CCR-EL-251) `ts-lean drt --pin` (check-step 80) and the drt-gate freshness test fail on a pin whose `modules` (`{path, tsirHash}`) differ from the run's; this task changes corpus TSIR (its `touches` include the TSIR goldens or a new corpus module), so it re-pins in the same change.
 - `pr.json` is not a D-11 regenerated artifact (D-11 lists it as excluded; T-P4-14 decision (3) keeps it outside the closed class), so it is listed here and concurrent re-pinning tasks do not run together (§3.4). No ordering edge is added: V8 binds `.tasks` pairs only. On a rebase onto a `main` that re-pinned, regenerate the pin on the rebased tree; never merge it by hand.
+
+### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
+- touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/record-unknown-widening-model.test.ts`, `packages/front/test/fixtures/record-unknown-widening-model/**`, `packages/front/test/types.test.ts`
