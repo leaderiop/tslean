@@ -166,60 +166,63 @@ describe("statement emission", () => {
     ])
   })
 
-  it("refuses what a carried try cannot carry (TSL-E505: a loop's write, in a `while` or a labelled `for…of`), a jump out of finally (TSL-E504)", () => {
+  it("carries a `Loop.run` loop's write inside a carried try (T-P2-61, was TSL-E505); refuses a jump out of finally (TSL-E504)", () => {
     const call = stmt({ k: "expr", expr: expr({ k: "call", callee: "v:input.ts#f", args: [] }) })
     const tryOf = (body: readonly TsirStmt[], finalizer: readonly TsirStmt[] | null = null) =>
       stmt({ k: "try", body, catchBinding: null, handler: [call], finalizer })
     const setTotal = stmt({ k: "assign", target: { k: "local", local: "l:total" }, value: lit(0) })
-    // a `while` inside the try that assigns the carried local: its iteration is a `JsResult` term of its own
-    const loop = stmt({ k: "loop", kind: "while", label: null, init: [], cond: XB, update: [], body: [setTotal] })
-    expect(refusal([tryOf([loop])], { declare: ["total"], params: { x: { k: "bool" } } })).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
-    // the same `while` nested in a compound statement of the carrying try, alone in one arm each (review F6, mutants
-    // M20, M17, M18): an `if`'s `then` branch, its `else` branch, a `switch` case, the `switch` default
+    const tag = "let try_1_lift : TsLean.Carry.Lift ε (type_of% total) := TsLean.Carry.tag total"
+    // a `while` inside the try that assigns the carried local: the loop runs at the block's error type, and its
+    // iteration re-declares the lift at its start (after the state rebinding) and after the assignment
+    const loop = stmt({ k: "loop", kind: "while", label: null, init: [], cond: XB, update: [], body: [setTotal, call] })
+    const whileFrame: Frame = { declare: ["total"], params: { x: { k: "bool" } } }
+    const out = lines([tryOf([loop])], whileFrame)
+    const run = out.findIndex((l) => l.includes("TsLean.Loop.run"))
+    expect(out[run]).toContain("TsLean.Loop.run (ε := ε × type_of% total)")
+    expect(out.slice(run + 1, run + 3).map((l) => l.trim())).toEqual(["let mut total := loop_2", tag])
+    const assigned = out.findIndex((l, i) => i > run && l.trim() === "total := (TsLean.JsNum.int 0)")
+    expect(out[assigned + 1]!.trim()).toBe(tag)
+    // the same `while` nested in a compound statement of the carrying try, alone in one arm each (the T-P2-33 review
+    // arms: an `if`'s `then`/`else` branch, a `switch` case/default, an unlabelled `for…of`, the handler and the
+    // finalizer of a nested try, the carrying try's own handler and finalizer): carried at the pair error type
     const N = expr({ k: "var", ref: "l:n" })
     const caseOf = (body: readonly TsirStmt[]) => ({ match: { k: "literal", values: [1] }, body, fallsThrough: false })
-    // review round 3 (F8 to F10, mutants M21, M22, M23): every other `loopWrites` branch, i.e. the body of an
-    // unlabelled `for…of` (a Lean `for`), the handler and the finalizer of a `try` nested in the carrying body
     const ys = expr({ k: "var", ref: "l:ys", type: { k: "array", elem: NUM, readonly: true } })
     const innerTry = (handler: readonly TsirStmt[] | null, finalizer: readonly TsirStmt[] | null) =>
       stmt({ k: "try", body: [call], catchBinding: null, handler, finalizer })
     const nested: Readonly<Record<string, TsirStmt>> = {
-      then: stmt({ k: "if", cond: XB, then: [loop], else: [call] }),
-      else: stmt({ k: "if", cond: XB, then: [call], else: [loop] }),
-      case: stmt({ k: "switch", scrutinee: N, cases: [caseOf([loop])], default: [call] }),
-      default: stmt({ k: "switch", scrutinee: N, cases: [caseOf([call])], default: [loop] }),
-      forOf: stmt({ k: "forOf", binding: "l:y", iterable: ys, label: null, body: [call, loop] }),
-      "nested try handler": innerTry([loop], null),
-      "nested try finally": innerTry([call], [loop]),
-    }
-    const nestedFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, n: NUM, ys: { k: "array", elem: NUM, readonly: true } as TsirType } }
-    const withoutLoop = (s: TsirStmt): TsirStmt => JSON.parse(JSON.stringify(s).replaceAll(JSON.stringify(loop), JSON.stringify(setTotal))) as TsirStmt
-    for (const [arm, compound] of Object.entries(nested)) {
-      expect.soft(refusal([tryOf([compound])], nestedFrame), arm).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
-      // control: the arm without the loop (a direct assignment) is carried
-      expect(refusal([tryOf([withoutLoop(compound)])], nestedFrame), `${arm} without the loop`).toBe("emitted")
-    }
-    // the carrying try's own handler and finalizer (`loopWrites` is called on the try itself): the body writes `total`
-    // directly, so the try carries it, and the loop sits in the handler or the finally
-    const own: Readonly<Record<string, TsirStmt>> = {
+      then: tryOf([stmt({ k: "if", cond: XB, then: [loop], else: [call] })]),
+      else: tryOf([stmt({ k: "if", cond: XB, then: [call], else: [loop] })]),
+      case: tryOf([stmt({ k: "switch", scrutinee: N, cases: [caseOf([loop])], default: [call] })]),
+      default: tryOf([stmt({ k: "switch", scrutinee: N, cases: [caseOf([call])], default: [loop] })]),
+      forOf: tryOf([stmt({ k: "forOf", binding: "l:y", iterable: ys, label: null, body: [call, loop] })]),
+      "nested try handler": tryOf([innerTry([loop], null)]),
+      "nested try finally": tryOf([innerTry([call], [loop])]),
       "own handler": stmt({ k: "try", body: [setTotal, call], catchBinding: null, handler: [loop], finalizer: null }),
       "own finally": stmt({ k: "try", body: [setTotal, call], catchBinding: null, handler: [call], finalizer: [loop] }),
       "own finally, no handler": stmt({ k: "try", body: [setTotal, call], catchBinding: null, handler: null, finalizer: [loop] }),
     }
-    for (const [arm, whole] of Object.entries(own)) {
-      expect.soft(refusal([whole], nestedFrame), arm).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
-      expect(refusal([withoutLoop(whole)], nestedFrame), `${arm} without the loop`).toBe("emitted")
+    const nestedFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, n: NUM, ys: { k: "array", elem: NUM, readonly: true } as TsirType } }
+    for (const [arm, whole] of Object.entries(nested)) {
+      expect.soft(refusal([whole], nestedFrame), arm).toBe("emitted")
+      expect.soft(lines([whole], nestedFrame).join("\n"), arm).toMatch(/TsLean\.Loop\.run \(ε := ε × type_of% total\)/)
     }
-    // a labelled `for…of` whose label a nested loop jumps to is a `Loop.run` too (review F2); the same `for…of` without
-    // the labelled jump is a Lean `for`, which the carrying block keeps
+    // a labelled `for…of` whose label a nested loop jumps to is a `Loop.run` too: carried, its iteration re-declares
+    // the lift (T-P2-33 review M13); without the labelled jump it is a Lean `for` in the carrying block
     const xs = expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } })
     const labelled = (jump: TsirStmt | null) => stmt({
       k: "forOf", binding: "l:i", iterable: xs, label: "outer",
       body: [stmt({ k: "forOf", binding: "l:j", iterable: xs, label: null, body: [setTotal, call, ...(jump === null ? [] : [stmt({ k: "if", cond: XB, then: [jump], else: [] })])] })],
     })
     const loopFrame: Frame = { declare: ["total"], params: { x: { k: "bool" }, xs: { k: "array", elem: NUM, readonly: true } as TsirType } }
-    expect(refusal([tryOf([labelled(stmt({ k: "continue", label: "outer" }))])], loopFrame)).toMatch(/^TSL-E505: a loop inside the `try` statement assigns `total`/)
-    expect(refusal([tryOf([labelled(null)])], loopFrame)).toBe("emitted")
+    const labelledOut = lines([tryOf([labelled(stmt({ k: "continue", label: "outer" }))])], loopFrame)
+    expect(labelledOut.join("\n")).toMatch(/TsLean\.Loop\.run \(ε := ε × type_of% total\)/)
+    const unpacked = labelledOut.findIndex((l) => /^\s*let i :: loop_\d+_rest := loop_\d+_xs /.test(l))
+    expect(unpacked).toBeGreaterThan(0)
+    expect(labelledOut[unpacked + 1]!.trim()).toBe(tag)
+    expect(lines([tryOf([labelled(null)])], loopFrame).join("\n")).not.toContain("TsLean.Loop.run")
+    // a loop outside any carrying try keeps the function's error type
+    expect(lines([loop], whileFrame).join("\n")).toContain("TsLean.Loop.run (ε := ε) ")
     expect(refusal([tryOf([call], [stmt({ k: "return", value: lit(9) })])], RETURNS_NUM)).toMatch(/^TSL-E504: `return` inside a `finally` block/)
     const inLoop = stmt({ k: "forOf", binding: "l:i", iterable: expr({ k: "var", ref: "l:xs", type: { k: "array", elem: NUM, readonly: true } }), label: null, body: [tryOf([call], [stmt({ k: "break", label: null })])] })
     expect(refusal([inLoop])).toMatch(/^TSL-E504: `break` out of a `finally` block/)

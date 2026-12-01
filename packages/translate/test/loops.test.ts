@@ -483,6 +483,45 @@ const TRY_ROWS: readonly Row[] = [
   { fn: "innerPlain", args: [6], node: 2 },
 ]
 
+/** T-P2-61: a `Loop.run` loop inside a carrying `try` that assigns a carried local (was `TSL-E505`). */
+const LOOP_TRY_ROWS: readonly Row[] = [
+  // a `while` that writes the carried local and throws mid-loop (the state-losing answer is 100)
+  { fn: "whileInTry", args: [3], node: 106 },
+  { fn: "whileInTry", args: [-1], node: 0 },
+  // the labelled `for…of` with `continue outer` (review M13 of T-P2-33)
+  { fn: "labelledInTry", args: [[1, 2, 0]], node: 1006 },
+  { fn: "labelledInTry", args: [[1, 2]], node: 6 },
+  // `do … while`, two carried locals
+  { fn: "doWhileInTry", args: [3], node: 1033 },
+  { fn: "doWhileInTry", args: [10], node: 355 },
+  // `for (;;)` with its own initialiser; a `return` from the iteration
+  { fn: "forInTry", args: [2], node: 8 },
+  { fn: "forInTry", args: [9], node: 117 },
+  // the update writes the carried local, then a fallible step in the same update
+  { fn: "updateInTry", args: [2], node: 1020 },
+  { fn: "updateInTry", args: [-1], node: 0 },
+  // an explicit `throw` from an iteration
+  { fn: "throwInLoop", args: [3], node: 30 },
+  { fn: "throwInLoop", args: [0], node: 10 },
+  // nested `while` loops
+  { fn: "nestedWhileInTry", args: [3], node: 1073 },
+  { fn: "nestedWhileInTry", args: [9], node: 4237 },
+  // the loop in an `if` branch, in a Lean `for`, in a nested handler and `finally`, in the carrying try's own handler
+  { fn: "loopInIf", args: [1], node: 106 },
+  { fn: "loopInIf", args: [0], node: 0 },
+  { fn: "loopInForOf", args: [[2]], node: 103 },
+  { fn: "loopInForOf", args: [[]], node: 0 },
+  { fn: "loopInNestedHandler", args: [0], node: 106 },
+  { fn: "loopInNestedHandler", args: [1], node: 0 },
+  { fn: "loopInNestedFinally", args: [0], node: 103 },
+  { fn: "loopInNestedFinally", args: [5], node: 108 },
+  { fn: "loopInOwnHandler", args: [0], node: 103 },
+  { fn: "loopInOwnHandler", args: [1], node: 1 },
+  // recursion from the loop (`partial_fixpoint` through `Loop.run` at the pair error type)
+  { fn: "recLoopInTry", args: [3], node: 8 },
+  { fn: "recLoopInTry", args: [0], node: 0 },
+]
+
 describe("a try that assigns enclosing locals, against fresh Node runs in the real Lean compiler (T-P2-33)", () => {
   async function tryFixture(): Promise<{ readonly mod: TsirModule; readonly generic: ReadonlySet<string> }> {
     const { program, outcomes } = await extractTypeValid(`${TRY_DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -508,6 +547,33 @@ describe("a try that assigns enclosing locals, against fresh Node runs in the re
     const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
+  })
+
+  it("T-P2-61: a `Loop.run` loop inside a carrying `try` keeps the carried locals' values at a throw from any iteration", { timeout: 600000 }, async () => {
+    const { mod, generic } = await tryFixture()
+    const exports = (await import(pathToFileURL(join(REPO, TRY_REL)).href)) as Record<string, unknown>
+    const guards = LOOP_TRY_ROWS.map((row) => {
+      const node = nodeOutcome(exports, row)
+      expect(node, `${row.fn}(${JSON.stringify(row.args)})`).toEqual(row.node)
+      return guardFor(row, node, generic)
+    })
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).not.toMatch(/-- TSL-E/)
+    // the loops run at the carrying block's error type
+    expect(emitted).toMatch(/TsLean\.Loop\.run \(ε := [^)]* × type_of% /)
+    // the state-losing answers (the values at the loop's start, or at the iteration's start) are rejected
+    const wrong = [
+      guardFor({ fn: "whileInTry", args: [3], node: 100 }, 100, generic),
+      guardFor({ fn: "labelledInTry", args: [[1, 2, 0]], node: 1000 }, 1000, generic),
+      guardFor({ fn: "updateInTry", args: [2], node: 1010 }, 1010, generic),
+    ]
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${guards.join("\n")}\n`)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+    for (const bad of wrong) {
+      const rejected = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(TRY_REL)}\n${bad}\n`)
+      expect(rejected.status, bad).not.toBe(0)
+    }
   })
 
   it("control: the answers that lose the state at the throw (beforeThrow(0) = 0, inFinally(0) = 1000, forOfInTry = 0) are rejected by the same probe", { timeout: 600000 }, async () => {

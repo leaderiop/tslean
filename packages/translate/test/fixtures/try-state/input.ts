@@ -210,3 +210,221 @@ export const innerPlain = (n: number): number => {
   }
   return r
 }
+
+// T-P2-61: a `Loop.run` loop (`while`, `for (;;)`, `do … while`, a labelled `for…of`) inside a carrying `try` that
+// assigns a carried local. Each iteration is a block of the `try`: a throw from any iteration carries the values at
+// the throw (it was TSL-E505).
+
+/** A `while` that writes the carried local and throws mid-loop; `i` is a local of the `try` the loop also writes. */
+export const whileInTry = (n: number): number => {
+  let r = 0
+  try {
+    let i = n
+    while (i >= 0) {
+      r = r + guard(i)
+      i = i - 1
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** A labelled `for…of` whose nested `for…of` jumps `continue outer` (a `Loop.run` over the rest of the list). */
+export const labelledInTry = (xs: readonly number[]): number => {
+  let r = 0
+  try {
+    outer: for (const x of xs) {
+      for (const y of xs) {
+        r = r + guard(y)
+        if (y > x) continue outer
+      }
+    }
+  } catch {
+    return r + 1000
+  }
+  return r
+}
+
+/** `do … while`: two carried locals written in the iteration, the test after the body. */
+export const doWhileInTry = (n: number): number => {
+  let r = 0
+  let k = 0
+  try {
+    do {
+      k = k + 1
+      r = r + guard(n - k)
+    } while (k < 5)
+  } catch {
+    return r * 10 + k + 1000
+  }
+  return r * 10 + k
+}
+
+/** `for (;;)` with its own initialiser and update; a `return` from the iteration leaves the function. */
+export const forInTry = (n: number): number => {
+  let r = 0
+  try {
+    for (let i = 1; i < 10; i = i + 1) {
+      if (i > n) return r
+      r = r * 2 + guard(4 - i)
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** An update that writes the carried local, then a fallible step in the same update. */
+export const updateInTry = (n: number): number => {
+  let r = 0
+  try {
+    for (let i = n; i >= 0; r = r + 10, guard(i)) {
+      i = i - 1
+    }
+  } catch {
+    return r + 1000
+  }
+  return r
+}
+
+/** An explicit `throw` from an iteration carries the state. */
+export const throwInLoop = (n: number): number => {
+  let r = 0
+  try {
+    while (r < 100) {
+      r = r + 1
+      if (r >= n) {
+        throw { _tag: "Zero" } as Zero
+      }
+    }
+  } catch {
+    return r * 10
+  }
+  return r
+}
+
+/** Nested `while` loops, both writing the carried local. */
+export const nestedWhileInTry = (n: number): number => {
+  let r = 0
+  try {
+    let i = 0
+    while (i < 3) {
+      let j = 0
+      while (j < 3) {
+        r = r * 2 + guard(n - i - j)
+        j = j + 1
+      }
+      i = i + 1
+    }
+  } catch {
+    return r + 1000
+  }
+  return r
+}
+
+/** The loop in an `if` branch of the carrying body. */
+export const loopInIf = (n: number): number => {
+  let r = 0
+  try {
+    if (n > 0) {
+      let i = 3
+      while (i >= 0) {
+        r = r + guard(i)
+        i = i - 1
+      }
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** The loop inside an unlabelled `for…of` (a Lean `for`) of the carrying body. */
+export const loopInForOf = (xs: readonly number[]): number => {
+  let r = 0
+  try {
+    for (const x of xs) {
+      let i = x
+      while (i >= 0) {
+        r = r + guard(i)
+        i = i - 1
+      }
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** The loop in the handler of a `try` nested in the carrying body. */
+export const loopInNestedHandler = (n: number): number => {
+  let r = 0
+  try {
+    try {
+      guard(n)
+    } catch {
+      let i = 3
+      while (i >= 0) {
+        r = r + guard(i)
+        i = i - 1
+      }
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** The loop in the `finally` of a `try` nested in the carrying body: its throw replaces the outcome. */
+export const loopInNestedFinally = (n: number): number => {
+  let r = 0
+  try {
+    try {
+      r = guard(n)
+    } finally {
+      let i = 2
+      while (i >= 0) {
+        r = r + guard(i)
+        i = i - 1
+      }
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** The loop in the carrying `try`'s own handler, which an outer carrying `try` catches. */
+export const loopInOwnHandler = (n: number): number => {
+  let r = 0
+  try {
+    try {
+      r = 1
+      guard(n)
+    } catch {
+      while (r < 5) {
+        r = r + 1
+        guard(n + 3 - r)
+      }
+    }
+  } catch {
+    return r + 100
+  }
+  return r
+}
+
+/** Recursion from a loop inside a carrying `try` (the loop at the pair error type stays monotone). */
+export const recLoopInTry = (n: number): number => {
+  let r = 0
+  try {
+    let i = n
+    while (i > 0) {
+      r = r + recLoopInTry(i - 1) + guard(i - 1)
+      i = i - 1
+    }
+  } catch {
+    return r + 1
+  }
+  return r
+}

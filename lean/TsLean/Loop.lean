@@ -722,6 +722,12 @@ carries no state, so the translator CARRIES them:
   leaves it); `Carry.nest` instead leaves it inside a block of an enclosing
   carrying `try`, where the state at the throw becomes the enclosing state
   (the enclosing handler reads it).
+* a `Loop.run` loop in a carrying block (T-P2-61) runs at the block's error
+  type `ε × σ` (`run` is generic in `ε`, and `monotone_run` with it): its
+  iteration rebinds the loop state, declares the `Carry.tag` of the values it
+  just read, and re-declares it after every assignment, so a throw from any
+  iteration carries the carried locals' values at the throw, and the loop's
+  own outcome needs no lift.
 
 Model failures are not JavaScript exceptions: they skip the handler and the
 finalizer, as in `tryCatch` and `tryFinally`. Divergence is `none`. -/

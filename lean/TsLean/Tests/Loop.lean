@@ -200,4 +200,65 @@ def countViaCarry (n : Nat) : JsResult String Nat := do
 
 #guard TsLean.run (countViaCarry 3) = some (.ok 3)
 
+/-! ### A `Loop.run` loop inside a carrying `try` (T-P2-61) -/
+
+/-- `let r = 0; try { let i = n; while (i >= 0) { r = r + guard(i); i = i - 1 } } catch { return r + 100 }; return r`,
+as the translator emits it: the loop runs at the block's error type, its iteration re-declares the lift. -/
+def whileInTry (n : Nat) : JsResult String Nat := do
+  let mut r := 0
+  let (try_ctl, try_st) ← Carry.run (ε := String) (tryCatch (ε := String × type_of% r) (α := Loop.Ctl Nat × type_of% r)
+    (do
+      let mut r := r
+      let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+      let i : Int := n
+      let (_, loop_st) ← Loop.run (ε := String × type_of% r) (ρ := Nat) (fun (loop : type_of% (r, i)) => do
+          let mut r := loop.1
+          let mut i := loop.2
+          let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+          if !(i ≥ 0) then
+            return (Loop.Step.done .normal (r, i))
+          r := r + (← guardNat i.toNat)
+          let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+          i := i - 1
+          pure (Loop.Step.next (r, i))
+        ) (r, i)
+      r := loop_st.1
+      pure (Loop.Ctl.normal, r))
+    (fun (_, try_s) => do
+      let r := try_s
+      pure (Loop.Ctl.ret (r + 100), r)))
+  r := try_st
+  match try_ctl with
+  | .ret v => return v
+  | _ => return r
+
+-- the throw in the fourth iteration carries `r` = 3 + 2 + 1 (106, not the 100 of the value at the loop's start)
+#guard TsLean.run (whileInTry 3) = some (.ok 106)
+#guard TsLean.run (whileInTry 0) = some (.ok 100)
+
+-- A `partial_fixpoint` function may recurse from a loop at the pair error type inside a carrying block.
+def sumViaCarriedLoop (n : Nat) : JsResult String Nat := do
+  let mut r := 0
+  let (_, st) ← Carry.run (ε := String) (tryCatch (ε := String × type_of% r) (α := Unit × type_of% r)
+      (do
+        let mut r := r
+        let _try_lift : Carry.Lift String (type_of% r) := Carry.tag r
+        let (_, loop_st) ← Loop.run (ε := String × type_of% r) (ρ := Unit) (fun (loop : type_of% (r, n)) => do
+            let mut r := loop.1
+            let i := loop.2
+            if i = 0 then return (Loop.Step.done .normal (r, i))
+            let t ← sumViaCarriedLoop (i - 1)
+            r := r + t + 1
+            pure (Loop.Step.next (r, i - 1))
+          ) (r, n)
+        r := loop_st.1
+        pure ((), r))
+      (fun (_, s) => pure ((), s)))
+  r := st
+  return r
+  partial_fixpoint
+
+#guard TsLean.run (sumViaCarriedLoop 0) = some (.ok 0)
+#guard TsLean.run (sumViaCarriedLoop 2) = some (.ok 3)
+
 end TsLean.Tests.Loop

@@ -61,12 +61,15 @@ const SPAN_LOCAL = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
  *    handler (`TsLean.tryCatch` at `ε × σ`) and the finalizer
  *    (`TsLean.tryFinallyState`) start from the state at the throw; the
  *    enclosing frame rebinds the locals from the final state (`Carry.run`, or
- *    `Carry.nest` inside a block of an enclosing carrying `try`). What the
- *    state cannot carry stays `TSL-E505`: a call of a backward function inside
- *    the `try` (its write-back and its rethrow are emitted with the call), a
- *    carried local assigned inside a `Loop.run` loop of the `try` (its
- *    iteration is a `JsResult` term of its own), and any carrying `try` in a
- *    backward function. A jump out of a `finally` block is `TSL-E504`.
+ *    `Carry.nest` inside a block of an enclosing carrying `try`). A
+ *    `Loop.run` loop in such a block runs at the same error type `ε × σ`
+ *    and its iteration is a block of the `try` too (T-P2-61): it re-declares
+ *    the lift at its start and after every assignment, so a throw from any
+ *    iteration carries the values at the throw. What the state cannot carry
+ *    stays `TSL-E505`: a call of a backward function inside the `try` (its
+ *    write-back and its rethrow are emitted with the call), and any carrying
+ *    `try` in a backward function. A jump out of a `finally` block is
+ *    `TSL-E504`.
  *
  * JS evaluation order is kept: the loop test is evaluated before each
  * iteration of `while`/`for` (after the body for `do … while`, which runs once
@@ -757,7 +760,9 @@ function runLoop(
   flow: Flow,
 ): readonly string[] {
   const { base } = names
-  const err = ctx.errName
+  // In a block of a carrying `try` the loop runs at the block's error type `E × σ` (T-P2-61): a throw from an
+  // iteration carries the carried locals' values at the throw, not at the loop's start.
+  const err = frame.carry === null ? ctx.errName : `${ctx.errName} × type_of% ${frame.carry.state}`
   const bind = stateVars.map((v, i) => `let mut ${v} := ${projection(base, i, stateVars.length)}`)
   const ctlName = frame.escapes.size === 0 ? "_" : `${base}_ctl`
   const stName = carriedOuter.length === 0 ? "_" : `${base}_st`
@@ -774,6 +779,13 @@ function runLoop(
   })
   const after = dispatch(`${base}_ctl`, frame.escapes, flow, targetMap(flow), ctx)
   return [...lines, ...(after.length === 0 ? ["pure ()"] : after)]
+}
+
+/** In a block of a carrying `try`, the start of a `Loop.run` iteration that assigns a carried local: the lift of the
+ * values the state rebinding just read (the instance declared before the loop holds the values at its start). */
+function iterationTag(carriedOuter: readonly string[], flow: Flow): readonly string[] {
+  const carry = flow.frame.carry
+  return carry !== null && carriedOuter.some((v) => carry.names.includes(v)) ? [carry.tag] : []
 }
 
 /** `while (c) b`, `for (init; c; u) b`, `do b while (c)` as `Loop.run`. */
@@ -810,11 +822,14 @@ function emitLoop(stmt: Extract<TsirStmt, { readonly k: "loop" }>, ctx: Declarat
       if (c === null) return [`${keyword} (TsLean.Loop.Step.next ${state})`]
       return [...c.bindings, `${keyword} (if ${renderDoc(c.doc)} then TsLean.Loop.Step.next ${state} else TsLean.Loop.Step.done .normal ${state})`]
     }
-    return [...emitIn(stmt.update, ctx, { ...flow, frame: newFrame("inline") }).lines, `${keyword} (TsLean.Loop.Step.next ${state})`]
+    // (an update that assigns a carried local re-declares the lift, so a fallible step after it in the update carries it)
+    return [...emitIn(stmt.update, ctx, { ...flow, frame: newFrame("inline", null, "()", null, flow.frame.carry) }).lines, `${keyword} (TsLean.Loop.Step.next ${state})`]
   }
-  const frame = newFrame("loop", target, state, tail)
+  // In a block of a carrying `try` the iteration is a block of it too (T-P2-61): it throws the pair, re-declares the
+  // lift after every statement that assigns a carried local, and starts from the values the previous iteration left.
+  const frame = newFrame("loop", target, state, tail, flow.frame.carry)
   const inner: Flow = { ...flow, frame, targets: [...flow.targets, target] }
-  const iteration: string[] = []
+  const iteration: string[] = [...iterationTag(carriedOuter, flow)]
   if (stmt.kind !== "doWhile") {
     const c = cond()
     if (c !== null) {
@@ -885,7 +900,8 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Declar
   const state = tuple([...carriedOuter, rest])
   const target: Target = { id, label: stmt.label, kind: "loop", frame: flow.frame }
   const tail = (keyword: "return" | "pure"): readonly string[] => [`${keyword} (TsLean.Loop.Step.next ${state})`]
-  const frame = newFrame("loop", target, state, tail)
+  // (in a block of a carrying `try`, `copy` re-declares the lift at the start of an iteration, T-P2-61)
+  const frame = newFrame("loop", target, state, tail, flow.frame.carry)
   const inner: Flow = { ...flow, frame, targets: [...flow.targets, target] }
   const iteration = [
     `let ${mangleIdent(name)} :: ${rest} := ${base}_xs | return (TsLean.Loop.Step.done .normal ${tuple([...carriedOuter, `${base}_xs`])})`,
@@ -900,46 +916,6 @@ function emitForOf(stmt: Extract<TsirStmt, { readonly k: "forOf" }>, ctx: Declar
 /* ------------------------------------------------------------------ *
  * try / catch / finally
  * ------------------------------------------------------------------ */
-
-/** The carried locals a `Loop.run` loop inside `stmts` assigns (in a
- * `while`/`for (;;)`/`do … while`, or a `for…of` that a labelled jump turns
- * into `Loop.run`): the loop's iteration is a `JsResult` term of its own, so a
- * throw from it would lose the write. A Lean `for` and a nested `try` stay in
- * the carrying block (`Carry.nest`). */
-function loopWrites(stmts: readonly TsirStmt[], carried: ReadonlySet<string>, ctx: DeclarationScope): readonly string[] {
-  const out = new Set<string>()
-  const visit = (list: readonly TsirStmt[]): void => {
-    for (const s of list) {
-      switch (s.k) {
-        case "if":
-          visit(s.then)
-          visit(s.else)
-          break
-        case "switch":
-          for (const c of s.cases) visit(c.body)
-          if (s.default !== null) visit(s.default)
-          break
-        case "try":
-          visit(s.body)
-          if (s.handler !== null) visit(s.handler)
-          if (s.finalizer !== null) visit(s.finalizer)
-          break
-        case "forOf":
-          if (s.label !== null && labelledJumpFromNestedLoop(s.body, s.label, false)) {
-            for (const w of outerWrites([s], ctx)) if (carried.has(w)) out.add(w)
-          } else visit(s.body)
-          break
-        case "loop":
-          for (const w of outerWrites([s], ctx)) if (carried.has(w)) out.add(w)
-          break
-        default:
-          break
-      }
-    }
-  }
-  visit(stmts)
-  return [...out].sort()
-}
 
 /** Does a call of a backward function sit inside the `try`? Its write-back and its rethrow are emitted with the call
  * (`emitSettledCall`), where no carried state follows them. */
@@ -963,8 +939,6 @@ function emitTry(stmt: Extract<TsirStmt, { readonly k: "try" }>, ctx: Declaratio
   if (writes.length > 0) {
     if (ctx.backward !== null) return refuse("TSL-E505", `the \`try\` statement assigns ${quoted(writes)}, declared outside it, in a function that writes back to its parameters`)
     if (callsBackward(stmt, ctx)) return refuse("TSL-E505", `the \`try\` statement assigns ${quoted(writes)}, declared outside it, and calls a function that writes back to its arguments`)
-    const looped = loopWrites([stmt], new Set(writes), ctx)
-    if (looped.length > 0) return refuse("TSL-E505", `a loop inside the \`try\` statement assigns ${quoted(looped)}, declared outside the \`try\``)
   }
   const names = writes.map(mangleIdent)
   const base = names.length > 0 ? ctx.names.fresh("try") : ""
