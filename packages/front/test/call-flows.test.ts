@@ -819,6 +819,11 @@ describe("a parameter that is a type parameter is related through its constraint
     // A recursive constraint answers (its base constraint mentions the parameter): the argument holds only records.
     ["linkedRecord", "takesLinked", "l", 1, undefined, []],
     ["boxedRecord", "takesBox", "b", 1, undefined, []],
+    // A recursive constraint that is a record shape (`T extends Sized<T>`): the mapper cannot map `Sized<T>`, but a non-record value
+    // there is a flow (T-FLOW-34, C01.28); a record that has the shape stays accepted.
+    ["chainTopArray", "takesChainTop", "xs", 1, "(number[]) into its parameter type Sized<T> (the constraint of its type parameter `T`): the value there is an array", [[1, 2]]],
+    ["chainTopString", "takesChainTop", "s", 1, "(string) into its parameter type Sized<T> (the constraint of its type parameter `T`): the value there is a string", ["ab"]],
+    ["chainTopRecord", "takesChainTop", "s", 1, undefined, [{ length: 1, next: { length: 2 } }]],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
@@ -960,6 +965,10 @@ describe("a parameter that mentions a constrained type parameter is related thro
     // Only an unconstrained type parameter: the instantiated reading, unchanged (T-FLOW-11).
     ["nestedFree", "takesNestedFree", "xss", 1, undefined, []],
     ["nestedFreeExplicit", "takesNestedFree", "xss", 1, "(number[][]) into its parameter type Len[] at `[]`: the value there is an array", xss],
+    // A recursive constraint below the top (`ReadonlyArray<T>`, `T extends Sized<T>`): `T` is its constraint with the substitution kept
+    // below it, and an array where `Sized<T>` declares a record is a flow (T-FLOW-34, C01.28); records of the shape stay accepted.
+    ["nestedChain", "takesNestedChain", "xss", 1, "(number[][]) into its parameter type Sized<T> (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
+    ["nestedChainRecords", "takesNestedChain", "ss", 1, undefined, [{ length: 1 }, { length: 2, next: { length: 1 } }]],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
@@ -983,17 +992,12 @@ describe("a parameter that mentions a constrained type parameter is related thro
     })
   })
 
-  // Pinned gaps, NOT this reading's: each is accepted with and without the type parameter, while Node loses `length` in the callee.
-  // (`Readonly<Record<string, T>>` and a union of two Maps were pinned here until T-FLOW-33 related an argument the mapper does not map.)
-  //  - A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`): the constraint `Sized<T>` is related
-  //    with no substitution below it, as at the top (`chainTopArray`, T-FLOW-22), and no rule takes `Sized<T>` apart; relating it WITH the
-  //    substitution below (`T` read as `Sized<T>` again) takes it apart no further. T-FLOW-34 (C01.28).
-  it.each([
-    ["nestedChain", "takesNestedChain"],
-    ["chainTopArray", "takesChainTop"],
-  ] as const)("%s is accepted (a pinned gap or its control, filed)", async (name, callee) => {
+  // (`Readonly<Record<string, T>>` and a union of two Maps were pinned as gaps here until T-FLOW-33 related an argument the mapper does
+  // not map; a recursive constraint `T extends Sized<T>` until T-FLOW-34 related a record shape whatever its type arguments.)
+  // A recursive constraint that is no record shape (a method `then`): the relation says nothing new, the instantiated reading decides.
+  it("a recursive constraint with a method is not a record shape: accepted as instantiated", async () => {
     await callFlowsFixture(({ ctx, callOf }) => {
-      expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
+      expect(libraryCallFlowRefusal(ctx, callOf("thenableTop"), "takesThenableTop")).toBeUndefined()
       expect(ctx.diagnostics).toEqual([])
     })
   })

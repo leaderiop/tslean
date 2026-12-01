@@ -653,13 +653,21 @@ export const lenRecordLens = (r: Readonly<Record<string, Len>>): void => takesLe
 declare function takesLenKeyMap(m: ReadonlyMap<Len, string>): void
 export const lenKeyMapArrays = (m: ReadonlyMap<ReadonlyArray<number>, string>): void => takesLenKeyMap(m)
 export const lenKeyMapLens = (m: ReadonlyMap<Len, string>): void => takesLenKeyMap(m)
-// A pinned gap (accepted, Node loses `length`), the same with and without the type parameter, so not this reading's: a recursive
-// constraint whose base constraint mentions the type parameter (`Sized<T>`) is not taken apart at the top either (T-FLOW-34).
+// A recursive constraint whose base constraint mentions the type parameter (`Sized<T>`): a declared object type with data properties is
+// a record shape whatever its type arguments, so an array there is a flow, at the top and below it (T-FLOW-34, C01.28); records are not.
 export interface Sized<T> { readonly length: number; readonly next?: T }
+export interface SizedLink { readonly length: number; readonly next?: SizedLink }
 declare function takesNestedChain<T extends Sized<T>>(xs: ReadonlyArray<T>): void
 export const nestedChain = (xss: Xss): void => takesNestedChain(xss)
+export const nestedChainRecords = (ss: ReadonlyArray<SizedLink>): void => takesNestedChain(ss)
 declare function takesChainTop<T extends Sized<T>>(x: T): void
 export const chainTopArray = (xs: ReadonlyArray<number>): void => takesChainTop(xs)
+export const chainTopRecord = (s: SizedLink): void => takesChainTop(s)
+export const chainTopString = (s: string): void => takesChainTop(s)
+// A recursive constraint that is no record shape (only a method): a library value (`Promise`) that has the method is not a flow.
+export interface Thenable<T> { then(f: (value: T) => void): void }
+declare function takesThenableTop<T extends Thenable<T>>(x: T): void
+export const thenableTop = (p: Promise<never>): void => takesThenableTop(p)
 // The callee PASSES values of the type parameter to the argument (a callback's parameter): they are the caller's own values (the
 // instantiation), which the instantiated reading already relates; the constraint says nothing about them.
 declare function takesNestedVisitor<T extends Len>(items: ReadonlyArray<T>, visit: (item: T) => void): void
