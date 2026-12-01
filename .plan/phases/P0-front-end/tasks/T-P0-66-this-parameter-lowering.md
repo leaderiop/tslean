@@ -3,7 +3,7 @@ id: T-P0-66
 title: "A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf17-impl-T-P0-66
 claimed_at: 2026-12-01T04:15:30Z
 size: S
@@ -37,7 +37,7 @@ A `this` parameter is a type annotation only (it is not an argument in JavaScrip
 
 - [x] the probe above is either extracted with a two-parameter lambda (and its emitted Lean elaborates and agrees with Node on a few rows) or refused with a located code; the same for a standalone function expression with a `this` parameter
 - [x] a front test that fails before the change
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -91,3 +91,16 @@ A `this` parameter is a type annotation only (it is not an argument in JavaScrip
 - `git diff --stat main...HEAD`: only touches paths + the task file; no tracker diff.
 - baseline-only: n/a (no implementer full run).
 - Open: none.
+
+### 2026-12-01T06:30Z · wf17-rev-T-P0-66 · review → done (approved)
+- §9.1 (re-review of the round-2 diff, commit 72b00716, rebased as 856f2a00): only `packages/front/test/fixtures/this-parameter/input.ts` (two cases appended; the located lines 21/26 unchanged) and `packages/front/test/this-parameter.test.ts` (two rows) plus the task file; no source change. All inside touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviation (`this: { k: number }` standalone replaced by `this: unknown` standalone, since a non-void object `this` needs `f.call`, which the front end refuses for its own reason): accepted; the round-1 finding asked for either, and the object-typed case is covered by the reviewer probe below. Not running 75/76 in the pre-review gate: accepted (they ran green in the full check below).
+- §9.2: `npx vitest run packages/front/test/this-parameter.test.ts` → 8 passed. Round-1 Lean probe (4 shapes, 25 rows, exit 0; inverted control rejected) stands: no source change since.
+- §9.3 reviewer mutations (`npx vitest run packages/front/test/this-parameter.test.ts`, source restored with `git checkout --` after each):
+  - void-only guard (`name === "this" && parameter.type?.kind === SyntaxKind.VoidKeyword`) → killed, 2 failed (someUnknown, unknownStandalone): round-1 finding fixed.
+  - guard removed → killed, 5 failed.
+  - over-drop (`name === "this" || name === "i"`) → killed, 3 failed (everyIndexed, plain, someUnknown).
+  - void-or-unknown guard (`... VoidKeyword || ... UnknownKeyword`) → survives (8 passed). Not blocking: a mutation crafted against the two `this` types the fixture uses; the real guard is type-independent (`name === "this"`). Throwaway probe at the public interface (`extractProgram` on `.tmp/rev-probe2`, tsc exit 0): `xs.some(function (this: { k: number }, x) {..})` → extracted, params `[x]`, fn arity 1; `xs.map(function (this: string, x, i) {..})` → extracted, params `[x, i]`, fn arity 2.
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (572 tasks valid, stale-tracker warning by design on a branch); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- §9.5: rebased onto main 3cc9d2a8 (only plan commits in between). R4: the task lists no regenerated artifact. Full `pnpm check` once on the rebased tree 856f2a00: exit 0, `run-check: all steps passed`; vitest 340 files, 12371 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; check-steps 70–79 all ok (74 corpus-lean, 75 lake-corpus, 76 lake-proofs, 77 regeneration included). Load during the run up to 27.4 (other wave agents); no flake.
+- baseline-only: yes
+- Acceptance line `pnpm check` exits 0 ticked from this run.
