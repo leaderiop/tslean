@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { expect } from "vitest"
+import { TestRunner, expect } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { processToolchain, resolveLake } from "../../../cli/src/lean/index.ts"
 import type { LeanRun } from "../../../cli/src/lean/index.ts"
@@ -23,8 +23,26 @@ export const renderRun = (run: LeanRun): string => {
   return rows.length === 0 ? "" : `${rows.join("\n")}\n`
 }
 
-/** `lake build <targets…>` in `workspace` through the Lean port (D-12: no spawn of this file's own). */
+/**
+ * TSL_LEAN_PROBE=skip (set only by the mutation run, stryker.config.vitest.mjs, T-P2-68): the probe starts no Lean
+ * process and reports the calling test **skipped**, never passed, so the assertions before the probe still judge a
+ * mutant. Unset (or empty), the probe runs Lean as always. Any other value is an error, so a typo cannot skip silently.
+ */
+export const LEAN_PROBE_ENV = "TSL_LEAN_PROBE"
+
+function skipWhenAsked(what: string): void {
+  const mode = process.env[LEAN_PROBE_ENV]
+  if (mode === undefined || mode === "") return
+  if (mode !== "skip") throw new Error(`${LEAN_PROBE_ENV} must be "skip" or unset, got "${mode}"`)
+  // A skip reaches only a running test; outside one (a hook, module scope) there is nothing to report as skipped.
+  TestRunner.getCurrentTest()?.context.skip(`${LEAN_PROBE_ENV}=skip: ${what} not run`)
+  throw new Error(`${LEAN_PROBE_ENV}=skip: ${what} called outside a running test`)
+}
+
+/** `lake build <targets…>` in `workspace` through the Lean port (D-12: no spawn of this file's own). Every Lean start of
+ * this file goes through here first (`lean()` builds before it elaborates), so this is where TSL_LEAN_PROBE=skip stops it. */
 export function leanBuild(workspace: string, targets: readonly string[], timeoutMs = 240000): LeanOutcome {
+  skipWhenAsked(`lake build ${targets.join(" ")}`)
   const run = processToolchain(resolveLake(), { timeoutMs }).build(workspace, targets)
   return { status: run.exit, output: renderRun(run) }
 }

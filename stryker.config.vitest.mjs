@@ -5,11 +5,83 @@
 // one flat project over packages/<TSL_STRYKER_PACKAGE>/test/**, with the repository's unit timeouts, and without the
 // SPAWNING_TESTS files (they start lean, lake or the CLI: seconds per test, which a per-mutant re-run cannot afford;
 // the mutants only they would kill show up as survivors, never as a false kill).
-import { readFileSync } from "node:fs"
+//
+// T-P2-68: the exception is LEAN_PROBE_ONLY_TESTS, the spawning files whose only process start is the Lean probe
+// (packages/translate/test/support/lean-probe.ts). The mutation run keeps them with TSL_LEAN_PROBE=skip: the probe then
+// reports each test that would compile with Lean as skipped (never passed), so the text assertions before it count.
+import { existsSync, readFileSync, statSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { configDefaults, defineConfig } from "vitest/config"
 import { SPAWNING_TESTS, TIMEOUTS } from "./vitest.config.ts"
 
 const pkg = process.env.TSL_STRYKER_PACKAGE ?? ""
+const ROOT = path.dirname(fileURLToPath(import.meta.url))
+
+/** The Lean probe: the one process start a kept file may reach (it honours TSL_LEAN_PROBE=skip). */
+export const LEAN_PROBE = "packages/translate/test/support/lean-probe.ts"
+
+// Built from pieces so that this file does not match its own rule (the rule (d) detector of tests/vitest-projects.test.ts).
+const CHILD_PROCESS_API = new RegExp(
+  [["child", "process"].join("_"), "\\bsp" + "awn(Sync)?\\b", "\\bexec" + "File(Sync)?\\b", "\\bexec" + "Sync\\b", "\\bex" + "eca\\b"].join("|"),
+)
+const IMPORT = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']([^"']+)["']/g
+/** `import type … from "…"`: erased before the file runs, so it starts nothing. */
+const TYPE_IMPORT = /\bimport\s+type\s[^;"']*?\bfrom\s*["'][^"']+["']/g
+const importsOf = (text) => [...text.replace(TYPE_IMPORT, "").matchAll(IMPORT)].map((match) => match[1])
+
+/** The repository-relative file an import specifier names: a relative path, or a workspace package (`@ts-lean/<name>[/sub]`)
+ * through its package.json `exports`. Anything else (node:, vitest, npm packages) is not followed. */
+function resolveImport(from, specifier) {
+  if (specifier.startsWith(".")) {
+    const base = path.join(path.dirname(from), specifier)
+    const candidates = [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}.mjs`, path.join(base, "index.ts"), `${base.replace(/\.(js|mjs)$/, "")}.ts`]
+    return candidates.find((candidate) => existsSync(path.join(ROOT, candidate)) && statSync(path.join(ROOT, candidate)).isFile())
+  }
+  const workspace = /^@ts-lean\/([^/]+)(\/.*)?$/.exec(specifier)
+  if (workspace === null) return undefined
+  const dir = path.join("packages", workspace[1])
+  const manifest = path.join(ROOT, dir, "package.json")
+  if (!existsSync(manifest)) return undefined
+  const target = JSON.parse(readFileSync(manifest, "utf8")).exports?.[`.${workspace[2] ?? ""}`]
+  return typeof target === "string" ? path.join(dir, target) : undefined
+}
+
+/** Walks `file` (itself included) through its relative and workspace imports, not into the Lean probe: the first file
+ * that names a child-process API (`spawn`), and whether the walk reached the probe (`probe`). */
+export function processStarts(file, seen = new Set()) {
+  if (file === LEAN_PROBE) return { spawn: undefined, probe: true }
+  if (seen.has(file)) return { spawn: undefined, probe: false }
+  seen.add(file)
+  const text = readFileSync(path.join(ROOT, file), "utf8")
+  if (CHILD_PROCESS_API.test(text)) return { spawn: file, probe: false }
+  let probe = false
+  for (const specifier of importsOf(text)) {
+    const next = resolveImport(file, specifier)
+    if (next === undefined) continue
+    const found = processStarts(next, seen)
+    if (found.spawn !== undefined) return found
+    probe ||= found.probe
+  }
+  return { spawn: undefined, probe }
+}
+
+/** A test whose only process start is the Lean probe: it reaches the probe and nothing else that spawns. */
+export function isLeanProbeOnly(file) {
+  const found = processStarts(file)
+  return found.probe && found.spawn === undefined
+}
+
+/** The SPAWNING_TESTS files the mutation run keeps, with the Lean step skipped (derived, not listed by hand). */
+export const LEAN_PROBE_ONLY_TESTS = SPAWNING_TESTS.filter(isLeanProbeOnly)
+
+/** What the mutation run of `name` excludes and which environment it sets: every spawning file but the package's
+ * Lean-probe-only ones, and TSL_LEAN_PROBE=skip when it keeps any. */
+export function mutationRunOf(name) {
+  const kept = LEAN_PROBE_ONLY_TESTS.filter((file) => file.startsWith(`packages/${name}/`))
+  return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: kept.length === 0 ? {} : { TSL_LEAN_PROBE: "skip" } }
+}
+const run = mutationRunOf(pkg)
 
 /**
  * Tests that read a package's own source text (an import or call-site scan, a "defined once" rule, a listed-site
@@ -28,7 +100,8 @@ const testNamePattern = skipped.length === 0 ? undefined : new RegExp(`^(?!(?:${
 export default defineConfig({
   test: {
     include: [`packages/${pkg}/test/**/*.test.ts`],
-    exclude: [...configDefaults.exclude, ...SPAWNING_TESTS],
+    exclude: [...configDefaults.exclude, ...run.exclude],
+    env: run.env,
     isolate: false,
     pool: "threads",
     ...TIMEOUTS.unit,
