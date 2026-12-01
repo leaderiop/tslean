@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: blocked
+status: review
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
@@ -38,6 +38,15 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "lean/TsLeanCorpus.lean"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/drt/pr.json"
+  - "packages/front/test/lower-panic.test.ts"
+  - "packages/front/test/support/specs-fixture.ts"
+  - "packages/translate/test/index-semantics.test.ts"
+  - "packages/translate/test/fixtures/index-semantics/unchecked/input.ts"
+  - "packages/translate/test/flow-conversions.test.ts"
+  - "packages/translate/test/fixtures/flow-conversions/unchecked/input.ts"
+  - "packages/translate/test/fixtures/index-eval-order/input.ts"
 kpis: [TSL-S2, TSL-C3]
 adrs: [ADR-EL-006, ADR-EL-001]
 evidence: []
@@ -85,12 +94,12 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 
 ## Acceptance criteria
 
-- [ ] a test matrix construct × flag on/off: every inventoried construct has a flag-off test (lowered from the model, or refused with its registered code) and a flag-on test (unchanged) — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] DRT agreement with Node on out-of-range index reads and on explicitly-`undefined` optional fields, flag off — the test file named in the handoff → exit 0
-- [ ] `grep -rn "compilerOption" packages/front/src` → no hit; no `a:compilerOption` id appears in any committed TSIR, report or digest
-- [ ] regenerated artifacts are fresh: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` (check-step 72), `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` (check-steps 74, 77), the digest (`packages/cli/test/verify.test.ts`), check-step 80 for the DRT pin → all pass
-- [ ] the census delta on qadi, `fixtures/apps` and generality is in the handoff; check-step `71-census-freshness` run alone → pass
-- [ ] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
+- [x] a test matrix construct × flag on/off: every inventoried construct has a flag-off test (lowered from the model, or refused with its registered code) and a flag-on test (unchanged) — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] DRT agreement with Node on out-of-range index reads and on explicitly-`undefined` optional fields, flag off — the test file named in the handoff → exit 0
+- [x] `grep -rn "compilerOption" packages/front/src` → no hit; no `a:compilerOption` id appears in any committed TSIR, report or digest
+- [x] regenerated artifacts are fresh: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` (check-step 72), `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` (check-steps 74, 77), the digest (`packages/cli/test/verify.test.ts`), check-step 80 for the DRT pin → all pass
+- [x] the census delta on qadi, `fixtures/apps` and generality is in the handoff; check-step `71-census-freshness` run alone → pass
+- [x] `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -149,3 +158,56 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
   - (B) Accept clause (e) on the flags-off corpus: amend T-P6-27 (or file follow-ups it depends on) to name the theorem losses in its acceptance and add `proof/TsLeanProofs/{FieldPathProject,FieldPathShape,PolicyRelationshipSignature,SimplifyPolicy}.lean`, the front/translate/CLI tests listed above, `test/support/specs-fixture.ts`, the digest and the DRT pin to touches (the DRT pin after T-P2-26 lands).
   - Either way the acceptance line `grep -rn "compilerOption" packages/front/src → no hit` should read `grep -rnw compilerOption`.
   - The branch `tsl/T-P6-27-clause-e-flag-types` holds the finished mechanism; resume from it once the decision is made.
+
+### 2026-12-01T08:20Z · wf18-impl-T-P6-27 (continued by wf25-impl-T-P6-27) · blocked → review
+- Did (owner decision option A, Instruction 7, plan commit 57637f4d): rebased onto `main` (spec/README Change History conflicts resolved twice, both entries kept, CCR-EL-266 now revision 1.266; EL-COMP-008 1.56 and EL-COMP-013 1.14 unchanged); `fixtures/tsconfig.json` sets `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`; the 4 `tsc` errors fixed with one non-null assertion per read: `json-get-by-path.ts#getByPathAt` `const part = parts[i]!`, `simplify-policy.ts#simplify` `flattened[0]!` (AllOf, AnyOf); `fixtures/README.md` 1.27: provenance row (how both fixtures now deviate from qadi) and the ratchet sentence; type baseline stays `[]`. TSIR goldens → Lean corpus → digest regenerated (twice: before and after T-P2-26 landed), verify report regenerated with the digest (T-P2-26 precedent), DRT pr pin re-pinned after T-P2-26 merged. DRT-agreement test `packages/translate/test/flag-dependent-types.test.ts` (new, registered in `SPAWNING_TESTS`): 220+ Node-vs-Lean `#guard` rows over the flags-off fixture `packages/front/test/fixtures/flag-dependent-types/` (out-of-range `xs[i]`/`s[i]` under `??`, `===`/`!==`, `!`, option return/argument; optional fields absent / explicit `undefined` / present under a value read and a spread update) plus a control. Front matrix gained `nullishRight` (`d ?? xs[i]` refused), `keysOfUnion` (optional property in the later union member) and a one-flag-on/one-off test.
+- Proof edits (each where the regenerated Lean moved a shape; every theorem kept, 0 removed):
+  - `proof/TsLeanProofs/FieldPathShape.lean`: `cb` is the emitted callback `pure (segment == TsLean.Array.getIndex q i)` (option comparison, no `getDM`); new helper lemma `some_beq_dec`; `everyIdxFromM_cb` simp set `[cb, hat, beq_dec]`; `shapeOf_reach` destructures `⟨segs, -, k, -, h⟩` (the terminal is a pure `let` now, no bind) and drops one bind step in the second branch; `shapeOf_of_split` simp set uses `some_beq_dec` instead of `Option.getDM_some, beq_dec`; module doc: `shapeOf` on an empty split no longer faults (out-of-range reads are `none`).
+  - `proof/TsLeanProofs/FieldPathProject.lean`: dropped the now-unused `Option.getDM` simp argument (linter warning only).
+  - `PolicyRelationshipSignature.lean`, `SimplifyPolicy.lean`: unchanged, build as is. Theorem counts main → branch: FieldPathProject 10 → 10, FieldPathShape 46 → 47 (+`some_beq_dec`), PolicyRelationshipSignature 16 → 16, SimplifyPolicy 31 → 31.
+- Digest claims part (`jq '{verdict, steps, summary, register, theorems}'`, `main` 58aa7626 vs branch): register `+a:nonNull.1`, `+a:nonNull.2` (the two `flattened[0]!` in `simplify`); summary theorems/proven 582 → 583, theoremsAboutNoDeclaration 112 → 113 (`TsLeanProofs.FieldPathShape.some_beq_dec`, PROVEN); verdict, steps, extracted 277 / refused 75 unchanged; no theorem leaves PROVEN, no register id removed.
+- DRT pin `.reports/tsl/drt/pr.json`: only the `tsirHash` of `apps/field-path-project.ts`, `apps/field-path-shape.ts`, `apps/simplify-policy.ts` moves; 107 declarations held, 0 rises, outside counts unchanged; DRT 20803 cases, divergences 0.
+- Census delta: qadi: none (`71-census-freshness` pass; qadi's own config has both flags on). `fixtures/apps`: no declaration changes status (manifest `refused` and `realmReliances` identical but for the 1-character span shift in `json-get-by-path.ts`); the Lean of `field-path-shape` (`samePath`, `isStrictPrefix`, `shapeOf`) and `field-path-project#grantsWhole` reads option-typed, `simplify` carries `a:nonNull.1/.2`. Generality (`node --experimental-strip-types scripts/tsl-census.mjs --corpus generality`, merge-base vs branch, not committed): extracted/refused counts identical in all 5 libraries (compare-versions 1/21, luxon 13/292, std-semver 15/114, tempo 5/220, zod 5/302); 5 already-refused declarations now carry `TSL-E246` (tempo 4, e.g. `src/common.ts#escapeTokens`; zod 1, `src/types.ts#floatSafeRemainder`), `TSL-E214` drops from 4 to 3 declarations.
+- Acceptance:
+  - matrix: `npx vitest run packages/front/test/flag-dependent-types.test.ts packages/front/test/project.test.ts` → exit 0, 2 files, 53 tests
+  - DRT agreement: `npx vitest run packages/translate/test/flag-dependent-types.test.ts tests/vitest-projects.test.ts` → exit 0 (4 + 7 tests)
+  - `grep -rnw compilerOption packages/front/src` → exit 1, no hit (deviation 3, `-rnw`, accepted by the owner); `grep -rln a:compilerOption fixtures/golden .reports packages/cli/test/golden lean/TsLeanCorpus` → exit 1
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical (both generators run twice: 0 files changed, deterministic); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 77-regeneration, 71-census-freshness, 80-drt-pr → each exit 0 (80 after the re-pin; before it, 3 stale modules, as expected)
+  - digest: `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` → exit 0, verdict pass, 583 PROVEN; `verify.test.ts` passes in the cli suite
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries; 240 links; 262 registered, 262 cited)
+  - `pnpm check` → deferred to §9 step 5
+- Pre-review gate (rebased tree; the last rebase onto 58aa7626 brought only spec/features changes, after which the generators' `--check`, spec scripts and check-plan were re-run): `npx vitest run packages/front` → 98 files, 7238 passed; `npx vitest run packages/translate` → 99 files, 1157 passed; `npx vitest run packages/cli` → 26 files, 836 passed; `tests/differential/{field-path-project,field-path-shape,json-get-by-path,simplify-policy}.differential.test.ts` → pass
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (4 warnings: append-only overlaps on spec/README.md, 008, fixtures/README.md; stale trackers by design); `node scripts/check-lean-axioms.mjs TsLeanCorpus TsLeanProofs` → exit 0, clean; `node scripts/check-fixture-types.mjs` → 0 diagnostics, baseline matches
+- Implementer mutations (each applied alone, `npx vitest run packages/front/test/flag-dependent-types.test.ts packages/front/test/project.test.ts`; 24 run, 24 killed, 0 survivors):
+  - M1 `lowerElementAccess` never consults the clause → killed by "an index read whose use takes `undefined` is option-typed…"
+  - M2 `indexReads` test inverted → same test
+  - M3 the TSL-E246 diagnostic not returned from `lowerElementAccess` → `elementInArithmetic` row
+  - M4 tuple guard removed → `tupleMember` row
+  - M5 already-admits-`undefined` guard removed → `optionElement` row
+  - M6 `useTakesAbsent` always true → `annotatedLocal` row; M7 always false → the option-typed test
+  - M8 parenthesis walk removed → `nullishParen` row
+  - M9 `!` not taken → `nonNull` row
+  - M10 `??` right operand taken → `nullishRight` row (added for it); M11 `??` not taken → the option-typed test
+  - M12 strict comparison not taken → `comparesElement` row
+  - M13 assignment falls through to the contextual type → `assignedLocal` row; M14 declaration initializer falls through → `annotatedLocal` row
+  - M15 contextual `T | undefined` not taken → `optionalArgument` row
+  - M16 key-presence check not consulted → `entriesOfOptional` row; M17 `optionalPresence` inverted in `lowerCall` → same
+  - M18 static `Object.*` operands not observed → `entriesOfOptional` row; M19 instance receiver not observed → `hasOwnPropertyOfOptional` row
+  - M20 the `optional` symbol fact ignored → `entriesOfOptional` row
+  - M21 the spread-merge clause-(e) refusal removed → `spreadMerge` row
+  - M22 `indexReads` reads `exactOptionalPropertyTypes`; M23 `optionalPresence` reads `noUncheckedIndexedAccess` → "each flag guards only its own constructs" (added for them)
+  - M24 only the first union member's properties read → `keysOfUnion` row (added for it; the checker orders union members by name, hence `RK | ZK`)
+  - not mutated, equivalent: the per-program `flagEvidence` cache (`WeakMap`); removing it recomputes the same value from the same program's options
+- Tree: 7b4910441c54b8ea2a49af0187f2e42c470a4f9a before the last rebase; branch rebased onto 58aa7626 (HEAD at commit time of this entry)
+- Baseline-only: not run (the full gate is the reviewer's)
+- Regenerated artifacts: TSIR goldens and Lean corpus (field-path-project, field-path-shape, policy-relationship-signature, simplify-policy, manifest, sourcemaps, Oracle files), digest, verify report, DRT pin
+- Flakes: none observed (loads 17 to 68 during the runs)
+- Evidence: worktree scratch `.tmp/` (`front-suite4.log`, `translate-suite3.log`, `cli-suite2.log`, `mutations.log`, `gen-census-branch.json`, `drt-repin.log`)
+- Deviations (§6.3, touches amended in this entry's commit; none overlaps an active task):
+  1. `packages/front/test/lower-panic.test.ts` (+ target `flag-dependent-types`): its "every contained read is reached" scan named the 5 new `certain(...)` reads of the clause; the flags-off fixture reaches them.
+  2. `packages/front/test/support/specs-fixture.ts`: it built a `LowerContext` with `program: undefined as never`; `flagEvidence` reads the program's options, so the fixture now passes the loaded program (specs.test.ts, spec-libcall-guard.test.ts).
+  3. `packages/translate/test/index-semantics.test.ts` + `fixtures/index-semantics/unchecked/input.ts` and `packages/translate/test/flow-conversions.test.ts` + `fixtures/flow-conversions/unchecked/input.ts`: their `unchecked/` projects (both flags off by design) asserted the old narrowing of an unchecked read; they now assert TSL-E246 for those declarations and keep the `xs[i]!` rows (more out-of-range rows added). The translator's `declaredIndexKeepsOption` path is no longer reached by a flags-off read the front end keeps (observation for a later cleanup, not changed here).
+  4. `packages/translate/test/fixtures/index-eval-order/input.ts`: a flags-off project for evaluation order (T-BLT-16); the 5 reads whose use needs the element carry `!` (every row indexes in range, so Node and Lean values are unchanged); the test is unchanged.
+  5. `.reports/tsl/verify/report.json` and `.reports/tsl/drt/pr.json`: regenerated with the digest (R3) and re-pinned after T-P2-26 merged, as Instruction 7 says.
+  6. `vitest.config.ts`: one `SPAWNING_TESTS` entry only (§8 shared array, not listed).
+- Open: none. / Next: reviewer §9 (the full gate; `train: ready` per §9.1 if the wave names the train).
