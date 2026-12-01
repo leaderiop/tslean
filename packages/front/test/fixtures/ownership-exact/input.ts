@@ -712,7 +712,7 @@ export const lrFlatBlock = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> =
     return [{ condition: r.condition, effect: r.effect }]
   })
 export const lrFlatElement = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule> => rs.flatMap<NotedRule>((r) => ({ condition: r.condition, effect: r.effect }))
-// The same arm under an option: the option's payload is a declared reference, so it stays refused too (T-FLOW-31).
+// The same arm under an option: the option's payload is a declared reference, classified with the type table (T-FLOW-31).
 export const lrFlatOptionElement = (rs: ReadonlyArray<Rule>): ReadonlyArray<NotedRule | undefined> =>
   rs.flatMap<NotedRule | undefined>((r): Rule | undefined => ({ condition: r.condition, effect: r.effect }))
 // A top-level gap (`(result).note`) over a literal holding a nested field READ of the same type on both sides: only

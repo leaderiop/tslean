@@ -75,6 +75,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/collection-constructors-annotated.test.ts",
   "packages/translate/test/empty-array-local.test.ts",
   "packages/translate/test/flatmap-result.test.ts",
+  "packages/translate/test/lambda-result-exactness.test.ts",
   "packages/translate/test/constant-calls-function.test.ts",
   "packages/translate/test/constant-initialiser-16.test.ts",
   "packages/translate/test/constant-initialiser-17.test.ts",

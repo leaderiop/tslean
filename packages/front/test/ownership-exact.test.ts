@@ -1464,6 +1464,11 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     // The gap is top-level (`(result).note`): the shallow reading, so the nested field read `h.r` (a `Rule` landing at
     // `Rule`) does not matter. The deep reading would refuse it as an unknown origin.
     ["lrMapNestedRead", "map: a top-level gap over a literal holding a nested field read of the same type"],
+    // A flatMap arm whose own result is a declared reference, at the top or under an option: the translator reads the
+    // calling type with the type table too, so the external is declared at the element (T-FLOW-31, C01.25; the Lean
+    // rows are `packages/translate/test/lambda-result-exactness.test.ts`).
+    ["lrFlatElement", "flatMap: a non-array arm typed at a declared reference (T-FLOW-31)"],
+    ["lrFlatOptionElement", "flatMap: a non-array arm typed at an option of a declared reference (T-FLOW-31)"],
   ])("%s (%s) is extracted: every returned value is exact at the lambda's own result type (T-FLOW-30)", async (name) => {
     const result = await enforcedResult()
     expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
@@ -1471,10 +1476,6 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
   })
 
   it.each([
-    // A flatMap arm whose own result is a declared reference keeps the refusal although its return is exact: the
-    // translator classifies the arm without the type table and would emit Lean that does not elaborate (T-FLOW-31).
-    ["lrFlatElement", "flatMap: a non-array arm typed at a declared reference, pending T-FLOW-31", WIDENS_ELEMENT],
-    ["lrFlatOptionElement", "flatMap: a non-array arm typed at an option of a declared reference, pending T-FLOW-31", WIDENS_ELEMENT],
     ["lrMapSpread", "a spread of the parameter into a wider record", WIDENS_ELEMENT],
     ["lrMapBlockMixed", "a block body whose LAST return is the parameter", WIDENS_ELEMENT],
     ["lrMapBlockMixedFirst", "a block body whose FIRST return is the parameter", WIDENS_ELEMENT],

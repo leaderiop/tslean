@@ -311,19 +311,6 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
   }
 }
 
-/** The lambdas passed to a `spread` callback position (`flatMap`) whose own result is a declared reference, at the top
- * or under an option. The translator classifies a `flatMap` arm WITHOUT the program's type table (`flattenedResult`
- * keeps the callback's own result for a reference), so it would declare the external at the callback's own result and
- * convert the callback to the call's element: Lean rejects the application. Such a lambda keeps the T-FLOW-21 refusal
- * until T-FLOW-31 passes the table (reproduced on the T-FLOW-30 branch: `rs.flatMap<NotedRule>((r) => ({ ... }))`). */
-function unclassifiedSpreadArms(expr: TsirExpr): readonly TsirExpr[] {
-  const call = builtinCallOf(expr)
-  if (call === undefined || (expr.k !== "libCall" && expr.k !== "extCall")) return []
-  if (!call.row.facts.callbacks.some((flow) => flow.spread !== undefined)) return []
-  const reference = (type: TsirType): boolean => type.k === "ref" || (type.k === "option" && reference(type.some))
-  return expr.args.filter((arg) => arg.k === "lambda" && arg.type.k === "fn" && reference(arg.type.result))
-}
-
 /** Whether a lambda landing at a function type `to` whose result is wider than its own (a `map<NotedRule>` /
  * `flatMap<NotedRule>` callback) holds no excess own key the conversion of its result could read (D-02 Decision 6,
  * R-Exact; T-FLOW-30, C01.24). The values that reach the callback's result are its returns (an expression body, each
@@ -900,8 +887,6 @@ export function analyzeExactness(
       reported.add(message)
       violations.push({ decl, code: "TSL-E305", message })
     }
-    const unclassifiedArms = new Set<TsirExpr>()
-    visit({ expr: (expr) => { for (const lambda of unclassifiedSpreadArms(expr)) unclassifiedArms.add(lambda) } })
     for (const site of sitesOf(decl)) {
       const found = nonRecordFlow(site.value.type, site.to, decls)
       if (found !== undefined) {
@@ -910,7 +895,7 @@ export function analyzeExactness(
       }
       const missing = missingOnWidening(site.value.type, site.to, decls)
       if (missing === undefined || flowExact(site.value, undefined, missing.nested ? deepCtx : shallowCtx)) continue
-      if (!unclassifiedArms.has(site.value) && lambdaReturnsExact(site.value, site.to, shallowCtx, deepCtx)) continue
+      if (lambdaReturnsExact(site.value, site.to, shallowCtx, deepCtx)) continue
       const target = describeType(site.to, decls)
       report(`widening of ${describeValue(site.value)} to ${target} reads \`${missing.path}\`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)`)
     }
