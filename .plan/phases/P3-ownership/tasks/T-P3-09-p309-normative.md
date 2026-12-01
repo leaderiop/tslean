@@ -3,7 +3,7 @@ id: T-P3-09
 title: "Normative layer for ADR-EL-012"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P3-09
 claimed_at: 2026-12-01T06:12:29Z
 size: S
