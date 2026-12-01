@@ -3,7 +3,7 @@ id: T-TRK-40
 title: "The generality census gets a pnpm check staleness gate (check-step 88, `tsl-census.mjs --corpus generality --check`), is refreshed, and joins the D-11 regenerated class (REGENERATED, PROTOCOL §8) under D-14"
 phase: TRK
 lane: process
-status: in-progress
+status: blocked
 owner: wf20-impl-T-TRK-40
 claimed_at: 2026-12-01T06:16:40Z
 size: S
@@ -110,15 +110,15 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
 - **Kept unchanged (regression guards):** `tests/census-generality.test.ts` (`censusCheck`), the D-11 cases of `tests/check-plan.test.ts`, `packages/cli/test/drt-gate.test.ts`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/census-generality-fresh.test.ts tests/check-plan.test.ts tests/census-generality.test.ts` → exit 0.
-- [ ] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` (T-TRK-39) → exit 0 on the branch, and exit 1 after a one-byte edit of `report.md` (restored afterwards); the wall time is in the handoff.
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (D-11 R2 for this task: generator `node scripts/tsl-census.mjs --corpus generality`, gate check-step 88).
-- [ ] Generator determinism: two runs of `node scripts/tsl-census.mjs --corpus generality` leave `.reports/tsl/census/generality/` byte-identical (`git diff --exit-code` after the second run).
-- [ ] `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → the `REGENERATED` entry and the §8 table row.
-- [ ] `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
-- [ ] Mutations M1 to M5 each killed, listed in the handoff.
+- [x] `npx vitest run tests/census-generality-fresh.test.ts tests/check-plan.test.ts tests/census-generality.test.ts` → exit 0.
+- [x] `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` (T-TRK-39) → exit 0 on the branch, and exit 1 after a one-byte edit of `report.md` (restored afterwards); the wall time is in the handoff.
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (D-11 R2 for this task: generator `node scripts/tsl-census.mjs --corpus generality`, gate check-step 88).
+- [x] Generator determinism: two runs of `node scripts/tsl-census.mjs --corpus generality` leave `.reports/tsl/census/generality/` byte-identical (`git diff --exit-code` after the second run).
+- [x] `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → the `REGENERATED` entry and the §8 table row.
+- [x] `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+- [x] Mutations M1 to M5 each killed, listed in the handoff.
 - [ ] `pnpm check` exits 0 (reviewer, §9 step 5). The diff touches `scripts/**`, so §7 exception (a) applies: the implementer runs the full check once too.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - `pr.json` and the qadi census are **not** admitted (D-14 §2). Do not add `.reports/tsl/census/**` or any `.reports/tsl/drt/*` path to `REGENERATED`.
@@ -133,3 +133,43 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T06:25Z · wf20-impl-T-TRK-40 · in-progress → blocked
+- **Blocked by T-P6-28 (in flight, owner wf18-impl-T-P6-28; it holds `vitest.config.ts` in `touches`).** Unblocking condition: T-P6-28 is `done` (or drops `vitest.config.ts`); then a §6.3 amendment adds `vitest.config.ts` to this task's `touches` and one `SPAWNING_TESTS` entry `"tests/census-generality-fresh.test.ts"` (alphabetical, before `tests/check-extract-callers.test.ts`), plus a plan commit on `main` that orders T-TRK-29 (open `.tasks` task, also lists `vitest.config.ts`; V8) after this task (`T-TRK-29.depends_on += T-TRK-40`). Everything else is done and committed.
+- **Plan error (§10, evidence).** Deliverable 2 says the injected-spawn test "is not a spawning test and `vitest.config.ts` does not change". That is wrong: `tests/vitest-projects.test.ts` rule (d) is textual and follows relative imports, so any test that imports a step module containing `node:child_process` (and the word `spawn`) must be in `SPAWNING_TESTS`, whether or not it spawns. Measured: `npx vitest run tests/vitest-projects.test.ts` → 1 failed: "(d) ... tests/census-generality-fresh.test.ts (reaches a child-process API via tests/census-generality-fresh.test.ts): add it to SPAWNING_TESTS in vitest.config.ts". The precedent for step tests is the same (`tests/check-step-10-adapter.test.ts`, `tests/check-extract-callers.test.ts` are listed). Hiding the import from the detector (non-literal dynamic import, renamed option) would weaken a gate (§11.4), so I did not. Probe: with the one-line entry applied locally (not committed, reverted) `npx vitest run tests/vitest-projects.test.ts tests/census-generality-fresh.test.ts` → 11 passed. The change is membership-only, so §7 exception (b) does not apply to it (exception (a) applies anyway: the diff touches `scripts/**`).
+- **Census-input note for the merger.** T-P6-28 changes `packages/front/src/mono.ts` (instance ids), which may move the generality census. Whichever lands second regenerates `.reports/tsl/census/generality/**` (R4, last after TSIR goldens → Lean corpus → digest); T-P6-28 does not list the glob, so if it lands after this gate it needs a §6.3 amendment for it.
+- Did:
+  - `scripts/check-steps/88-census-generality-fresh.mjs`: `title` names the generality census; `run({ spawn })` runs `node scripts/tsl-census.mjs --corpus generality --check` (exported `CENSUS_ARGV`) from the repository root, passes the child's exit through (`null` → 1), throws a spawn error, writes nothing; comment keeps the "skipping gracefully" exit 0 with no corpus.
+  - `tests/census-generality-fresh.test.ts` (4 cases, injected spawn): title; argv exactly the generator with `--check`, cwd = repo root, one call; exit codes 1 and 4 pass through, null → 1; a spawn error throws. Red first: before the module existed the file failed to load (1 failed file, no tests).
+  - Census regenerated (`node scripts/tsl-census.mjs --corpus generality` on `main` @ 394b1234, i.e. after T-P6-01b's merge).
+  - `REGENERATED` gains `{ glob: ".reports/tsl/census/generality/**", generator: "node scripts/tsl-census.mjs --corpus generality", gate: "check-step 88" }`, last; the comment names D-14. `tests/check-plan.test.ts`: the six-globs case is now seven (and pins the entry); new V8 case: two open `.tasks` fixtures sharing `.reports/tsl/census/generality/census.json` (or the glob vs the file) → no error; sharing `.reports/tsl/census/qadi.json` → "unordered overlap".
+  - PROTOCOL §8: the table row (glob, generator, `check-step 88 (\`--check\`)`); the "class is **closed**" sentence cites D-11 and D-14. No other wording changed.
+  - `spec/process/definitions-of-done.md` revision 1.110: merge-gate row 50 (modelled on row 49) and a Change History entry citing CCR-EL-264; `spec/README.md` revision 1.262 Change History entry CCR-EL-264 (reserved in the claim commit).
+- Census delta against `main` (before = committed on `main`, after = this branch):
+  - libraries 3 → 5 (measured 3 → 5): + std-semver@f834d02, + tempo@e80e7f2 (T-P6-01b's re-admission);
+  - totals: declarations 617 → 949, extracted 19 → 39, typeOnly 16 → 34, reexport 21 → 118, refused 561 → 758; values extracted/emitted/refused 19/17/2 → 39/37/2; types emitted 4 → 8; TSL-C3 3.08 % → 4.11 %; value translation 89.47 % → 94.87 %;
+  - per library: compare-versions 21/1/14 unchanged; luxon 292/13/278 unchanged; zod 304/5/269 → 302/5/267 (the drift D-14 measured); std-semver 114/15/69 new; tempo 220/5/130 new;
+  - top-10 construct gaps before: 1 E100 `any` 162 · 2 E122 generic 87 · 3 E107 class 66 · 4 E121 heritage 50 · 5 E103 no common tag 28 · 6 E208 regex literal 25 · 7 E105 unresolved conditional 20 · 8 E103 union of primitive members 17 · 9 E121 member neither readonly field nor method 13 · 10 E111 unresolved substitution 10;
+  - after: 1 E100 `any` 164 (3 libs) · 2 E122 generic 86 · 3 E107 class 66 · 4 E103 union of primitive members 50 (3 libs) · 5 E121 heritage 50 · 6 E103 no common tag 32 · 7 E208 regex literal 31 (5 libs) · 8 E123 union of null/object/primitive/undefined 28 · 9 E230 overloaded function 22 · 10 E103 union of object, primitive members 21.
+- Acceptance:
+  - Instruction 1: `node scripts/tsl-census.mjs --corpus generality --check` on the rebased tree (before regeneration) → exit 1, both files stale, wall 5.95 s (load 12.4).
+  - Instruction 3: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 1 on the stale tree (7.58 s wall); after regeneration → exit 0, "all steps passed", 6.68 s / 6.72 s wall. Budget check (Instruction 4): ≈ 7 s ≪ 60 s, so the `REGENERATED` entry stands.
+  - `npx vitest run tests/census-generality-fresh.test.ts tests/check-plan.test.ts tests/census-generality.test.ts` → exit 0 (4 + 189 + the census-generality cases passed).
+  - step 88 after a one-byte append to `report.md` → exit 1 ("report.md is stale"), restored.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+  - determinism: a second `node scripts/tsl-census.mjs --corpus generality` → `git diff --exit-code --stat .reports/tsl/census/generality/` exit 0.
+  - `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → `scripts/check-plan.mjs:42` (the entry) and `.plan/PROTOCOL.md:189` (the row).
+  - `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (44 rows / 31 modules agree; 258 registered, 258 cited).
+  - `node scripts/check-plan.mjs` → exit 0 (warnings only: the pre-existing T-P2-16/T-P3-09 active overlap and the branch-stale trackers). `--write` in the worktree, then discarded: `.tasks/TRACKER.md` §10 lists `.reports/tsl/census/generality/**` with `check-step 88`; no V8/V9/V10 finding on that glob.
+  - `pnpm check` exits 0: not run (blocked before review; §7 exception (a) applies, so the implementer's single full run is due once unblocked).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; check-steps `10-plan-lint`, `11-dod-table`, `88-census-generality-fresh` (one `run-check --step` each, TSL_PARTIAL_OK=1) → exit 0 each. No package under `packages/` is touched. **Red:** `tests/vitest-projects.test.ts` rule (d), the blocker above.
+- Mutations (each applied once, restored):
+  - M1 step drops `--check` → `census-generality-fresh` "runs exactly ... --check" fails;
+  - M2 step returns 0 whatever the exit → "the generator's exit code is the step's" fails;
+  - M3 `REGENERATED` entry removed → "lists exactly the seven regenerated globs" and "exempts the generality census (D-14)" fail;
+  - M4 PROTOCOL §8 row removed → "lists exactly the seven ... names each glob and generator in §8" fails;
+  - M5 one byte appended to `report.md` → `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` exit 1 ("report.md is stale");
+  - extra: spawn-error throw removed → "a spawn error throws" fails; `?? 1` → `?? 0` → the exit-code case fails; `cwd` dropped → the argv case fails.
+- Instruction 7 (for the merger, D-14 §4): after the merge, add the R2 line ``node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)`` to the non-active tasks listing the glob: T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33 (all `todo` on 2026-12-01; none active).
+- `git diff --stat main...HEAD`: only `touches` paths plus this task file; no tracker edits.
+- Branch: `tsl/T-TRK-40-census-generality-gate` (worktree `../tsl-T-TRK-40`).
