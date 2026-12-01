@@ -3,7 +3,7 @@ id: T-P6-28
 title: "`ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-28
 claimed_at: "2026-12-01T05:38:46Z"
 size: M
@@ -66,10 +66,10 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 ## Acceptance criteria
 
 
-- [ ] (from T-P0-65, merged) the T-P0-65 probe (`export const idg = <T,>(x: T): T => x` called as `idg<Rule>(r)`, plus a generic instantiated at a union and at an array of records) extracts with `ts-lean extract --out` (exit 0), every instance id is a valid `DeclId` (encoding deterministic and injective, no `#` in the key), and `ts-lean translate --tsir` reads the output
-- [ ] the minimised valita fixture extracts with located outcomes and no exception — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] the crash-freedom test over `fixtures/generality/*` → exit 0 (its file named in the handoff)
-- [ ] the pool sweep (step 3) is in the handoff, one line per library
+- [x] (from T-P0-65, merged) the T-P0-65 probe (`export const idg = <T,>(x: T): T => x` called as `idg<Rule>(r)`, plus a generic instantiated at a union and at an array of records) extracts with `ts-lean extract --out` (exit 0), every instance id is a valid `DeclId` (encoding deterministic and injective, no `#` in the key), and `ts-lean translate --tsir` reads the output
+- [x] the minimised valita fixture extracts with located outcomes and no exception — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] the crash-freedom test over `fixtures/generality/*` → exit 0 (its file named in the handoff)
+- [x] the pool sweep (step 3) is in the handoff, one line per library
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -91,3 +91,35 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 
 ### 2026-12-01T04:53Z · orchestrator · todo (plan amendment, PROTOCOL §6.3)
 - T-P0-65 merged into this task (same `mono.ts` defect): its deliverables (an injective, `#`-free instance key for every type argument; a decode test over a record, a union and an array of records) and its probe acceptance are added here; touches += T-P0-65's test file and fixture dir. T-P0-65 is dropped.
+
+### 2026-12-01T06:03Z · wf18-impl-T-P6-28 · claimed → in-progress → review
+- Claim (`b29adf09`): `check-plan --write` refused the bare claim with D-01 V10 (`T-TRK-29 … touches vitest.config.ts of in-flight T-P6-28; add it to depends_on`). The claim commit therefore also adds `T-P6-28` to T-TRK-29's `depends_on` (T-TRK-29's filing text: "If check-plan names another overlap on the day of the claim, add the edge"). That is the only edit outside this task file in the claim; reviewer, please confirm.
+- Step 1 (repro, minimised). On main, the pinned valita sources (`.tmp/p6dec/replace/valita`, `badrap/valita@87b62bb68c4cb221e49ecc496f24e6f9fd935371`) crash at `["modules"][0]["functions"][0]["id"]`. Minimised source = `packages/front/test/fixtures/valita-instance-id/input.ts`: the `InputType` alias (8 string literals) + `function dedup<T>(arr: T[]): T[] { return [...new Set(arr)] }` + `export function expectedTypesOf(expectedTypes: InputType[]): InputType[] { return dedup(expectedTypes) }`. Produced id on main: `v:packages/front/test/fixtures/valita-instance-id/input.ts#dedup__ref(t:packages/front/test/fixtures/valita-instance-id/input.ts#EnumArrayBigintBooleanNullNumberObjectStringUndefined)`. The 3-line repro in Why also crashed on main (exit 1, SchemaError at `…["callee"]`). It now exits 0 with `v:src/index.ts#id__ref(t:src/index.ts%23Box)`.
+- Step 2 (fix, `packages/front/src/mono.ts` `encodeTypeInstance`). Every free string in the key (type id, literal, lib model id, opaque origin fields) goes through `keyAtom`, which percent-encodes `%` `#` `(` `)` `,` `;`. The key therefore has no `#`, and every term is self-delimiting, so the `_`-joined tuple key is injective. Two non-injective cases on main also fixed: `fn` dropped `throws` and `rest` (now `fn[r](params[;throws]);result`), and `opaque` kept only `origin.k` (now every origin field). Keys without those characters are unchanged (`str`, `lit("x")`, `lit(1)`, `fn(num);str`, `rotup(num,str)`, and the corpus's `permissionKey__str_str`). The scratch probe escaped only the first `#` of a `ref`. A literal `"a#b"` also crashed (`idg__lit("a#b")`, covered by the instance-id-schema fixture). Spec 005 does not define the instance key, so there is no spec or CCR change.
+- Scope amendments (§6.3; checked: no in-flight task touches either path). `packages/front/test/mono-defaults.test.ts` pins `#EnumAB` / `#RecordA-…` inside instance names (now `%23`; the test decodes the key back to the type id with `decodeURIComponent`). `.reports/tsl/census/qadi.json`: check-step 71-census-freshness failed after the fix. The census records the instance `foldExplanationCases__ref(t:packages/core/src/Explanation.ts#Piece)`, now `…%23Piece`. It was regenerated with `node --experimental-strip-types scripts/tsl-census.mjs` (qadi HEAD = recorded `a3ac039a`, `packages/core` clean). The delta is that one line; counts are unchanged (47/986 extracted, 691 refused). `qadi-e2e.json` (not gated) holds no `ref` instance and is unchanged. The generality census holds no instance with an escaped character.
+- Step 3, pool sweep (`ts-lean extract -p <clone>/tsconfig.ts-lean.json --out .tmp/pool-<lib> --json`, scratch clones in `.tmp/p6dec/replace/`, branch code):
+  - @std/semver (`f834d02`): exit 1, stderr empty, 114 decls: 15 extracted, 69 refused, 5 type-only, 25 re-exports
+  - @std/datetime (`f834d02`): exit 1, stderr empty, 59 decls: 27 extracted, 17 refused, 8 type-only, 7 re-exports
+  - @formkit/tempo (`e80e7f2`): exit 1, stderr empty, 220 decls: 5 extracted, 130 refused, 13 type-only, 72 re-exports
+  - valita (`87b62bb6`): exit 1, stderr empty, 141 decls: 18 extracted, 117 refused, 2 type-only, 4 re-exports (was: uncaught SchemaError)
+  - jsonc-parser (`de0d2fd7`): exit 1, stderr empty, 66 decls: 6 extracted, 52 refused, 8 type-only
+- Acceptance:
+  - T-P0-65 probe (`packages/front/test/fixtures/instance-id-schema/input.ts`: `idg<Rule>(r)`, `idg` at the union `Shape`, at `readonly Rule[]`, and at `"a#b"`): `ts-lean extract -p …/instance-id-schema/tsconfig.json --out .tmp/probe-out` → exit 0 (10 declarations, 8 extracted, 0 refused); `ts-lean translate --tsir .tmp/probe-out --out .tmp/probe-lean --namespace ProbeP628` → exit 0 (12 declarations translated, 0 refused; e.g. `def «idg__ref(t:input.ts%23Rule)»`). Ids and decode: `npx vitest run packages/front/test/instance-id-schema.test.ts` → 5 passed (one-`#` ids, `decodeTsirProgram` before and after `writeProgram`; `encodeTypeInstance` #-free, injective over 38 adversarial types, deterministic)
+  - valita fixture: `npx vitest run packages/front/test/valita-instance-id.test.ts` → exit 0, 1 passed (decodes, every outcome has a span, instance `dedup__ref(t:…%23Enum…Undefined)`)
+  - crash freedom: `packages/cli/test/extract-crash-freedom.test.ts` (in `SPAWNING_TESTS`): `npx vitest run tests/vitest-projects.test.ts packages/cli/test/extract-crash-freedom.test.ts` → exit 0, 15 passed. It covers the 5 committed `fixtures/generality/*` trees (discovered by `tsconfig.ts-lean.json`) and the 2 regression fixtures, through the real CLI with `--out --json`. Exit 0/1 needs the JSON report, the summary line, every outcome located and the `--out` directory decoding (`decodeGoldens`). Exit 2 needs a `projectErrors` report. A Node stack on stderr fails. With main's `mono.ts` it fails on valita-instance-id and instance-id-schema (2 failed, 6 passed).
+  - pool sweep: above
+  - `pnpm check`: deferred to §9 step 5 (reviewer). No §7 exception applies: the diff touches no `scripts/**`, `package.json`, lockfile, lakefile or `schema.ts`, and `vitest.config.ts` only gains one `SPAWNING_TESTS` entry.
+- Cheap gates (branch rebased on main `90c61118`): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (575 valid; stale-tracker warnings only, by design on a branch).
+- Pre-review gate: `npx vitest run packages/front` → exit 0 (99 files, 7208 tests); `npx vitest run packages/cli tests/vitest-projects.test.ts` → exit 0 (28 files, 851 tests). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness → exit 1 before the census regeneration, exit 0 after; 71-tsir-determinism → 0; 72-tsir-goldens → 0 (goldens unchanged); 73-assumptions → 0; 74-corpus-lean → 0 (corpus Lean unchanged).
+- Implementer mutations (mutation → killing test; all 11 killed):
+  - M1 `keyAtom` returns its input → instance-id-schema (4 tests), valita-instance-id, extract-crash-freedom (valita-instance-id, instance-id-schema)
+  - M2 `#` not escaped → instance-id-schema ("no key carries a `#`", ids, decode), valita-instance-id
+  - M3 `%` not escaped → instance-id-schema "distinct type arguments get distinct keys" (`lit("a#b")` vs `lit("a%23b")`)
+  - M4 `(` `)` `,` not escaped → "distinct keys" (a `ref` payload `X),ref(t:b.ts#Y`)
+  - M5 `;` not escaped → "distinct keys" (`lib` model `…;num` vs model + arg; `opaque` package `p;m`/`n` vs `p`/`m;n`). It first survived because the lib pair did not collide; the pair was fixed and the opaque pair added.
+  - M6 `fn` throws dropped, M7 `fn` rest dropped, M8 `opaque` kind only, M11 `lib` model not escaped → "distinct keys" (M11 also "no `#`")
+  - M9 `lit` not escaped → "no `#`", ids, decode (the `"a#b"` instance)
+  - M10 `ref` not escaped → the same 7 tests as M1
+- Open (for the orchestrator; not filed, outside touches):
+  - (a) `packages/cli/src/commands/extract.ts` catches any non-`ProjectRefused` error from `extractTypeValid`/`tsirGoldenFiles` and reports it as `extract: project refused: <message>`, exit 2. A planner or front-end defect thrown there would look like a project refusal (the C09.51 / T-CHK-48 catch-all pattern). The crash-freedom test fails that case (exit 2 without `projectErrors`), but the catch-all stays.
+  - (b) An instance id `v:<rel>#g__str` can still equal a user declaration literally named `g__str` in the same module. That is global id uniqueness, not key injectivity, and was not checked here.
