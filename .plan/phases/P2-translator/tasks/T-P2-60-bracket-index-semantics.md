@@ -3,7 +3,7 @@ id: T-P2-60
 title: "Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf17-impl-T-P2-60
 claimed_at: "2026-12-01T01:34:24Z"
 size: S
@@ -50,7 +50,7 @@ Found by T-P4-07 (the DRT mutation check), 2026-09-30. `emitIndex` (`packages/tr
 - [x] a translator test: `(xs: number[]) => xs[-1]` and `xs[NaN]` translate to calls answering `undefined` (none)
 - [x] grid rows for the new facade functions agree with Node
 - [x] `node scripts/drt-mutation.mjs` exits 0 (equivalence register updated)
-- [ ] `pnpm check` exits 0 (deferred to §9 step 5)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5: exit 0, baseline-only)
 - [x] (not applicable: no corpus TSIR change) `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
@@ -85,3 +85,11 @@ Found by T-P4-07 (the DRT mutation check), 2026-09-30. `emitIndex` (`packages/tr
 - `git diff --stat main...HEAD`: 3 files (the task file, `index-semantics.test.ts`, `fixtures/index-semantics/input.ts`), all inside touches; no tracker edited.
 - Note for the reviewer: `.lake/.lake/` (untracked) is an artefact of copying `.lake` into an existing dir; not committed.
 - Open: none.
+
+### 2026-12-01T07:10Z · wf17-rev-T-P2-60 · review → done (approved)
+- §9.1 diff: 3 files (task file, `index-semantics.test.ts`, `fixtures/index-semantics/input.ts`), all inside touches; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Deviations judged against the code, not the log: (1) touches narrowing accepted: `emitIndex` (`expr.ts` `fn = … "TsLean.JsString.get" : "TsLean.Array.getIndex"`) already has bracket semantics since T-BLT-13, `atIndex`/`atIdx` appear only in the `Array.at`/`String.at` rows of `facade.ts`, `lean/TsLean/Array.lean` `getIndex` goes through `canonicalIndex?`; widening touches would only have forced V10 edges for no change. (2)/(3) no expr.ts/Lean/grid/corpus/pin change: correct, the Deliverables already exist (check-step 49 reports GridArray/GridString up to date). (4) `.lake/.lake/` untracked, not committed: fine.
+- Acceptance re-run: `npx vitest run packages/translate/test/index-semantics.test.ts` → 3 passed; check-step 49 (`49-lean-grids.mjs`) → exit 0; `node scripts/drt-mutation.mjs` → exit 0, 344 mutants, killed 307, survived 0, equivalent 6, uncompared 28, outside-only 1, unreachable 2, errors 0, score 100 %; `simplify:const-1:1` and `:const-1:3` killed (outside-drift `fail:unsupported 0 -> 11` / `0 -> 9`), no register change needed (`.reports/tsl/drt/mutation.json` rewrite restored, not committed); pr.json re-pin not applicable (no corpus TSIR change; check-step 80 passed in the full run).
+- Reviewer mutations (independent): `expr.ts` `lit` null-NaN branch → `int 0`: survived, the branch is not the path of `NaN` (an identifier lowered to the `lib:es/NaN#value` constant, printed by `leanNumLiteral`), so not a gap; `print.ts` `leanNumLiteral` NaN → `(TsLean.JsNum.int 0)` → killed by "every row agrees with Node" (Probe.lean:392, the new `nanLit` guard; the pre-existing NaN rows pass NaN through the test's own `num()` and would not see this); fixture `s[NaN]` → `s.at(NaN)` with the strNanLit pins removed → killed (`not.toContain("atIdx")`). All restored; `git status` clean.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (551 valid, stale-tracker warning by design); `npx vitest run packages/translate` → 96 files, 1155 tests passed.
+- §9.5: rebased onto main 50bb58d4 (no conflict); R4: no regenerated artifact listed, nothing to regenerate. Full `pnpm check` once on c742185b (load 23.9 at start, §14 guard) → exit 0, `run-check: all steps passed`, 3 failed / 12385 passed: only the 3 KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes.
