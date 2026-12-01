@@ -423,5 +423,4 @@ Sizes: S = 131, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
-| [T-FLOW-31](../.tasks/epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `claimed` | wf31-impl-T-FLOW-31 | `packages/translate/src/library-args.ts`, `packages/translate/src/program.ts`, `packages/translate/src/expr.ts`, `packages/front/src/ownership/exact.ts`, `packages/front/test/ownership-exact.test.ts`, `packages/front/test/fixtures/ownership-exact/**`, `packages/translate/test/lambda-result-exactness.test.ts`, `packages/translate/test/fixtures/lambda-result-exactness/**` |
 | [T-VAL-EXIT](../.tasks/epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf31-impl-T-VAL-EXIT | `.tasks/reports/VAL-exit.md`, `.plan/GLOSSARY.md` |
