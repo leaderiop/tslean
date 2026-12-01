@@ -464,7 +464,7 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
     expect(status.get("tables.ts#TABLE")).toEqual({ status: "extracted", codes: [] })
     expect(status.get("tables.ts#tableVal")).toEqual({ status: "extracted", codes: [] })
     // Every table some code can hand to a write stays refused, and so does its reader (Node differs from the initializer).
-    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_NEW", "newVal"]] as const) {
+    for (const [table, reader] of [["SINK", "sinkVal"], ["T_ARG", "argVal"], ["T_CB", "cbVal"], ["T_NEST", "nestVal"], ["T_W", "wVal"], ["T_C", "cVal"], ["T_D", "dVal"], ["T_ARR", "arrVal"]] as const) {
       expect(status.get(`tables.ts#${table}`), table).toEqual({ status: "refused", codes: ["TSL-E244"] })
       expect(status.get(`tables.ts#${reader}`), reader).toEqual({ status: "refused", codes: ["TSL-E217"] })
     }

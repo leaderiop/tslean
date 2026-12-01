@@ -40,8 +40,8 @@ const T_D: { a: number } = { a: 1 }
 { [T_D.a] = [8] }
 export const dVal = (n: number): number => T_D.a + n
 
-// Not an object literal: the initializer may return an object other code
-// holds, so the table is counted as before (conservative).
-const T_NEW: Record<string, number> = Object.fromEntries([["a", 1]])
-{ SINK.n += T_NEW["a"] ?? 0 }
-export const newVal = (n: number): number => (T_NEW["a"] ?? 0) + n
+// Not an object literal (here an array literal): counted as before
+// (conservative; only an object literal of data properties is judged).
+const T_ARR: readonly number[] = [1, 2]
+{ SINK.n += T_ARR[0] ?? 0 }
+export const arrVal = (n: number): number => (T_ARR[0] ?? 0) + n

@@ -82,6 +82,9 @@ interface Summary {
   /** Modules whose every declaration the code can reach (a namespace object
    * used as a value, a dynamic import, `export *`). */
   readonly modules: Set<string>
+  /** The refs the code may hand to a write as an object: every use but a read
+   * of a primitive out of it (T-P0-69, `inertUse`). */
+  readonly escapes: Set<string>
 }
 
 /** The member NAMES of the catalogue's rows (`@ts-lean/tsir/builtins`): this analysis runs on the
@@ -341,7 +344,7 @@ class ModuleInitAnalysis {
   private summary(unit: Unit): Summary {
     const known = this.summaries.get(unit.key)
     if (known !== undefined) return known
-    const summary: Summary = { writes: false, universal: false, unreadable: false, refs: new Set(), modules: new Set() }
+    const summary: Summary = { writes: false, universal: false, unreadable: false, refs: new Set(), modules: new Set(), escapes: new Set() }
     this.summaries.set(unit.key, summary)
     try {
       this.scan(unit.node, summary, false)
@@ -823,7 +826,112 @@ class ModuleInitAnalysis {
       return
     }
     const symbol = certain(() => this.adapter.symbolAt(identifier))
-    if (symbol !== undefined) this.symbolReference(symbol, out)
+    if (symbol !== undefined) this.symbolReference(symbol, out, !this.inertUse(identifier))
+  }
+
+  /** A use of a name that never hands the object it holds to other code (T-P0-69): its
+   * declared name or an import/export specifier (a binding; each use of the alias is judged
+   * on its own), `typeof`, the right of `in`, the base of a read whose value is a primitive
+   * (no write target), or an argument of a built-in or package call that returns a primitive
+   * or an array of primitives, is no mutator and takes no function. Anything else is an
+   * escape: the code can hand the object to a write. */
+  private inertUse(identifier: Node): boolean {
+    const parent = identifier.parent
+    if (parent === undefined) return false
+    if (parent.kind === SyntaxKind.VariableDeclaration && same((parent as unknown as { readonly name: Node }).name, identifier)) return true
+    if (parent.kind === SyntaxKind.ImportSpecifier || parent.kind === SyntaxKind.ExportSpecifier || parent.kind === SyntaxKind.ImportClause) return true
+    let use: Node = identifier
+    let at: Node | undefined = parent
+    while (at !== undefined && isWrapper(at)) {
+      use = at
+      at = at.parent
+    }
+    if (at === undefined) return false
+    switch (at.kind) {
+      case SyntaxKind.TypeOfExpression:
+        return true
+      case SyntaxKind.BinaryExpression: {
+        const view = at as unknown as { readonly right: Node; readonly operatorToken: Node }
+        return view.operatorToken.kind === SyntaxKind.InKeyword && same(view.right, use)
+      }
+      case SyntaxKind.PropertyAccessExpression:
+      case SyntaxKind.ElementAccessExpression:
+        return same((at as unknown as { readonly expression: Node }).expression, use) && this.primitiveRead(at)
+      case SyntaxKind.CallExpression:
+        return (at as unknown as { readonly arguments: readonly Node[] }).arguments.some((arg) => same(arg, use)) && this.inertCall(at)
+      default:
+        return false
+    }
+  }
+
+  /** A read whose value is a primitive and which is no write target (an assignment,
+   * `++`/`--`, `delete`, a `for…in/of` target, or an element of a literal, which may be a
+   * destructuring target). */
+  private primitiveRead(access: Node): boolean {
+    let use: Node = access
+    let at = access.parent
+    while (at !== undefined && isWrapper(at)) {
+      use = at
+      at = at.parent
+    }
+    if (at === undefined) return false
+    switch (at.kind) {
+      case SyntaxKind.BinaryExpression: {
+        const view = at as unknown as { readonly left: Node; readonly operatorToken: Node }
+        if (view.operatorToken.kind >= SyntaxKind.FirstAssignment && view.operatorToken.kind <= SyntaxKind.LastAssignment && same(view.left, use)) return false
+        break
+      }
+      case SyntaxKind.PrefixUnaryExpression:
+      case SyntaxKind.PostfixUnaryExpression: {
+        const op = (at as unknown as { readonly operator: SyntaxKind }).operator
+        if (op === SyntaxKind.PlusPlusToken || op === SyntaxKind.MinusMinusToken) return false
+        break
+      }
+      case SyntaxKind.DeleteExpression:
+      case SyntaxKind.ArrayLiteralExpression:
+      case SyntaxKind.ObjectLiteralExpression:
+      case SyntaxKind.PropertyAssignment:
+      case SyntaxKind.ShorthandPropertyAssignment:
+      case SyntaxKind.SpreadElement:
+      case SyntaxKind.SpreadAssignment:
+        return false
+      case SyntaxKind.ForInStatement:
+      case SyntaxKind.ForOfStatement:
+        if (same((at as unknown as { readonly initializer: Node }).initializer, use)) return false
+        break
+      default:
+        break
+    }
+    const type = certain(() => this.adapter.typesAt([access]))[0]
+    return type !== undefined && this.isPrimitive(type)
+  }
+
+  /** A call of a built-in or package function that is no mutator, takes no function (a
+   * callback could get the argument as `this`) and returns a primitive or an array of
+   * primitives (so it returns no argument object). A package function neither writes nor
+   * retains a user value handed to it (EL-COMP-007 §9). */
+  private inertCall(call: Node): boolean {
+    const view = call as unknown as { readonly expression: Node; readonly arguments: readonly Node[] }
+    const callee = strip(view.expression)
+    const member = callee.kind === SyntaxKind.PropertyAccessExpression ? textOf((callee as unknown as { readonly name: Node }).name) : textOf(callee)
+    if (member === undefined || MUTATING_NAMES.has(member) || buildsCode(member, callee)) return false
+    const origin = certain(() => resolveOrigin(this.adapter, this.program, callee))
+    if (origin === undefined || (origin.k !== "lib" && origin.k !== "package")) return false
+    const types = certain(() => this.adapter.typesAt([...view.arguments, call]))
+    if (types.length !== view.arguments.length + 1 || types.some((type) => type === undefined)) return false
+    const result = types[types.length - 1] as TypeRef
+    if (types.slice(0, -1).some((type) => this.callable(type as TypeRef))) return false
+    if (this.isPrimitive(result)) return true
+    if (!this.hasFact(result, "array")) return false
+    const elements = certain(() => this.adapter.typeArguments(result))
+    return elements !== undefined && elements.length === 1 && this.isPrimitive(elements[0] as TypeRef)
+  }
+
+  /** A type with a call signature, or one that may hold a function (`any`, `unknown`, an object type of a union part). */
+  private callable(type: TypeRef): boolean {
+    if (this.hasFact(type, "any") || this.hasFact(type, "unknown") || this.hasFact(type, "error")) return true
+    if (this.hasFact(type, "union")) return certain(() => this.adapter.unionParts(type)).some((part) => this.callable(part))
+    return certain(() => this.adapter.callSignatures(type)).length > 0
   }
 
   private moduleReference(identifier: Node, out: Summary): void {
@@ -831,7 +939,7 @@ class ModuleInitAnalysis {
     if (symbol !== undefined) this.symbolReference(symbol, out)
   }
 
-  private symbolReference(initial: SymbolRef, out: Summary): void {
+  private symbolReference(initial: SymbolRef, out: Summary, escaping = true): void {
     const symbol = certain(() => this.adapter.canonicalSymbol(initial))
     for (const declaration of certain(() => this.adapter.declarationsOf(symbol, (path) => this.files.has(path.toLowerCase())))) {
       const declarationFile = certain(() => this.adapter.sourceFileOf(declaration))
@@ -842,7 +950,9 @@ class ModuleInitAnalysis {
         continue
       }
       const unit = this.unitOf(file, declaration)
-      if (unit !== undefined) out.refs.add(unit.key)
+      if (unit === undefined) continue
+      out.refs.add(unit.key)
+      if (escaping) out.escapes.add(unit.key)
     }
   }
 
@@ -890,8 +1000,10 @@ class ModuleInitAnalysis {
   }
 
   /** The reach of a unit and whether its code writes. */
-  private reach(root: Unit): { readonly units: ReadonlySet<string>; readonly writes: boolean; readonly universal: boolean } {
+  private reach(root: Unit): { readonly units: ReadonlySet<string>; readonly escapes: ReadonlySet<string>; readonly writes: boolean; readonly universal: boolean } {
     const units = new Set<string>([root.key])
+    // The units some code of the reach can hand to a write as an object: an escaping use, or every unit of a module whose namespace object it uses.
+    const escapes = new Set<string>()
     const seenModules = new Set<string>()
     const queue = [root.key]
     let writes = false
@@ -903,10 +1015,13 @@ class ModuleInitAnalysis {
       const summary = this.summary(unit)
       writes ||= summary.writes
       universal ||= summary.universal
+      for (const escaped of summary.escapes) escapes.add(escaped)
       const next = new Set(summary.refs)
       for (const rel of summary.modules) {
         try {
+          const before = new Set(next)
           this.moduleUnits(rel, seenModules, next)
+          for (const added of next) if (!before.has(added)) escapes.add(added)
         } catch (error) {
           // The re-export chain of a namespace the code uses as a value could not be read: it can reach anything (T-CHK-13).
           if (!(error instanceof CheckerPanicError)) throw error
@@ -919,7 +1034,29 @@ class ModuleInitAnalysis {
         queue.push(ref)
       }
     }
-    return { units, writes, universal }
+    return { units, escapes, writes, universal }
+  }
+
+  /** A `const` whose initializer is an object literal of data properties, none of whose
+   * values can be a function: the object is new (no other code holds it) and no read of
+   * it runs code with it as `this` (T-P0-69). */
+  private inertTable(unit: Unit): boolean {
+    try {
+      if (unit.statement.kind !== SyntaxKind.VariableStatement || bindingKind((unit.statement as VariableStatement).declarationList) !== "const") return false
+      const init = (unit.node as unknown as { readonly initializer?: Node }).initializer
+      const literal = init === undefined ? undefined : strip(init)
+      if (literal === undefined || literal.kind !== SyntaxKind.ObjectLiteralExpression) return false
+      return children(literal).every((property) => {
+        if (property.kind !== SyntaxKind.PropertyAssignment && property.kind !== SyntaxKind.ShorthandPropertyAssignment) return false
+        const value = property.kind === SyntaxKind.PropertyAssignment ? (property as unknown as { readonly initializer: Node }).initializer : (property as unknown as { readonly name: Node }).name
+        const type = certain(() => this.adapter.typesAt([value]))[0]
+        return type !== undefined && !this.callable(type)
+      })
+    } catch (error) {
+      // The literal could not be read: the sound answer is "not a table" (T-CHK-13).
+      if (!(error instanceof CheckerPanicError)) throw error
+      return false
+    }
   }
 
   /** Whether a unit holds state an unmodelled write can change. */
@@ -1019,7 +1156,10 @@ class ModuleInitAnalysis {
         if (reach.universal && everything === undefined) everything = unit
         for (const key of reach.units) {
           const target = this.unitByKey.get(key)
-          if (target !== undefined && !tainted.has(key) && this.holdsState(target)) tainted.set(key, unit)
+          if (target === undefined || tainted.has(key) || !this.holdsState(target)) continue
+          // A lookup table no code of the reach can hand to a write keeps its value (T-P0-69).
+          if (!reach.universal && !reach.escapes.has(key) && this.inertTable(target)) continue
+          tainted.set(key, unit)
         }
       }
     }
