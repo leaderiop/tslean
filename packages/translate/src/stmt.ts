@@ -568,6 +568,21 @@ function emitLadder(ladder: Ladder, ctx: DeclarationScope, flow: Flow): readonly
     }
     return nested(0)
   }
+  return flatLadder(rungs, last, ctx)
+}
+
+/** A ladder's rung, emitted: the test's bindings, the test, and the block it guards. */
+interface EmittedRung {
+  readonly bindings: readonly string[]
+  readonly test: string
+  readonly then: readonly string[]
+}
+
+/** The flat form of a ladder ({@link emitLadder}) from its emitted pieces: the tests as thunks run in order by
+ * `List.findSomeM?`, then one `match` on the index of the first true one, whose last arm is `last` (the final `else`, or
+ * `pure ()` when it is empty). The one flat-ladder emitter: an `else if` ladder and a long `switch` ({@link emitSwitch},
+ * T-OUT-26) both go through it. The caller has checked that no test's bindings write a local ({@link writesLocal}). */
+function flatLadder(rungs: readonly EmittedRung[], last: readonly string[], ctx: DeclarationScope): readonly string[] {
   const selected = ctx.names.fresh("sel")
   const lines = [...thunkList(`let ${selected} ← _root_.List.findSomeM? (fun x => x ())`, rungs.map((rung, k) => ({ bindings: rung.bindings, value: `(if ${rung.test} then some ${k} else none)` })))]
   lines.push(`match ${selected} with`)
@@ -662,9 +677,19 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
       // `else` of the previous arm.
       bindings: tests.flatMap((t) => t.bindings),
       joined: tests.map((t) => renderDoc(t.doc)).join(" || "),
-      body: block(emitBlock(stripSwitchBreaks(c.body), ctx, inner).lines),
+      then: emitBlock(stripSwitchBreaks(c.body), ctx, inner).lines,
     }
   })
+  // T-OUT-26 (C10.23, D-05): a switch of at least FLAT_CHAIN_MIN cases is the flat ladder of an `else if` ladder (the
+  // nested chain below puts each case 6 elaboration steps below the one before it, and Lean fails from about 83 cases):
+  // each case is a rung (its tests joined, its body), the `default` the final `else`. The scrutinee was evaluated once,
+  // above; each test runs in its thunk, only when every earlier case was false. Kept nested, as for a ladder: a switch in
+  // a carrying `try` block, and one whose test's bindings write a local.
+  if (flatChains.enabled && arms.length >= FLAT_CHAIN_MIN && flow.frame.carry === null && !arms.some((arm) => writesLocal(arm.bindings))) {
+    const last = stmt.default === null ? [] : emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines
+    pushAll(lines, flatLadder(arms.map((arm) => ({ bindings: arm.bindings, test: arm.joined, then: arm.then })), last, ctx))
+    return lines
+  }
   // The first arm's bindings go before the chain; a later arm with bindings
   // opens a nested `else` block so they are only run when reached.
   let depth = 0
@@ -679,7 +704,7 @@ function emitSwitch(stmt: Extract<TsirStmt, { readonly k: "switch" }>, ctx: Decl
       depth += 1
       pushAll(lines, pad([...arm.bindings, `if ${arm.joined} then`]))
     }
-    pushAll(lines, pad(arm.body))
+    pushAll(lines, pad(block(arm.then)))
   })
   if (stmt.default !== null) {
     const defaultLines = emitBlock(stripSwitchBreaks(stmt.default), ctx, inner).lines

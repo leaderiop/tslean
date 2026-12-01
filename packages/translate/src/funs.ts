@@ -188,10 +188,14 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
  * {@link ELSE_IF_STEP}·k below the chain's `if`, and its block (and a final `else`'s block) one step further and then
  * {@link NEST_COST} below; the elements after the chain still see only the `if`'s cost (measured: 240 three-case `switch`
  * statements in a row, and a 60-case `switch` followed by 130 statements, elaborate; an 85-case `switch` fails at its 82nd
- * `else if`). On those families and on fuzzed functions (sequences, branches, loops, early exits, `switch`, `try`,
- * lambdas, nesting up to seven deep) no function estimated under 503 failed on depth, and Lean accepted functions
- * estimated up to 493. The estimate is a calibrated heuristic, not a proof: a function it admits that Lean still rejects
- * is the old loud elaboration error, never a silent value. */
+ * `else if`). A `match` with many arms is the other exception (T-OUT-26: a `switch` of 8 cases or more is a flat ladder,
+ * one `match` on the index of the case taken): Lean's match compiler recurses once per arm, whatever the arms hold and
+ * however deep the `match` sits, so the k-th arm sits {@link MATCH_ARM_STEP}·k below the `match` (measured: a flat
+ * `switch` of 850 cases elaborates, 880 arms elaborate, and 899 arms fail, alone and five `if`s deep). On those families
+ * and on fuzzed functions (sequences, branches, loops, early exits, `switch`, `try`, lambdas, nesting up to seven deep)
+ * no function estimated under 503 failed on depth, and Lean accepted functions estimated up to 493. The estimate is a
+ * calibrated heuristic, not a proof: a function it admits that Lean still rejects is the old loud elaboration error, never
+ * a silent value. */
 export const ELABORATION_BUDGET = 400
 
 /** The depth check: `enabled` off is the emission before T-OUT-21 (the tests' control). */
@@ -203,6 +207,10 @@ const NEST_COST = 5
 /** How far below the previous rung of a flat `if … / else if …` chain each `else if` sits: Lean reads `else if c then …`
  * as `else` holding `if c then …`, so a rung is a nested block (5) under an `if` (1). */
 const ELSE_IF_STEP = 6
+
+/** How far below a `match` its k-th arm sits, per arm (rounded up): Lean's limit of 512 over the about 895 arms its match
+ * compiler reaches (T-OUT-26), so a `match` of more than about 700 arms is over the budget. */
+const MATCH_ARM_STEP = 4 / 7
 
 /** What one element of a block adds to the depth of the elements after it. `elseFollows`: the element is an `if` whose
  * next element in the block is a plain `else` (not an `else if`). */
@@ -229,6 +237,9 @@ export function elaborationDepth(block: readonly string[]): number {
     let depth = base
     // the flat chain the element belongs to: the depth of its `if` and how many `else if` rungs came so far
     let chain = { at: 0, rungs: 0 }
+    // the `match` the arms (`| …` elements) belong to: its depth and how many arms came so far (arms that open the block
+    // belong to a `match` its element ends with, at the block's base)
+    let match = { at: base, arms: 0 }
     for (let i = from; i < to;) {
       let end = i + 1
       while (end < to && indent(lines[end]!) > level) end++
@@ -237,6 +248,11 @@ export function elaborationDepth(block: readonly string[]): number {
       // where the element sits, and where its nested block starts
       let at = depth
       let inner = depth + cost + NEST_COST
+      if (/^match\b/.test(text)) match = { at: depth, arms: 0 }
+      else if (text.startsWith("|")) {
+        match = { at: match.at, arms: match.arms + 1 }
+        deepest = Math.max(deepest, match.at + Math.ceil(MATCH_ARM_STEP * match.arms))
+      }
       if (/^if\b/.test(text)) chain = { at: depth, rungs: 0 }
       else if (/^else if\b/.test(text)) {
         chain = { at: chain.at, rungs: chain.rungs + 1 }
