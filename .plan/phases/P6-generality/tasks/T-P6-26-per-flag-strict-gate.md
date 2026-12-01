@@ -3,7 +3,7 @@ id: T-P6-26
 title: "The project gate accepts `strict: true` with a strict-family flag turned off: check each strict-family flag on its own (TSL-E002 per flag)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-26
 claimed_at: 2026-12-01T04:34:45Z
 size: S
@@ -67,10 +67,10 @@ ts-lean translate → TSL-E512 v:src/a.ts#f: refused by the translator   (caught
 
 ## Acceptance criteria
 
-- [ ] each of the 8 flags off under `strict: true` refuses the project with `TSL-E002` naming the flag — `pnpm vitest run packages/front/test/project.test.ts` → exit 0
-- [ ] the repro above is refused at the project gate (a test or a handoff command line), and `TSL-E512` still exists in the translator
-- [ ] `node scripts/check-front-hygiene.mjs` and `pnpm typecheck:packages` → exit 0; check-step `71-census-freshness` run alone → pass (no committed corpus changed outcome), or the delta is listed in the handoff
-- [ ] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
+- [x] each of the 8 flags off under `strict: true` refuses the project with `TSL-E002` naming the flag — `pnpm vitest run packages/front/test/project.test.ts` → exit 0
+- [x] the repro above is refused at the project gate (a test or a handoff command line), and `TSL-E512` still exists in the translator
+- [x] `node scripts/check-front-hygiene.mjs` and `pnpm typecheck:packages` → exit 0; check-step `71-census-freshness` run alone → pass (no committed corpus changed outcome), or the delta is listed in the handoff
+- [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -85,3 +85,29 @@ ts-lean translate → TSL-E512 v:src/a.ts#f: refused by the translator   (caught
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T04:46Z · wf18-impl-T-P6-26 · in-progress → review
+- Did: `packages/front/src/project.ts` exports `STRICT_FAMILY_FLAGS` (one sorted constant, read by the gate and by the tests) and replaces `strictOptionError` by `strictOptionErrors`: with `strict` off the single existing `strict must be enabled.` refusal is kept; with `strict` on, each family flag is read at the compiler's effective value (`true`, or unset under `strict`) and each one turned off emits its own `TSL-E002` at the tsconfig naming it (`Required compiler option disabled: <flag> is turned off, but ts-lean requires every option strict enables.`), in the constant's order. `compilerOptionAssumptions` untouched (T-P6-27). `TSL-E512` untouched in `packages/translate/src/convert.ts`. Committed fixture `packages/front/test/fixtures/strict-family/repro` = the probe verbatim. Spec 008 rev 1.54 (prose at the loader block + the `TSL-E002` row) and spec/README rev 1.260, CCR-EL-259 (reserved in the claim commit 3cc9d2a8).
+- Deviation (for the reviewer): the family has **9** flags, not 8: `strictBuiltinIteratorReturn` is also turned on by `strict` (TypeScript ≥ 5.6, present in TS 7.0.2's `compilerOptions.d.ts`); turning it off types built-in iterator returns as `any`, so it falls under the Goal ("any strict-family flag") and ADR-EL-006 clause (a) ("TSL-E002 when any strict-family flag is off"). One refusal test per flag, 9 tests. A second note: TS 7.0.2 already rejects `alwaysStrict: false` itself (`TS5108 Option 'alwaysStrict=false' has been removed`, so `TSL-E001`); the gate still emits `TSL-E002 alwaysStrict` (Pitfall 1), and its test asserts both. `alwaysStrict` is not in TS 7's `CompilerOptions` type, so the effective-value read goes through a `Record<string, unknown>` view of the options (the probe showed the program still reports `alwaysStrict: false`).
+- Instruction 1 note: the refusal tests iterate the exported constant; one test pins its membership (`lists the TypeScript strict family, sorted`) so that dropping a flag from the gate fails (mutation M4). That pin is the only restatement of the list.
+- Instruction 3 (corpora): no committed tsconfig turns a family flag off (`grep -rlE '"(<9 flags>)"\s*:\s*false' --include='tsconfig*.json'` → only the new repro fixture); `fixtures/tsconfig.json` baseline test → 0 errors; the three `fixtures/generality/*/tsconfig.ts-lean.json` set only `strict: true` (unset family flags are on) → not refused; qadi census replay unchanged (71 below). No project newly refused.
+- Acceptance:
+  - each flag off under `strict: true` → `TSL-E002` naming it: `npx vitest run packages/front/test/project.test.ts` → exit 0, 20 passed (9 `it.each` per-flag + membership + accept-unset/explicit-on + two-flags-sorted + strict-off-single-message + repro + the existing 6)
+  - repro at the gate: test `refuses the strictNullChecks: false repro at the project gate`; CLI line (copy of the fixture in `.tmp/repro`): `node --experimental-strip-types packages/cli/src/main.ts extract --project tsconfig.json --out out` → exit 2, `tsconfig.json:1:1: TSL-E002 Required compiler option disabled: strictNullChecks is turned off, …`, `extract: project refused: 1 error diagnostic(s); nothing written`. `TSL-E512` still in `packages/translate/src/convert.ts:488,564`
+  - `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `pnpm typecheck:packages` → exit 0; check-step `71-census-freshness` alone → pass (`qadi.json is fresh (47/986 extracted across 73 modules, qadi @ a3ac039a)`), no delta
+  - spec: `node spec/scripts/check-registries.mjs` → 0, `node spec/scripts/check-links.mjs` → 0, `node spec/scripts/check-ccr.mjs` → 0 (`256 registered, 256 cited, coverage OK`); CCR-EL-259 cited in spec/README.md and EL-COMP-008 Change History
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: the diff touches no `scripts/**`, `package.json`, lockfile, lakefile, toolchain, `schema.ts` or `vitest.config.*`)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (warnings: stale trackers on the branch by design, and the active overlap with T-P0-66 on the append-only `spec/components/008-tsl-diagnostics.md` / `spec/README.md` Change History; a rebase keeps both entries). No generator output changes (72 below).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 96 files, 7194 passed (load 7.4 at start); check-steps alone: `71-census-freshness` pass, `71-tsir-determinism` pass (2 files), `72-tsir-goldens` pass (51 goldens byte-identical), `73-assumptions` pass (50 modules, 346 assumptions, 0 undeclared). 74/75/76 not run: translator output and Lean are unchanged by a loader-only refusal that no committed project hits.
+- Implementer mutations (each applied to `project.ts`, `npx vitest run packages/front/test/project.test.ts`, restored):
+  - M1 per-flag filter disabled → killed by the 9 per-flag tests + `names every strict-family flag turned off…`
+  - M2 unset flag not inherited from `strict` (`value === true`) → killed by `accepts strict: true with every strict-family flag unset…`, the fixture-baseline test, the TSL-E001 test
+  - M3 explicit `true` not honoured → killed by `accepts … unset or explicitly on`
+  - M4 `strictNullChecks` dropped from the constant → killed by `lists the TypeScript strict family, sorted` and the repro test
+  - M5 only the first offending flag reported → killed by `names every strict-family flag turned off, one TSL-E002 each…`
+  - M6 `strict`-off guard removed → killed by `keeps the single strict message…` and `refuses a project without strict…`
+  - M7 `strict`-off also lists per-flag errors → killed by the same two
+  - M8 order reversed → killed by `names every … in the family's sorted order`
+- Not done: no `fixtures/README.md` provenance row for the repro fixture (outside touches; front test fixtures under `packages/front/test/fixtures/` carry none, its provenance is the comment above the repro test and the Why section here). `packages/front/src/diagnostics.ts` `CODES["TSL-E002"].title` stays "Required compiler option missing" (outside touches; the per-flag message reads "disabled").
+- `git diff --stat main...HEAD`: 7 files, all in touches (+ this task file); no tracker edits.
+- Open: none. Next: T-P6-27 (clause (e)) and T-P6-04 can build on `STRICT_FAMILY_FLAGS`.
