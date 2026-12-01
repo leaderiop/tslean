@@ -660,6 +660,8 @@ export interface SizedLink { readonly length: number; readonly next?: SizedLink 
 declare function takesNestedChain<T extends Sized<T>>(xs: ReadonlyArray<T>): void
 export const nestedChain = (xss: Xss): void => takesNestedChain(xss)
 export const nestedChainRecords = (ss: ReadonlyArray<SizedLink>): void => takesNestedChain(ss)
+declare function takesIndexedChain<T extends Sized<T>>(xs: { readonly [n: number]: T }): void
+export const indexedChain = (xss: Xss): void => takesIndexedChain(xss)
 declare function takesChainTop<T extends Sized<T>>(x: T): void
 export const chainTopArray = (xs: ReadonlyArray<number>): void => takesChainTop(xs)
 export const chainTopRecord = (s: SizedLink): void => takesChainTop(s)
@@ -678,6 +680,9 @@ export const sliceableFixed = (xs: number[]): void => takesSliceableFixed(xs)
 // No record shape: a mapped type (residual by design, out of scope).
 declare function takesReadonlyChain<T extends Readonly<Sized<T>>>(x: T): void
 export const readonlyChainTop = (xs: ReadonlyArray<number>): void => takesReadonlyChain(xs)
+// A conditional type (out of scope, residual by design): no record shape either.
+declare function takesConditionalChain<T extends Sized<T>>(xs: ReadonlyArray<T extends string ? never : T>): void
+export const conditionalChain = (xss: Xss): void => takesConditionalChain(xss)
 // The callee PASSES values of the type parameter to the argument (a callback's parameter): they are the caller's own values (the
 // instantiation), which the instantiated reading already relates; the constraint says nothing about them.
 declare function takesNestedVisitor<T extends Len>(items: ReadonlyArray<T>, visit: (item: T) => void): void

@@ -974,6 +974,8 @@ describe("a parameter that mentions a constrained type parameter is related thro
     // below it, and an array where `Sized<T>` declares a record is a flow (T-FLOW-34, C01.28); records of the shape stay accepted.
     ["nestedChain", "takesNestedChain", "xss", 1, "(number[][]) into its parameter type Sized<T> (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
     ["nestedChainRecords", "takesNestedChain", "ss", 1, undefined, [{ length: 1 }, { length: 2, next: { length: 1 } }]],
+    // An object type with no property (a number index signature): no record shape at its top; its values are the record shape.
+    ["indexedChain", "takesIndexedChain", "xss", 1, "(number[][]) into its parameter type Sized<T> (the constraint of its type parameter `T`) at `[]`: the value there is an array", xss],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
@@ -1000,11 +1002,12 @@ describe("a parameter that mentions a constrained type parameter is related thro
   // (`Readonly<Record<string, T>>` and a union of two Maps were pinned as gaps here until T-FLOW-33 related an argument the mapper does
   // not map; a recursive constraint `T extends Sized<T>` until T-FLOW-34 related a record shape whatever its type arguments.)
   // A recursive constraint the relation does not take apart as a record shape (T-FLOW-34): an argument the mapper does not map (a
-  // `Promise`, related by its checker type, T-FLOW-33), and a mapped type (`Readonly<Sized<T>>`, residual by design: out of
-  // scope): the instantiated reading decides.
+  // `Promise`, related by its checker type, T-FLOW-33),, a mapped type (`Readonly<Sized<T>>`) and a conditional one (both residual by
+  // design: out of scope): the instantiated reading decides.
   it.each([
     ["thenableTop", "takesThenableTop"],
     ["readonlyChainTop", "takesReadonlyChain"],
+    ["conditionalChain", "takesConditionalChain"],
   ] as const)("%s: a recursive constraint that is no record shape is accepted as instantiated", async (name, callee) => {
     await callFlowsFixture(({ ctx, callOf }) => {
       expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
