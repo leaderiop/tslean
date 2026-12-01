@@ -63,6 +63,9 @@ const GUARDS = `
 #guard (countCodePoints (ε := Empty) (u #[0xDC00, 0xD800])).run = some (.ok (n 2))
 #guard (countCodePoints (ε := Empty) (u #[0xD83D, 0xD83D, 0xDE00])).run = some (.ok (n 11))
 #guard (countCodePoints (ε := Empty) (s "😀😀")).run = some (.ok (n 20))
+-- a high surrogate pairs only with a low one after it, a low one only with a high one before it
+#guard (countCodePoints (ε := Empty) (u #[0xD800, 0xD800])).run = some (.ok (n 2))
+#guard (countCodePoints (ε := Empty) (u #[0x61, 0xDC00])).run = some (.ok (n 2))
 #guard (joinCodePoints (ε := Empty) (s "")).run = some (.ok (s ""))
 #guard (joinCodePoints (ε := Empty) (s "ab")).run = some (.ok (s "[a][b]"))
 #guard (joinCodePoints (ε := Empty) (s "a😀")).run = some (.ok (s "[a][😀]"))
