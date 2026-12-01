@@ -3,9 +3,9 @@ id: T-P6-03a
 title: "Demo properties on generality library A"
 phase: P6
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-P6-03a
+claimed_at: 2026-12-01T01:33:36Z
 size: L
 priority: critical-path
 depends_on: [T-P6-02, T-P4-05, T-PS-07, T-P5-05, T-P5-06]
