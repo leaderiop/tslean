@@ -3,9 +3,9 @@ id: T-P6-04
 title: "Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf25-impl-T-P6-04
+claimed_at: 2026-12-01T11:38:58Z
 size: M
 priority: normal
 depends_on: [T-P6-02, T-P6-25, T-P6-26]
@@ -24,7 +24,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-273
 ---
 
 # T-P6-04 — Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`
