@@ -3,7 +3,7 @@ id: T-TRK-39
 title: "node scripts/run-check.mjs --step <name>... runs only the named check-step modules as a PARTIAL run (exit 3 unless TSL_PARTIAL_OK=1), and PROTOCOL §7's pre-review gate names it instead of the one-line import workaround"
 phase: TRK
 lane: process
-status: in-progress
+status: review
 owner: wf18-impl-T-TRK-39
 claimed_at: 2026-12-01T04:34Z
 size: S
@@ -77,13 +77,13 @@ It bypasses what `pnpm check` does around a step: the per-run `TMPDIR` under `.r
 - **Kept unchanged (regression guards):** the `--ratchet-report` and `--vitest-only` cases of the same file; `tests/check-plan.test.ts` (snippet lint over PROTOCOL); `tests/check-dod-table.test.ts`.
 
 ## Acceptance criteria
-- [ ] `npx vitest run tests/run-check-known-failures.test.ts` → exit 0, the new `--step` cases among the passes.
-- [ ] `node scripts/run-check.mjs --step 72-tsir-goldens; echo $?` → `PARTIAL RUN` banner, the step's `> check-step 72-tsir-goldens.mjs` line only, exit 3; with `TSL_PARTIAL_OK=1` → exit 0.
-- [ ] `node scripts/run-check.mjs --step 71; echo $?` and `node scripts/run-check.mjs --step no-such-step; echo $?` → exit 2, the module list printed, no step run.
-- [ ] Mutations M1 to M5 each killed, listed in the handoff.
-- [ ] `grep -n 'run-check.mjs --step' .plan/PROTOCOL.md scripts/check-steps/README.md` → a match in §7's pre-review gate bullet and in the README's partial-run section.
+- [x] `npx vitest run tests/run-check-known-failures.test.ts` → exit 0, the new `--step` cases among the passes.
+- [x] `node scripts/run-check.mjs --step 72-tsir-goldens; echo $?` → `PARTIAL RUN` banner, the step's `> check-step 72-tsir-goldens.mjs` line only, exit 3; with `TSL_PARTIAL_OK=1` → exit 0.
+- [x] `node scripts/run-check.mjs --step 71; echo $?` and `node scripts/run-check.mjs --step no-such-step; echo $?` → exit 2, the module list printed, no step run.
+- [x] Mutations M1 to M5 each killed, listed in the handoff.
+- [x] `grep -n 'run-check.mjs --step' .plan/PROTOCOL.md scripts/check-steps/README.md` → a match in §7's pre-review gate bullet and in the README's partial-run section.
 - [ ] `pnpm check` exits 0 (reviewer, §9 step 5). The diff touches `scripts/**`, so §7 exception (a) applies: the implementer runs the full check once too.
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - Two modules share a number (`71-census-freshness`, `71-tsir-determinism`; `80-drt-pr`, `80-lake-oracle`): a bare number is ambiguous by construction, which is why it is refused.
@@ -97,3 +97,27 @@ It bypasses what `pnpm check` does around a step: the per-run `TMPDIR` under `.r
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T05:50Z · wf18-impl-T-TRK-39 · in-progress → review
+- Did: `scripts/run-check.mjs --step <name>...` (PARTIAL). New `resolveNamedSteps` (file name with or without `.mjs`; unique slug; a bare number refused with "a bare number is ambiguous"; unknown/ambiguous/no name → exit 2 via `finish(2)` before any step runs, listing every discovered module). The named steps run in the order given through the existing `runCheckStep` (→ `mustPass`), the first one numbered < 10 or > 19 after the existing `enterHeavyPhase` (once), under the existing `setUpRunTmp` TMPDIR (the branch sits after it, before `--vitest-only`), then `finish(partialCode(0))`. `discoverCheckSteps` gained a `dir` parameter (default `CHECK_STEPS_DIR`); no body copied. Usage comment line added as specified. Docs: README partial-run section (now three modes, name rules, exit 2, failure code) and the `TSL_PARTIAL_OK` row names `--step`; PROTOCOL §7 pre-review gate bullet names `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN-name>`, no other §7 wording changed.
+- Deviation for the reviewer (allowed by Deliverable 2, "say which"): the tests use a **scratch step directory**: `CHECK_STEPS_DIR` is made injectable through `TSL_CHECK_STEPS_DIR`, read by `--step` **only** (the full run still calls `discoverCheckSteps()` with the constant, so the gate cannot be redirected); documented as a knob row in the README. Scratch modules 10-alpha, 11-beta, 12-fails (returns 7), 71-one, 71-two, 72-alpha (heavy; prints its TMPDIR). Plus one real-tree case on the cheapest static step, `13-idiom-freeze` (in-process, measured 1-3 ms; 11-dod-table 64 ms, 10-plan-lint 90 ms; 12/14 spawn). Same test file, already in `SPAWNING_TESTS`: no vitest.config change.
+- Red first: the 6 new tests against main's `run-check.mjs` (no `--step`; the arg was ignored and the full gate started) did not finish within `timeout 300` (exit 143); no orphan processes left (checked). Green: 31/31 in 4.9 s.
+- Acceptance:
+  - `npx vitest run tests/run-check-known-failures.test.ts` → exit 0, 31 passed (6 new `T-TRK-39` cases among them).
+  - `node scripts/run-check.mjs --step 72-tsir-goldens; echo $?` → `PARTIAL RUN (--step 72-tsir-goldens)` banner + the `NOT \`pnpm check\` passing` banner, one check-step line `> check-step 72-tsir-goldens.mjs`, exit 3, wall 2.2 s; with `TSL_PARTIAL_OK=1` → exit 0, wall 2.1 s.
+  - Instruction 5: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0, wall 0.40 s (`gen-corpus-lean --check: 138 corpus files byte-identical`; heavy slot taken first); without it exit 3. (72 is the TSIR goldens `--check`, 2.1 s.) Load 13.98 at the time.
+  - `node scripts/run-check.mjs --step 71; echo $?` → exit 2, "a bare number is ambiguous", the 30-module list, 0 check-step lines; `--step no-such-step` → exit 2, "no such check-step module", the list, 0 check-step lines.
+  - Mutations (each once, restored with `git checkout`, script in the private scratch dir), test filter `-t T-TRK-39`:
+    - M1 `finish(partialCode(0))` → `finish(0)` → killed by "a passing named step exits 3 …" and "the real tree: … 13-idiom-freeze".
+    - M2 accept the bare number (run every module with that number) → killed by "refuses with exit 2 … a bare number …".
+    - M3 skip the problems check (exit success, run nothing) → killed by "refuses with exit 2 …".
+    - M4 run every discovered step instead of the named ones → killed by 5 cases incl. "only the named steps run, in the order given …" (the real-tree case timed out: it started the real heavy steps).
+    - M5 judge the step with `timed` instead of `mustPass` (verdict ignored, check-step line kept) → killed by "a failing step exits with its own status …".
+    - extra M6 never enter the heavy phase → killed by "a heavy step (number > 19) runs after the heavy-phase slot …"; M7 drop the no-name check → killed by "refuses with exit 2 …" (`[]` case); M8 drop the slug match → killed by "only the named steps run …" (`beta`); M9 enter the heavy phase for every step (also static) → killed by "a heavy step …" (`10-alpha` must not take the slot).
+  - `grep -n 'run-check.mjs --step' .plan/PROTOCOL.md scripts/check-steps/README.md` → PROTOCOL.md:156 (§7 pre-review gate bullet), README.md:63 (partial-run section).
+  - `node scripts/check-plan.mjs` → exit 0 (573 tasks valid; 2 warnings: both trackers stale on the branch, by design).
+  - `pnpm check` exits 0: left unticked, deferred to §9 step 5 (reviewer). §7 exception (a) applies (diff touches `scripts/**`), so the implementer ran it once: detached in the worktree, exit 0, `run-check: all steps passed`, ratchet 12372 tests, 0 unexpected, 3 KNOWN-FAILURE evaluate-decision.differential (baseline), vitest 834 s; baseline-only: yes. Load at start 13.10, peak seen 24.03.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0. No generator output can change (no package, TSIR, corpus or Lean input touched).
+- Pre-review gate: no `packages/<pkg>/` in the diff (no package suite). None of check-steps 71-76 has an input the diff changes; the static steps that read PROTOCOL/README ran through the new mode: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table 13-idiom-freeze` → exit 0, each on its own `STEP` line (90 / 64 / 3 ms). Regression guards kept unchanged and green: `npx vitest run tests/check-plan.test.ts tests/check-dod-table.test.ts tests/run-check-known-failures.test.ts` → 3 files, 227 passed.
+- Scope: `git diff --stat main...HEAD` → `.plan/PROTOCOL.md`, `scripts/check-steps/README.md`, `scripts/run-check.mjs`, `tests/run-check-known-failures.test.ts` and this task file only; no tracker edits. Main moved after the claim (1f883db5 edits PROTOCOL §9 only; the §7 line is untouched, so the rebase should be clean).
+- Open: none. Not done (out of scope): a `pnpm check --step` forward in package.json.
