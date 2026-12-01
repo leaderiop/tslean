@@ -3,7 +3,7 @@ id: T-P0-66
 title: "A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf17-impl-T-P0-66
 claimed_at: 2026-12-01T04:15:30Z
 size: S
@@ -75,3 +75,19 @@ A `this` parameter is a type annotation only (it is not an argument in JavaScrip
 - Findings (changes requested):
   - [ ] Add a positive case whose `this` parameter has a non-`void` type and whose body does not read `this` (e.g. `xs.some(function (this: unknown, x: number, i: number) { return x > i })` and/or `function (this: { k: number }, x: number) { return x + 1 }`), asserting `extracted`, params without `this`, and `fn` arity equal; show it kills the mutation `name === "this" && parameter.type?.kind === SyntaxKind.VoidKeyword` (it must fail under that mutation and pass on the fix).
 - Not run (bounce before §9.5): rebase, full `pnpm check`.
+
+### 2026-12-01T05:35Z · wf17-impl-T-P0-66 · in-progress → review
+- Did (reviewer finding 1): two positive cases with a non-`void` `this` type and a body that does not read `this`, appended at the end of `packages/front/test/fixtures/this-parameter/input.ts` (the located lines 21/26 of the refusal cases are unchanged): `someUnknown` (`xs.some(function (this: unknown, x: number, i: number) { return x > i })`) and `unknownStandalone` (`const f = function (this: unknown, x: number): number { return x + 1 }; return f(n)`). Both are rows of the positive `it.each` in `packages/front/test/this-parameter.test.ts`: status `extracted`, one lambda, params `[x, i]` / `[x]`, `fn` type arity equal. A `this: { k: number }` standalone was tried first but needs `f.call(..)` to typecheck, which the front end refuses on its own; not used. No source change in this round.
+  - [x] Finding 1 fixed.
+- Acceptance / finding tests: `npx vitest run packages/front/test/this-parameter.test.ts` → exit 0, 8 passed.
+- Mutations (`npx vitest run packages/front/test/this-parameter.test.ts`, source restored after each, `git diff` on expr.ts empty):
+  - reviewer's survivor, guard narrowed to `name === "this" && parameter.type?.kind === SyntaxKind.VoidKeyword` → **killed**, 2 failed | 6 passed (someUnknown, unknownStandalone)
+  - guard removed → 5 failed (everyIndexed, mapThis, standalone, someUnknown, unknownStandalone)
+  - guard inverted `name !== "this"` → 6 failed (all positive rows)
+  - load 2.46 4.02 5.39
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0 (572 tasks valid, stale-tracker warning by design on a branch); `npx vitest run tests/vitest-projects.test.ts` → 7 passed (in-process test, no spawn; classification unchanged).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 97 files, 7188 tests passed (load 4.42). Check-steps one at a time: 71-census-freshness exit 0 (fresh); 71-tsir-determinism exit 0; 72-tsir-goldens exit 0 (51 byte-identical); 73-assumptions exit 0 (0 undeclared); 74-corpus-lean exit 0 (138 byte-identical). 75/76 not run: translator output byte-identical (74), no Lean change.
+- `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception).
+- `git diff --stat main...HEAD`: only touches paths + the task file; no tracker diff.
+- baseline-only: n/a (no implementer full run).
+- Open: none.

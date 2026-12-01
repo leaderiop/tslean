@@ -39,6 +39,9 @@ describe("T-P0-66 `this` parameters of function expressions", async () => {
     ["mapThis", ["x"]],
     ["standalone", ["x"]],
     ["plain", ["x", "i"]],
+    // non-`void` `this` types whose body does not read `this` (a guard keyed on `this: void` would keep the param)
+    ["someUnknown", ["x", "i"]],
+    ["unknownStandalone", ["x"]],
   ] as const)("%s: extracted, the lambda's params omit `this` and match its fn type", (name, expected) => {
     expect(status(name)?.status, name).toBe("extracted")
     const [lambda, ...rest] = lambdas(fnOf(name)?.body)

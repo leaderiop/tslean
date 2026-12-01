@@ -25,3 +25,12 @@ export function readsThis(n: number): number {
 export function arrowReadsThis(xs: readonly number[]): number[] {
   return xs.map(function (this: void, x: number) { return [x].map(() => this)[0] === undefined ? x : 0 })
 }
+
+export function someUnknown(xs: readonly number[]): boolean {
+  return xs.some(function (this: unknown, x: number, i: number) { return x > i })
+}
+
+export function unknownStandalone(n: number): number {
+  const f = function (this: unknown, x: number): number { return x + 1 }
+  return f(n)
+}
