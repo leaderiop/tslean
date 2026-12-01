@@ -22,7 +22,7 @@ import type {
   UnionTypeNode,
   VariableStatement,
 } from "./tsapi.ts"
-import type { TupleElementKind, TypeNode } from "./tsapi.ts"
+import type { TupleElementKind, TypeFacts, TypeNode } from "./tsapi.ts"
 import { CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, certain } from "./tsapi.ts"
 import { findEmbeddedDiagnostic } from "./lower/context.ts"
 import { dependentNonFiniteMessage, firstNonFiniteLiteral, nonFiniteLiteralMessage } from "./literal-range.ts"
@@ -544,6 +544,114 @@ const TYPE_CODES = {
 } as const
 
 export type TypeDiagnosticCode = keyof typeof TYPE_CODES
+
+/** Where the `any` of a TSL-E100 refusal comes from (ADR-EL-006 clause (d), T-P6-04): never a reason to admit it, only
+ * what the message names, so the census separates a written `any` from an untyped JavaScript binding.
+ * - `explicit`: an `any` type node written in TypeScript at the mapped site (an annotation, a field, a return type);
+ * - `jsdoc`: a JSDoc `*` or `any` in a JavaScript file (the checker reparses it into the site's annotation);
+ * - `declarationFile`: the site is in a declaration file, or the value is declared only in declaration files;
+ * - `implicit`: a JavaScript parameter or uninitialised variable with no annotation (under `checkJs` and
+ *   `noImplicitAny` this is TS7006, so no admitted project reaches the mapper with it; `allowJs` without `checkJs` is
+ *   refused at the project, TSL-E007);
+ * - `indirect`: no `any` is written at the site; it is reached through another declaration (an inferred type, a
+ *   type reference whose declaration holds it);
+ * - `error`: the checker's error type (an unresolved name, a compiler-only intrinsic), which carries the `any` bit. */
+export type AnyOrigin = "explicit" | "jsdoc" | "declarationFile" | "implicit" | "indirect" | "error"
+
+/** The detail of the TSL-E100 message per origin: the census construct key (no " (", ": ", "; " or " — " inside). */
+export const ANY_ORIGIN_TEXT: Readonly<Record<AnyOrigin, string>> = {
+  explicit: "explicit `any`",
+  jsdoc: "`any` written in JSDoc",
+  declarationFile: "`any` from a declaration file",
+  implicit: "implicit `any` of an untyped JavaScript binding",
+  indirect: "`any` reached through another declaration",
+  error: "the checker's error type",
+}
+
+const DECLARATION_FILE = /\.d\.(?:[^./]+\.)?[cm]?ts$/
+const JAVASCRIPT_FILE = /\.[cm]?jsx?$/
+
+/** The binding kinds whose annotation (`type`) is the written type of the value at their name. */
+const ANNOTATED_BINDINGS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.Parameter,
+  SyntaxKind.VariableDeclaration,
+  SyntaxKind.PropertySignature,
+  SyntaxKind.PropertyDeclaration,
+])
+
+/** The function-likes whose annotation (`type`) is their written return type. */
+const FUNCTION_LIKES: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.FunctionDeclaration,
+  SyntaxKind.FunctionExpression,
+  SyntaxKind.ArrowFunction,
+  SyntaxKind.MethodDeclaration,
+  SyntaxKind.MethodSignature,
+  SyntaxKind.GetAccessor,
+])
+
+/** The type declarations whose member the mapper refuses at the declaration itself (a field typed `any`). */
+const TYPE_DECLARATIONS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.TypeAliasDeclaration,
+  SyntaxKind.InterfaceDeclaration,
+  SyntaxKind.ClassDeclaration,
+])
+
+/** The value expressions whose `any` may come from the declaration of the name they read or call. */
+const VALUE_EXPRESSIONS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.Identifier,
+  SyntaxKind.PropertyAccessExpression,
+  SyntaxKind.ElementAccessExpression,
+  SyntaxKind.CallExpression,
+  SyntaxKind.NewExpression,
+])
+
+/** An `any` written as a type: the keyword, or JSDoc's `*`, anywhere under `node`. */
+function writesAny(node: Node): boolean {
+  if (node.kind === SyntaxKind.AnyKeyword || node.kind === SyntaxKind.JSDocAllType) return true
+  let found = false
+  node.forEachChild((child) => {
+    if (!found && writesAny(child)) found = true
+    return found ? true : undefined
+  })
+  return found
+}
+
+/** Classify the `any` (or error type) `facts` describes at `at`. Syntax, plus one symbol read for a value expression:
+ * the origin names where the `any` is visible from the site; it never changes the refusal. */
+export function anyOrigin(ctx: TypeMapContext, facts: TypeFacts, at: Node): AnyOrigin {
+  if (!facts.has("any")) return "error"
+  const adapter = ctx.adapter
+  const fileName = (certain(() => adapter.sourceFileOf(at)) ?? ctx.sourceFile).fileName
+  if (DECLARATION_FILE.test(fileName)) return "declarationFile"
+  const javaScript = JAVASCRIPT_FILE.test(fileName)
+  const written: AnyOrigin = javaScript ? "jsdoc" : "explicit"
+  // A type declaration whose member the mapper refused at the declaration (a field typed `any`).
+  if (TYPE_DECLARATIONS.has(at.kind)) return writesAny(at) ? written : "indirect"
+  // A binding (the declaration, or its name) or a function-like (its return): the annotation, or none.
+  const parent = at.kind === SyntaxKind.Identifier ? certain(() => adapter.parentOf(at)) : undefined
+  const binding = ANNOTATED_BINDINGS.has(at.kind) || FUNCTION_LIKES.has(at.kind)
+    ? at
+    : parent !== undefined && ANNOTATED_BINDINGS.has(parent.kind) && (parent as { readonly name?: Node }).name === at
+      ? parent
+      : undefined
+  if (binding !== undefined) {
+    const annotation = (binding as { readonly type?: Node }).type
+    if (annotation !== undefined) return writesAny(annotation) ? written : "indirect"
+    // An untyped JavaScript parameter, or a JavaScript variable with nothing to infer from.
+    const initializer = (binding as { readonly initializer?: Node }).initializer
+    const untyped = binding.kind === SyntaxKind.Parameter || (binding.kind === SyntaxKind.VariableDeclaration && initializer === undefined)
+    return javaScript && untyped ? "implicit" : "indirect"
+  }
+  // A value expression: a callee or a name declared only in declaration files.
+  if (VALUE_EXPRESSIONS.has(at.kind)) {
+    const named = at.kind === SyntaxKind.CallExpression || at.kind === SyntaxKind.NewExpression ? (at as { readonly expression?: Node }).expression : at
+    const symbol = named === undefined ? undefined : certain(() => adapter.symbolAt(named))
+    const paths = symbol === undefined ? [] : certain(() => adapter.declarationPaths(symbol))
+    return paths.length > 0 && paths.every((path) => DECLARATION_FILE.test(path)) ? "declarationFile" : "indirect"
+  }
+  // A type node: the `any` it writes.
+  return writesAny(at) ? written : "indirect"
+}
 
 function typeDiagnostic(
   ctx: TypeMapContext,
@@ -1256,8 +1364,8 @@ export function mapType(
     if (aliased !== undefined) return aliased
   }
 
-  // The checker gives an error type the `any` bit too: both refuse as `any`.
-  if (facts.has("any") || facts.has("error")) return typeDiagnostic(ctx, "TSL-E100", at, "`any`")
+  // The checker gives an error type the `any` bit too: both refuse as `any` (ADR-EL-006 clause (d)), naming the origin.
+  if (facts.has("any") || facts.has("error")) return typeDiagnostic(ctx, "TSL-E100", at, ANY_ORIGIN_TEXT[anyOrigin(ctx, facts, at)])
   if (facts.has("unknown")) return typeDiagnostic(ctx, "TSL-E101", at, "`unknown`")
   if (facts.has("string")) return { k: "str" }
   if (facts.has("number")) return { k: "num" }

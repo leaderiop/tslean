@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "target": "esnext", "module": "nodenext", "moduleResolution": "nodenext", "strict": true, "noEmit": true, "types": [] },
+  "files": ["input.ts", "ambient.d.ts"]
+}

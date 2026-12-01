@@ -21,7 +21,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007"
   readonly typescriptCode?: number
 }
 
@@ -215,6 +215,23 @@ function strictOptionErrors(options: CompilerOptions, tsconfig: string, repoRoot
   }))
 }
 
+/** TSL-E007 at the tsconfig (ADR-EL-006 clause (b), T-P6-04): `allowJs` is on and `checkJs` is not, so the checker
+ * reports no error in a JavaScript source and its types are not evidence. Refused like a strict-family flag that is
+ * off: the configuration, never a per-declaration pass, so no JavaScript declaration the checker did not check is
+ * ever extracted. */
+function javaScriptCheckErrors(options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  if (options.allowJs !== true || options.checkJs === true) return []
+  return [{
+    code: "TSL-E007",
+    category: "error",
+    message: "JavaScript sources are not type-checked: allowJs is on and checkJs is off, so the checker reports no error in a JavaScript file and its types are not evidence.",
+    span: configSpan(tsconfig, repoRoot),
+    hint: CHECK_JS_HINT,
+  }]
+}
+
+const CHECK_JS_HINT = 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".'
+
 /** At most this many offending files are named in the TSL-E005 message (the rest are counted). */
 const NAMED_OUTSIDE_FILES = 5
 
@@ -346,6 +363,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const outside = outsideRootFiles(sourceFiles, opened.rootFiles, repoRoot)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
     const strictErrors = strictOptionErrors(options, tsconfig, repoRoot)
+    const javaScriptErrors = javaScriptCheckErrors(options, tsconfig, repoRoot)
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -353,6 +371,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
       errors: [
         ...outsideError,
         ...strictErrors,
+        ...javaScriptErrors,
         ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>

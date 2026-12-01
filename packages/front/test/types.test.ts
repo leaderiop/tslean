@@ -307,7 +307,8 @@ describe("mapType through the checker adapter (T-CHK-03)", () => {
   it("a type carrying the checker's Any bit is TSL-E100 whatever its intrinsic name (missing import, `intrinsic`)", () => {
     typesFixture(({ mapParameterType }) => {
       for (const name of ["takesGone", "takesIntr"]) {
-        expect(expectDiag(mapParameterType(name, 0), "TSL-E100").message).toContain("`any`")
+        // ADR-EL-006 clause (d), T-P6-04: the message names the error type as the origin, not a written `any`.
+        expect(expectDiag(mapParameterType(name, 0), "TSL-E100").message).toBe("A value typed `any` cannot be verified: the checker's error type")
       }
     })
   })
@@ -388,7 +389,7 @@ describe("mapType intersections and recursion", () => {
 describe("mapType refusals", () => {
   it("refuses any, unknown and symbol (TSL-E100/E101/E102)", () => {
     typesFixture(({ mapFieldType }) => {
-      expectDiag(mapFieldType("TakesAny", "a"), "TSL-E100")
+      expect(expectDiag(mapFieldType("TakesAny", "a"), "TSL-E100").message).toBe("interface TakesAny is refused, field a: A value typed `any` cannot be verified: explicit `any`")
       expectDiag(mapFieldType("TakesUnknown", "a"), "TSL-E101")
       expectDiag(mapFieldType("TakesSymbol", "s"), "TSL-E102")
     })

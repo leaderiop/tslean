@@ -34,6 +34,11 @@ export const CODES = {
     title: "Source nested deeper than the front reads",
     hint: "Name intermediate results with `const` bindings, or split a long chain, sum, ladder or literal into steps.",
   },
+  "TSL-E007": {
+    block: "loader",
+    title: "JavaScript sources are not type-checked",
+    hint: 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".',
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",

@@ -217,6 +217,28 @@ describe("TypeScript project loader", () => {
     ])
   })
 
+  // ADR-EL-006 clause (b), T-P6-04: `allowJs` without `checkJs` is refused like a strict-family flag that is off.
+  it.each([
+    ["allowJs on, checkJs unset", { allowJs: true }, ["TSL-E007"]],
+    ["allowJs on, checkJs off", { allowJs: true, checkJs: false }, ["TSL-E007"]],
+    ["allowJs on, checkJs on", { allowJs: true, checkJs: true }, []],
+    ["allowJs off, checkJs off", { allowJs: false, checkJs: false }, []],
+    ["allowJs unset", {}, []],
+  ] as const)("refuses JavaScript sources the checker does not check (TSL-E007): %s", (_label, javaScript, codes) => {
+    const project = temporaryProject("export const value = 1\n", { strict: true, noEmit: true, types: [], ...javaScript })
+    const errors = withProject(project, ({ errors }) => errors)
+
+    expect(errors.map(({ code }) => code)).toEqual(codes)
+    for (const error of errors) expect(error.span).toEqual(expect.objectContaining({ file: "tsconfig.json", line: 1, column: 1 }))
+  })
+
+  it("reports TSL-E007 after the strict-family refusals, each on its own", () => {
+    const project = temporaryProject("export const value = 1\n", { strict: true, noImplicitAny: false, allowJs: true, noEmit: true, types: [] })
+    const errors = withProject(project, ({ errors }) => errors)
+
+    expect(errors.map(({ code }) => code)).toEqual(["TSL-E002", "TSL-E007"])
+  })
+
   it("classifies non-error diagnostics as advisory without an API process", () => {
     const suggestion: TypeScriptDiagnostic = {
       pos: 0,
