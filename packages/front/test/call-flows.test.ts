@@ -824,6 +824,11 @@ describe("a parameter that is a type parameter is related through its constraint
     ["chainTopArray", "takesChainTop", "xs", 1, "(number[]) into its parameter type Sized<T> (the constraint of its type parameter `T`): the value there is an array", [[1, 2]]],
     ["chainTopString", "takesChainTop", "s", 1, "(string) into its parameter type Sized<T> (the constraint of its type parameter `T`): the value there is a string", ["ab"]],
     ["chainTopRecord", "takesChainTop", "s", 1, undefined, [{ length: 1, next: { length: 2 } }]],
+    // A value of no runtime kind (`never`) is no non-record value: no flow.
+    ["chainTopNever", "takesChainTop", "x", 1, undefined, []],
+    // A record shape with a method is a record shape too, as the mapper makes a record of it once bound (`sliceableFixed`, R1).
+    ["sliceableTop", "takesSliceableTop", "xs", 1, "(number[]) into its parameter type Sliceable<T> (the constraint of its type parameter `T`): the value there is an array", [[1, 2]]],
+    ["sliceableFixed", "takesSliceableFixed", "xs", 1, "(number[]) into its parameter type RecordSlice-<digest>: the value there is an array", [[1, 2]]],
   ]
 
   it.each(rows)("%s: Node and the relation agree", async (name, callee, argument, number, flow, value) => {
@@ -994,10 +999,15 @@ describe("a parameter that mentions a constrained type parameter is related thro
 
   // (`Readonly<Record<string, T>>` and a union of two Maps were pinned as gaps here until T-FLOW-33 related an argument the mapper does
   // not map; a recursive constraint `T extends Sized<T>` until T-FLOW-34 related a record shape whatever its type arguments.)
-  // A recursive constraint that is no record shape (a method `then`): the relation says nothing new, the instantiated reading decides.
-  it("a recursive constraint with a method is not a record shape: accepted as instantiated", async () => {
+  // A recursive constraint the relation does not take apart as a record shape (T-FLOW-34): an argument the mapper does not map (a
+  // `Promise`, related by its checker type, T-FLOW-33), and a mapped type (`Readonly<Sized<T>>`, residual by design: out of
+  // scope): the instantiated reading decides.
+  it.each([
+    ["thenableTop", "takesThenableTop"],
+    ["readonlyChainTop", "takesReadonlyChain"],
+  ] as const)("%s: a recursive constraint that is no record shape is accepted as instantiated", async (name, callee) => {
     await callFlowsFixture(({ ctx, callOf }) => {
-      expect(libraryCallFlowRefusal(ctx, callOf("thenableTop"), "takesThenableTop")).toBeUndefined()
+      expect(libraryCallFlowRefusal(ctx, callOf(name), callee), name).toBeUndefined()
       expect(ctx.diagnostics).toEqual([])
     })
   })

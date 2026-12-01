@@ -664,10 +664,20 @@ declare function takesChainTop<T extends Sized<T>>(x: T): void
 export const chainTopArray = (xs: ReadonlyArray<number>): void => takesChainTop(xs)
 export const chainTopRecord = (s: SizedLink): void => takesChainTop(s)
 export const chainTopString = (s: string): void => takesChainTop(s)
-// A recursive constraint that is no record shape (only a method): a library value (`Promise`) that has the method is not a flow.
+export const chainTopNever = (x: never): void => takesChainTop(x)
+// A recursive constraint the argument of which the mapper does not map (a `Promise`): related by its checker type (T-FLOW-33), no flow.
 export interface Thenable<T> { then(f: (value: T) => void): void }
 declare function takesThenableTop<T extends Thenable<T>>(x: T): void
 export const thenableTop = (p: Promise<never>): void => takesThenableTop(p)
+// A record shape with a method (the mapper makes a record of `Sliceable<number[]>`): an array there is a flow, generic or not.
+export interface Sliceable<T> { slice(): T }
+declare function takesSliceableTop<T extends Sliceable<T>>(x: T): void
+export const sliceableTop = (xs: number[]): void => takesSliceableTop(xs)
+declare function takesSliceableFixed(x: Sliceable<number[]>): void
+export const sliceableFixed = (xs: number[]): void => takesSliceableFixed(xs)
+// No record shape: a mapped type (residual by design, out of scope).
+declare function takesReadonlyChain<T extends Readonly<Sized<T>>>(x: T): void
+export const readonlyChainTop = (xs: ReadonlyArray<number>): void => takesReadonlyChain(xs)
 // The callee PASSES values of the type parameter to the argument (a callback's parameter): they are the caller's own values (the
 // instantiation), which the instantiated reading already relates; the constraint says nothing about them.
 declare function takesNestedVisitor<T extends Len>(items: ReadonlyArray<T>, visit: (item: T) => void): void
