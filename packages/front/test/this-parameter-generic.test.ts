@@ -35,9 +35,28 @@ describe("T-P0-73 `this` parameters of generic declarations", async () => {
     return calls
   }
 
-  it("no TSL-E122 refusal is left in the fixture", () => {
-    const e122 = program.diagnostics.filter((d) => d.code === "TSL-E122" && d.span.file === REL)
-    expect(e122.map((d) => d.message)).toEqual([])
+  const e122 = (name: string): string[] =>
+    program.diagnostics.filter((d) => d.code === "TSL-E122" && d.span.file === REL && d.message.includes(` ${name} is generic`)).map((d) => d.message)
+
+  it("no TSL-E122 refusal is left in the fixture but the inference-gap rows", () => {
+    const refused = program.diagnostics.filter((d) => d.code === "TSL-E122" && d.span.file === REL).map((d) => d.message.split(" is generic")[0]!.split(": ").pop())
+    expect(refused.sort()).toEqual(["ctlOptional", "ctlUnion", "gapOptional", "gapUnion"])
+  })
+
+  // The parameters that receive an argument are counted without `this`: with it, `gapUnion(5)` looked as if only the `this`
+  // parameter received the argument, and `gapOptional(n, undefined)` as if only `this` and `x` did, so U took its default
+  // (`gapOptional__num_bool`, while TypeScript inferred U = undefined). Both are refused like the same generic without `this`.
+  it.each([
+    ["gapOptional", "callsGapOptional", "ctlOptional", "callsCtlOptional"],
+    ["gapUnion", "callsGapUnion", "ctlUnion", "callsCtlUnion"],
+  ] as const)("%s: TypeScript infers U from an argument the unifier cannot bind: refused, not defaulted, as the control", (generic, caller, control, controlCaller) => {
+    expect(instancesOf(generic)).toEqual([])
+    expect(instancesOf(control)).toEqual([])
+    const occurs = expect.stringContaining("type parameter U occurs in the type of a parameter that receives an argument")
+    expect(e122(generic)).toEqual([occurs])
+    expect(e122(control)).toEqual([occurs])
+    expect(status(caller)?.status).toBe("refused")
+    expect(status(controlCaller)?.status).toBe("refused")
   })
 
   it.each([

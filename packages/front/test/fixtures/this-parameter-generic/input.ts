@@ -56,3 +56,37 @@ export function noThisDefault<T, U = boolean>(x: T, flag?: U): T {
 export function callsNoThisDefault(n: number): number {
   return noThisDefault(n)
 }
+
+// TypeScript infers U from the argument here (U is `undefined`, then `number`), but the unifier binds no candidate for it: the
+// call is refused rather than given U's default, with or without a `this` parameter.
+export function gapOptional<T, U = boolean>(this: void, x: T, y?: U): T {
+  return y === undefined ? x : x
+}
+
+export function callsGapOptional(n: number): number {
+  return gapOptional(n, undefined)
+}
+
+export function gapUnion<U = boolean>(this: void, y: U | number): number {
+  return y === y ? 1 : 0
+}
+
+export function callsGapUnion(): number {
+  return gapUnion(5)
+}
+
+export function ctlOptional<T, U = boolean>(x: T, y?: U): T {
+  return y === undefined ? x : x
+}
+
+export function callsCtlOptional(n: number): number {
+  return ctlOptional(n, undefined)
+}
+
+export function ctlUnion<U = boolean>(y: U | number): number {
+  return y === y ? 1 : 0
+}
+
+export function callsCtlUnion(): number {
+  return ctlUnion(5)
+}
