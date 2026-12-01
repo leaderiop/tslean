@@ -3,7 +3,7 @@ id: T-FLOW-31
 title: "The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result)"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: wf31-impl-T-FLOW-31
 claimed_at: 2026-12-01T21:48:18Z
 size: S
@@ -54,6 +54,7 @@ Reproduced 2026-10-11 on the T-FLOW-30 branch with `rs.flatMap<NotedRule>((r) =>
 - [x] `lrFlatElement` is extracted, emitted, and agrees with Node in real Lean (rows with the stand-in as in `lambda-result-exactness.test.ts`).
 - [x] No other external signature changes (the corpus `External.lean` regeneration is byte-identical or each change is justified); the five generators `--check` and the census `cmp` are identical or justified.
 - [x] A mutation that drops the table from either caller fails a named test.
+- [x] `pnpm check` exits 0 (reviewer, §9 step 5; ticked from the full gate of train wf31-train-4).
 
 ## Out of scope
 - Tuple conversion (`TSL-E512` stays).
@@ -94,3 +95,11 @@ Reproduced 2026-10-11 on the T-FLOW-30 branch with `rs.flatMap<NotedRule>((r) =>
 - Full gate: not run by the reviewer (merge train §9.1; no solo exception: no §7 (a)/(b) diff, not an exit task, priority normal). baseline-only: to be recorded by the train's full gate.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T00:00Z · wf31-train-4 · review → done
+- Train wf31-train-4 (PROTOCOL §9.1), carrying T-FLOW-31 alone; boarded at branch head dc3113a5 (handoff ends `train: ready`, verified). Stack: detached worktree at `main` @ 2ebd073e, the branch's 5 commits cherry-picked cleanly (top 4b43e7e8; `vitest.config.ts` auto-merged, `SPAWNING_TESTS` entry only).
+- R4: the task lists no regenerated artifact (byte-identity task, proven by the generators' `--check` in the full gate: check-steps 72, 74, 77); nothing to regenerate, no regeneration commit.
+- full gate: train wf31-train-4, `pnpm check` on 4b43e7e8 -> exit 0 ("run-check: all steps passed"; Test Files 1 failed | 370 passed (371), Tests 3 failed | 12956 passed (12959); the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests). baseline-only: yes. Load at start 23.14 (1-min), up to ~52 during the run.
+- Main did not move during the gate (2ebd073e before and after).
+- Flakes: none.
+- Verdict: done (merged by the train)
