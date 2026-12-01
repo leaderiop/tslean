@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { ArrayItem, Assumption, Diagnostic, TsirExpr, TsirType } from "@ts-lean/tsir"
 import { SyntaxKind } from "../src/tsapi.ts"
@@ -8,6 +9,7 @@ import { beginDeclaration, bindLocal, makeLowerContext, withLocalScope, type Low
 import { lowerExpr } from "../src/lower/expr.ts"
 import { libraryRegistry } from "../src/registry/index.ts"
 import { withProject } from "../src/project.ts"
+import { extractProgram, type ExtractResult } from "../src/extract.ts"
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -617,5 +619,71 @@ describe("lowerExpr refusals", () => {
       expect(lowerByName("classExpr")).toHaveProperty("code", "TSL-E214")
       expect(lowerByName("assignExpr")).toHaveProperty("code", "TSL-E215")
     })
+  })
+})
+
+/** T-P0-51: implicit ToString of a non-primitive (`${p}`, `"x" + xs`, `s += p`)
+ * runs ToPrimitive on an object (ECMA-262 §7.1.17, §7.1.1), its `toString` /
+ * `valueOf`, which the model does not run. The front refuses it TSL-E219 at the
+ * operand; primitive operands (and options, aliases and enums of them) are kept.
+ * Tested at `extractProgram`, the interface every consumer reads. */
+describe("implicit ToString of a non-primitive operand is refused (TSL-E219, T-P0-51)", () => {
+  const TOSTRING_TSCONFIG = "packages/front/test/fixtures/implicit-tostring/tsconfig.json"
+  const TOSTRING_SOURCE = "packages/front/test/fixtures/implicit-tostring/input.ts"
+  let extracted: Promise<ExtractResult> | undefined
+  const extractToString = (): Promise<ExtractResult> =>
+    (extracted ??= extractProgram(TOSTRING_TSCONFIG, { repoRoot: repositoryRoot() }))
+  const outcome = (result: ExtractResult, name: string): { readonly status: string; readonly codes: readonly string[] } => {
+    const found = result.outcomes.find((o) => o.decl.endsWith(`#${name}`))
+    if (found === undefined) throw new Error(`no outcome for ${name}`)
+    return { status: found.status, codes: found.codes.map(String) }
+  }
+
+  it.each([
+    ["tmplRecord", "p", "a record"],
+    ["tmplRecordInfix", "p", "a record"],
+    ["plusRecord", "p", "a record"],
+    ["plusRecordLeft", "p", "a record"],
+    ["plusArray", "xs", "an array"],
+    ["tmplArray", "xs", "an array"],
+    ["tmplTuple", "t", "a tuple"],
+    ["tmplMap", "m", "a Map"],
+    ["tmplSet", "s", "a Set"],
+    ["tmplFn", "f", "a function"],
+    ["tmplUnion", "u", "a union"],
+    ["tmplOptionRecord", "p", "a record"],
+    ["plusOptionArray", "xs", "an array"],
+    ["plusAssignRecord", "p", "a record"],
+  ])("%s is refused with TSL-E219 located at the operand `%s` (%s)", async (name, operand, kind) => {
+    const result = await extractToString()
+    expect(outcome(result, name)).toEqual({ status: "refused", codes: ["TSL-E219"] })
+    const source = readFileSync(join(repositoryRoot(), TOSTRING_SOURCE), "utf8")
+    // The declaration runs from its name to the next `export` (or the end of the file).
+    const start = source.indexOf(` ${name} `)
+    const next = source.indexOf("\nexport", start)
+    const end = next === -1 ? source.length : next
+    const inDecl = result.program.diagnostics.filter((d) => d.code === "TSL-E219" && d.span.start > start && d.span.end <= end)
+    expect(inDecl).toHaveLength(1)
+    const diagnostic = inDecl[0]!
+    expect(diagnostic.category).toBe("error")
+    expect(source.slice(diagnostic.span.start, diagnostic.span.end)).toBe(operand)
+    expect(diagnostic.message).toContain(kind)
+    expect(diagnostic.message).toContain("ToString")
+  })
+
+  it.each([
+    "tmplNum", "tmplStr", "tmplBool", "tmplBig", "plusNum", "plusLit", "plusStrs", "tmplOptionNum",
+    "plusOptionStr", "tmplAlias", "tmplOptionAlias", "tmplEnum", "tmplField", "plusAssignNum",
+  ])("%s (a primitive operand) is extracted", async (name) => {
+    const result = await extractToString()
+    expect(outcome(result, name)).toEqual({ status: "extracted", codes: [] })
+  })
+
+  it("every refused declaration is absent from the program and no TSL-E219 lands outside them", async () => {
+    const result = await extractToString()
+    const names = new Set(result.program.modules.flatMap((m) => [...m.functions.map((f) => f.name), ...m.constants.map((c) => c.name)]))
+    for (const refused of ["tmplRecord", "plusArray", "tmplMap", "plusAssignRecord"]) expect(names.has(refused)).toBe(false)
+    expect(names.has("tmplNum")).toBe(true)
+    expect(result.program.diagnostics.filter((d) => d.code === "TSL-E219")).toHaveLength(14)
   })
 })
