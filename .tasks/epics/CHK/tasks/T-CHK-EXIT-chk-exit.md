@@ -3,7 +3,7 @@ id: T-CHK-EXIT
 title: "Close CHK: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: CHK
 lane: process
-status: review
+status: done
 owner: wf16-impl-T-CHK-EXIT
 claimed_at: 2026-11-30T22:09:45Z
 size: S
@@ -98,7 +98,7 @@ None.
 - [x] `pnpm vitest run packages/front/test` → all pass on `main`.
 - [x] The four glossary rows are present: `rg -n "^\| \*\*(Branded handle|Checker adapter|Detached type mapping|Hygiene ratchet)\*\*" .plan/GLOSSARY.md` → 4 matches.
 - [x] `.tasks/reports/CHK-exit.md` exists with the eight sections.
-- [ ] `pnpm check` exits 0.
+- [x] `pnpm check` exits 0.
 - [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`).
 
 ## Pitfalls
@@ -160,3 +160,26 @@ Section 8 of `CHK-exit.md` ("Honest residuals") records, each with its evidence:
 - Implementer mutations: none applicable; the task adds no guard, branch, refusal or fallback (report, glossary and spec text only).
 - Diff: `git diff --stat main...HEAD` → `.plan/GLOSSARY.md`, `.tasks/epics/CHK/tasks/T-CHK-EXIT-chk-exit.md`, `.tasks/reports/CHK-exit.md`, `spec/README.md`, `spec/components/016-construct-coverage.md`; no tracker.
 - Open: none. Next: reviewer §9 (the full `pnpm check` once on the rebased tree; the report's `Reviewer` field).
+
+### 2026-12-01T03:00Z · wf17-rev-T-CHK-EXIT · review → done (approved)
+- Reviewer: wf17-rev-T-CHK-EXIT (not the implementer). Every result below was reproduced in `../tsl-T-CHK-EXIT`; the implementer's log was not reused.
+- §9.1 diff: `git diff --stat main...HEAD` → `.plan/GLOSSARY.md`, the task file, `.tasks/reports/CHK-exit.md`, `spec/README.md`, `spec/components/016-construct-coverage.md` (all in `touches`, the two spec paths by the logged §6.3 amendment); no code (Out of scope: any code change, respected); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables: report with sections 1-8 (+ 9), four glossary rows in alphabetical position with the wording of the Deliverables; amendment (3) resolved by the EL-COMP-016 sentence (EL-COMP-008 rev 1.34 checked: it lists the tuple-receiver `TSL-E500` and the tuple `TSL-E512`). Pitfall "a failed gate is not fixed here" followed (filed C09.51 / T-CHK-48, now `done`). Deviations judged: the single blocked → review entry is fine (no change request existed); "no implementer mutations" is correct (no guard, branch, refusal or fallback added); no package suite required (the diff touches no `packages/`), and `packages/front/test` was re-run here anyway; performance not re-benched: accepted, T-CHK-48 adds only an `instanceof` on throw paths.
+- §9.2 acceptance (at `a39ad8da` base, before the rebase; the 11 commits `main` gained since touch only `features/`, `fixtures/analyze-claims`, `spec/` and plan files, none of these inputs):
+  - [x] hygiene: `node scripts/check-front-hygiene.mjs` → `front hygiene: ok` exit 0; `front-hygiene.test.ts` 625 passed
+  - [x] counts: the four `rg -n -e` greps → exit 1 ×4 (no match); `grep -rn 'as unknown as' packages/front/src | grep -v tsapi | wc -l` → 285
+  - [x] only the adapter names TypeScript: `rg -ln '["'"'"'`]@?typescript["'"'"'/`]' packages/*/src` → `packages/front/src/tsapi.ts` only
+  - [x] T-P0-67: `tuple-types.test.ts` 17 + `translate/test/tuples.test.ts` 16 passed; T-P0-67 `status: done`
+  - [x] detached: `rg -n 'withScratch|scratchMap' packages/front/src` → exit 1; `types-detached.test.ts` 14 passed
+  - [x] panic containment: `rg -n "catch" packages/front/src | rg -v '^packages/front/src/tsapi'` → 77 lines; `rg -n '\bcatch\b\s*(\(|\{)' packages/front/src -g '!tsapi*'` → 24 clauses (+ the Effect registry row), each read: matches report 1.6 line for line (mono.ts:449/506, lower/module.ts:252/1033 rethrow non-`CheckerPanicError`; `contained` :729 the reporting boundary; specs/origin catch-alls I/O or reported `TSL-E262`); no `.catch(` outside tsapi. `catch-panic-not-defect.test.ts` 8 passed (the five files together: 680 passed, exit 0)
+  - [x] performance: quoted from T-CHK-07 (0.89/0.83, 0.99/1.06 ≤ 1.10)
+  - [x] `npx vitest run packages/front/test` → 96 files, 7124 passed, exit 0 (252 s, load ~11)
+  - [x] glossary: 4 matches (lines 12, 17, 22, 35)
+  - [x] report has the eight sections (+ 9)
+  - [x] `pnpm check` exits 0: the reviewer's §9 step 5 run (below)
+  - [x] `node scripts/check-plan.mjs` → 562 tasks valid, 2 stale-tracker warnings (by design on a branch), exit 0
+- §9.3 independent probes:
+  - throwaway tuple probe (`.tmp/revprobe/`, ignored; a temporary uncommitted test file, deleted) through `extractTypeValid` + `translate`: `filter`/`map` → translator `TSL-E500` (library call on a tuple receiver), `flatMap` → `TSL-E500` (external call), `reverse`/`sort` on a mutable tuple → front `TSL-E313`, `[num, Circle] → [num, Shape]` at a declaration and at a parameter, `[num, str] → [num, str | undefined]`, `[num, num] → num[]` → `TSL-E512`, a plain `p[0]` emitted. The report's section 8.3 and the EL-COMP-016 sentence are confirmed.
+  - mutations (all killed): remove the CCR-EL-256 citation from EL-COMP-016 → `check-ccr` exit 1; delete the `Hygiene ratchet` glossary row → the acceptance `rg` counts 3; delete the rethrow at `mono.ts:450` → `catch-panic-not-defect.test.ts` 2 failed (site 1, site 3); delete the rethrow at `lower/module.ts:1036` → 1 failed (site 4). Survivors: none. All reverted (`git status` clean).
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; hygiene ok; `node scripts/check-plan.mjs` → exit 0; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `check-registries` 5 OK; `check-links` 192 OK; `check-ccr` → 253 registered, 253 cited (254 / 254 after the rebase).
+- §9.5: `main` moved to `7e727997` (T-PS-24, T-P0-51 claim) after the gates; rebased: one conflict in the `spec/README.md` Change History cell (append-only, §8): kept both entries in merge order, T-PS-24's CCR-EL-257 as 1.257 and this task's CCR-EL-256 re-bumped to 1.258 on top, Revision 1.258. R4: the task lists no regenerated artifact. Full gate once on the rebased tree: `pnpm check` → exit 0 (`run-check: all steps passed`; vitest 339 files, 3 failed / 12307 passed: the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE baseline); started 02:37Z, finished 02:55Z, load 5-13. **baseline-only: yes.** The worktree stayed clean after the run.
+- Open: none. Report header and row 1.11 carry the reviewer result.
