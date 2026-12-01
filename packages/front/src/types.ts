@@ -592,13 +592,6 @@ const FUNCTION_LIKES: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.GetAccessor,
 ])
 
-/** The type declarations whose member the mapper refuses at the declaration itself (a field typed `any`). */
-const TYPE_DECLARATIONS: ReadonlySet<SyntaxKind> = new Set([
-  SyntaxKind.TypeAliasDeclaration,
-  SyntaxKind.InterfaceDeclaration,
-  SyntaxKind.ClassDeclaration,
-])
-
 /** The value expressions whose `any` may come from the declaration of the name they read or call. */
 const VALUE_EXPRESSIONS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.Identifier,
@@ -627,8 +620,6 @@ export function anyOrigin(ctx: TypeMapContext, facts: TypeFacts, at: Node): AnyO
   const fileName = (certain(() => adapter.sourceFileOf(at)) ?? ctx.sourceFile).fileName
   const javaScript = JAVASCRIPT_FILE.test(fileName)
   const written: AnyOrigin = javaScript ? "jsdoc" : "explicit"
-  // A type declaration whose member the mapper refused at the declaration (a field typed `any`).
-  if (TYPE_DECLARATIONS.has(at.kind)) return writesAny(at) ? written : "indirect"
   // A binding (the declaration, or its name) or a function-like (its return): the annotation, or none.
   const parent = at.kind === SyntaxKind.Identifier ? certain(() => adapter.parentOf(at)) : undefined
   const binding = ANNOTATED_BINDINGS.has(at.kind) || FUNCTION_LIKES.has(at.kind)
@@ -651,7 +642,8 @@ export function anyOrigin(ctx: TypeMapContext, facts: TypeFacts, at: Node): AnyO
     const paths = symbol === undefined ? [] : adapter.declarationPaths(symbol)
     return paths.length > 0 && paths.every((path) => DECLARATION_FILE.test(path)) ? "declarationFile" : "indirect"
   }
-  // A type node: the `any` it writes.
+  // A type node, or a type declaration whose member the mapper refused at the declaration (a field typed `any`): the
+  // `any` it writes.
   return writesAny(at) ? written : "indirect"
 }
 

@@ -58,3 +58,9 @@ export function untypedLocalTs(): number {
   y = 1
   return y
 }
+
+// A TypeScript parameter with no annotation, contextually typed `any` by the lib's reviver: not implicit (TypeScript).
+export function revives(s: string): number {
+  JSON.parse(s, (key, value) => value)
+  return 1
+}

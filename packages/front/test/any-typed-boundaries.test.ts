@@ -95,7 +95,13 @@ describe("TSL-E100 names the origin of the `any` (ADR-EL-006 clause (d))", () =>
     expect(outcomes.get("FromDeclFile")).toEqual({ status: "refused", codes: ["TSL-E100"] })
     expect(anyMessages.get(41)).toBe(message("indirect"))
     expect(anyMessages.get(45)).toBe(message("indirect"))
-    expect([...anyMessages.keys()].sort((a, b) => a - b)).toEqual([4, 8, 12, 16, 26, 30, 35, 39, 41, 45, 54, 57])
+    expect([...anyMessages.keys()].sort((a, b) => a - b)).toEqual([4, 8, 12, 16, 26, 30, 35, 39, 41, 45, 54, 57, 64])
+  })
+
+  it("an unannotated TypeScript parameter the lib types `any` by context is reached through another declaration, never implicit", async () => {
+    const { outcomes, anyMessages } = await extract("written", "input.ts")
+    expect(outcomes.get("revives")).toEqual({ status: "refused", codes: ["TSL-E100"] })
+    expect(anyMessages.get(64)).toBe(message("indirect"))
   })
 
   it("a member declared in the lib and augmented in the module is not only a declaration file's: reached through another declaration", async () => {
