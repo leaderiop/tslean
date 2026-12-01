@@ -3,7 +3,7 @@ id: T-P2-16
 title: "Mutation-testing gate for tsir, front and translate"
 phase: P2
 lane: translate
-status: blocked
+status: review
 owner: wf19-impl-T-P2-16
 claimed_at: 2026-12-01T05:01:09Z
 size: M
@@ -104,3 +104,22 @@ The DoD planned gate '13+ stryker per package ≥ 80' is triggered by these pack
   - leaf = whole name → three tests fail
   - 65-mutation.mjs mode guards (invalid mode, empty `pr` diff) are not unit-tested (the module starts processes); shown by the manual runs above.
 - Open: the blocker above. No tracker edits on the branch; `git diff --stat main...HEAD` is inside touches (+ the amended test file).
+
+### 2026-12-01T07:20Z · wf19-impl-T-P2-16 · blocked → review
+- Unblocked by the owner decision of 2026-12-01 (plan commit 5f24b53a): land the gate mechanics now; the acceptance "scores ≥ 80 for the three packages" moves to T-P2-63 (tsir), T-P2-64 (front), T-P2-65 (translate). The 80 threshold, the mutate set and the skip list are unchanged. Continuation by the same owner (no re-claim; owner/claimed_at kept).
+- Did:
+  - rebased onto main (5f24b53a); the only conflict was the append-only Change History cell of `spec/README.md` (T-P6-25/T-P6-26 landed 1.260 and 1.261): both entries kept, mine prepended as 1.262 (CCR-EL-260, reserved at claim; reservations are order-free, §8).
+  - DoD merge-gate 45 row, planned-gates row and EL-PROC-02 1.110 Change History, and the spec/README 1.262 entry now say: the score gate is enforced per PR on the changed measured sources (`TSL_MUTATION=pr`) and nightly on every package (`TSL_MUTATION=nightly`, T-P4-08); the whole-package scores are below 80 today (tsir 64.48 %, 2026-12-01); the per-package ≥ 80 targets are tracked by T-P2-63/64/65. No text claims 80 is met.
+  - `scripts/check-steps/65-mutation.mjs` header comment aligned with that wording (comment only, no logic change).
+  - acceptance 1 replaced per the owner decision.
+- Acceptance:
+  - [x] scores measured and reported; >= 80 moved to T-P2-63/64/65 (owner decision 2026-12-01, 5f24b53a): tsir full run 64.48 % (Killed 4,864, Timeout 20, Survived 2,228, NoCoverage 463, RuntimeError 162; report `.reports/tmp/stryker/tsir/mutation.json`, previous entry); front and translate dry runs measured (25,211 / 13,609 mutants), their full scores are T-P2-64/65's.
+  - [ ] `pnpm check` exits 0: the reviewer's line. §7 exception (a) applies (diff touches `scripts/**`, `package.json`, `pnpm-lock.yaml`), so the implementer ran it once: `TMPDIR=$PWD/.tmp pnpm check` on 7a6b30c6 → exit 0, "run-check: all steps passed"; vitest 342 files, 12,400 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; `11-dod-table` ok, `65-mutation` ok. baseline-only: yes. Load 14-18 during the run.
+- Gates run (after the rebase):
+  - `npx vitest run tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts` → 3 files, 23 passed.
+  - check-steps one at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): `11-dod-table` → 0 (44 rows, 31 modules agree, 5 planned reservations); `65-mutation` → 0 (consistent); `TSL_MUTATION=bogus` → exit 2.
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (579 tasks valid; warning: stale tracker on the branch by design).
+  - spec: `check-registries.mjs` → 0 (5 registries); `check-links.mjs` → 0 (196 links); `check-ccr.mjs` → 0 (258 registered, 258 cited).
+  - pre-review gate: no `packages/<pkg>/` in the diff, so no package suite applies; the check-steps whose input the diff changes are 11 and 65 (above).
+- Implementer mutations: no new guard, branch, refusal or fallback in this round (spec text and a comment); the gate-rule mutations of the previous entry stand (the tests are unchanged and pass).
+- Open: none. The reviewer merges **solo** (§9.1 solo exception (a): the diff matches §7 exception (a)), not via the train. `git diff --name-only main...HEAD` is inside touches; no tracker edits on the branch.
