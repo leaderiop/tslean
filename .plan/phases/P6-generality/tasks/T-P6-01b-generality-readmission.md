@@ -3,7 +3,7 @@ id: T-P6-01b
 title: "Re-admit the generality corpus under D-13: vendor what the rule selects (expected @std/semver@f834d02 and @formkit/tempo@e80e7f2), record each library's D-13 gate config, keep zod unchanged"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf18-impl-T-P6-01b
 claimed_at: 2026-12-01T04:34:38Z
 size: M
