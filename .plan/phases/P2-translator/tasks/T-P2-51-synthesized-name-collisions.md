@@ -154,3 +154,21 @@ Related, the same pattern in the translator: `Thrown_${fn.name.replaceAll(/[^a-z
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (599 valid, stale-tracker warning by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
 - Pre-review gate: `npx vitest run packages/front` → 0, 109 files, 7353 passed; `npx vitest run packages/translate` → 0, 105 files, 1401 passed; check-steps one module at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0 (load 26-35). 74-corpus-lean / 75-lake-corpus not re-run: no source change since the previous entry (only a front test fixture and a test), and their inputs are unchanged.
 - Not rebased: the branch is still on its base; the rebase onto `main` (T-OUT-26 moved packages/translate/src) is the reviewer's §9 step 5.
+
+### 2026-12-02T00:00Z · wf30-rev-T-P2-51 · review (approved (train))
+- §9.1 (re-review of 65b9dbcd, now 7eed5358 after rebase): the new diff is a fixture tail (`Rf2` refused TSL-E118 by its WeakMap field after reserving `Rf2P`; `Rf` whose variant `2P` spells `Rf2P`) and one test, as finding 1 asked; no source change. Tracker diff vs `main` empty. Files outside `touches`: only the `vitest.config.ts` `SPAWNING_TESTS` entry (membership-only, §8; rebased cleanly next to T-FLOW-31's entry). Finding 1: fixed. Finding 2 (nit): recorded as accepted by the implementer; I agree (correct, deterministic, readability only). Deviation "74/75 not re-run by the implementer": moot, I ran both on the rebased tree (below).
+- Rebased onto `main` 7379bdef (twice: main moved during the first gate with T-FLOW-31, which touches packages/front and packages/translate, so the whole pre-merge gate was re-run on the final tree). No conflicts.
+- §9.2 acceptance (final tree 7eed5358):
+  - `pnpm vitest run packages/translate/test/synthesized-names.test.ts packages/front/test/synthesized-names.test.ts` → exit 0, 10 passed (2 files)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical; `scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 byte-identical
+  - `pnpm check` exits 0 → left to the merge train's full gate (§9.1)
+- §9.3 reviewer mutations (types.ts, `npx vitest run packages/front/test/synthesized-names.test.ts`, file restored after each):
+  - `reservedNames` a plain `new Set<string>()` instead of the `JournaledSet` → killed ("a checker-path named union refused after reserving a variant name releases it on rollback"): finding 1 closed
+  - reservation release after `registerVariantRecords` (l.881) dropped → killed (two named unions … either nesting order)
+  - reservation add (l.1699) dropped → killed (4 tests)
+  - Schema-path release on refusal (l.3196) dropped → killed (case-only tags)
+- R4: the task lists no regenerated artifact; both generators' `--check` byte-identical on the rebased tree.
+- Pre-merge gate on 7eed5358 (load 13.8 → 19.6): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (601 valid, stale-tracker warning by design); `npx vitest run tests/vitest-projects.test.ts` → 0, 7 passed; `npx vitest run packages/front` → 0, 109 files, 7353 passed; `npx vitest run packages/translate` → 0, 106 files, 1426 passed; check-steps one module at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0.
+- baseline-only: n/a (no full gate run by the reviewer; the train runs it).
+- Verdict: approved (train). Status stays review.
+train: ready
