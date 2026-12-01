@@ -3,7 +3,7 @@ id: T-P0-71
 title: "A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf23-impl-T-P0-71
 claimed_at: 2026-12-01T13:56:39Z
 size: S
@@ -39,8 +39,8 @@ ccr: null
 3. Show the emitted Lean of the declaration and a caller elaborates and agrees with Node on a few rows (the T-P0-66 handoff has the probe shape).
 
 ## Acceptance criteria
-- [ ] a declaration (and a method, if methods lower params on the same path) with a `this` parameter lowers without it; its emitted Lean and a caller's elaborate and agree with Node on a few rows
-- [ ] a front test that fails before the change
+- [x] a declaration (and a method, if methods lower params on the same path) with a `this` parameter lowers without it; its emitted Lean and a caller's elaborate and agree with Node on a few rows
+- [x] a front test that fails before the change
 - [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
 
 ## Out of scope
@@ -52,3 +52,27 @@ ccr: null
 
 ### 2026-12-01 · wf17-impl-T-P0-66 · created
 - Probe (T-P0-66 worktree, `extractProgram` on a one-file project): `declThis` → `extracted`, params `["this","x"]`; `callsIt` (calls `declThis(n)`) → `extracted`. Pre-existing; outside T-P0-66's touches.
+
+### 2026-12-01T14:06Z · wf23-impl-T-P0-71 · in-progress → review
+- Did: `lowerFunctionLikeBound` (`packages/front/src/lower/module.ts`) skips a parameter named `this` (a reserved word: only the this-parameter can have that name), as T-P0-66 does in `lowerLambda`. It is the single path for function declarations, `const` function initialisers, monomorphized instances, class methods (which keep their receiver `self`) and service accessors. A body that reads `this` is still refused at the read by the existing `ThisKeyword` arm (TSL-E211). No new code, no spec/ change, no CCR. New fixture `packages/front/test/fixtures/this-parameter-declaration/{input.ts,tsconfig.json}` (tsc exit 0) and test `packages/front/test/this-parameter-declaration.test.ts` (11 tests; unit project, in-process `extractCached`, no spawn, so no `SPAWNING_TESTS` change: `npx vitest run tests/vitest-projects.test.ts` → 7 passed).
+- Deviations / scope (for the reviewer):
+  1. Methods: they lower params on the same path, so `Box.scaled(this: Box, k)` and `Box.shifted(this: unknown, k)` are covered (params `[self, k]`). A method body that READS `this` and a caller of a method (`b.scaled(k)`) are refused before and after this change for reasons unrelated to the `this` parameter (TSL-E211 "`this` outside a method" for `readsSelf(k) { return this.v * k }` with no `this` parameter at all; TSL-E213 for `b.plain(k)`; classes carry TSL-E107), so the fixture's methods do not read `this` and no method caller is asserted. Their Lean is not emitted (classes are outside the v0 translator), so the Lean probe covers the declarations only.
+  2. Generic declarations: `gen<T>(this: void, x: T)` called as `gen(n)` is refused TSL-E122 before and after this change (`mono.ts` `resolveTuple`/`instantiatedParameterTypes` compare the syntactic parameter count, which includes `this`, with the resolved signature's; an explicit `gen<number>(n)` is extracted). The fix belongs in `packages/front/src/mono.ts`, outside touches; filed as T-P0-73 (plan commit 0b81547e on main, `depends_on: [T-P0-71]`), not done here. A loud refusal, not a miscompile.
+- Acceptance:
+  - declaration lowers without `this`; Lean agrees with Node: `npx vitest run packages/front/test/this-parameter-declaration.test.ts` → 11 passed (declThis `[x]`, declUnknown `[x, y]`, onlyThis `[]`, Box.scaled/Box.shifted `[self, k]`, noThis `[x, y]` control; callers callsIt/callsUnknown/callsOnlyThis extracted and each call's argument count equals the callee's lowered params; declReadsThis refused TSL-E211 at line 28). Lean: throwaway probe (private scratch `.tmp/lean-probe.ts` in the worktree, the T-P0-66 shape: `extractTypeValid` on a copy of the fixture without `declReadsThis` → `translate([module])` + header + `#guard` rows whose expected values come from running the fixture in Node with `this` = `undefined` → `processToolchain(resolveLake()).elaborate`). Emitted `def declThis {ε : Type} (x : TsLean.JsNum)`, `def onlyThis {ε : Type} : TsLean.JsResult ε TsLean.JsNum`, `def declUnknown {ε : Type} (x …) (y …)`, callers `callsIt`, `callsUnknown`, `callsOnlyThis`; `rows 31 elaborate exit 0` (5 inputs × declThis/callsIt/declUnknown/callsUnknown/callsOnlyThis/noThis + onlyThis). Control: 7 expectations shifted by one → `rows 31 elaborate exit 1` (rejected). Pre-fix tree (guard commented out): `def declThis {ε : Type} (this : Unit) (x …)`, `def onlyThis {ε : Type} (this : Unit)`, declUnknown/callsUnknown refused (TSL-E101, the `unknown` `this` type), rows fail with `Application type mismatch` (exit 1).
+  - front test fails before the change: guard removed → `Tests 7 failed | 4 passed` (`expected [ 'this', 'x' ] to deeply equal [ 'x' ]`, `[ 'self', 'this', 'k' ]` for Box.scaled, declUnknown/callsUnknown/Box.shifted `refused`).
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): no scripts/, package.json, lockfile, lakefile, toolchain, schema.ts or vitest.config change).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0; `node scripts/check-plan.mjs` → exit 0 (`585 tasks valid`, 1 warning: stale tracker on the branch, by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 104 files, 7308 tests passed (load 4.8 → 6.3). Check-steps, one module at a time (`node --input-type=module -e '…m.run()…' ./scripts/check-steps/<NN>.mjs`): 71-census-freshness exit 0 (fresh); 71-tsir-determinism exit 0; 72-tsir-goldens exit 0 (51 byte-identical); 73-assumptions exit 0 (0 undeclared); 74-corpus-lean exit 0 (138 byte-identical); 88-census-generality-fresh exit 0. 75/76 not run: 74 shows the translator output is byte-identical and no Lean library or proof changed.
+- Implementer mutations (`npx vitest run packages/front/test/this-parameter-declaration.test.ts`, source restored with `git checkout --` after each):
+  - guard removed → killed, 7 failed
+  - guard inverted (`!== "this"`) → killed, 10 failed
+  - void-only guard (`=== "this" && type.kind === VoidKeyword`) → killed, 5 failed (declUnknown, Box.scaled, Box.shifted, callsUnknown, arity)
+  - declarations only (`&& self === undefined`) → killed, 2 failed (Box.scaled, Box.shifted)
+  - methods only (`&& self !== undefined`) → killed, 5 failed
+  - over-drop (`|| parameterName === "y"`) → killed, 4 failed (declUnknown, noThis, callsUnknown, arity)
+  - No survivors. Load 5.5.
+- `git diff --stat main...HEAD`: task file, `packages/front/src/lower/module.ts`, `packages/front/test/this-parameter-declaration.test.ts`, `packages/front/test/fixtures/this-parameter-declaration/{input.ts,tsconfig.json}`: all inside touches. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- baseline-only: n/a (no implementer full run).
+- Filed: T-P0-73 (0b81547e), generic declarations with a `this` parameter (mono.ts).
+- Open: none.
