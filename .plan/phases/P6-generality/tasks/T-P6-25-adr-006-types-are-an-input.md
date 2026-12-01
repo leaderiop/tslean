@@ -3,7 +3,7 @@ id: T-P6-25
 title: "Amend ADR-EL-006 to \"Types are an input\" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf18-impl-T-P6-25
 claimed_at: "2026-12-01T05:28:36Z"
 size: M
@@ -26,7 +26,7 @@ ccr: CCR-EL-262
 
 # T-P6-25 — Amend ADR-EL-006 to "Types are an input"
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
+> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** critical-path · Human gate: **H-14** (Resolved 2026-12-01, [DECISIONS-NEEDED](../../../DECISIONS-NEEDED.md))
 > **Depends on:** —
 > **Filed by:** wf17-plan-H14 (H-14 plan change 2). The owner approved the amendment text below on 2026-12-01; this task lands it through the spec change-control process (a CCR reserved at claim, PROTOCOL §8), which a plan commit cannot do.
 > **Unblocks:** [T-P6-27](T-P6-27-clause-e-flag-dependent-types.md), [T-P6-04](T-P6-04-any-typed-boundaries.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -139,3 +139,20 @@ Findings (checklist):
 - [ ] **F1 (blocking): check-step 13-idiom-freeze fails.** The five R-0 rows start with `| SUB-R-30x |`, and step 13 counts every line starting `| SUB-R-` in subset 002 against the frozen max 129 (`scripts/idiom-freeze-baseline.json`). Fix inside touches: give the R-0 rows ids outside the frozen legacy `SUB-R-` series (e.g. `TYPE-IN-1` … `TYPE-IN-5`), and update the ids where they are cited: the subset 002 rev 1.4 Change History ("the `SUB-R-30x` series") and the spec/README.md CCR-EL-262 row. Do not raise the idiom-freeze baseline: R-0 states ts-lean front-end rules (`TSL-E` codes), not a legacy idiom round, and the baseline file is outside touches (and `scripts/**` would trigger §7 exception (a)). Reviewer probe: renaming the five ids to `TYPE-IN-1..5` → step 13 exit 0 (`SUB-R rules 129/129`), `check-subset-rules` exit 0 (129 rules), registries/links exit 0. Add check-step 13 to the pre-review gate (its input, subset 002, changes) and cite it.
 - [ ] **F2 (non-blocking, recommended in the same pass): SUB-R-305 narrows clause (e).** The ADR says a read whose checker type omits `undefined` and whose use needs the element is refused "unless a later ADR-EL-001 construct discharges an in-range obligation"; the subset row drops that exception, so the restatement is stricter than the ADR it restates. Add the exception (or say the row restates clause (e) without it until such a construct exists).
 - Note for the next reviewer: the worktree's `.lake` held only `config` (the implementer removed the nested copy); the reviewer copied `/home/yopu/Project/Perso/tslean/.lake/build` into it before the full run.
+
+### 2026-12-01T07:40Z · wf18-impl-T-P6-25 · in-progress → review
+- Did (findings of wf18-rev-T-P6-25):
+  - [x] **F1 fixed:** the five R-0 rows of subset 002 renamed `SUB-R-301..305` → `TYPE-IN-1..5` (outside the legacy `SUB-R-` series the ADR-EL-001 idiom freeze counts). Citations updated: subset 002 rev 1.4 Change History (was "the `SUB-R-30x` series") and the spec/README.md CCR-EL-262 entry (was "rules SUB-R-30x"). The idiom-freeze baseline is untouched. Earlier handoff entries that say `SUB-R-30x` are historical and left as written.
+  - [x] **F2 fixed:** `TYPE-IN-5` now carries the ADR clause (e) exception: "… is refused at its site, unless a later ADR-EL-001 construct discharges an in-range obligation."
+  - No new touches; no code, no `scripts/**` change (no §7 exception).
+- Pre-review gate / cheap gates (load 22.4 at start):
+  - `node --input-type=module -e '<run>' ./scripts/check-steps/13-idiom-freeze.mjs` → exit 0, `SUB-R rules 129/129, extract.ts 5108/5108 lines, codes 32/32`
+  - `node spec/scripts/check-subset-rules.mjs` → exit 0, `129 rules, 32 diagnostics, bidirectional OK`
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (`check-ccr: 257 registered, 257 cited`)
+  - `node spec/scripts/check-doc-examples.mjs` → exit 0
+  - `npx vitest run tests/spec-gate.test.ts` → 3 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warning only, by design on a branch)
+  - No `packages/<pkg>` in the diff, so no package vitest suite applies.
+- Mutation: restoring one row id `| TYPE-IN-1 |` → `| SUB-R-301 |` → step 13 exit 1 (`SUB-R rule count grew: 130 > 129`): killed by check-step 13. F2 is prose (no guard).
+- `pnpm check` exits 0: deferred to §9 step 5 (reviewer).
+- `git diff --stat main...HEAD` → 8 files, all in touches.
