@@ -3,7 +3,7 @@ id: T-P0-57
 title: "A module's externals omit the opaque external a modelled library entry falls back to"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf31-impl-T-P0-57
 claimed_at: 2026-12-01T23:43:48Z
 size: S
@@ -46,11 +46,11 @@ Every `extCall` of a module names an external that module declares (`TsirModule.
 
 ## Acceptance criteria
 
-- [ ] `apps__field-path-shape` lists `x:es/ReadonlyArray#prototype.every`
-- [ ] the scope check rejects an undeclared external (unit test) and passes on the corpus
-- [ ] `node scripts/gen-tsir-goldens.mjs --check` and `node scripts/gen-corpus-lean.mjs --check` after regeneration
+- [x] `apps__field-path-shape` lists `x:es/ReadonlyArray#prototype.every` (superseded, deviation 1 of the 2026-12-02 handoff: that `every` is no longer an `extCall`; the fallback case is pinned on `x:es/ReadonlyArray#prototype.map` in `externals-from-lowered-calls.test.ts`)
+- [x] the scope check rejects an undeclared external (unit test) and passes on the corpus
+- [x] `node scripts/gen-tsir-goldens.mjs --check` and `node scripts/gen-corpus-lean.mjs --check` after regeneration
 - [ ] `pnpm check` exits 0
-- [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [x] `.reports/tsl/drt/pr.json` re-pinned (not needed: the corpus TSIR is byte-identical, PROTOCOL §8 R1; deviation 2) in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Handoff log
 
@@ -65,3 +65,34 @@ Every `extCall` of a module names an external that module declares (`TsirModule.
 
 ### 2026-12-01T23:43Z · wf31-impl-T-P0-57 · todo → claimed (plan amendment, PROTOCOL §6.3)
 - touches narrowed at claim: `packages/front/test/externals-register.test.ts` removed. Reason: it is in the `touches` of T-P3-10 (claimed, wf23-impl-T-P3-10), so §3 rule 4 made this task ineligible with it; this task does not need to edit it (the register is already derived from the lowered `extCall`s since T-BUG-06, 36969c51).
+
+### 2026-12-02T00:10Z · wf31-impl-T-P0-57 · in-progress → review
+- Did: `packages/front/src/tsir-scope.ts`: `scopeViolations` builds each module's declared external ids (`module.externals`) and the `Checker` reports an `extCall` whose `ext` is not among them (`… is not an external its module declares (spec 005 §2 …)`), in function bodies, spec expressions and constant initializers, per module (another module's declaration does not cover it); `assertWellScoped` therefore fails every extraction that breaks it. New `packages/front/test/externals-from-lowered-calls.test.ts` (8 tests: 5 unit on hand-built TSIR, 2 on the new fixture `packages/front/test/fixtures/externals-from-lowered-calls/` (a `map(f, undefined)` fallback, nested `slice`/`isSafeInteger`, a constant's `slice`), 1 over all 51 TSIR goldens). Instruction 1 needed no code: `collectExternals` already derives the register from the lowered `extCall`s since T-BUG-06 (36969c51, CCR-EL-185).
+- Acceptance:
+  - (1) superseded, see deviation 1; the fallback external is declared: `npx vitest run packages/front/test/externals-from-lowered-calls.test.ts` "lists the opaque external a modelled entry falls back to" → passed
+  - (2) `npx vitest run packages/front/test/externals-from-lowered-calls.test.ts packages/front/test/scope.test.ts` → exit 0, 36 passed (unit rejections + corpus test + every-extraction test)
+  - (3) `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 goldens byte-identical; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 corpus files byte-identical (no regeneration needed: nothing changed)
+  - (4) `pnpm check` exits 0: deferred to §9 step 5 (left unticked)
+  - (5) pin: no re-pin (TSIR byte-identical); check-step 80 (`80-drt-pr.mjs`, one module) → exit 0, `0 rise(s), 0 stale module(s), 0 unpinned`, drt PASS; `npx vitest run packages/cli/test/drt-gate.test.ts -t "the committed pin is fresh"` → exit 0, 1 passed
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (601 tasks valid, 1 warning: stale tracker on the branch, by design); generators `--check` as in (3).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 109 files, 7353 passed; check-steps, one module per command: `71-census-freshness` exit 0 (qadi fresh, 49/986), `71-tsir-determinism` exit 0, `72-tsir-goldens` exit 0, `73-assumptions` exit 0 (348 assumptions, 0 undeclared), `88-census-generality-fresh` exit 0 (extraction runs the check on the generality corpus too), `80-drt-pr` exit 0. `74`-`76` not run: the translator output and Lean are unchanged (corpus Lean byte-identical).
+- Tree: base 7379bdef (claim commit on main); branch tsl/T-P0-57-externals-from-lowered-calls.
+- Baseline-only: n/a (implementer runs no full check, §7)
+- Probes (implementer mutations, `tsir-scope.ts`):
+  - M1 the `extCall` violation never fires → killed: 5 tests (unit rejections, spec, per-module, assertWellScoped, every-extraction)
+  - M2 membership test inverted → killed: the fixture extraction throws `ill-scoped TSIR` (file fails at collection)
+  - M3 externals program-wide instead of per module → killed: "is per module: another module's declaration of the external does not cover it"
+  - M4 the `extCall` case returns without visiting receiver/args → killed: "rejects an extCall to an undeclared external, in a body, in an argument, in a receiver, and in a constant"
+  - M5 the spec checker does not read the module's externals → killed: "rejects an extCall in a spec expression …"
+  - M6 the constant checker does not read the module's externals → killed: fixture extraction throws on `sliced` (and the unit test's `x:d`)
+  - survivors: none
+- Regenerated artifacts: unchanged (TSIR goldens, Lean corpus, digest not touched; `git diff --stat main...HEAD` lists only tsir-scope.ts, the new test, the new fixture and this task file).
+- Flakes: none. Load average during the gates 13-25.
+- Evidence: commits on the branch; no report files.
+- Deviations:
+  1. Acceptance (1) is obsolete on today's main: `fixtures/apps/field-path-shape.ts` `samePath`/`isStrictPrefix` (`xs.every((s, i) => …)`) no longer lower to an `extCall` (the golden's `samePath` body holds only `op: eq`/`and`, and the golden lists no externals at all; no TSIR golden contains an `extCall`). The fallback case the Goal names (a modelled entry whose call shape the facade does not model) is pinned instead on `xs.map(f, undefined)` → `x:es/ReadonlyArray#prototype.map` in the new fixture. Keeps the Goal.
+  2. No `pr.json` re-pin and no golden regeneration: the change is a validator; the corpus TSIR is byte-identical (§8 R1: a byte-identical task proves it with `--check`).
+  3. `packages/front/test/externals-register.test.ts` removed from `touches` in the claim commit (T-P3-10 overlap, see the claim entry); not edited.
+  4. No spec edit: spec 005 §2 already states the invariant ("for every module m: { e.id } = { c.ext }", cited in externals-register.test.ts); the TSIR scope doc comment now names it. No CCR.
+- Open: none.
+- Next: reviewer: §9 step 5; the train's full gate ticks acceptance (4).
