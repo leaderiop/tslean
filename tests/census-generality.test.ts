@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { censusCheck, constructOf, generalityCensus, isConsequence, programNames, projectNamesIn, renderGeneralityReport, topConstructGaps } from "../scripts/lib/census-generality.mjs"
+import {
+  GENERALITY_GROUPS,
+  RETIRED,
+  STRICT_FAMILY_FLAGS,
+  censusCheck,
+  censusViolations,
+  constructOf,
+  gateConfigOf,
+  generalityCensus,
+  isConsequence,
+  programNames,
+  projectNamesIn,
+  renderGeneralityReport,
+  renderRetiredReport,
+  topConstructGaps,
+  typeInputOf,
+} from "../scripts/lib/census-generality.mjs"
 
 /** T-P6-02: the pure half of `tsl-census.mjs --corpus generality` (grouping by
  * code then construct, the idiom/consequence classes, the ranking, determinism). */
@@ -8,6 +24,9 @@ const span = (file: string, start: number, end: number) => ({ file, start, end }
 const refused = (decl: string, file: string, start: number, end: number, codes: string[]) => ({ decl, status: "refused", codes, span: span(file, start, end) })
 const extracted = (decl: string, file: string, start: number) => ({ decl, status: "extracted", codes: [], span: span(file, start, start + 10) })
 const diag = (code: string, message: string, file: string, start: number, category = "error") => ({ code, category, message, span: { file, start } })
+
+/** The T-P6-02 tests measure one group: every library scored (the group split has its own tests below). */
+const gc = ({ libraries, header }: { libraries: { name: string }[]; header: object }) => generalityCensus({ libraries, header, groups: { scored: libraries.map((l) => l.name), controls: [] } })
 
 function lib(name: string, rows: { outcomes: object[]; diagnostics: object[]; translation?: object[] | null }) {
   return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation: rows.translation ?? [] }
@@ -111,7 +130,7 @@ describe("the idiom class (ADR-EL-001: a key that still names the program's own 
   })
 
   it("classes a key naming a program declaration as an idiom, the same code's built-in key as a construct", () => {
-    const doc = generalityCensus({ libraries: [idiomLib()], header: {} })
+    const doc = gc({ libraries: [idiomLib()], header: {} })
     const byKey = new Map(doc.gaps.map((g: { code: string; construct: string }) => [`${g.code} ${g.construct}`, g]))
     expect(byKey.get("TSL-E205 new Widget")).toMatchObject({ class: "idiom", projectNames: ["Widget"] })
     expect(byKey.get("TSL-E205 new RegExp")).toMatchObject({ class: "construct" })
@@ -151,7 +170,7 @@ describe("isConsequence", () => {
 })
 
 describe("generalityCensus", () => {
-  const census = generalityCensus({ libraries: corpus(), header: { corpusDir: "fixtures/generality" } })
+  const census = gc({ libraries: corpus(), header: { corpusDir: "fixtures/generality" } })
 
   it("reports per-library extraction and translation rates, libraries sorted by name", () => {
     expect(census.libraries.map((l: { name: string }) => l.name)).toEqual(["a@1", "b@2"])
@@ -197,7 +216,7 @@ describe("generalityCensus", () => {
   it("breaks a declaration tie by the number of libraries before the diagnostics count and the code", () => {
     // TSL-E101 (one library, 3 diagnostics, the smaller code) ties TSL-E901 (two libraries, 2 diagnostics) on 2 declarations:
     // breadth decides, so TSL-E901 ranks first although the diagnostics count and the code favour TSL-E101.
-    const doc = generalityCensus({
+    const doc = gc({
       libraries: [
         lib("p@1", {
           outcomes: [refused("v:p.ts#a", "p.ts", 0, 10, ["TSL-E101"]), refused("v:p.ts#b", "p.ts", 20, 30, ["TSL-E101"]), refused("v:p.ts#c", "p.ts", 40, 50, ["TSL-E901"])],
@@ -214,7 +233,7 @@ describe("generalityCensus", () => {
   })
 
   it("counts error diagnostics only: a warning or a suggestion is never a refusal", () => {
-    const doc = generalityCensus({
+    const doc = gc({
       libraries: [
         lib("w@1", {
           outcomes: [refused("v:w.ts#a", "w.ts", 0, 10, ["TSL-E208"])],
@@ -240,7 +259,7 @@ describe("generalityCensus", () => {
         translation: [{ id: "v:t.ts#g", kind: "function", status: "refused", code: "TSL-E502", detail: "x: y" }, { id: "t:t.ts#U", kind: "type", status: "refused", code: "TSL-E501", detail: "x: z" }],
       }),
     ]
-    const { summary } = generalityCensus({ libraries: two, header: {} })
+    const { summary } = gc({ libraries: two, header: {} })
     const { codeRanking: _ranking, ...totals } = summary
     expect(totals).toEqual({
       libraries: 2,
@@ -261,7 +280,7 @@ describe("generalityCensus", () => {
     const shuffled = corpus()
       .reverse()
       .map((l) => ({ ...l, outcomes: [...l.outcomes].reverse(), diagnostics: [...l.diagnostics].reverse(), translation: [...(l.translation ?? [])].reverse() }))
-    const again = generalityCensus({ libraries: shuffled, header: { corpusDir: "fixtures/generality" } })
+    const again = gc({ libraries: shuffled, header: { corpusDir: "fixtures/generality" } })
     expect(JSON.stringify(again)).toBe(JSON.stringify(census))
     expect(renderGeneralityReport(again)).toBe(renderGeneralityReport(census))
   })
@@ -273,7 +292,7 @@ describe("generalityCensus", () => {
         outcomes: [refused("v:src/c.ts#C.m", "src/c.ts", 10, 30, ["TSL-E208"]), refused("t:src/c.ts#C", "src/c.ts", 0, 100, ["TSL-E121"])],
         diagnostics: [diag("TSL-E208", REGEX, "src/c.ts", 15)],
       })
-    const doc = generalityCensus({ libraries: [nested("x@1"), nested("y@2")], header: {} })
+    const doc = gc({ libraries: [nested("x@1"), nested("y@2")], header: {} })
     expect(doc.gaps[0].examples).toEqual({ "x@1": { decl: "v:src/c.ts#C.m", message: REGEX }, "y@2": { decl: "v:src/c.ts#C.m", message: REGEX } })
   })
 
@@ -283,14 +302,176 @@ describe("generalityCensus", () => {
     expect(section("Construct-shaped (task candidates, ranked)")).toContain("| 1 | extract | TSL-E208 | regular expression literal | 2 | 3 | 2 | 1 | 1 |")
     expect(section("Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)")).toContain("None.")
     expect(section("Consequences (another declaration's refusal)")).toContain("| extract | TSL-E217 | use uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 |")
-    const withIdiom = renderGeneralityReport(generalityCensus({ libraries: [idiomLib()], header: {} }))
+    const withIdiom = renderGeneralityReport(gc({ libraries: [idiomLib()], header: {} }))
     expect(withIdiom.split("### Idiom-shaped")[1]?.split("\n### ")[0]).toContain("| extract | TSL-E205 | new Widget (names `Widget`) | 1 | 1 | 1 | 1 |")
   })
 
   it("records a refused project without measuring it", () => {
-    const doc = generalityCensus({ libraries: [{ name: "c@3", project: "p", problem: "project refused by extract (exit 2)", outcomes: [], diagnostics: [], translation: null }], header: {} })
+    const doc = gc({ libraries: [{ name: "c@3", project: "p", problem: "project refused by extract (exit 2)", outcomes: [], diagnostics: [], translation: null }], header: {} })
     expect(doc.libraries).toEqual([{ name: "c@3", project: "p", problem: "project refused by extract (exit 2)" }])
     expect(doc.summary).toMatchObject({ libraries: 1, measured: 0, declarations: 0, extractionRate: 0 })
     expect(renderGeneralityReport(doc)).toContain("project refused: project refused by extract (exit 2)")
+  })
+})
+
+/** T-P6-29 (D-13 §7, H-14): the scored/controls split as data, the type-input line, the controls line, retired.md. */
+describe("groups: scored vs controls (membership is data)", () => {
+  const STRICT = { strict: true }
+  const withInput = <T extends object>(l: T, compilerOptions: object = STRICT, tscErrors = 0) => ({ ...l, typeInput: { compilerOptions, tscErrors } })
+  const typeOnly = (decl: string, file: string, start: number) => ({ decl, status: "typeOnly", codes: [], span: span(file, start, start + 5) })
+  const scoredLib = withInput(lib("s@1", { outcomes: [extracted("v:s.ts#f", "s.ts", 0), refused("v:s.ts#x", "s.ts", 20, 30, ["TSL-E208"])], diagnostics: [diag("TSL-E208", REGEX, "s.ts", 21)], translation: [{ id: "v:s.ts#f", kind: "function", status: "emitted" }] }))
+  const controlLib = withInput(lib("c@1", { outcomes: [refused("v:c.ts#y", "c.ts", 0, 10, ["TSL-E107"])], diagnostics: [diag("TSL-E107", "Class types are outside the verified subset: class Y (x)", "c.ts", 1)] }))
+  const groups = { scored: ["s@1"], controls: ["c@1"] }
+  const doc = generalityCensus({ libraries: [controlLib, scoredLib], groups, header: {} })
+
+  it("scores only the scored group: TSL-C3, the code ranking and the gaps never read a control", () => {
+    expect(doc.groups).toEqual({ scored: ["s@1"], controls: ["c@1"] })
+    expect(doc.libraries.map((l: { name: string }) => l.name)).toEqual(["s@1"])
+    expect(doc.summary).toMatchObject({ libraries: 1, declarations: 2, extracted: 1, extractionRate: 0.5 })
+    expect(doc.summary.codeRanking.map((c: { code: string }) => c.code)).toEqual(["TSL-E208"])
+    expect(doc.gaps.map((g: { code: string }) => g.code)).toEqual(["TSL-E208"])
+    expect(doc.controls.libraries.map((l: { name: string }) => l.name)).toEqual(["c@1"])
+    expect(doc.controls.libraries[0]).toMatchObject({ declarations: 1, refused: 1 })
+    expect(doc.controls).toMatchObject({ uncheckedExtracted: 0, holds: true })
+    expect(doc.typeInput.map((t: { name: string; group: string }) => [t.name, t.group])).toEqual([["c@1", "controls"], ["s@1", "scored"]])
+    expect(censusViolations(doc)).toEqual([])
+  })
+
+  it("never scores a vendored tree outside the groups, and flags a listed one that is not vendored", () => {
+    const stray = withInput(lib("new@9", { outcomes: [extracted("v:n.ts#f", "n.ts", 0)], diagnostics: [] }))
+    const d = generalityCensus({ libraries: [scoredLib, stray], groups, header: {} })
+    expect(d.libraries.map((l: { name: string }) => l.name)).toEqual(["s@1"])
+    expect(d.summary.declarations).toBe(2)
+    expect(d.unlisted).toEqual(["new@9"])
+    expect(d.missing).toEqual(["c@1"])
+    expect(d.typeInput.map((t: { name: string }) => t.name)).toEqual(["s@1"])
+    expect(censusViolations(d)).toEqual([
+      "new@9 is vendored but in neither the scored nor the controls group (GENERALITY_GROUPS)",
+      "c@1 is listed in GENERALITY_GROUPS but not vendored with a gate tsconfig",
+    ])
+    expect(renderGeneralityReport(d)).toContain("**Census check failed:**")
+    expect(renderGeneralityReport(doc)).not.toContain("Census check failed")
+  })
+
+  it("requires the groups and refuses a library in both", () => {
+    expect(() => generalityCensus({ libraries: [scoredLib], header: {} } as never)).toThrow(/groups/)
+    expect(() => generalityCensus({ libraries: [scoredLib], groups: { scored: ["s@1"] }, header: {} } as never)).toThrow(/groups/)
+    expect(() => generalityCensus({ libraries: [scoredLib], groups: { scored: ["s@1"], controls: ["s@1"] }, header: {} })).toThrow(/both scored and a control/)
+  })
+
+  it("the repository's groups are the D-13 corpus (scored) and the two retired libraries (controls)", () => {
+    expect(GENERALITY_GROUPS).toEqual({ scored: ["std-semver@f834d02", "tempo@e80e7f2", "zod@ca42965"], controls: ["compare-versions@497a7e0", "luxon@4262a38"] })
+    expect(Object.isFrozen(GENERALITY_GROUPS) && Object.isFrozen(GENERALITY_GROUPS.scored) && Object.isFrozen(GENERALITY_GROUPS.controls)).toBe(true)
+  })
+
+  it("the controls line fails when a control extracts a declaration from unchecked input, and a scored library never moves it", () => {
+    const jsControl = withInput(lib("c@1", { outcomes: [extracted("v:src/a.js#f", "src/a.js", 0), typeOnly("t:src/b.mjs#T", "src/b.mjs", 20)], diagnostics: [] }), { strict: true, allowJs: true })
+    const d = generalityCensus({ libraries: [scoredLib, jsControl], groups, header: {} })
+    expect(d.controls).toMatchObject({ uncheckedExtracted: 2, holds: false })
+    expect(censusViolations(d)).toEqual(["controls: 2 declaration(s) extracted from unchecked input (expected 0, D-13 §7)"])
+    expect(renderGeneralityReport(d)).toContain("Controls line: **2 declarations extracted from unchecked input** (expected 0 declarations extracted from unchecked input (D-13 §7)): FAILS.")
+    const jsScored = withInput(lib("s@1", { outcomes: [extracted("v:src/a.js#f", "src/a.js", 0)], diagnostics: [] }), { strict: true, allowJs: true })
+    const e = generalityCensus({ libraries: [jsScored, controlLib], groups, header: {} })
+    expect(e.typeInput.find((t: { name: string }) => t.name === "s@1").uncheckedExtracted).toBe(1)
+    expect(e.controls).toMatchObject({ uncheckedExtracted: 0, holds: true })
+  })
+})
+
+describe("the type-input line", () => {
+  it("reads the gate config: the strict family on only under strict with no family flag off; the clause-(e) flags and checkJs only when true", () => {
+    expect(gateConfigOf({ strict: true })).toEqual({ strictFamily: "on", exactOptionalPropertyTypes: false, noUncheckedIndexedAccess: false, allowJs: false, checkJs: false })
+    expect(gateConfigOf({ strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, allowJs: true, checkJs: true })).toEqual({ strictFamily: "on", exactOptionalPropertyTypes: true, noUncheckedIndexedAccess: true, allowJs: true, checkJs: true })
+    expect(gateConfigOf({ strict: true, strictNullChecks: false, noImplicitAny: false, strictFunctionTypes: true })).toMatchObject({ strictFamily: "off: noImplicitAny, strictNullChecks" })
+    expect(gateConfigOf({ noImplicitAny: true })).toMatchObject({ strictFamily: "off: strict" })
+    expect(gateConfigOf(undefined)).toMatchObject({ strictFamily: "off: strict" })
+    expect(gateConfigOf({ strict: true, noUncheckedIndexedAccess: false, checkJs: false })).toMatchObject({ noUncheckedIndexedAccess: false, checkJs: false })
+    expect(STRICT_FAMILY_FLAGS).toContain("useUnknownInCatchVariables")
+  })
+
+  const ANY = (origin: string) => `A value typed \`any\` cannot be verified: ${origin}`
+  // The real title names both flags; only the detail's "with `<flag>` off" says which one.
+  const E246_TITLE = "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens"
+  const E246 = (flag: string) => `${E246_TITLE}: an index read whose use needs the element, with \`${flag}\` off: the checker types it as the element`
+  const measured = {
+    ...lib("m@1", {
+      outcomes: [extracted("v:m.ts#f", "m.ts", 0), refused("v:m.ts#a", "m.ts", 20, 90, ["TSL-E100", "TSL-E246"])],
+      diagnostics: [
+        diag("TSL-E100", ANY("explicit `any`"), "m.ts", 21),
+        diag("TSL-E100", ANY("explicit `any`"), "m.ts", 22),
+        diag("TSL-E100", ANY("`any` from a declaration file"), "m.ts", 23),
+        diag("TSL-E100", ANY("explicit `any`"), "m.ts", 24, "warning"),
+        diag("TSL-E246", E246("noUncheckedIndexedAccess"), "m.ts", 30),
+        diag("TSL-E246", `${E246_TITLE}: \`Object.keys\` observes key presence on a value whose optional property \`k\` may hold an explicit undefined, with \`exactOptionalPropertyTypes\` off (x)`, "m.ts", 40),
+        diag("TSL-E246", E246("noUncheckedIndexedAccess"), "m.ts", 50),
+        diag("TSL-E246", `${E246_TITLE}: a site whose detail names no flag`, "m.ts", 60),
+      ],
+    }),
+    typeInput: { compilerOptions: { strict: true }, tscErrors: 0 },
+  }
+
+  it("counts TSL-E100 sites by the origin their message names, and TSL-E246 sites by flag (error diagnostics only)", () => {
+    const t = typeInputOf(measured, "scored")
+    expect(t).toMatchObject({ name: "m@1", group: "scored", tscErrors: 0, projectRefusals: {}, uncheckedExtracted: 0 })
+    expect(t.anyByOrigin).toEqual({ "`any` from a declaration file": 1, "explicit `any`": 2 })
+    expect(t.clauseE).toEqual({ exactOptionalPropertyTypes: 1, noUncheckedIndexedAccess: 2, unattributed: 1 })
+  })
+
+  it("counts the project refusals of a refused project by code", () => {
+    const refusedProject = { name: "r@1", project: "p", problem: "project refused by extract (exit 2)", outcomes: [], diagnostics: [], translation: null, typeInput: { compilerOptions: { strict: true, allowJs: true, checkJs: false }, tscErrors: 0 }, projectErrors: [{ code: "TSL-E007" }, { code: "TSL-E002" }, { code: "TSL-E002" }] }
+    const t = typeInputOf(refusedProject, "controls")
+    expect(t.projectRefusals).toEqual({ "TSL-E002": 2, "TSL-E007": 1 })
+    expect(Object.keys(t.projectRefusals)).toEqual(["TSL-E002", "TSL-E007"])
+    expect(t).toMatchObject({ uncheckedExtracted: 0, config: { allowJs: true, checkJs: false } })
+  })
+
+  it("counts extracted and type-only declarations from unchecked input: JavaScript with checkJs off, or any source of a project tsc reports errors in", () => {
+    const outcomes = [
+      extracted("v:src/a.js#f", "src/a.js", 0),
+      { decl: "t:src/b.cjs#T", status: "typeOnly", codes: [], span: span("src/b.cjs", 0, 5) },
+      { decl: "v:src/c.jsx#g", status: "reexport", codes: [], span: span("src/c.jsx", 0, 5) },
+      refused("v:src/d.js#h", "src/d.js", 0, 5, ["TSL-E100"]),
+      extracted("v:src/e.ts#k", "src/e.ts", 0),
+    ]
+    const base = { ...lib("u@1", { outcomes, diagnostics: [] }) }
+    expect(typeInputOf({ ...base, typeInput: { compilerOptions: { strict: true, allowJs: true }, tscErrors: 0 } }, "controls").uncheckedExtracted).toBe(2)
+    expect(typeInputOf({ ...base, typeInput: { compilerOptions: { strict: true, allowJs: true, checkJs: true }, tscErrors: 0 } }, "controls").uncheckedExtracted).toBe(0)
+    expect(typeInputOf({ ...base, typeInput: { compilerOptions: { strict: true, allowJs: true, checkJs: true }, tscErrors: 3 } }, "controls").uncheckedExtracted).toBe(3)
+    const tsOnly = lib("v@1", { outcomes: [extracted("v:src/e.ts#k", "src/e.ts", 0), extracted("v:src/js.ts#j", "src/js.ts", 20)], diagnostics: [] })
+    expect(typeInputOf({ ...tsOnly, typeInput: { compilerOptions: { strict: true }, tscErrors: 0 } }, "scored").uncheckedExtracted).toBe(0)
+  })
+
+  it("renders one type-input row per library, scored and controls, with the controls line and the link to retired.md", () => {
+    const doc = generalityCensus({ libraries: [measured, { ...lib("c@1", { outcomes: [], diagnostics: [] }), typeInput: { compilerOptions: { strict: true, allowJs: true }, tscErrors: 0 } }], groups: { scored: ["m@1"], controls: ["c@1"] }, header: {} })
+    const report = renderGeneralityReport(doc)
+    expect(report).toContain("| m@1 | scored | on | off | off | off / off | 0 | 0 | `any` from a declaration file: 1; explicit `any`: 2 | exactOptionalPropertyTypes: 1; noUncheckedIndexedAccess: 2; unattributed: 1 | 0 |")
+    expect(report).toContain("| c@1 | controls | on | off | off | on / off | 0 | 0 | 0 | 0 | 0 |")
+    expect(report).toContain("Controls line: **0 declarations extracted from unchecked input** (expected 0 declarations extracted from unchecked input (D-13 §7)): holds.")
+    expect(report).toContain("TSL-C3 3.08 % (19/617) at `11abcc5b`")
+    expect(report).toContain("[retired.md](retired.md)")
+    expect(report.indexOf("## Per library (scored)")).toBeLessThan(report.indexOf("## Controls (measured, not scored)"))
+  })
+})
+
+describe("retired.md (the frozen 11abcc5b rows)", () => {
+  // Copied from `git show 11abcc5b:.reports/tsl/census/generality/report.md`.
+  const AT_11ABCC5B = [
+    "**TSL-C3 extraction rate: 3.08 %** (19 extracted / 617 declaration outcomes across 3 of 3 libraries). Translation of extracted values: 17/19 emitted (89.47 %), 2 refused by the translator; types: 4/16 emitted.",
+    "| compare-versions@497a7e0 | 21 | 1 | 1 | 5 | 14 | 4.76 % | 1/1 (0 refused) | 0/1 |",
+    "| luxon@4262a38 | 292 | 13 | 0 | 1 | 278 | 4.45 % | 11/13 (2 refused) | 0/0 |",
+    "| zod@ca42965 | 304 | 5 | 15 | 15 | 269 | 1.64 % | 5/5 (0 refused) | 4/15 |",
+  ]
+
+  it("reproduces the summary line and the library rows of 11abcc5b byte for byte, naming the commit", () => {
+    const md = renderRetiredReport()
+    for (const line of AT_11ABCC5B) expect(md).toContain(line)
+    expect(md).toContain("commit `11abcc5b`")
+    expect(RETIRED.retiredLibraries).toEqual(["compare-versions@497a7e0", "luxon@4262a38"])
+    expect(RETIRED.summary).toMatchObject({ extracted: 19, declarations: 617, extractionRate: 0.0308 })
+  })
+
+  it("is a function of the frozen rows alone (deterministic)", () => {
+    expect(renderRetiredReport()).toBe(renderRetiredReport(RETIRED))
+    const json = renderRetiredReport().split("```json\n")[1]?.split("\n```")[0] ?? ""
+    expect(JSON.parse(json).libraries).toEqual(RETIRED.libraries)
   })
 })

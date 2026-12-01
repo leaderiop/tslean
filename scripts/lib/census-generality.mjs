@@ -5,7 +5,15 @@
  * vendored library through the real CLI (`ts-lean extract --json`) and the
  * real translator, then hands the measurements to {@link generalityCensus}.
  *
- * What it computes, per library and over the corpus:
+ * The libraries fall in two groups given as data ({@link GENERALITY_GROUPS},
+ * T-P6-29, D-13 §7): `scored` (the D-13 corpus: TSL-C3, the code ranking and
+ * the construct gaps are computed over it alone) and `controls` (measured and
+ * reported, never scored; their hard expectation is 0 declarations extracted
+ * from unchecked input). Every library also gets a type-input line
+ * ({@link typeInputOf}), and the retired rows are frozen in `retired.md`
+ * ({@link RETIRED}, {@link renderRetiredReport}).
+ *
+ * What it computes, per library and over the scored corpus:
  *   - the front-end outcomes (extracted / type-only / re-export / refused) and
  *     the TSL-C3 rate: extracted declarations over declaration outcomes, the
  *     qadi census's `extractionRate` definition (.plan/KPI-GATES.md TSL-C3);
@@ -36,7 +44,60 @@
  * Determinism: no clock, no absolute path, every list sorted by a total order.
  */
 
-export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/0"
+export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/1"
+
+/**
+ * The census groups, as DATA (T-P6-29, D-13 §7): never inferred from a
+ * library's results. `scored` is the D-13 corpus, the only libraries TSL-C3 is
+ * measured over. `controls` stay vendored and are measured, never scored: their
+ * hard expectation is 0 declarations extracted from unchecked input. A vendored
+ * tree listed in neither group, or a listed one that is not vendored, fails the
+ * census (Pitfall: a future vendored tree is never scored by accident).
+ */
+export const GENERALITY_GROUPS = Object.freeze({
+  scored: Object.freeze(["std-semver@f834d02", "tempo@e80e7f2", "zod@ca42965"]),
+  controls: Object.freeze(["compare-versions@497a7e0", "luxon@4262a38"]),
+})
+
+/** The strict family (ADR-EL-006 clause (a)): on under `strict: true` unless set `false` one by one. */
+export const STRICT_FAMILY_FLAGS = Object.freeze([
+  "alwaysStrict",
+  "noImplicitAny",
+  "noImplicitThis",
+  "strictBindCallApply",
+  "strictBuiltinIteratorReturn",
+  "strictFunctionTypes",
+  "strictNullChecks",
+  "strictPropertyInitialization",
+  "useUnknownInCatchVariables",
+])
+
+/** The two flags clause (e) handles per construct (D-13 §3), and the site code T-P6-27 allocated for them. */
+export const CLAUSE_E_FLAGS = Object.freeze(["exactOptionalPropertyTypes", "noUncheckedIndexedAccess"])
+export const CLAUSE_E_CODE = "TSL-E246"
+
+/** The `any` refusal whose message detail names the origin (T-P6-04). */
+export const ANY_CODE = "TSL-E100"
+
+const JAVASCRIPT_FILE = /\.[cm]?jsx?$/
+
+/**
+ * The last scored rows of the retired libraries (D-13 §7), frozen exactly as
+ * committed in `.reports/tsl/census/generality/census.json` at `11abcc5b`
+ * (copied, never re-measured; zod's row is kept because the corpus rate
+ * 19/617 includes it, and zod stays scored).
+ */
+export const RETIRED = Object.freeze({
+  commit: "11abcc5b",
+  censusVersion: "tsl-census-generality/0",
+  retiredLibraries: Object.freeze(["compare-versions@497a7e0", "luxon@4262a38"]),
+  summary: { libraries: 3, measured: 3, declarations: 617, extracted: 19, typeOnly: 16, reexport: 21, refused: 561, values: { extracted: 19, emitted: 17, refused: 2 }, types: { typeOnly: 16, emitted: 4, refused: 0 }, extractionRate: 0.0308, valueTranslationRate: 0.8947 },
+  libraries: [
+    { name: "compare-versions@497a7e0", project: "fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json", problem: null, declarations: 21, extracted: 1, typeOnly: 1, reexport: 5, refused: 14, extractionRate: 0.0476, errorDiagnostics: 14, unattributedDiagnostics: 0, translation: { values: { extracted: 1, emitted: 1, refused: 0 }, types: { typeOnly: 1, emitted: 0, refused: 0 }, valueRate: 1 } },
+    { name: "luxon@4262a38", project: "fixtures/generality/luxon@4262a38/tsconfig.ts-lean.json", problem: null, declarations: 292, extracted: 13, typeOnly: 0, reexport: 1, refused: 278, extractionRate: 0.0445, errorDiagnostics: 289, unattributedDiagnostics: 0, translation: { values: { extracted: 13, emitted: 11, refused: 2 }, types: { typeOnly: 0, emitted: 0, refused: 0 }, valueRate: 0.8462 } },
+    { name: "zod@ca42965", project: "fixtures/generality/zod@ca42965/tsconfig.ts-lean.json", problem: null, declarations: 304, extracted: 5, typeOnly: 15, reexport: 15, refused: 269, extractionRate: 0.0164, errorDiagnostics: 363, unattributedDiagnostics: 0, translation: { values: { extracted: 5, emitted: 5, refused: 0 }, types: { typeOnly: 15, emitted: 4, refused: 0 }, valueRate: 1 } },
+  ],
+})
 
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -212,9 +273,8 @@ function ownerOf(diagnostic, refusedByFile) {
 const rate = (n, d) => (d === 0 ? 0 : Number((n / d).toFixed(4)))
 
 /**
- * The census document from the measurements (pure).
+ * The rows, totals and gap ranking of one group of measured libraries (pure).
  *
- * @param {object} input
  * @param {readonly {
  *   name: string,                       // the vendored directory name, `<lib>@<sha>`
  *   project: string,                    // the tsconfig, relative to the repository
@@ -222,10 +282,9 @@ const rate = (n, d) => (d === 0 ? 0 : Number((n / d).toFixed(4)))
  *   outcomes: readonly {decl: string, status: string, codes: readonly string[], span: {file: string, start: number, end: number}}[],
  *   diagnostics: readonly {code: string, category: string, message: string, span: {file: string, start: number}}[],
  *   translation: readonly {id: string, kind: string, status: "emitted" | "refused", code?: string, detail?: string}[] | null,
- * }[]} input.libraries
- * @param {object} input.header  identification fields copied to the document
+ * }[]} libraries
  */
-export function generalityCensus({ libraries, header }) {
+function measureLibraries(libraries) {
   const libs = [...libraries].sort((a, b) => byString(a.name, b.name))
   const groups = new Map()
   const group = (stage, code, construct, consequence) => {
@@ -355,10 +414,6 @@ export function generalityCensus({ libraries, header }) {
   for (const g of gapRows) if (g.class === "construct") g.rank = ++n
 
   return {
-    censusVersion: GENERALITY_CENSUS_VERSION,
-    corpus: "generality",
-    ...header,
-    constructRule: `a construct group is a task candidate when it is not a consequence of another refusal (${CONSEQUENCE_CODES.join(", ")}, TSL-E244, TSL-E213 on a program name) and its construct key, after placeholdering, names none of the program's own declarations; a key that still names one is that project's idiom (ADR-EL-001: an idiom is a recognizer for one project's names, statement sequence or algorithm; a language construct, checker type shape or built-in is not one, in however many libraries it appears). The library count is reported and breaks ties, never the class`,
     libraries: libraryRows,
     summary: {
       libraries: libraryRows.length,
@@ -370,6 +425,129 @@ export function generalityCensus({ libraries, header }) {
     },
     gaps: gapRows,
   }
+}
+
+const CONSTRUCT_RULE = `a construct group is a task candidate when it is not a consequence of another refusal (${CONSEQUENCE_CODES.join(", ")}, TSL-E244, TSL-E213 on a program name) and its construct key, after placeholdering, names none of the program's own declarations; a key that still names one is that project's idiom (ADR-EL-001: an idiom is a recognizer for one project's names, statement sequence or algorithm; a language construct, checker type shape or built-in is not one, in however many libraries it appears). The library count is reported and breaks ties, never the class`
+
+/**
+ * The gate config of one library as the type-input line reports it (pure):
+ * from the RAW `compilerOptions` of its gate tsconfig. The strict family is
+ * `on` only under `strict: true` with no family flag set `false`; the clause
+ * (e) flags and `checkJs` are on only when set `true` (their default is off).
+ */
+export function gateConfigOf(compilerOptions) {
+  const o = compilerOptions ?? {}
+  const off = o.strict === true ? STRICT_FAMILY_FLAGS.filter((f) => o[f] === false) : ["strict"]
+  return {
+    strictFamily: off.length === 0 ? "on" : `off: ${off.join(", ")}`,
+    ...Object.fromEntries(CLAUSE_E_FLAGS.map((f) => [f, o[f] === true])),
+    allowJs: o.allowJs === true,
+    checkJs: o.checkJs === true,
+  }
+}
+
+/**
+ * The type-input line of one measured library (pure; T-P6-29, H-14): its gate
+ * config, the `tsc --noEmit` error count under it, the project refusals of a
+ * refused project, `TSL-E100` sites by the origin their message names
+ * (T-P6-04), the clause-(e) site refusals (`TSL-E246`) per flag (T-P6-27: the
+ * detail says "with `<flag>` off"; the code's title names both flags), and
+ * the declarations extracted from unchecked input: an extracted or type-only
+ * declaration whose source is JavaScript while `checkJs` is not on (the
+ * checker reports no error there, ADR-EL-006 clause (b)), or any extracted or
+ * type-only declaration of a project `tsc` reports errors in.
+ */
+export function typeInputOf(lib, group) {
+  const config = gateConfigOf(lib.typeInput?.compilerOptions)
+  const tscErrors = lib.typeInput?.tscErrors ?? null
+  const projectRefusals = {}
+  for (const e of [...(lib.projectErrors ?? [])].sort((a, b) => byString(a.code, b.code))) projectRefusals[e.code] = (projectRefusals[e.code] ?? 0) + 1
+  const anyByOrigin = {}
+  const clauseE = Object.fromEntries(CLAUSE_E_FLAGS.map((f) => [f, 0]))
+  for (const d of lib.diagnostics) {
+    if (d.category !== "error") continue
+    if (d.code === ANY_CODE) {
+      const origin = constructOf(d.code, d.message)
+      anyByOrigin[origin] = (anyByOrigin[origin] ?? 0) + 1
+    }
+    if (d.code === CLAUSE_E_CODE) {
+      const flag = CLAUSE_E_FLAGS.find((f) => String(d.message).includes(`with \`${f}\` off`))
+      clauseE[flag ?? "unattributed"] = (clauseE[flag ?? "unattributed"] ?? 0) + 1
+    }
+  }
+  const uncheckedFile = (file) => (JAVASCRIPT_FILE.test(String(file)) && !config.checkJs) || (tscErrors !== null && tscErrors > 0)
+  const uncheckedExtracted = lib.outcomes.filter((o) => (o.status === "extracted" || o.status === "typeOnly") && uncheckedFile(o.span?.file)).length
+  return {
+    name: lib.name,
+    group,
+    config,
+    tscErrors,
+    projectRefusals,
+    anyByOrigin: Object.fromEntries(Object.entries(anyByOrigin).sort((a, b) => byString(a[0], b[0]))),
+    clauseE,
+    uncheckedExtracted,
+  }
+}
+
+/**
+ * The census document from the measurements (pure).
+ *
+ * `groups` ({@link GENERALITY_GROUPS} in the runner) says which library is
+ * scored and which is a control. Only the scored libraries make `libraries`,
+ * `summary` (TSL-C3) and `gaps`; the controls are measured into
+ * `controls.libraries` and checked by the controls line. A measured library in
+ * neither group is `unlisted`, a listed one that was not measured `missing`:
+ * both fail {@link censusViolations}.
+ *
+ * @param {object} input
+ * @param {readonly object[]} input.libraries  the measurements (see measureLibraries), each with
+ *   `typeInput: {compilerOptions, tscErrors}` and, for a refused project, `projectErrors: {code}[]`
+ * @param {{scored: readonly string[], controls: readonly string[]}} input.groups
+ * @param {object} input.header  identification fields copied to the document
+ */
+export function generalityCensus({ libraries, groups, header }) {
+  if (groups === undefined || !Array.isArray(groups.scored) || !Array.isArray(groups.controls)) throw new Error("generalityCensus: groups {scored, controls} is required (membership is data, never inferred)")
+  const both = groups.scored.filter((n) => groups.controls.includes(n))
+  if (both.length > 0) throw new Error(`generalityCensus: ${both.join(", ")} is both scored and a control`)
+  const groupOf = (name) => (groups.scored.includes(name) ? "scored" : groups.controls.includes(name) ? "controls" : null)
+  const measured = new Set(libraries.map((l) => l.name))
+  const scored = measureLibraries(libraries.filter((l) => groupOf(l.name) === "scored"))
+  const controlLibs = libraries.filter((l) => groupOf(l.name) === "controls")
+  const controls = measureLibraries(controlLibs)
+  const typeInput = libraries
+    .filter((l) => groupOf(l.name) !== null)
+    .map((l) => typeInputOf(l, groupOf(l.name)))
+    .sort((a, b) => byString(a.name, b.name))
+  const uncheckedExtracted = typeInput.filter((t) => t.group === "controls").reduce((n, t) => n + t.uncheckedExtracted, 0)
+  return {
+    censusVersion: GENERALITY_CENSUS_VERSION,
+    corpus: "generality",
+    ...header,
+    groups: { scored: [...groups.scored].sort(byString), controls: [...groups.controls].sort(byString) },
+    unlisted: [...measured].filter((n) => groupOf(n) === null).sort(byString),
+    missing: [...groups.scored, ...groups.controls].filter((n) => !measured.has(n)).sort(byString),
+    constructRule: CONSTRUCT_RULE,
+    libraries: scored.libraries,
+    summary: scored.summary,
+    gaps: scored.gaps,
+    typeInput,
+    controls: {
+      libraries: controls.libraries,
+      expectation: "0 declarations extracted from unchecked input (D-13 §7)",
+      uncheckedExtracted,
+      holds: uncheckedExtracted === 0,
+    },
+    retired: { commit: RETIRED.commit, report: "retired.md", libraries: [...RETIRED.retiredLibraries], extracted: RETIRED.summary.extracted, declarations: RETIRED.summary.declarations, extractionRate: RETIRED.summary.extractionRate },
+  }
+}
+
+/** The hard checks of the census (pure): one message per violation; the runner exits 1 on any. */
+export function censusViolations(census) {
+  const out = []
+  if (!census.controls.holds) out.push(`controls: ${census.controls.uncheckedExtracted} declaration(s) extracted from unchecked input (expected 0, D-13 §7)`)
+  for (const n of census.unlisted) out.push(`${n} is vendored but in neither the scored nor the controls group (GENERALITY_GROUPS)`)
+  for (const n of census.missing) out.push(`${n} is listed in GENERALITY_GROUPS but not vendored with a gate tsconfig`)
+  return out
 }
 
 /** The top `n` construct gaps of a census document, in rank order. */
@@ -392,37 +570,81 @@ export function censusCheck(files, readFile) {
 const pct = (r) => `${(r * 100).toFixed(2)} %`
 const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ")
 
+/** The TSL-C3 summary sentence of a summary object (shared by report.md and retired.md). */
+function summaryLine(s, of = "libraries") {
+  return `**TSL-C3 extraction rate: ${pct(s.extractionRate)}** (${s.extracted} extracted / ${s.declarations} declaration outcomes across ${s.measured} of ${s.libraries} ${of}). Translation of extracted values: ${s.values.emitted}/${s.values.extracted} emitted (${pct(s.valueTranslationRate)}), ${s.values.refused} refused by the translator; types: ${s.types.emitted}/${s.types.typeOnly} emitted.`
+}
+
+const LIBRARY_HEADER = ["| Library | Declarations | Extracted | Type-only | Re-export | Refused | TSL-C3 | Values translated | Types translated |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+
+/** One per-library table row (shared by report.md and retired.md). */
+function libraryLine(l) {
+  if (l.problem !== null) return `| ${cell(l.name)} | project refused: ${cell(l.problem)} | | | | | | | |`
+  const t = l.translation
+  return `| ${cell(l.name)} | ${l.declarations} | ${l.extracted} | ${l.typeOnly} | ${l.reexport} | ${l.refused} | ${pct(l.extractionRate)} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`
+}
+
+const counts = (m) => {
+  const e = Object.entries(m).filter(([, n]) => n > 0)
+  return e.length === 0 ? "0" : e.map(([k, n]) => `${k}: ${n}`).join("; ")
+}
+
+/** One type-input line (T-P6-29): gate config, tsc errors, project refusals, TSL-E100 by origin, clause-(e) sites, unchecked input. */
+function typeInputLine(t) {
+  const c = t.config
+  return `| ${cell(t.name)} | ${t.group} | ${cell(c.strictFamily)} | ${c.noUncheckedIndexedAccess ? "on" : "off"} | ${c.exactOptionalPropertyTypes ? "on" : "off"} | ${c.allowJs ? "on" : "off"} / ${c.checkJs ? "on" : "off"} | ${t.tscErrors ?? "—"} | ${cell(counts(t.projectRefusals))} | ${cell(counts(t.anyByOrigin))} | ${cell(counts(t.clauseE))} | ${t.uncheckedExtracted} |`
+}
+
 /** The human-readable report (Markdown), rendered from the document alone. */
 export function renderGeneralityReport(census) {
   const out = []
   const s = census.summary
+  const r = census.retired
   out.push("# Generality census (TSL-C3)")
   out.push("")
   out.push(`> Generated by \`node scripts/tsl-census.mjs --corpus generality\` (${census.censusVersion}); do not edit. Data: [census.json](census.json). Checked by \`--check\`.`)
   out.push("")
-  out.push(`**TSL-C3 extraction rate: ${pct(s.extractionRate)}** (${s.extracted} extracted / ${s.declarations} declaration outcomes across ${s.measured} of ${s.libraries} libraries). Translation of extracted values: ${s.values.emitted}/${s.values.extracted} emitted (${pct(s.valueTranslationRate)}), ${s.values.refused} refused by the translator; types: ${s.types.emitted}/${s.types.typeOnly} emitted.`)
+  out.push(summaryLine(s, "scored libraries"))
   out.push("")
-  out.push("## Per library")
+  out.push(`Scored: ${census.groups.scored.map((n) => `\`${n}\``).join(", ")} (the D-13 corpus). Controls, measured and never scored: ${census.groups.controls.map((n) => `\`${n}\``).join(", ")}. The groups are data (\`GENERALITY_GROUPS\` in \`scripts/lib/census-generality.mjs\`); a vendored tree in neither group fails the census.`)
   out.push("")
-  out.push("| Library | Declarations | Extracted | Type-only | Re-export | Refused | TSL-C3 | Values translated | Types translated |")
-  out.push("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
-  for (const l of census.libraries) {
-    if (l.problem !== null) {
-      out.push(`| ${cell(l.name)} | project refused: ${cell(l.problem)} | | | | | | | |`)
-      continue
-    }
-    const t = l.translation
-    out.push(`| ${cell(l.name)} | ${l.declarations} | ${l.extracted} | ${l.typeOnly} | ${l.reexport} | ${l.refused} | ${pct(l.extractionRate)} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`)
+  out.push(`Before the D-13 corpus: TSL-C3 ${pct(r.extractionRate)} (${r.extracted}/${r.declarations}) at \`${r.commit}\`, with ${r.libraries.map((n) => `\`${n}\``).join(" and ")} scored; their last scored rows are frozen in [retired.md](${r.report}).`)
+  out.push("")
+  const violations = censusViolations(census)
+  if (violations.length > 0) {
+    out.push("**Census check failed:**")
+    out.push("")
+    for (const v of violations) out.push(`- ${cell(v)}`)
+    out.push("")
   }
+  out.push("## Per library (scored)")
   out.push("")
-  out.push("## Refusal codes (declarations refused per code)")
+  out.push(...LIBRARY_HEADER)
+  for (const l of census.libraries) out.push(libraryLine(l))
+  out.push("")
+  out.push("## Type input (per library)")
+  out.push("")
+  out.push(`The gate config of each library (\`${census.tsconfig ?? "tsconfig.ts-lean.json"}\`: the strict family, the two clause-(e) flags, \`allowJs\` / \`checkJs\`), the \`tsc --noEmit\` error count under it, the project refusals of a refused project, the ${ANY_CODE} sites by the origin their message names, the clause-(e) site refusals (${CLAUSE_E_CODE}) per flag, and the declarations (values and types) extracted from unchecked input (JavaScript with \`checkJs\` off, or a project \`tsc\` reports errors in).`)
+  out.push("")
+  out.push(`| Library | Group | Strict family | noUncheckedIndexedAccess | exactOptionalPropertyTypes | allowJs / checkJs | tsc errors | Project refusals | ${ANY_CODE} by origin | ${CLAUSE_E_CODE} by flag | Extracted from unchecked input |`)
+  out.push("|---|---|---|---|---|---|---:|---|---|---|---:|")
+  for (const t of census.typeInput) out.push(typeInputLine(t))
+  out.push("")
+  out.push("## Controls (measured, not scored)")
+  out.push("")
+  out.push(`Controls line: **${census.controls.uncheckedExtracted} declarations extracted from unchecked input** (expected ${census.controls.expectation}): ${census.controls.holds ? "holds" : "FAILS"}.`)
+  out.push("")
+  out.push(...LIBRARY_HEADER)
+  for (const l of census.controls.libraries) out.push(libraryLine(l))
+  out.push("")
+  out.push("## Refusal codes (scored; declarations refused per code)")
   out.push("")
   const names = census.libraries.map((l) => l.name)
   out.push(`| Code | Declarations | ${names.map(cell).join(" | ")} |`)
   out.push(`|---|---:|${names.map(() => "---:").join("|")}|`)
   for (const c of s.codeRanking) out.push(`| ${c.code} | ${c.declarations} | ${names.map((nm) => c.libraries[nm] ?? 0).join(" | ")} |`)
   out.push("")
-  out.push("## Construct gaps")
+  out.push("## Construct gaps (scored)")
   out.push("")
   out.push(`Rule: ${census.constructRule}. Declarations are counted once per group (a declaration with several refusals counts in each of its groups).`)
   out.push("")
@@ -446,5 +668,27 @@ export function renderGeneralityReport(census) {
   out.push("### Consequences (another declaration's refusal)")
   out.push("")
   table(census.gaps.filter((g) => g.class === "consequence"), false)
+  return out.join("\n") + "\n"
+}
+
+/** `retired.md` (T-P6-29, D-13 §7): the retired libraries' last scored rows, rendered from {@link RETIRED} alone. */
+export function renderRetiredReport(retired = RETIRED) {
+  const out = []
+  out.push("# Generality census: retired rows (frozen)")
+  out.push("")
+  out.push(`> Generated by \`node scripts/tsl-census.mjs --corpus generality\` from the frozen \`RETIRED\` rows in \`scripts/lib/census-generality.mjs\`; do not edit. Checked by \`--check\`. Linked from [report.md](report.md).`)
+  out.push("")
+  out.push(`${retired.retiredLibraries.map((n) => `\`${n}\``).join(" and ")} left the scored corpus under D-13 (H-14): they are measured as controls in [report.md](report.md) and never scored again. Their last scored rows, and the corpus TSL-C3 they were part of, are copied here exactly as committed in \`.reports/tsl/census/generality/census.json\` at commit \`${retired.commit}\` (${retired.censusVersion}); they are not re-measured. zod's row is kept because the corpus rate includes it; zod stays scored.`)
+  out.push("")
+  out.push(`Corpus at \`${retired.commit}\`: ${summaryLine(retired.summary)}`)
+  out.push("")
+  out.push(...LIBRARY_HEADER)
+  for (const l of retired.libraries) out.push(libraryLine(l))
+  out.push("")
+  out.push("## The frozen rows (census.json)")
+  out.push("")
+  out.push("```json")
+  out.push(JSON.stringify({ commit: retired.commit, summary: retired.summary, libraries: retired.libraries }, null, 2))
+  out.push("```")
   return out.join("\n") + "\n"
 }

@@ -269,7 +269,9 @@ if (args[0] === "--bench") {
 if (corpus === "generality") {
   // T-P6-02: the vendored generality corpus (fixtures/generality/<lib>@<sha>,
   // T-P6-01), each library through the real CLI and translator; writes (or,
-  // with --check, compares) .reports/tsl/census/generality/.
+  // with --check, compares) .reports/tsl/census/generality/. T-P6-29: only the
+  // scored group (D-13 corpus) makes TSL-C3; the controls are measured and must
+  // extract 0 declarations from unchecked input (exit 1 otherwise, both modes).
   const { runGeneralityCensus } = await import(`file://${path.join(SCRIPT_DIR, "tsl-census-generality.mjs")}`)
   process.exit(await runGeneralityCensus({ repoRoot: REPO_ROOT, check: args.includes("--check") }))
 }
