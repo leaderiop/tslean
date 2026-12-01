@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -42,7 +42,7 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
 ## Acceptance criteria
 
 - [x] each item has a Node-vs-Lean row (real compiler) or keeps a documented refusal
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 (full gate: train wf23-train-6)
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/translate/test/**` → `packages/translate/test/narrow-translator-refusals.test.ts`, `packages/translate/test/fixtures/narrow-translator-refusals/**`, `packages/translate/test/expr.test.ts`, `packages/translate/test/stmt.test.ts`
@@ -289,3 +289,8 @@ train: ready
 - Flakes: none (load 2.5–6.5).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T14:20Z · wf23-train-6 · review → done
+- Merge train wf23-train-6 (PROTOCOL §9.1): boarded alone on `.git/tsl-train` (main 07b384c3, branch 57246c00). Stack in the detached worktree `../tsl-train-wf23-6`: the branch already sat on main 07b384c3, so the rebase was a no-op (stack top 57246c00). R4: no regenerated artifact listed; nothing regenerated.
+- full gate: train wf23-train-6, `pnpm check` on 57246c00 → exit 0, "run-check: all steps passed"; vitest 3 failed | 12610 passed (12613), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` baseline; baseline-only: yes. No flakes (load 2–20). main did not move during the gate.
+- Status done; merged `--ff-only` by the train.
