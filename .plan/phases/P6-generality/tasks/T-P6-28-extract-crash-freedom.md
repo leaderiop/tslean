@@ -23,6 +23,7 @@ touches:
   - "vitest.config.ts"
   - "fixtures/README.md"
   - "THIRD_PARTY_NOTICES.md"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3, TSL-C5]
 adrs: [ADR-EL-001]
 evidence: []

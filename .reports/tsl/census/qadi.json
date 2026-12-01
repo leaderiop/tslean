@@ -1255,7 +1255,7 @@
           ]
         },
         {
-          "decl": "v:packages/core/src/Explanation.ts#foldExplanationCases__ref(t:packages/core/src/Explanation.ts#Piece)",
+          "decl": "v:packages/core/src/Explanation.ts#foldExplanationCases__ref(t:packages/core/src/Explanation.ts%23Piece)",
           "codes": [
             "TSL-E106"
           ]

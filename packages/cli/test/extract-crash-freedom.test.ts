@@ -1,8 +1,7 @@
-import { execFile } from "node:child_process"
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { promisify } from "node:util"
 import { afterAll, describe, expect, it } from "vitest"
 import { decodeGoldens } from "@ts-lean/tsir"
 
@@ -16,11 +15,10 @@ import { decodeGoldens } from "@ts-lean/tsir"
 
 const REPO = join(import.meta.dirname, "../../..")
 const CLI = join(import.meta.dirname, "../src/main.ts")
-const run = promisify(execFile)
 
 const GENERALITY = join(REPO, "fixtures/generality")
 const libraries = readdirSync(GENERALITY, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && existsSync(join(GENERALITY, entry.name, "tsconfig.ts-lean.json")))
+  .filter((entry) => entry.isDirectory() && readdirSync(join(GENERALITY, entry.name)).includes("tsconfig.ts-lean.json"))
   .map((entry) => entry.name)
   .sort()
 
@@ -33,18 +31,14 @@ const projects: readonly (readonly [string, string])[] = [
 const scratch = mkdtempSync(join(tmpdir(), "tsl-crash-freedom-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-async function extract(tsconfig: string, out: string): Promise<{ code: number; stdout: string; stderr: string }> {
-  try {
-    const { stdout, stderr } = await run(process.execPath, ["--experimental-strip-types", CLI, "extract", "--project", tsconfig, "--out", out, "--json"], {
-      cwd: REPO,
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-    })
-    return { code: 0, stdout, stderr }
-  } catch (error) {
-    const e = error as { code?: unknown; stdout?: string; stderr?: string }
-    return { code: typeof e.code === "number" ? e.code : -1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" }
-  }
+function extract(tsconfig: string, out: string): { code: number; stdout: string; stderr: string } {
+  const r = spawnSync(process.execPath, ["--experimental-strip-types", CLI, "extract", "--project", tsconfig, "--out", out, "--json"], {
+    cwd: REPO,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  if (r.error !== undefined) throw r.error
+  return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr }
 }
 
 describe("ts-lean extract crash freedom (T-P6-28)", () => {
@@ -52,9 +46,9 @@ describe("ts-lean extract crash freedom (T-P6-28)", () => {
     expect(libraries.some((lib) => lib.startsWith("zod@"))).toBe(true)
   })
 
-  it.each(projects)("%s: extract exits normally with a decodable output", async (name, tsconfig) => {
+  it.each(projects)("%s: extract exits normally with a decodable output", (name, tsconfig) => {
     const out = join(scratch, name)
-    const { code, stdout, stderr } = await extract(tsconfig, out)
+    const { code, stdout, stderr } = extract(tsconfig, out)
     const context = `${name}: exit ${code}\n--- stderr ---\n${stderr.slice(0, 4000)}`
     expect(stderr, context).not.toMatch(/triggerUncaughtException|Uncaught|\n\s+at \S/)
     expect([0, 1, 2], context).toContain(code)
