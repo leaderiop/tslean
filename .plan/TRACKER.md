@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 90 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 222 |
+| `done` | 223 |
 | `dropped` | 3 |
 | **total** | **317** |
 
@@ -102,7 +102,7 @@ Sizes: S = 115, M = 156, L = 46 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-48](phases/P0-front-end/tasks/T-P0-48-interior-assignment-loud-emission.md) | Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then | front | S |  | T-P0-47 |  | `done` | wf12-impl-T-P0-48 |
 | [T-P0-49](phases/P0-front-end/tasks/T-P0-49-share-mutating-member-table.md) | One receiver-mutating member table: `ownership/local.ts` `MUTATING_METHODS` forks `mutating-members.ts`; T-P0-40's `mutatesParams` must read the shared table | front | S |  | T-P0-47 |  | `done` | omp-front-own |
 | [T-P0-50](phases/P0-front-end/tasks/T-P0-50-throw-summary-function-values.md) | The throw summaries treat a call through a function value (and a function value handed to a library model) as non-throwing | front | S |  | T-P0-41 |  | `done` | wf9-impl-T-P0-50 |
-| [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `claimed` | wf17-impl-T-P0-51 |
+| [T-P0-51](phases/P0-front-end/tasks/T-P0-51-implicit-tostring-non-primitive.md) | Implicit ToString of a non-primitive operand (template literal, string `+`) is extracted: the emitted Lean does not elaborate, and R-ThrowPath does not see the user `toString` it runs | front | S |  | — |  | `done` | wf17-impl-T-P0-51 |
 | [T-P0-52](phases/P0-front-end/tasks/T-P0-52-for-update-compound-assignment-crash.md) | A compound assignment in a `for` update crashes extraction instead of lowering or refusing | front | M |  | — |  | `done` | omp-front-58 |
 | [T-P0-53](phases/P0-front-end/tasks/T-P0-53-tuple-element-flags.md) | The type mapper tests the wrong ElementFlags bits: every fixed tuple is refused TSL-E115 | front | S |  | — |  | `done` | wf10-impl-T-P0-53 |
 | [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `done` | omp-front-54 |
