@@ -112,3 +112,28 @@ Translate, exactly, what T-P2-32 refuses only for lack of an emission:
 - Touches: unchanged (all edits in `packages/translate/test/stmt.test.ts`, `narrow-translator-refusals.test.ts` and its fixture dir); the `vitest.config.ts` hunk is still the one `SPAWNING_TESTS` entry (shared-append, §8).
 - Flakes: none (load 33–41, other waves).
 - Next: reviewer — finding-specific tests and mutations, then §9 step 5 / train.
+
+### 2026-12-01T09:30Z · wf23-rev-T-P2-36 · review (approved (train))
+- Re-review after changes requested (§9: steps 1–4 for the new diff 89f7f98d..84948302, finding-specific tests and mutations, then the pre-merge gate on the rebased tree).
+- §9 step 1: the new diff is tests and fixture only (`narrow-translator-refusals.test.ts`, its `input.ts`, `stmt.test.ts`), inside touches; whole-branch diff inside touches (the `vitest.config.ts` hunk is the one `SPAWNING_TESTS` entry, shared-append per §8, owner decision 2026-12-01); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviation (bigint row from parameters, the front refusing `1n`/`BigInt(1)`/`b + b` here) accepted: the row still makes Lean elaborate and evaluate the `(0 : Int)` placeholder. Step-75 not re-run by the implementer: accepted (no source change), and re-run by the reviewer below.
+- Findings F1–F3 verified closed:
+  - F1: Node values reproduced (`node --experimental-strip-types` on the fixture, `String.fromCharCode(...)`): `[D800,DC00]` 10, `[DBFF,DFFF]` 10, `[D7FF,DC00]` 2, `[DBFF,E000]` 2 — match the four new `#guard` rows.
+  - F2: the else-branch read case is present and kills the `e === "read"` removal.
+  - F3: bigint/literal placeholders pinned in stmt.test and by real-compiler rows; Node `pickBig(true,1n,2n)` 1n, `pickBig(false,…)` 2n, `litWrite(true)` "a", `litWrite(false)` "b" reproduced.
+- §9 step 2: `npx vitest run packages/translate/test/narrow-translator-refusals.test.ts packages/translate/test/stmt.test.ts` → exit 0, 26 passed.
+- §9 step 3 (reviewer mutations, independent, each alone and restored; tests narrow-translator-refusals + stmt + expr): 12 run, 12 killed, 0 survivors.
+  - `55296`→`55297`, `x ≤ 56319`→`x ≤ 56318`, `56320`→`56321`, `k ≤ 57343`→`k ≤ 57342`, `x ≤ 56319`→`x < 56319` → each killed by narrow "type-checks with the real compiler…".
+  - `t === "read" || e === "read"` → `t === "read"` → stmt.test "keeps TSL-E508 for a read…".
+  - bigint placeholder → `undefined`; literal placeholder → `undefined`; bigint placeholder as a `JsNum` 0 (ill-typed) → each killed by stmt.test "emits the placeholder…" + narrow "emits each construct…" + real compiler; literal placeholder as `""` of type str → stmt.test "emits the placeholder…".
+  - test mutations: guard `[DBFF,DFFF]` expected 10→2; `pickBig true 1 2` expected 1→2 → each killed (real compiler).
+- Rebase onto main 58aa7626: one conflict in the `spec/README.md` Change History cell (T-P2-17's 1.265 on main): both entries kept, ours re-numbered to 1.266 and the Revision bumped to 1.266 (§8). EL-COMP-008 merged cleanly (1.56 above main's 1.55).
+- R4: the task lists no regenerated artifact; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; no digest input changed.
+- Pre-merge gate on the rebased tree (§9 step 5 / §9.1):
+  - `npx vitest run packages/translate` → exit 0, 99 files, 1166 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `--step 74-corpus-lean` → exit 0; `--step 75-lake-corpus` → exit 0
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 10 passed
+  - cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (stale-tracker warnings only); spec `check-registries`, `check-links`, `check-ccr` → 0 (262 registered, 262 cited).
+- Full gate: not run (merge train, §9.1); the "`pnpm check` exits 0" line is ticked by the train. Baseline-only: n/a (no full run).
+- Flakes: none (load 28–33, other waves).
+- Verdict: approved (train)
+train: ready
