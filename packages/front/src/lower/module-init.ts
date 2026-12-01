@@ -1145,10 +1145,10 @@ class ModuleInitAnalysis {
    * declaration, or a `const` bound to a function, the properties a module-level assignment `f.v = …` adds
    * (TypeScript 3.1 property declarations on functions), and those are state an unmodelled write changes. The type of
    * a function without them has no properties of its own (`length`, `name` are the `Function` interface's, not the
-   * type's). A type that cannot be read may have them. */
+   * type's). A type that cannot be read may have them (a panic of either query is "holds state", in `holdsState`). */
   private hasExpandoProperties(name: Node): boolean {
     const type = certain(() => this.adapter.typesAt([name]))[0]
-    return type === undefined || this.adapter.properties(type).length > 0
+    return type === undefined || certain(() => this.adapter.properties(type)).length > 0
   }
 
   /** The modules whose code can reach a lowered module: every lowered one,
