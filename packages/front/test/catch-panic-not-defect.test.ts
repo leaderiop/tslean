@@ -140,10 +140,12 @@ describe("the mono and lowering catchers catch the contained panic, not everythi
   })
 
   describe("site 3: the planner's mapArg (lower/module.ts)", () => {
+    /** The fallback is `mapArg`'s own: the call site is resolved as "not inferable" (its reason is in the refusal), not
+     * skipped by the call walk's catcher (which records no reason). */
     it("control: a contained panic mapping a type argument leaves the generic unresolved, refused TSL-E122", async () => {
       const { program: { diagnostics } } = await extractUnder("mapArg", panic)
       expect(fault.fired).toBeGreaterThan(0)
-      expect(messages(diagnostics).some((message) => message.includes("pick is generic — no monomorphic call site resolved")), JSON.stringify(messages(diagnostics))).toBe(true)
+      expect(messages(diagnostics).some((message) => message.includes("pick is generic — no monomorphic call site resolved a type-argument tuple (a type argument is not inferable or does not map to a verified type)")), JSON.stringify(messages(diagnostics))).toBe(true)
     })
 
     it("a TypeError mapping a type argument is thrown out of the extraction", async () => {
