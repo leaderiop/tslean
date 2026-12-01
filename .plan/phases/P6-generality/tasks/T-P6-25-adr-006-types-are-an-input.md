@@ -3,9 +3,9 @@ id: T-P6-25
 title: "Amend ADR-EL-006 to \"Types are an input\" (clauses a to e) and rewrite the matching spec text (008 project loader, subset 002 Type input, 014 reference) under one CCR"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf18-impl-T-P6-25
+claimed_at: "2026-12-01T05:28:36Z"
 size: M
 priority: critical-path
 depends_on: []
@@ -20,7 +20,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-262
 ---
 
 # T-P6-25 — Amend ADR-EL-006 to "Types are an input"
