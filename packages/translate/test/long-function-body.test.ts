@@ -53,9 +53,12 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
   returns: (n) => `  let s = x\n${repeat(n, () => "  if (s > 1000) { return s }\n  s = s + 1\n")}  return s\n`,
   // `if` blocks nested `n` deep
   nested: (n) => `  let s = x + 100\n${repeat(n, (i) => `${"  ".repeat(i + 1)}if (s > 3) {\n`)}${"  ".repeat(n + 1)}s = s - 1\n${repeat(n, (i) => `${"  ".repeat(n - i)}}\n`)}  return s\n`,
-  // a numeric `switch` whose cases return: a flat `if … / else if … / else` chain, each `else if` a rung deeper
+  // a numeric `switch` whose cases return: from 8 cases the flat ladder (T-OUT-26: the tests as thunks, then one `match` on
+  // the index of the case taken), whose arms the estimate prices (`MATCH_ARM_STEP`); under 8, a flat `if … / else if … /
+  // else` chain, each `else if` a rung deeper
   sw: (n) => `  switch (x) {\n${repeat(n, (i) => `    case ${i}: return ${i}\n`)}    default: return 0\n  }\n`,
-  // a 60-case `switch` statement, then a straight line of `s = s + 1`: the line sees the chain's `if`, not its rungs
+  // a 60-case `switch` statement, then a straight line of `s = s + 1`: the line sees the ladder's binding and `match`, not
+  // its cases
   swpost: (n) => `  let s = x\n  switch (x) {\n${repeat(60, (i) => `    case ${i}:\n      s = s + ${i}\n      break\n`)}    default:\n      s = 0\n  }\n${repeat(n, () => "  s = s + 1\n")}  return s\n`,
   // the parameter itself reassigned: its `let mut x := x` copy is the block's first element
   param: (n) => `${repeat(n, () => "  x = x + 1\n")}  return x\n`,
@@ -113,11 +116,20 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["nested", 30, "emitted"],
   ["nested", 70, "refused"],
   ["trys", 100, "emitted"],
+  // T-OUT-26: a long `switch` is the flat ladder; before it, 67 cases were over the budget and 83 failed in Lean. Now the
+  // only limit is the `match`'s arms: 695 cases (696 arms with the default) are 400, 696 are 401 (Lean accepts it), and
+  // 900 fail in Lean
   ["sw", 60, "emitted"],
-  ["sw", 70, "margin"],
-  ["sw", 90, "refused"],
-  ["sw", 150, "refused"],
+  ["sw", 70, "emitted"],
+  ["sw", 90, "emitted"],
+  ["sw", 150, "emitted"],
+  ["sw", 695, "emitted"],
+  ["sw", 696, "margin"],
+  ["sw", 900, "refused"],
   ["swpost", 130, "emitted"],
+  // T-OUT-26, re-measured: the line after the ladder starts one step lower than after the nested chain (131: 398; 132: 401)
+  ["swpost", 132, "margin"],
+  ["swpost", 170, "refused"],
   // the copy of the reassigned parameter is what takes these over the budget (132: 398; 133: 401)
   ["param", 132, "emitted"],
   ["param", 133, "margin"],
@@ -243,6 +255,10 @@ describe("the elaboration depth of a `do` block (the estimate, calibrated agains
     ["the elements after a chain see only its `if`'s cost of 2", ["if a then", "  s := x", "else if b then", "  s := y", ...Array.from({ length: 20 }, () => "s := s")], 22],
     ["`for` costs 1", ["for y in xs do", "  s := y", "pure s"], 7],
     ["a `match` arm costs 0", ["match c with", "| .ret r =>", "    return r", "| _ => pure ()", "pure s"], 7],
+    // T-OUT-26: Lean's match compiler recurses once per arm, so the k-th arm sits ⌈4k/7⌉ below the `match` (900 arms fail)
+    ["a `match`'s k-th arm sits ⌈4k/7⌉ below it", ["match c with", ...Array.from({ length: 14 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 8],
+    ["a `match` of 700 arms is at the budget", ["match c with", ...Array.from({ length: 700 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 400],
+    ["a `match` of 701 arms is over the budget", ["match c with", ...Array.from({ length: 701 }, (_, k) => `| some ${k} => pure ()`), "pure s"], 401],
     ["a nested block starts 5 below its element, after the element's cost", ["let a ← (do", "    let b ← f x", "    pure b", "  )", "pure a"], 10],
     ["a nested block is not on the chain of the block that holds it", ["if b then", "  let a ← f x", "  let c ← f a", "  s := c", "pure s"], 12],
     ["nesting adds along the path", ["if b then", "  if c then", "    s := x", "pure s"], 15],

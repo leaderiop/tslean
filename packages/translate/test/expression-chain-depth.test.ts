@@ -48,6 +48,12 @@ const joined = (n: number, sep: string, f: (i: number) => string): string => ran
 const ladder = (pad: string, rungs: number, test: (k: number) => string, then: (k: number) => string, last: string | null): string =>
   `${pad}${joined(rungs, " else ", (k) => `if (${test(k)}) {\n${pad}  ${then(k)}\n${pad}}`)}${last === null ? "" : ` else {\n${pad}  ${last}\n${pad}}`}\n`
 
+/** T-OUT-26: a `switch (subject)` of `cases` cases (case `k` has the labels `labels(k)` and the statements `body(k)`), then
+ * `last` as the `default` (or none). */
+const switchOf = (pad: string, subject: string, cases: number, labels: (k: number) => readonly number[], body: (k: number) => string, last: string | null): string =>
+  `${pad}switch (${subject}) {\n${each(cases, (k) => `${labels(k).map((l) => `${pad}  case ${l}:\n`).join("")}${pad}    ${body(k)}\n`)}${last === null ? "" : `${pad}  default:\n${pad}    ${last}\n`}${pad}}\n`
+const own = (k: number): readonly number[] => [k]
+
 /** Five `if` blocks around `body` (the pitfall: a chain at the bottom of a nested block gets fewer levels). */
 const nested5 = (body: string): string => `  if (x > -10) { if (x > -9) { if (x > -8) { if (x > -7) { if (x > -6) {\n${body}  } } } } }\n`
 
@@ -125,6 +131,48 @@ const ROWS: readonly Row[] = [
     name: "tryLadder9",
     result: "num",
     body: `  let r = 0\n  try {\n${ladder("    ", 9, (k) => `x === ${k}`, (k) => `r = ${10 + k}`, "r = -1")}    if (x === 50) {\n      throw "boom"\n    }\n  } catch (e) {\n    r = -2\n  }\n  return r\n`,
+    inputs: [...range(11, -1), 50],
+    shape: "nested",
+    deepWhenNested: false,
+  },
+  // T-OUT-26 (C10.23): a `switch` of FLAT_CHAIN_MIN cases or more is the flat ladder (each case a rung, the `default` the
+  // final `else`): every case and the default, at the bound and past the nested emission's limits (67: over the depth
+  // budget; 83 and 250: Lean fails on the nested chain)
+  { name: "switch7", result: "num", body: switchOf("  ", "x", 7, own, (k) => `return ${k}`, "return -1"), inputs: range(9, -1), shape: "nested", deepWhenNested: false },
+  { name: "switch8", result: "num", body: switchOf("  ", "x", 8, own, (k) => `return ${k}`, "return -1"), inputs: range(10, -1), shape: "flat", deepWhenNested: false },
+  { name: "switch67", result: "num", body: switchOf("  ", "x", 67, own, (k) => `return ${k}`, "return -1"), inputs: range(69, -1), shape: "flat", deepWhenNested: false },
+  { name: "switch83", result: "num", body: switchOf("  ", "x", 83, own, (k) => `return ${k}`, "return -1"), inputs: range(85, -1), shape: "flat", deepWhenNested: true },
+  { name: "switch250", result: "num", body: switchOf("  ", "x", 250, own, (k) => `return ${k}`, "return -1"), inputs: range(252, -1), shape: "flat", deepWhenNested: true },
+  // cases that assign a local and `break` to the statement after the switch; a switch without a `default`
+  {
+    name: "breakSwitch10",
+    result: "num",
+    body: `  let r = 0\n${switchOf("  ", "x", 10, own, (k) => `r = ${k * 3}\n      break`, "r = -1")}  r = r + 1\n  return r\n`,
+    inputs: range(12, -1),
+    shape: "flat",
+    deepWhenNested: false,
+  },
+  { name: "noDefaultSwitch8", result: "num", body: `  let r = -1\n${switchOf("  ", "x", 8, own, (k) => `r = ${k + 1}\n      break`, null)}  return r\n`, inputs: range(10, -1), shape: "flat", deepWhenNested: false },
+  // grouped labels (`case 2k: case 2k+1:`): the rung's test is their disjunction
+  { name: "groupSwitch10", result: "num", body: switchOf("  ", "x", 10, (k) => [2 * k, 2 * k + 1], (k) => `return ${k}`, "return -1"), inputs: range(22, -1), shape: "flat", deepWhenNested: false },
+  // a label repeated by a later case: the first case that matches is taken (the cases run in order)
+  { name: "dupSwitch9", result: "num", body: switchOf("  ", "x", 9, (k) => [k === 8 ? 3 : k], (k) => `return ${k === 8 ? 99 : k}`, "return -1"), inputs: range(10, -1), shape: "flat", deepWhenNested: false },
+  // an optional-number scrutinee: each test binds (`JsNum.strictEq`) and runs in its own thunk, only when reached
+  {
+    name: "optSwitch10",
+    result: "num",
+    body: `  const u: number | undefined = x > 100 ? undefined : x\n${switchOf("  ", "u", 10, own, (k) => `return ${k}`, "return -1")}`,
+    inputs: [...range(12, -1), 150],
+    shape: "flat",
+    deepWhenNested: false,
+  },
+  // a scrutinee that is not a local: evaluated once, before the tests, which read its value
+  { name: "exprSwitch10", result: "num", body: switchOf("  ", "x * 2 + 1", 10, own, (k) => `return ${k}`, "return -1"), inputs: range(12, -2), shape: "flat", deepWhenNested: false },
+  // a switch in a carrying `try` keeps the nested emission, as a ladder does
+  {
+    name: "trySwitch9",
+    result: "num",
+    body: `  let r = 0\n  try {\n${switchOf("    ", "x", 9, own, (k) => `r = ${10 + k}\n        break`, "r = -1")}    if (x === 50) {\n      throw "boom"\n    }\n  } catch (e) {\n    r = -2\n  }\n  return r\n`,
     inputs: [...range(11, -1), 50],
     shape: "nested",
     deepWhenNested: false,
@@ -368,8 +416,67 @@ describe("the flat form: which chains, and what is emitted", () => {
     const off = translated([mod], false, false)
     // the same text up to the fresh names' numbers (the flat rows before them use other names)
     const renumbered = (text: string): string => text.replaceAll(/(?<=_)\d+/g, "N")
-    for (const name of ["ladder7", "or7", "tryLadder9", "tailAfterIf"]) expect(renumbered(defText(mod, on, name)), name).toBe(renumbered(defText(mod, off, name)))
+    for (const name of ["ladder7", "or7", "tryLadder9", "tailAfterIf", "switch7", "trySwitch9"]) expect(renumbered(defText(mod, on, name)), name).toBe(renumbered(defText(mod, off, name)))
     for (const row of ROWS.filter((r) => r.shape === "flat")) expect(defText(mod, off, row.name), row.name).not.toMatch(/_root_\.List\./)
+  })
+})
+
+describe("a switch of FLAT_CHAIN_MIN cases or more is the flat ladder (T-OUT-26)", () => {
+  /** The function's text with its fresh names' numbers replaced by `N`. */
+  const renumbered = (text: string): string => text.replaceAll(/(?<=_)\d+/g, "N")
+  const thunkTests = (text: string): string[] => [...text.matchAll(/^ {10}pure \(if (.*) then some (\d+) else none\)[,\]]$/gm)].map((m) => `${m[2]}: ${m[1]}`)
+
+  it("a switch of fewer than 8 cases is the nested chain, byte for byte as before (up to the fresh names' numbers)", async () => {
+    const mod = await extracted()
+    const cases = range(7).flatMap((k) => [`    ${k === 0 ? "if" : "else if"} (x == (TsLean.JsNum.int ${k})) then`, `      return (TsLean.JsNum.int ${k})`])
+    const expected = [
+      "def switch7 {ε : Type} (x : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=",
+      "  do",
+      ...cases,
+      "    else",
+      "      let neg_N ← TsLean.JsNum.neg (TsLean.JsNum.int 1)",
+      "      return neg_N",
+      "    TsLean.failModel TsLean.ModelError.unsupported",
+    ]
+    expect(renumbered(defText(mod, translated([mod], true, true), "switch7"))).toBe(expected.join("\n"))
+  })
+
+  it("the cases are the rungs, in order (test k selects k), and the default is the last arm", async () => {
+    const mod = await extracted()
+    const checked = translated([mod], true, true)
+    const text = defText(mod, checked, "switch8")
+    expect(text).toMatch(/^ {4}let sel_\d+ ← _root_\.List\.findSomeM\? \(fun x => x \(\)\) \[$/m)
+    expect(thunkTests(text)).toEqual(range(8).map((k) => `${k}: (x == (TsLean.JsNum.int ${k}))`))
+    const arms = text.split("\n").filter((l) => /^ {4}\| /.test(l))
+    expect(arms).toEqual([...range(8).map((k) => `    | some ${k} =>`), "    | _ =>"])
+    expect(renumbered(text.slice(text.indexOf("    | _ =>")))).toBe("    | _ =>\n        let neg_N ← TsLean.JsNum.neg (TsLean.JsNum.int 1)\n        return neg_N\n    TsLean.failModel TsLean.ModelError.unsupported")
+    expect(text).not.toMatch(/^\s+else\b/m)
+    // a repeated label: the later case keeps its place (index 8), after the first case with that label
+    const dup = defText(mod, checked, "dupSwitch9")
+    expect(thunkTests(dup)).toEqual([...range(8).map((k) => `${k}: (x == (TsLean.JsNum.int ${k}))`), "8: (x == (TsLean.JsNum.int 3))"])
+    expect(dup).toMatch(/\| some 8 =>\n {8}return \(TsLean\.JsNum\.int 99\)/)
+    // grouped labels: the rung's test is their disjunction; no default: the last arm does nothing
+    expect(thunkTests(defText(mod, checked, "groupSwitch10"))).toEqual(range(10).map((k) => `${k}: (x == (TsLean.JsNum.int ${2 * k})) || (x == (TsLean.JsNum.int ${2 * k + 1}))`))
+    expect(defText(mod, checked, "noDefaultSwitch8")).toMatch(/\n {4}\| _ =>\n {8}pure \(\)\n {4}return r$/)
+  })
+
+  it("the scrutinee is evaluated once, before the tests, which read its value", async () => {
+    const mod = await extracted()
+    const text = defText(mod, translated([mod], true, true), "exprSwitch10")
+    expect(text.match(/TsLean\.JsNum\.mul /g)).toHaveLength(1)
+    expect(text.match(/TsLean\.JsNum\.add /g)).toHaveLength(1)
+    const value = /let (add_\d+) ← TsLean\.JsNum\.add /.exec(text)![1]!
+    expect(text.indexOf(value)).toBeLessThan(text.indexOf("_root_.List.findSomeM?"))
+    expect(thunkTests(text)).toEqual(range(10).map((k) => `${k}: (${value} == (TsLean.JsNum.int ${k}))`))
+  })
+
+  it("a test that binds (an optional number) is bound in its own thunk, so it runs only when every earlier case was false", async () => {
+    const mod = await extracted()
+    const lines = defText(mod, translated([mod], true, true), "optSwitch10").split("\n")
+    const binds = lines.flatMap((l, i) => (/^ {10}let eq_\d+ ← match u, \(some \(TsLean\.JsNum\.int \d+\)\) with$/.test(l) ? [i] : []))
+    expect(binds).toHaveLength(10)
+    for (const i of binds) expect(lines[i - 1], lines[i]).toBe("        fun (_ : Unit) => do")
+    expect(lines.filter((l) => l.includes("TsLean.JsNum.strictEq"))).toHaveLength(10)
   })
 })
 
@@ -469,7 +576,7 @@ describe("long ladders and chains elaborate in Lean with Node's values; what is 
       if (row.deepWhenNested) expect(errors.some((m) => m.includes("maximum recursion depth has been reached")), `${row.name}: Lean rejects the nested emission\n${errors.join("\n")}`).toBe(true)
       else expect(errors, `${row.name}: Lean accepts the nested emission`).toEqual([])
     }
-    expect(LONG.map((r) => r.name)).toEqual(["ladder120", "assign120", "nestedLadder100", "or250", "and250", "pureOr250", "pureAnd250", "nestedOr240", "nullish250"])
+    expect(LONG.map((r) => r.name)).toEqual(["ladder120", "assign120", "nestedLadder100", "switch83", "switch250", "or250", "and250", "pureOr250", "pureAnd250", "nestedOr240", "nullish250"])
   })
 
   it("a chain whose operands are too deep is refused TSL-E500 at its function, and Lean rejects its unchecked emission", { timeout: 1800000 }, async () => {
