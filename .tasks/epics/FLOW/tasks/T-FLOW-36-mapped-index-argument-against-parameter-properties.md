@@ -3,7 +3,7 @@ id: T-FLOW-36
 title: "R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`)"
 phase: FLOW
 lane: front
-status: review
+status: done
 owner: wf17-impl-T-FLOW-36
 claimed_at: "2026-12-01T03:18:41Z"
 size: S
@@ -51,7 +51,7 @@ A mapped record argument handed to a parameter that has properties beside its in
 ## Acceptance criteria
 - [x] `takesOptLenIdx({ a: [1, 2] })` and the `(o: { readonly a: ReadonlyArray<number> })` form are refused TSL-E305 at the argument, at `a`, with a Node witness; the `Len` control stays accepted
 - [x] Every T-FLOW-11/22/29/33 row unchanged otherwise
-- [ ] `node scripts/check-plan.mjs` exits 0; the full `pnpm check` exits 0 with the known baseline failures only
+- [x] `node scripts/check-plan.mjs` exits 0; the full `pnpm check` exits 0 with the known baseline failures only
 
 ## Out of scope
 - An argument the mapper does not map (T-FLOW-33).
@@ -80,3 +80,13 @@ A mapped record argument handed to a parameter that has properties beside its in
 - Deviations: none in scope. `git diff --stat main...HEAD`: 6 files, all inside `touches` (task file + call-flows.ts, call-flows.test.ts, fixtures/call-flows/input.ts, generic-constraint/package/{index.d.ts,input.ts}); no tracker edit on the branch.
 - Load: `cat /proc/loadavg` → 5.70 7.60 9.44 during the runs; no flake seen.
 - Open: none. / Next: reviewer §9 (full `pnpm check` once).
+
+### 2026-12-01T05:40Z · wf17-rev-T-FLOW-36 · review → done
+- Reviewed (§9, a different agent; implementer's log not trusted). Branch already on `main` 978f8fb4 (no rebase needed). Regenerated artifacts: none listed, R4 n/a.
+- Step 1: diff vs Deliverables / Out of scope: `indexRule` relates each mapped record field against the parameter's property of its name (checker type via `typeOfSymbol`, source via `memberSource`, path step = field name), then the index signatures as before; mirrors `fieldRule`'s loop; arrays/tuples and unmapped arguments (T-FLOW-33) untouched. `git diff --stat main...HEAD`: 6 files, all in `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations (extra rows inside touches; residual on an unreadable property type) accepted: conservative, and M5's equivalence holds (`typeOfSymbol` undefined only on a contained checker panic).
+- Step 2 acceptance re-run: `npx vitest run packages/front/test/call-flows.test.ts` → 349 passed; with `call-flows.ts` reverted to `main` → 5 failed (the 3 refused rows, the relation pin, the T-FLOW-22 end-to-end test): test-first confirmed. `node scripts/check-plan.mjs` → exit 0 (572 valid, 2 stale-tracker warnings by design on a branch).
+- Step 3 probes (temporary rows, reverted): `takesOptLenIdx(c ? { a: [1, 2] } : { b: 1 })` flow at `a`; `(o: { readonly a?: ReadonlyArray<number> })` flow; intersection param `{ readonly a?: Len } & { readonly [k: string]: unknown }` flow; quoted property `"a-b"` flow at `a-b`; interface param flow; `{ readonly 0: Len; readonly [i: number]: unknown }` with `{ 0: [1, 2] }` flow at `0`; `{ b: [3], a: [1, 2] }` flow at `a`; `Len`-valued index + `Len` property: array flow, Len record R7; nested `{ o: { a: [1, 2] } }` residual (conservative). No unsound acceptance found.
+- Step 3 mutations (independent of M1–M7; whole `call-flows.test.ts`): R9 relate every field against the first property (`properties[0]`) → killed (`optLenIdxOtherKey` row + relation pin). Survivors, equivalent on reachable inputs: R3 `fieldValueType(field)` → `field.type` (optional field: option<array> and array give the same flow; probe `pOptField` unchanged); R8 `depth + 1` → `depth` (depth bound only); R10 `residual ??=` → `residual =` (which residual, not whether); R5 property loop after the index loop (both loops return on a flow; only which flow is reported); R12 only the last record's fields (a union argument is split by R2 before R7, so `records` has ≤ 1 entry here; probe `pUnion` unchanged). Test mutations: fixture `optLenIdxRecord` given `a: Len` → 2 failed; e2e control `s.optLenIdxLen({ a: [1, 2] })` → T-FLOW-22 end-to-end test failed.
+- Step 4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0.
+- Step 5 full gate (once, detached, worktree at f646b7b1 on main 978f8fb4): `pnpm check` → exit 0, "run-check: all steps passed"; vitest 3 failed | 12330 passed, the 3 failures are the known `evaluate-decision.differential` baseline only. baseline-only: yes. Load `cat /proc/loadavg` → 4.95 6.60 7.91 at the end.
+- Outcome: approved; status done; merge by the .tasks/README.md snippet.
