@@ -4,7 +4,8 @@
 >
 > | Property       | Value |
 > | -------------- | ----- |
-> | Revision       | 1.25 |
+> | Revision       | 1.26 |
+> | Change History | 1.26 (2026-12-01): T-P6-01b (H-14, D-13) — the generality corpus is re-admitted under the D-13 rule: `generality/std-semver@f834d02/` (the `semver/` subtree of denoland/std plus its root LICENSE, pinned by tarball and kept-tree sha256) and `generality/tempo@e80e7f2/` (formkit/tempo `src/` with its `__tests__`) are vendored by scripts/fetch-generality.sh, each with its D-13 §3 gate config in `tsconfig.ts-lean.json`; zod@ca42965 is unchanged; luxon@4262a38 and compare-versions@497a7e0 stay vendored as the census controls (D-13 §7). |
 > | Change History | 1.25 (2026-09-30): CCR-EL-163 — T-P0-58: the TSIR goldens are `tsir/0.2` module documents (one `LocalId` per binding); the ids of later bindings of a name in 8 functions change (`l:x#2`…), the corpus Lean files do not. |
 > | Change History | 1.24 (2026-09-30): CCR-EL-161 — T-P0-59: the TSIR goldens are `tsir/0.1` module documents; `manifest.json` gains `schemaVersion` (the version of its envelope-less modules, which every reader passes to the decoder); no module golden and no corpus file changed. |
 > | Change History | 1.23 (2026-09-30): T-P0-32 (gate H-11, option A) — `apps/permission-provenance.ts#visit` keys its `seen` guard on the role name instead of the `Role` reference; provenance row added below, stating how the fixture now deviates from qadi. The body of this file (rules, layout, type-validity ratchet, provenance table and change history 1.17–1.21), lost when T-P2-09 (`ec81d32`) rewrote the header, is restored from `ec81d32^`. |
@@ -54,6 +55,8 @@ A fixture is born only two ways: **planned** (written with its scenario, registe
 | `generality/compare-versions@497a7e0/` | generality | TSL-C3 (H-4: semver kind) | pure semver compare/validate, vendored at a pinned commit; upstream tests kept as DRT oracles | delivered (T-P6-01) |
 | `generality/luxon@4262a38/` | generality | TSL-C3 (H-4: date-arithmetic kind) | date arithmetic core, vendored at a pinned commit; upstream tests kept as DRT oracles | delivered (T-P6-01) |
 | `generality/zod@ca42965/` | generality | TSL-C3 (H-4: validation/parsing kind) | schema validation/parsing, vendored at a pinned commit; upstream tests kept as DRT oracles | delivered (T-P6-01) |
+| `generality/std-semver@f834d02/` | generality | TSL-C3 (H-4: semver kind; D-13) | @std/semver 1.0.8, the `semver/` subtree of denoland/std at a pinned commit (+ root LICENSE); gate config strict + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes` (D-13 §3); upstream `*_test.ts` kept as DRT oracles | delivered (T-P6-01b; D-13) |
+| `generality/tempo@e80e7f2/` | generality | TSL-C3 (H-4: date-arithmetic kind; D-13) | @formkit/tempo 1.6.0 at a pinned commit, `src/` + upstream `src/__tests__`; gate config strict, both D-13 §3 flags off, `bundler` resolution; uses the ES built-ins `Date` and `Intl` | delivered (T-P6-01b; D-13) |
 | `apps/label-lattice.ts` | app | INV-QD-015 (qadi/spec/invariants.md, DP-P02) | pure partial-order kernel; the security property is the partiality itself | delivered (CCR-EL-029) |
 | `golden/label-lattice.elir.json` + `.lean` + `.map.json` | golden | INV-QD-015 | ELIR + emitted Lean + source map; byte-checked per merge | delivered (CCR-EL-029) |
 | `apps/decisions-fail-closed.ts` | app | INV-QD-007, INV-QD-006 (qadi/spec/invariants.md, DP-P02) | default resolvers (RelationshipResolverNever, CurrentSubjectAnonymous) + the typed outage port | delivered (CCR-EL-032) |

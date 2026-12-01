@@ -1,6 +1,7 @@
 # Third-party notices — generality corpus
 
-Vendored upstream sources under `fixtures/generality/` (T-P6-01, H-4). Each
+Vendored upstream sources under `fixtures/generality/` (T-P6-01, H-4;
+T-P6-01b, H-14, D-13). Each
 tree is pinned by commit SHA and tarball checksum in
 `scripts/fetch-generality.sh`; provenance rows live in `fixtures/README.md`.
 The upstream license files are kept verbatim inside each vendored tree; the
@@ -77,4 +78,48 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## @std/semver (denoland/std) — https://github.com/denoland/std
+
+- Vendored at: `fixtures/generality/std-semver@f834d02/` (the `semver/` subtree and the root `LICENSE` of commit `f834d0223364361169314833e3c7a8f62ce11d58`, @std/semver 1.0.8)
+- License: MIT — Copyright 2018-2022 the Deno authors (the owner accepted this licence at H-14, 2026-12-01)
+
+```text
+MIT License
+
+Copyright 2018-2022 the Deno authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## @formkit/tempo — https://github.com/formkit/tempo
+
+- Vendored at: `fixtures/generality/tempo@e80e7f2/` (commit `e80e7f2d65cf429a086ee8fe9c1adb07b81c9917`, @formkit/tempo 1.6.0)
+- License: MIT — Copyright 2023 FormKit Inc. (the owner accepted this licence at H-14, 2026-12-01)
+
+```text
+Copyright 2023 FormKit Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
