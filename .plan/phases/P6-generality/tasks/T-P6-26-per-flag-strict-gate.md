@@ -3,7 +3,7 @@ id: T-P6-26
 title: "The project gate accepts `strict: true` with a strict-family flag turned off: check each strict-family flag on its own (TSL-E002 per flag)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf18-impl-T-P6-26
 claimed_at: 2026-12-01T04:34:45Z
 size: S
