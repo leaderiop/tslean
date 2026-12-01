@@ -79,6 +79,10 @@ export enum EnumRS { r = "s", s = "r" }
 export const rs = (e: "r" | "s"): string => e
 export const rsEnum = (e: EnumRS): string => e
 
+// 13. An enum mapped while a named union is in flight spells that union's reserved variant name: `Enum` + `PQ`.
+export type Enum = { readonly kind: "pQ"; readonly a: number } | { readonly kind: "z"; readonly e: "p" | "q" }
+export const en = (x: Enum): string => (x.kind === "pQ" ? `${x.a}` : x.e)
+
 // Rows: each takes a number, builds the colliding shapes and reads them back (compared with Node in real Lean).
 export const p1Row = (n: number): number => p1({ p: n })
 export const p2Row = (n: number): string => p2({ p: `s${n}` })
@@ -110,3 +114,4 @@ export const vOf = (n: number): V => {
 export const vRow = (n: number): string => `${v(vOf(n))}${va({ kind: "d", e: "x" })}`
 export const wvRow = (n: number): number => wv(n > 0 ? { kind: "c", n } : { kind: "d", m: -n }) * 10 + wvc(n > 1 ? { kind: "x", a: n } : { kind: "y", b: 1 })
 export const rsRow = (n: number): string => rs(n > 0 ? "r" : "s")
+export const enRow = (n: number): string => en(n > 0 ? { kind: "pQ", a: n } : { kind: "z", e: n < 0 ? "p" : "q" })

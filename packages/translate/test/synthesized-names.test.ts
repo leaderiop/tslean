@@ -37,8 +37,9 @@ const INPUT_ROWS: readonly Row[] = [
   { fn: "vRow", result: "s" },
   { fn: "wvRow", result: "n" },
   { fn: "rsRow", result: "s" },
+  { fn: "enRow", result: "s" },
 ]
-const SCHEMA_ROWS: readonly Row[] = [{ fn: "suRow", result: "n" }]
+const SCHEMA_ROWS: readonly Row[] = [{ fn: "suRow", result: "n" }, { fn: "klRow", result: "s" }]
 
 const extracted = extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
 

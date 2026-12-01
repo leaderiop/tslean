@@ -56,7 +56,8 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   it("every function of both modules extracts, and no declaration id appears twice", async () => {
     const { outcomes, input, schema } = await extracted
     const refused = outcomes.filter((o) => o.status === "refused" && o.decl.includes(DIR)).map((o) => [o.decl, o.codes])
-    expect(refused).toEqual([])
+    // Only the Schema.Union alias outside the schema subset (schema.ts, kept to show it releases its reserved name).
+    expect(refused).toEqual([[`t:${SCHEMA}#BadU`, ["TSL-E103"]]])
     for (const mod of [input, schema]) {
       const ids = mod.types.map((t) => t.id)
       expect(new Set(ids).size).toBe(ids.length)
@@ -81,7 +82,7 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   })
 
   it("a user declaration keeps its name: a synthesized enum or variant record that spells it takes the structural name", async () => {
-    const { input } = await extracted
+    const { input, schema } = await extracted
     // interface EnumXY and the enum of `"x" | "y"` (the interface is declared first).
     expect([nameOf(paramDecl(input, "xyW")), fieldsOf(paramDecl(input, "xyW"))]).toEqual(["EnumXY", [["w", NUM]]])
     const xy = paramDecl(input, "xy")
@@ -92,6 +93,11 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
       ["m", structural("TgM", JSON.stringify({ tag: "m", union: "Tg" })), [["m", NUM]]],
       ["o", "TgO", [["o", STR]]],
     ])
+    // class EnumKL (a tagged data class, schema.ts) and the enum of `"k" | "l"`.
+    expect([nameOf(paramDecl(schema, "klErr")), fieldsOf(paramDecl(schema, "klErr"))]).toEqual(["EnumKL", [["_tag", { k: "lit", value: "EnumKL" }], ["k", NUM]]])
+    const kl = paramDecl(schema, "kl")
+    expect([nameOf(kl), kl.k === "enum" ? kl.members : undefined]).toEqual([structural("EnumKL", JSON.stringify(["k", "l"])), ["k", "l"]])
+    expect(fieldsOf(paramDecl(schema, "usesKL"))).toEqual([["v", { k: "ref", decl: kl.id }]])
     // type WvC (a union alias, declared AFTER Wv) and Wv's variant `c`.
     expect(variantsOf(input, "wv")).toEqual([
       ["c", structural("WvC", JSON.stringify({ tag: "c", union: "Wv" })), [["n", NUM]]],
@@ -121,6 +127,12 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
       ["a", "SUA", [["v", NUM]]],
       ["A", structural("SUA", JSON.stringify({ tag: "A", union: "SU" })), [["w", STR]]],
     ])
+    // A Schema.Union refused (TSL-E103) after its first member chose `BadUP` releases the name: the later union `Bad`,
+    // whose variant `UP` spells it too, keeps the readable name.
+    expect(variantsOf(schema, "bad")).toEqual([
+      ["UP", "BadUP", [["z", NUM]]],
+      ["y", "BadY", [["w", NUM]]],
+    ])
   })
 
   it("two named unions whose variant records spell one name have two records, in either nesting order", async () => {
@@ -143,6 +155,20 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
     expect(variantsOf(input, "va")).toEqual([
       ["b", structural("VAB", JSON.stringify({ tag: "b", union: "VA" })), [["s", STR], ["k", NUM]]],
       ["d", "VAD", [["e", STR]]],
+    ])
+  })
+
+  it("an enum mapped while a named union is in flight does not take the union's reserved variant name", async () => {
+    const { input } = await extracted
+    // `type Enum`'s variant `pQ` reserves EnumPQ; its later variant's field `"p" | "q"` would spell EnumPQ too.
+    const [pq, z] = variantsOf(input, "en")
+    expect(pq).toEqual(["pQ", "EnumPQ", [["a", NUM]]])
+    const field = z?.[2]?.[0]
+    const enumDecl = field?.[1] !== undefined && (field[1] as TsirType).k === "ref" ? declById(input, (field[1] as { decl: string }).decl) : undefined
+    expect([z?.[1], enumDecl === undefined ? undefined : nameOf(enumDecl), enumDecl?.k === "enum" ? enumDecl.members : undefined]).toEqual([
+      "EnumZ",
+      structural("EnumPQ", JSON.stringify(["p", "q"])),
+      ["p", "q"],
     ])
   })
 
