@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 4 |
+| `todo` | 76 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -124,7 +124,7 @@ Sizes: S = 127, M = 159, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `done` | wf23-impl-T-P0-70 |
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `done` | wf23-impl-T-P0-71 |
 | [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `done` | wf30-impl-T-P0-72 |
-| [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `todo` | — |
+| [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `claimed` | wf31-impl-T-P0-73 |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
