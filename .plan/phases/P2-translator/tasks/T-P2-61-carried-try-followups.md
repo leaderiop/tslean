@@ -3,7 +3,7 @@ id: T-P2-61
 title: "Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try`"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf23-impl-T-P2-61
 claimed_at: 2026-12-01T15:06:49Z
 size: M
@@ -64,7 +64,7 @@ T-P2-33 translates a `try` that assigns locals declared outside it (the blocks r
 
 - [x] `grep -n "TSL-E505" spec/decisions/010-loop-lowering.md` shows only the narrowed refusal; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [x] the new Node-vs-Lean rows agree in the real compiler — `pnpm vitest run packages/translate/test/loops.test.ts -t "T-P2-33|T-P2-61"` → exit 0
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -117,3 +117,9 @@ T-P2-33 translates a `try` that assigns locals declared outside it (the blocks r
 - Load: 1-minute load 24 to 45 during the runs; no flake seen.
 - baseline-only: n/a (full gate deferred to the merge train)
 train: ready
+
+### 2026-12-01T17:25Z · wf23-train-8 · review → done
+- Merge train wf23-train-8 (§9.1), carrying T-VAL-08 then T-P2-61 (this task last). Boarded at 300a3db1 (T-VAL-08) and 4b2df74e (T-P2-61), after train wf30-train-1 released `.git/tsl-train`; stacked by cherry-pick onto main 11efbc20 in detached worktree `../tsl-train-wf23-8` (clean, stack top 652f9fc4; T-P2-61's position is the stack top). R4: neither task lists a regenerated artifact; the gate's generator steps (72 TSIR goldens, 74 Lean corpus, 77 regeneration) passed unchanged.
+- full gate: train wf23-train-8, `pnpm check` exit 0 (`run-check: all steps passed`, 93 steps; vitest 3 failed | 12845 passed (12848), the 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests; ratchet 0 unexpected); baseline-only: yes. Run 1 on the same tree stopped at `14-determinism` ("difference in fixtures/apps/permission-support.ts extraction diagnostic: first differing byte offset 0", load ~8-10; the known load flake recorded in T-P6-27); the step alone passed twice (load 7.65), so §11.10 flake, and run 2 is the gate. Load 8.3 at start of run 2, 20.1 at end.
+- main did not move during the gate (11efbc20 before and after).
+- Status: done.
