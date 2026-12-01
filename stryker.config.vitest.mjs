@@ -9,6 +9,10 @@
 // T-P2-68: the exception is LEAN_PROBE_ONLY_TESTS, the spawning files whose only process start is the Lean probe
 // (packages/translate/test/support/lean-probe.ts). The mutation run keeps them with TSL_LEAN_PROBE=skip: the probe then
 // reports each test that would compile with Lean as skipped (never passed), so the text assertions before it count.
+//
+// Stryker runs only the tests that cover a mutant, against a time budget derived from those tests. So this config sets
+// no `testNamePattern` (vitest would let it outrank Stryker's per-run filter, see configOf); stryker.setup.vitest.mjs
+// skips the source-text tests by name instead.
 import { existsSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -35,7 +39,7 @@ const importsOf = (text) => [...text.replace(TYPE_IMPORT, "").matchAll(IMPORT)].
 function resolveImport(from, specifier) {
   if (specifier.startsWith(".")) {
     const base = path.join(path.dirname(from), specifier)
-    const candidates = [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}.mjs`, path.join(base, "index.ts"), `${base.replace(/\.(js|mjs)$/, "")}.ts`]
+    const candidates = [base, `${base}.ts`, `${base}.mjs`, path.join(base, "index.ts"), `${base.replace(/\.(js|mjs)$/, "")}.ts`]
     return candidates.find((candidate) => existsSync(path.resolve(ROOT, candidate)) && statSync(path.resolve(ROOT, candidate)).isFile())
   }
   const workspace = /^@ts-lean\/([^/]+)(\/.*)?$/.exec(specifier)
@@ -99,22 +103,30 @@ export function mutationRunOf(name) {
 export const SOURCE_TEXT_TESTS = JSON.parse(readFileSync(new URL("./stryker.config.skip.json", import.meta.url), "utf8"))
 
 const extra = process.env.TSL_STRYKER_SKIP_FILE ? JSON.parse(readFileSync(process.env.TSL_STRYKER_SKIP_FILE, "utf8")) : []
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
-/** The vitest config of the mutation run of package `name` (the default export is the one of TSL_STRYKER_PACKAGE). */
+/** The setup file that reports the SOURCE_TEXT_TESTS skipped, and the variable that carries their names to it. */
+export const SKIP_SETUP = "stryker.setup.vitest.mjs"
+export const SKIP_TESTS_ENV = "TSL_STRYKER_SKIP_TESTS"
+
+/**
+ * The vitest config of the mutation run of package `name` (the default export is the one of TSL_STRYKER_PACKAGE).
+ * It sets no `testNamePattern`: vitest copies a config's own pattern into its global override, which outranks the one
+ * Stryker sets on the project for each mutant run. Every test of each covering file then ran, against a time budget
+ * Stryker derives from the covering tests only: Timeouts (counted as detected) on mutants no test kills (T-P2-68).
+ * The source-text tests are skipped by name in SKIP_SETUP instead.
+ */
 export function configOf(name) {
   const run = mutationRunOf(name)
   const skipped = [...(SOURCE_TEXT_TESTS[name] ?? []), ...extra]
-  const testNamePattern = skipped.length === 0 ? undefined : new RegExp(`^(?!(?:${skipped.map(escape).join("|")})$)`)
   return defineConfig({
     test: {
       include: [`packages/${name}/test/**/*.test.ts`],
       exclude: [...configDefaults.exclude, ...run.exclude],
-      env: run.env,
+      env: { ...run.env, [SKIP_TESTS_ENV]: JSON.stringify(skipped) },
+      setupFiles: [path.join(ROOT, SKIP_SETUP)],
       isolate: run.isolate,
       pool: "threads",
       ...TIMEOUTS.unit,
-      ...(testNamePattern === undefined ? {} : { testNamePattern }),
     },
   })
 }

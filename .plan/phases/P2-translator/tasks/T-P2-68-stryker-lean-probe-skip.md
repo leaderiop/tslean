@@ -3,7 +3,7 @@ id: T-P2-68
 title: "Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf30-impl-T-P2-68
 claimed_at: 2026-12-01T15:10:15Z
 size: S
@@ -12,6 +12,7 @@ depends_on: [T-P2-16]
 human_gate: null
 touches:
   - "stryker.config.vitest.mjs"
+  - "stryker.setup.vitest.mjs"
   - "packages/translate/test/support/lean-probe.ts"
   - "tests/stryker-lean-skip.test.ts"
 kpis: []
@@ -167,3 +168,53 @@ ccr: null
   - [ ] Nit: cover R11 (a `.js` specifier that resolves to a `.ts` file that spawns) and R12 (an `execa` import) with synthetic cases, or remove the dead alternative.
 - Not run: the pre-merge gate and the full check (§9 step 5 runs only on approval).
 - A/B scratch: the reviewer's private dir. The temporary config files were removed from the worktree; `.reports/tmp/stryker-ab-*` is gitignored.
+
+### 2026-12-01T18:53Z · wf30-impl-T-P2-68 · in-progress → review (changes requested by wf30-rev-T-P2-68, fixed)
+- Touches amended (§6.3): `stryker.setup.vitest.mjs` (new). Why: the fix moves the source-text skip out of the config into a setup file (below). §3 rule 4: no active task lists the path (`grep -rn stryker.setup .plan .tasks` → only this file). `stryker.config.mjs` is unchanged; no `timeoutMS`/`timeoutFactor` change was needed.
+- **Root cause of the false-kill Timeouts (blocking finding).** Stryker's per-mutant test filter never applied. For each mutant run, `@stryker-mutator/vitest-runner` 10.1.1 sets `project.config.testNamePattern` to the covering tests' names and computes the budget from those tests only: `1.5 × netTime(covering) + 30 s + dry-run overhead`. The config's own `testNamePattern` (the SOURCE_TEXT_TESTS exclusion, `^(?!(?:…)$)`) outranked it. vitest 5.0.1 copies a root config's `testNamePattern` into `configOverride` (`index.DzobfTyw.js:20621`), and `_serializeOverriddenConfig` merges `configOverride` over the project config. Every mutant run therefore executed **every test of every covering file**. With the kept Lean-probe files that includes slow, non-covering tests, for example `name-capture.test.ts > … over every TSIR golden of the corpus, and adversarial …` (38.9 s), against a budget computed from the covering tests alone. That gives a Timeout on mutants no test kills, and it depends on load.
+  - Measured with a scratch vitest reporter (per-run wall time and per-test state) on `codec.ts:197-210` under the reviewed config, load 14–17. Mutant 14 (207:7 `true`): covering tests' dry-run net 16.8 s, so the budget is 1.5 × 16.8 + 30 + 24.4 ≈ 79.7 s. The run executed 178 tests in 12 files (37 cover it) and took 79.9 s wall, 56.8 s of it in `name-capture.test.ts`. 13 Timeouts, 9 of them time-based (r1).
+  - The leads were checked and ruled out. A test ending in `ctx.skip()` does get its duration: vitest sets `duration: now() - start` on the skip path, `run.C5UmxDPh.js` ~3952. The per-file reload is part of the dry-run overhead (24 s here). It is not a slow diff: the time is in tests that should not have run at all.
+  - Direct check with a scratch driver that calls vitest's API the way the runner does: with the old config, a per-run pattern naming one `expr.test.ts` test left all 25 of its tests running, under `isolate` true and false alike. With the config's pattern removed, 1 runs and 24 are skipped.
+  - The same mechanism is on `main` for every package: all three have SOURCE_TEXT_TESTS entries, so tsir and front mutant runs also ran whole covering files. Their files are cheap, which is why the reviewer's arm C showed only the 2 hit-limit timeouts. Scores measured on main with this config (T-P2-16 gate, T-P2-65's partial run) ran more tests per mutant than Stryker planned. A time-based Timeout there is suspect in the same way. For the orchestrator: this is not re-measured here.
+- Fix:
+  - `stryker.config.vitest.mjs`: `configOf` sets no `testNamePattern`. It sets `setupFiles: [<root>/stryker.setup.vitest.mjs]` and `env.TSL_STRYKER_SKIP_TESTS` = the JSON list (SOURCE_TEXT_TESTS[name] plus TSL_STRYKER_SKIP_FILE extras).
+  - `stryker.setup.vitest.mjs`: a `beforeEach` that calls `context.skip()` when `task.fullTestName` (the same "describe > … > test" string the pattern matched) is in the list.
+  - Stryker's setup file is prepended, so it records the test id first. A skipped test runs no code, so it covers nothing and never enters a mutant's filter.
+  - Header comments updated. `isolate: true` is kept for the translate run (the dry-run heap reason above is unchanged).
+  - Deviation: the tsir and front runs change too. Their source-text tests are now skipped by the setup file instead of the pattern. That is the same exclusion, and it lets Stryker's filter apply, as it should have from T-P2-16. Their `mutationRunOf` is unchanged.
+- Required evidence (two runs, identical statuses, every Timeout hit-limit):
+  - Command: `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/codec.ts:197-210 npx stryker run stryker.config.mjs`. Run r2 used a scratch wrapper config that only adds the timing reporter. Run r3 used `stryker.config.mjs` exactly as committed. `incremental` off, concurrency 4.
+  - r2: load 11.78 at start, 24.39 at end. Dry run 964 tests (net 161 s, overhead 21.6 s). Mutant runs 15.7–31.2 s wall, except the two loops that hit the limit within 1 s. 3 Killed, 4 Timeout, 18 Survived, 2 NoCoverage, score 25.93 %, mutant phase 2 min 39 s.
+  - r3: load 23.39 at start, 29.38 at end. Dry run net 227 s, overhead 29 s. 3 Killed, 4 Timeout, 18 Survived, 2 NoCoverage, 25.93 %.
+  - r2 against r3: the same status and statusReason for all 27 mutants, 0 differences.
+  - Timeouts (4 in each run, all `Hit limit reached`, the same counts in both): 201:23 `i < 0` (445001/445000), 201:31 `i -= 1`→`i += 1` (223001/223000), 209:23 `i < 0` (420601/420600), 209:31 `i -= 1`→`i += 1` (210801/210800).
+    - Each is a real infinite loop. `i < 0` starting at `n - 2 = -1` for a one-element tuple keeps decreasing. Only the kept tuple tests reach that case, so main's arm C has only the two `i += 1` ones.
+    - No time-based Timeout remains.
+  - The reviewer's false kills now Survive in both runs: 199:7 `true`/`false`, 207:7 `true`/`false`, 208:15 `` ` ` ``, 209:23 `false`, 200:15, 209:47, 210:10, 201:23 `false`.
+  - The 9 time-based Timeouts of the unfixed config (r1: load 14.3 at start, 15.8 at end; 3 K / 13 T / 9 S / 2 NC) are all Survived after the fix.
+  - Scratch evidence (reporter, driver, the r1–r3 logs and `mutation.json` copies) is in my private dir. Nothing scratch is committed.
+- Per-file table of the first entry: its **killed, survived and timeout columns are provisional**. Killed and survived are mostly T-P2-65's results, reused under main's config, which had the same whole-file pathology. The 53 timeouts came from the pathology fixed here. The NoCoverage column (2,705 → 1,031) stands: it comes from the mutant plan, before any mutant runs, and does not depend on the test filter. The per-area tasks should re-measure killed/timeout with this config.
+- Nits:
+  - R11: the resolver's `base.replace(/\.js$/, ".ts")` candidate was dead, since the last candidate already maps `.js`/`.mjs` to `.ts`. It is removed. A synthetic case (`./starter.js` → `starter.ts`, which spawns) is now excluded, and dropping the remaining `.js`→`.ts` candidate fails it.
+  - R12: a synthetic `import { execa } from "execa"` case is excluded.
+  - The first entry's summary count: 73 spawning translate files, 68 kept, 5 out (the 5 named). "74" with an unnamed exclusion was a miscount.
+- Tests added (`tests/stryker-lean-skip.test.ts`, describe "the mutation run's test filter …"):
+  - the config sets no pattern, and the setup file and its env are set for all three packages;
+  - a child process drives vitest's API like the runner. A run without a pattern (the dry run) skips exactly the tsir source-text test. A run with Stryker's pattern for one test runs only that test;
+  - the two resolver cases above.
+- Implementer mutations, each applied alone, `npx vitest run tests/stryker-lean-skip.test.ts`, all killed:
+  - F1 the config sets a `testNamePattern` again → "the config sets no name pattern …" and "a run with Stryker's pattern … runs only the tests it names"
+  - F2 the setup never skips → "a run without a pattern (the dry run) skips the source-text test …"
+  - F3 the env does not carry the names → the same test, plus the two config tests
+  - F4 no `setupFiles` → the same test, plus "the config sets no name pattern …"
+  - F5 the setup matches `task.name`, not `fullTestName` → "a run without a pattern …"
+  - F6 the resolver drops the `.js`/`.mjs` → `.ts` candidate → "excludes a file that also starts a process …" (R11)
+  - F7 the child-process regex drops `execa` → the same test (R12)
+- Gates (this round), load 26–42:
+  - `npx vitest run tests/stryker-lean-skip.test.ts tests/vitest-projects.test.ts tests/mutation-gate.test.ts tests/test-tree-purity.test.ts` → 4 files, 68 passed.
+  - `pnpm typecheck:packages` → 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → 589 tasks valid, 2 warnings (stale tracker, expected on a branch; the T-P2-61/T-P3-10 overlap, not mine).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → ok.
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 100 files, 1171 passed (switch unset, load 26.4 → 42.3). No other package is touched. No TSIR or Lean generator input changed, so check-steps 71–76 do not apply.
+- `pnpm check` exits 0: deferred to §9 step 5 (or the merge train). §7 exceptions (a)/(b) do not apply: no `scripts/**` and no `vitest.config.*` change in this round.

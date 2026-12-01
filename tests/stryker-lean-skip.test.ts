@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LEAN_PROBE_ENV, REPO, lean, leanBuild } from "../packages/translate/test/support/lean-probe.ts"
 import { configDefaults } from "vitest/config"
-import { LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
+import { LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
 import { SPAWNING_TESTS } from "../vitest.config.ts"
 
 /**
@@ -140,6 +140,10 @@ describe("the derived set of Lean-probe-only test files", () => {
 
   it("excludes a file that also starts a process itself, through a relative import, or through a workspace package", () => {
     expect(isLeanProbeOnly(file("own.test.ts", `import { lean } from "${PROBE}"\nimport { spawnSync } from "node:child_process"\n`))).toBe(false)
+    expect(isLeanProbeOnly(file("execa.test.ts", `import { lean } from "${PROBE}"\nimport { execa } from "execa"\n`))).toBe(false)
+    // A `.js` specifier names the `.ts` file next to it (TypeScript's ESM spelling).
+    file("starter.ts", `import { spawnSync } from "node:child_process"\nexport const start = spawnSync\n`)
+    expect(isLeanProbeOnly(file("js-specifier.test.ts", `import { lean } from "${PROBE}"\nimport { start } from "./starter.js"\n`))).toBe(false)
     expect(isLeanProbeOnly(file("relative.test.ts", `import { lean } from "${PROBE}"\nimport { processToolchain } from "${CLI_LEAN}"\n`))).toBe(false)
     expect(isLeanProbeOnly(file("workspace.test.ts", `import { lean } from "${PROBE}"\nimport { runDrt } from "@ts-lean/drt"\n`))).toBe(false)
   })
@@ -171,11 +175,68 @@ describe("the derived set of Lean-probe-only test files", () => {
     const translate = configOf("translate").test
     expect(translate?.exclude).toEqual([...configDefaults.exclude, ...mutationRunOf("translate").exclude])
     expect(translate?.exclude).not.toContain("packages/translate/test/recursive.test.ts")
-    expect(translate?.env).toEqual({ [LEAN_PROBE_ENV]: "skip" })
+    expect(translate?.env).toEqual({ [LEAN_PROBE_ENV]: "skip", [SKIP_TESTS_ENV]: JSON.stringify(SOURCE_TEXT_TESTS.translate) })
     expect(translate?.isolate).toBe(true)
     const front = configOf("front").test
     expect(front?.exclude).toEqual([...configDefaults.exclude, ...SPAWNING_TESTS])
-    expect(front?.env).toEqual({})
+    expect(front?.env).toEqual({ [SKIP_TESTS_ENV]: JSON.stringify(SOURCE_TEXT_TESTS.front) })
     expect(front?.isolate).toBe(false)
+  })
+})
+
+/**
+ * Stryker runs only the tests that cover a mutant, by setting a name pattern on the project for that run, and gives the
+ * run a time budget derived from those tests alone. A `testNamePattern` in the config outranks it (vitest keeps the
+ * config's pattern as its global override), so every test of each covering file ran and slow files timed out: a
+ * Timeout counts as detected, so mutants no test kills were scored killed. The source-text tests are skipped by a setup
+ * file instead. A child process drives vitest's API the way @stryker-mutator/vitest-runner 10.1.1 does.
+ */
+describe("the mutation run's test filter (Stryker's per-mutant name pattern applies)", () => {
+  const DRIVER = `
+import { createRequire } from "node:module"
+const { createVitest } = await import(createRequire(process.cwd() + "/package.json").resolve("vitest/node"))
+const [file, pattern] = process.argv.slice(1)
+const ctx = await createVitest("test", { config: "stryker.config.vitest.mjs", pool: "threads", maxWorkers: 1, watch: false, coverage: { enabled: false }, maxConcurrency: 1, bail: 1, reporters: [] })
+ctx.state.filesMap.clear()
+ctx.projects.forEach((project) => { project.config.testNamePattern = pattern === "" ? undefined : new RegExp(pattern) })
+await ctx.start([file])
+const walk = (task) => (task.tasks ? task.tasks.flatMap(walk) : [[task.fullTestName, task.result?.state ?? task.mode]])
+console.log(JSON.stringify(Object.fromEntries(ctx.state.getFiles().flatMap(walk))))
+await ctx.close()
+`
+  const FILE = "packages/tsir/test/spread-calls.test.ts"
+  const SOURCE_TEXT = SOURCE_TEXT_TESTS.tsir[0]!
+  const ONE = "the bounded-stack helpers (T-CHK-16) > pushAll appends in order and takes any iterable"
+  const states = (pattern: string): Record<string, string> => {
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", DRIVER, FILE, pattern], {
+      cwd: REPO,
+      encoding: "utf8",
+      env: { ...process.env, TSL_STRYKER_PACKAGE: "tsir" },
+      timeout: 280_000,
+    })
+    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0)
+    return JSON.parse(run.stdout.trim().split("\n").at(-1)!) as Record<string, string>
+  }
+
+  it("the config sets no name pattern; the setup file gets the source-text names", () => {
+    for (const name of ["tsir", "front", "translate"]) {
+      const test = configOf(name).test
+      expect(test?.testNamePattern).toBeUndefined()
+      expect(test?.setupFiles).toEqual([path.join(REPO, SKIP_SETUP)])
+      expect(JSON.parse(test?.env?.[SKIP_TESTS_ENV] ?? "null")).toEqual(SOURCE_TEXT_TESTS[name])
+    }
+  })
+
+  it("a run without a pattern (the dry run) skips the source-text test and runs the rest", { timeout: 300_000 }, () => {
+    const all = states("")
+    expect(all[SOURCE_TEXT]).toBe("skip")
+    expect(all[ONE]).toBe("pass")
+    expect(Object.values(all).filter((state) => state === "skip")).toHaveLength(1)
+  })
+
+  it("a run with Stryker's pattern (a mutant run) runs only the tests it names", { timeout: 300_000 }, () => {
+    const escaped = ONE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const one = states(`(?:${escaped})\\s*$`)
+    expect(Object.entries(one).filter(([, state]) => state !== "skip")).toEqual([[ONE, "pass"]])
   })
 })
