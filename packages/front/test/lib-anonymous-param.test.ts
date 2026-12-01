@@ -1,6 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 import { decodeTsirProgram } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
@@ -16,14 +15,18 @@ function repositoryRoot(): string {
 
 const COMPILER_OPTIONS = { strict: true, target: "esnext", module: "esnext", moduleResolution: "bundler", noEmit: true }
 
-/** Extracts a one-file strict project. One reflective call per project: two call sites of one external are widened to
- * `opaque` by `oneEntryPerExternal`, which would hide the parameter of the other. */
+/** Extracts a one-file strict project in a scratch directory under the repository's (gitignored) `.tmp`, named by its
+ * repository-relative tsconfig as the CLI names it (`project.tsconfig` is a repository-relative path in the schema). One
+ * reflective call per project: two call sites of one external are widened to `opaque` by `oneEntryPerExternal`, which
+ * would hide the parameter of the other. */
 async function extractSource(source: string): Promise<Awaited<ReturnType<typeof extractProgram>>> {
-  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "tsl-lib-anon-param-"))
+  const root = repositoryRoot()
+  mkdirSync(join(root, ".tmp"), { recursive: true })
+  const dir = mkdtempSync(join(root, ".tmp", "tsl-lib-anon-param-"))
   try {
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions: COMPILER_OPTIONS, files: ["input.ts"] }))
     writeFileSync(join(dir, "input.ts"), source)
-    return await extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir })
+    return await extractProgram(relative(root, join(dir, "tsconfig.json")), { repoRoot: root })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -45,13 +48,13 @@ function libTypeModels(value: unknown, into: string[] = []): string[] {
 }
 
 describe("a member-less library parameter type never becomes an invalid model id (T-P0-72)", () => {
-  it("Object.keys over a declared record: the program decodes, keyCount extracts, the `{}` parameter is opaque", async () => {
+  it("Object.keys over a declared record: the program decodes, keyCount extracts, the `{}` parameter is a `lib:ts/…#type` value", async () => {
     const { program, outcomes } = await extractSource(reflect("keyCount", "number", "Object.keys(c).length"))
     expect(libTypeModels(program).filter((id) => !/^(?:lib|pkg):[^/]+\/.+#[^#]+$/.test(id))).toEqual([])
     expect(() => decodeTsirProgram(program)).not.toThrow()
     expect(outcomes.find((o) => o.decl.endsWith("#keyCount"))?.status).toBe("extracted")
     const keys = program.modules.flatMap((m) => m.externals).find((e) => e.id === "x:es/ObjectConstructor#keys")
-    expect(keys?.params).toEqual([{ k: "opaque", origin: keys?.origin }])
+    expect(keys?.params).toEqual([{ k: "lib", model: "lib:ts/__type#type", args: [] }])
   })
 
   it.each([
@@ -64,11 +67,17 @@ describe("a member-less library parameter type never becomes an invalid model id
     expect(outcomes.find((o) => o.decl.endsWith(`#${name}`))?.span).toBeDefined()
   })
 
-  it("a declared `{}` parameter is refused TSL-E116 at its declaration, and the program decodes", async () => {
-    const { program, outcomes } = await extractSource("export function anything(x: {}): number {\n  return 1\n}\n")
+  it("a declared `{}` parameter and a member-less generic interface keep their `lib` type, with a model id that decodes", async () => {
+    const { program, outcomes } = await extractSource(
+      "export interface Handle<T> {}\nexport function anything(x: {}, h: Handle<number>): number {\n  return 1\n}\n",
+    )
     expect(() => decodeTsirProgram(program)).not.toThrow()
-    const outcome = outcomes.find((o) => o.decl.endsWith("#anything"))
-    expect({ status: outcome?.status, codes: outcome?.codes, line: outcome?.span?.line }).toEqual({ status: "refused", codes: ["TSL-E116"], line: 1 })
+    expect(outcomes.find((o) => o.decl.endsWith("#anything"))?.status).toBe("extracted")
+    const anything = program.modules.flatMap((m) => m.functions).find((f) => f.name === "anything")
+    expect(anything?.params.map((p) => p.type)).toEqual([
+      { k: "lib", model: "lib:ts/__type#type", args: [] },
+      { k: "lib", model: "lib:ts/Handle#type", args: [{ k: "num" }] },
+    ])
   })
 
   it("the committed ownership fixtures extract to a decodable program; r-exact-literal's keyCount extracts", async () => {

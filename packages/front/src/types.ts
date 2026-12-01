@@ -1897,6 +1897,18 @@ function libTypeFor(
   // properties or index signatures — e.g. the instance behind
   // `typeof Schema.Struct({...}).Type` — falls through to the record
   // construction in mapObject instead.
+  //
+  // A member-less object type here (the anonymous `{}` of
+  // `Object.keys(o: {})`, whose checker symbol is `__type`; a member-less
+  // library interface such as `Handle<T> {}`) has no library model: the
+  // model id is spelled in the type-only `lib:ts/<name>#type` namespace
+  // (that of `lib:ts/never#type`, which `builtinRef` does not parse), since
+  // `LibModelId` requires `lib:<module>/<path>#<export>` and a symbol name
+  // alone was rejected by the TSIR decoder, ending `ts-lean extract` in an
+  // uncaught SchemaError (T-P0-72). It stays a `lib` type, a value the
+  // model cannot see into: the translator gives it `TsLean.TslValue`, and
+  // the call-flow relation (`reachesRecord`) counts it as one that may
+  // hold a record, as before; only the spelling of the id changed.
   if (properties.length > 0 || indexCount > 0) return undefined
   const targetName = certain(() => ctx.adapter.referenceName(type))
   if (targetName === undefined) return undefined
@@ -1907,7 +1919,7 @@ function libTypeFor(
     if (isDiagnostic(mapped)) return undefined
     mappedArgs.push(mapped)
   }
-  return { k: "lib", model: `lib:${targetName}`, args: mappedArgs }
+  return { k: "lib", model: `lib:ts/${targetName}#type`, args: mappedArgs }
 }
 
 function mapObject(
