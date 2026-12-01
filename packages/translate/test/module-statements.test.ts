@@ -190,6 +190,9 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["keys.ts#top-level@13", ["TSL-E242"]],
       ["keys.ts#top-level@14", ["TSL-E242"]],
       ["keys.ts#top-level@15", ["TSL-E242"]],
+      // T-P0-69: COUNT is written; LOOKUP, read only for primitives, keeps its value
+      ["lookup.ts#COUNT", ["TSL-E244"]],
+      ["lookup.ts#top-level@6", ["TSL-E242"]],
       ["paraminit.ts#P", ["TSL-E244"]],
       ["paraminit.ts#Q", ["TSL-E244"]],
       ["paraminit.ts#R2", ["TSL-E244"]],
@@ -315,6 +318,8 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
       ["keys.ts", "TSL-E242", 15, 2],
       ["keys.ts", "TSL-E217", 16, 27],
       ["keys.ts", "TSL-E217", 20, 28],
+      ["lookup.ts", "TSL-E244", 5, 1],
+      ["lookup.ts", "TSL-E242", 6, 1],
       ["paraminit.ts", "TSL-E244", 1, 1],
       ["paraminit.ts", "TSL-E217", 6, 1],
       ["paraminit.ts", "TSL-E217", 7, 21],
@@ -363,7 +368,7 @@ describe("module-level statements and ambient declarations (T-P2-56)", () => {
 
   it("keeps what no unmodelled code reaches, and it agrees with Node in the real Lean compiler", { timeout: 600000 }, async () => {
     const { moduleOf, status } = await fixture(DIR)
-    const rows = [["clean.ts", "cleanVal"], ["victim.ts", "readU"], ["enums.ts", "nsVal"], ["fresh.ts", "f10Val"]] as const
+    const rows = [["clean.ts", "cleanVal"], ["victim.ts", "readU"], ["enums.ts", "nsVal"], ["fresh.ts", "f10Val"], ["lookup.ts", "lookupVal"]] as const
     for (const [file, fn] of rows) expect(status.get(`${file}#${fn}`), fn).toEqual({ status: "extracted", codes: [] })
     for (const writer of ["attacker.ts", "dyn.ts"]) await node(writer)
     const guards: string[] = []

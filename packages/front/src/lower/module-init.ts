@@ -826,7 +826,18 @@ class ModuleInitAnalysis {
       return
     }
     const symbol = certain(() => this.adapter.symbolAt(identifier))
-    if (symbol !== undefined) this.symbolReference(symbol, out, !this.inertUse(identifier))
+    if (symbol !== undefined) this.symbolReference(symbol, out, !this.inertOrPanic(identifier))
+  }
+
+  /** `inertUse`, where a contained checker panic while judging the use makes it an escape: the reading
+   * before T-P0-69 for that one name, never a reason to widen the whole unit to `universal` (T-CHK-13). */
+  private inertOrPanic(identifier: Node): boolean {
+    try {
+      return this.inertUse(identifier)
+    } catch (error) {
+      if (!(error instanceof CheckerPanicError)) throw error
+      return false
+    }
   }
 
   /** A use of a name that never hands the object it holds to other code (T-P0-69): its
