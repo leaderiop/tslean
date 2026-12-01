@@ -3,16 +3,18 @@ id: T-P2-26
 title: "Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf19-impl-T-P2-26
+claimed_at: 2026-12-01T05:02:10Z
 size: S
 priority: normal
 depends_on: [T-P2-11l, T-P2-22]
 human_gate: null
 touches:
-  - "packages/front/src/registry/es.ts"
-  - "packages/translate/src/**"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/es/number.ts"
+  - "packages/front/test/externals-params.test.ts"
+  - "packages/translate/src/facade.ts"
   - "packages/translate/test/number-predicates-interpreted.test.ts"
   - "packages/translate/test/fixtures/number-predicates-interpreted/**"
   - "packages/translate/test/facade.test.ts"
@@ -53,3 +55,6 @@ ccr: null
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/translate/test/**` → `packages/translate/test/number-predicates-interpreted.test.ts`, `packages/translate/test/fixtures/number-predicates-interpreted/**`, `packages/translate/test/facade.test.ts`
+
+### 2026-12-01T05:02Z · wf19-impl-T-P2-26 · todo → claimed (plan amendment, PROTOCOL §6.3)
+- touches amended at claim: `packages/front/src/registry/es.ts` no longer exists (the ES library knowledge moved to the BLT catalogue, `packages/tsir/src/builtins/`; `es/number.ts` itself names the dead registry rows), so it is replaced by `packages/tsir/src/builtins/forms.ts` (the `FormId` union and the form rows) and `packages/tsir/src/builtins/es/number.ts` (the `Number` static rows gain their forms). `packages/translate/src/**` is narrowed to `packages/translate/src/facade.ts` (the only translator file a new form needs; the broad glob made `check-plan` fail V10 against open `.tasks` tasks T-FLOW-31/32, T-BLT-37, T-VAL-08, T-OUT-24/26). `packages/front/test/externals-params.test.ts` added: it uses `Number.isInteger` as its example of an opaque external, which this task makes interpreted. No in-flight task touches these paths (§3.4 checked).
