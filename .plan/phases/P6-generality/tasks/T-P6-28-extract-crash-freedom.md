@@ -217,3 +217,36 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 - Pre-review gate: `npx vitest run packages/front` → exit 0 (99 files, 7208 tests; on main `57637f4d`, which carries T-P2-52's `types.ts`/`vitest.config.ts`; `8c9c7d58` adds no front source). Check-steps, one at a time: 71-census-freshness → 0 (qadi.json fresh, 47/986); 65-mutation (new on main, consistency mode) → 0. `packages/cli` untouched by this round.
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0. Load before the front suite: waited from 41.65 to 20.45 (§14 guard).
 - Open: unchanged ((a) extract.ts catch-all, (b) global id uniqueness), not filed.
+
+### 2026-12-01T07:57Z · wf24-rev-T-P6-28 · review (approved (train))
+- Reviewed head `a6527d63` (base main `8c9c7d58`). Main moved to `412b1abb` (one plan commit: the T-P2-63 claim, plan files only), so the branch was rebased onto `412b1abb`, with no conflicts. The new head is `61f0c87b`, plus this entry.
+- Step 1: this round's diff adds 6 entries to `distinct` in `packages/front/test/instance-id-schema.test.ts` (49 types) and this file. `mono.ts` is unchanged since round 1. The whole diff against main is inside `touches`: 16 paths, and the `vitest.config.ts` hunk only adds the one `SPAWNING_TESTS` entry. The diff to either tracker is empty. No catch-all was added (Pitfalls). Deviations accepted:
+  - (1) The rebase over `57637f4d..8c9c7d58` without a front re-run: that range touches no `packages/front/**`. In any case I re-ran the whole front suite on the final base (below).
+  - (2) The out-of-order handoff time: the earlier entries carry clock-skewed stamps. That is cosmetic, and the log stays append-only.
+  - The check-plan warning that T-P6-27 also touches `fixtures/README.md` is about an append-only file (§8), so it is not an ordering issue.
+- Step 2, every acceptance re-run from the branch:
+  - T-P0-65 probe: `ts-lean extract -p packages/front/test/fixtures/instance-id-schema/tsconfig.json --out` → exit 0 (10 decls, 8 extracted, 0 refused). `ts-lean translate --tsir … --namespace RvP628` → exit 0 (12 translated). `lean -o` of External, Shapes, Input and Input/Oracle → all exit 0, including `«idg__lit("a%23b")»` and `«idg__ref(t:input.ts%23Rule)»`.
+  - 3-line Box repro → exit 0, empty stderr, id `v:src/index.ts#id__ref(t:src/index.ts%23Box)`.
+  - Pinned valita (`.tmp/p6dec/replace/valita`) → exit 1, empty stderr, 141 decls: 18 extracted, 117 refused. This matches the pool line.
+  - `npx vitest run` instance-id-schema, valita-instance-id, mono, hardening, mono-defaults, `tests/vitest-projects.test.ts` and `packages/cli/test/extract-crash-freedom.test.ts` → 7 files, 57 passed.
+- Step 3, independent probes (not the implementer's list). Each mutation of `packages/front/src/mono.ts` was run against the 5 front test files, and `mono.ts` was `cmp`-equal after each:
+  - R1: `keyAtom` regex without the `g` flag (only the first delimiter escaped) → killed by "no key carries a `#`" and "distinct keys".
+  - R2: `lit` strings not JSON-quoted → killed by the instance-id test, "distinct keys" and 2 mono-defaults tests.
+  - R3: `lib` args kept only when there is more than 1 → killed by "distinct keys".
+  - R4: the escape keeps the raw character after `%` → killed (8+ tests across all 5 files).
+  - R5: the `option` `none` is dropped → killed by "distinct keys".
+  - R6: `fn` `throws` dropped when `params` is empty (the F4 shape) → killed by "distinct keys".
+  - R7: the `local` origin drops `module` → killed by "distinct keys".
+  - Revert probe: with main's `mono.ts`, 7 of 14 tests fail across valita-instance-id, instance-id-schema and extract-crash-freedom (the valita and instance-id-schema projects). The new tests therefore catch the original defect.
+  - Survivors: none.
+  - The implementer's equivalence claims (J3, J5, J6, S1, S2, E3, E5) hold by hand: the term encodings form a prefix-free set (keyword-initial, every atom ends at an escaped `)` or `;`), so concatenation decodes uniquely.
+- Step 4, cheap gates: `pnpm typecheck:packages` → 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 0 (581 valid; warnings only).
+- Step 5, pre-merge gate on the rebased tree (`412b1abb` + branch). R4: no D-11 regenerated artifact is in `touches`, so there is nothing to regenerate. `qadi.json` is gated by 71-census-freshness, which passes.
+  - `npx vitest run packages/front` → exit 0 (99 files, 7208 tests).
+  - `npx vitest run packages/cli tests/vitest-projects.test.ts` → exit 0 (28 files, 851 tests).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time: 71-census-freshness → 0, 71-tsir-determinism → 0, 72-tsir-goldens → 0, 73-assumptions → 0, 74-corpus-lean → 0, 65-mutation → 0.
+  - Load was 23.4 at the start of the gate and 30.6 at the end. I waited about 25 min for the §14 guard. No flakes.
+- Full gate: not run here. That is the merge train's job (§9.1). The acceptance line "`pnpm check` exits 0" stays unticked until the train's `full gate: train <id>` line. This is not a solo exception: there is no §7 (a)/(b) diff, it is not an exit task, and its priority is normal.
+- Open (for the orchestrator, carried over and not filed): (a) the `extract.ts` catch-all reports any internal error as a project refusal, exit 2; (b) an instance id is not checked for uniqueness against a user declaration literally named `g__<key>`.
+- Verdict: approved (train)
+train: ready
