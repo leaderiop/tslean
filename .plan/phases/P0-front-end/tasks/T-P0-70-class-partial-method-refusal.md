@@ -3,7 +3,7 @@ id: T-P0-70
 title: "A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf23-impl-T-P0-70
 claimed_at: "2026-12-01T06:44:05Z"
 size: S
@@ -54,7 +54,7 @@ gives the outcomes `Acc.m2` refused `TSL-E101` and nothing for `t:…#Acc` or `A
 - [x] every function in the program has an outcome; every refused outcome has a located diagnostic
 - [x] corpus byte-identical (`node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`), or the change explained
 - [x] generality census regenerated: `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88, `88-census-generality-fresh`)
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 (train wf23-train-2)
 
 ## Handoff log
 
@@ -145,3 +145,9 @@ train: ready
 - baseline-only: n/a (no full run by the reviewer; the train runs it).
 - Note: the relayed user request ("make SPAWNING_TESTS shared-append and narrow T-P6-27") is not this review's step; PROTOCOL §8 already makes `SPAWNING_TESTS` shared-append. Nothing done here.
 train: ready
+
+### 2026-12-01T11:35Z · wf23-train-2 · review → done (merge train wf23-train-2)
+- Train wf23-train-2 boarded T-P2-36 then T-P0-70; T-P2-36 left the train (rebase conflict with T-P6-35 on main), so this task was carried alone on main e37503fc.
+- Stack: this branch cherry-picked onto e37503fc cleanly (7 commits). R4: the task lists the generality census only (no TSIR golden, Lean corpus or digest); `node scripts/tsl-census.mjs --corpus generality` re-run on the stack top → no change, no regeneration commit.
+- full gate: train wf23-train-2, `pnpm check` → exit 0 "run-check: all steps passed"; vitest 3 failed | 12464 passed (12467), the 3 failures being the known `evaluate-decision.differential` KNOWN-FAILURE baseline; baseline-only: yes. Load 19.8 at start, 12.7 at end. Stack tree 0f8ce8f6 = this branch's tree after `git rebase main` (before this entry). Main did not move during the gate.
+- "`pnpm check` exits 0" ticked from that run. Status: done.
