@@ -820,3 +820,7 @@ export const lenBesideNumIdxLen = (): void => takesLenBesideNumIdx({ a: { length
 // A property beside the index that the relation cannot relate (an object type the mapper refuses): a residual, not R7.
 declare function takesHandledBesideIdx(x: { readonly a: { readonly h: Handle<Len>; readonly meta?: any }; readonly [k: string]: unknown }): void
 export const handledBesideIdx = (h: Handle<Len>): void => takesHandledBesideIdx({ a: { h } })
+// The field is related with its checker type (`number[]`): it is assignable to the property's `ReadonlyArray<number>`, which relates it (R2),
+// so the property's `Len` member does not refuse it.
+declare function takesLenOrArrayBesideIdx(x: { readonly a?: Len | ReadonlyArray<number>; readonly [k: string]: unknown }): void
+export const lenOrArrayBesideIdx = (): void => takesLenOrArrayBesideIdx({ a: [1, 2] })

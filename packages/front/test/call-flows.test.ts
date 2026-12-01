@@ -1264,6 +1264,9 @@ describe("a mapped record argument against a parameter with a property beside it
     ["optLenIdxLenLiteral", "takesOptLenIdx", "", undefined, { length: 2 }],
     ["optLenIdxOtherKey", "takesOptLenIdx", "", undefined, { length: 2 }],
     ["lenBesideNumIdxLen", "takesLenBesideNumIdx", "", undefined, { length: 2 }],
+    // An array at `a` typed `Len | ReadonlyArray<number>`: the field's checker type (`number[]`) is assignable to the array member, which
+    // relates it (R2); Node: the callee must narrow before it reads a `Len`, and the array it narrows to keeps `length` unspread.
+    ["lenOrArrayBesideIdx", "takesLenOrArrayBesideIdx", "", undefined, { length: 2 }],
   ]
   it.each(rows)("%s: refused TSL-E305 at the argument exactly when an array lands at the property's `Len`", async (name, callee, argument, flow, atA) => {
     await callFlowsFixture(({ ctx, callOf }) => {
@@ -1289,6 +1292,7 @@ describe("a mapped record argument against a parameter with a property beside it
       expect(relationOf("optLenIdxRecord")).toMatchObject({ k: "flow", path: "a", kind: "an array" })
       expect(relationOf("optLenIdxLenLiteral")).toEqual({ k: "related", rule: "R7" })
       expect(relationOf("optLenIdxOtherKey")).toEqual({ k: "related", rule: "R7" })
+      expect(relationOf("lenOrArrayBesideIdx")).toEqual({ k: "related", rule: "R7" })
       // A property the relation cannot relate is a residual (R9b), not related by the `unknown` index.
       expect(relationOf("handledBesideIdx")).toMatchObject({ k: "residual", kind: "object type the mapper refuses" })
     })
