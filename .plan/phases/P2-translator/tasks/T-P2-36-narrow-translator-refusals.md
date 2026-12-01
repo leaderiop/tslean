@@ -271,3 +271,21 @@ train: ready
 - `pnpm check` exits 0: deferred to §9 step 5 (merge train).
 - Flakes: none (load 5–20).
 - Open: none new.
+
+### 2026-12-01T13:35Z · wf23-rev-T-P2-36 · review (approved (train))
+- Re-review after the train wf23-train-5 bounce (rebase conflict with T-P6-04). Branch head 15b23cc8 on main 07b384c3 (`git merge-base --is-ancestor main HEAD` → yes; main unchanged during the review, so no further rebase needed).
+- §9 step 1: `git range-diff ffbccd7f..a962adbc 07b384c3..d57feeaf` → every code, test, fixture and handoff commit identical (`=`); the only changed commit is the spec one (`!`, 551f4e2a). Its new `spec/` diff vs main: `spec/README.md` CCR-EL-268 prepended as 1.273 above main's 1.272 (CCR-EL-273), 1.271 (CCR-EL-261) … kept, Revision 1.272 → 1.273, cross-reference "EL-COMP-008 revision 1.59"; `spec/components/008-tsl-diagnostics.md` CCR-EL-268 prepended as 1.59 above main's 1.58 (CCR-EL-273), Revision 1.58 → 1.59; the `TSL-E500` / `TSL-E508` rows replace main's current rows (T-P6-04 did not change them). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. 12 files, all inside touches; the `vitest.config.ts` hunk is the one `SPAWNING_TESTS` entry, shared-append per PROTOCOL §8 (owner decision 2026-12-01, restated in the relayed user request), so no §7 exception (b). Deviation claim "none" holds.
+- §9 step 2 (acceptance): Node-vs-Lean rows → `npx vitest run packages/translate/test/narrow-translator-refusals.test.ts` passed (in the runs below); "`pnpm check` exits 0" left to the train.
+- §9 step 3 (independent probes, each alone, restored with `git checkout --`): 3 run, 3 killed, 0 survivors.
+  - EL-COMP-008 Change History citation CCR-EL-268 → CCR-EL-996 → `check-ccr` exit 1; spec/README register entry CCR-EL-268 → CCR-EL-997 → `check-ccr` exit 1.
+  - `expr.ts` surrogate bound `k ≤ 57343` → `k ≤ 57342` on the new base → narrow-translator-refusals fails (1 failed | 2 passed).
+- §9 step 4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (585 tasks, 3 warnings: stale trackers on the branch); `gen-corpus-lean --check` → 0, 138 byte-identical; `gen-tsir-goldens --check` → 0, 51 byte-identical; `check-registries` → 0 (5); `check-links` → 0 (262); `check-ccr` → 0 (269 registered, 269 cited).
+- R4: the task lists no regenerated artifact; both generators byte-identical; no digest input changed.
+- Pre-merge gate (§9 step 5 / §9.1) on 15b23cc8:
+  - `npx vitest run packages/translate` → exit 0, 100 files, 1171 passed
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 2 files, 10 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → 0; `--step 88-census-generality-fresh` → 0; `--step 74-corpus-lean` → 0; `--step 75-lake-corpus` → 0 (one module per command)
+- Full gate: not run (merge train, §9.1); the "`pnpm check` exits 0" line is ticked by the train. Baseline-only: n/a (no full run).
+- Flakes: none (load 2.5–6.5).
+- Verdict: approved (train)
+train: ready
