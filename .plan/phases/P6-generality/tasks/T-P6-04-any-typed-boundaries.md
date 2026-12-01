@@ -3,7 +3,7 @@ id: T-P6-04
 title: "Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf25-impl-T-P6-04
 claimed_at: 2026-12-01T11:38:58Z
 size: M
@@ -31,7 +31,7 @@ ccr: CCR-EL-273
 
 # T-P6-04 — Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`
 
-> **Status:** `todo` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P6-25](T-P6-25-adr-006-types-are-an-input.md) (ADR-EL-006 clauses (b) and (d)), [T-P6-26](T-P6-26-per-flag-strict-gate.md) (the per-flag gate; both edit `project.ts`)
 > **Filed by:** T-P6-02, generality census construct gap **#1** — `TSL-E100` *`any`*: 162 declarations in 2 libraries (luxon 146, zod 16) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
@@ -70,11 +70,11 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Acceptance criteria
 
-- [ ] each origin has a test whose message names it — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] an `allowJs` project without `checkJs` never yields an extracted JavaScript declaration (a test)
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [x] each origin has a test whose message names it — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] an `allowJs` project without `checkJs` never yields an extracted JavaScript declaration (a test)
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -101,3 +101,46 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/any-typed-boundaries.test.ts`, `packages/front/test/fixtures/any-typed-boundaries/**`, `packages/front/test/types.test.ts`, `packages/front/test/project.test.ts`, `packages/front/test/diagnostics.test.ts`
+
+### 2026-12-01T12:20Z · wf25-impl-T-P6-04 · in-progress → review
+- Did: ADR-EL-006 clause (b): `allowJs` on without `checkJs` on refuses the project configuration with the new loader code **`TSL-E007`** (`packages/front/src/project.ts` `javaScriptCheckErrors`, after the `TSL-E002` refusals; registered in `diagnostics.ts` `CODES` and EL-COMP-008 1.58; EL-SUBSET-002 1.5 fills rule TYPE-IN-2's code). Clause (d): the `TSL-E100` detail names the origin (`types.ts` `anyOrigin`, `ANY_ORIGIN_TEXT`): `explicit \`any\``, `` `any` written in JSDoc `` (JSDoc `*`/`any`, reparsed into the site's annotation), `` `any` from a declaration file `` (the value read or called is declared only in `.d.ts` files: `JSON.parse`, `new Map()`), `implicit \`any\` of an untyped JavaScript binding` (unannotated JS parameter), `implicit \`any\` of a variable declared without a type or an initializer` (`let y`), `` `any` reached through another declaration `` (nothing written at the site), `the checker's error type`. The refusal is unchanged for every origin (Instruction 4); the text is the census construct key (no ` (`/`: `/`; `/` — ` inside, checked with `constructOf`). CCR-EL-273 (spec/README 1.271, EL-COMP-008 1.58, EL-SUBSET-002 1.5).
+- Deviations (for the reviewer):
+  - Instruction 2 took the project-level branch (H-14). A new code `TSL-E007` (reserved slot of the loader block) instead of reusing `TSL-E002`: the deliverable asks for "a registered code", TYPE-IN-2 said "the `allowJs` refusal code T-P6-04 registers", and a distinct code lets the CLI/census tell "JavaScript unchecked" from "strict flag off".
+  - §6.3 scope amendment: touches += `spec/subset/002-supported-subset-v1.md` (TYPE-IN-2's code cell named this task as its owner) and `spec/README.md` (the CCR register entry, append-only Change History; §1 already allows it). No active task touches either except T-P3-10's append-only README cell (warning only).
+  - Origins beyond the four listed: `indirect` (no `any` written at the site; e.g. 6 zod rows `t:src/types.ts#AnyZodTuple` reach `ZodTypeAny = ZodType<any, any, any>` through an alias) and `implicitVariable`. So the zod rows are 10 `explicit` + 6 `indirect`, not 16 `explicit`: the 6 do not write `any` at the refused declaration. Both stay TSL-E100.
+  - Finding (H-14 note "implicit any is unreachable in an admitted project"): true for parameters (TS7006), NOT for an evolving `let y` with no initializer: `noImplicitAny` admits it when every use is typed, in TypeScript and in checked JavaScript (fixture `jsdoc/input.js#untypedLocal`, no project error). It is still refused TSL-E100 (`implicitVariable`), so no soundness gap; recorded so T-P6-29/controls text does not over-claim.
+  - Not done, noted: a JavaScript (or TypeScript) file carrying `// @ts-nocheck` is not checked even under `checkJs`; the loader does not refuse it. Out of this task's clause (b) (a configuration rule); a candidate follow-up for the owner/planner.
+- Acceptance:
+  - each origin has a test whose message names it: `npx vitest run packages/front/test/any-typed-boundaries.test.ts` → exit 0, 14 passed (explicit, JSDoc, declaration file, implicit parameter, implicit variable, indirect ×4 shapes; error type in `types.test.ts` "a type carrying the checker's Any bit…" now pins `the checker's error type`)
+  - `allowJs` without `checkJs` never yields an extracted JavaScript declaration: same file, "never yields an extracted JavaScript declaration: the type-valid door refuses before lowering" (`extractTypeValid` throws `ProjectErrors` `[TSL-E007]`), plus "the unchecked file is the hazard…" (through the untyped door the fixture's `/** @type {number} */ ("not a number")` extracts; under `checkJs` it is TS2352, verified); `project.test.ts` 5-row table (allowJs on/unset/off × checkJs) and the E002-then-E007 order
+  - census: `node scripts/tsl-census.mjs --corpus generality` → exit 0, then `--check` → exit 0; re-run twice byte-identical (`cmp` of census.json and report.md). TSL-C3 4.16 % (40/962, 5 of 5 libraries) → 3.96 % (26/657, 4 of 5): luxon@4262a38 (`allowJs`, `checkJs: false`) is now "project refused" (TSL-E007); its 14 "extracted" declarations were never type-checked (the Pitfall: TSL-C3 goes down, which is the point).
+    - TSL-E100 group, before: `` `any` `` 165 decls (luxon 147, tempo 2, zod 16). After: `explicit \`any\`` 10 (zod 10); `` `any` reached through another declaration `` 6 (zod 6); `` `any` from a declaration file `` 2 (tempo 2: `v:src/common.ts#dayPeriodMap`, `new Map()`); luxon 0 (project refused). Code table: TSL-E100 177 → 15.
+    - Every other group that moved is luxon leaving (zod/tempo/std-semver/compare-versions unchanged): TSL-E107 class 66→41, TSL-E121 heritage 50→38, TSL-E244 module state 48→4, TSL-E213 identifier 36→35, TSL-E208 regex 31→20, TSL-E121 member 13→1, TSL-E230 default param 10→9, TSL-E231 `let` 9→2, TSL-E205 new RegExp 7→6, TSL-E104 mixed index 7→6, TSL-E213 callee 7→5; gone: TSL-E213 RegExp/Intl ambient, TSL-E230 no simple name, TSL-E305, TSL-E205 Intl.DateTimeFormat, TSL-E242, TSL-E313 `Map#clear`, TSL-E502, TSL-E507.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7 amended 2026-12-01; no exception (a)/(b): the diff touches no `scripts/**`, `package.json`, lockfile, lakefile, toolchain, `schema.ts` or `vitest.config.*`)
+- Controls evidence for T-P6-29 (Instruction 3, D-13 §7): luxon@4262a38 with `checkJs: true` (scratch config `.tmp/luxcheckjs/tsconfig.json` extending the gate config; `fixtures/generality/**` untouched) through `withProject` → 713 `TSL-E001` (365 TS7006, 68 TS2339, 67 TS2322, 54 TS7053, 19 TS2345), matching the panel's `.tmp/p6dec/lux-checkjs.txt` (713, 365 TS7006); under its committed gate config → exactly one error, `TSL-E007`. So the controls' "0 declarations extracted from unchecked input" holds for luxon now. The gate config is H-4/D-13's (luxon is a control), not changed here.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (585 tasks valid; warnings: append-only overlaps on 008/README with T-P2-36/T-P3-10, stale tracker by design on the branch); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (267 registered, 267 cited); `npx vitest run tests/census-generality.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → 219 passed (new test file needs no SPAWNING_TESTS entry: rule (d) green).
+- Pre-review gate: `npx vitest run packages/front` → 103 files, 7296 passed (first run caught `lower-panic.test.ts` "every contained read and certain wrap … is reached": a `certain(() => adapter.declarationPaths(...))` no sweep fixture reaches; fixed by reading `declarationPaths` bare as its other callers do, since it is not a contained query; re-run green). Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`): 71-census-freshness, 88-census-generality-fresh, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 70-front-hygiene → each exit 0 (no TSIR golden or Lean corpus mentions TSL-E100 or allowJs).
+- Implementer mutations (each run against any-typed-boundaries + project + types tests; scratch runner, restored with `git checkout`):
+  - TSL-E007 guard → `return []` → killed by "never yields an extracted JavaScript declaration"
+  - `checkJs === true` → `checkJs !== false` → killed by project.test "allowJs on, checkJs unset"
+  - drop `allowJs !== true ||` → killed by "admits allowJs with checkJs on, and a project without allowJs"
+  - `...javaScriptErrors` removed from `errors` → killed by "refuses the configuration at the tsconfig"
+  - `if (!facts.has("any")) return "error"` removed → killed by types.test "a type carrying the checker's Any bit…"
+  - `javaScript = false` → killed by "a JSDoc `*` or `any`…"
+  - binding name not lifted to its declaration → killed by the JSDoc test and the implicit-variable test
+  - annotation always `written` → killed by "an `any` no annotation at the site writes…" and the imported `.d.ts` test
+  - JS parameter `implicit` branch off → killed by "an untyped JavaScript parameter is implicit"
+  - `javaScript &&` dropped from it → killed by "an unannotated TypeScript parameter the lib types `any` by context…"
+  - `initializer === undefined` dropped → killed by "an `any` no annotation at the site writes…" (`localParse`)
+  - value-expression branch off → killed by "an `any` the value takes from a declaration file"; callee not unwrapped → same test
+  - `paths.every` → `paths.some` → killed by "a member declared in the lib and augmented in the module…"
+  - final branch always `indirect` → killed by the explicit test; always `written` → killed by the imported `.d.ts` test (`FromDeclFile`)
+  - `writesAny` ignores `JSDocAllType` → killed by the JSDoc test; `writesAny` does not descend → killed by the explicit test and types.test
+  - JS written read as `explicit` → killed by the JSDoc test; detail back to `` `any` `` → killed by every origin test
+  - SURVIVOR: dropping `paths.length > 0 &&` (a symbol with no declaration at a call or name would read "from a declaration file"). No fixture produces a TSL-E100 at a call or name whose symbol has no declaration (attempts: an inline callee is TSL-E213 first; a mapped-type member read is refused at its `const` binding); message-only, never a refusal change. Kept as a defensive guard.
+  - An earlier redundant branch (type declarations before the binding test) survived its removal as equivalent; it was removed (folded into the final type-node branch).
+- Deterministic outputs: census regenerated twice, byte-identical.
+- No tracker edits on the branch; `git diff --stat main...HEAD` lists only touches (with the §6.3 amendment above).
+- Open: the `@ts-nocheck` gap above; T-P6-29 can cite the controls evidence. Next: reviewer (§9); train or solo at the reviewer's choice (not exception (a)/(b)).
+
