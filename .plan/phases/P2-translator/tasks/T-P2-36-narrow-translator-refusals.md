@@ -3,7 +3,7 @@ id: T-P2-36
 title: "Narrow the T-P2-32 translator refusals: static type tests, string/map iteration, definitely-assigned `let`"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf23-impl-T-P2-36
 claimed_at: "2026-12-01T07:07:19Z"
 size: M
@@ -252,3 +252,8 @@ train: ready
 - Flakes: none (load 20–39, other waves).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T13:30Z · wf23-train-5 · review → in-progress (changes requested by train wf23-train-5)
+- Changes requested: **rebase conflict with T-P6-04** (merged on main 07b384c3 by train wf25-train-2, CCR-EL-273). Boarded on `.git/tsl-train` at 13:25Z (main 07b384c3, branch a962adbc); `git rebase main` in the detached stack worktree stopped at d4c3cb71 with two conflicts: `spec/README.md` (T-P6-04 landed Revision **1.272** with CCR-EL-273, the number this branch uses for CCR-EL-268) and `spec/components/008-tsl-diagnostics.md` (T-P6-04 landed EL-COMP-008 Revision **1.58** with CCR-EL-273 / `TSL-E007`, the number this branch uses). Rebase aborted; the branch is unchanged at a962adbc.
+- [ ] rebase onto main, keep both entries in each Change History cell (§8 append-only): renumber CCR-EL-268 to spec/README 1.273 and EL-COMP-008 1.59, bump both Revisions, and update the "EL-COMP-008 revision 1.58" cross-reference in the spec/README entry to 1.59. Re-run the spec checks (`check-registries`, `check-links`, `check-ccr`), check-step 88 (T-P6-04 regenerated the generality census, so confirm `88-census-generality-fresh` still passes on the rebased tree) and the pre-merge gate, then `train: ready` again.
+- Not carried by train wf23-train-5: no full gate ran on this branch.
