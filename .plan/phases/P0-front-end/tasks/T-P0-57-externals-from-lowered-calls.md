@@ -3,7 +3,7 @@ id: T-P0-57
 title: "A module's externals omit the opaque external a modelled library entry falls back to"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf31-impl-T-P0-57
 claimed_at: 2026-12-01T23:43:48Z
 size: S
