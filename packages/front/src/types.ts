@@ -796,6 +796,88 @@ export function registerAnonymousRecord(
   return { id: identity.id }
 }
 
+/** The type names the module's own source declares (interfaces, enums, classes, aliases), read from the syntax alone: a
+ * pure function of the source, known before any type maps, so a synthesized name that spells one of them is never used,
+ * whatever order the two are met in (T-P2-51). */
+const declaredTypeNamesOf = new WeakMap<SourceFile, ReadonlySet<string>>()
+
+function declaredTypeNames(sourceFile: SourceFile): ReadonlySet<string> {
+  let names = declaredTypeNamesOf.get(sourceFile)
+  if (names === undefined) {
+    const found = new Set<string>()
+    for (const statement of sourceFile.statements ?? []) {
+      const kind = statement.kind
+      if (kind !== SyntaxKind.InterfaceDeclaration && kind !== SyntaxKind.EnumDeclaration && kind !== SyntaxKind.ClassDeclaration && kind !== SyntaxKind.TypeAliasDeclaration) continue
+      const text = (statement as unknown as { readonly name?: { readonly text?: unknown } }).name?.text
+      if (typeof text === "string") found.add(text)
+    }
+    declaredTypeNamesOf.set(sourceFile, (names = found))
+  }
+  return names
+}
+
+/** THE identity of a synthesized declaration whose readable name is a concatenation (`Enum` + members, `<alias>` + tag),
+ * which is not injective (`"a" | "bC"` and `"aB" | "c"` both spell `EnumABC`; tags `a` and `A` both spell `ShA`; T-P2-51).
+ * The readable `base` is kept when no user declaration of the module spells it, no name in `pending` (chosen but not yet
+ * registered) is it, and its id is free or holds the declaration `owns` accepts (the same shape, registered before). Any
+ * other case takes the structural name `base-<digest of key>`, which no TypeScript identifier spells and which is a
+ * function of the shape alone; a different declaration already at THAT id is a digest collision, refused TSL-E108. */
+function synthesizedIdentity(
+  ctx: TypeMapContext,
+  base: string,
+  key: string,
+  owns: (existing: TsirTypeDecl) => boolean,
+  pending: ReadonlySet<string>,
+  at: Node,
+): { readonly id: TypeId; readonly name: string } | Diagnostic {
+  if (!declaredTypeNames(ctx.sourceFile).has(base) && !pending.has(base)) {
+    const id = declIdOrRefusal(ctx, ctx.sourceFile, base, at)
+    if (isDiagnostic(id)) return id
+    const existing = caches(ctx).decls.get(id)
+    if (existing === undefined || owns(existing)) return { id, name: base }
+  }
+  const name = structuralName(base, key)
+  const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+  if (isDiagnostic(id)) return id
+  const existing = caches(ctx).decls.get(id)
+  if (existing !== undefined && !owns(existing)) {
+    return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
+  }
+  return { id, name }
+}
+
+/** True when the union `unionId` is registered with the record `record` as its variant `tag`: the record a re-mapping of
+ * that named union may keep (T-P2-51). */
+function isVariantOf(ctx: TypeMapContext, unionId: TypeId, tag: string, record: TypeId): boolean {
+  const union = caches(ctx).decls.get(unionId)
+  return union?.k === "union" && union.variants.some((v) => v.tag === tag && v.record === record)
+}
+
+/** Registers the variant records of a mapped union. A named union's record overwrites only its own earlier one (a
+ * re-mapping); a record id that a different declaration took while the union's members mapped (a nested mapping of another
+ * named union, or a synthesized enum) is refused TSL-E108, never overwritten (T-P2-51). An unnamed union's records are
+ * structural: the first registration of a key wins. Nothing is written when the result is a refusal. */
+function registerVariantRecords(
+  ctx: TypeMapContext,
+  namedId: TypeId | undefined,
+  variants: readonly TsirVariant[],
+  memberDecls: readonly TsirTypeDecl[],
+  at: Node,
+): Diagnostic | undefined {
+  if (namedId !== undefined) {
+    for (const [index, decl] of memberDecls.entries()) {
+      const existing = caches(ctx).decls.get(decl.id)
+      if (existing !== undefined && !isVariantOf(ctx, namedId, variants[index]!.tag, decl.id)) {
+        return typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: the variant record's name was taken by another declaration while the union mapped`)
+      }
+    }
+  }
+  for (const decl of memberDecls) {
+    if (namedId !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+  }
+  return undefined
+}
+
 /** A checker property as the mapper reads it: its name and its optionality. */
 const propertyShape = (adapter: CheckerAdapter, prop: SymbolRef): { readonly name: string; readonly optional: boolean } => ({
   name: adapter.symbolName(prop),
@@ -1544,13 +1626,23 @@ function mapUnion(
       // Enums keep the T-P0-05 synthesized name (member-derived): the alias
       // nameHint is reserved for unions, where recursion needs the stable
       // self-ref name.
-      const name = synthesizedName("Enum", [...literals].sort())
-      const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
-      if (isDiagnostic(id)) return id
-      if (!caches(ctx).decls.has(id)) {
-        caches(ctx).decls.set(id, { k: "enum", id, name, members: [...literals].sort() })
+      // The name is a concatenation, so the identity is decided by the members (T-P2-51): an enum with the same name and
+      // other members, or a user declaration of that name, sends this one to its structural name.
+      const members = [...literals].sort()
+      const membersKey = canonicalJson(members)
+      const identity = synthesizedIdentity(
+        ctx,
+        synthesizedName("Enum", members),
+        membersKey,
+        (existing) => existing.k === "enum" && canonicalJson(existing.members) === membersKey,
+        new Set(),
+        at,
+      )
+      if (isDiagnostic(identity)) return identity
+      if (!caches(ctx).decls.has(identity.id)) {
+        caches(ctx).decls.set(identity.id, { k: "enum", id: identity.id, name: identity.name, members })
       }
-      return { k: "ref", decl: id }
+      return { k: "ref", decl: identity.id }
     }
     return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
   }
@@ -1575,18 +1667,30 @@ function mapUnion(
 /** The id and name of one variant's record. A union with a declared name (an
  * alias) names its variants after it; an unnamed union's variant is an
  * anonymous record, keyed by its fields (T-CHK-11): `{ kind: "x"; v: number[] }`
- * and `{ kind: "x"; v: string[] }` are two records. */
+ * and `{ kind: "x"; v: string[] }` are two records. A named variant's readable
+ * name `<alias><Tag>` is a concatenation (tags `a` and `A`, or `U` + `AB` and
+ * `UA` + `B`, spell one name; T-P2-51): it is kept only when it is free, so a
+ * collision takes the structural name keyed by the union and the tag.
+ * `chosen` holds the names this union's earlier variants took (not yet
+ * registered). */
 function variantRecordIdentity(
   ctx: TypeMapContext,
   nameHint: string | undefined,
+  namedId: TypeId | undefined,
   tagValue: string,
   fields: readonly TsirField[],
+  chosen: readonly TsirTypeDecl[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  if (nameHint === undefined) return anonymousRecordIdentity(ctx, "Record", [tagValue], fields, at)
-  const name = `${nameHint}${capitalize(tagValue)}`
-  const id = declIdOrRefusal(ctx, ctx.sourceFile, name, at)
-  return isDiagnostic(id) ? id : { id, name }
+  if (nameHint === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [tagValue], fields, at)
+  return synthesizedIdentity(
+    ctx,
+    `${nameHint}${capitalize(tagValue)}`,
+    canonicalJson({ tag: tagValue, union: nameHint }),
+    (existing) => isVariantOf(ctx, namedId, tagValue, existing.id),
+    new Set([nameHint, ...chosen.map((decl) => decl.name)]),
+    at,
+  )
 }
 
 /** The id and name of a mapped union: a named union is its alias name; an
@@ -1741,7 +1845,7 @@ function mapDiscriminatedUnion(
       }
       if (!usable) break
       const tagValue = memberTag
-      const variantRecord = variantRecordIdentity(ctx, nameHint, tagValue, fields, at)
+      const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, memberDecls, at)
       if (isDiagnostic(variantRecord)) {
         rollbackTypeMap(ctx, preRegistration)
         return variantRecord
@@ -1768,8 +1872,10 @@ function mapDiscriminatedUnion(
         rollbackTypeMap(ctx, preRegistration)
         return identity
       }
-      for (const decl of memberDecls) {
-        if (nameHint !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+      const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at)
+      if (taken !== undefined) {
+        rollbackTypeMap(ctx, preRegistration)
+        return taken
       }
       caches(ctx).ids.set(identity.name, identity.id)
       caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
@@ -3099,7 +3205,7 @@ function mapSchemaUnionMembers(
       return typeDiagnostic(ctx, "TSL-E103", at, `Schema.Union member ${tagValue} has a property outside the schema subset`)
     }
     const tagValue = tagValues[index]!
-    const variantRecord = variantRecordIdentity(ctx, nameHint, tagValue, fields, at)
+    const variantRecord = variantRecordIdentity(ctx, nameHint, namedId, tagValue, fields, memberDecls, at)
     if (isDiagnostic(variantRecord)) {
       if (namedId !== undefined) caches(ctx).ids.delete(name)
       return variantRecord
@@ -3114,8 +3220,10 @@ function mapSchemaUnionMembers(
     if (namedId !== undefined) caches(ctx).ids.delete(name)
     return identity
   }
-  for (const decl of memberDecls) {
-    if (nameHint !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+  const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at)
+  if (taken !== undefined) {
+    if (namedId !== undefined) caches(ctx).ids.delete(name)
+    return taken
   }
   caches(ctx).ids.set(identity.name, identity.id)
   caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
