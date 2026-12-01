@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/anonymous-outcome-id.test.ts"
   - "packages/front/test/fixtures/anonymous-outcome-id/**"
+  - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
