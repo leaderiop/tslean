@@ -159,3 +159,19 @@ train: ready
 - Flakes: none (load 13–17).
 - Note: T-P6-27 (in review, wf25) also renumbered itself onto main e37503fc as spec/README 1.269 / EL-COMP-008 1.57; whichever of the two lands second keeps both entries and renumbers per §8.
 - Open: none new.
+
+### 2026-12-01T11:25Z · wf23-rev-T-P2-36 · review (approved (train))
+- Re-review after the train bounce (rebase conflict with T-P6-35). Branch head 351e9480 on main 5a7ed394 (`git merge-base --is-ancestor main HEAD` → yes; main unchanged during the review).
+- §9 step 1: `git range-diff 58aa7626..40e12f0b 5a7ed394..62b8d6e6` (previous approved branch vs the rebased one): every code, test and fixture commit is identical (`=`); only the spec commit differs, by the conflict resolution: `spec/README.md` keeps main's 1.268 (CCR-EL-271), 1.267, 1.266 and prepends CCR-EL-268 as 1.269 (Revision 1.269, cross-reference "EL-COMP-008 revision 1.57"); `spec/components/008-tsl-diagnostics.md` keeps main's 1.56 (CCR-EL-271) and prepends CCR-EL-268 as 1.57 (Revision 1.57); the E500/E508 rows unchanged from the approved version. §8 append-only rule followed. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; whole diff inside touches (the `vitest.config.ts` hunk is the one `SPAWNING_TESTS` entry, shared-append per §8, owner decision 2026-12-01). Main between 58aa7626 and 5a7ed394 changed no file under `packages/translate` (only `vitest.config.ts` SPAWNING_TESTS lines). Implementer note on T-P6-27 (also numbered spec/README 1.269 / EL-COMP-008 1.57 on its branch) accepted: whichever lands second renumbers per §8; not a finding here.
+- §9 step 2: `npx vitest run packages/translate/test/narrow-translator-refusals.test.ts` (in the package run below) → passed; acceptance "Node-vs-Lean rows" holds.
+- §9 step 3 (spec probes, the only new diff; each alone, restored with `git checkout --`): CCR-EL-268 citation in EL-COMP-008 renamed → `check-ccr` exit 1 (killed); register entry renamed CCR-EL-999 → `check-ccr` exit 1 (killed). Code mutations from the previous review (12 run, 12 killed) stand: code commits identical by range-diff.
+- §9 step 4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (585 tasks, 8 warnings); `gen-corpus-lean --check` → 0, 138 byte-identical; `gen-tsir-goldens --check` → 0, 51 byte-identical; `check-registries` → 0; `check-links` → 0 (262); `check-ccr` → 0 (265 registered, 265 cited).
+- R4: the task lists no regenerated artifact; both generators byte-identical above; no digest input changed.
+- Pre-merge gate (§9 step 5 / §9.1) on the rebased tree:
+  - `npx vitest run packages/translate` → exit 0, 99 files, 1166 passed
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/narrow-translator-refusals.test.ts` → exit 0, 2 files, 10 passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → 0; `--step 88-census-generality-fresh` → 0; `--step 74-corpus-lean` → 0; `--step 75-lake-corpus` → 0 (one module per command)
+- Full gate: not run (merge train, §9.1); the "`pnpm check` exits 0" line is ticked by the train. Baseline-only: n/a (no full run).
+- Flakes: none (load 15–22, other waves).
+- Verdict: approved (train)
+train: ready
