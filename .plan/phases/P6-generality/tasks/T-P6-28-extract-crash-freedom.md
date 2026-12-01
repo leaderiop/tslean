@@ -16,6 +16,7 @@ touches:
   - "packages/front/src/mono.ts"
   - "packages/front/test/mono.test.ts"
   - "packages/front/test/hardening.test.ts"
+  - "packages/front/test/mono-defaults.test.ts"
   - "packages/front/test/valita-instance-id.test.ts"
   - "packages/front/test/fixtures/valita-instance-id/**"
   - "packages/cli/test/extract-crash-freedom.test.ts"

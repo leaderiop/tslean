@@ -78,7 +78,7 @@ describe("type parameter defaults (T-CHK-14)", () => {
   it("union default (a discriminated string-literal union): the instance is keyed by the union's declaration", async () => {
     const { program } = await extract("tsconfig.json")
     const [name] = instancesOf(program, "h")
-    expect(name).toMatch(/^h__ref\(t:.*#EnumAB\)$/)
+    expect(name).toMatch(/^h__ref\(t:.*%23EnumAB\)$/)
     expect(named(program, name!)?.result).toMatchObject({ k: "array", elem: { k: "ref" } })
   })
 
@@ -86,10 +86,11 @@ describe("type parameter defaults (T-CHK-14)", () => {
     const { program } = await extract("tsconfig.json")
     const [a] = instancesOf(program, "k")
     const [b] = instancesOf(program, "k2")
-    expect(a).toMatch(/^k__ref\(t:.*#RecordA-[0-9a-f]+\)$/)
-    expect(b).toMatch(/^k2__ref\(t:.*#RecordA-[0-9a-f]+\)$/)
+    expect(a).toMatch(/^k__ref\(t:.*%23RecordA-[0-9a-f]+\)$/)
+    expect(b).toMatch(/^k2__ref\(t:.*%23RecordA-[0-9a-f]+\)$/)
     expect(a!.split("ref(")[1]).not.toBe(b!.split("ref(")[1])
-    const ids = [a!, b!].map((n) => n.slice(n.indexOf("ref(") + 4, -1))
+    // The key percent-encodes the type id (`#` is `%23`, T-P6-28): decode it back to the declared type id.
+    const ids = [a!, b!].map((n) => decodeURIComponent(n.slice(n.indexOf("ref(") + 4, -1)))
     const fieldTypes = ids.map((id) => {
       const declared = program.modules.flatMap((m) => m.types).filter((t) => t.id === id)
       expect(declared, "declared exactly once").toHaveLength(1)

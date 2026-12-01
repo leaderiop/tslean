@@ -34,7 +34,7 @@ describe("native-checker hardening (T-P1-14)", () => {
     // declaration met as a `ref`) and the `pickStep` instance at `Plan` are
     // extracted too; before the collect-first ordering both refused.
     expect((module?.functions ?? []).map((f) => f.name)).toEqual([
-      "pickStep__ref(t:packages/front/test/fixtures/hardening/input.ts#Plan)",
+      "pickStep__ref(t:packages/front/test/fixtures/hardening/input.ts%23Plan)",
       "useFoo",
       "usePlan",
     ])

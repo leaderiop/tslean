@@ -55,7 +55,7 @@ describe("generic monomorphization (T-P0-19)", () => {
     const { program } = await extractMonoFixture()
     const helpers = program.modules.find((m) => m.path.endsWith("helpers.ts"))
     const instances = (helpers?.functions ?? []).map((f) => f.name).sort((a, b) => a.localeCompare(b))
-    expect(instances).toEqual(["pickFallback__str", "project__ref(t:packages/front/test/fixtures/mono/input.ts#Subject)"])
+    expect(instances).toEqual(["pickFallback__str", "project__ref(t:packages/front/test/fixtures/mono/input.ts%23Subject)"])
     const crossFile = program.modules.flatMap((m) => m.functions).find((f) => f.name === "crossFile")
     const ids = calleeIdsOf(crossFile)
     expect(ids.some((id) => id.includes("project__ref"))).toBe(true)

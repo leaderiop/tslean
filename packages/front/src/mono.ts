@@ -339,7 +339,28 @@ function propertiesOf(adapter: CheckerAdapter, type: CheckerType): readonly { na
   return symbols.map((symbol, i) => ({ name: names[i]!, type: certain(() => adapter.typeOfSymbol(symbol)) })).filter((p) => p.name !== "")
 }
 
-/** Canonical, deterministic encoding of a mapped type argument. */
+/** A free string (a type id, a literal, a model id, an origin field) as one atom of an instance key: `%` and the key's
+ * delimiters `#` `(` `)` `,` `;` are percent-encoded. The key is the part of the instance `DeclId` after its one `#`
+ * (`v:<rel>#<generic>__<key>`, `isPathId` in @ts-lean/tsir), so it must hold no `#`; escaping `%` too keeps the
+ * encoding injective, and escaping the delimiters keeps every term self-delimiting (T-P6-28). */
+function keyAtom(text: string): string {
+  return text.replace(/[%#(),;]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`)
+}
+
+/** The fields of an origin, kind first, each a key atom. */
+function originAtoms(origin: Extract<TsirType, { k: "opaque" }>["origin"]): string {
+  switch (origin.k) {
+    case "local":
+      return [origin.k, origin.module, origin.name].map(keyAtom).join(";")
+    case "package":
+      return [origin.k, origin.pkg, origin.module, origin.export].map(keyAtom).join(";")
+    case "lib":
+      return [origin.k, origin.name].map(keyAtom).join(";")
+  }
+}
+
+/** Canonical, deterministic and injective encoding of a mapped type argument, free of `#` (it ends up after the `#`
+ * of the instance `DeclId`). Every field of the type is encoded; free strings go through {@link keyAtom}. */
 export function encodeTypeInstance(type: TsirType): string {
   switch (type.k) {
     case "num":
@@ -352,10 +373,10 @@ export function encodeTypeInstance(type: TsirType): string {
       return type.k
     case "lit": {
       const value = typeof type.value === "string" ? JSON.stringify(type.value) : String(type.value)
-      return `lit(${value})`
+      return `lit(${keyAtom(value)})`
     }
     case "ref":
-      return `ref(${type.decl})`
+      return `ref(${keyAtom(type.decl)})`
     case "array":
       return `${type.readonly ? "roarr" : "arr"}(${encodeTypeInstance(type.elem)})`
     case "tuple":
@@ -366,12 +387,14 @@ export function encodeTypeInstance(type: TsirType): string {
       return `map(${encodeTypeInstance(type.key)},${encodeTypeInstance(type.value)})`
     case "set":
       return `set(${encodeTypeInstance(type.elem)})`
-    case "fn":
-      return `fn(${type.params.map(encodeTypeInstance).join(",")});${encodeTypeInstance(type.result)}`
+    case "fn": {
+      const throws = type.throws === null ? "" : `;${encodeTypeInstance(type.throws)}`
+      return `fn${type.rest === true ? "r" : ""}(${type.params.map(encodeTypeInstance).join(",")}${throws});${encodeTypeInstance(type.result)}`
+    }
     case "lib":
-      return `lib(${type.model}${type.args.length > 0 ? `;${type.args.map(encodeTypeInstance).join(",")}` : ""})`
+      return `lib(${keyAtom(type.model)}${type.args.length > 0 ? `;${type.args.map(encodeTypeInstance).join(",")}` : ""})`
     case "opaque":
-      return `opaque(${type.origin.k})`
+      return `opaque(${originAtoms(type.origin)})`
   }
 }
 
