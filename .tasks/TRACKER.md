@@ -6,7 +6,7 @@
 
 | Epic | `todo` | `claimed` | `in-progress` | `blocked` | `needs-human` | `review` | `done` | `dropped` | total | done (size-weighted) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [TRK](epics/TRK/README.md) | 6 | 1 | 0 | 0 | 0 | 0 | 34 | 0 | 41 | 78 % |
+| [TRK](epics/TRK/README.md) | 7 | 1 | 0 | 0 | 0 | 0 | 34 | 0 | 42 | 76 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
 | [FLOW](epics/FLOW/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 34 | 0 | 37 | 96 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 24 | 0 | 27 | 91 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 19 | 2 | 0 | 0 | 0 | 0 | 235 | 0 | 256 | 95 % |
+| **all** | 20 | 2 | 0 | 0 | 0 | 0 | 235 | 0 | 257 | 94 % |
 
-Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 15.5 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 16 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -101,6 +101,7 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 15.5 agent-days (S = ½, 
 | T38 | Test stability: `packages/translate/test/scale-translate.test.ts` `linearIn` (T-OUT-22) a… | T-TRK-38 (`done`) | closed |
 | T39 | Process tooling gap: PROTOCOL §7's pre-review gate (amended in 7f022380) asks the impleme… | T-TRK-39 (`done`) | closed |
 | T40 | Gate gap and needless serialisation: the committed generality census `.reports/tsl/census… | T-TRK-40 (`done`) | closed |
+| T41 | Stale evidence: the committed end-to-end qadi census `.reports/tsl/census/qadi-e2e.json` … | T-TRK-41 (`todo`) | open |
 | B1 | `ts-lean analyze` crashes (exit 1, no report) on `f(x: number, u: bigint)` with an `ensur… | T-BUG-01 (`done`) | closed |
 | B2 | `ts-lean analyze` extracts with `extractProgram` and skips `extractTypeValid`, so an ill-… | T-BUG-02 (`done`) | closed |
 | B3 | tsl-value/0 does not round-trip strings spelled `"NaN"`, `"+Inf"` or `"-Inf"`: `toJson` w… | T-BUG-03 (`done`) | closed |
@@ -376,7 +377,7 @@ Sizes: S = 153, M = 80, L = 23 · remaining effort ≈ 15.5 agent-days (S = ½, 
 - **W42** — T-TRK-16 ✓, T-FLOW-35 ✓, T-OUT-23 ✓
 - **W43** — T-BLT-21 ✓, T-VAL-08 ✓, T-OUT-24
 - **W44** — T-TRK-29, T-FLOW-31, T-VAL-EXIT, T-OUT-26
-- **W45** — T-FLOW-32, T-OUT-EXIT
+- **W45** — T-TRK-41, T-FLOW-32, T-OUT-EXIT
 - **W46** — T-FLOW-EXIT, T-BLT-37
 - **W47** — T-BLT-EXIT
 - **W48** — T-RUN-07
@@ -438,7 +439,8 @@ T-OUT-24 → T-OUT-26 → T-OUT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT 
 | [T-TRK-38](epics/TRK/tasks/T-TRK-38-scale-translate-ratio-deterministic-under-load.md) | scale-translate.test.ts linearIn gives the same verdict under load: the n / (n/2) wall-clock ratio stops crossing 3 on a loaded full check (3.41, 3.27) while a quadratic translator still fails | `done` | wf12-impl-T-TRK-38 | S |  | W0 | — | D-01 | T38 | — |
 | [T-TRK-39](epics/TRK/tasks/T-TRK-39-run-check-step-mode.md) | node scripts/run-check.mjs --step <name>... runs only the named check-step modules as a PARTIAL run (exit 3 unless TSL_PARTIAL_OK=1), and PROTOCOL §7's pre-review gate names it instead of the one-line import workaround | `done` | wf18-impl-T-TRK-39 | S |  | W0 | — | D-01 | T39 | — |
 | [T-TRK-40](epics/TRK/tasks/T-TRK-40-generality-census-staleness-gate-and-regenerated-class.md) | The generality census gets a pnpm check staleness gate (check-step 88, `tsl-census.mjs --corpus generality --check`), is refreshed, and joins the D-11 regenerated class (REGENERATED, PROTOCOL §8) under D-14 | `done` | wf22-impl-T-TRK-40 | S | soundness | W1 | T-TRK-39, T-P6-01b | D-14, D-11 | T40 | — |
-| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W53 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40 | D-01, D-10, D-11, D-12 | — | — |
+| [T-TRK-41](epics/TRK/tasks/T-TRK-41-qadi-e2e-census-at-pin.md) | Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a) | `todo` | — | S |  | W45 | T-TRK-29 | D-01 | T41 | — |
+| [T-TRK-EXIT](epics/TRK/tasks/T-TRK-EXIT-programme-exit.md) ★ | Close the programme: re-run the architecture review over the touched areas and prove every finding closed | `todo` | — | M |  | W53 | T-TRK-01, T-TRK-02, T-TRK-03, T-TRK-04, T-TRK-05, T-TRK-06, T-TRK-07, T-TRK-08, T-TRK-09, T-TRK-10, T-TRK-11, T-TRK-12, T-TRK-13, T-TRK-14, T-TRK-15, T-TRK-16, T-TRK-17, T-BUG-EXIT, T-FLOW-EXIT, T-REF-EXIT, T-BLT-EXIT, T-VAL-EXIT, T-NAME-EXIT, T-RUN-EXIT, T-PIPE-EXIT, T-CLAIM-EXIT, T-CHK-EXIT, T-OUT-EXIT, T-SRC-EXIT, T-TRK-18, T-TRK-19, T-TRK-20, T-TRK-21, T-TRK-22, T-TRK-23, T-TRK-24, T-TRK-25, T-TRK-26, T-TRK-27, T-TRK-28, T-TRK-29, T-TRK-30, T-TRK-31, T-TRK-32, T-TRK-33, T-TRK-34, T-TRK-35, T-TRK-36, T-TRK-37, T-TRK-38, T-TRK-39, T-TRK-40, T-TRK-41 | D-01, D-10, D-11, D-12 | — | — |
 
 ### [BUG — Confirmed bugs](epics/BUG/README.md)
 
