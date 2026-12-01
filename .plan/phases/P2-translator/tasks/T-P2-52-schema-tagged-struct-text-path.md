@@ -3,7 +3,7 @@ id: T-P2-52
 title: "The Schema initializer text path never reads a `Schema.TaggedStruct(\"Tag\", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P2-52
 claimed_at: 2026-12-01T05:01:05Z
 size: S
