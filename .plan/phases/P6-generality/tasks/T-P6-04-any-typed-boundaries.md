@@ -3,7 +3,7 @@ id: T-P6-04
 title: "Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf25-impl-T-P6-04
 claimed_at: 2026-12-01T11:38:58Z
 size: M
@@ -31,7 +31,7 @@ ccr: CCR-EL-273
 
 # T-P6-04 — Split TSL-E100 by origin (explicit `any` vs an untyped JavaScript binding) and verify JavaScript sources only under `checkJs`
 
-> **Status:** `review` · **Size:** M · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md), [T-P6-25](T-P6-25-adr-006-types-are-an-input.md) (ADR-EL-006 clauses (b) and (d)), [T-P6-26](T-P6-26-per-flag-strict-gate.md) (the per-flag gate; both edit `project.ts`)
 > **Filed by:** T-P6-02, generality census construct gap **#1** — `TSL-E100` *`any`*: 162 declarations in 2 libraries (luxon 146, zod 16) (`.reports/tsl/census/generality/report.md`, `census.json` `gaps[]`).
 
@@ -73,7 +73,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - [x] each origin has a test whose message names it — `pnpm vitest run packages/front/test/<the new test>` → exit 0
 - [x] an `allowJs` project without `checkJs` never yields an extracted JavaScript declaration (a test)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -169,3 +169,11 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Open: file the `@ts-nocheck` follow-up (deviation 5).
 - Next: merge train (§9.1). Not a solo exception.
 train: ready
+
+### 2026-12-01T13:25Z · wf25-train-2 · review → done
+- Train wf25-train-2 (PROTOCOL §9.1), carrying T-P6-04 alone. Boarded 12:57Z on main c0b6b2f2 (after wf26-train-1 released the board; T-P2-63 merged meanwhile); I am not this task's reviewer.
+- Stack: rebased the branch's 10 commits (ffbccd7f..6c902ea2) onto main c0b6b2f2 with no conflict (main's new commits touch only packages/tsir tests and the mutation-catalogue golden). Top of the stack: 44415907.
+- R4: the task lists no TSIR golden, Lean corpus or digest, so there was nothing to run; its listed generality census is fresh on the stack (`node scripts/tsl-census.mjs --corpus generality --check` → exit 0), so no regeneration commit.
+- full gate: train wf25-train-2, `pnpm check` on 44415907 (detached worktree, load at start 23.63) → exit 0, "run-check: all steps passed"; vitest 357 of 358 files passed, 12597 passed, 3 failed. The 3 failures are the known KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes.
+- Main did not move during the gate (c0b6b2f2..main is empty).
+- Ticked the acceptance line "`pnpm check` exits 0" from this run. Status: done.
