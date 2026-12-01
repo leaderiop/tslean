@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { pushAll, typeTable } from "@ts-lean/tsir"
 import { createHash } from "node:crypto"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { mangleIdent } from "./names.ts"
@@ -77,7 +77,9 @@ function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack
   })
 }
 
-/** Can `deriving Repr, BEq` be applied to a field of this type? */
+/** Can `deriving Repr, BEq` be applied to a field of this type? An alias is read through the declaration lens
+ * (T-VAL-08); `seen` holds the refs and records already entered, so a recursive type (through a record, or through an
+ * alias and a container) is not derivable, and neither is an alias-only cycle. */
 export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<string> = new Set()): boolean {
   switch (type.k) {
     case "num": case "bigint": case "str": case "bool": case "undef": case "null": case "void": case "lit":
@@ -89,12 +91,12 @@ export function derivable(type: TsirType, decls: TypeDecls, seen: ReadonlySet<st
     case "tuple":
       return type.elems.every((t) => derivable(t, decls, seen))
     case "ref": {
-      const decl = decls.get(type.decl)
-      if (decl === undefined || decl.k === "union") return false
       if (seen.has(type.decl)) return false // recursive: `deriving` cannot see through it
+      const resolved = typeTable(decls).resolve(type)
       const inner = new Set(seen).add(type.decl)
-      if (decl.k === "alias") return derivable(decl.target, decls, inner)
-      if (decl.k === "record") return decl.fields.every((f) => derivable(f.type, decls, inner))
+      if (resolved.k === "type") return derivable(resolved.ty, decls, inner)
+      if (resolved.k === "unresolved" || resolved.decl.k === "union") return false
+      if (resolved.decl.k === "record") return resolved.decl.fields.every((f) => derivable(f.type, decls, inner.add(resolved.decl.id)))
       return true
     }
     default:

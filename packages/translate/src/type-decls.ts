@@ -126,7 +126,9 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
     // and containers ONLY (`type J = ReadonlyArray<J>`) denotes no inductive
     // family: it is refused (`TSL-E503`) and stays an `opaque` type (the
     // front-end never produces an alias declaration; this is the guard for a
-    // foreign TSIR).
+    // foreign TSIR). These are the alias DECLARATIONS of the group being emitted (a kind dispatch over the group, and a
+    // declaration-graph walk through containers in `reachesAlias`/`expandAliases`), not a reference resolved to its
+    // target: the declaration lens does not apply (T-VAL-08).
     const aliases = new Map(ordered.filter((d): d is Extract<TsirTypeDecl, { k: "alias" }> => d.k === "alias").map((d) => [d.id as string, d]))
     const cyclic = new Set([...aliases.values()].filter((a) => reachesAlias(a.target, a.id as string, aliases, new Set())).map((a) => a.id as string))
     for (const a of aliases.values()) {

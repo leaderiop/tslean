@@ -5,7 +5,7 @@ import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
 import { indexProgram, referencedTypes } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
-import { idModule } from "@ts-lean/tsir"
+import { idModule, typeTable } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, leanStringLiteral } from "./print.ts"
@@ -214,14 +214,17 @@ export interface ModuleOracle {
 }
 
 /** The modules owning the record/union declarations a type mentions (their codecs live in the owners' module files,
- * `<Owner>.Codec`), through aliases. */
-export function foreignCodecOwners(type: TsirType, ctx: OracleCtx, out: Set<string>, seen: Set<string> = new Set()): void {
+ * `<Owner>.Codec`), through aliases: an alias is read through the declaration lens (`typeTable(...).resolve`, T-VAL-08),
+ * and an alias-only cycle or an unknown id names no codec. `visited` holds the type ids already entered (any kind), so a
+ * type recursive through an alias and a container terminates; `out` keeps the order of first mention (the imports). */
+export function foreignCodecOwners(type: TsirType, ctx: OracleCtx, out: Set<string>, visited: Set<string> = new Set()): void {
+  const table = typeTable(ctx.view.decls)
   for (const id of referencedTypes(type)) {
-    const decl = ctx.view.decls.get(id)
-    if (decl === undefined || seen.has(id)) continue
-    seen.add(id)
-    if (decl.k === "alias") foreignCodecOwners(decl.target, ctx, out, seen)
-    else if ((decl.k === "record" || decl.k === "union") && ownerPath(id) !== ctx.module.path) out.add(ownerPath(id))
+    if (visited.has(id)) continue
+    visited.add(id)
+    const resolved = table.resolve({ k: "ref", decl: id } as TsirType)
+    if (resolved.k === "type") foreignCodecOwners(resolved.ty, ctx, out, visited)
+    else if (resolved.k === "decl" && (resolved.decl.k === "record" || resolved.decl.k === "union") && ownerPath(resolved.decl.id) !== ctx.module.path) out.add(ownerPath(resolved.decl.id))
   }
 }
 

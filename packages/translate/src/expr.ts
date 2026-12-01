@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { pushAll, typeTable } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -1263,7 +1263,7 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
  * String` term to bind first (a number: `JsNum.toJsString`, exact for an
  * integer and the named values, a model failure for the value-erased `frac`
  * and an unsafe integer — never a guessed string). */
-export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, aliases: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
+export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, entered: ReadonlySet<string> = new Set()): { readonly pure: string; readonly monadic?: undefined } | { readonly pure?: undefined; readonly monadic: string } | undefined {
   const str = jsStringTerm
   switch (type.k) {
     case "str":
@@ -1275,7 +1275,7 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
     case "bigint":
       return { pure: `(TsLean.JsString.ofUtf16 (_root_.Int.repr ${term}))` }
     case "lit":
-      return typeof type.value === "string" ? { pure: term } : typeof type.value === "number" ? { monadic: `TsLean.JsNum.toJsString ${term}` } : stringPart(term, { k: "bool" }, ctx, aliases)
+      return typeof type.value === "string" ? { pure: term } : typeof type.value === "number" ? { monadic: `TsLean.JsNum.toJsString ${term}` } : stringPart(term, { k: "bool" }, ctx, entered)
     case "undef":
     case "void":
       return { pure: str("undefined") }
@@ -1284,16 +1284,19 @@ export function stringPart(term: string, type: TsirType, ctx: DeclarationScope, 
     case "option": {
       if (type.none === "both") return undefined
       const absent = type.none === "null" ? "null" : "undefined"
-      const some = stringPart("v", type.some, ctx, aliases)
+      const some = stringPart("v", type.some, ctx, entered)
       if (some === undefined) return undefined
       const present = some.monadic !== undefined ? some.monadic : `pure (${some.pure}).toString`
       if (some.monadic === undefined) return { pure: `(match ${term} with | some v => ${some.pure} | none => ${str(absent)})` }
       return { monadic: `(match ${term} with | some v => ${present} | none => pure ${leanStringLiteral(absent)})` }
     }
     case "ref": {
-      const decl = declsOf(ctx).get(type.decl)
-      if (decl?.k === "enum") return { pure: term }
-      if (decl?.k === "alias" && !aliases.has(type.decl)) return stringPart(term, decl.target, ctx, new Set([...aliases, type.decl]))
+      // Through the declaration lens (T-VAL-08). An alias-only cycle, an unknown id, a record or a union has no string
+      // part; `entered` (the refs already expanded) stops a type recursive through an alias and an option.
+      if (entered.has(type.decl)) return undefined
+      const resolved = typeTable(declsOf(ctx)).resolve(type)
+      if (resolved.k === "decl") return resolved.decl.k === "enum" ? { pure: term } : undefined
+      if (resolved.k === "type") return stringPart(term, resolved.ty, ctx, new Set([...entered, type.decl]))
       return undefined
     }
     default:

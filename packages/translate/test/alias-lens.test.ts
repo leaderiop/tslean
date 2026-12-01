@@ -43,6 +43,8 @@ const TYPES: readonly TsirTypeDecl[] = [
   // An alias-only cycle: `Cy1 → Cy2 → Cy1`.
   alias("Cy1", ref("Cy2")),
   alias("Cy2", ref("Cy1")),
+  alias("Into", ref("Cy1")),
+  alias("Dangling", ref("Missing")),
   // An alias of a record (a local one and one of another module).
   alias("OfNear", ref("Near")),
   alias("OfFar", ref("Far", O)),
@@ -102,6 +104,7 @@ const CASES: readonly (readonly [string, TsirType])[] = [
   ["alias cycle", ref("Cy1")],
   ["alias cycle (other entry)", ref("Cy2")],
   ["alias cycle in a container", array(ref("Cy1"))],
+  ["chain into an alias cycle", ref("Into")],
   ["alias of a local record", ref("OfNear")],
   ["alias of a foreign record", ref("OfFar")],
   ["alias of an array of records", ref("Arr")],
@@ -111,6 +114,7 @@ const CASES: readonly (readonly [string, TsirType])[] = [
   ["recursive through a chain and a function", ref("Rf1")],
   ["recursive: the inner alias", ref("Rf2")],
   ["unknown id", ref("Missing")],
+  ["alias of an unknown id", ref("Dangling")],
 ]
 
 /** The outputs on `main` before the change, per site and case. */
@@ -124,6 +128,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     [], // alias cycle
     [], // alias cycle (other entry)
     [], // alias cycle in a container
+    [], // chain into an alias cycle
     [], // alias of a local record
     ["other.ts"], // alias of a foreign record
     ["other.ts"], // alias of an array of records
@@ -133,6 +138,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     [], // recursive through a chain and a function
     [], // recursive: the inner alias
     [], // unknown id
+    [], // alias of an unknown id
   ],
   stringPart: [
     {"pure": "v"}, // chain of 3 to str
@@ -143,6 +149,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     null, // alias cycle
     null, // alias cycle (other entry)
     null, // alias cycle in a container
+    null, // chain into an alias cycle
     null, // alias of a local record
     null, // alias of a foreign record
     null, // alias of an array of records
@@ -152,6 +159,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     null, // recursive through a chain and a function
     null, // recursive: the inner alias
     null, // unknown id
+    null, // alias of an unknown id
   ],
   derivable: [
     true, // chain of 3 to str
@@ -162,6 +170,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // alias cycle
     false, // alias cycle (other entry)
     false, // alias cycle in a container
+    false, // chain into an alias cycle
     false, // alias of a local record
     true, // alias of a foreign record
     true, // alias of an array of records
@@ -171,6 +180,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // recursive through a chain and a function
     false, // recursive: the inner alias
     false, // unknown id
+    false, // alias of an unknown id
   ],
   leanKey: [
     "TsLean.JsString", // chain of 3 to str
@@ -181,6 +191,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "TsLeanCorpus.Input.Alias_Cy1", // alias cycle
     "TsLeanCorpus.Input.Alias_Cy2", // alias cycle (other entry)
     "(List TsLeanCorpus.Input.Alias_Cy1)", // alias cycle in a container
+    "TsLeanCorpus.Input.Alias_Cy1", // chain into an alias cycle
     "TsLeanCorpus.Shapes.Shape_a_f_1edbd423", // alias of a local record
     "TsLeanCorpus.Shapes.Shape_x_b1c20a4c", // alias of a foreign record
     "(List TsLeanCorpus.Shapes.Shape_x_b1c20a4c)", // alias of an array of records
@@ -190,6 +201,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "(TsLeanCorpus.Input.Alias_Rf2 → TsLean.JsResult ε TsLean.JsNum)", // recursive through a chain and a function
     "(TsLeanCorpus.Input.Alias_Rf2 → TsLean.JsResult ε TsLean.JsNum)", // recursive: the inner alias
     "TsLeanCorpus.Input.Record_Missing", // unknown id
+    "TsLeanCorpus.Input.Record_Missing", // alias of an unknown id
   ],
   restMarks: [
     "", // chain of 3 to str
@@ -200,6 +212,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "", // alias cycle
     "", // alias cycle (other entry)
     "", // alias cycle in a container
+    "", // chain into an alias cycle
     "a:,f:(r)", // alias of a local record
     "x:", // alias of a foreign record
     "x:", // alias of an array of records
@@ -209,6 +222,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "(f)", // recursive through a chain and a function
     "(f)", // recursive: the inner alias
     "", // unknown id
+    "", // alias of an unknown id
   ],
   mentionsFunction: [
     false, // chain of 3 to str
@@ -219,6 +233,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // alias cycle
     false, // alias cycle (other entry)
     false, // alias cycle in a container
+    false, // chain into an alias cycle
     false, // alias of a local record
     false, // alias of a foreign record
     false, // alias of an array of records
@@ -228,6 +243,7 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     true, // recursive through a chain and a function
     true, // recursive: the inner alias
     false, // unknown id
+    false, // alias of an unknown id
   ],
 }
 

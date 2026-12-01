@@ -282,6 +282,7 @@ type Declaration = TsirFunction | TsirConst
  * translator emits. */
 const emittedParts = (decl: Declaration): unknown => ("body" in decl ? [decl.params, decl.result, decl.throws, decl.body] : [decl.type, decl.value])
 /** What a type declaration names of the program. */
+// A dispatch on the kind of the declaration being indexed, not an alias resolution: the lens does not apply (T-VAL-08).
 const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : [])
 
 /** Does `type` mention a function type, through the containers a value keeps its elements in and through aliases? A
@@ -300,11 +301,12 @@ export function mentionsFunction(type: TsirType, types: TypeDecls, seen: Set<str
     case "map":
       return mentionsFunction(type.value, types, seen)
     case "ref": {
-      const id = String(type.decl)
-      const decl = types.get(id)
-      if (decl === undefined || decl.k !== "alias" || seen.has(id)) return false
-      seen.add(id)
-      return mentionsFunction(decl.target, types, seen)
+      // Through the declaration lens (T-VAL-08): an alias to a structural type is that type; a record, a union, an enum,
+      // an alias-only cycle or an unknown id mentions none. `seen` (refs entered) stops a type recursive through an alias.
+      if (seen.has(type.decl)) return false
+      seen.add(type.decl)
+      const resolved = typeTable(types).resolve(type)
+      return resolved.k === "type" && mentionsFunction(resolved.ty, types, seen)
     }
     default:
       return false
