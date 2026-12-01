@@ -11,9 +11,13 @@ priority: normal
 depends_on: [T-P6-01b]
 human_gate: null
 touches:
-  - "packages/front/src/**"
-  - "packages/front/test/**"
-  - "packages/cli/test/**"
+  - "packages/front/src/mono.ts"
+  - "packages/front/test/mono.test.ts"
+  - "packages/front/test/hardening.test.ts"
+  - "packages/front/test/valita-instance-id.test.ts"
+  - "packages/front/test/fixtures/valita-instance-id/**"
+  - "packages/cli/test/extract-crash-freedom.test.ts"
+  - "vitest.config.ts"
   - "fixtures/README.md"
   - "THIRD_PARTY_NOTICES.md"
 kpis: [TSL-C3, TSL-C5]
@@ -36,6 +40,8 @@ ccr: null
 ## Why
 
 On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean extract --json` crashed with an uncaught `SchemaError: Expected <Declaration> at ["modules"][0]["functions"][0]["id"]`: the front end built a declaration id the TSIR schema rejects, and the whole project produced nothing. The census counts what extract reports, so a crash on unseen strict TypeScript makes the census untrustworthy (H-14 open risk).
+
+**Diagnosis (wf-plan-p628, 2026-12-01, main `0a7d7267`).** The rejected id is a monomorphic instance id with two `#`: valita's `function dedup<T>(arr: T[]): T[]` (src/index.ts:1758), called at a declared type, becomes `v:<rel>/src/index.ts#dedup__ref(t:<rel>/src/index.ts#EnumArrayBigintBooleanNullNumberObjectStringUndefined)`. `isPathId` (`packages/tsir/src/schema.ts`) accepts exactly one `#`, so `decodeTsirProgram` in `packages/front/src/write.ts` throws. The cause is `encodeTypeInstance` in `packages/front/src/mono.ts:357-358` (``case "ref": return `ref(${type.decl})` ``), which copies the type id, `#` included, into the instance key. `planMonomorphization` then builds the id as `` `v:${generic.rel}#${generic.name}__${key}` `` (`mono.ts:501` and `:533`). Minimal repro, 3 lines, strict, `nodenext`: `interface Box { readonly n: number }` / `function id<T>(x: T): T { return x }` / `export function f(b: Box): Box { return id(b) }` → `ts-lean extract --json` exit 1, `SchemaError: Expected <Declaration> at ["modules"][0]["functions"][0]["body"][0]["value"]["callee"]`, produced id `v:…/src/index.ts#id__ref(t:…/src/index.ts#Box)`. The front unit tests never decode, so they pass with these ids: `mono.test.ts:58` and `hardening.test.ts:37` pin `project__ref(t:…#Subject)` and `pickStep__ref(t:…#Plan)`, and must change with the encoding. Probe: in a scratch copy of `packages/front/src` (not committed), escaping the `#` in the `ref` case alone makes both the repro and the whole of valita decode (valita: 18 extracted, 117 refused, 2 type-only, 4 re-exports, no exception). No other front-end module is involved. The same defect is filed as [T-P0-65](../../P0-front-end/tasks/T-P0-65-instance-id-schema.md) (todo, found by a T-P3-15 probe). Whichever task lands first fixes `mono.ts`. If T-P0-65 is done first, this task adds only the valita fixture and the crash-freedom test.
 
 ## Read first
 
@@ -72,3 +78,7 @@ On `badrap/valita@87b62bb6` (MIT, 2,451 lines, `tsc` strict exit 0) `ts-lean ext
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-01T12:00Z · wf-plan-p628 · todo (plan amendment, PROTOCOL §6.3)
+- Did: diagnosed the crash (see Why, "Diagnosis"): the instance key encodes a `ref` type argument with its `t:…#Name` id (`packages/front/src/mono.ts:357-358`), so the instance `DeclId` gets a second `#`. touches narrowed: `packages/front/src/**`, `packages/front/test/**`, `packages/cli/test/**` → `packages/front/src/mono.ts`, `packages/front/test/mono.test.ts`, `packages/front/test/hardening.test.ts` (both pin `__ref(t:…#…)` instance names), `packages/front/test/valita-instance-id.test.ts`, `packages/front/test/fixtures/valita-instance-id/**`, `packages/cli/test/extract-crash-freedom.test.ts` (spawns the CLI), `vitest.config.ts` (its `SPAWNING_TESTS` entry), `fixtures/README.md`, `THIRD_PARTY_NOTICES.md`.
+- Next: start from the 3-line repro in Why. Encode the `ref` key without `#`, deterministically and injectively (T-P0-65 deliverable 1). Spec 005 does not define the instance key, so no spec change is needed. Coordinate with T-P0-65, which touches the same `mono.ts`. Scratch evidence is in `.tmp/p6dec/p628/` (`min/`, `dump.ts`, `run.ts`, a patched `front/` copy).
