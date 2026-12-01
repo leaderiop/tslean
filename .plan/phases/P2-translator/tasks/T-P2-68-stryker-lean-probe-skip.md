@@ -3,7 +3,7 @@ id: T-P2-68
 title: "Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf30-impl-T-P2-68
 claimed_at: 2026-12-01T15:10:15Z
 size: S
@@ -38,10 +38,10 @@ ccr: null
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run tests/stryker-lean-skip.test.ts` green
-- [ ] `npx vitest run packages/translate` green with the switch unset, and the number of executed Lean probes is unchanged (cite before/after counts)
-- [ ] the Stryker dry run of translate with this config passes and lists more test files than before (cite both numbers)
-- [ ] per-file table in the handoff
+- [x] `npx vitest run tests/stryker-lean-skip.test.ts` green
+- [x] `npx vitest run packages/translate` green with the switch unset, and the number of executed Lean probes is unchanged (cite before/after counts)
+- [x] the Stryker dry run of translate with this config passes and lists more test files than before (cite both numbers)
+- [x] per-file table in the handoff
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -56,3 +56,81 @@ ccr: null
 
 ### 2026-12-01 · orchestrator · created
 - Filed on the owner decision for T-P2-65's blocker (option (a) of its proposal).
+
+### 2026-12-01T18:05Z · wf30-impl-T-P2-68 · in-progress → review
+- Did:
+  - `packages/translate/test/support/lean-probe.ts`: `TSL_LEAN_PROBE` switch, checked in `leanBuild()` (every Lean start of the probe goes through it; `lean()` builds first). `skip`: no process starts and the running test is reported **skipped** through `TestRunner.getCurrentTest()?.context.skip()` (vitest 5.0.1), never passed. Unset or empty: unchanged. Any other value: an error. `skip` outside a running test (a hook or module scope) is an error too.
+  - `stryker.config.vitest.mjs`: `LEAN_PROBE_ONLY_TESTS` is **derived**, not listed by hand. A spawning file is kept when its relative and `@ts-lean/*` workspace imports (through `package.json` `exports`; `import type` is skipped because it is erased) reach the probe and reach no other child-process API (the rule (d) regex of `tests/vitest-projects.test.ts`). The walk stops at the probe and survives import cycles. `mutationRunOf(name)` and `configOf(name)` are exported; the default export is `configOf(TSL_STRYKER_PACKAGE)`. That gives 69 files in total: 68 in translate, plus `tests/differential/for-of-head.differential.test.ts`, which no package run includes. Translate files that stay out: `oracle`, `oracle-post-state`, `lean-reserved-names`, `constant-calls-function` and `constant-initialiser-16` (each also starts node or lake itself). The `import type` rule keeps `spread-merge`.
+  - **Deviation (keeps the Goal):** when a run keeps any of these files, it also sets `isolate: true`. Without that, the translate dry run ran out of heap twice and failed (`ChildProcessProxy ... ran out of memory`, then `Something went wrong in the initial test run`). Cause, read in `@stryker-mutator/vitest-runner` 10.1.1 `stryker-setup.js`: each file's `afterAll` stores the worker's whole cumulative `mutantCoverage` in `suite.meta`. In one shared worker the run therefore keeps one copy per file of a map that grows with every file. With `NODE_OPTIONS=--max-old-space-size=12288` it passed at 4.78 GB max RSS. With `isolate: true` and the default heap it passes at 1.27 GB, in 5 min 54 s. The tsir and front runs keep identical configs (deep-equal to main's apart from `env: {}`, checked for both).
+  - `vitest.config.ts`: one `SPAWNING_TESTS` entry, `tests/stryker-lean-skip.test.ts` (its probe targets run Lean, and it starts a child vitest). This is a membership-only change (§8: no touches entry; it is not §7 exception (b)). `npx vitest run tests/vitest-projects.test.ts tests/stryker-lean-skip.test.ts` → green.
+- Acceptance:
+  - `npx vitest run tests/stryker-lean-skip.test.ts` → exit 0, 14 passed. Unset, the probe targets run Lean and fail as they should (a false `example`, a missing lake target). A child `vitest run -t "lean probe targets"` with `TSL_LEAN_PROBE=skip` reports both targets `skipped`.
+  - `npx vitest run packages/translate`, switch unset → exit 0, 100 files, 1171 passed, on the branch and with main's `lean-probe.ts`. Lean starts were counted with a `TSL_LAKE` wrapper that logs each call. Before (main probe): 527 = 259 `build TsLean` + 261 `env lean` + 3 `build probe` + 2 `build …PermissionProvenance` + 1 `build …AuthorizationService` + 1 `build tsl-oracle`. After (branch): 527, the same breakdown.
+  - Stryker dry run of translate (`--dryRunOnly`, this config): passes. Test files listed: before (main config) 27, after 95 (`npx vitest list --config stryker.config.vitest.mjs --filesOnly`, `TSL_STRYKER_PACKAGE=translate`). Stryker's `Initial test run succeeded`: before 418 tests in 46 s, after 994 tests in 5 min 49 s.
+  - Per-file table: below.
+  - `pnpm check` exits 0: deferred to §9 step 5 (or the merge train). §7 exceptions (a)/(b) do not apply.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 589 tasks valid (warnings: stale tracker, expected on a branch; T-P2-61/T-P3-10 overlap, not mine). Check-steps, each run alone: `65-mutation` → consistent, exit 0; `84-translate-imports` → ok; `70-front-hygiene` → ok. Vitest: `tests/vitest-projects.test.ts`, `tests/mutation-gate.test.ts`, `tests/test-tree-purity.test.ts` and `tests/stryker-lean-skip.test.ts` → green, 46 passed. Test-tree purity first caught fixtures written under the repository; they moved to `os.tmpdir()`. No TSIR or Lean generator input changed, so check-steps 71–76 do not apply.
+- Pre-review gate: `npx vitest run packages/translate` → green (above; `lean-probe.ts` has not changed since that run). No other package is touched.
+- Implementer mutations (each applied alone, `npx vitest run tests/stryker-lean-skip.test.ts`; all killed):
+  - M1 `""` no longer counts as unset → "an empty value is unset"
+  - M2 no error on another value → "any other value is an error there too" (in a running test the skip hid it, so the test moved to the hook)
+  - M3 no `ctx.skip` → the child-run test
+  - M4 no throw outside a test → "a probe in a hook is an error"
+  - M5 `leanBuild` does not consult the switch → the child-run test, plus two more
+  - M6 unset also skips → both probe targets
+  - M7 the walk enters the probe → "keeps a file that imports only the probe"
+  - M8 a file's own child-process API is ignored → "excludes a file that also starts a process"
+  - M9 workspace imports are not followed → the same test (`@ts-lean/drt` case)
+  - M10 type imports are followed → "a type-only import starts nothing"
+  - M11 reaching the probe is not required → same test (pure file)
+  - M12 the kept set is not narrowed to the package → "only the translate run changes"
+  - M13 no env → same test, plus the config test
+  - M14 no isolation → same test
+  - M15 relative imports are not followed → "keeps … directly or through a helper"
+  - M16 no cycle guard → the worker crashes at import ("Worker exited unexpectedly")
+  - M17 `probe` takes only the last import → "keeps …" (the then-pure case)
+  - M18 the config excludes every spawning file → "the vitest config of a run applies it"
+  - M19 the config sets no env → same test
+  - M20 the config does not isolate → same test
+- Re-measurement: method and table
+  - Method: NoCoverage comes from Stryker's mutant plan, written by a scratch reporter on `onMutationTestingPlanReady`: a Run plan with an empty test filter.
+    - Before: main's `stryker.config.vitest.mjs`, plan only.
+    - After: this config, `TSL_STRYKER_INCREMENTAL=1`, seeded read-only with T-P2-65's partial `incremental.json` (Stryker reused 4,242 results; it reuses NoCoverage only when no new test covers the mutant).
+  - After the plan, the mutant run was stopped after 20 min, inside the 2 h box: 86 newly tested mutants, 52 of them Timeout.
+  - The scratch scripts are in my private dir; nothing is committed.
+  - NoCoverage: **2,705 → 1,031**. Static mutants: 6,534 → 6,827.
+  - Killed and survived are mostly T-P2-65's reused results; "untested" = covered but not run.
+| file | mutants | killed | survived | timeout | no-coverage (before → after) | untested |
+|---|---:|---:|---:|---:|---:|---:|
+| model-run.ts | 2677 | 1524 | 70 | 1 | 674 → 493 | 589 |
+| expr.ts | 2767 | 241 | 2 | 0 | 712 → 156 | 2368 |
+| convert.ts | 932 | 305 | 0 | 6 | 209 → 116 | 505 |
+| sourcemap.ts | 378 | 174 | 77 | 0 | 18 → 18 | 109 |
+| funs.ts | 702 | 24 | 11 | 0 | 303 → 68 | 599 |
+| stmt.ts | 1336 | 313 | 1 | 0 | 183 → 51 | 971 |
+| type-decls.ts | 275 | 1 | 0 | 0 | 85 → 50 | 224 |
+| codec.ts | 498 | 48 | 5 | 46 | 26 → 21 | 378 |
+| adapters/json.ts | 100 | 44 | 22 | 0 | 3 → 3 | 31 |
+| lean-names.ts | 397 | 44 | 12 | 0 | 10 → 7 | 334 |
+| names.ts | 265 | 17 | 5 | 0 | 22 → 12 | 231 |
+| backward-mode.ts | 336 | 42 | 5 | 0 | 154 → 6 | 283 |
+| print.ts | 402 | 38 | 7 | 0 | 69 → 1 | 356 |
+| program.ts | 689 | 33 | 0 | 0 | 59 → 7 | 649 |
+| scoped-names.ts | 273 | 22 | 0 | 0 | 10 → 7 | 244 |
+| translation.ts | 251 | 19 | 5 | 0 | 32 → 0 | 227 |
+| types.ts | 147 | 3 | 0 | 0 | 7 → 5 | 139 |
+| oracle.ts | 301 | 8 | 0 | 0 | 24 → 3 | 290 |
+| facade.ts | 345 | 17 | 0 | 0 | 81 → 2 | 326 |
+| loops.ts | 98 | 6 | 0 | 0 | 10 → 2 | 90 |
+| externals.ts | 150 | 71 | 0 | 0 | 4 → 2 | 77 |
+| shapes.ts | 202 | 2 | 0 | 0 | 10 → 1 | 199 |
+| unions.ts | 70 | 0 | 1 | 0 | 0 → 0 | 69 |
+| lean-tokens.ts | 224 | 0 | 0 | 0 | 0 → 0 | 224 |
+| leandoc.ts | 36 | 8 | 0 | 0 | 0 → 0 | 28 |
+| refusal.ts | 12 | 3 | 0 | 0 | 0 → 0 | 9 |
+| library-args.ts | 21 | 14 | 0 | 0 | 0 → 0 | 7 |
+| **total** | 13884 | 3021 | 223 | 53 | 2705 → 1031 | 9556 |
+- Open, for the orchestrator and T-P2-69 (findings, not fixed here; out of scope):
+  1. **Run cost.** A static mutant now runs all 994 tests, about 5.5 min each (the dry run went from 46 s to 5 min 49 s). 6,827 static mutants make a full translate run infeasible, so the per-area runs should consider `ignoreStatic` or a narrowed `mutate`.
+  2. **Timeouts.** In the 20-min window, 52 of 86 per-test mutants ended Timeout (46 in `codec.ts`, covered by 9–37 tests). T-P2-65's run had 7 Timeouts in total. I suspect per-file re-evaluation under `isolate: true` together with Stryker's 30 s `timeoutMS` margin, but this is unverified. Stryker counts Timeout as detected, so these could inflate the score. Check it before trusting a score from this config.
+  3. `stryker.config.vitest.mjs` gained the `configOf`/`mutationRunOf` exports. `stryker.config.mjs` is unchanged.
