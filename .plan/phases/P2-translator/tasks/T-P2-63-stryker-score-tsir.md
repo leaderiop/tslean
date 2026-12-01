@@ -3,7 +3,7 @@ id: T-P2-63
 title: "Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45)"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf26-impl-T-P2-63
 claimed_at: 2026-12-01T07:18:12Z
 size: L
