@@ -3,7 +3,7 @@ id: T-P0-66
 title: "A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf17-impl-T-P0-66
 claimed_at: 2026-12-01T04:15:30Z
 size: S
@@ -35,8 +35,8 @@ A `this` parameter is a type annotation only (it is not an argument in JavaScrip
 
 ## Acceptance criteria
 
-- [ ] the probe above is either extracted with a two-parameter lambda (and its emitted Lean elaborates and agrees with Node on a few rows) or refused with a located code; the same for a standalone function expression with a `this` parameter
-- [ ] a front test that fails before the change
+- [x] the probe above is either extracted with a two-parameter lambda (and its emitted Lean elaborates and agrees with Node on a few rows) or refused with a located code; the same for a standalone function expression with a `this` parameter
+- [x] a front test that fails before the change
 - [ ] `pnpm check` exits 0
 
 ## Handoff log
@@ -45,3 +45,22 @@ A `this` parameter is a type annotation only (it is not an argument in JavaScrip
 
 ### 2026-09-30 · claude-reviewer-p230 · created
 - Filed by the T-P2-30 reviewer. Pre-existing (the index-free rows show it as well); not introduced by T-P2-30.
+
+### 2026-12-01T04:25Z · wf17-impl-T-P0-66 · in-progress → review
+- Did: chose "drop", not "refuse" (no new code, so no spec/ change and no CCR; `spec/components/008-tsl-diagnostics.md` and `spec/README.md` stay untouched). `lowerLambda` (`packages/front/src/lower/expr.ts`) skips a parameter named `this`. `this` is a reserved word, so only the this-parameter can have that name, and the checker allows it only first. A body that reads `this`, directly or through a nested arrow, is still refused at the read by the existing `ThisKeyword` arm (TSL-E211). New fixture `packages/front/test/fixtures/this-parameter/` and test `packages/front/test/this-parameter.test.ts` (6 tests; unit project, in-process `extractCached`, no spawn: `tests/vitest-projects.test.ts` → 7 passed).
+- Scope amendment (claim commit 27f1fc2d): touches `packages/front/test/**` narrowed to `packages/front/test/this-parameter.test.ts` + `packages/front/test/fixtures/this-parameter/**`. The glob made the claim fail V10 against open `.tasks` tasks T-TRK-15, T-FLOW-31 and T-BLT-22 (`check-plan: error: ... add it to depends_on (D-01 V10)`). It was narrowed rather than adding edges to their plans.
+- Acceptance:
+  - probe extracted with a two-parameter lambda, elaborating and agreeing with Node. Front test: `npx vitest run packages/front/test/this-parameter.test.ts` → 6 passed (everyIndexed params `[x,i]`, mapThis `[x]`, standalone `[x]`, plain `[x,i]`; each `fn` type arity equal; readsThis/arrowReadsThis refused TSL-E211 at lines 21/26). Lean: throwaway probe (private scratch script, mirrors `packages/translate/test/array-index-callbacks.test.ts`: `translate([module])` + header + `#guard` rows computed by running the fixture in Node, `lake env lean` through `processToolchain(...).elaborate`). It printed `everyIdxM (fun (x : TsLean.JsNum) (i : TsLean.JsNum) => ...`, `mapM (fun (x ...`, `let f := (fun (x ...`, then `rows 25 elaborate exit 0` (7 arrays x everyIndexed/plain/mapThis + 4 standalone). Control: one inverted expectation → `did not evaluate to true` (rejected). Pre-fix tree (guard removed): elaboration errors `cannot evaluate code because '...everyIndexed' uses 'sorry' and/or contains errors` (also mapThis, standalone). The same holds for the standalone function expression (`standalone`).
+  - front test fails before the change: guard removed → `Tests 3 failed | 3 passed` (`expected [ 'this', 'x', 'i' ] to deeply equal [ 'x', 'i' ]`).
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): no scripts/, package.json, lockfile, lakefile, toolchain, schema.ts or vitest.config change).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0; `node scripts/check-plan.mjs` → exit 0 (`572 tasks valid`, 1 warning: stale tracker on branch, by design).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 97 files, 7186 tests passed (load 2.51). Check-steps, one at a time: 71-census-freshness exit 0 (fresh); 71-tsir-determinism exit 0; 72-tsir-goldens exit 0 (51 byte-identical); 73-assumptions exit 0 (0 undeclared); 74-corpus-lean exit 0 (138 byte-identical). 75/76 not run: 74 shows the translator output is byte-identical and no Lean library or proof changed, so their inputs are unchanged.
+- Implementer mutations (`npx vitest run packages/front/test/this-parameter.test.ts`):
+  - `if (name === "this") continue` removed → 3 failed (everyIndexed, mapThis, standalone)
+  - inverted to `name !== "this"` → 4 failed (+ plain)
+  - An earlier positional form `index === 0 && name === "this"` let the "drop the index test" mutation survive (equivalent: a reserved word, only first), so the index test was removed (commit fbc450ae). No survivors.
+- `git diff --stat main...HEAD`: task file, `packages/front/src/lower/expr.ts`, `packages/front/test/this-parameter.test.ts`, `packages/front/test/fixtures/this-parameter/{input.ts,tsconfig.json}`, all inside touches. No tracker diff.
+- baseline-only: n/a (no implementer full run).
+- Filed: T-P0-71 (plan commit b54188b0 on main). A function DECLARATION's `this` parameter has the same defect (`function declThis(this: void, x)` → extracted, params `["this","x"]`, probe via `extractProgram`). The fix is in `packages/front/src/lower/module.ts`, outside touches.
+- Open: none.
+
