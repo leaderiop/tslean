@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ProjectRefused, formatDiagnostic } from "../src/corpus.ts"
+import { type LocatedDiagnostic, ProjectRefused, formatDiagnostic } from "../src/corpus.ts"
 import { runExtract } from "../src/commands/extract.ts"
 import { extractTypeValid } from "../src/pipeline/extract.ts"
 
@@ -54,7 +54,7 @@ describe("ts-lean extract: an internal error is not a refusal (T-P6-34)", () => 
     expect(code).toBe(1)
     expect(err).toEqual(["ts-lean internal error: instance naming exploded"])
     expect(out).toEqual([])
-    expect(existsSync(target)).toBe(false)
+    expect(readdirSync(scratch), "nothing written").toEqual([])
   })
 
   it("a TypeError while building the manifest exits 1 with `ts-lean internal error:`", async () => {
@@ -70,7 +70,7 @@ describe("ts-lean extract: an internal error is not a refusal (T-P6-34)", () => 
     expect(err[0]).toMatch(/^ts-lean internal error: /)
     expect(err[0]).not.toMatch(/project refused/)
     expect(out).toEqual([])
-    expect(existsSync(target)).toBe(false)
+    expect(readdirSync(scratch), "nothing written").toEqual([])
   })
 
   it("a non-Error throw is reported by its string form", async () => {
@@ -83,7 +83,7 @@ describe("ts-lean extract: an internal error is not a refusal (T-P6-34)", () => 
   })
 
   it("an injected ProjectRefused still exits 2 with its located diagnostics", async () => {
-    const diagnostic = { code: "TSL-E002", message: "strict is required", span: { file: "tsconfig.json", line: 1, column: 1 } }
+    const diagnostic: LocatedDiagnostic = { code: "TSL-E002", message: "strict is required", span: { file: "tsconfig.json", start: 0, end: 1, line: 1, column: 1 } }
     extractMock.mockRejectedValueOnce(new ProjectRefused("project refused", [diagnostic]))
     const target = join(scratch, "out")
 
@@ -92,7 +92,7 @@ describe("ts-lean extract: an internal error is not a refusal (T-P6-34)", () => 
     expect(code).toBe(2)
     expect(out).toEqual([formatDiagnostic(diagnostic)])
     expect(err).toEqual(["extract: project refused: 1 error diagnostic(s); nothing written"])
-    expect(existsSync(target)).toBe(false)
+    expect(readdirSync(scratch), "nothing written").toEqual([])
   })
 
   it("a real loader refusal (TSL-E005) still exits 2 with the projectErrors report under --json", async () => {
@@ -104,7 +104,7 @@ describe("ts-lean extract: an internal error is not a refusal (T-P6-34)", () => 
     const report = JSON.parse(out.join("\n")) as { projectErrors: readonly { code: string }[] }
     expect(report.projectErrors.map((d) => d.code)).toEqual(["TSL-E005"])
     expect(err).toEqual(["extract: project refused: 1 error diagnostic(s); nothing written"])
-    expect(existsSync(target)).toBe(false)
+    expect(readdirSync(scratch), "nothing written").toEqual([])
   })
 
   it("the output-directory refusal (staleTsirFiles) stays exit 2", async () => {
