@@ -5,12 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.8 |
+> | Revision       | 1.9 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
-> | Change History | 1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
+> | Change History | 1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: the kernel audit program behind INV-EL-003 lives in `packages/cli/src/lean/kernel-audit.ts` (the Lean toolchain module, D-07/D-12) and `scripts/check-lean-axioms.mjs` prints the findings of `auditLibrary`; no invariant changed. |
 > | Change History | 1.5 (2026-09-30): CCR-EL-170 — T-P2-43 closes GAP-EXTRACT-PROJECT-ERRORS under INV-EL-010: `ts-lean extract` and `ts-lean verify` extract through `extractTypeValid` (`packages/cli/src/corpus.ts`), which refuses the project on the front loader's project errors (TSL-E001, TSL-E002) before anything is lowered: exit 2 with the located diagnostics, nothing written (BDD-S38/S39 now assert the contract). |
@@ -180,7 +180,9 @@ drt and re-judges every level); `packages/cli/test/claims.test.ts` (the judges
 as evidence tables and the tampering rows), `packages/cli/test/verify.test.ts`
 (a theorem hand-edited to PROVEN over `sorryAx` is refused), `packages/cli/test/report.test.ts`;
 REQ-EL-012 scenarios BDD-S41 (PROVEN), BDD-S43 (`sorry` is UNPROVEN) and
-BDD-S45 (no proof, no claim).
+BDD-S45 (no proof, no claim); REQ-EL-013 scenario BDD-S51 (`ts-lean report`
+fails an `smt-analyze/4` whose summary counts an unconfirmed function as
+REFUTED, naming the re-judged count, and keeps the re-derived `unconfirmed`).
 **Related**: [BEH-EL-010](./behaviors/003-claim-levels.md), [BEH-EL-012](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)
 
 ## INV-EL-012: A solver answer is never stronger than its replay and its bound
@@ -207,7 +209,11 @@ rules over a scripted target), `packages/cli/test/analyze.test.ts` (the bench
 entry verdicts, a record saying `confirmed` with a status that did not run
 never confirms), `packages/cli/test/claims.test.ts` (`judgeSpec`); `pnpm
 check` step 90 re-judges the corpus's `smt-analyze/4` rows, including the
-intended refutation of `fixtures/apps/spec-claims.ts`. No acceptance scenario yet:
-the `ts-lean analyze` scenarios are filed as T-PS-24, which T-PS-EXIT waits
-for.
+intended refutation of `fixtures/apps/spec-claims.ts`; REQ-EL-013 scenarios
+(`features/ts_lean_analyze.feature`, the real `ts-lean analyze` on
+`fixtures/analyze-claims/`) BDD-S46 (a replay-confirmed counterexample is
+REFUTED with its witness), BDD-S47 (an unreproduced havoc counterexample is
+`unconfirmed`, never REFUTED or BOUNDED), BDD-S48 (every planned query `unsat`:
+BOUNDED at the depth), BDD-S49 (a solver timeout is `unknown`, never BOUNDED)
+and BDD-S50 (a reachable model escape is `unknown`).
 **Related**: [BEH-EL-011](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)

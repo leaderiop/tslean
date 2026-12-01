@@ -5,11 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-003 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-11-30 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.0 (2026-11-30): CCR-EL-255 — T-PS-09: BEH-EL-010..012 give ADR-EL-015 its normative statements (the five claim levels and their one judge, the untrusted solver whose counterexamples count only after replay, PROVEN only from the Lean kernel), with INV-EL-011/012 and their enforcing gates; the analyze/report scenarios are filed as T-PS-24. |
+> | Change History | 1.1 (2026-12-01): CCR-EL-257 — T-PS-24: BEH-EL-011 and the `ts-lean analyze`/`report` half of BEH-EL-010 gain their acceptance scenarios, REQ-EL-013 `features/ts_lean_analyze.feature` (BDD-F14, BDD-S46..S51), executed against the real CLI on `fixtures/analyze-claims/`; the T-PS-24 pointers are replaced by the scenario ids.<br>1.0 (2026-11-30): CCR-EL-255 — T-PS-09: BEH-EL-010..012 give ADR-EL-015 its normative statements (the five claim levels and their one judge, the untrusted solver whose counterexamples count only after replay, PROVEN only from the Lean kernel), with INV-EL-011/012 and their enforcing gates; the analyze/report scenarios are filed as T-PS-24. |
 
 The SMT lane (`@ts-lean/smt`, `ts-lean analyze`), the DRT lane
 (`ts-lean drt`), the Lean pipeline (`ts-lean verify`) and the assumption
@@ -49,6 +49,13 @@ RECOMMENDED: Independent evidence for one property is headlined by the
   or a BOUNDED is reported as a contradiction, never resolved.
 ```
 
+The user-visible contract of the `ts-lean analyze` and `ts-lean report` half of
+this behavior is REQ-EL-013 (`features/ts_lean_analyze.feature`, BDD-F14): the
+levels `ts-lean analyze` writes are the judges' (BDD-S46..S50, under BEH-EL-011),
+and `ts-lean report` fails an `smt-analyze/4` whose summary records a level its
+replay records do not support, keeping the re-derived level (BDD-S51). The
+`ts-lean verify` half is REQ-EL-012 (BDD-S41, S43, S45, under BEH-EL-012).
+
 ## BEH-EL-011: Z3 is an untrusted analyzer
 
 > **Invariant:** [INV-EL-012](../invariants.md#inv-el-012-a-solver-answer-is-never-stronger-than-its-replay-and-its-bound)
@@ -76,13 +83,17 @@ RECOMMENDED: The bench of seeded bugs (`ts-lean analyze --bench`) shows the
   confirmation path is visible as a lost refutation.
 ```
 
-This behavior has no acceptance scenario yet: its rules are enforced by the
-tests and the gate INV-EL-012 names. The @REQ-EL scenarios for `ts-lean
-analyze` (a replay-confirmed counterexample is REFUTED, an unconfirmed one is
-`unconfirmed`, an all-`unsat` spec is BOUNDED(N), a timeout or `unknown` stays
-`unknown`) and for the refusal of BEH-EL-010 are filed as T-PS-24
-(`.plan/phases/PS-smt/tasks/T-PS-24-analyze-claim-scenarios.md`); ADR-EL-015
-is not accepted before it lands (T-PS-EXIT depends on it).
+The user-visible contract of this behavior is REQ-EL-013
+(`features/ts_lean_analyze.feature`, BDD-F14), run against the real
+`ts-lean analyze` on `fixtures/analyze-claims/`: a counterexample the replay on
+the real TypeScript confirms is REFUTED with its witness (BDD-S46); a havoc
+counterexample the real TypeScript does not reproduce is `unconfirmed` with its
+reason, never REFUTED and never BOUNDED (BDD-S47); a function whose every planned
+query is `unsat` is BOUNDED at the analysis depth (BDD-S48); a solver timeout is
+`unknown`, never BOUNDED, for a function that is BOUNDED without it (BDD-S49);
+a reachable model escape is `unknown` (BDD-S50). The Lean-oracle requirement
+has no scenario (the scenarios run with `--lean-replay off`); the tests
+INV-EL-012 names enforce it.
 
 ## BEH-EL-012: PROVEN comes only from the Lean kernel
 
@@ -107,6 +118,13 @@ REQUIREMENT: A PROVEN theorem about a declaration whose fidelity is REFUTED
 The user-visible contract of this behavior is REQ-EL-012: a kernel-checked
 theorem is PROVEN (BDD-S41), a proof relying on `sorry` is reported UNPROVEN
 (BDD-S43), and a project without proofs claims no theorem (BDD-S45).
-The user-visible contract of BEH-EL-011, and of the `ts-lean analyze` and
-`ts-lean report` half of BEH-EL-010, has no scenario yet; T-PS-24 adds it,
-and the ADR-EL-015 flip at T-PS-EXIT waits for it.
+The user-visible contract of BEH-EL-011 is REQ-EL-013 BDD-S46..S50 (above).
+The `ts-lean report` half of BEH-EL-010 is REQ-EL-013 BDD-S51: an
+`smt-analyze/4` whose summary counts an unconfirmed function as REFUTED fails
+the combined verdict (exit 1) with the re-judged count named
+(`smt input: summary.refuted: recorded 2, re-judged 1`), and the combined
+document keeps the level the judges derive from the replay records
+(`unconfirmed`), never the forged one. A command's refusal to write its own
+document when `claimInvariants` rejects it is an internal-error path no CLI
+input reaches; `packages/cli/test/report.test.ts` and `verify.test.ts` reach it
+through their seams.
