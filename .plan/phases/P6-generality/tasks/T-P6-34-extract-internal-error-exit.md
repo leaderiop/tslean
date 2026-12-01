@@ -78,3 +78,23 @@ ccr: null
 - Read-first check: `extract-crash-freedom.test.ts` did not match the old fallback text; it rejects exit 2 without `projectErrors`, and an internal error now exits 1 with empty stdout, which its exit-0/1 path rejects (no summary line, `JSON.parse` of nothing), so it still tells a crash from a refusal: not amended (outside touches, no need). Its doc comment's last sentence ("an exit 2 without the project-refusal report, which is how the command reports any other error it catches") is now stale; left as an open item rather than widening touches for a comment. `scripts/tsl-census-generality.mjs` already treats exit 1 without the JSON/summary (`jsonEnd < 0`) as `extraction failed`, so a future internal error is no longer misreported there as `project refused by extract (exit 2)`.
 - Diff inside touches: `git diff --stat main...HEAD` → extract.ts, extract-internal-error.test.ts, this task file; no tracker on the branch.
 - Open: (a) stale last sentence of the `extract-crash-freedom.test.ts` header comment (cosmetic; a later task touching that file can fix it). Next: reviewer §9 / merge train.
+
+### 2026-12-01T10:40Z · wf27-rev-T-P6-34 · review (approved (train))
+- Step 1 (diff): `git diff --stat main...HEAD` → extract.ts, extract-internal-error.test.ts, this task file only (inside touches); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Only the fallback of the first `catch` changed; the `ProjectRefused` branch and the `staleTsirFiles` refusal (exit 2) are untouched; Out of scope respected. No §7 exception (a)/(b) (no scripts/, package.json, lockfile, lakefile, toolchain, schema.ts, vitest config): train applies. Deviation (crash-freedom test not amended) accepted: it never matched the old text, and probe M6 below shows it still fails on an internal error.
+- Probes at the public interface (`pnpm ts-lean extract`, rebased tree): a nonexistent tsconfig, a directory as `--project`, a malformed tsconfig → each exit 2 with located TSL-E003 / TSL-E002+E001 diagnostics and `project refused` (user errors still arrive as `ProjectRefused`, not as internal errors).
+- Step 2 (acceptance): `npx vitest run packages/cli/test/extract-internal-error.test.ts packages/cli/test/extract-crash-freedom.test.ts` → exit 0, 2 files, 15 passed; the plain-Error (exit 1, `ts-lean internal error:`) and ProjectRefused (exit 2, unchanged output) criteria are those tests, re-run here.
+- Step 3 (reviewer mutations, each applied alone and restored):
+  - M1 fallback prefix → `extract: internal error:` → killed (extract-internal-error, 4 failed)
+  - M2 `staleTsirFiles` catch `return 2` → `return 1` → killed (`the output-directory refusal … stays exit 2`)
+  - M3 fallback creates `outDir` before `return 1` → killed (3 failed, `nothing written`)
+  - M4 fallback also prints to stdout → killed (3 failed, `out` empty)
+  - M5 `ProjectRefused` branch `return 2` → `return 1` → killed (2 failed)
+  - M6 a plain Error thrown on every run inside the `try` → extract-crash-freedom.test.ts 7 failed (it still tells an internal error from a refusal)
+  - M7 (test) drop the injected rejection from the plain-Error test → killed (2 failed: the injection is load-bearing)
+  - Survivors: none.
+- Step 4 (cheap gates, rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (584 tasks valid, 9 warnings: stale tracker, by design on a branch, and other tasks' active overlaps); `npx vitest run tests/vitest-projects.test.ts` → 7 passed (new test spawns nothing, no SPAWNING_TESTS entry needed). No generator output can change.
+- Step 5 (pre-merge gate, rebased onto main 15da21b0): R4: no regenerated artifact listed, nothing to regenerate. `npx vitest run packages/cli` → exit 0, 28 files, 851 passed (loadavg 34.20 after). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `--step 88-census-generality-fresh` → exit 0.
+- `pnpm check` exits 0: left to the merge train (§9.1), not run by the reviewer.
+- Open (non-blocking, for a later task): (a) the implementer's open item, the stale last sentence of the `extract-crash-freedom.test.ts` header comment; (b) a front error whose message already starts with `ts-lean internal error:` (e.g. `assertWellScoped`, packages/front/src/tsir-scope.ts) is now printed with the prefix twice (`ts-lean internal error: ts-lean internal error: ill-scoped TSIR …`), cosmetic; (c) pre-existing: `EXTRACT_HELP` exit 2 does not list the output-directory refusal (the doc comment now does).
+- Verdict: approved (train)
+train: ready
