@@ -3,7 +3,7 @@ id: T-P6-35
 title: "A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf27-impl-T-P6-35
 claimed_at: "2026-12-01T09:03:53Z"
 size: S
@@ -26,7 +26,7 @@ ccr: CCR-EL-271
 
 # T-P6-35 — instance ids cannot collide with user declarations
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-28's review (wf24, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -48,7 +48,7 @@ Two different declarations never share a `DeclId`. A monomorphised instance is n
 
 - [x] `npx vitest run packages/front/test/instance-id-user-collision.test.ts` → exit 0, and the test fails on main
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `scripts/gen-corpus-lean.mjs --check` → pass (or regenerated with the reason)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -137,3 +137,9 @@ Two different declarations never share a `DeclId`. A monomorphised instance is n
 - Open (for the orchestrator to file, not this task): two destructuring declarations of one module give two outcome rows with the same decl `v:<rel>#anonymous` (`lower/module.ts`).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-01T10:28Z · wf27-train-1 · review → done
+- Merge train wf27-train-1 (PROTOCOL §9.1), carrying T-P6-34 then T-P6-35, stacked on main d3fa4486 by cherry-pick, both applied cleanly. Position 2 of 2 (on top of T-P6-34).
+- R4: no carried task lists a regenerated artifact; nothing regenerated (the full gate's generator steps 72/74/77 and verify digest test passed on the stack).
+- full gate: train wf27-train-1, `pnpm check` exit 0 on the stack top f6b24d0d (93 steps, run-check: all steps passed; vitest 3 failed | 12456 passed, the 3 failures being the KNOWN-FAILURE evaluate-decision.differential tests; baseline-only: yes). Load at start 21.68, 13.74 at the end. main did not move during the gate.
+- Ticked "`pnpm check` exits 0"; status done.
