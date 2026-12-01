@@ -511,9 +511,9 @@
     {
       "source": "DecisionCache.ts",
       "declared": 9,
-      "extracted": 0,
+      "extracted": 1,
       "typeOnly": 2,
-      "refused": 7,
+      "refused": 6,
       "advisory": 0,
       "loc": 575,
       "refusals": [
@@ -527,12 +527,6 @@
           "decl": "t:packages/core/src/DecisionCache.ts#DecisionCacheShape",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/DecisionCache.ts#CACHE_OUTCOMES_BY_OUTCOME",
-          "codes": [
-            "TSL-E244"
           ]
         },
         {
@@ -1748,9 +1742,9 @@
     {
       "source": "Lifecycle.ts",
       "declared": 13,
-      "extracted": 0,
+      "extracted": 1,
       "typeOnly": 0,
-      "refused": 13,
+      "refused": 12,
       "advisory": 0,
       "loc": 305,
       "refusals": [
@@ -1782,12 +1776,6 @@
           "decl": "v:packages/core/src/Lifecycle.ts#evaluationDurationMillis",
           "codes": [
             "TSL-E401"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Lifecycle.ts#EVALUATION_ERROR_TAGS_BY_TAG",
-          "codes": [
-            "TSL-E244"
           ]
         },
         {
@@ -4954,12 +4942,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 47,
+    "extractedTotal": 49,
     "typeOnlyTotal": 248,
-    "refusedTotal": 691,
+    "refusedTotal": 689,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0477,
+    "extractionRate": 0.0497,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -5014,10 +5002,6 @@
         "count": 7
       },
       {
-        "code": "TSL-E244",
-        "count": 7
-      },
-      {
         "code": "TSL-E305",
         "count": 7
       },
@@ -5031,6 +5015,10 @@
       },
       {
         "code": "TSL-E116",
+        "count": 5
+      },
+      {
+        "code": "TSL-E244",
         "count": 5
       },
       {
@@ -5164,11 +5152,10 @@
       {
         "source": "DecisionCache.ts",
         "legacyExtracted": 5,
-        "newExtracted": 0,
+        "newExtracted": 1,
         "newRefusedCodes": [
           "TSL-E108",
           "TSL-E118",
-          "TSL-E244",
           "TSL-E401",
           "TSL-E402"
         ]
@@ -5396,12 +5383,11 @@
       {
         "source": "Lifecycle.ts",
         "legacyExtracted": 4,
-        "newExtracted": 0,
+        "newExtracted": 1,
         "newRefusedCodes": [
           "TSL-E103",
           "TSL-E108",
           "TSL-E118",
-          "TSL-E244",
           "TSL-E251",
           "TSL-E401"
         ]

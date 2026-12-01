@@ -16,6 +16,7 @@ touches:
   - "packages/front/test/fixtures/module-statements/**"
   - "spec/components/005-tsir-v0.md"
   - "spec/README.md"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
