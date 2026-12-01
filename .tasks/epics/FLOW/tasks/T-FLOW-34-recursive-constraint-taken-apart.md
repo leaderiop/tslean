@@ -3,7 +3,7 @@ id: T-FLOW-34
 title: "A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation"
 phase: FLOW
 lane: front
-status: claimed
+status: in-progress
 owner: wf17-impl-T-FLOW-34
 claimed_at: 2026-12-01T01:33:31Z
 size: M
