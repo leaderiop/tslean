@@ -1,4 +1,4 @@
-import { idName, isPrimitiveType, typeTable, walkExpr, walkStmts, type DeclId, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TypeTable } from "@ts-lean/tsir"
+import { idName, isPrimitiveType, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, type FlowSource } from "@ts-lean/tsir/builtins"
 import { freshnessWitness, isUniquelyOwned } from "../value-sources.ts"
 
@@ -126,9 +126,9 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
   const functions = new Map<string, { readonly mutatesParams: readonly string[] }>()
   const constants = new Map<string, TsirExpr>()
   const externals = new Map<string, string>()
-  const decls = []
+  const decls: TsirTypeDecl[] = []
   for (const module of program.modules) {
-    decls.push(...module.types)
+    pushAll(decls, module.types)
     for (const fn of module.functions) functions.set(fn.id, { mutatesParams: fn.effects.mutatesParams })
     for (const constant of module.constants) constants.set(constant.id, constant.value)
     for (const external of module.externals) {
