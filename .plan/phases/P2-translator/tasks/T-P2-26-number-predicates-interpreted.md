@@ -38,6 +38,11 @@ touches:
   - "packages/cli/test/lean-scenarios.test.ts"
   - "packages/cli/test/pipeline.test.ts"
   - ".reports/tsl/verify/report.json"
+  - "scripts/check-builtin-ids.mjs"
+  - "tests/check-builtin-ids.test.ts"
+  - "spec/components/006-jsnum-semantics.md"
+  - "spec/README.md"
+  - ".plan/CONVENTIONS.md"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-011]
 evidence: []

@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.1 |
-> | Effective Date | 2026-09-27 |
+> | Revision | 1.2 |
+> | Effective Date | 2026-12-01 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.2 (2026-12-01): CCR-EL-265 — T-P2-26: §4 names the call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` as `FormId`s of the built-in catalogue (`packages/tsir/src/builtins/forms.ts`), which the translator interprets onto the `JsNum` predicates of the §4 rows instead of opaque externals; the safe-integer predicate has no form and stays an opaque external. Check-step 83 (`scripts/check-builtin-ids.mjs`, rule (b)) reads §4 as one of its specification sources. The normative rows are unchanged. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-105 — §8 rewritten as the model's justification-and-trust record: the IEEE-domain exactness lemma stated precisely with its representability/correct-rounding proof sketch, the explicit TCB declaration (risk R-15, ASSUMED in every relying report), the scope limits excluding division, remainder, and bitwise rows, the deterministic boundary-grid evidence `.reports/tsl/jsnum/boundary-grid.json` (363 Node rows at ±2^53, ±(2^53−1), ±2^52, 2^52±1), and the two grid-caught model defects kept as regression guards. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-101 — The `JsNum` domain, input boundary, operator semantics, model failures, signed-zero policy, and refused operations are established by CCR-EL-101. |
 
@@ -157,6 +158,13 @@ future refinement of that constructor.
 | `Number.isFinite(a)` | true for `int` and `frac`; false for NaN and infinities. |
 | `Number.isNaN(a)` | true exactly for `nan`. |
 | `typeof a` | always the string `"number"`. |
+
+The call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` are
+`FormId`s of the built-in catalogue (CCR-EL-265): applied to one plain
+`number` argument, the translator interprets each onto the `JsNum` predicate
+of its row above. These predicates do not coerce (`Number.isFinite("5")` is
+false), so an argument of any other type stays an opaque external. The
+safe-integer predicate has no call form yet and stays an opaque external.
 
 ## 5. Conversion and display
 

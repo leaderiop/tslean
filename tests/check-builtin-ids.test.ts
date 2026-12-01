@@ -1133,6 +1133,33 @@ describe("built-in id gate (scripts/check-builtin-ids.mjs, check step 83)", () =
     expect(red.stderr).toMatch(new RegExp(`${SPEC_014}:\\d+: form-id: \`Array\\.flatten\``))
   })
 
+  it("rule (b): EL-COMP-006 §4 names the Number predicate forms, both ways (T-P2-26)", () => {
+    const SPEC_006 = "spec/components/006-jsnum-semantics.md"
+    expect(SPEC_SOURCES.map((s: { file: string }) => s.file)).toContain(SPEC_006)
+    const root = sandbox()
+    expect(gate(root).status).toBe(0)
+    const spec = join(root, SPEC_006)
+    const text = readFileSync(spec, "utf8")
+    const paragraph = "The call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` are"
+    expect(text).toContain(paragraph)
+    // the table row `Number.isNaN(a)` does not name the form: only the call-forms paragraph does
+    writeFileSync(spec, text.replace(paragraph, "The call forms `Number.isInteger`, `Number.isFinite` and isNaN are"))
+    const unnamed = gate(root)
+    expect(unnamed.status).toBe(1)
+    expect(unnamed.stderr).toMatch(new RegExp(`${FORMS}:\\d+: form-id: FormId \`Number\\.isNaN\` is named in none of .*${SPEC_006}`))
+    // a backticked Number.isSafeInteger in the call-forms paragraph claims a form the catalogue does not have
+    writeFileSync(spec, text.replace(paragraph, "The call forms `Number.isInteger`, `Number.isFinite`, `Number.isSafeInteger` and `Number.isNaN` are"))
+    const claimed = gate(root)
+    expect(claimed.status).toBe(1)
+    expect(claimed.stderr).toMatch(new RegExp(`${SPEC_006}:\\d+: form-id: \`Number\\.isSafeInteger\` is a call form of the specification but not a FormId`))
+    // the same paragraph outside §4 is not read
+    const moved = text.replace(paragraph, "The call forms isInteger, isFinite and isNaN are").replace("## 5. Conversion and display", `## 5. Conversion and display\n\n${paragraph} call forms.\n`)
+    writeFileSync(spec, moved)
+    const outside = gate(root)
+    expect(outside.status).toBe(1)
+    expect(outside.stderr).toContain("3 finding(s)")
+  })
+
   it("rule (b): a sibling section of the same level is not read", () => {
     const forms = [{ id: "Array.map", line: 1 }, { id: "Math.max", line: 2 }]
     const text = ["### 6.3 Rows", "", "`Math.max` is a call form.", "", "### 6.4 Other", "", "`Array.map` is a call form.", ""].join("\n")

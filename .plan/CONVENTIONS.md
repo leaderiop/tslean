@@ -47,7 +47,7 @@ Match the surrounding code. When this file is silent, follow the repo's existing
 - Component doc file numbers (`spec/components/0NN-*`) are ordering hints; the identifier is `SPEC-EL-<slug>` (EL-PROC-01 §2). This plan reserves 005 tsir-v0 · 006 jsnum · 007 ownership · 008 tsl-diagnostics · 009 drt-encoding · 010 smt-analyzer · 011 effect-adapter · 012 jsstring · 013 tsl-report · 014 jsarray · 015 jscollections · 016 construct-coverage.
 - New DoD merge-gate rows are numbered from **14** upward (the planned-gates table reserves 8–13; CC-P7).
 - ADRs follow template T-5; the title **is** the decision sentence.
-- A built-in call form (`FormId`, `packages/tsir/src/builtins/forms.ts`) is named in backticks in EL-COMP-014 §6.3, EL-COMP-015 or EL-COMP-012 §6, and a call form those texts name is a `FormId` (`scripts/check-builtin-ids.mjs`, check step 83).
+- A built-in call form (`FormId`, `packages/tsir/src/builtins/forms.ts`) is named in backticks in EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 or EL-COMP-006 §4, and a call form those texts name is a `FormId` (`scripts/check-builtin-ids.mjs`, check step 83).
 
 ## 5. Diagnostics (refusal codes)
 

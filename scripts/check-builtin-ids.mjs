@@ -61,7 +61,8 @@
  *       character arithmetic, `eval`-built text, `s += "es/"` across statements, and other string methods on a literal.
  *     The assembled-text check does not run inside `packages/tsir/src/builtins/**`, which spells ids on purpose.
  * (b) `form-id`: `FORM_IDS` (`packages/tsir/src/builtins/forms.ts`) and the specifications agree both ways. Every
- *     `FormId` is named in backticks in EL-COMP-014 §6.3, EL-COMP-015 or EL-COMP-012 §6 (`Array.<member>[:variant]`
+ *     `FormId` is named in backticks in EL-COMP-014 §6.3, EL-COMP-015, EL-COMP-012 §6 or EL-COMP-006 §4 (the `Number`
+ *     predicates, T-P2-26) (`Array.<member>[:variant]`
  *     in a table row stands for each backticked member name of that row's first cell); every backticked token of
  *     those texts that is a call form (a token shaped `<Owner>.<member>[:variant]` whose owner has a `FormId`, in
  *     a `Form` / `FormId`s table column or in a paragraph about "call form"s) is a `FormId`.
@@ -82,6 +83,7 @@ export const SPEC_SOURCES = [
   { file: "spec/components/014-jsarray-semantics.md", heading: /^###\s+6\.3\b/ },
   { file: "spec/components/015-jscollections-semantics.md", heading: null },
   { file: "spec/components/012-jsstring-semantics.md", heading: /^##\s+6\.\s/ },
+  { file: "spec/components/006-jsnum-semantics.md", heading: /^##\s+4\.\s/ },
 ]
 const BUILTINS_DIR = "packages/tsir/src/builtins/"
 const SOURCE = /\.(?:ts|mts|tsx)$/
@@ -1036,6 +1038,15 @@ export function selfTest() {
   expect("b: a spec form that is not a FormId", formSpecFindings("forms.ts", forms, sources(spec.replace("`Math.max` is", "`Math.max` and `Math.nope` are"))).length, 1)
   expect("b: text after the section is not read", formSpecFindings("forms.ts", forms, sources(spec)).length, 0)
   expect("b: missing source", formSpecFindings("forms.ts", forms, [{ file: "s.md", heading: null, text: undefined }]).length > 0, true)
+  // EL-COMP-006 §4 shape (T-P2-26): its table's `JavaScript form` column holds `Number.isNaN(a)`, which neither names nor
+  // claims a form; the call-forms paragraph does both, so a backticked form there that is not a `FormId` is a finding.
+  const numForms = [{ id: "Number.isNaN", line: 1 }]
+  const num = ["## 4. Predicates", "", "| JavaScript form | Rule |", "| --- | --- |", "| `Number.isNaN(a)` | t |", "| `Number.isSafeInteger(a)` | s |", "", "The call form `Number.isNaN` is a `FormId`.", "", "## 5. Next", ""].join("\n")
+  const numSources = (text) => [{ file: "n.md", heading: /^##\s+4\.\s/, text }]
+  expect("b: a number predicate named by its call-forms paragraph", formSpecFindings("forms.ts", numForms, numSources(num)).length, 0)
+  expect("b: a table row's call expression does not name the form", formSpecFindings("forms.ts", numForms, numSources(num.replace("The call form `Number.isNaN` is", "The call form is"))).length, 1)
+  expect("b: a backticked non-FormId in the call-forms paragraph", formSpecFindings("forms.ts", numForms, numSources(num.replace("`Number.isNaN` is a", "`Number.isNaN` and `Number.isSafeInteger` are"))).length, 1)
+  expect("b: EL-COMP-006 §4 is a source", SPEC_SOURCES.some((s) => s.file === "spec/components/006-jsnum-semantics.md" && s.heading.test("## 4. Comparison, equality, and numeric predicates")), true)
   expect("b: parseFormIds", parseFormIds(`export const FORM_IDS = [\n  "A.b",\n  "A.c:d",\n] as const\n`).map((f) => `${f.id}@${f.line}`).join(), "A.b@2,A.c:d@3")
   return failures
 }
