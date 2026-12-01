@@ -3,16 +3,17 @@ id: T-P0-66
 title: "A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-P0-66
+claimed_at: 2026-12-01T04:15:30Z
 size: S
 priority: normal
 depends_on: []
 human_gate: null
 touches:
   - "packages/front/src/lower/expr.ts"
-  - "packages/front/test/**"
+  - "packages/front/test/this-parameter.test.ts"
+  - "packages/front/test/fixtures/this-parameter/**"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-M2]
