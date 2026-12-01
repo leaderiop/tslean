@@ -192,15 +192,48 @@ function compilerOptionAssumptions(
   return assumptions
 }
 
-function strictOptionError(options: CompilerOptions, tsconfig: string, repoRoot: string): ProjectError | undefined {
-  if (options.strict === true) return undefined
-  return {
+/** The TypeScript strict family: every option `strict: true` turns on, sorted. ADR-EL-006 clause (a): TSIR soundness
+ * rests on each of them, so the project gate reads each one's effective value (T-P6-26). `alwaysStrict` stays in the
+ * family although TypeScript 7 already rejects `alwaysStrict: false` (TS5108). */
+export const STRICT_FAMILY_FLAGS = [
+  "alwaysStrict",
+  "noImplicitAny",
+  "noImplicitThis",
+  "strictBindCallApply",
+  "strictBuiltinIteratorReturn",
+  "strictFunctionTypes",
+  "strictNullChecks",
+  "strictPropertyInitialization",
+  "useUnknownInCatchVariables",
+] as const
+
+export type StrictFamilyFlag = (typeof STRICT_FAMILY_FLAGS)[number]
+
+/** The compiler's reading of a strict-family flag: on when set `true`, or unset while `strict` is `true`. */
+function strictFlagEnabled(options: CompilerOptions, flag: StrictFamilyFlag): boolean {
+  const value = (options as Readonly<Record<string, unknown>>)[flag]
+  return value === undefined ? options.strict === true : value === true
+}
+
+/** TSL-E002 at the tsconfig: `strict` is off, or `strict` is on and a strict-family flag is turned off (one
+ * diagnostic per such flag, in the family's sorted order). */
+function strictOptionErrors(options: CompilerOptions, tsconfig: string, repoRoot: string): ReadonlyArray<ProjectError> {
+  if (options.strict !== true) {
+    return [{
+      code: "TSL-E002",
+      category: "error",
+      message: "Required compiler option missing: strict must be enabled.",
+      span: configSpan(tsconfig, repoRoot),
+      hint: "Enable strict and every required strictness option in tsconfig.json.",
+    }]
+  }
+  return STRICT_FAMILY_FLAGS.filter((flag) => !strictFlagEnabled(options, flag)).map((flag): ProjectError => ({
     code: "TSL-E002",
     category: "error",
-    message: "Required compiler option missing: strict must be enabled.",
+    message: `Required compiler option disabled: ${flag} is turned off, but ts-lean requires every option strict enables.`,
     span: configSpan(tsconfig, repoRoot),
-    hint: "Enable strict and every required strictness option in tsconfig.json.",
-  }
+    hint: `Remove "${flag}": false from tsconfig.json (strict enables it).`,
+  }))
 }
 
 /** At most this many offending files are named in the TSL-E005 message (the rest are counted). */
@@ -333,14 +366,14 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const diagnosticsMs = performance.now() - diagnosticsStarted
     const outside = outsideRootFiles(sourceFiles, opened.rootFiles, repoRoot)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
-    const strictError = strictOptionError(options, tsconfig, repoRoot)
+    const strictErrors = strictOptionErrors(options, tsconfig, repoRoot)
     const loaded: LoadedProject = {
       program,
       adapter,
       sourceFiles,
       errors: [
         ...outsideError,
-        ...(strictError === undefined ? [] : [strictError]),
+        ...strictErrors,
         ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>

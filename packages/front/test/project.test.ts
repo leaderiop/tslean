@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { partitionDiagnostics, withProject } from "../src/project.ts"
+import { STRICT_FAMILY_FLAGS, partitionDiagnostics, withProject } from "../src/project.ts"
 import { API } from "typescript/unstable/sync"
 import {
   DiagnosticCategory,
@@ -120,6 +120,103 @@ describe("TypeScript project loader", () => {
     expect(summary.assumptions.map(({ id }) => id)).toEqual([
       "a:compilerOption:noUncheckedIndexedAccess",
       "a:compilerOption:exactOptionalPropertyTypes",
+    ])
+  })
+
+  // ADR-EL-006 clause (a), T-P6-26: `strict: true` is not enough; every flag `strict` turns on must stay on.
+  // The membership pin is the one place the family is restated: dropping a flag from the gate's constant fails here.
+  it("lists the TypeScript strict family, sorted", () => {
+    expect([...STRICT_FAMILY_FLAGS]).toEqual([
+      "alwaysStrict",
+      "noImplicitAny",
+      "noImplicitThis",
+      "strictBindCallApply",
+      "strictBuiltinIteratorReturn",
+      "strictFunctionTypes",
+      "strictNullChecks",
+      "strictPropertyInitialization",
+      "useUnknownInCatchVariables",
+    ])
+  })
+
+  it.each([...STRICT_FAMILY_FLAGS])("refuses %s turned off under strict: true with TSL-E002 naming it", (flag) => {
+    const project = temporaryProject("export const value = 1\n", { strict: true, [flag]: false, noEmit: true, types: [] })
+    const errors = withProject(project, ({ errors }) => errors)
+
+    const strictErrors = errors.filter(({ code }) => code === "TSL-E002")
+    expect(strictErrors).toEqual([
+      expect.objectContaining({
+        code: "TSL-E002",
+        category: "error",
+        message: `Required compiler option disabled: ${flag} is turned off, but ts-lean requires every option strict enables.`,
+        span: expect.objectContaining({ file: "tsconfig.json", line: 1, column: 1 }),
+        hint: `Remove "${flag}": false from tsconfig.json (strict enables it).`,
+      }),
+    ])
+    // TypeScript 7 itself rejects `alwaysStrict: false` (TS5108); the gate names it anyway.
+    expect(errors.filter(({ code }) => code !== "TSL-E002").map(({ typescriptCode }) => typescriptCode))
+      .toEqual(flag === "alwaysStrict" ? [5108] : [])
+  })
+
+  it("accepts strict: true with every strict-family flag unset or explicitly on", () => {
+    const unset = temporaryProject("export const value = 1\n", { strict: true, noEmit: true, types: [] })
+    const on = temporaryProject("export const value = 1\n", {
+      strict: true,
+      ...Object.fromEntries(STRICT_FAMILY_FLAGS.filter((flag) => flag !== "alwaysStrict").map((flag) => [flag, true])),
+      noEmit: true,
+      types: [],
+    })
+
+    expect(withProject(unset, ({ errors }) => errors)).toEqual([])
+    expect(withProject(on, ({ errors }) => errors)).toEqual([])
+  })
+
+  it("names every strict-family flag turned off, one TSL-E002 each, in the family's sorted order", () => {
+    const project = temporaryProject("export const value = 1\n", {
+      strict: true,
+      useUnknownInCatchVariables: false,
+      noImplicitAny: false,
+      noEmit: true,
+      types: [],
+    })
+    const errors = withProject(project, ({ errors }) => errors)
+
+    expect(errors.map(({ code, message }) => [code, message.split(":")[1]?.trim().split(" ")[0]])).toEqual([
+      ["TSL-E002", "noImplicitAny"],
+      ["TSL-E002", "useUnknownInCatchVariables"],
+    ])
+  })
+
+  it("keeps the single strict message when strict itself is off, whatever the family flags say", () => {
+    const project = temporaryProject("export const value = 1\n", {
+      strict: false,
+      strictNullChecks: true,
+      noImplicitAny: false,
+      noEmit: true,
+      types: [],
+    })
+    const errors = withProject(project, ({ errors }) => errors)
+
+    expect(errors).toEqual([
+      expect.objectContaining({ code: "TSL-E002", message: "Required compiler option missing: strict must be enabled." }),
+    ])
+  })
+
+  // The P6 judge-panel probe (.tmp/p6dec/sncexp): before T-P6-26 this project extracted ("1 declarations,
+  // 1 extracted", a `null` branch under a `num` result) and only the translator's TSL-E512 caught it.
+  it("refuses the strictNullChecks: false repro at the project gate", () => {
+    const repoRoot = repositoryRoot()
+    const errors = withProject(
+      { tsconfig: "packages/front/test/fixtures/strict-family/repro/tsconfig.json", repoRoot },
+      ({ errors }) => errors,
+    )
+
+    expect(errors).toEqual([
+      expect.objectContaining({
+        code: "TSL-E002",
+        message: expect.stringContaining("strictNullChecks"),
+        span: expect.objectContaining({ file: "packages/front/test/fixtures/strict-family/repro/tsconfig.json" }),
+      }),
     ])
   })
 
