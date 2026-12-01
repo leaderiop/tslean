@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/mono.ts"
   - "packages/front/src/extract.ts"
   - "spec/README.md"
+  - "fixtures/README.md"
   - "packages/front/test/instance-id-user-collision.test.ts"
   - "packages/front/test/fixtures/instance-id-user-collision/**"
   - "spec/components/008-tsl-diagnostics.md"
