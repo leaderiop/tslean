@@ -33,6 +33,7 @@ touches:
   - ".plan/reports/P2-proof-port/T-P2-26.md"
   - ".reports/tsl/drt/pr.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/cli/test/verify.test.ts"
   - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2, TSL-E3]
 adrs: [ADR-EL-011]

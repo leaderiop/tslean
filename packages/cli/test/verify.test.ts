@@ -160,11 +160,11 @@ describe("ts-lean verify on the corpus (T-P2-10)", () => {
     const provenance = report.theorems.filter((t) => t.name.startsWith("TsLeanProofs.PermissionProvenance.") && t.about.length > 0)
     expect(provenance.length).toBeGreaterThan(0)
     for (const t of provenance) expect(t.assumptions).toContain("d:fixture.apps/permission-provenance.ts")
-    for (const [constant, n] of [["Specs", 1]] as const) {
-      const using = report.theorems.filter((t) => t.hypotheses.some((h) => h.register?.endsWith(`.${constant}`) === true))
-      expect(using.length, constant).toBeGreaterThanOrEqual(n)
-      for (const t of using) expect(t.assumptions.some((a) => a.endsWith(`.${constant}`))).toBe(true)
-    }
+    // T-P2-26: `Number.isInteger/isFinite/isNaN` are interpreted, so no corpus theorem carries an external hypothesis any
+    // more (NumberGuardErasure's `Specs` is deleted). How such a hypothesis is registered and carried into a theorem's
+    // assumptions stays covered by the `project-external-hypothesis` scenario (`pipeline.test.ts`).
+    expect(report.theorems.filter((t) => t.hypotheses.some((h) => h.kind === "external")).map((t) => t.name)).toEqual([])
+    expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.NumberGuardErasure.Specs")
     // An input precondition is a premise of the statement, not an assumption.
     expect(report.assumptions.map((a) => a.id)).not.toContain("h:TsLeanProofs.PermissionKey.colonFree")
     // Refused declarations are reported, never absent, and have no theorem.
