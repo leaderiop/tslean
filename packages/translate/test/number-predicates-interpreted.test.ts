@@ -2,6 +2,7 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { builtinRef, builtinRow, selectForm } from "@ts-lean/tsir/builtins"
+import type { TypeResolver } from "@ts-lean/tsir/builtins"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { FACADE } from "../src/facade.ts"
 import { translate } from "../src/translation.ts"
@@ -54,7 +55,7 @@ describe("Number.isInteger/isFinite/isNaN are interpreted library calls (T-P2-26
     for (const member of ["isInteger", "isFinite", "isNaN"] as const) {
       const row = builtinRow(builtinRef(`lib:es/NumberConstructor#${member}`)!)
       expect(row.forms.map((f) => f.id), member).toEqual([`Number.${member}`])
-      const types = { resolve: (t: never) => t }
+      const types: TypeResolver = { resolve: (t) => t }
       const judged = (args: unknown[]) => selectForm(row, { receiver: null, args: args as never, result: { k: "bool" } }, types)
       expect(judged([{ k: "num" }]).k, member).toBe("form")
       expect(judged([{ k: "lit", value: 3 }]).k, member).toBe("form")
