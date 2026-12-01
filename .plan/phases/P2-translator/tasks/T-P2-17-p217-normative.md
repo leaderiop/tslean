@@ -3,7 +3,7 @@ id: T-P2-17
 title: "Normative layer for P2 ADRs"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P2-17
 claimed_at: 2026-12-01T06:52:01Z
 size: S
