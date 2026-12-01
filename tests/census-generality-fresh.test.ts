@@ -1,5 +1,6 @@
 // T-TRK-40 (D-14): check-step 88 holds the committed generality census to a fresh run of its generator.
-// The spawn is injected: no real census runs here, so this file is not a SPAWNING_TESTS entry.
+// The spawn is injected and no real census runs here, but the file is still a SPAWNING_TESTS entry: it imports a step
+// module that reaches `node:child_process`, and tests/vitest-projects.test.ts rule (d) classifies by that import.
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
