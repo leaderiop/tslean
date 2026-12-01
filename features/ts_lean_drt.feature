@@ -52,6 +52,7 @@ Feature: Differential random testing gate of the `ts-lean drt` CLI
       Then the drt exit status is 0
       And the drt report counts 30 cases, 0 agreeing and 30 outside the model as "fail:unsupported"
       And the drt report warns that the declaration has no agreeing case
+      And the drt report warns that 100 % of the declaration's cases are outside the model
       When drt runs it with 30 cases against that oracle, pinned to the first report
       Then the drt exit status is 1
       And stdout names the outside drift of the declaration: "fail:unsupported" pinned 0, now 30

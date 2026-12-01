@@ -306,8 +306,15 @@ export const drtSteps = defineSteps<World>(({ Given, When, Then }) => {
   })
 
   Then("the drt report warns that the declaration has no agreeing case", function* () {
-    const w = report().warnings.filter((x) => x.includes(target()))
-    assert.ok(w.length > 0, JSON.stringify(report().warnings))
+    // Not the out-of-model ratio warning, which a declaration with some agreeing cases can carry too.
+    const w = report().warnings.filter((x) => x.startsWith(`${target()}: no case agreed`))
+    assert.equal(w.length, 1, JSON.stringify(report().warnings))
+    assert.ok(last().stdout.includes(`drt: warning: ${w[0]}`), last().stdout)
+  })
+
+  Then("the drt report warns that {int} % of the declaration's cases are outside the model", function* (percent: number) {
+    const w = report().warnings.filter((x) => x.startsWith(`${target()}: ${percent} % of the cases are outside the model`))
+    assert.equal(w.length, 1, JSON.stringify(report().warnings))
     assert.ok(last().stdout.includes(`drt: warning: ${w[0]}`), last().stdout)
   })
 
