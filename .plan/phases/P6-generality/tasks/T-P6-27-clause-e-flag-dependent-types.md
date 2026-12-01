@@ -3,7 +3,7 @@ id: T-P6-27
 title: "Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf18-impl-T-P6-27
 claimed_at: 2026-12-01T06:30:17Z
 size: L
@@ -307,3 +307,13 @@ H-14 clause (e) (ADR-EL-006 amendment, T-P6-25). Today `packages/front/src/proje
 - Tree reviewed: 8a3109b2 (rebased onto d5661b5a).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T09:40Z · wf25-train-1 · review → in-progress (changes requested: train wf25-train-1 red)
+- Train: wf25-train-1 (PROTOCOL §9.1), boarded alone at branch head d13ceb19; stacked by cherry-pick onto `main` d3fa4486 (T-P4-09 had landed). Two conflicts, both in the append-only `spec/README.md` Change History cell (§8): T-P4-09's CCR-EL-269 entry is 1.267, so this task's CCR-EL-266 entry was kept above it as 1.268 and the Revision bumped to 1.268 (in this branch's next rebase, resolve the same way). Stack head 806fad5f. R4 on the stack: TSIR goldens (51), Lean corpus (138), digest (`verify` verdict pass, 583 PROVEN) and generality census `--check` all byte-identical; no regeneration commit.
+- Full gate: `pnpm check` on 806fad5f (load 21.31 at start) → exit 1, **not baseline-only**: `run-check: 1 check step(s) failed: check:json-get-by-path+JsonGetByPath` (the gate stops after the legacy steps, 40 steps run).
+- Changes requested:
+  - [ ] F1. `fixtures/apps/json-get-by-path.ts:43` now reads `const part = parts[i]!`; the legacy pipeline's v0 extractor refuses it: `node --experimental-strip-types src/cli.ts check fixtures/apps/json-get-by-path.ts --proof proof/Proof/JsonGetByPath.lean` → `extract: E026 43:20 expression kind "NonNullExpression" is not in the v0 dialect: "parts[i]!"`, exit 1. On `main`'s fixture the same command → status PROVEN, gate pass (verified by checking out main's file in the stack worktree; so this is the task's, not baseline). check-step 14-determinism also moves this fixture from "deterministic" to "deterministic refusal". The §7/§9 pre-merge gates did not catch it because they ran only the check-steps 49+ and package suites, not the legacy `check:*` steps that read `fixtures/apps/**`.
+  - [ ] F2. The same applies to `fixtures/apps/simplify-policy.ts:118` (`flattened[0]!`): `src/cli.ts extract` → `E026 ... "flattened[0]!"`, exit 1 (main's file → exit 0). It is not a `pnpm check` step today (it is in `scripts/pilot-evidence-pack.mjs`, INV-PILOT-034), but the legacy proof `proof/Proof/SimplifyPolicy.lean` and the pilot pack depend on it extracting.
+  - Fix direction (the implementer's call, within touches; §11 rule 3: `src/` and `proof/Proof/` are legacy, not in touches): rewrite the two reads without `!` in a form both the v0 dialect and `tsc` with `noUncheckedIndexedAccess` accept (e.g. a narrowing guard), then re-run the TSIR/Lean/digest generators, `check:json-get-by-path+JsonGetByPath` and `14-determinism` (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`), `node scripts/check-fixture-types.mjs`, and `node scripts/pilot-evidence-pack.mjs` if cheap.
+- Evidence: stack worktree log `.tmp/full-check.log` (removed with the worktree; the failing lines are quoted above).
+- Not merged; the branch head is unchanged by the train (the stacked commits were not written back). Next: implementer fixes F1/F2, then a reviewer re-boards it with `train: ready`.
