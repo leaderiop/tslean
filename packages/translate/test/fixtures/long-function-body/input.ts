@@ -5765,6 +5765,71 @@ export function lastloop20(x: number): number {
   return s
 }
 
+export function retnocarry20(x: number): number {
+  let s = x
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 40) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 38) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 36) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 34) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 32) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 30) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 28) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 26) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 24) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 22) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 20) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 18) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 16) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 14) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 12) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 10) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 8) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 6) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 4) { return j + 100 }
+  }
+  for (let j = 0; j < 2; j++) {
+    if (j + s > 2) { return j + 100 }
+  }
+  return s
+}
+
 export function shadow3(x: number): number {
   const discard = x
   const Functor = x + 1

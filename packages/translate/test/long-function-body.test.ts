@@ -75,6 +75,8 @@ const FAMILIES: Readonly<Record<string, (n: number) => string>> = {
   whilebrk: (n) => `  let s = x\n${repeat(n, (i) => `  while (true) {\n    if (s >= ${i}) { break }\n    s = s + 1\n  }\n`)}  return s\n`,
   // a loop that carries nothing out and has no escape: nothing reads its outcome (a `discard` statement)
   nocarry: (n) => `  let s = x\n${repeat(n, (i) => `  for (let j = 0; j < 2; j++) {\n    const t${i} = j + s\n  }\n`)}  return s\n`,
+  // a loop that carries nothing out but may `return`: its outcome is dispatched after it, so it is bound
+  retnocarry: (n) => `  let s = x\n${repeat(n, (i) => `  for (let j = 0; j < 2; j++) {\n    if (j + s > ${40 - 2 * i}) { return j + 100 }\n  }\n`)}  return s\n`,
   // `nocarry` beside source locals spelled like the head of the `discard` statement: they cannot capture it
   shadow: (n) => `  const discard = x\n  const Functor = x + 1\n${repeat(n, (i) => `  for (let j = 0; j < 2; j++) {\n    const v${i} = j + discard + Functor\n  }\n`)}  return discard + Functor\n`,
   // a loop as the last statement of a block: the `if` blocks end with the loop's rebinding of `s`, or its `discard`
@@ -133,6 +135,7 @@ const ROWS: readonly (readonly [family: string, n: number, expected: Expected])[
   ["nocarry", 20, "emitted"],
   ["nocarry", 40, "emitted"],
   ["lastloop", 20, "emitted"],
+  ["retnocarry", 20, "emitted"],
   ["shadow", 3, "emitted"],
 ]
 
