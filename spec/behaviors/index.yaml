@@ -17,3 +17,6 @@ entries:
   - id: "EL-BEH-005"
     file: "005-p2-translation.md"
     title: "P2 translation: loops keep their JavaScript control flow or are refused; hand-written files are never overwritten; no axiom is proof"
+  - id: "EL-BEH-006"
+    file: "006-p4-drt.md"
+    title: "P4 differential random testing: every case agrees through tsl-value/0, or the gate fails with a reproducible witness"

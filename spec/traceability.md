@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-RTM |
-> | Revision       | 1.7 |
+> | Revision       | 1.8 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Traceability Matrix |
+> | Change History | 1.8 (2026-12-01): CCR-EL-269 — T-P4-09: §1–§5 gain the P4 DRT layer of ADR-EL-014: EL-BEH-006's four behaviors (BEH-EL-021..024) map to the DRT engine and comparator (`packages/drt/src/run.ts`, `compare.ts`, `arbitrary.ts`, `tsrunner.ts`), the `tsl-value/0` encoders (`packages/tsir/src/value.ts`, `lean/TsLean/Value.lean`), the `ts-lean drt` command and the claim judge; INV-EL-018..020 to check-step 80, step 51 and the vitest phase; the ADR-EL-014 decision row; the DRT test files and the `ts_lean_drt.steps.test.ts` runner; REQ-EL-014 (`features/ts_lean_drt.feature`, BDD-S62..S65). |
 > | Change History | 1.7 (2026-12-01): CCR-EL-267 — T-P2-17: §1–§5 gain the P2 translation layer of ADR-EL-010 and ADR-EL-013: EL-BEH-005's four behaviors (BEH-EL-017..020) map to the loop lowering (`packages/translate/src/stmt.ts`, `lean/TsLean/Loop.lean`), the generated-tree writer (`packages/cli/src/corpus.ts`, `lean/workspace.ts`) and the axiom audit; INV-EL-016/017 to the vitest phase and check-steps 53, 74, 75 and 77 and their tests; ADR-EL-010 to INV-EL-016 and ADR-EL-013 to INV-EL-017 and INV-EL-003; §4 gains the loop and tree-writer test files; §5's REQ-EL-012 row names BEH-EL-009 and BEH-EL-017..020 (BDD-S57..S61 are the translation scenarios).
 > | Change History | 1.6 (2026-12-01): CCR-EL-263 — T-P3-09: §1–§4 gain the Tier-1 ownership layer of ADR-EL-012: EL-BEH-004's four behaviors (BEH-EL-013..016) map to the lowering refusals, the ownership passes of `packages/front/src/ownership/` and the translator's backward mode, INV-EL-013..015 to the vitest phase (and step 72 for the realm assumptions) and their tests, and ADR-EL-012 to the three invariants; §4 gains the ownership test files; §5's REQ-EL-011 row names BEH-EL-008/009 and BEH-EL-013..016 (BDD-S52..S56 are the ownership scenarios). |
 > | Change History | 1.5 (2026-12-01): CCR-EL-257 — T-PS-24: §2 INV-EL-011/012 rows cite REQ-EL-013 BDD-S51 and BDD-S46..S50 (replacing the T-PS-24 pointer); §4 gains `features/ts_lean_analyze.steps.test.ts`; §5 gains REQ-EL-013 (`features/ts_lean_analyze.feature`, BDD-F14). |
@@ -47,6 +48,10 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `spec/behaviors/005-p2-translation.md` | BEH-EL-018 | `packages/translate/src/stmt.ts` (`jumpLines`, `dispatch`: `TSL-E504`, `TSL-E506`; `emitTry`, `carriedTry`, `loopWrites`: `TSL-E505`); `packages/front/src/ownership/local.ts` (`analyzeLocalMutation`: `TSL-E306`); `packages/translate/src/refusal.ts` |
 | `spec/behaviors/005-p2-translation.md` | BEH-EL-019 | `packages/cli/src/corpus.ts` (`writeLeanTree`, `generatedShape`, `generatedRootShape`); `packages/cli/src/lean/workspace.ts` (`checkWorkspace`); `packages/cli/src/pipeline/target.ts`; `packages/cli/src/commands/translate.ts`; `scripts/gen-corpus-lean.mjs`, `scripts/check-regeneration.mjs`; `packages/translate/src/externals.ts` (`External.lean`: one `opaque` per signature) |
 | `spec/behaviors/005-p2-translation.md` | BEH-EL-020 | `scripts/check-lean-axioms.mjs`; `packages/cli/src/lean/kernel-audit.ts`, `packages/cli/src/lean/audit.ts` (`auditLibrary`); `packages/cli/src/claims.ts` (`judgeTheorem`) |
+| `spec/behaviors/006-p4-drt.md` | BEH-EL-021 | `packages/drt/src/run.ts` (`runDrt`, `classifyCase`, `finalizeReport`); `packages/drt/src/compare.ts` (`classify`); `packages/drt/src/tsrunner.ts`; `packages/drt/src/arbitrary.ts` (`argumentsArbitrary`); `packages/cli/src/commands/drt.ts`; `packages/cli/src/pipeline/drt-corpus.ts` (`corpusFunctions`, `buildOracle`); `scripts/check-steps/80-drt-pr.mjs`; `scripts/drt-mutation.mjs` |
+| `spec/behaviors/006-p4-drt.md` | BEH-EL-022 | `packages/tsir/src/value.ts` (`toJson`, `fromJson`, `isCanonical`, `resolveShared`); `lean/TsLean/Value.lean` (`toJsonWith`, `decodeJson`); `packages/drt/src/compare.ts` (`compareValues`) |
+| `spec/behaviors/006-p4-drt.md` | BEH-EL-023 | `packages/drt/src/run.ts` (the `outside` bucket and its reasons, the six-times re-run, `outsideDrift`); `packages/cli/src/commands/drt.ts` (`--pin`, `pinLines`); `.reports/tsl/drt/pr.json` (the pin) |
+| `spec/behaviors/006-p4-drt.md` | BEH-EL-024 | `packages/drt/src/run.ts` (`functionSeed`, `investigate`, `mergeReports`, `BLIND_SPOTS`); `packages/cli/src/pipeline/drt-corpus.ts` (`profileCases`); `packages/cli/src/claims.ts` (`judgeFidelity`) |
 
 ## §2 Invariant traceability
 
@@ -69,6 +74,9 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | INV-EL-015 | Every extracted module states the realm it assumes | `pnpm check` step 72 + vitest phase | `packages/front/test/ownership-realm.test.ts`, `ownership-corpus.test.ts`, `adapter-async.test.ts`, `lower-expr.test.ts`, `packages/cli/test/verify.test.ts`, REQ-EL-011 BDD-S56 |
 | INV-EL-016 | A translated loop keeps its JavaScript control flow, or is refused | `pnpm check` vitest phase + steps 53, 74, 75 | `packages/translate/test/loops.test.ts`, `stmt.test.ts`, `funs.test.ts`, `packages/front/test/ownership-local.test.ts`, `ownership-corpus.test.ts`, `scripts/gen-loop-examples.mjs --check`, REQ-EL-012 BDD-S57..S59 |
 | INV-EL-017 | Regeneration never overwrites a hand-written file, and the generated tree is reproducible | `pnpm check` steps 74 + 77 + vitest phase | `scripts/check-regeneration.mjs`, `packages/cli/test/verify.test.ts`, `packages/cli/test/pipeline.test.ts`, REQ-EL-012 BDD-S60 |
+| INV-EL-018 | A DRT case passes only when both sides agree through `tsl-value/0` | `pnpm check` step 80 + vitest phase | `scripts/check-steps/80-drt-pr.mjs`, `packages/drt/test/run.test.ts`, `compare.test.ts`, `arbitrary.test.ts`, `packages/cli/test/drt-gate.test.ts`, `drt-post-state.test.ts`, `scripts/drt-mutation.mjs`, REQ-EL-014 BDD-S62..S65 |
+| INV-EL-019 | `tsl-value/0` has one canonical document per value, and both sides decode it alike | `pnpm check` step 51 + vitest phase | `packages/tsir/test/value.test.ts`, `value.property.test.ts`, `value.codec.test.ts`, `lean/TsLean/Tests/Value.lean`, `packages/drt/test/compare.test.ts`, REQ-EL-014 BDD-S63 |
+| INV-EL-020 | DRT evidence is reproducible from its seed | `pnpm check` step 80 + vitest phase | `packages/cli/test/drt-gate.test.ts`, `packages/cli/test/drt.test.ts`, `packages/drt/test/run.test.ts`, REQ-EL-014 BDD-S62/S63 |
 
 ## §3 Decision traceability
 
@@ -86,6 +94,7 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | ADR-EL-010 | `for…of` over finite collections becomes Lean `for`; other loops become the `partial_fixpoint` loop combinator; early exits are loop outcomes | INV-EL-016 |
 | ADR-EL-012 | Tier-1 ownership: functional translation only under proven uniqueness; identity operations on primitives only; reflective operations require exactness; realm assumptions are declared | INV-EL-013, INV-EL-014, INV-EL-015 |
 | ADR-EL-013 | Generated, External and Proof files are separate; regeneration never overwrites hand-written files; no `axiom` in generated or library code | INV-EL-017, INV-EL-003 |
+| ADR-EL-014 | Differential random testing with the `tsl-value/0` encoding is the translation-validation gate | INV-EL-018, INV-EL-019, INV-EL-020 |
 | ADR-EL-015 | Z3 is an untrusted analyzer; reports distinguish PROVEN, BOUNDED, TESTED, REFUTED and ASSUMED; kernel-checked SMT comes only through reconstructed proofs | INV-EL-011, INV-EL-012 |
 
 ## §4 Test file map
@@ -117,9 +126,12 @@ The chain: requirement → spec statement → design decision → acceptance sce
 | `packages/translate/test/loops.test.ts`, `stmt.test.ts`, `funs.test.ts` | BEH-EL-017, BEH-EL-018 (INV-EL-016) |
 | `packages/cli/test/verify.test.ts` (translate beyond the corpus), `packages/cli/test/pipeline.test.ts` | BEH-EL-019 (INV-EL-017) |
 | `packages/cli/test/axiom-audit.test.ts`, `lean-audit.test.ts` | BEH-EL-020 (INV-EL-003) |
+| `packages/drt/test/run.test.ts`, `compare.test.ts`, `arbitrary.test.ts`, `packages/cli/test/drt-gate.test.ts`, `drt-post-state.test.ts`, `drt.test.ts` | BEH-EL-021, BEH-EL-023, BEH-EL-024 (INV-EL-018, INV-EL-020) |
+| `packages/tsir/test/value.test.ts`, `value.property.test.ts`, `value.codec.test.ts`, `lean/TsLean/Tests/Value.lean` | BEH-EL-022 (INV-EL-019) |
 | `features/ts_lean_extract.steps.test.ts` | BEH-EL-008, BEH-EL-009 (REQ-EL-011); BEH-EL-013..016 (REQ-EL-011 BDD-S52..S56, INV-EL-013..015) |
 | `features/ts_lean_verify.steps.test.ts` | BEH-EL-009 (REQ-EL-012 BDD-S44); the `tsl-report/1` claim levels of EL-COMP-013 (REQ-EL-012 BDD-S41..S43, S45); BEH-EL-017..020 (REQ-EL-012 BDD-S57..S61, INV-EL-016, INV-EL-017, INV-EL-003) |
 | `features/ts_lean_analyze.steps.test.ts` | BEH-EL-011 (REQ-EL-013 BDD-S46..S50, INV-EL-012); the `ts-lean report` half of BEH-EL-010 (REQ-EL-013 BDD-S51, INV-EL-011) |
+| `features/ts_lean_drt.steps.test.ts` | BEH-EL-021..024 (REQ-EL-014 BDD-S62..S65, INV-EL-018, INV-EL-019, INV-EL-020) |
 | `tests/tsl-census-e2e.test.ts` | TSL-C1 end to end: `scripts/tsl-census.mjs --translate` (lean-checked / lean-failed / lean-blocked attribution through the source maps) |
 
 ## §5 Acceptance scenario traceability
@@ -141,6 +153,7 @@ Seeded with the migrated feature files (CCR-EL-001). The Behavior column is inte
 | REQ-EL-011 | `features/ts_lean_extract.feature` (UC-TOOL) | BEH-EL-008, BEH-EL-009, BEH-EL-013..016 |
 | REQ-EL-012 | `features/ts_lean_verify.feature` (UC-TOOL) | BEH-EL-009, BEH-EL-017..020 |
 | REQ-EL-013 | `features/ts_lean_analyze.feature` (UC-TOOL) | BEH-EL-010, BEH-EL-011 |
+| REQ-EL-014 | `features/ts_lean_drt.feature` (UC-TOOL) | BEH-EL-021..024 |
 
 Scenario-level identity remains `BDD-Snn` per BDD-T1 (EL-COUNCIL-04-BDD §3); the 36-row scenario skeleton lives in artifact 04 §6 and migrates into §6 here as obligations land.
 

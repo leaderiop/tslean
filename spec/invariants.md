@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.11 |
+> | Revision       | 1.12 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.12 (2026-12-01): CCR-EL-269 — T-P4-09: INV-EL-018, INV-EL-019 and INV-EL-020 give ADR-EL-014 its enforced invariants (a DRT case passes only when both sides agree through `tsl-value/0`, outside the model counted and held to the pin; `tsl-value/0` has one canonical document per value and both sides decode it alike; DRT evidence is reproducible from its seed), each naming its source, the defect class it forecloses and its enforcement (check-step 80-drt-pr, the vitest phase, `scripts/drt-mutation.mjs`, REQ-EL-014 BDD-S62..S65). |
 > | Change History | 1.11 (2026-12-01): CCR-EL-267 — T-P2-17: INV-EL-016 and INV-EL-017 give ADR-EL-010 and ADR-EL-013 their enforced invariants (a translated loop keeps its JavaScript control flow or is refused; regeneration never overwrites a hand-written file and the generated tree is reproducible), with the lowering and the tree writer that enforce them, the vitest phase, check-steps 53, 74 and 77, and REQ-EL-012 scenarios BDD-S57..S60; the axiom half of ADR-EL-013 is INV-EL-003's, whose **Related** line now names BEH-EL-020 and ADR-EL-013 (BDD-S61).<br>1.10 (2026-12-01): CCR-EL-263 — T-P3-09: INV-EL-013..015 give ADR-EL-012 its enforced invariants (no translated mutation observable through another reference; no object identity and no inexact reflection modelled; every extracted module states the realm it assumes), with the passes that enforce them, the vitest phase and step 72, and REQ-EL-011 scenarios BDD-S52..S56.<br>1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
 > | Change History | 1.6 (2026-10-04): CCR-EL-187 — T-PIPE-02: the kernel audit program behind INV-EL-003 lives in `packages/cli/src/lean/kernel-audit.ts` (the Lean toolchain module, D-07/D-12) and `scripts/check-lean-axioms.mjs` prints the findings of `auditLibrary`; no invariant changed. |
@@ -395,3 +396,100 @@ refused); REQ-EL-012 scenario BDD-S60 (a hand-written
 `TsLeanProject/Notes.lean` in the workspace fails `translate`, skips the rest,
 and is unchanged).
 **Related**: [BEH-EL-019](./behaviors/005-p2-translation.md), [ADR-EL-013](./decisions/013-generated-external-proof-files.md)
+
+## INV-EL-018: A DRT case passes only when both sides agree through `tsl-value/0`
+
+A case of the DRT gate counts as agreement only when Node (the real
+TypeScript) and `tsl-oracle` (the generated Lean) completed the same way with
+values, and declared post-state, equal under the `tsl-value/0` comparison;
+every other case is outside the model (counted by reason, never a pass, held
+to the outside pin), a divergence, or a harness failure, and the gate fails
+on any divergence, flaky divergence, harness failure, outside drift or stale
+pin.
+**Source**: `packages/drt/src/run.ts` (`runDrt`, `classifyCase`: one bucket
+per case; the re-run of a timed-out or crashed case with six times the
+budget; `finalizeReport`: the verdict; `outsideDrift`: the pin),
+`packages/drt/src/compare.ts` (`classify`, `compareValues`: the outcome pair,
+the value and post-state comparison, the Node-side observations),
+`packages/drt/src/tsrunner.ts` (the Node capture, runner faults),
+`packages/drt/src/arbitrary.ts` (`argumentsArbitrary`: inputs that inhabit
+the declared types, with the §8.7 generator power), and
+`packages/cli/src/commands/drt.ts` (`ts-lean drt`: exit 1 on a failed gate,
+`--pin`).
+**Implication**: forecloses a translation or built-in model that computes
+something other than the TypeScript on a reachable input passing the gate:
+an unequal value, a thrown-versus-returned mismatch, an unequal post-state, a
+Node value the model erases, a protocol fault silently paired, and a defect
+whose only effect is a model failure where the translator used to answer.
+**Enforcement**: `pnpm check` step 80 (`80-drt-pr`: `ts-lean drt --profile
+pr --pin .reports/tsl/drt/pr.json` over every exported corpus declaration,
+merge-gate 36) and the vitest phase: `packages/drt/test/run.test.ts` and
+`compare.test.ts` (the buckets and comparison rules on a fake oracle),
+`packages/cli/test/drt-gate.test.ts` (the real oracle behind a mutating
+proxy: a wrong integer, a flipped boolean, a dropped element each fail the
+gate; model failures are outside; protocol violations are harness failures;
+the pin), `packages/cli/test/drt-post-state.test.ts`,
+`packages/drt/test/arbitrary.test.ts`; the harness mutation check
+`scripts/drt-mutation.mjs` (TSL-S3, `.reports/tsl/drt/mutation.json`: every
+mutant killed or a registered equivalence); REQ-EL-014 scenarios BDD-S62
+(agreement passes), BDD-S63 (a wrong result is a confirmed divergence),
+BDD-S64 (a model failure is outside, never a pass, and fails the pinned
+gate) and BDD-S65 (a protocol violation is a harness failure).
+**Related**: [BEH-EL-021](./behaviors/006-p4-drt.md), [BEH-EL-023](./behaviors/006-p4-drt.md), [ADR-EL-014](./decisions/014-differential-random-testing-gate.md)
+
+## INV-EL-019: `tsl-value/0` has one canonical document per value, and both sides decode it alike
+
+Every modelled value has exactly one canonical `tsl-value/0` document; the
+TypeScript and Lean encoders write it, both decoders refuse every
+non-canonical or malformed document on the shared reject list, and the two
+round-trip laws hold (`fromJson(toJson(v)) ≡ v`; `toJson(fromJson(j))`
+byte-equal to `j`); the comparator applies only the equivalences of
+EL-COMP-009 §2 and §7.4.
+**Source**: `packages/tsir/src/value.ts` (`toJson`, `fromJson`,
+`isCanonical`, `resolveShared`: the one shared-reference substitution, and
+the value forms `ValueCodec.form`), `lean/TsLean/Value.lean` (`toJsonWith`,
+`decodeJson`, `fromJsonWith`), `packages/drt/src/compare.ts`
+(`compareValues`: the equivalences and the strict comparison).
+**Implication**: forecloses a difference erased in transit (`-0`, NaN, the
+infinities, `undefined` against absence, a lone surrogate, a digit beyond
+the safe range, identity), a string read back as a number sentinel, and two
+decoders that disagree on a document, any of which would make a divergence
+look like agreement.
+**Enforcement**: the vitest phase: `packages/tsir/test/value.test.ts` (the
+golden corpus `value.golden.json` and its `rejects` list),
+`value.property.test.ts` (both laws, fast-check), `value.codec.test.ts`,
+`packages/drt/test/compare.test.ts`; `pnpm check` step 51 (`lake build` of
+`lean/TsLean/Tests/Value.lean`, one `#guard` per golden case and per reject,
+kept fresh against the corpus by the vitest phase); REQ-EL-014 scenario
+BDD-S63 (a result differing only in its integer digits is a divergence).
+**Related**: [BEH-EL-022](./behaviors/006-p4-drt.md), [ADR-EL-014](./decisions/014-differential-random-testing-gate.md)
+
+## INV-EL-020: DRT evidence is reproducible from its seed
+
+A DRT report and its divergence list are deterministic functions of the run
+seed, the cases per declaration and the corpus TSIR: each declaration draws
+from its own derived seed, neither file holds a timing, the result does not
+depend on the order, lanes or processes of the run, and every reported
+divergence was reproduced on fresh processes before it was reported and is
+re-run exactly by its replay command.
+**Source**: `packages/drt/src/run.ts` (`functionSeed`: the per-declaration
+seed; `investigate`: confirmation on a fresh worker and oracle, shrinking by
+fast-check replay, the `replay` command; `mergeReports`: shards of other run
+parameters or other `modules` refused; `BLIND_SPOTS`),
+`packages/cli/src/commands/drt.ts` (the report and `divergences.json`
+without timings; `--bench` writes timings elsewhere),
+`packages/cli/src/pipeline/drt-corpus.ts` (`profileCases`: cases per
+declaration from the whole corpus, so `--only` replays exactly them).
+**Implication**: forecloses a divergence nobody can reproduce, a flaky
+answer reported as a translation defect or silently dropped, a TESTED claim
+whose cases cannot be re-run, and a committed pin that changes with the
+machine or the lane count.
+**Enforcement**: the vitest phase: `packages/cli/test/drt-gate.test.ts`
+("determinism": the report byte-identical across runs and lane counts; a
+seeded bug found with any seed; a shrunk minimal input that still diverges;
+a non-reproducing divergence `flaky`), `packages/cli/test/drt.test.ts`
+(cases per declaration over the whole corpus), `packages/drt/test/run.test.ts`;
+`pnpm check` step 80 (the pinned report of the same seed); REQ-EL-014
+scenarios BDD-S62 (a second run writes the report byte for byte) and BDD-S63
+(the replay command reproduces the confirmed divergence).
+**Related**: [BEH-EL-024](./behaviors/006-p4-drt.md), [ADR-EL-014](./decisions/014-differential-random-testing-gate.md)
