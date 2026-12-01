@@ -3,7 +3,7 @@ id: T-P2-65
 title: "First file of the translate Stryker raise: type-decls.ts ≥ 80 and the package measurement"
 phase: P2
 lane: translate
-status: in-progress
+status: blocked
 owner: wf29-impl-T-P2-65
 claimed_at: 2026-12-01T10:30:13Z
 size: S
@@ -53,6 +53,28 @@ Land the measurement and the first file: `packages/translate/test/mutation-type-
 
 ### 2026-12-01 · orchestrator · created
 - Filed on the owner decision that unblocks T-P2-16 (land the mechanics; the ≥ 80 acceptance moves here, per package).
+
+### 2026-12-01T12:10Z · wf29-impl-T-P2-65 · in-progress → blocked
+- Did (Instruction 1, measurement; Instruction 2, first file):
+  - Full package run started (`TSL_STRYKER_PACKAGE=translate TSL_STRYKER_INCREMENTAL=1 npx stryker run stryker.config.mjs`, concurrency 4, load 12-26): dry run 408 tests in 53 s, 13,612 mutants. Stryker warns "6504 static mutants (48% of total) … estimated to take 99% of the time": these are mutants covered by nearly every test, so each runs about the whole suite (about 50 s). After 16 min, 7,165 mutants were done and the ETA was **about 19 h** for the rest. I stopped the run (SIGTERM). Stryker wrote the partial results to `incremental.json` on exit; a copy is kept at `.tmp/p2-65/incremental-partial-run1.json` in this worktree (gitignored), with the log `.tmp/p2-65/stryker-full1.log`. `--ignoreStatic` (a CLI flag, measurement only) ignores only 570 mutants and still estimated about 12 h; stopped too.
+  - Partial results (7,165 of 13,612): Killed 3,090, Timeout 7, Survived 1,278, **NoCoverage 2,790**, untested 6,447. Worst files (survived + no-coverage): `model-run.ts` 447+674 (killed 1,524), `expr.ts` 167+781 (262), `funs.ts` 94+303 (24), `stmt.ts` 118+174 (353), `convert.ts` 42+200 (304), `backward-mode.ts` 49+154 (39), `facade.ts` 25+81 (17), `print.ts` 31+69 (38), `program.ts` 48+59 (33), `sourcemap.ts` 77+18 (174), `type-decls.ts` 3+85 (1), `codec.ts` 15+60 (48), `externals.ts` 48+4 (71), `names.ts` 32+22 (17).
+  - New `packages/translate/test/mutation-type-decls.test.ts` (17 tests, in-process, not spawning; `tests/vitest-projects.test.ts` → 7 passed): alias-only recursion through every container is refused with TSL-E503 plus the outcome's code, detail and line; non-recursive and chained aliases; alias expansion inside every container kind on a record cycle; Option wrapping of optional fields; mutual record blocks. Narrowed run `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/type-decls.ts TSL_STRYKER_BREAK=0 npx stryker run stryker.config.mjs` → `type-decls.ts` **81.45 %** (killed 224, survived 39, no-coverage 12; 3 min 27 s; report copy `.tmp/p2-65/type-decls-mutation.json`). It was about 1 % before (1 killed, 85 no-coverage in the partial run).
+- **Blocker (§10, the plan is wrong about size and approach):**
+  1. **Bound.** Even if every one of the 6,447 untested mutants were killed, the score would be at most (3,097 + 6,447) / 13,612 = **70.1 %**. Reaching 80 % needs at least about 1,350 more kills among the 4,068 known undetected mutants (2,790 no-coverage), and in practice several thousand once the untested survivors are counted. That is weeks of test writing, not size L (3-5 days).
+  2. **Root cause of the no-coverage.** About 70 translate test files are in `SPAWNING_TESTS` (they compile the output with Lean via `test/support/lean-probe.ts`), so `stryker.config.vitest.mjs` leaves them out entirely, although most of them also assert the translated text in-process (e.g. `alias-groups.test.ts` covers exactly what `type-decls.ts` lacked). Writing in-process duplicates of those assertions in `mutation-*.test.ts`, the only way inside this task's touches, layers tests rather than reusing them.
+  3. **Run cost.** One full package run is about 20 h at concurrency 4 on this machine, so Instruction 4 ("finish with one full run") and acceptance 1 cost a day of 4 cores per attempt.
+- Proposed correction (owner/orchestrator decision; each one touches files outside this task, and acceptance 3 forbids `stryker.config.*` changes):
+  - (a) Let the mutation run include the SPAWNING translate tests with the Lean probe skipped (e.g. an env switch in `test/support/lean-probe.ts` that `stryker.config.vitest.mjs` sets, so the probe's `it` is skipped and the text assertions still run). One task, `stryker.config.vitest.mjs` + `lean-probe.ts` touches; it probably recovers most of the 2,790 no-coverage mutants without new tests. Then re-measure.
+  - (b) Split the rest per area, worst first (model-run, expr, funs, stmt, convert, backward-mode, facade/print/program, sourcemap/codec/externals/names), each of size M with a narrowed-run acceptance (`TSL_STRYKER_MUTATE=<files>` ≥ 80), and keep a single full run (TSL_STRYKER_INCREMENTAL=1, reusing results) for the closing task.
+  - (c) Decide whether 6,504 near-whole-suite mutants should run at a higher `TSL_STRYKER_CONCURRENCY` in the closing run (a machine-time decision, §14).
+  - Unblocking condition: the orchestrator or owner picks (a)/(b)/(c) and re-scopes this task, or files the split. This branch's test file stands either way and can be merged as is.
+- Acceptance:
+  - [ ] Stryker ≥ 80: NOT MET (see the blocker; package not fully measured; `type-decls.ts` alone 81.45 %).
+  - [x] `npx vitest run packages/translate/test/mutation-type-decls.test.ts` → 17 passed (full `npx vitest run packages/translate`: not run, the task is not going to review).
+  - [x] `git diff main...HEAD -- 'stryker.config.*'` → empty.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5.
+- Gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (585 valid, warnings only: stale trackers on the branch, other tasks' overlaps). `git diff --stat main...HEAD`: task file + `packages/translate/test/mutation-type-decls.test.ts` (inside touches). No tracker edits on the branch.
+- Implementer mutations: the task adds tests only; the narrowed Stryker run above is the mutation evidence (224 of 275 `type-decls.ts` mutants killed by the new file).
 
 ### 2026-12-01 · orchestrator · re-scoped
 - Owner decision on the wf29 blocker: "Skip-Lean switch, then split". Re-scoped to the first file (size S): the branch's measurement and `mutation-type-decls.test.ts` land as they are. Filed T-P2-68 (the switch, re-measure) and T-P2-69 (package ≥ 80, closing run); T-P2-EXIT now depends on both.
