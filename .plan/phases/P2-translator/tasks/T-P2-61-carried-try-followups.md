@@ -3,7 +3,7 @@ id: T-P2-61
 title: "Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try`"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf23-impl-T-P2-61
 claimed_at: 2026-12-01T15:06:49Z
 size: M
