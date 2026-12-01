@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 79 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 241 |
+| `done` | 242 |
 | `dropped` | 4 |
 | **total** | **329** |
 
@@ -234,7 +234,7 @@ Sizes: S = 123, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-60](phases/P2-translator/tasks/T-P2-60-bracket-index-semantics.md) | Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined) | translate | S |  | — |  | `done` | wf17-impl-T-P2-60 |
 | [T-P2-61](phases/P2-translator/tasks/T-P2-61-carried-try-followups.md) | Carried `try` follow-ups: ADR-EL-010 and the E505 title state the narrowed refusal; carry a `Loop.run` loop inside a carrying `try` | translate | M |  | T-P2-33 |  | `todo` | — |
 | [T-P2-62](phases/P2-translator/tasks/T-P2-62-schema-nested-record-identity.md) | A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean | front | S |  | T-P2-52 |  | `todo` | — |
-| [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `claimed` | wf26-impl-T-P2-63 |
+| [T-P2-63](phases/P2-translator/tasks/T-P2-63-stryker-score-tsir.md) | Raise the Stryker mutation score of @ts-lean/tsir to ≥ 80 (DoD merge-gate 45) | process | L |  | T-P2-16 |  | `done` | wf26-impl-T-P2-63 |
 | [T-P2-64](phases/P2-translator/tasks/T-P2-64-stryker-score-front.md) | Raise the Stryker mutation score of @ts-lean/front to ≥ 80 (DoD merge-gate 45) | front | L |  | T-P2-16 |  | `todo` | — |
 | [T-P2-65](phases/P2-translator/tasks/T-P2-65-stryker-score-translate.md) | Raise the Stryker mutation score of @ts-lean/translate to ≥ 80 (DoD merge-gate 45) | translate | L |  | T-P2-16 |  | `claimed` | wf29-impl-T-P2-65 |
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Enforce the Stryker score gate per PR in CI (TSL_MUTATION=pr, DoD merge-gate 45) | process | S |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65 |  | `todo` | — |
