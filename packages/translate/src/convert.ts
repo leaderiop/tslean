@@ -151,7 +151,17 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
         if (resolved.k === "type") return leanKey(resolved.ty, scope, [...stack, ...chain]) ?? scope.lean.ref(chain.at(-1)!, "alias")
         const decl = resolved.decl
         if (decl.k === "enum") return "TsLean.JsString"
-        if (decl.k === "record") return shapeOfRecord(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, "record")
+        if (decl.k === "record") {
+          // A record with no Lean carrier (`shapeOfRecord` throws, e.g. a field option of null and undefined): reached
+          // through an alias, the type is the chain's last alias (`chain` ends with the record), as each alias of the old
+          // walk caught the throw in its own `leanKey`; a direct reference keeps the throw (the whole key is `undefined`).
+          try {
+            return shapeOfRecord(decl, decls, scope.lean)?.qualified ?? scope.lean.ref(decl.id, "record")
+          } catch (error) {
+            if (chain.length > 1) return scope.lean.ref(chain.at(-2)!, "alias")
+            throw error
+          }
+        }
         return scope.lean.ref(decl.id, decl.k)
       },
     })

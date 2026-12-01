@@ -86,6 +86,13 @@ const TYPES: readonly TsirTypeDecl[] = [
   alias("Br", tuple([fn([array(STR)], NUM, true), ref("Rr")])),
   // A chain to a type with no Lean carrier (an option of null and undefined): `leanKey` names the last alias of the chain.
   ...chain("Nb", { k: "option", some: STR, none: "both" } as TsirType),
+  // A chain to a RECORD with no Lean carrier (a field option of null and undefined: `shapeOfRecord` throws) (review G1):
+  // `Nc1 → Nc2 → NcBad`, `NcOk = Nc1[]`. `leanKey` names the chain's last alias, as each alias of the old walk caught the
+  // throw in its own `leanKey`; the record itself has no key.
+  record("NcBad", [["a", { k: "option", some: STR, none: "both" } as TsirType]]),
+  alias("Nc2", ref("NcBad")),
+  alias("Nc1", ref("Nc2")),
+  alias("NcOk", array(ref("Nc1"))),
 ]
 
 const program = indexProgram([
@@ -155,6 +162,10 @@ const CASES: readonly (readonly [string, TsirType])[] = [
   ["chain of 3 to an option of null and undefined", ref("Nb1")],
   ["chains that merge, with a rest function", ref("Em2")],
   ["recursive back to the head of a chain", ref("Hd1")],
+  ["chain to a record with no Lean carrier", ref("Nc1")],
+  ["chain to a record with no Lean carrier: the inner alias", ref("Nc2")],
+  ["record with no Lean carrier", ref("NcBad")],
+  ["array of a chain to a record with no Lean carrier", ref("NcOk")],
 ]
 
 /** The outputs on `main` before the change, per site and case. */
@@ -190,6 +201,10 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     [], // chain of 3 to an option of null and undefined
     [], // chains that merge, with a rest function
     [], // recursive back to the head of a chain
+    [], // chain to a record with no Lean carrier
+    [], // chain to a record with no Lean carrier: the inner alias
+    [], // record with no Lean carrier
+    [], // array of a chain to a record with no Lean carrier
   ],
   stringPart: [
     {"pure": "v"}, // chain of 3 to str
@@ -222,6 +237,10 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     null, // chain of 3 to an option of null and undefined
     null, // chains that merge, with a rest function
     null, // recursive back to the head of a chain
+    null, // chain to a record with no Lean carrier
+    null, // chain to a record with no Lean carrier: the inner alias
+    null, // record with no Lean carrier
+    null, // array of a chain to a record with no Lean carrier
   ],
   derivable: [
     true, // chain of 3 to str
@@ -254,6 +273,10 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     true, // chain of 3 to an option of null and undefined
     false, // chains that merge, with a rest function
     false, // recursive back to the head of a chain
+    true, // chain to a record with no Lean carrier
+    true, // chain to a record with no Lean carrier: the inner alias
+    true, // record with no Lean carrier
+    true, // array of a chain to a record with no Lean carrier
   ],
   leanKey: [
     "TsLean.JsString", // chain of 3 to str
@@ -286,6 +309,10 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "TsLeanCorpus.Input.Alias_Nb3", // chain of 3 to an option of null and undefined
     "(((List TsLean.JsString) → TsLean.JsResult ε TsLean.JsNum) × TsLeanCorpus.Input.Alias_L2)", // chains that merge, with a rest function
     "(List TsLeanCorpus.Input.Alias_Hd1)", // recursive back to the head of a chain
+    "TsLeanCorpus.Input.Alias_Nc2", // chain to a record with no Lean carrier
+    "TsLeanCorpus.Input.Alias_Nc2", // chain to a record with no Lean carrier: the inner alias
+    null, // record with no Lean carrier
+    "(List TsLeanCorpus.Input.Alias_Nc2)", // array of a chain to a record with no Lean carrier
   ],
   restMarks: [
     "", // chain of 3 to str
@@ -318,6 +345,10 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     "", // chain of 3 to an option of null and undefined
     "(r)", // chains that merge, with a rest function
     "", // recursive back to the head of a chain
+    "a:", // chain to a record with no Lean carrier
+    "a:", // chain to a record with no Lean carrier: the inner alias
+    "a:", // record with no Lean carrier
+    "a:", // array of a chain to a record with no Lean carrier
   ],
   mentionsFunction: [
     false, // chain of 3 to str
@@ -350,6 +381,10 @@ const EXPECTED: Readonly<Record<Site, readonly unknown[]>> = {
     false, // chain of 3 to an option of null and undefined
     true, // chains that merge, with a rest function
     false, // recursive back to the head of a chain
+    false, // chain to a record with no Lean carrier
+    false, // chain to a record with no Lean carrier: the inner alias
+    false, // record with no Lean carrier
+    false, // array of a chain to a record with no Lean carrier
   ],
 }
 
