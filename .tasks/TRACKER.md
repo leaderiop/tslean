@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 8 | 0 | 0 | 0 | 0 | 0 | 32 | 0 | 40 | 75 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 4 | 0 | 0 | 0 | 0 | 0 | 33 | 0 | 37 | 95 % |
+| [FLOW](epics/FLOW/README.md) | 3 | 1 | 0 | 0 | 0 | 0 | 33 | 0 | 37 | 95 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 97 % |
 | [VAL](epics/VAL/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 10 | 88 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 24 | 0 | 27 | 91 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 24 | 0 | 0 | 0 | 0 | 0 | 231 | 0 | 255 | 94 % |
+| **all** | 23 | 1 | 0 | 0 | 0 | 0 | 231 | 0 | 255 | 94 % |
 
 Sizes: S = 152, M = 80, L = 23 · remaining effort ≈ 18 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 152, M = 80, L = 23 · remaining effort ≈ 18 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-FLOW-36](epics/FLOW/tasks/T-FLOW-36-mapped-index-argument-against-parameter-properties.md) | R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`) | soundness | S | front | — |
 | [T-TRK-29](epics/TRK/tasks/T-TRK-29-census-reads-pinned-qadi-commit.md) | Every census run reads a pinned qadi commit exported from git into a scratch directory, so step 14-determinism and every `census cmp` acceptance line are deterministic and ../qadi drift stops being a failure |  | M | process | — |
 | [T-TRK-39](epics/TRK/tasks/T-TRK-39-run-check-step-mode.md) | node scripts/run-check.mjs --step <name>... runs only the named check-step modules as a PARTIAL run (exit 3 unless TSL_PARTIAL_OK=1), and PROTOCOL §7's pre-review gate names it instead of the one-line import workaround |  | S | process | — |
 | [T-VAL-08](epics/VAL/tasks/T-VAL-08-translator-alias-walks-through-lens.md) | The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist |  | M | translate | — |
@@ -136,7 +135,7 @@ Sizes: S = 152, M = 80, L = 23 · remaining effort ≈ 18 agent-days (S = ½, M 
 | C01.27 | **Relation gap (soundness, library and package callees).** `libraryCallFlowRefusal` skips… | T-FLOW-33 (`done`) | closed |
 | C01.28 | **Relation gap (soundness).** A recursive constraint whose base constraint mentions its o… | T-FLOW-34 (`done`) | closed |
 | C01.29 | **Loud failure (ill-typed Lean, 0 refused; pre-existing).** An empty array literal under … | T-FLOW-35 (`done`) | closed |
-| C01.30 | **Relation gap (soundness, library and package callees; pre-existing).** R7 (`indexRule`)… | T-FLOW-36 (`todo`) | open |
+| C01.30 | **Relation gap (soundness, library and package callees; pre-existing).** R7 (`indexRule`)… | T-FLOW-36 (`claimed`) | open |
 | C02.1 | "Who references which declaration" is recomputed by six untyped JSON walkers, each with i… | T-REF-01 (`done`) | closed |
 | C02.2 | `moduleDependencies` counts only `call` nodes, so a module read only through a `var` refe… | T-REF-01 (`done`) | closed |
 | C02.3 | Throwers and TSL-E507 refusal reach are closed per module, so a call to another module's … | T-REF-01 (`done`) | closed |
@@ -492,7 +491,7 @@ T-VAL-08 → T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 �
 | [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | `done` | wf16-impl-T-FLOW-33 | M | soundness | W38 | T-FLOW-29 | D-02, D-09 | C01.27 | — |
 | [T-FLOW-34](epics/FLOW/tasks/T-FLOW-34-recursive-constraint-taken-apart.md) | A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation | `done` | wf17-impl-T-FLOW-34 | M | soundness | W39 | T-FLOW-29, T-FLOW-33 | D-02, D-09 | C01.28 | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` | `done` | wf16-impl-T-FLOW-35 | S |  | W42 | T-BLT-35 | D-02 | C01.29 | — |
-| [T-FLOW-36](epics/FLOW/tasks/T-FLOW-36-mapped-index-argument-against-parameter-properties.md) | R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`) | `todo` | — | S | soundness | W40 | T-FLOW-33, T-FLOW-34 | D-02, D-09 | C01.30 | — |
+| [T-FLOW-36](epics/FLOW/tasks/T-FLOW-36-mapped-index-argument-against-parameter-properties.md) | R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`) | `claimed` | wf17-impl-T-FLOW-36 | S | soundness | W40 | T-FLOW-33, T-FLOW-34 | D-02, D-09 | C01.30 | — |
 | [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W46 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30, T-FLOW-31, T-FLOW-32, T-FLOW-33, T-FLOW-34, T-FLOW-35, T-FLOW-36 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)

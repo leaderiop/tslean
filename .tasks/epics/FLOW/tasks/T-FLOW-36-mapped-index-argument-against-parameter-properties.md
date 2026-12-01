@@ -3,9 +3,9 @@ id: T-FLOW-36
 title: "R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`)"
 phase: FLOW
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf17-impl-T-FLOW-36
+claimed_at: "2026-12-01T03:18:41Z"
 size: S
 priority: critical-path
 depends_on: [T-FLOW-33, T-FLOW-34]
