@@ -90,3 +90,13 @@ export function ctlUnion<U = boolean>(y: U | number): number {
 export function callsCtlUnion(): number {
   return ctlUnion(5)
 }
+
+// T occurs only in the `this` type: TypeScript infers it from the call's `this` value (`undefined`, so T = void), never from an
+// argument. The default is not used in its place: refused (TSL-E122), as before T-P0-73.
+export function thisTypedDefault<T = string>(this: T, x: number): number {
+  return x
+}
+
+export function callsThisTypedDefault(n: number): number {
+  return thisTypedDefault(n)
+}

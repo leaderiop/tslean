@@ -495,8 +495,15 @@ function identifierText(node: Node): string | undefined {
  * (`lowerFunctionLikeBound`, T-P0-71). T-P0-73: kept, every inferred call of such a generic was refused TSL-E122 (one parameter
  * more than the resolved signature). */
 function valueParameters(declaration: Node): readonly Node[] {
-  const parameters = (declaration as unknown as { parameters: readonly Node[] }).parameters
-  return parameters.filter((parameter) => identifierText((parameter as unknown as { name: Node }).name) !== "this")
+  return syntacticParameters(declaration).filter((parameter) => !isThisParameter(parameter))
+}
+
+function syntacticParameters(declaration: Node): readonly Node[] {
+  return (declaration as unknown as { parameters: readonly Node[] }).parameters
+}
+
+function isThisParameter(parameter: Node): boolean {
+  return identifierText((parameter as unknown as { name: Node }).name) === "this"
 }
 
 /** Panic-safe planning wrapper: a contained checker panic (`CheckerPanicError`) degrades to an
@@ -734,10 +741,12 @@ function instantiatedParameterTypes(call: Node, generic: CollectedGeneric, param
  * the argument, so the unifier finding no candidate there is an inference gap, never a licence to use the default. A type query
  * (`typeof x`) may reach any parameter through another one, so it counts for all of them; a spread argument reaches every parameter. */
 function suppliedMentions(call: Node, declaration: Node, defaulted: ReadonlySet<string>, symbolIds: ReadonlyMap<string, number>, adapter: CheckerAdapter): Set<string> {
-  const parameters = valueParameters(declaration)
+  const parameters = syntacticParameters(declaration)
   const args = (call as unknown as { arguments: readonly Node[] }).arguments
   const spread = args.some((argument) => argument.kind === SyntaxKind.SpreadElement)
-  const supplied = spread ? parameters : parameters.slice(0, args.length)
+  // The arguments go to the value parameters (T-P0-73: not to `this`); the `this` parameter always receives the call's `this`
+  // value (`undefined` at a plain call), and TypeScript infers from it too (`f<T = string>(this: T, x)` called `f(1)` has T = void).
+  const supplied = spread ? parameters : [...parameters.filter(isThisParameter), ...valueParameters(declaration).slice(0, args.length)]
   const found = new Set<string>()
   let opaque = false
   const visit = (node: Node): void => {

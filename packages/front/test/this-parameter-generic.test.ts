@@ -40,7 +40,7 @@ describe("T-P0-73 `this` parameters of generic declarations", async () => {
 
   it("no TSL-E122 refusal is left in the fixture but the inference-gap rows", () => {
     const refused = program.diagnostics.filter((d) => d.code === "TSL-E122" && d.span.file === REL).map((d) => d.message.split(" is generic")[0]!.split(": ").pop())
-    expect(refused.sort()).toEqual(["ctlOptional", "ctlUnion", "gapOptional", "gapUnion"])
+    expect(refused.sort()).toEqual(["ctlOptional", "ctlUnion", "gapOptional", "gapUnion", "thisTypedDefault"])
   })
 
   // The parameters that receive an argument are counted without `this`: with it, `gapUnion(5)` looked as if only the `this`
@@ -72,6 +72,12 @@ describe("T-P0-73 `this` parameters of generic declarations", async () => {
     ["noThisGen", ["noThisGen__num"]],
   ] as const)("%s: inferred calls are monomorphized (%j)", (base, expected) => {
     expect(instancesOf(base)).toEqual(expected)
+  })
+
+  it("thisTypedDefault: a type parameter that occurs only in the `this` type is inferred by TypeScript from the call's `this`: refused, not defaulted", () => {
+    expect(instancesOf("thisTypedDefault")).toEqual([])
+    expect(e122("thisTypedDefault")).toEqual([expect.stringContaining("type parameter T occurs in the type of a parameter that receives an argument")])
+    expect(status("callsThisTypedDefault")?.status).toBe("refused")
   })
 
   it.each([
