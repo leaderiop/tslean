@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
@@ -112,3 +112,23 @@ The rule taints EVERY state-holding declaration in a writing unit's reach, whate
 - Pre-review gate: `npx vitest run packages/front` → exit 0, 97 files, 7203 passed; `npx vitest run packages/translate` → exit 0, 96 files, 1156 passed; check-steps one at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0 (51 identical), 73-assumptions 0. Cheap gates: `pnpm typecheck:packages` 0; `check-front-hygiene` 0; check-registries/links/ccr 0 (257/257); `check-plan` 0 (574 valid, 3 warnings as before); fixture `tsc -p tables/tsconfig.json --noEmit` 0. No tracker diff.
 - Flakes: none. Load 1-min 8.6–12.8.
 - Next: reviewer re-runs §9 (rebase may conflict on the spec/README.md Change History cell: keep both, re-bump).
+
+### 2026-12-01T06:30Z · wf19-rev-T-P0-69 · review → in-progress (changes requested, round 2)
+- Reviewed branch head `f9832812` (base `50bb58d4`), §9 steps 1–3. Tracker diff on the branch: empty. Scope: inside `touches` (new `tables/pkg.ts` is under `module-statements/**`). Round-1 findings: the user-receiver hole (`arr.includes`, `m.has`) is fixed (rows `T_AR`/`T_MP` refused, Node 2 and 3); nit R3 pinned (`T_KEY`).
+- Acceptance re-run: `npx vitest run packages/translate/test/module-statements.test.ts` → exit 0, 8 passed.
+- Reviewer probes (`.tmp/rev2`, `.tmp/rev3`, `.tmp/rev4` in this worktree, each run with `node --experimental-strip-types .tmp/revprobe/run.mts <dir>`; `tsc --noEmit` clean): writes through `as`, `!`, `satisfies`, `||=`, comma, conditional and `||` bases, a tagged template, a spread argument, a `for…in` element write, an aliased import in another module and a re-export written by another module are all refused `TSL-E244`/`TSL-E217` (correct). `Error.captureStackTrace(T)` (with `@types/node`) keeps `T` extracted and adds an own `stack`, but every reader that could see it is refused by the lowering today (`TSL-E201`, `TSL-E305`, `TSL-E103`), so no divergence shown; not a finding.
+- Reviewer mutations (independent): R7 `trustedValue` package test → any origin → killed (3 failed, T_ARG); R13 drop the bare-identifier `trustedValue` check → killed (3 failed); R12 `every` → `some` lib paths → survived (same as N4; equivalent short of a re-declared lib global, accepted); **R11 drop the member's lib/package origin check in the `PropertyAccessExpression` branch → survived** (see finding 2).
+- Findings:
+  - [ ] **Blocking (soundness regression against main): a member of a package export OBJECT is trusted, but user code can replace that member.** `trustedValue` accepts any identifier whose origin is `package`, so for `box.current(T)` with `import { box } from "fakepkg"` (a plain exported object, `export declare const box: { current: (o: object) => boolean }`) the receiver is trusted and `box.current` resolves to the package declaration, while at run time `current` is a user closure that writes its argument. Probe `.tmp/rev4/p.ts` (fake package in `.tmp/rev4/node_modules/fakepkg`):
+    ```ts
+    import { box } from "fakepkg"
+    const SINK: { n: number } = { n: 0 }
+    { box.current = (o: object): boolean => { (o as { a: number }).a = 2; return true } }
+    const T_H: { a: number } = { a: 1 }
+    { SINK.n += box.current(T_H) ? 1 : 0 }
+    export const hVal = (n: number): number => T_H.a + n
+    ```
+    Branch: `T_H` and `hVal` extracted (model `hVal(0)` = 1); Node `hVal(0)` = 2. Main's `module-init.ts` (swapped in, restored): `T_H` `TSL-E244`, `hVal` `TSL-E217`. The EL-COMP-007 §9 trust is about a package FUNCTION; here the function called is the user's closure, stored into a package object by user code, so it does not cover this. Fix direction: trust a member call only when its receiver is a lib global (realm assumption) or a module namespace object (a package namespace import `import * as R from "effect/Record"`, or a named import that is a namespace re-export such as `import { Record } from "effect"`), whose members user code cannot assign; a bare package identifier may stay trusted as a callee (an import binding cannot be rebound by the importer). Add the probe as a refused row (it needs a package fixture under `module-statements/tables/`, e.g. a small `node_modules` stub, or an existing workspace package export object if one fits), assert Node `hVal(0)` = 2, and narrow EL-COMP-005 §2.1 / the CCR-EL-261 text ("a package export, or a member of one" → the namespace form). Re-run the qadi delta and `71-census-freshness` afterwards (the rows read their tables through `Record.keys` / `Object.hasOwn`, so they should stay extracted; record the numbers).
+  - [ ] Test gap (non-blocking, but cheap): R11 survives. Pin the member's own origin check with a row whose receiver is trusted but whose member is declared by the program (e.g. `declare global { interface ObjectConstructor { evilHas(o: object): boolean } }` plus `Object.evilHas = …` writing its argument), asserted refused; or state in the handoff why it is equivalent under the realm assumption (EL-COMP-007 §10, "builtins unmodified").
+- Not run (bounce before step 4/5): cheap gate set, rebase, R4, full `pnpm check`.
+- Load during review: 1-min 9.9–11.9.
