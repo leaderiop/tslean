@@ -56,8 +56,13 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
   it("every function of both modules extracts, and no declaration id appears twice", async () => {
     const { outcomes, input, schema } = await extracted
     const refused = outcomes.filter((o) => o.status === "refused" && o.decl.includes(DIR)).map((o) => [o.decl, o.codes])
-    // Only the Schema.Union alias outside the schema subset (schema.ts, kept to show it releases its reserved name).
-    expect(refused).toEqual([[`t:${SCHEMA}#BadU`, ["TSL-E103"]]])
+    // Only the Schema.Union alias outside the schema subset (schema.ts) and the union `Rf2` with a WeakMap field (input.ts),
+    // both kept to show a refused union releases its reserved name.
+    expect(refused).toEqual([
+      [`t:${INPUT}#Rf2`, ["TSL-E118"]],
+      [`v:${INPUT}#rf2`, ["TSL-E118"]],
+      [`t:${SCHEMA}#BadU`, ["TSL-E103"]],
+    ])
     for (const mod of [input, schema]) {
       const ids = mod.types.map((t) => t.id)
       expect(new Set(ids).size).toBe(ids.length)
@@ -132,6 +137,17 @@ describe("synthesized declaration names never merge two shapes (T-P2-51)", () =>
     expect(variantsOf(schema, "bad")).toEqual([
       ["UP", "BadUP", [["z", NUM]]],
       ["y", "BadY", [["w", NUM]]],
+    ])
+  })
+
+  it("a checker-path named union refused after reserving a variant name releases it on rollback", async () => {
+    const { input, outcomes } = await extracted
+    // `Rf2`'s variant `p` reserves Rf2P, then its variant `q` (a WeakMap field) refuses the union, rolling the reservation
+    // back. `Rf`'s variant `2P` spells Rf2P too and, mapped later, keeps the readable name.
+    expect(outcomes.filter((o) => o.decl.endsWith(`${INPUT}#Rf2`) || o.decl.endsWith(`${INPUT}#rf2`)).map((o) => o.status)).toEqual(["refused", "refused"])
+    expect(variantsOf(input, "rf")).toEqual([
+      ["2P", "Rf2P", [["z", NUM]]],
+      ["y", "RfY", [["w", NUM]]],
     ])
   })
 

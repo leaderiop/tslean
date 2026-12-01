@@ -3,7 +3,7 @@ id: T-P2-51
 title: "Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf30-impl-T-P2-51
 claimed_at: 2026-12-01T22:35:20Z
 size: M
@@ -142,3 +142,15 @@ Related, the same pattern in the translator: `Thrown_${fn.name.replaceAll(/[^a-z
   - [ ] 1. The checker-path rollback that releases a named union's reservations (the `JournaledSet` of `TypeMapCaches.reservedNames`, documented as "a refused union's reservations are rolled back with it") has no test. With `reservedNames = new Set<string>()` all 9 tests pass. Yet the leak is reachable and visible in TSIR. Reviewer probe, one module: `export type Bad2 = { readonly kind: "p"; readonly a: number } | { readonly kind: "q"; readonly f: WeakMap<object, number> }` plus `export const bad2 = (b: Bad2): number => (b.kind === "p" ? b.a : 0)`, then `export type Bad = { readonly kind: "2P"; readonly z: number } | { readonly kind: "y"; readonly w: number }` plus `export const bad = (b: Bad): number => (b.kind === "2P" ? b.z : b.w)`. On the branch, `Bad`'s variant `2P` is `Bad2P`. With the mutant it is `Bad2P-bdd0b4e7d7eb` (`Bad2` was refused after reserving `Bad2P`, and the reservation leaked). Add this case (or an equivalent one: a checker-path named union refused after its first variant reserved a name that a later declaration spells) to `packages/front/test/synthesized-names.test.ts`. Show it is killed by the plain-`Set` mutation, and list the pair in the implementer mutations.
   - [ ] 2. (nit, optional) `export type EnumCD = "c" | "d"`: the alias spells its own literal union's synthesized enum name. Because `declaredTypeNames` contains `EnumCD`, the enum is now `EnumCD-2433aab21a99`, though no other declaration takes that id; on `main` it was `EnumCD`. This is correct and deterministic, only less readable. Either exempt a type alias whose target is that same literal union, or record it as accepted in the handoff.
 - baseline-only: n/a (no full gate: changes requested). Next review: rebase onto `main` (it moved: T-OUT-26 changed packages/translate/src). Then run the finding-specific test and mutation, and the pre-merge gate.
+
+### 2026-12-02T00:50Z · wf30-impl-T-P2-51 · in-progress → review
+- Did (finding 1): fixture `packages/front/test/fixtures/synthesized-names/input.ts` gains, at its end, `type Rf2` (variant `p` reserves `Rf2P`, variant `q` has a `WeakMap` field, so the union is refused TSL-E118 and rolled back) used by `rf2`, then `type Rf` whose variant `2P` spells `Rf2P`, used by `rf` (the reviewer's probe, renamed). New test in `packages/front/test/synthesized-names.test.ts`: "a checker-path named union refused after reserving a variant name releases it on rollback" (`Rf2`/`rf2` refused; `Rf`'s variants are `Rf2P` and `RfY`). The first test's refused list now names `t:…input.ts#Rf2` and `v:…input.ts#rf2` (TSL-E118) besides `BadU`. No source change.
+- Finding 2 (nit): recorded as accepted, not changed. `type EnumCD = "c" | "d"` gives the enum `EnumCD-2433aab21a99`: correct and deterministic. An exemption would have to decide from the syntax that the alias's target is exactly that literal union (literal-node text vs value is T-P2-50's ground), and would be a new guard for readability only.
+- Implementer mutation (new): `TypeMapCaches.reservedNames` a plain `new Set<string>()` instead of the `JournaledSet` → killed ("a checker-path named union refused after reserving a variant name releases it on rollback": `Rf2P-e44e27090ce3` instead of `Rf2P`). Earlier list unchanged.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/synthesized-names.test.ts packages/front/test/synthesized-names.test.ts` → exit 0, 10 passed (2 files; the Lean/Node rows of input.ts still agree)
+  - `gen-corpus-lean.mjs --check` → 0, 138 byte-identical; `gen-tsir-goldens.mjs --check` → 0, 51 byte-identical
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (599 valid, stale-tracker warning by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- Pre-review gate: `npx vitest run packages/front` → 0, 109 files, 7353 passed; `npx vitest run packages/translate` → 0, 105 files, 1401 passed; check-steps one module at a time: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0 (load 26-35). 74-corpus-lean / 75-lake-corpus not re-run: no source change since the previous entry (only a front test fixture and a test), and their inputs are unchanged.
+- Not rebased: the branch is still on its base; the rebase onto `main` (T-OUT-26 moved packages/translate/src) is the reviewer's §9 step 5.

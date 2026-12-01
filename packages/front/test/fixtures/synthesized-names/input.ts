@@ -115,3 +115,10 @@ export const vRow = (n: number): string => `${v(vOf(n))}${va({ kind: "d", e: "x"
 export const wvRow = (n: number): number => wv(n > 0 ? { kind: "c", n } : { kind: "d", m: -n }) * 10 + wvc(n > 1 ? { kind: "x", a: n } : { kind: "y", b: 1 })
 export const rsRow = (n: number): string => rs(n > 0 ? "r" : "s")
 export const enRow = (n: number): string => en(n > 0 ? { kind: "pQ", a: n } : { kind: "z", e: n < 0 ? "p" : "q" })
+
+// A named union refused (WeakMap field) after its first variant reserved `Rf2P`: the rollback of the refused union releases
+// the reservation, so the later union `Rf`, whose variant `2P` spells `Rf2P` too, keeps the readable name.
+export type Rf2 = { readonly kind: "p"; readonly a: number } | { readonly kind: "q"; readonly f: WeakMap<object, number> }
+export const rf2 = (b: Rf2): number => (b.kind === "p" ? b.a : 0)
+export type Rf = { readonly kind: "2P"; readonly z: number } | { readonly kind: "y"; readonly w: number }
+export const rf = (b: Rf): number => (b.kind === "2P" ? b.z : b.w)
