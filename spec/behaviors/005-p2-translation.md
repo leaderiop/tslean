@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-BEH-005 |
-> | Revision | 1.0 |
+> | Revision | 1.1 |
 > | Effective Date | 2026-12-01 |
 > | Status | Effective — normative behavior specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.1 (2026-12-01): CCR-EL-274 — T-P2-61: BEH-EL-018 no longer lists a carried local assigned inside a `Loop.run` loop of the `try` among the `TSL-E505` refusals (the loop runs at the carrying block's error type and is translated); `TSL-E505` keeps the two backward-function cases. |
 > | Change History | 1.0 (2026-12-01): CCR-EL-267 — T-P2-17: BEH-EL-017..020 give ADR-EL-010 and ADR-EL-013 their normative statements (a finite `for…of` is a Lean `for`, every other loop a `TsLean.Loop.run` whose non-termination is `none`; early exits are loop outcomes and the control flow no lowering preserves is refused `TSL-E504`/`TSL-E505`/`TSL-E506`/`TSL-E306`; the generated tree is the translator's and a hand-written file on it is never overwritten or deleted; no `axiom` or other trust in generated, library or PROVEN proof code), with INV-EL-016/017 (and the existing INV-EL-003) and their enforcing gates, and their acceptance scenarios REQ-EL-012 BDD-S57..S61 (`features/ts_lean_verify.feature`, the real `ts-lean verify`). |
 
 _Previous: [004 — Tier-1 ownership](./004-tier1-ownership.md)_
@@ -99,9 +100,9 @@ REQUIREMENT: A `try` that assigns locals declared outside it SHALL carry them
   handler, the `finally` block and the code after the statement.
 REQUIREMENT: The translator SHALL refuse, with a located diagnostic, the
   control flow its lowering cannot preserve: a `return`, `break` or
-  `continue` out of a `finally` block (TSL-E504); a `try` whose carried local
-  is assigned inside a `Loop.run` loop of the `try`, or that calls a
-  backward function, or that sits in a backward function (TSL-E505); a
+  `continue` out of a `finally` block (TSL-E504); a `try` that assigns a
+  local declared outside it and calls a backward function, or that sits in
+  a backward function (TSL-E505); a
   `break` that leaves a `switch` case from a position that cannot be
   restructured (TSL-E506).
 REQUIREMENT: The extractor SHALL refuse a `for…of` whose body can mutate the
@@ -113,8 +114,9 @@ REQUIREMENT: A refused declaration SHALL NOT be emitted in part, and SHALL NOT
 
 ADR-EL-010 was amended by CCR-EL-159 (T-P2-32): the original v1 refused
 non-local early exits; the outcome encoding now carries them exactly. The
-carried `try` is T-P2-33 (CCR-EL-252), which narrowed `TSL-E505` to the three
-cases above. An early `break` under an `if` in a `switch` case is restructured
+carried `try` is T-P2-33 (CCR-EL-252), which narrowed `TSL-E505` to three
+cases; T-P2-61 (CCR-EL-274) carries a `Loop.run` loop's writes too, leaving
+the two backward-function cases above. An early `break` under an `if` in a `switch` case is restructured
 (the rest of the case moves into the other branch), not refused. `TSL-E306`
 belongs to the ownership block ([EL-COMP-008](../components/008-tsl-diagnostics.md#ownership-block-tsl-e300tsl-e314),
 R-LiveIteration of EL-COMP-007) and is produced by the front end, before

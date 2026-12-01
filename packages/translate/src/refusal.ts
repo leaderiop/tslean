@@ -19,7 +19,7 @@ export const TRANSLATOR_CODES = {
   "TSL-E502": "A module constant has a fallible initialiser (it is not a pure term).",
   "TSL-E503": "A type alias recurses through aliases and containers only; it denotes no inductive family.",
   "TSL-E504": "`return`, `break` or `continue` inside a `finally` block.",
-  "TSL-E505": "A `try` statement assigns a local declared outside it.",
+  "TSL-E505": "A `try` statement that assigns a local declared outside it calls a function that writes back to its arguments, or sits in a function that writes back to its parameters: the throw path cannot carry the local.",
   "TSL-E506": "A `break` leaves a `switch` case from a position the translator cannot restructure.",
   "TSL-E507": "The declaration uses a function or constant the translator refused, or a declaration the translated program does not contain.",
   "TSL-E508": "A local is declared without an initialiser and its type has no `undefined`.",

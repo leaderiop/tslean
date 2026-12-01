@@ -5,11 +5,12 @@
 > | Property       | Value |
 > | -------------- | ----- |
 > | Document ID    | EL-INV |
-> | Revision       | 1.12 |
+> | Revision       | 1.13 |
 > | Effective Date | 2026-09-22 |
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
+> | Change History | 1.13 (2026-12-01): CCR-EL-274 — T-P2-61: INV-EL-016's lowering citation drops `loopWrites` (the `Loop.run`-loop refusal of `TSL-E505` is gone: a loop in a carrying `try` runs at its error type) and names `iterationTag`. |
 > | Change History | 1.12 (2026-12-01): CCR-EL-269 — T-P4-09: INV-EL-018, INV-EL-019 and INV-EL-020 give ADR-EL-014 its enforced invariants (a DRT case passes only when both sides agree through `tsl-value/0`, outside the model counted and held to the pin; `tsl-value/0` has one canonical document per value and both sides decode it alike; DRT evidence is reproducible from its seed), each naming its source, the defect class it forecloses and its enforcement (check-step 80-drt-pr, the vitest phase, `scripts/drt-mutation.mjs`, REQ-EL-014 BDD-S62..S65). |
 > | Change History | 1.11 (2026-12-01): CCR-EL-267 — T-P2-17: INV-EL-016 and INV-EL-017 give ADR-EL-010 and ADR-EL-013 their enforced invariants (a translated loop keeps its JavaScript control flow or is refused; regeneration never overwrites a hand-written file and the generated tree is reproducible), with the lowering and the tree writer that enforce them, the vitest phase, check-steps 53, 74 and 77, and REQ-EL-012 scenarios BDD-S57..S60; the axiom half of ADR-EL-013 is INV-EL-003's, whose **Related** line now names BEH-EL-020 and ADR-EL-013 (BDD-S61).<br>1.10 (2026-12-01): CCR-EL-263 — T-P3-09: INV-EL-013..015 give ADR-EL-012 its enforced invariants (no translated mutation observable through another reference; no object identity and no inexact reflection modelled; every extracted module states the realm it assumes), with the passes that enforce them, the vitest phase and step 72, and REQ-EL-011 scenarios BDD-S52..S56.<br>1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
 > | Change History | 1.7 (2026-10-06): CCR-EL-210 — T-OUT-06 deletes `packages/translate/test/load.test.ts` with its subject `loadProgram` (no production caller); INV-EL-008's enforcement citation now names `packages/tsir/test/version.test.ts`, which pins the same schema-version refusals and the strict decode. |
@@ -336,8 +337,8 @@ declaration instead of being approximated.
 leaves it; `emitLoop` and `runLoop`: `while`/`do…while`/`for (;;)` as
 `TsLean.Loop.run` over the carried locals; `jumpLines` and `dispatch`: the
 outcome of a jump and its re-dispatch, with the `TSL-E504` and `TSL-E506`
-refusals; `emitTry`, `carriedTry`, `loopWrites`: the carried `try` and
-`TSL-E505`), `packages/translate/src/expr.ts` (`iterableList`: the listed
+refusals; `emitTry`, `carriedTry`, `iterationTag`: the carried `try`, a
+`Loop.run` loop inside it, and `TSL-E505`), `packages/translate/src/expr.ts` (`iterableList`: the listed
 collections, `TSL-E500` for any other `for…of` iterable),
 `packages/translate/src/funs.ts` (recursion as `partial_fixpoint`, no
 termination synthesis), `lean/TsLean/Loop.lean` (`run`, `Step`, `Ctl`,
