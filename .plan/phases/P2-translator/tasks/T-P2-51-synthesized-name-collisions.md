@@ -3,7 +3,7 @@ id: T-P2-51
 title: "Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf30-impl-T-P2-51
 claimed_at: 2026-12-01T22:35:20Z
 size: M
@@ -121,3 +121,24 @@ Related, the same pattern in the translator: `Thrown_${fn.name.replaceAll(/[^a-z
   - Not changed (pre-existing translator limits met while writing rows, avoided in the fixture): a conditional of object literals passed directly as an argument or returned as an unnamed union whose variants match two same-shaped named unions is refused TSL-E512 (`namedUnionOf` ambiguity / no union-to-union conversion); a variant record identical to another union's variant is resolved by `variantRecordOf` to the lower-rank union, so narrowing on the other fails in Lean. Fixture shapes are kept distinct for that reason.
   - No `fixtures/README.md` row: the file is outside `touches`, and the package test fixtures of T-P2-62/T-OUT-03 have none either; the fixture is hand-written.
 
+
+### 2026-12-02T00:40Z · wf30-rev-T-P2-51 · review → in-progress (changes requested)
+- §9.1: diff read against Deliverables / Out of scope / Pitfalls; tracker diff vs `main` empty; files outside `touches`: only the `vitest.config.ts` `SPAWNING_TESTS` entry (membership-only, §8). Deviations judged: 1 (which colliding synthesized shape keeps the readable base is the first met in source order; the new name is a function of the shape; user names win order-free): accepted. Any per-site rule without a whole-module pre-pass depends on the order, and the Goal allows "resolved deterministically". Reproduced: swapping the two enums' source order swaps which one gets `EnumABC`. 2 (backward.ts deleted by T-OUT-03, no `Thrown_` in packages/translate/src): accepted. 3 (`SPAWNING_TESTS`): accepted. 4 (no fixtures/README.md row, same as the T-P2-62/T-OUT-03 package fixtures): accepted. 5 (fixture avoids T-P2-78/T-P2-79 and existing E512 limits): accepted. The Schema text path change is in line with Instruction 1. T-P2-52 (named in Out of scope) is done, and this change does not touch TaggedStruct reading.
+- §9.2 acceptance (clean branch b417d05c):
+  - `pnpm vitest run packages/translate/test/synthesized-names.test.ts packages/front/test/synthesized-names.test.ts` → exit 0, 9 passed
+  - `gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical; `gen-tsir-goldens.mjs --check` → exit 0, 51 byte-identical
+- §9.3 reviewer mutations (types.ts, `npx vitest run packages/front/test/synthesized-names.test.ts`):
+  - `isVariantOf` ignores `v.record` → killed (two named unions…)
+  - `registerVariantRecords` refuses any existing id → killed (every function extracts…)
+  - `declaredTypeNames` always empty → killed (2 tests)
+  - variant structural key drops the tag → killed (3 tests)
+  - enum site ignores `reservedNames` → killed (2 tests)
+  - named union no longer overwrites its own record → survives; this line is on `main` and a re-mapping writes the same record (equivalent)
+  - enum written even when its id is taken → survives; `owns` guarantees the same members (equivalent)
+  - **`reservedNames` a plain `Set` instead of a `JournaledSet` → SURVIVES, NOT equivalent** (finding 1)
+- Probes: cross-module (a union alias imported into another module maps as an unnamed, structural union there, with no collision against that module's `TgO`). A function-local `interface EnumXY` is refused TSL-E230 anyway. Order swap as above.
+- §9.4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (599 valid, stale-tracker warning by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- Findings:
+  - [ ] 1. The checker-path rollback that releases a named union's reservations (the `JournaledSet` of `TypeMapCaches.reservedNames`, documented as "a refused union's reservations are rolled back with it") has no test. With `reservedNames = new Set<string>()` all 9 tests pass. Yet the leak is reachable and visible in TSIR. Reviewer probe, one module: `export type Bad2 = { readonly kind: "p"; readonly a: number } | { readonly kind: "q"; readonly f: WeakMap<object, number> }` plus `export const bad2 = (b: Bad2): number => (b.kind === "p" ? b.a : 0)`, then `export type Bad = { readonly kind: "2P"; readonly z: number } | { readonly kind: "y"; readonly w: number }` plus `export const bad = (b: Bad): number => (b.kind === "2P" ? b.z : b.w)`. On the branch, `Bad`'s variant `2P` is `Bad2P`. With the mutant it is `Bad2P-bdd0b4e7d7eb` (`Bad2` was refused after reserving `Bad2P`, and the reservation leaked). Add this case (or an equivalent one: a checker-path named union refused after its first variant reserved a name that a later declaration spells) to `packages/front/test/synthesized-names.test.ts`. Show it is killed by the plain-`Set` mutation, and list the pair in the implementer mutations.
+  - [ ] 2. (nit, optional) `export type EnumCD = "c" | "d"`: the alias spells its own literal union's synthesized enum name. Because `declaredTypeNames` contains `EnumCD`, the enum is now `EnumCD-2433aab21a99`, though no other declaration takes that id; on `main` it was `EnumCD`. This is correct and deterministic, only less readable. Either exempt a type alias whose target is that same literal union, or record it as accepted in the handoff.
+- baseline-only: n/a (no full gate: changes requested). Next review: rebase onto `main` (it moved: T-OUT-26 changed packages/translate/src). Then run the finding-specific test and mutation, and the pre-merge gate.
