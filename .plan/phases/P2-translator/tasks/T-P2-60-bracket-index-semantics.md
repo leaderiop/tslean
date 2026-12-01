@@ -3,7 +3,7 @@ id: T-P2-60
 title: "Lower `a[i]` / `s[i]` with bracket-index semantics, not `.at()` (a negative or NaN index reads an element where JavaScript gives undefined)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf17-impl-T-P2-60
 claimed_at: "2026-12-01T01:34:24Z"
 size: S
@@ -47,11 +47,11 @@ Found by T-P4-07 (the DRT mutation check), 2026-09-30. `emitIndex` (`packages/tr
 
 ## Acceptance criteria
 
-- [ ] a translator test: `(xs: number[]) => xs[-1]` and `xs[NaN]` translate to calls answering `undefined` (none)
-- [ ] grid rows for the new facade functions agree with Node
-- [ ] `node scripts/drt-mutation.mjs` exits 0 (equivalence register updated)
-- [ ] `pnpm check` exits 0
-- [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [x] a translator test: `(xs: number[]) => xs[-1]` and `xs[NaN]` translate to calls answering `undefined` (none)
+- [x] grid rows for the new facade functions agree with Node
+- [x] `node scripts/drt-mutation.mjs` exits 0 (equivalence register updated)
+- [ ] `pnpm check` exits 0 (deferred to §9 step 5)
+- [x] (not applicable: no corpus TSIR change) `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
 
@@ -68,3 +68,20 @@ Found by T-P4-07 (the DRT mutation check), 2026-09-30. `emitIndex` (`packages/tr
 ### 2026-11-30T08:54Z · wf13-hygiene · todo (plan amendment, PROTOCOL §6.3)
 - Scope: `.reports/tsl/drt/pr.json` added to `touches`, and one acceptance criterion (the re-pin). Reason: T-P4-14 pin freshness: re-pin after changing corpus TSIR. Since T-P4-14 (EL-COMP-009 revision 1.12 §8.6, CCR-EL-251) `ts-lean drt --pin` (check-step 80) and the drt-gate freshness test fail on a pin whose `modules` (`{path, tsirHash}`) differ from the run's; this task changes corpus TSIR (its `touches` include the TSIR goldens or a new corpus module), so it re-pins in the same change.
 - `pr.json` is not a D-11 regenerated artifact (D-11 lists it as excluded; T-P4-14 decision (3) keeps it outside the closed class), so it is listed here and concurrent re-pinning tasks do not run together (§3.4). No ordering edge is added: V8 binds `.tasks` pairs only. On a rebase onto a `main` that re-pinned, regenerate the pin on the rebased tree; never merge it by hand.
+
+### 2026-12-01T04:40Z · wf17-impl-T-P2-60 · in-progress → review
+- Finding (§10, the plan was stale, not blocking): the Goal was already delivered by **T-BLT-13** (done, reviewed 2026-10-05). `emitIndex` (`packages/translate/src/expr.ts`) emits `TsLean.Array.getIndex` / `TsLean.JsString.get` (pure `Option`, `canonicalIndex?`: negative, NaN, ±Infinity, fractional, out-of-range → `none`); `atIndex`/`atIdx` are reached only by the `Array.at`/`String.at` facade rows (`facade.ts`, pinned by `facade.test.ts` "at (T-BLT-14) … nothing else does"). The Lean grids (`GridArray.lean` getIndex section, `GridString.lean` `JsString.get` rows, `IndexSemantics.lean`) and the Node-vs-Lean probe `packages/translate/test/index-semantics.test.ts` already existed. No `expr.ts`, Lean, grid, corpus, golden or pin change was needed.
+- Deviation (claim commit 4694784e, on `main`): `touches` narrowed to `packages/translate/test/index-semantics.test.ts` and `packages/translate/test/fixtures/index-semantics/**` (the only gap: a *literal* `xs[NaN]` / `s[NaN]` read was not pinned; `NaN` was covered only as a parameter value). The original touches (`expr.ts`, `packages/translate/test/**`) would have forced V10 `depends_on` edges onto T-FLOW-31, T-FLOW-32, T-BLT-37, T-VAL-08 and T-OUT-24 for no change. Precedent: the T-P2-42 claim narrowed its touches the same way.
+- Did: fixture functions `nanLit(xs) = xs[NaN]`, `strNanLit(s) = s[NaN]`; four Node-vs-Lean rows (`[1,2,3]`, `[]`, `"abc"`, `""`), Node `undefined` asserted for the non-empty inputs, and an emission pin (`return TsLean.Array.getIndex xs TsLean.JsNum.nan`, `return TsLean.JsString.get s TsLean.JsNum.nan`).
+- Acceptance:
+  - translator test: `npx vitest run packages/translate/test/index-semantics.test.ts` → exit 0, 3 passed (rows `last([1,2,3])` = `xs[-1]`, `nanLit` = `xs[NaN]`, `at1` over -1/-3/NaN/±Inf/1.5/3, strings likewise, all `none` in Lean = `undefined` in Node).
+  - grid rows: `scripts/check-steps/49-lean-grids.mjs` → exit 0 (GridArray/GridString up to date; 20 `getIndex` and 77 `JsString.get` guard lines generated from Node); the grids are compiled by check-step 51 in the reviewer's run.
+  - `node scripts/drt-mutation.mjs` → exit 0: 344 mutants, killed 307, survived 0, equivalent 6, uncompared 28, outside-only 1, unreachable 2, errors 0; score 100 %, kill rate 91.37 %. `simplify-policy.ts#simplify:const-1:1` and `:const-1:3` (and `const+1:1`/`:3`) are **killed** (outside-drift `fail:unsupported 0 -> 11` / `0 -> 9`), so no equivalence entry for them exists or is needed (the register already had none: `grep -n 'simplify.*const-1' scripts/drt-mutation.mjs` → no match). The run rewrote `.reports/tsl/drt/mutation.json` (outside touches, not a criterion here); restored with `git checkout`, not committed.
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer).
+  - `pr.json` re-pin: not applicable; the diff changes no corpus module, TSIR golden, Lean corpus or digest (`git diff --stat main...HEAD` lists only the test, its fixture and this file), so the pin's `{path, tsirHash}` set is unchanged; check-step 80 runs in the reviewer's full gate.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (551 tasks valid, 1 warning: stale `.plan/TRACKER.md` on the branch, by design); no generator output can change (no `--check` needed beyond 49).
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 96 files, 1155 tests passed (load 9.2); check-steps run one at a time: `12-fixture-types` exit 0, `84-translate-imports` exit 0, `85-extract-callers` exit 0. No TSIR/corpus/Lean-library input changed, so 71–76 are not affected.
+- Implementer mutations (no guard/branch was added; the mutation proves the new rows pin the Goal): `emitIndex` plain branch made to read index 0 for a NaN index (`.at(NaN)` semantics, `raw("(TsLean.JsNum.int 0)")` in place of the index) → killed by "every row agrees with Node" (`nanLit([1,2,3])`, `strNanLit("abc")` guards fail, Probe.lean:392/396). Restored; `git diff --stat -- packages/translate/src` empty.
+- `git diff --stat main...HEAD`: 3 files (the task file, `index-semantics.test.ts`, `fixtures/index-semantics/input.ts`), all inside touches; no tracker edited.
+- Note for the reviewer: `.lake/.lake/` (untracked) is an artefact of copying `.lake` into an existing dir; not committed.
+- Open: none.
