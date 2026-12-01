@@ -3,7 +3,7 @@ id: T-P0-69
 title: "Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf19-impl-T-P0-69
 claimed_at: 2026-12-01T05:01:18Z
 size: M
