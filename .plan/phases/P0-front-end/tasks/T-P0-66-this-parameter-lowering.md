@@ -3,7 +3,7 @@ id: T-P0-66
 title: "A function expression's `this` parameter is lowered as a real lambda parameter: refuse it (or drop it) instead of emitting Lean that does not elaborate"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf17-impl-T-P0-66
 claimed_at: 2026-12-01T04:15:30Z
 size: S

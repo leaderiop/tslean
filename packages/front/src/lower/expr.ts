@@ -1831,8 +1831,13 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
   const params: { id: LocalId; name: string; type: TsirType; rest?: true }[] = []
   // The lambda's own scope: its parameters and locals end with it.
   const body = withLocalScope(ctx, (): TsirExpr | readonly TsirStmt[] | Diagnostic => {
-    for (const parameter of view.parameters) {
+    for (const [index, parameter] of view.parameters.entries()) {
       const name = (parameter.name as unknown as { readonly text: string }).text
+      // A leading `this` parameter (`function (this: void, x) {..}`) is a type annotation, not an argument: JS never
+      // passes it, and the checker's signature (so the lambda's `fn` type) omits it. Dropped, the params agree with
+      // that type (T-P0-66: kept, `fun (this : Unit) (x : JsNum)` did not elaborate). A body that reads `this` is still
+      // refused at the read (TSL-E211): the front end has no `this` model.
+      if (index === 0 && name === "this") continue
       const id = bindLocal(ctx, parameter.name, name)
       const declared = certain(() => ctx.adapter.typeAt(parameter.name))
       if (declared === undefined) return refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
