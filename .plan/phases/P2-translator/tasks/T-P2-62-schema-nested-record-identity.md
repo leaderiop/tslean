@@ -3,9 +3,9 @@ id: T-P2-62
 title: "A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf30-impl-T-P2-62
+claimed_at: 2026-12-01T20:27:40Z
 size: S
 priority: normal
 depends_on: [T-P2-52]
