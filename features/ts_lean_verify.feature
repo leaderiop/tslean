@@ -59,3 +59,58 @@ Feature: Verify contract of the `ts-lean verify` CLI
       And every verify step passes
       And no theorem is reported
       And declaration "v:index.ts#double" is extracted, translated and built
+
+  Rule: a for…of over a finite collection becomes a Lean for, and its translation is proved directly (ADR-EL-010)
+    @BDD-S57 @UC-TOOL @cmd:verify @verdict:VERIFIED @EV:cli-verify @criticality:high @oracle:cli
+    Scenario: A for…of with an early return is a Lean for whose result is PROVEN
+      Given a temp project whose module "index.ts" exports the loop functions "firstAbove", "forever" and "cleanup"
+      And a proof library "ProjProofs" whose theorem "first_above" proves "firstAbove [1, 5, 9] 4 = 5"
+      When verify runs on the project with the proof library
+      Then the verify exit status is 0
+      And every verify step passes
+      And the generated Lean lowers "firstAbove" to a Lean for loop
+      And theorem "ProjProofs.first_above" is PROVEN, kernel-checked, about "v:index.ts#firstAbove"
+
+  Rule: any other loop is TsLean.Loop.run, and a loop that never leaves denotes divergence, never a value (ADR-EL-010)
+    @BDD-S58 @UC-TOOL @cmd:verify @verdict:VERIFIED @EV:cli-verify @criticality:high @oracle:cli
+    Scenario: A while loop that never ends is a Loop.run that provably diverges
+      Given a temp project whose module "index.ts" exports the loop functions "firstAbove", "forever" and "cleanup"
+      And a proof library "ProjProofs" whose theorem "forever_diverges" proves "forever 1 diverges"
+      When verify runs on the project with the proof library
+      Then the verify exit status is 0
+      And every verify step passes
+      And the generated Lean lowers "forever" to TsLean.Loop.run
+      And theorem "ProjProofs.forever_diverges" is PROVEN, kernel-checked, about "v:index.ts#forever"
+
+  Rule: control flow the loop lowering cannot preserve is refused, located, and the rest of the module is still built (ADR-EL-010)
+    @BDD-S59 @UC-TOOL @cmd:verify @verdict:VERIFIED @EV:cli-verify @criticality:high @oracle:cli
+    Scenario: A return out of a finally block is refused TSL-E504 and the loops beside it are built
+      Given a temp project whose module "index.ts" exports the loop functions "firstAbove", "forever" and "cleanup"
+      When verify runs on the project without a proof library
+      Then the verify exit status is 0
+      And every verify step passes
+      And declaration "v:index.ts#cleanup" is refused by the translator with "TSL-E504"
+      And the generated Lean states "TSL-E504: function cleanup" in place of "cleanup"
+      And declaration "v:index.ts#firstAbove" is extracted, translated and built
+      And declaration "v:index.ts#forever" is extracted, translated and built
+
+  Rule: regeneration never overwrites or deletes a hand-written file (ADR-EL-013)
+    @BDD-S60 @UC-TOOL @cmd:verify @verdict:VERIFIED @EV:cli-verify @criticality:high @oracle:cli
+    Scenario: A hand-written file on the generated tree is kept and the translation is refused
+      Given a temp project whose module "index.ts" exports the function "double"
+      And the workspace already holds a hand-written file "TsLeanProject/Notes.lean"
+      When verify runs on the project without a proof library
+      Then the verify exit status is 1
+      And the "translate" step fails because "TsLeanProject/Notes.lean" is not a file it generates
+      And the "build", "audit" and "theorems" steps are skipped
+      And the hand-written file "TsLeanProject/Notes.lean" is unchanged
+
+  Rule: a proof that rests on a declared axiom is never PROVEN (ADR-EL-013)
+    @BDD-S61 @UC-TOOL @cmd:verify @verdict:VERIFIED @EV:cli-verify @criticality:high @oracle:cli
+    Scenario: An axiom builds but is reported UNPROVEN and fails the audit
+      Given a temp project whose module "index.ts" exports the function "double"
+      And a proof library "ProjProofs" whose theorem "double_two" states "double 2 = 4" by an axiom
+      When verify runs on the project with the proof library
+      Then the verify exit status is 1
+      And the "audit" step fails at "index.ts:1:1" for "v:index.ts#double"
+      And theorem "ProjProofs.double_two" is UNPROVEN, depending on "ProjProofs.double_two_ax"
