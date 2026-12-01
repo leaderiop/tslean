@@ -3,7 +3,7 @@ id: T-PS-24
 title: "Acceptance scenarios for the analyze claim levels (BEH-EL-011) and the report refusal (BEH-EL-010)"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: wf17-impl-T-PS-24
 claimed_at: 2026-12-01T01:35:52Z
 size: M
@@ -69,9 +69,9 @@ Harness CC-P3 (template T-5) accepts an ADR only when its behavior, invariant **
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, every new scenario executes (none `@skip`)
-- [ ] mutation: making `judgeSpec` return REFUTED for an unconfirmed replay, or BOUNDED for an `unknown` query, fails a scenario
-- [ ] spec gates (`check-registries`, `check-links`, `check-ccr`) exit 0; BEH-EL-010/011, INV-EL-011/012 and traceability cite the scenarios
+- [x] `pnpm vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, every new scenario executes (none `@skip`)
+- [x] mutation: making `judgeSpec` return REFUTED for an unconfirmed replay, or BOUNDED for an `unknown` query, fails a scenario
+- [x] spec gates (`check-registries`, `check-links`, `check-ccr`) exit 0; BEH-EL-010/011, INV-EL-011/012 and traceability cite the scenarios
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -86,3 +86,26 @@ Harness CC-P3 (template T-5) accepts an ADR only when its behavior, invariant **
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-01T03:05Z · wf17-impl-T-PS-24 · in-progress → review
+- Did: `features/ts_lean_analyze.feature` (BDD-F14, new REQ-EL-013, six @REQ-EL-013 scenarios BDD-S46..S51, none `@skip`, `@timeout-900000` like BDD-F13) + `features/ts_lean_analyze.steps.test.ts` (runner) + `features/step-definitions/AnalyzeSteps.ts` (spawns the real `ts-lean analyze` / `verify` / `report`; asserts only what the CLI wrote, never calls a judge; all output in a per-scenario temp dir, removed by the next Given and an `afterAll`). Scenarios: S46 REFUTED with witness (`grantIgnoringRevocation`, input `{allowed: true, revoked: true}`, returned false, expected true, replayStatus ok, stdout line); S47 `unconfirmed` with reason "not confirmed (havoc over-approximation): the real result satisfies every ensures…" (`squareIsNonNegative`, real result `true`, no row REFUTED/BOUNDED, stdout "unconfirmed model — not a confirmed bug", summary 1/2/1/1, TSL-S8 1 of 6); S48 BOUNDED: `flagAsBit`'s `spec` and `no-fail` queries both BOUNDED at depth 3; S49 timeout: `countIsNonNegative` BOUNDED(3) at the default timeout, then `unknown` "timeout after 1ms" under `--timeout 1` (summary 0/0/0/5); S50 model escape `unknown` (`firstIsBoolean`); S51 `ts-lean report` (real verify of the fixture + analyze + a DRT report that ran nothing): honest run has no `smt input:` failure and `squareIsNonNegative` spec `unconfirmed`; after forging the analyze summary (refuted +1, unconfirmed −1, rows untouched) exit 1, FAIL `smt input: summary.refuted: recorded 2, re-judged 1` and `… summary.unconfirmed: recorded 0, re-judged 1`, the combined spec level stays `unconfirmed`, 1 REFUTED spec. Fixture `fixtures/analyze-claims/` (`tsconfig.json`, `claims.ts`, `drt-ran-nothing.json`) + provenance row in `fixtures/README.md`. Citations (CCR-EL-257, reserved in claim commit 6745a611): EL-BEH-003 rev 1.1 (BEH-EL-010 paragraph naming BDD-S46..S51; BEH-EL-011 and the closing paragraph replace the T-PS-24 pointers), EL-INV rev 1.9 (INV-EL-011 Enforcement + BDD-S51, INV-EL-012 Enforcement + BDD-S46..S50, pointer removed), EL-RTM rev 1.5 (§2 both rows, §4 new steps-file row, §5 REQ-EL-013 row), spec/README rev 1.257 (CCR-EL-257 entry), EL-FEAT rev 1.4 (execution-state row S46..S51, runner list, change history).
+- Acceptance:
+  - `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, 6 passed (6), none skipped (~21 s; S51 ~12-19 s for the verify Lake build)
+  - mutation M1 (`judgeSpec`: `if (q.replay.confirmed)` → `if (true)`, unconfirmed replay → REFUTED) → 3 failed (S47 the target, S48, S51); M2 (`judgeSpec`: an `unknown` query pushes depth 0 instead of `unknown ??= …`, unknown → BOUNDED) → 6 failed (S49, S50 the targets); both restored (`git checkout`)
+  - `node spec/scripts/check-registries.mjs` → exit 0; `node spec/scripts/check-links.mjs` → exit 0; `node spec/scripts/check-ccr.mjs` → exit 0; BEH-EL-010/011, INV-EL-011/012 and traceability §2/§4/§5 cite the scenarios (above)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (PROTOCOL §7 as amended 2026-12-01; no §7 exception (a)/(b): the diff touches no `scripts/**`, `package.json`, lockfile, lakefile, `vitest.config.*` or `schema.ts`)
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (no package changed; `features/` is under no tsc project); `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (551 tasks valid, 1 warning: stale tracker, by design on a branch); no generator output can change (no TSIR, corpus or digest input touched): check-step 72 `gen-tsir-goldens --check` → exit 0 (51 goldens byte-identical, the fixture is outside `fixtures/apps`).
+- Pre-review gate: no `packages/<pkg>/` in the diff, so no package suite; the gherkin project (the suite the diff touches) `npx vitest run --project gherkin` → exit 0, 6 files, 37 passed; `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → exit 0, 39 passed (gherkin step files are exempt from rule (d), no `vitest.config.ts` change needed); check-steps one at a time: 10-plan-lint 0, 11-dod-table 0, 12-fixture-types 0, 72-tsir-goldens 0. Determinism: two `analyze` runs of the fixture → byte-identical reports (`cmp`).
+- Tree: see `git rev-parse HEAD^{tree}` at the status commit; base 6745a611 (main at claim).
+- Baseline-only: n/a for the implementer (full run is the reviewer's, §9 step 5).
+- Probes (implementer mutations): M1, M2 above (killed). M3 `combineClaims` without the `smt` input in its `claimInvariants` loop → S51 fails (`-t "summary claims"`, 1 failed). The diff adds no production guard, branch or fallback (scenarios, fixture and docs only). One test-side catch during the gate: the first draft named the fixture-dir constant `FIXTURE`; `tests/test-tree-purity.test.ts` reads every `features/` constant as a shared repository path and then flagged its own `writeFileSync(FIXTURE…)` controls; renamed to `ANALYZE_CLAIMS_DIR` (commit 3 of the branch).
+- Regenerated artifacts: unchanged (none listed, none touched).
+- Flakes: none (load 7-10 during the runs).
+- Evidence: branch tsl/T-PS-24-analyze-claim-scenarios, commits 709d8df4, b38bcffc, + the rename and this status commit.
+- Deviations:
+  1. Touches amended (§6.3): `fixtures/apps/analyze-claims/**` → `fixtures/analyze-claims/**`. `fixtures/tsconfig.json` includes `apps/**/*.ts`, so a `.ts` under `fixtures/apps/analyze-claims/` would join the corpus (TSIR goldens, Lean corpus, digest, census, DRT pin; none in touches) and the scenario project would be the whole corpus. `fixtures/analyze-claims/` is a new path no other task touches (§3 rule 4 trivially holds); the Deliverables line still says `fixtures/apps/…` (left as written, plan text).
+  2. All scenarios run with `--lean-replay off` (a documented CLI knob): the oracle build of `--project` adds a Lake build per analyze run, and BEH-EL-011 says the oracle never changes a solver query's level; the feature header says so and EL-BEH-003 records that the Lean-oracle requirement has no scenario (its tests stand).
+  3. Deliverable 5 (the refusal): the literal "refuse to write" of BEH-EL-010 is the command's self-check on its own document, an internal-error path no CLI input reaches (`report.ts` reaches it only through the `combine` seam, covered in `report.test.ts`). BDD-S51 covers the user-visible half instead: `ts-lean report` does not take a level from an input the judges do not re-derive (exit 1, the re-judged count named, the re-derived level kept). EL-BEH-003 states this split explicitly.
+  4. The timeout scenario uses `--timeout 1` (Instructions 2): deterministic because the driver races each check against a 4 ms wall clock and the first check alone waits for the solver's WebAssembly start-up (tens of ms; later checks queue behind it); load only makes it surer. The step accepts either timeout wording (`timeout after 1ms` or `solver returned unknown (timeout 1ms or undecided)`). A time-independent `unknown` is covered separately (S50, model escape).
+- Open (observations, not filed; for the reviewer/orchestrator): (a) in an `smt-analyze/4` row the confirmation fact IS the verdict word: relabelling an `unconfirmed` row whose `replayStatus` is `ok` as REFUTED and re-summing the summary passes `claimInvariants` and `ts-lean report` headlines it REFUTED (the judges cannot tell forged evidence; the reason prose still says "not confirmed"). (b) a model satisfying `//@ requires x >= 0` was first replayed as `x = -0.5` ("the decoded inputs violate the requires") in a probe (`(x) => x + 1 > x`), and `squareIsNonNegative`'s witness is `-0.5`: the first fraction decoding may drop the model's sign; worth a look in `reify.ts` FRACTION_DECODINGS (outcome still `unconfirmed`, never a false claim).
+- Next: reviewer: §9 steps 1-4, then the single full run; S51 needs Lake (`PATH=$HOME/.elan/bin:$PATH`) like BDD-F13.
