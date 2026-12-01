@@ -3,8 +3,8 @@ id: T-TRK-40
 title: "The generality census gets a pnpm check staleness gate (check-step 88, `tsl-census.mjs --corpus generality --check`), is refreshed, and joins the D-11 regenerated class (REGENERATED, PROTOCOL §8) under D-14"
 phase: TRK
 lane: process
-status: in-progress
-owner: wf20-impl-T-TRK-40
+status: review
+owner: wf22-impl-T-TRK-40
 claimed_at: 2026-12-01T06:16:40Z
 size: S
 priority: critical-path
@@ -209,3 +209,28 @@ relates: [T-P6-02, T-P6-01b, T-P6-33, T-TRK-01, T-TRK-09]
   - [ ] **F3 — re-check the census after the rebase.** T-P2-26 changed `packages/tsir/src/builtins/forms.ts` (Number.isInteger/isFinite/isNaN forms) and `pnpm-lock.yaml` changed (T-P2-16): run `pnpm install --offline --frozen-lockfile`, then `node scripts/tsl-census.mjs --corpus generality --check`; if it exits 1, regenerate (never hand-edit, R5), and update the census delta in the handoff. (My trial-rebase probe in a scratch worktree with a root-only `node_modules` link refused every project with "project refused by extract (exit 2)"; that is a probe-environment artifact and says nothing about the real delta.)
   - [ ] **F4 (nit) — stale comment.** `tests/census-generality-fresh.test.ts:2` says "so this file is not a SPAWNING_TESTS entry"; it is one now (rule (d) is textual). Reword it to say it is listed because it imports a module that reaches `node:child_process`, even though the spawn is injected.
 - Next review: steps 1–4 on the new diff, then the solo full gate (§7 exception (a)) on the final rebased tree and the merge.
+
+### 2026-12-01T07:45Z · wf22-impl-T-TRK-40 · in-progress → review
+- Continuation of the same claim by the fix-round implementer: `owner` is now `wf22-impl-T-TRK-40`, `claimed_at` unchanged.
+- **Rebased onto `main` @ 803e64cb** (`git rebase main`). It stopped once, at the REGENERATED/DoD commit, in the two append-only cells (§8):
+  - `spec/README.md`: both entries kept in merge order (T-P2-16 CCR-EL-260 at 1.263, T-P2-26 CCR-EL-265 at 1.264); this task's CCR-EL-264 entry renumbered to **1.265** (it now cites EL-PROC-02 revision 1.111) and the Revision bumped to **1.265**.
+  - `spec/process/definitions-of-done.md`: T-P2-16's CCR-EL-260 keeps Change History 1.110 (T-P2-26 did not touch this file, so 1.111 was free); this task's CCR-EL-264 entry renumbered to **1.111** and the Revision bumped to **1.111**. Both merge-gate rows kept: T-P2-16's row 45 (it fills the planned reservation 45) and this task's row **50**, still the next free number (the highest row on `main` is 49).
+  - The remaining commits, including the `vitest.config.ts` `SPAWNING_TESTS` entry, applied cleanly.
+- **F1 fixed** (commit 2729c6c1): `tests/check-plan.test.ts` no longer has the `SHARED_REGIONS` constant, the case "a shared region §8 names is not an APPEND_ONLY entry, and §8 names the region", or the `!(token in SHARED_REGIONS)` filter. The concrete-path case is byte-identical to `main` again, and it passes because 8c9c7d58 moved the `SPAWNING_TESTS` rule into its own §8 paragraph. **The `SHARED_REGIONS` deviation and its mutations in the 2026-12-01T08:15Z entry are withdrawn.** The log is append-only, so that entry stays as written. The `SPAWNING_TESTS` entry `"tests/census-generality-fresh.test.ts"` in `vitest.config.ts` stays. It is a membership-only hunk under the §8 `SPAWNING_TESTS` paragraph, so `vitest.config.ts` is not in `touches` and §7 exception (b) does not apply.
+- **F2 fixed:** see the rebase above.
+- **F3 checked, the census did not move:** after `pnpm install --offline --frozen-lockfile` (exit 0), `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, 9.05 s wall (load about 38), on the rebased tree with T-P2-26's `forms.ts` and T-P2-16's lockfile. No regeneration was needed. The census delta in the 2026-12-01T06:25Z entry still holds as written.
+- **F4 fixed** (commit 2729c6c1): `tests/census-generality-fresh.test.ts:2-3` now says the file is a `SPAWNING_TESTS` entry even though the spawn is injected, because it imports a step module that reaches `node:child_process` and rule (d) classifies by that import.
+- Acceptance (final tree = `main` @ 803e64cb + this branch):
+  - `npx vitest run tests/vitest-projects.test.ts tests/census-generality-fresh.test.ts tests/check-plan.test.ts tests/census-generality.test.ts` → exit 0, 4 files, 223 passed (224 before, minus the withdrawn case).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0, "all steps passed", 7.86 s wall (load about 38).
+  - M5 again: append one byte to `report.md`, then step 88 → exit 1 ("report.md is stale"). Restored with `git checkout --`.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+  - Determinism: `node scripts/tsl-census.mjs --corpus generality` → `git diff --exit-code --stat .reports/tsl/census/generality/` exit 0.
+  - `grep -n 'census/generality' scripts/check-plan.mjs .plan/PROTOCOL.md` → `scripts/check-plan.mjs:42`, `.plan/PROTOCOL.md:189`.
+  - `node spec/scripts/check-dod-table.mjs && node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 ("45 merge-gate rows and 32 check-step modules agree; planned reservations 5"; "5 registries OK"; "218 active links OK"; "261 registered, 261 cited").
+  - `node scripts/check-plan.mjs` → exit 0, "581 tasks valid (5 warning(s))". The warnings are three active overlaps that do not involve this task (T-P2-17/T-P6-27 `spec/README.md`, T-P2-36/T-P6-27 `008-tsl-diagnostics.md`, T-P6-27/T-P6-28 `fixtures/README.md`) and the two trackers, stale on the branch by design.
+  - `pnpm check` exits 0: **deferred to §9 step 5** (the reviewer's solo run, §7 exception (a)). My earlier single full run (08:15Z entry) was green, baseline-only. F1 came from the reviewer's trial rebase, not from that run, so §7 allows no second implementer run. The 1-minute load was also about 38, over the §14 guard of 24.
+- Cheap gates (final tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint`, `--step 11-dod-table` and `--step 88-census-generality-fresh` → exit 0 each. No `packages/**` file is in the diff, so no package suite applies.
+- Mutations: this round adds no guard, branch, refusal or fallback. It removes the `SHARED_REGIONS` filter and case and changes a comment, so there is nothing new to mutate. M1 to M4 from the 06:25Z entry stand: the step, `REGENERATED` and the §8 row are unchanged by this round. M5 was re-run above.
+- `git diff --name-only main...HEAD`: the `touches` paths, this task file and `vitest.config.ts` (the `SPAWNING_TESTS` hunk only). No tracker edits.
+- Open: none. Instruction 7's list (06:25Z entry) is for the merger. Merge: solo (§9.1 exception (a)).
