@@ -3,7 +3,7 @@ id: T-P0-73
 title: "A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf31-impl-T-P0-73
 claimed_at: 2026-12-01T19:02:53Z
 size: S
@@ -45,7 +45,7 @@ ccr: null
 ## Acceptance criteria
 - [x] an inferred call of a generic declaration with a `this` parameter is monomorphized; the instance's emitted Lean and the caller's elaborate and agree with Node on a few rows
 - [x] a front test that fails before the change
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - non-generic declarations and methods (T-P0-71); function expressions (T-P0-66)
@@ -92,3 +92,9 @@ ccr: null
 - baseline-only: n/a (no full run; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T21:50Z · wf31-train-2 · review → done
+- full gate: train wf31-train-2, `pnpm check` on the top of the stack (cfcf7752, main 270d77ed + T-P0-73 rebased; detached worktree `../tsl-train-wf31-2`) → exit 1, baseline-only: yes. Vitest 12933 tests: 3 KNOWN-FAILURE `evaluate-decision.differential` (baseline) + 1 load flake `packages/drt/test/tsrunner.test.ts > … > a chain of two timers (20 ms each) is one wait, observed (per-module)` (expected ['chained'], got [] under load 45.25/47.73/46.82 during the run); re-run alone (`npx vitest run packages/drt/test/tsrunner.test.ts -t "a chain of two timers"`) → 2 passed, load 23.07 (§11 rule 10; packages/drt is not touched by this task). The other 92 steps all `ok` (49-lean-grids … 90-report-claims, incl. 72, 74, 75, 76, 88).
+- R4: the task lists no regenerated artifact; none run.
+- Main did not move during the gate (270d77ed before and after).
+- Ticks the "`pnpm check` exits 0" acceptance line. Status done.
