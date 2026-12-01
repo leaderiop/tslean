@@ -3,7 +3,7 @@ id: T-P2-62
 title: "A Schema.Union alias mapped by declaration text gives a nested Struct/TaggedStruct field a record that the checker path does not reuse: functions that narrow the alias get a second same-shape union and fail in Lean"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf30-impl-T-P2-62
 claimed_at: 2026-12-01T20:27:40Z
 size: S
@@ -67,7 +67,7 @@ The TaggedStruct form does **not** fail this way on main: `mapSchemaTypeText`'s 
 - [x] every row agrees with Node in the real Lean compiler — `pnpm vitest run packages/translate/test/schema-nested-record.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
 - [x] the TaggedStruct field site maps and T-P2-52's narrowing rows pass — `pnpm vitest run packages/translate/test/schema-tagged-struct.test.ts` (`WU` is `typeOnly`)
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Out of scope
 
@@ -121,3 +121,9 @@ The TaggedStruct form does **not** fail this way on main: `mapSchemaTypeText`'s 
 - `pnpm check exits 0`: left to the merge train (§9.1). baseline-only: n/a (no full run by the reviewer).
 - Verdict: approved (train). Status stays review.
 train: ready
+
+### 2026-12-01T22:50Z · wf30-train-4 · review → done
+- Train wf30-train-4 (§9.1), carrying T-P2-62 alone; stacked on main fdd8220b (cherry-picks clean). R4: no regenerated artifact listed, nothing to regenerate (the gate's generator `--check` steps passed).
+- full gate: train wf30-train-4, `pnpm check` on stack top d698c365 (main fdd8220b + T-P2-62): exit 1, baseline-only. Failures: the 3 KNOWN-FAILURE evaluate-decision.differential tests (baseline), and 2 timing tests in packages/front/test/scale-sweep.test.ts ("20,000 interfaces ... within 20 s": 20566 ms; "10,000 interfaces, each with an object literal ... within 20 s": 40789 ms) under load (1-min loadavg 22–65 during the run). §11 rule 10: re-run alone once on the stack top → both pass (7516 ms, 11253 ms; loadavg 24.30 32.07 33.44); with main's `packages/front/src/types.ts` in the same tree → 7429 ms, 10985 ms, so no slowdown from this diff: load flake. Every other check-step ok.
+- Main moved during the gate by two plan claims only (c91d2f96 T-FLOW-31, 0ee4cb6d T-VAL-EXIT: task files and trackers). §9 step 3: stack rebased onto 0ee4cb6d (clean); `node scripts/check-plan.mjs` → exit 0, 599 tasks valid (stale-tracker warning, by design on a branch).
+- `pnpm check` exits 0: ticked from this train's gate (baseline-only, flakes recorded above). Status done; merged ff-only by the train.
