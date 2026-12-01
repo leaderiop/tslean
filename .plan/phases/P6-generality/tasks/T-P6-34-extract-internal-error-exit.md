@@ -3,7 +3,7 @@ id: T-P6-34
 title: "`ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf27-impl-T-P6-34
 claimed_at: 2026-12-01T09:02:35Z
 size: S
@@ -21,7 +21,7 @@ ccr: null
 
 # T-P6-34 — extract keeps internal errors apart from refusals
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-28's review (wf24, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -48,7 +48,7 @@ ccr: null
 
 - [x] `npx vitest run packages/cli/test/extract-internal-error.test.ts packages/cli/test/extract-crash-freedom.test.ts` → exit 0
 - [x] an injected plain `Error` → exit 1, `ts-lean internal error:`; a `ProjectRefused` → exit 2, unchanged output
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -98,3 +98,9 @@ ccr: null
 - Open (non-blocking, for a later task): (a) the implementer's open item, the stale last sentence of the `extract-crash-freedom.test.ts` header comment; (b) a front error whose message already starts with `ts-lean internal error:` (e.g. `assertWellScoped`, packages/front/src/tsir-scope.ts) is now printed with the prefix twice (`ts-lean internal error: ts-lean internal error: ill-scoped TSIR …`), cosmetic; (c) pre-existing: `EXTRACT_HELP` exit 2 does not list the output-directory refusal (the doc comment now does).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-01T10:28Z · wf27-train-1 · review → done
+- Merge train wf27-train-1 (PROTOCOL §9.1), carrying T-P6-34 then T-P6-35, stacked on main d3fa4486 by cherry-pick, both applied cleanly. Position 1 of 2 (rebased from 15da21b0 onto d3fa4486).
+- R4: no carried task lists a regenerated artifact; nothing regenerated (the full gate's generator steps 72/74/77 and verify digest test passed on the stack).
+- full gate: train wf27-train-1, `pnpm check` exit 0 on the stack top f6b24d0d (93 steps, run-check: all steps passed; vitest 3 failed | 12456 passed, the 3 failures being the KNOWN-FAILURE evaluate-decision.differential tests; baseline-only: yes). Load at start 21.68, 13.74 at the end. main did not move during the gate.
+- Ticked "`pnpm check` exits 0"; status done.
