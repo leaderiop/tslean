@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 80 |
-| `claimed` | 8 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 237 |
+| `done` | 238 |
 | `dropped` | 4 |
 | **total** | **329** |
 
@@ -121,7 +121,7 @@ Sizes: S = 123, M = 157, L = 49 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-67](phases/P0-front-end/tasks/T-P0-67-tuple-element-flags.md) | The type mapper reads TypeScript's ElementFlags with the wrong bits: every fixed tuple type is refused as "rest or variadic" (TSL-E115) | front | S |  | — |  | `done` | impl-T-CHK-06 |
 | [T-P0-68](phases/P0-front-end/tasks/T-P0-68-function-expando-properties.md) | A property of a function value (`f.v`, a TypeScript expando assignment) is read by extracted code and the emitted Lean does not elaborate; a top-level write to it is not module state for T-P2-56 | front | S |  | T-CHK-13 |  | `todo` | — |
 | [T-P0-69](phases/P0-front-end/tasks/T-P0-69-module-state-precision.md) | Module-state rule precision (T-P2-56): five qadi lookup constants are refused TSL-E244 because a refused Effect initializer's reach writes something — make the write/reach analysis precise enough to keep them, soundly | front | M |  | T-P2-56, T-CHK-13 |  | `claimed` | wf19-impl-T-P0-69 |
-| [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `claimed` | wf23-impl-T-P0-70 |
+| [T-P0-70](phases/P0-front-end/tasks/T-P0-70-class-partial-method-refusal.md) | A class whose later method is refused leaves its earlier methods in the program with no outcome, its type with no outcome, and the refusal unlocated | front | S |  | — |  | `done` | wf23-impl-T-P0-70 |
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `todo` | — |
 | [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
