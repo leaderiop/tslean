@@ -17,9 +17,9 @@
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
 | [CLAIM](epics/CLAIM/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 11 | 0 | 11 | 100 % |
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
-| [OUT](epics/OUT/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 25 | 0 | 27 | 96 % |
+| [OUT](epics/OUT/README.md) | 1 | 1 | 0 | 0 | 0 | 0 | 25 | 0 | 27 | 96 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 20 | 1 | 0 | 0 | 0 | 0 | 236 | 0 | 257 | 95 % |
+| **all** | 19 | 2 | 0 | 0 | 0 | 0 | 236 | 0 | 257 | 95 % |
 
 Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 14.5 agent-days (S = ½, M = 1½, L = 4).
 
@@ -31,7 +31,6 @@ Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 14.5 agent-days (S = ½, 
 |---|---|---|---|---|---|
 | [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) |  | S | translate | — |
 | [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms |  | S | process | — |
-| [T-OUT-26](epics/OUT/tasks/T-OUT-26-long-switch-flat-ladder.md) | A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases) |  | S | translate | — |
 
 ## 3. External waits
 
@@ -320,7 +319,7 @@ Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 14.5 agent-days (S = ½, 
 | C10.20 | **Coverage (loud).** An `else if` ladder of 68 or more branches, or a ` | T-OUT-23 (`done`) | closed |
 | C10.21 | **Coverage (loud).** A function with 12 or more sequential `while` loops (`while (s < k) … | T-OUT-24 (`done`) | closed |
 | C10.22 | **Documentation.** Spec 008's `TSL-E500` trigger list does not name the function-body dep… | T-OUT-25 (`done`) | closed |
-| C10.23 | **Coverage (located refusal).** A numeric `switch` of 67 or more cases (`switch (x) { cas… | T-OUT-26 (`todo`) | open |
+| C10.23 | **Coverage (located refusal).** A numeric `switch` of 67 or more cases (`switch (x) { cas… | T-OUT-26 (`claimed`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -704,7 +703,7 @@ T-FLOW-31 → T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 �
 | [T-OUT-23](epics/OUT/tasks/T-OUT-23-deep-expression-chain-recursion-depth.md) | A long else-if ladder or \|\| chain fails to elaborate in Lean (maximum recursion depth) instead of being restructured or refused | `done` | wf16-impl-T-OUT-23 | M |  | W42 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-22, T-OUT-14, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-P5-10 | D-05 | C10.20 | — |
 | [T-OUT-24](epics/OUT/tasks/T-OUT-24-sequential-while-loops-heartbeats.md) | A function with a dozen sequential while loops times out Lean's heartbeats at its def | `done` | wf23-impl-T-OUT-24 | M |  | W43 | T-P2-33, T-P2-42, T-OUT-21, T-OUT-23, T-P2-36, T-P2-61 | D-05 | C10.21 | — |
 | [T-OUT-25](epics/OUT/tasks/T-OUT-25-spec-note-function-depth-refusal.md) | Spec note: spec 008's TSL-E500 trigger list names the function-body depth refusal of T-OUT-21 | `done` | wf4-impl-T-OUT-25 | S |  | W34 | T-OUT-21 | D-05 | C10.22 | — |
-| [T-OUT-26](epics/OUT/tasks/T-OUT-26-long-switch-flat-ladder.md) | A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases) | `todo` | — | S |  | W44 | T-OUT-23, T-OUT-24, T-P2-36, T-P2-61 | D-05 | C10.23 | — |
+| [T-OUT-26](epics/OUT/tasks/T-OUT-26-long-switch-flat-ladder.md) | A switch of 67 or more cases is emitted flat (the T-OUT-23 ladder form) and elaborates, instead of being refused TSL-E500 for depth (and, unchecked, a Lean recursion-depth error from 83 cases) | `claimed` | wf31-impl-T-OUT-26 | S |  | W44 | T-OUT-23, T-OUT-24, T-P2-36, T-P2-61 | D-05 | C10.23 | — |
 | [T-OUT-EXIT](epics/OUT/tasks/T-OUT-EXIT-out-exit.md) | Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W45 | T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-22, T-OUT-23, T-OUT-24, T-OUT-25, T-OUT-26 | D-05, D-10 | — | — |
 
 ### [SRC — Value sources](epics/SRC/README.md)
