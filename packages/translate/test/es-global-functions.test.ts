@@ -62,7 +62,7 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
     expect(call("globalThis.Boolean", "num")).toEqual({ fn: "TsLean.JsNum.toBool", monadic: false, args: ["(x)"] })
     expect(call("globalThis.Boolean", "str")).toEqual({ fn: "TsLean.JsString.toBool", monadic: false, args: ["(x)"] })
     expect(call("globalThis.Boolean", "bool")).toEqual({ fn: "_root_.id", monadic: false, args: ["(x)"] })
-    const refused = FACADE["globalThis.String"].emit({ form: "globalThis.String", receiver: null, args: ["(x)"], bareArgs: ["x"], receiverType: null, argTypes: [{ k: "array", elem: { k: "num" } }], resultType: { k: "str" } })
+    const refused = FACADE["globalThis.String"].emit({ form: "globalThis.String", receiver: null, args: ["(x)"], bareArgs: ["x"], receiverType: null, argTypes: [{ k: "array", elem: { k: "num" }, readonly: false }], resultType: { k: "str" } })
     expect(refused).toBeInstanceOf(TranslatorRefusal)
     const radix = FACADE["globalThis.parseInt"].emit({ form: "globalThis.parseInt", receiver: null, args: ["(s)", "(r)"], bareArgs: ["s", "r"], receiverType: null, argTypes: [{ k: "str" }, { k: "num" }], resultType: { k: "num" } })
     expect(radix).toEqual({ fn: "TsLean.JsNum.parseInt", monadic: true, args: ["(s)", "(some (r))"] })
