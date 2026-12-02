@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { emissionLog, resetEmissionLog, translate } from "../src/translation.ts"
+import { MODULE } from "./support/backward-module.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /** In-process coverage of the translator's one interface (`src/translation.ts`, D-05 Decisions 1 and 5) for the Stryker
@@ -195,5 +196,47 @@ describe("the root option", () => {
     const t = translate([m], { root: "My" })
     expect(Object.keys(t.files).sort()).toEqual(["My.lean", "My/External.lean", "My/Oracle.lean", "My/P.lean", "My/P/Oracle.lean", "My/Shapes.lean"])
     expect(t.root).toBe("My")
+  })
+})
+
+describe("more outcomes", () => {
+  it("a constant cycle of three names the two others", () => {
+    const m = moduleOf("p.ts", { constants: [constant("a", v("b")), constant("b", v("c")), constant("c", v("a"))] })
+    const t = translate([m])
+    expect(t.declarations.get("v:p.ts#a")).toMatchObject({ status: "refused", code: "TSL-E500", detail: `is on a reference cycle with \`b\`, \`c\`: ${CYCLE}` })
+    expect(t.declarations.get("v:p.ts#a")).not.toHaveProperty("because")
+  })
+  it("a function emitted in backward mode records its mutated parameters", () => {
+    const t = translate([MODULE])
+    const bump = [...t.declarations.values()].find((d) => d.id.endsWith("#bump"))!
+    expect(bump).toMatchObject({ status: "emitted", backward: { mutated: ["l:c"] } })
+    const forward = [...t.declarations.values()].find((d) => d.kind === "function" && d.status === "emitted" && t.oracle.find((o) => o.key === d.id)?.post.length === 0)!
+    expect(forward).not.toHaveProperty("backward")
+  })
+  it("an internal error of the emitter is not a refusal: translate throws", () => {
+    const both = { k: "option", some: NUM, none: "both" } as TsirType
+    const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { params: { x: both }, result: NUM, body: ret(lit(1)) })] })
+    expect(() => translate([m])).toThrow(/internal error/)
+  })
+  it("a call of a function the program does not contain is the caller's TSL-E507", () => {
+    const m = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { result: NUM, body: ret(callv("gone", [lit(1)])) })] })
+    expect(translate([m]).declarations.get("v:p.ts#f")).toMatchObject({ status: "refused", code: "TSL-E507", because: "v:p.ts#gone" })
+  })
+  it("an argument is converted at its parameter's site", () => {
+    const opt = { k: "option", some: NUM, none: "undef" } as TsirType
+    const m = moduleOf("p.ts", {
+      functions: [
+        functionOf("p.ts", "f", { params: { x: opt }, result: NUM, body: ret(lit(1)) }),
+        functionOf("p.ts", "g", { result: NUM, body: ret(callv("f", [lit(1)])) }),
+      ],
+    })
+    const text = translate([m]).files["TsLeanCorpus/P.lean"]!
+    expect(text).toMatch(/TsLeanCorpus\.P\.f \(some \(TsLean\.JsNum\.int 1\)\)/)
+  })
+  it("layout and codec-clash refusals are sorted together by module", () => {
+    const rec = (path: string) => ({ k: "record", id: `t:${path}#R`, name: "R", fields: [{ name: "n", type: NUM, optional: false }], exact: true }) as unknown as TsirTypeDecl
+    const clash = functionOf("a/codec.ts", "enc_Record_R", { result: NUM, body: ret(lit(1)) })
+    const t = translate([moduleOf("z/9x.ts"), moduleOf("a.ts", { types: [rec("a.ts")] }), moduleOf("a/codec.ts", { functions: [clash] })])
+    expect(t.projectRefusals.map((r) => [r.code, r.module])).toEqual([["TSL-E510", "a/codec.ts"], ["TSL-E510", "z/9x.ts"]])
   })
 })

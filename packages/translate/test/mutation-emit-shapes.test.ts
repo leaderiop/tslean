@@ -329,3 +329,20 @@ describe("collectExternalSignatures and External.lean", () => {
     ].join("\n"))
   })
 })
+
+describe("more shape rules", () => {
+  it("a record is derivable only when every field is", () => {
+    const mixed = record("Mixed", [["n", NUM], ["s", { k: "set", elem: NUM } as TsirType]])
+    expect(derivable(ref("Mixed"), declsOf([mixed]))).toBe(false)
+  })
+  it("the dependencies are sorted by shape name, not by field", () => {
+    const z = record("Z", [["zz", NUM]])
+    const y = record("Y", [["yy", NUM]])
+    const out = record("O", [["a", ref("Z")], ["b", ref("Y")]])
+    const types = [z, y, out]
+    const shape = shapeOfRecord(out, declsOf(types), namesOf(types))!
+    const sz = shapeOfRecord(z, declsOf(types), namesOf(types))!
+    const sy = shapeOfRecord(y, declsOf(types), namesOf(types))!
+    expect(shape.deps).toEqual([sy.name, sz.name])
+  })
+})

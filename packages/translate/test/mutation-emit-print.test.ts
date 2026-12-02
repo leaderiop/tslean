@@ -272,3 +272,32 @@ describe("compound forms", () => {
     expect(print(doBlock(match(doBlock(id("s")), ["_", id("y")])))).toBe("do\n  match do\n    s with\n    | _ => y")
   })
 })
+
+describe("surrogates at every position", () => {
+  it("a low surrogate after any other unit is lone", () => {
+    expect(isWellFormedUtf16("𐀀")).toBe(true)
+    expect(isWellFormedUtf16("􏰀")).toBe(true)
+    expect(docCommentText("a\uDC00")).toBe("a\\u{DC00}")
+    expect(docCommentText("\uDC00\uDC00")).toBe("\\u{DC00}\\u{DC00}")
+    expect(lineCommentText("a\uDC00")).toBe("a\\u{DC00}")
+    expect(lineCommentText("\uDC00\uDC00")).toBe("\\u{DC00}\\u{DC00}")
+  })
+  it("a pair is kept whole wherever it sits, at the range bounds too", () => {
+    for (const pair of ["𐀀", "𐏿", "􏰀", "😀"]) {
+      for (const s of [pair, `a${pair}`, `${pair}b`, `a${pair}b`, `${pair}${pair}`]) {
+        expect(docCommentText(s)).toBe(s)
+        expect(lineCommentText(s)).toBe(s)
+      }
+    }
+  })
+})
+
+describe("raw text delimited by its outer parentheses", () => {
+  it("the outer parenthesis must open the text and close it", () => {
+    expect(print(paren(raw("x(y)")))).toBe("(x(y))")
+    expect(print(paren(raw("((a))")))).toBe("((a))")
+    expect(print(paren(raw("(a)(b)")))).toBe("((a)(b))")
+    expect(print(app(id("f"), raw("((a)")))).toBe("f (((a))")
+    expect(print(app(id("f"), raw("((a))")))).toBe("f ((a))")
+  })
+})

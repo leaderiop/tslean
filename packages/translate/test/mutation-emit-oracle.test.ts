@@ -295,3 +295,20 @@ describe("foreign codec owners and argument decoders", () => {
     expect(() => argumentDecoder(ref("p.ts", "Odd"), odd, [odd], DEFAULT_LEAN_ROOT)).toThrow()
   })
 })
+
+describe("more oracle rules", () => {
+  it("an unknown type id names no owner", () => {
+    const p = moduleOf("p.ts")
+    const prog = indexProgram([p])
+    const out = new Set<string>()
+    foreignCodecOwners(ref("q.ts", "Missing"), { module: p, view: codecView(prog, leanNames(prog, DEFAULT_LEAN_ROOT)) }, out)
+    expect([...out]).toEqual([])
+  })
+  it("the foreign imports are sorted, whatever order the entries mention them in", () => {
+    const z = moduleOf("z.ts", { types: [record("z.ts", "Z")] })
+    const a = moduleOf("a.ts", { types: [record("a.ts", "A")] })
+    const p = moduleOf("p.ts", { functions: [functionOf("p.ts", "f", { params: { z: ref("z.ts", "Z"), a: ref("a.ts", "A") }, result: NUM, body: ret(lit(1)) })] })
+    const file = translate([p, z, a]).files["TsLeanCorpus/P/Oracle.lean"]!
+    expect(file.split("\n").slice(0, 5)).toEqual(["import TsLean.Oracle", "import TsLeanCorpus.P", "import TsLeanCorpus.A", "import TsLeanCorpus.Z", ""])
+  })
+})

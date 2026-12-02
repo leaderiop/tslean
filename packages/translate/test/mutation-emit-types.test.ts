@@ -283,3 +283,14 @@ describe("libraryArgTypes: the type an argument has after its flow site's conver
     expect(libraryArgTypes(call("x:es/ReadonlyArray#prototype.includes", v("xs", ARR), [v("x", into)], BOOL), table)).toEqual([into])
   })
 })
+
+describe("libraryArgTypes: a value argument that is a function at a site that is none", () => {
+  const SPAN = { file: P, start: 0, end: 0, line: 1, column: 1 }
+  it("lands at the site's type", () => {
+    const OPAQUE = { k: "opaque" } as TsirType
+    const xs = { k: "var", ref: "l:xs", type: { k: "array", elem: OPAQUE, readonly: false }, span: SPAN }
+    const f = { k: "var", ref: "l:f", type: fn([NUM], NUM), span: SPAN }
+    const call = { k: "extCall", ext: "x:es/Array#prototype.push", receiver: xs, args: [f], type: NUM, span: SPAN } as unknown as Extract<TsirExpr, { readonly k: "extCall" }>
+    expect(libraryArgTypes(call, typeTable(new Map()))).toEqual([OPAQUE])
+  })
+})

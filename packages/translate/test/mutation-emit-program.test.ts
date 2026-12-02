@@ -409,3 +409,112 @@ describe("link", () => {
     expect(indexProgram([m]).link(new Map([["v:p.ts#f", refused("TSL-E501", "d")]])).refusal("v:p.ts#f")).toEqual({ code: "TSL-E501", detail: "d" })
   })
 })
+
+describe("walk details", () => {
+  it("a bare callee is a call of the module's declaration of that name; a bare value or type is nothing", () => {
+    const f = fn("p.ts", "f", [ret(call("h", [v("plain"), e({ k: "object", decl: "R", fields: [] }, NUM)]))])
+    expect(targets(indexProgram([mod("p.ts", { functions: [f] })]).references("v:p.ts#f"))).toEqual(["call v:p.ts#h"])
+    expect([...mentionedIds(call("g"))]).toEqual(["v:#g"])
+  })
+  it("a listed key holding no id, a null or a nested array, mentions nothing", () => {
+    expect([...mentionedIds(v("plain"))]).toEqual([])
+    expect([...mentionedIds({ k: "try", catchBinding: null, binding: 3, captures: [["l:z"], "l:y"] })]).toEqual(["l:y"])
+  })
+})
+
+describe("closures that need more than one pass", () => {
+  it("throws and reachesExternal: a caller declared before its callee", () => {
+    const m = mod("p.ts", {
+      functions: [fn("p.ts", "a", [ret(call("v:p.ts#b"))]), fn("p.ts", "b", [ret(call("v:p.ts#c"))]), fn("p.ts", "c", [ret(ext("x:p#e"))], { throws: STR })],
+    })
+    const index = indexProgram([m])
+    expect(["a", "b", "c"].map((n) => [index.throws(`v:p.ts#${n}`), index.reachesExternal(`v:p.ts#${n}`), index.fixedError(`v:p.ts#${n}`)])).toEqual([[true, true, true], [true, true, true], [true, true, true]])
+  })
+  it("meetsFunctionField and fixedError over a reader declared before what it reads", () => {
+    const m = mod("p.ts", {
+      functions: [
+        fn("p.ts", "a", [ret(call("v:p.ts#b"))]),
+        fn("p.ts", "b", [ret(v("v:p.ts#k", FN))]),
+        fn("p.ts", "storesCall", [ret(object("t:p.ts#R", [["f", e({ k: "call", callee: "v:p.ts#mk", args: [] }, FN)]]))]),
+        fn("p.ts", "mk", [ret(lit(1))], { result: FN }),
+      ],
+      constants: [constant("p.ts", "k", v("v:p.ts#j", FN), FN), constant("p.ts", "j", field(v("v:p.ts#rc", ref("t:p.ts#R")), "f", FN), FN), constant("p.ts", "rc", lit(0), ref("t:p.ts#R"))],
+      types: [record("p.ts", "R", [["f", FN]])],
+    })
+    const index = indexProgram([m])
+    expect(["a", "b", "k", "j"].map((n) => index.meetsFunctionField(`v:p.ts#${n}`))).toEqual([true, true, true, true])
+    expect(["a", "b"].map((n) => index.fixedError(`v:p.ts#${n}`))).toEqual([true, true])
+    expect(index.meetsFunctionField("v:p.ts#storesCall")).toBe(false)
+  })
+  it("emitOrder: a constant reaching a function through a constant declared after it", () => {
+    const m = mod("p.ts", {
+      constants: [constant("p.ts", "first", v("v:p.ts#second")), constant("p.ts", "second", call("v:p.ts#f"))],
+      functions: [fn("p.ts", "f", [ret(lit(1))])],
+    })
+    expect(indexProgram([m]).emitOrder("p.ts").map((g) => g.members)).toEqual([["v:p.ts#f"], ["v:p.ts#second"], ["v:p.ts#first"]])
+  })
+  it("link: a use refused through a declaration visited later", () => {
+    const m = mod("p.ts", { functions: [fn("p.ts", "a", [ret(call("v:p.ts#b"))]), fn("p.ts", "b", [ret(call("v:p.ts#c"))]), fn("p.ts", "c", [ret(call("v:p.ts#gone"))])] })
+    const linked = indexProgram([m]).link(new Map())
+    expect(linked.refusal("v:p.ts#a")).toMatchObject({ code: "TSL-E507", because: "v:p.ts#b" })
+    expect(linked.refusal("v:p.ts#b")).toMatchObject({ code: "TSL-E507", because: "v:p.ts#c" })
+  })
+  it("link: missing ids are named in id order, and the declarations visited in id order", () => {
+    const m = mod("p.ts", { functions: [fn("p.ts", "f", [ret(call("v:p.ts#zz", [call("v:p.ts#aa")]))])] })
+    expect(indexProgram([m]).link(new Map()).refusal("v:p.ts#f")).toMatchObject({ because: "v:p.ts#aa" })
+    // a (function) is visited before b (constant), whatever the order the module lists them in: it names h, not b.
+    const n = mod("p.ts", {
+      constants: [constant("p.ts", "b", v("v:p.ts#h", FN), FN)],
+      functions: [fn("p.ts", "a", [ret(call("v:p.ts#h", [v("v:p.ts#b", FN)]))]), fn("p.ts", "h", [ret(lit(1))])],
+    })
+    const linked = indexProgram([n]).link(new Map([["v:p.ts#h", { code: "TSL-E500", detail: "x" }]]))
+    expect(linked.refusal("v:p.ts#a")).toMatchObject({ code: "TSL-E507", because: "v:p.ts#h" })
+    expect(linked.refusal("v:p.ts#b")).toMatchObject({ code: "TSL-E507", because: "v:p.ts#h" })
+  })
+  it("link: an id with no module is named as it is spelled", () => {
+    const m = mod("p.ts", { functions: [fn("p.ts", "f", [ret(call("v:weird"))])] })
+    expect(indexProgram([m]).link(new Map()).refusal("v:p.ts#f")).toEqual({ code: "TSL-E507", detail: "uses v:weird, which is not a declaration of the translated program", because: "v:weird" })
+  })
+})
+
+describe("import cycles", () => {
+  it("a declaration refused for a missing use makes no edge, so it closes no cycle", () => {
+    const a = mod("a.ts", { functions: [fn("a.ts", "f", [ret(call("v:a.ts#gone", [call("v:b.ts#g")]))]), fn("a.ts", "k", [ret(lit(1))])] })
+    const b = mod("b.ts", { functions: [fn("b.ts", "g", [ret(lit(1))]), fn("b.ts", "h", [ret(call("v:a.ts#k"))])] })
+    const linked = indexProgram([a, b]).link(new Map())
+    expect(linked.refusal("v:a.ts#f")).toMatchObject({ code: "TSL-E507", because: "v:a.ts#gone" })
+    expect(linked.refusal("v:b.ts#h")).toBeUndefined()
+  })
+  it("only the mentions of another member of the cycle refuse a declaration", () => {
+    const a = mod("a.ts", {
+      functions: [
+        fn("a.ts", "f", [ret(call("v:b.ts#g"))]),
+        fn("a.ts", "local", [ret(call("v:a.ts#solo"))]),
+        fn("a.ts", "outside", [ret(call("v:c.ts#x"))]),
+        fn("a.ts", "solo", [ret(lit(1))]),
+      ],
+    })
+    const b = mod("b.ts", { functions: [fn("b.ts", "g", [ret(call("v:a.ts#solo"))])] })
+    const c = mod("c.ts", { functions: [fn("c.ts", "x", [ret(lit(1))])] })
+    const linked = indexProgram([a, b, c]).link(new Map())
+    expect(linked.refusal("v:a.ts#f")?.code).toBe("TSL-E511")
+    expect(linked.refusal("v:a.ts#local")).toBeUndefined()
+    expect(linked.refusal("v:a.ts#outside")).toBeUndefined()
+    expect(linked.imports("a.ts")).toEqual(["c.ts"])
+  })
+  it("an external whose id spells a module path is no import edge", () => {
+    const a = mod("a.ts", { functions: [fn("a.ts", "f", [ret(ext("x:b.ts#e"))])] })
+    const b = mod("b.ts", { functions: [fn("b.ts", "g", [ret(call("v:a.ts#f"))])] })
+    const linked = indexProgram([a, b]).link(new Map())
+    expect(linked.refusal("v:a.ts#f")).toBeUndefined()
+    expect(linked.refusal("v:b.ts#g")).toBeUndefined()
+  })
+  it("type-only cycles are reported sorted, whatever order they are found in", () => {
+    const rec2 = (path: string, name: string, others: string[]) => record(path, name, others.map((o, i) => [`f${i}`, ref(o)]))
+    const a = mod("a.ts", { types: [rec2("a.ts", "A", ["t:b.ts#B", "t:c.ts#C"])] })
+    const b = mod("b.ts", { types: [rec2("b.ts", "B", ["t:a.ts#A"])] })
+    const c = mod("c.ts", { types: [rec2("c.ts", "C", ["t:d.ts#D"])] })
+    const d = mod("d.ts", { types: [rec2("d.ts", "D", ["t:c.ts#C"])] })
+    expect(indexProgram([d, c, b, a]).link(new Map()).typeOnlyCycles).toEqual([["a.ts", "b.ts"], ["c.ts", "d.ts"]])
+  })
+})

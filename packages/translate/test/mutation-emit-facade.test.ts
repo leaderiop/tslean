@@ -279,3 +279,15 @@ describe("facadeMonadic: whether a call binds with ←, from its types", () => {
     expect(facadeMonadic(lib("JSON.stringify", null, [v(NUM)], STR), identity)).toBe(true)
   })
 })
+
+describe("facadeMonadic spells a record through placeholder Lean names", () => {
+  it("JSON.stringify of a record value built by an object literal", () => {
+    const SPAN = { file: "p.ts", start: 0, end: 0, line: 1, column: 1 }
+    const R = { k: "ref", decl: "t:p.ts#R" } as TsirType
+    const decl = { k: "record", id: "t:p.ts#R", name: "R", fields: [{ name: "n", type: NUM, optional: false }], exact: true }
+    const obj = { k: "object", decl: "t:p.ts#R", fields: [{ name: "n", value: { k: "lit", value: 1, type: NUM, span: SPAN } }], type: R, span: SPAN } as unknown as TsirExpr
+    const call = { k: "libCall", model: "x:es/JSON#stringify", form: "JSON.stringify", receiver: null, args: [obj], type: STR, span: SPAN } as unknown as Extract<TsirExpr, { readonly k: "libCall" }>
+    const resolver = { resolve: (t: TsirType) => t, decl: (id: string) => (id === "t:p.ts#R" ? decl : undefined) } as never
+    expect(facadeMonadic(call, resolver)).toBe(true)
+  })
+})
