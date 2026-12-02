@@ -1,6 +1,7 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable } from "./decls.ts"
-import type { TsirType, TsirTypeDecl, TypeId } from "./schema.js"
+import type { TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
+import { typeofTagOfMember } from "./schema.ts"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
 export const TSL_VALUE_FORMAT = "tsl-value/0"
@@ -349,6 +350,9 @@ export type ValueForm =
   | { readonly k: "option"; readonly some: ValueForm }
   | { readonly k: "map"; readonly key: KeyForm; readonly value: ValueForm } | { readonly k: "set"; readonly key: KeyForm }
   | { readonly k: "record"; readonly decl: TypeId } | { readonly k: "union"; readonly decl: TypeId } // by id: recursion stays finite
+  /** A `typeofUnion` declaration (`tsir/0.7`): the value is its member's own encoding, the member chosen by the value's
+   * kind (a string, a number, a boolean); `members` are the member forms in declaration order, with their tags. */
+  | { readonly k: "typeofUnion"; readonly decl: TypeId; readonly members: readonly { readonly tag: TypeofTag; readonly form: ValueForm }[] }
   | { readonly k: "raw" } // lib / opaque
 
 export type FormOutcome = { readonly form: ValueForm } | { readonly refused: string }
@@ -467,6 +471,21 @@ export function valueCodec(types: TypeTable): ValueCodec {
   const unionMemo = new Map<string, ReturnType<ValueCodec["unionForm"]>>()
   const keyMemo = new WeakMap<object, KeyForm>()
 
+  /** The `typeof` tag of a member of a well-formed `typeofUnion` (the decoders checked it). */
+  const memberTag = (member: TsirType): TypeofTag => {
+    const tag = typeofTagOfMember(member, (id) => types.decl(id)?.k === "enum")
+    if (tag === undefined) throw new Error(`ts-lean/tsir: a typeofUnion member without a typeof tag: ${JSON.stringify(member)}`)
+    return tag
+  }
+  /** The tag a JS value's `typeof` gives, among the ones a member can have. */
+  const jsTag = (x: unknown): TypeofTag | undefined =>
+    typeof x === "string" ? "string" : typeof x === "number" ? "number" : typeof x === "boolean" ? "boolean" : typeof x === "bigint" ? "bigint" : undefined
+  /** The tag a tsl-value's kind gives (`bigint` has no encoding). */
+  const valueTag = (v: TslValue): TypeofTag | undefined => (v.k === "str" ? "string" : v.k === "bool" ? "boolean" : isNumberValue(v) ? "number" : undefined)
+  /** The member of `decl` whose tag is `tag`. */
+  const memberOf = (decl: Extract<TsirTypeDecl, { k: "typeofUnion" }>, tag: TypeofTag | undefined): TsirType | undefined =>
+    tag === undefined ? undefined : decl.members.find((m) => memberTag(m) === tag)
+
   /* ---------------- form ---------------- */
 
   const unresolvedText = (r: { readonly reason: "unknown-id" | "alias-cycle"; readonly detail: string }): string => {
@@ -524,6 +543,17 @@ export function valueCodec(types: TypeTable): ValueCodec {
     if (r.k === "decl") {
       const decl = r.decl
       if (decl.k === "enum") return { form: { k: "strIn", members: decl.members } }
+      if (decl.k === "typeofUnion") {
+        // The members are primitives and enums (no reference to a record or union), so no declaration group is entered.
+        const members: { tag: TypeofTag; form: ValueForm }[] = []
+        for (const member of decl.members) {
+          const tag = memberTag(member)
+          const inner = build(member, aliases, deps)
+          if ("refused" in inner) return { refused: FORM_REFUSALS.noCodec(decl.name, `member ${tag}: ${inner.refused}`) }
+          members.push({ tag, form: inner.form })
+        }
+        return { form: { k: "typeofUnion", decl: decl.id, members } }
+      }
       return declRef(decl, deps)
     }
     // An alias of a structural type: expand it, once per path (the oracle's rule).
@@ -810,6 +840,13 @@ export function valueCodec(types: TypeTable): ValueCodec {
             if (typeof x !== "string" || !decl.members.includes(x)) return fail(`expected a member of ${decl.name}, got ${typeof x === "string" ? JSON.stringify(x) : describeJs(x)}`, path)
             return { k: "str", value: x }
           case "record": return encodeRecordAt(x, decl, path)
+          case "typeofUnion": {
+            const formed = form(ty)
+            if ("refused" in formed) return fail(formed.refused, path)
+            const member = memberOf(decl, jsTag(x))
+            if (member === undefined) return fail(`expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${describeJs(x)}`, path)
+            return encodeAtPath(x, member, path, EMPTY_TYPES)
+          }
           case "union": {
             const info = unionForm(decl.id)
             if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
@@ -930,6 +967,12 @@ export function valueCodec(types: TypeTable): ValueCodec {
         switch (decl.k) {
           case "enum": return v.k === "str" && decl.members.includes(v.value) ? null : mm(path, `expected a member of ${decl.name}, got ${show(v)}`)
           case "record": return checkRecord(v, decl, path)
+          case "typeofUnion": {
+            const formed = form(ty)
+            if ("refused" in formed) return mm(path, formed.refused)
+            const member = memberOf(decl, valueTag(v))
+            return member === undefined ? mm(path, `expected a ${decl.members.map(memberTag).join(" or ")} (${decl.name}), got ${show(v)}`) : check(v, member, path, EMPTY_TYPES)
+          }
           case "union": {
             const info = unionForm(decl.id)
             if ("refused" in info) return mm(path, FORM_REFUSALS.noCodec(decl.name, info.refused))
@@ -1009,6 +1052,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
         switch (decl.k) {
           case "enum": return (v as { value: unknown }).value
           case "record": return decodeRecord(v, decl)
+          case "typeofUnion": return decodeChecked(v, memberOf(decl, valueTag(v))!)
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>
             const record = variantRecord(decl.variants.find((c) => c.tag === variant.tag)!.record)!

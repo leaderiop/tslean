@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5 } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6 } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -236,11 +236,17 @@ export type TsirTypeDecl =
   | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean }
   | { readonly k: "union"; readonly id: TypeId; readonly name: string; readonly tagField: string; readonly variants: ReadonlyArray<TsirVariant> }
   | { readonly k: "enum"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<string> }
+  /** `tsir/0.7` (T-P6-08): a union of primitive members discriminated by `typeof` (`string | number`). Each member is a
+   * type with one fixed `typeof` tag among `string`, `number`, `bigint`, `boolean` (`str`, `num`, `bigint`, `bool`, a
+   * literal of one of them, or a `ref` to a string `enum`); the tags are pairwise distinct, there are at least two, and
+   * the members are in tag order (`string`, `number`, `bigint`, `boolean`): see {@link typeofTagOfMember}. */
+  | { readonly k: "typeofUnion"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<TsirType> }
   | { readonly k: "alias"; readonly id: TypeId; readonly name: string; readonly target: TsirType }
 export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
   Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean }),
   Schema.Struct({ k: Schema.Literal("union"), id: TypeId, name: Schema.String, tagField: Schema.String, variants: Schema.Array(TsirVariant) }),
   Schema.Struct({ k: Schema.Literal("enum"), id: TypeId, name: Schema.String, members: Schema.Array(Schema.String) }),
+  Schema.Struct({ k: Schema.Literal("typeofUnion"), id: TypeId, name: Schema.String, members: Schema.Array(TsirType) }),
   Schema.Struct({ k: Schema.Literal("alias"), id: TypeId, name: Schema.String, target: TsirType }),
 ])
 export interface TsirSpecs { readonly requires: ReadonlyArray<TsirExpr>; readonly ensures: ReadonlyArray<TsirExpr> }
@@ -276,7 +282,7 @@ const libCallError = (call: LibCallNode, why: string): Error =>
 function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, types: () => ReturnType<typeof declResolver>): void {
   const ref = builtinRef(call.model)
   const mutable = call as { form?: FormId | null }
-  if (version === SCHEMA_VERSION || version === TSIR_0_5 || version === TSIR_0_4 || version === TSIR_0_3) {
+  if (version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4 || version === TSIR_0_3) {
     if (call.form === undefined) throw libCallError(call, `${version} requires \`form\` on every libCall (a FormId for an ES model, null otherwise)`)
     if (ref === undefined) {
       if (call.form !== null) throw libCallError(call, `a non-ES model has no call form, got ${JSON.stringify(call.form)}`)
@@ -317,7 +323,7 @@ function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void):
  * recorded a declared exact boundary as a `cast`), so a document declaring `tsir/0.3` or older that has one is
  * refused rather than read with a kind its spelling does not have. */
 function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION || version === TSIR_0_5 || version === TSIR_0_4) return
+  if (version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4) return
   for (const module of modules) {
     const bad = module.assumptions.find((a) => a.k === "exact")
     if (bad !== undefined) {
@@ -331,7 +337,7 @@ function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: Accept
  * rather than read with a fact its spelling does not have. The schema admits only `true` (absent = not hoisted), so
  * `hoisted: false` fails the decode in every version. */
 function validateHoisted(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION || version === TSIR_0_5) return
+  if (version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5) return
   for (const module of modules) {
     const bad = module.functions.find((fn) => fn.hoisted !== undefined)
     if (bad !== undefined) {
@@ -363,7 +369,7 @@ function forEachRestSite(json: unknown, visit: (site: { readonly kind: "fn" | "p
  * parameter is a malformed document in every version, and a `tsir/0.5` or older document that carries the key at all is
  * refused rather than read with a fact its spelling does not have (an absent key means `false`). */
 function validateRest(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  const current = version === SCHEMA_VERSION
+  const current = version === SCHEMA_VERSION || version === TSIR_0_6
   for (const module of modules) {
     const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: ${why}`) }
     forEachRestSite(module, ({ kind, node }) => {
@@ -382,6 +388,53 @@ function validateRest(modules: ReadonlyArray<TsirModule>, version: AcceptedSchem
         if ((param["type"] as { readonly k?: unknown }).k !== "array") fail(`rest parameter ${String(param["id"])} must be array-typed (the rest list)`)
       })
     })
+  }
+}
+
+/** The `typeof` tag of a member of a `typeofUnion` declaration (`tsir/0.7`), or `undefined` when the type cannot be one: a
+ * member is `str`, `num`, `bigint`, `bool`, a literal of one of them, or a `ref` to a string `enum` (a literal subtype of
+ * `string`; `enumIds` answers which ids are). The one reading of the member rule, shared by the decoder, the front end
+ * and the translator. */
+export function typeofTagOfMember(member: TsirType, isEnum: (id: TypeId) => boolean): TypeofTag | undefined {
+  switch (member.k) {
+    case "str": return "string"
+    case "num": return "number"
+    case "bigint": return "bigint"
+    case "bool": return "boolean"
+    case "lit": return typeof member.value === "string" ? "string" : typeof member.value === "number" ? "number" : "boolean"
+    case "ref": return isEnum(member.decl) ? "string" : undefined
+    default: return undefined
+  }
+}
+
+/** The `typeof` tags a `typeofUnion` member can have, in member order. */
+export const TYPEOF_TAGS = ["string", "number", "bigint", "boolean"] as const
+export type TypeofTag = (typeof TYPEOF_TAGS)[number]
+
+/** `tsir/0.7` adds the declaration kind `typeofUnion` (T-P6-08, CCR-EL-276). A document declaring `tsir/0.6` or older
+ * that has one is refused, and in every version a `typeofUnion` must be well formed: at least two members, each with a
+ * `typeof` tag ({@link typeofTagOfMember}; an enum member names a declared `enum`, or, in a module decoded without the
+ * rest of its program, an id it does not declare), the tags pairwise distinct and in
+ * {@link TYPEOF_TAGS} order. */
+function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion, context: { readonly types: Iterable<TsirTypeDecl>; readonly complete: boolean }): void {
+  const known = new Map<string, TsirTypeDecl["k"]>([...modules.flatMap((m) => m.types), ...context.types].map((d) => [d.id, d.k] as const))
+  // A module decoded alone may name an enum of another module it was not given: only a KNOWN non-enum is refused there.
+  const enums = { has: (id: string): boolean => known.get(id) === "enum" || (!context.complete && !known.has(id)) }
+  for (const module of modules) {
+    for (const decl of module.types) {
+      if (decl.k !== "typeofUnion") continue
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: type ${decl.id} in ${module.path}: ${why}`) }
+      if (version !== SCHEMA_VERSION) fail(`a ${version} document does not carry the declaration kind \`typeofUnion\` (tsir/0.7)`)
+      if (decl.members.length < 2) fail("a typeofUnion has at least two members")
+      let last = -1
+      for (const member of decl.members) {
+        const tag = typeofTagOfMember(member, (id) => enums.has(id))
+        if (tag === undefined) fail(`member ${JSON.stringify(member)} has no fixed typeof tag among ${TYPEOF_TAGS.join(", ")}`)
+        const at = TYPEOF_TAGS.indexOf(tag!)
+        if (at <= last) fail(`the members' typeof tags must be distinct and in the order ${TYPEOF_TAGS.join(", ")}`)
+        last = at
+      }
+    }
   }
 }
 
@@ -418,6 +471,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateAssumptions(program.modules, program.schemaVersion)
   validateHoisted(program.modules, program.schemaVersion)
   validateRest(program.modules, program.schemaVersion)
+  validateTypeofUnions(program.modules, program.schemaVersion, { types: [], complete: true })
   return program
 }
 
@@ -434,6 +488,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateAssumptions([module], schemaVersion)
   validateHoisted([module], schemaVersion)
   validateRest([module], schemaVersion)
+  validateTypeofUnions([module], schemaVersion, { types: context?.types ?? [], complete: false })
   return module
 }
 

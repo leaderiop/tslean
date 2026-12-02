@@ -7,17 +7,25 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
-/** The spelling every producer writes. `tsir/0.6` = `tsir/0.5` with the rest flag: `rest: true` on the last parameter of a
- * function or lambda and on a `fn` type whose last parameter is the rest list; a call of a rest signature carries ONE list
- * argument in the rest position (EL-COMP-005 §3, §8.1, T-CHK-25, CCR-EL-239). A consumer of `tsir/0.5` refuses the new key
- * (strict decode), so it never reads a rest function as one taking a single list argument at every call. */
-export const SCHEMA_VERSION = "tsir/0.6" as const
+/** The spelling every producer writes. `tsir/0.7` = `tsir/0.6` with the type declaration kind `typeofUnion`: a union of
+ * primitive members with pairwise distinct `typeof` tags (`string | number`), discriminated by `typeof` at run time, not by
+ * a tag property (EL-COMP-005 §3, §8.1, T-P6-08, CCR-EL-276). A consumer of `tsir/0.6` refuses the new kind (literal union),
+ * so it never reads such a declaration as something else. */
+export const SCHEMA_VERSION = "tsir/0.7" as const
+
+/** `tsir/0.6` = `tsir/0.5` with the rest flag: `rest: true` on the last parameter of a function or lambda and on a `fn`
+ * type whose last parameter is the rest list; a call of a rest signature carries ONE list argument in the rest position
+ * (EL-COMP-005 §3, §8.1, T-CHK-25, CCR-EL-239). A consumer of `tsir/0.5` refuses the new key (strict decode), so it never
+ * reads a rest function as one taking a single list argument at every call. Still accepted: a 0.6 document reads
+ * losslessly under `tsir/0.7` (it declares no `typeofUnion`: the kind is refused there, and the front refused every union
+ * of primitive members until 0.7). No producer writes it any more. */
+export const TSIR_0_6 = "tsir/0.6" as const
 
 /** `tsir/0.5` = `tsir/0.4` with `TsirFunction.hoisted`: `true` on a function the
  * source declares with a `function` declaration (hoisted: usable before its place in the module), absent on an arrow
  * or function-expression `const` (EL-COMP-005 §3, §8.1, T-OUT-16, CCR-EL-230). A consumer of `tsir/0.4` refuses the
  * new key (strict decode), so it never reads a function as not hoisted. Still accepted: a 0.5 document reads losslessly
- * under `tsir/0.6` (no parameter is rest in it: the key is refused there, and the front refused every rest signature
+ * under `tsir/0.6` and later (no parameter is rest in it: the key is refused there, and the front refused every rest signature
  * until 0.6). No producer writes it any more. */
 export const TSIR_0_5 = "tsir/0.5" as const
 
@@ -57,7 +65,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 export function isAcceptedSchemaVersion(value: unknown): value is AcceptedSchemaVersion {

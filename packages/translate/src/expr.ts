@@ -1,4 +1,4 @@
-import { pushAll, typeTable } from "@ts-lean/tsir"
+import { fieldValueType, pushAll, recordOf, typeTable } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -10,7 +10,8 @@ import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, tagFnName, unionOf, variantOf } from "./unions.ts"
-import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
+import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofUnionOf } from "./typeof-unions.ts"
+import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt, typeofProjection } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -257,8 +258,22 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
     const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(ctx.lean, declaredUnion, variant.tag)} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
+  // A union of primitive members read at one of its kinds (`x` inside `if (typeof x === "string")`, T-P6-08): the member
+  // is extracted like a variant, a wrong narrowing a model failure.
+  const member = declared === undefined ? undefined : typeofProjection(declared, useType, ctx)
+  if (member !== undefined) {
+    const bound = bindMonadic(`${name}_kind`, `(${member.asFn} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
+    return applyConversion({ bindings: [bound.binding], doc: ident(bound.name) }, member.then, ctx)
+  }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
+  // `Option U` read at a kind of the union of primitive members `U`: unwrapped, then narrowed to the member.
+  const optionMember = declared.k === "option" ? typeofProjection(declared.some, useType, ctx) : undefined
+  if (optionMember !== undefined) {
+    const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_kind`, `(${optionMember.asFn} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
+    return applyConversion({ bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }, optionMember.then, ctx)
+  }
   // `Option U` read at a variant of `U` (`const s: Shape | undefined = c; … s.kind === "c" ? s.r`): the option is
   // unwrapped, then the union narrowed to the variant, both failing as model failures if the checker's narrowing
   // were wrong. The local holds the union (its `let` was converted to the declared type, T-FLOW-05).
@@ -406,6 +421,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         }
         if (neverNullish(otherExpr.type, ctx)) return truth(false)
       }
+      // A union of primitive members on either side (T-P6-08): IsStrictlyEqual (ECMA-262 §7.2.15) compares the kinds
+      // first, then the values of one kind, so the comparison is a match on the constructors.
+      const kinded = typeofUnionEquality(expr, l, r, ctx)
+      if (kinded !== undefined) return kinded
       // Two options whose absent values differ (`number | null` against
       // `number | undefined`): absent is never equal to absent, so only two
       // present payloads can compare equal.
@@ -585,6 +604,19 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const plainLength = expr.name === "length" ? lengthRowOf(expr.obj.type) : undefined
       if (plainLength !== undefined) return { bindings: obj.bindings, doc: raw(`(${plainLength} ${arg(obj.doc)})`) }
+      // A field of a union of primitive members read at one of its kinds (`typeof o.f === "string" ? o.f.length : 0`,
+      // T-P6-08): narrowed like a local, through the field's option first when it is optional.
+      const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
+      if (stored !== undefined && !isOptionType(expr.type) && !isNilType(expr.type)) {
+        const optional = stored.k === "option"
+        const member = typeofProjection(optional ? stored.some : stored, expr.type, ctx)
+        if (member !== undefined) {
+          const some = optional ? bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx) : undefined
+          const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
+          const bound = bindMonadic(`${expr.name}_kind`, `(${member.asFn} ${read}).getDM (${NARROW_FAIL})`, ctx)
+          return applyConversion({ bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }, member.then, ctx)
+        }
+      }
       if (isOptionFieldOf(expr.obj.type, expr.name, ctx) && !isOptionType(expr.type) && !isNilType(expr.type)) {
         // An optional field read at its value type: the checker narrowed it
         // (`o.k === undefined ? … : o.k`), and Lean's `Option` does not follow
@@ -858,6 +890,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
       }
       const a = emitExpr(expr.arg, ctx)
+      // `typeof x` of a union of primitive members is its constructor's tag (`Sum_X.tsTypeof`, T-P6-08): the value of
+      // `typeof x` itself, and `typeof x === "…"` a comparison of it with the literal.
+      if (expr.op === "typeof") {
+        const tag = typeofTerm(expr.arg.type, arg(a.doc), ctx)
+        if (tag !== undefined && expr.value === null) return { bindings: a.bindings, doc: raw(tag) }
+        if (tag !== undefined && typeofUnionOperand(expr.arg.type, ctx)) {
+          return { bindings: a.bindings, doc: paren(binop("==", raw(tag), raw(jsStringTerm(String(expr.value))))) }
+        }
+      }
       // `typeof x === "…"` on a statically-typed operand is decided by the type
       // (ECMA-262 §13.5.3): an option is its absent value's tag (`undefined`
       // for `undef`, `object` for `null`) when `none`, its payload's tag when
@@ -1061,6 +1102,17 @@ export function truthiness(term: string, type: TsirType, ctx: DeclarationScope, 
       if (decl === undefined) return undefined
       if (decl.k === "record" || decl.k === "union") return "true"
       if (decl.k === "enum") return truthiness(term, { k: "str" }, ctx, aliases)
+      if (decl.k === "typeofUnion") {
+        // ToBoolean of the member the value holds (ECMA-262 §7.1.2), one arm per constructor.
+        const tags = memberTags(decl, declsOf(ctx))
+        const arms: string[] = []
+        for (const [i, member] of decl.members.entries()) {
+          const truth = truthiness("v", member, ctx, aliases)
+          if (truth === undefined) return undefined
+          arms.push(`| .${tags[i]} ${/(?<![\w'])v(?![\w'])/.test(truth) ? "v" : "_"} => ${truth}`)
+        }
+        return `(match ${term} with ${arms.join(" ")})`
+      }
       if (aliases.has(type.decl)) return undefined
       return truthiness(term, decl.target, ctx, new Set([...aliases, type.decl]))
     }
@@ -1502,6 +1554,31 @@ function typeofTag(type: TsirType, ctx: DeclarationScope): string | undefined {
   }
 }
 
+/** Does the operand's type hold a union of primitive members (alone, or as an option's payload)? */
+function typeofUnionOperand(type: TsirType, ctx: DeclarationScope): boolean {
+  const resolved = declResolver(declsOf(ctx)).resolve(type)
+  return typeofUnionOf(resolved.k === "option" ? resolved.some : resolved, declsOf(ctx)) !== undefined
+}
+
+/** The Lean `JsString` term of `typeof term` for a value of `type` (ECMA-262 §13.5.3), or `undefined` when the type
+ * does not fix it: a union of primitive members is its constructor's tag (`Sum_X.tsTypeof`, T-P6-08), any other type
+ * with a fixed tag is that tag, and an option is its absent value's tag when `none` (`undefined`, or `object` for
+ * `null`), its payload's when `some`. */
+function typeofTerm(type: TsirType, term: string, ctx: DeclarationScope): string | undefined {
+  const resolved = declResolver(declsOf(ctx)).resolve(type)
+  const of = (t: TsirType, x: string): string | undefined => {
+    const union = typeofUnionOf(t, declsOf(ctx))
+    if (union !== undefined) return `(${typeofFnName(ctx.lean, union)} ${x})`
+    const tag = typeofTag(declResolver(declsOf(ctx)).resolve(t), ctx)
+    return tag === undefined ? undefined : jsStringTerm(tag)
+  }
+  if (resolved.k !== "option") return of(resolved, term)
+  if (resolved.none === "both") return undefined
+  const some = of(resolved.some, "u")
+  if (some === undefined) return undefined
+  return `(match ${term} with | some u => ${some} | none => ${jsStringTerm(resolved.none === "undef" ? "undefined" : "object")})`
+}
+
 /** `typeof x === wanted` decided by the static type of `x`: a boolean when the
  * answer is constant, `"none"`/`"some"` when it is exactly "x is absent"/"x is
  * present", `undefined` when the type does not fix the tags. */
@@ -1540,6 +1617,57 @@ function typeTestDecision(op: "isUndef" | "isNull" | "isArray", type: TsirType, 
   return noneHit && someHit ? true : !noneHit && !someHit ? false : noneHit ? "none" : "some"
 }
 
+/** The type a strict-equality operand is compared at: a literal's own kind (a `switch` label is synthesised as a `lit`
+ * whose recorded type is not its kind, `stmt.ts`), otherwise its type through aliases. */
+function comparedType(side: TsirExpr, ctx: DeclarationScope): TsirType {
+  if (side.k === "lit" && (typeof side.value === "string" || typeof side.value === "number" || typeof side.value === "boolean")) return { k: "lit", value: side.value }
+  return declResolver(declsOf(ctx)).resolve(side.type)
+}
+
+/** `a === b` (or `!==`) when an operand is a union of primitive members, or an `Option` of one against a present value
+ * (T-P6-08): IsStrictlyEqual (ECMA-262 §7.2.15) is `false` across kinds; within one kind a number compares by
+ * `JsNum.strictEq` (`NaN` equals nothing, a `frac` is a model failure: the `num` relation's row), any other kind by
+ * value. The test is one monadic binding, a `match` on each union operand's constructor. `undefined` when no operand
+ * is such a union. */
+function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: Emission, r: Emission, ctx: DeclarationScope): Emission | undefined {
+  const decls = declsOf(ctx)
+  const lt = comparedType(expr.l, ctx)
+  const rt = comparedType(expr.r, ctx)
+  const unionIn = (t: TsirType): boolean => typeofUnionOf(t.k === "option" ? t.some : t, decls) !== undefined
+  if (!unionIn(lt) && !unionIn(rt)) return undefined
+  if (lt.k === "option" && rt.k === "option") return refuse("TSL-E500", "`===` between two optional values of which one holds a union of primitive members has no emission")
+  /** A pattern variable, or `_` where its arm does not read it (Lean's unused-variable linter). */
+  const binder = (x: string, body: string): string => (new RegExp(`(?<![\\w'])${x}(?![\\w'])`).test(body) ? x : "_")
+  /** The monadic `Bool` term comparing `a : at` with `b : bt`. */
+  const compare = (a: string, at: TsirType, b: string, bt: TsirType): string => {
+    if (at.k === "option" || bt.k === "option") {
+      // One side optional (the other is present, never nil: the nil cases are decided above): absent is unequal.
+      const [o, ot, p, pt] = at.k === "option" ? [a, at, b, bt] : [b, bt as Extract<TsirType, { k: "option" }>, a, at]
+      const x = ctx.names.fresh("eqx")
+      const inner = o === a ? compare(x, ot.some, p, pt) : compare(p, pt, x, ot.some)
+      return `(match ${o} with | some ${binder(x, inner)} => ${inner} | none => pure false)`
+    }
+    for (const [u, ut, isLeft] of [[a, at, true], [b, bt, false]] as const) {
+      const union = typeofUnionOf(ut, decls)
+      if (union === undefined) continue
+      const tags = memberTags(union, decls)
+      const x = ctx.names.fresh("eqx")
+      const arms = union.members.map((member, i) => {
+        const inner = isLeft ? compare(x, member, b, bt) : compare(a, at, x, member)
+        return `| ${typeofCtorName(ctx.lean, union, tags[i]!)} ${binder(x, inner)} => ${inner}`
+      })
+      return `(match ${u} with ${arms.join(" ")})`
+    }
+    const aTag = memberTagOf(at, decls)
+    const bTag = memberTagOf(bt, decls)
+    if (aTag === undefined || bTag === undefined) throw new TranslatorRefusal("TSL-E500", "`===` of a union of primitive members with a value of no primitive kind has no emission")
+    if (aTag !== bTag) return "pure false"
+    return aTag === "number" ? `(TsLean.JsNum.strictEq ${a} ${b})` : `pure (${a} == ${b})`
+  }
+  const bound = bindMonadic("eq", compare(arg(l.doc), lt, arg(r.doc), rt), ctx)
+  return { bindings: [...l.bindings, ...r.bindings, bound.binding], doc: expr.negate ? raw(`(!${bound.name})`) : ident(bound.name) }
+}
+
 /** Values of these types are never `undefined` or `null`, so a strict
  * comparison with either is statically false. */
 function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
@@ -1549,7 +1677,7 @@ function neverNullish(type: TsirType, ctx: DeclarationScope): boolean {
       return true
     case "ref": {
       const decl = declsOf(ctx).get(type.decl)
-      return decl !== undefined && (decl.k === "record" || decl.k === "enum" || decl.k === "union")
+      return decl !== undefined && (decl.k === "record" || decl.k === "enum" || decl.k === "union" || decl.k === "typeofUnion")
     }
     default:
       return false
@@ -1612,6 +1740,13 @@ function lengthRowOf(type: TsirType): string | undefined {
 }
 
 /** Is the record field `name` of `type` itself optional (`Option _`)? */
+/** The value type of field `name` of the record `type` names (through aliases; an optional field is its option), or
+ * `undefined` when `type` is no record or has no such field. */
+function fieldTypeOf(type: TsirType, name: string, ctx: DeclarationScope): TsirType | undefined {
+  const field = recordOf(type, declsOf(ctx))?.fields.find((f) => f.name === name)
+  return field === undefined ? undefined : fieldValueType(field)
+}
+
 function isOptionFieldOf(type: TsirType, name: string, ctx: DeclarationScope): boolean {
   const field = recordDecl(type, ctx)?.fields.find((f) => f.name === name)
   return field !== undefined && (field.optional || isOptionType(field.type))

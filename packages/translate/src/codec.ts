@@ -8,6 +8,7 @@ import { mangleIdent } from "./names.ts"
 import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, lineCommentText } from "./print.ts"
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
+import { typeofCtorName } from "./typeof-unions.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean codecs rendered from value forms (T-VAL-05, D-04 Decision 5,
@@ -159,8 +160,30 @@ export function leanEncoder(form: ValueForm, view: CodecView, mode: "typed" | "s
       refuseIfNoCodec(form.decl, view)
       return codecName(form.decl, form.k, mode === "structural" && view.structural.has(form.decl) ? "encS" : "enc", view.names)
     }
+    case "typeofUnion": {
+      // The member's own encoding (an unguided capture of the primitive gives the same value, so both modes agree).
+      const union = typeofUnionDecl(form.decl, view)
+      const arms = form.members.map((m) => `| ${typeofCtorName(view.names, union, m.tag)} v => ${leanEncoder(m.form, view, mode)} v`)
+      return `(fun (u : ${view.names.ref(union.id, "typeofUnion")}) => match u with ${arms.join(" ")})`
+    }
     case "raw": return `${O}.encRaw`
   }
+}
+
+/** The `typeofUnion` declaration a form names (the codec built the form from it). */
+function typeofUnionDecl(id: string, view: CodecView): Extract<TsirTypeDecl, { k: "typeofUnion" }> {
+  const decl = view.decls.get(id)
+  if (decl?.k !== "typeofUnion") throw new Error(`ts-lean internal error: ${id} is not a typeofUnion declaration`)
+  return decl
+}
+
+/** The `TslValue` constructor patterns of the values a member of `tag` decodes from (one alternative group). */
+const VALUE_PATTERNS: Readonly<Record<"string" | "number" | "bigint" | "boolean", string>> = {
+  string: "TsLean.TslValue.str _",
+  number: "TsLean.TslValue.int _ | TsLean.TslValue.negZero | TsLean.TslValue.frac | TsLean.TslValue.nan | TsLean.TslValue.posInf | TsLean.TslValue.negInf",
+  // `bigint` has no tsl-value/0 encoding: the form refuses a union with a bigint member before a decoder is rendered.
+  bigint: "",
+  boolean: "TsLean.TslValue.bool _",
 }
 
 /** The decoder term of a form. */
@@ -182,6 +205,13 @@ export function leanDecoder(form: ValueForm, view: CodecView): string {
     case "union":
       refuseIfNoCodec(form.decl, view)
       return codecName(form.decl, form.k, "dec", view.names)
+    case "typeofUnion": {
+      // Dispatch on the value's kind (a string, a number, a boolean), then the member's own decoder: exactly
+      // `ValueCodec.inhabits`, which checks the value at the member its kind names.
+      const union = typeofUnionDecl(form.decl, view)
+      const arms = form.members.map((m) => `| ${VALUE_PATTERNS[m.tag]} => ${typeofCtorName(view.names, union, m.tag)} <$> ${leanDecoder(m.form, view)} v`)
+      return `(fun (v : TsLean.TslValue) => match v with ${arms.join(" ")} | _ => ${O}.malformed ${leanLit(`a ${form.members.map((m) => m.tag).join(" or ")} (${union.name})`)} v)`
+    }
     case "raw": return `${O}.decRaw`
   }
 }

@@ -214,7 +214,7 @@ export interface ModuleOracle {
 }
 
 /** The modules owning the record/union declarations a type mentions (their codecs live in the owners' module files,
- * `<Owner>.Codec`), through aliases: an alias is read through the declaration lens (`typeTable(...).resolve`, T-VAL-08),
+ * `<Owner>.Codec`; a `typeofUnion`'s inline codec names its owner's constructors), through aliases: an alias is read through the declaration lens (`typeTable(...).resolve`, T-VAL-08),
  * and an alias-only cycle or an unknown id names no codec. `visited` holds the type ids already entered (any kind), so a
  * type recursive through an alias and a container terminates; `out` keeps the order of first mention (the imports). */
 export function foreignCodecOwners(type: TsirType, ctx: OracleCtx, out: Set<string>, visited: Set<string> = new Set()): void {
@@ -224,7 +224,7 @@ export function foreignCodecOwners(type: TsirType, ctx: OracleCtx, out: Set<stri
     visited.add(id)
     const resolved = table.resolve({ k: "ref", decl: id } as TsirType)
     if (resolved.k === "type") foreignCodecOwners(resolved.ty, ctx, out, visited)
-    else if (resolved.k === "decl" && (resolved.decl.k === "record" || resolved.decl.k === "union") && ownerPath(resolved.decl.id) !== ctx.module.path) out.add(ownerPath(resolved.decl.id))
+    else if (resolved.k === "decl" && (resolved.decl.k === "record" || resolved.decl.k === "union" || resolved.decl.k === "typeofUnion") && ownerPath(resolved.decl.id) !== ctx.module.path) out.add(ownerPath(resolved.decl.id))
   }
 }
 

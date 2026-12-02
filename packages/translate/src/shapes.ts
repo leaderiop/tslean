@@ -60,7 +60,8 @@ function canonicalType(type: TsirType, decls: TypeDecls, names: LeanNames, stack
         case "enum":
           return "TsLean.JsString"
         case "union":
-          // A union is a nominal inductive (`unions.ts`): a record that
+        case "typeofUnion":
+          // A union is a nominal inductive (`unions.ts`, `typeof-unions.ts`): a record that
           // mentions one stays a per-module structure, like a recursive one.
           throw new NotCanonical()
         case "alias":

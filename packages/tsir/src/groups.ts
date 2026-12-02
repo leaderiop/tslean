@@ -4,7 +4,7 @@ import type { TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
  *
  * A group is a strongly connected component of the declaration graph: a
  * record points at every declaration its field types mention, a union at its
- * variant records. A group with a cycle (more than one member, or a member
+ * variant records, a `typeofUnion` at the enums among its members. A group with a cycle (more than one member, or a member
  * that mentions itself) is a recursive or mutually recursive family. The
  * graph is DERIVED from the declarations, so the schema needs no group field
  * and an older decoder reads the same declarations unchanged. */
@@ -44,6 +44,8 @@ export function declEdges(decl: TsirTypeDecl): readonly DeclEdge[] {
   if (decl.k === "record") for (const f of decl.fields) collectEdges(f.type, false, out)
   else if (decl.k === "union") for (const v of decl.variants) out.push({ id: v.record, blocked: false })
   else if (decl.k === "alias") collectEdges(decl.target, false, out)
+  // A `typeofUnion` member is a primitive or a string enum: its only edges are to those enums (never a cycle).
+  else if (decl.k === "typeofUnion") for (const m of decl.members) collectEdges(m, false, out)
   return out
 }
 

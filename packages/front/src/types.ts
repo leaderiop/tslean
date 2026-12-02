@@ -2,7 +2,8 @@ import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import { spanOf } from "./span.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { declEdges, declarationGroups, unaliased } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, declEdges, declarationGroups, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
   CheckerAdapter,
@@ -1619,6 +1620,10 @@ function mapUnion(
     }
   }
 
+  // T-P6-08: members of two or more distinct `typeof` kinds, all primitive, are a sum discriminated by `typeof`.
+  const typeofUnion = mapTypeofUnion(ctx, rest, at, depth)
+  if (typeofUnion !== undefined) return typeofUnion
+
   const literals = literalParts(ctx, rest)
   if (literals !== undefined) {
     // `boolean` surfaces as the literal union `true | false` on this
@@ -1667,6 +1672,62 @@ function mapUnion(
     at,
     rest.map((p) => ctx.adapter.typeText(p)).join(" | "),
   )
+}
+
+/** The `typeof` kind of a union member when it is a primitive or a literal of one (`stringLike` holds template literal
+ * and string-mapped types too: they map, or refuse, with their group). */
+function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | undefined {
+  const facts = ctx.adapter.typeFacts(part)
+  if (facts.has("stringLike")) return "string"
+  if (facts.has("numberLike")) return "number"
+  if (facts.has("bigintLike")) return "bigint"
+  if (facts.has("booleanLike")) return "boolean"
+  return undefined
+}
+
+/** A union (no `null`/`undefined` left in it) whose members are all primitives or literals of them, of at least two
+ * distinct `typeof` kinds (`string | number`, `string | boolean`, `"a" | "b" | number`), mapped to a `typeofUnion`
+ * declaration (`tsir/0.7`, T-P6-08): one member per kind, each the mapping of that kind's parts alone (the existing
+ * rules: `true | false` is `bool`, string literals are an `enum`, a union of number literals has no form and refuses).
+ * `undefined` when the union is not of that shape (one kind, or a non-primitive member): the caller's rules apply.
+ * Like an enum, it is a synthesized structural declaration of the module, named by its kinds (`StringOrNumber`); the
+ * same members are the same declaration. */
+function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: Node, depth: number): TsirType | Diagnostic | undefined {
+  const groups = new Map<TypeofTag, CheckerType[]>()
+  for (const part of parts) {
+    const kind = primitiveKind(ctx, part)
+    if (kind === undefined) return undefined
+    const group = groups.get(kind)
+    if (group === undefined) groups.set(kind, [part])
+    else group.push(part)
+  }
+  if (groups.size < 2) return undefined
+  const members: TsirType[] = []
+  for (const tag of TYPEOF_TAGS) {
+    const group = groups.get(tag)
+    if (group === undefined) continue
+    const member = group.length === 1 ? mapType(ctx, group[0]!, at, depth + 1) : mapUnion(ctx, group, at, depth + 1)
+    if (isDiagnostic(member)) return member
+    const isEnum = (id: TypeId): boolean => caches(ctx).decls.get(id)?.k === "enum"
+    if (typeofTagOfMember(member, isEnum) !== tag) {
+      return typeDiagnostic(ctx, "TSL-E103", at, `the ${tag} members of ${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")} map to no ${tag} type`)
+    }
+    members.push(member)
+  }
+  const key = canonicalJson(members)
+  const identity = synthesizedIdentity(
+    ctx,
+    [...groups.keys()].sort((a, b) => TYPEOF_TAGS.indexOf(a) - TYPEOF_TAGS.indexOf(b)).map(capitalize).join("Or"),
+    key,
+    (existing) => existing.k === "typeofUnion" && canonicalJson(existing.members) === key,
+    caches(ctx).reservedNames,
+    at,
+  )
+  if (isDiagnostic(identity)) return identity
+  if (!caches(ctx).decls.has(identity.id)) {
+    caches(ctx).decls.set(identity.id, { k: "typeofUnion", id: identity.id, name: identity.name, members })
+  }
+  return { k: "ref", decl: identity.id }
 }
 
 /** The id and name of one variant's record. A union with a declared name (an

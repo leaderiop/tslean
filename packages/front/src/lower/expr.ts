@@ -979,7 +979,8 @@ function libConstUndefined(span: SourceSpan): TsirExpr {
   return { k: "libConst", model: constantBySpelling("undefined")!.id as never, type: { k: "undef" }, span }
 }
 
-/** A declared type whose values are primitives for R-Identity: a string enum,
+/** A declared type whose values are primitives for R-Identity: a string enum, a union of primitive members
+ * (`string | number`, a `typeofUnion`: compared by kind, then by value, T-P6-08),
  * or an alias of a primitive (`type UserId = string`), through alias chains of
  * any length (the lens resolves them). Object-like declarations are compared
  * by reference in JavaScript, which the functional translation cannot
@@ -999,7 +1000,7 @@ export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
     if (decided.has(next)) return false
     decided.add(next)
     const resolved = types.resolve({ k: "ref", decl: next as TypeId })
-    if (resolved.k === "decl") return resolved.decl.k === "enum"
+    if (resolved.k === "decl") return resolved.decl.k === "enum" || resolved.decl.k === "typeofUnion"
     if (resolved.k === "unresolved") return false
     let held: TsirType = resolved.ty
     while (held.k === "option") held = held.some
@@ -1007,6 +1008,9 @@ export function primitiveDeclaration(ctx: LowerContext, id: string): boolean {
     next = held.decl
   }
 }
+
+/** {@link implicitToStringKind}'s answer for a union of primitive members (`string | number`, T-P6-08). */
+const TYPEOF_UNION_OPERAND = "a union of primitive members"
 
 /** The kind of a non-primitive operand of an implicit ToString, or `undefined` when its ToString is primitive
  * (T-P0-51). A template literal `${v}`, a string `+` and a string `+=` convert their operand with ToString (ECMA-262
@@ -1029,7 +1033,12 @@ function implicitToStringKind(ctx: LowerContext, type: TsirType): string | undef
     seen.add(held.decl)
     const resolved = types.resolve(held)
     if (resolved.k === "unresolved") return "a value whose type does not resolve"
-    if (resolved.k === "decl") return resolved.decl.k === "enum" ? undefined : resolved.decl.k === "union" ? "a union" : "a record"
+    if (resolved.k === "decl") {
+      return resolved.decl.k === "enum" ? undefined
+        : resolved.decl.k === "union" ? "a union"
+        : resolved.decl.k === "typeofUnion" ? TYPEOF_UNION_OPERAND
+        : "a record"
+    }
     held = resolved.ty
   }
 }
@@ -1066,6 +1075,8 @@ function structuralToStringKind(type: Exclude<TsirType, { readonly k: "ref" | "o
 export function refuseImplicitToString(ctx: LowerContext, operand: TsirExpr, node: Node): Diagnostic | undefined {
   const kind = implicitToStringKind(ctx, operand.type)
   if (kind === undefined) return undefined
+  // T-P6-08: a union of primitive members converts by the kind it holds, which the operand's type does not fix.
+  if (kind === TYPEOF_UNION_OPERAND) return refuseExpr(ctx, "TSL-E219", node, "the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first")
   return refuseExpr(ctx, "TSL-E219", node, `the implicit ToString of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
 }
 
@@ -1227,11 +1238,20 @@ function typeTestFromComparison(
   return undefined
 }
 
+/** The type names a union of primitive members (a `typeofUnion` declaration, through aliases; T-P6-08). */
+function holdsTypeofUnion(ctx: LowerContext, type: TsirType): boolean {
+  if ("code" in type || type.k !== "ref") return false
+  const resolved = typeTable(declarations(ctx.types)).resolve(type)
+  return resolved.k === "decl" && resolved.decl.k === "typeofUnion"
+}
+
 function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { operator: SyntaxKind; operand: Node }
   if (view.operator === SyntaxKind.MinusToken) {
     const operand = lowerExpr(ctx, view.operand)
     if (isDiagnostic(operand)) return operand
+    // T-P6-08: `-x` on `number | bigint` negates whichever kind `x` holds; the model's `neg` is the number operation.
+    if (holdsTypeofUnion(ctx, operand.type)) return refuseExpr(ctx, "TSL-E212", node, "arithmetic on a union of primitive members: narrow it to one kind with `typeof` first")
     const type = deferredType(typeAt(ctx, node))
     return { k: "num", op: "neg", args: [operand], type, span: ctxSpan(ctx, node) }
   }

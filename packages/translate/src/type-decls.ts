@@ -9,6 +9,7 @@ import { derivable, shapeOfRecord } from "./shapes.ts"
 import { declEdges, declarationGroups, isRecursive } from "@ts-lean/tsir"
 import { UNION_SITE_LINE, unionHelperLines, unionInductiveLines } from "./unions.ts"
 import { assertNever } from "./refusal.ts"
+import { TYPEOF_UNION_SITE_LINE, typeofUnionLines } from "./typeof-unions.ts"
 
 /** What {@link emitTypes} emits for a module: the lines, the 0-based line of each type declaration (the line holding
  * its site name, or its refusal comment), and the declarations it refused (`TSL-E503`) with why. */
@@ -91,6 +92,10 @@ export function emitTypes(mod: TsirModule, program: TypeDecls, names: LeanNames)
         mark(decl.id, UNION_SITE_LINE)
         pushAll(lines, unionInductiveLines(names, decl))
         pushAll(lines, unionHelperLines(names, decl))
+        break
+      case "typeofUnion":
+        mark(decl.id, TYPEOF_UNION_SITE_LINE)
+        pushAll(lines, typeofUnionLines(names, decl, program))
         break
       default:
         assertNever(decl, "TSIR type declaration")

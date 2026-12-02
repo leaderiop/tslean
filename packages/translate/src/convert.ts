@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
 import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
@@ -10,6 +10,8 @@ import { isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
+import { memberOfTag, memberTagOf, memberTags, typeofAsFnName, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
+import type { TypeofUnionDecl } from "./typeof-unions.ts"
 
 /** The one place a conversion is emitted (D-02 Decision 6, T-FLOW-05).
  *
@@ -26,6 +28,8 @@ import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
  *    `none` (front `missingOnWidening` reports the same first path, so exactness refuses them unless the value is exact);
  *  - record → union: the variant constructor, when the source is the variant's own record; or, for a separately
  *    declared record, the variant its discriminant names, rebuilt into the variant's record, then injected;
+ *  - a member kind → a union of primitive members (`string` → `string | number`): the constructor of its `typeof` tag;
+ *    one such union → another holding every kind it holds: rebuilt constructor by constructor (T-P6-08);
  *  - option → option (`Option.map`), a value → option (`some`), `undefined` / `null` → option (`none`);
  *  - `void | undefined` → `void`: the value is discarded (no caller reads a `void` value, T-FLOW-28);
  *  - array → array, element-wise (`List.map`);
@@ -36,7 +40,8 @@ import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
  *  - the projection at an `assumeCast` `x as V`, a union → one of its arms (the arm record, a separately declared
  *    record of the arm's shape, the arm written inline), under its ASSUMED id: the union's `tsAs_<V>` bound through
  *    `getDM` (a model failure where the value is another variant), the same total unwrap (T-FLOW-24). Over an
- *    `Option` of a union it follows the option unwrap: two bindings, two model failures in sequence.
+ *    `Option` of a union it follows the option unwrap: two bindings, two model failures in sequence. A union of
+ *    primitive members cast to one of its kinds (`x as string`) is projected the same way (`Sum_X.tsAs_<tag>`, T-P6-08).
  *
  * The same module owns the optional-slot wrap (an optional slot's flow site has the target `Option T`, so a value
  * lands in it by the `some` rule above) and the one named case that is NOT a conversion: a `let` initialised from an
@@ -253,6 +258,12 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
     return inner === "identity" ? { apply: (term) => `(some ${term})`, absent: [] } : { apply: (term) => `(some ${inner.apply(term)})`, absent: inner.absent }
   }
 
+  // Into a union of primitive members (T-P6-08): a value of one member's kind is that member's constructor; a value of
+  // another such union is rebuilt constructor by constructor, each of its members landing in the target's member of the
+  // same `typeof` tag. A kind the target does not hold has no conversion.
+  const into = typeofUnionOf(dst, decls)
+  if (into !== undefined) return intoTypeofUnion(src, into, scope, depth, calling)
+
   if (dst.k === "ref" && src.k === "ref") {
     const target = decls.get(dst.decl)
     const source = decls.get(src.decl)
@@ -291,6 +302,79 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   if (dst.k === "fn" && src.k === "fn") return etaFunction(src, dst, scope, depth, calling)
 
   return undefined
+}
+
+/** A value of `src` into the `typeofUnion` `into` (see `plan`): a member kind takes its constructor, over the member's own
+ * conversion (a literal or an enum into a `string` member is one Lean value); another `typeofUnion` is matched, each arm
+ * into the target member of its tag. */
+function intoTypeofUnion(src: TsirType, into: TypeofUnionDecl, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const decls = scope.program.facts.types
+  const wrap = (tag: TypeofTag, member: TsirType, from: TsirType): { readonly arm: (term: string) => string; readonly absent: readonly string[] } | undefined => {
+    const inner = plan(from, member, scope, depth + 1, calling)
+    if (inner === undefined) return undefined
+    const ctor = typeofCtorName(scope.lean, into, tag)
+    return inner === "identity" ? { arm: (term) => `(${ctor} ${term})`, absent: [] } : { arm: (term) => `(${ctor} ${inner.apply(term)})`, absent: inner.absent }
+  }
+  const from = typeofUnionOf(src, decls)
+  if (from !== undefined) {
+    const arms: { readonly tag: TypeofTag; readonly arm: (term: string) => string }[] = []
+    const fromTags = memberTags(from, decls)
+    for (const [i, member] of from.members.entries()) {
+      const tag = fromTags[i]!
+      const target = memberOfTag(into, tag, decls)
+      const wrapped = target === undefined ? undefined : wrap(tag, target, member)
+      if (wrapped === undefined || wrapped.absent.length > 0) return undefined
+      arms.push({ tag, arm: wrapped.arm })
+    }
+    return {
+      apply: (term) => {
+        const v = scope.names.fresh("v")
+        return `(match ${term} with ${arms.map(({ tag, arm }) => `| ${typeofCtorName(scope.lean, from, tag)} ${v} => ${arm(v)}`).join(" ")})`
+      },
+      absent: [],
+    }
+  }
+  const tag = memberTagOf(src, decls)
+  const target = tag === undefined ? undefined : memberOfTag(into, tag, decls)
+  if (tag === undefined || target === undefined) return undefined
+  const wrapped = wrap(tag, target, src)
+  return wrapped === undefined ? undefined : { apply: wrapped.arm, absent: wrapped.absent }
+}
+
+/** The narrowing of a value of a `typeofUnion` (`from`, through aliases) to `to`, a type the checker narrowed it to by
+ * `typeof` (or by a cast, `x as string`): the member of one kind (`Sum_X.tsAs_<tag>`, then the member's conversion to
+ * `to`), or another `typeofUnion` of a subset of its kinds (a `match` into `Option` of it). The function term is applied
+ * to the value and bound through `getDM`: a narrowing the checker proved never fails, and a wrong one is a model failure,
+ * never a wrong value. `undefined` when `from` is no `typeofUnion`, or `to` is not one of its kinds. */
+export function typeofProjection(from: TsirType, to: TsirType, scope: DeclarationScope, calling = true): { readonly asFn: string; readonly then: Conversion } | undefined {
+  const decls = scope.program.facts.types
+  const union = typeofUnionOf(from, decls)
+  if (union === undefined) return undefined
+  const sub = typeofUnionOf(to, decls)
+  if (sub !== undefined) {
+    if (sub.id === union.id) return undefined
+    const subTags = new Set(memberTags(sub, decls))
+    const tags = memberTags(union, decls)
+    const arms: string[] = []
+    for (const [i, member] of union.members.entries()) {
+      const tag = tags[i]!
+      if (!subTags.has(tag)) continue
+      const target = memberOfTag(sub, tag, decls)!
+      const inner = plan(member, target, scope, 0, calling)
+      if (inner === undefined || (inner !== "identity" && inner.absent.length > 0)) return undefined
+      arms.push(`| ${typeofCtorName(scope.lean, union, tag)} v => some (${typeofCtorName(scope.lean, sub, tag)} ${inner === "identity" ? "v" : inner.apply("v")})`)
+    }
+    if (arms.length !== subTags.size) return undefined
+    // A wildcard arm only for the kinds the target lacks: Lean rejects a redundant alternative.
+    const rest = arms.length < union.members.length ? " | _ => none" : ""
+    return { asFn: `(fun (u : ${tyOf({ k: "ref", decl: union.id } as TsirType, scope)}) => match u with ${arms.join(" ")}${rest})`, then: { k: "identity" } }
+  }
+  const tag = memberTagOf(to, decls)
+  const member = tag === undefined ? undefined : memberOfTag(union, tag, decls)
+  if (tag === undefined || member === undefined) return undefined
+  const inner = plan(member, to, scope, 0, calling)
+  if (inner === undefined || (inner !== "identity" && inner.absent.length > 0)) return undefined
+  return { asFn: typeofAsFnName(scope.lean, union, tag), then: inner === "identity" ? { k: "identity" } : { k: "term", apply: inner.apply, absent: [] } }
 }
 
 /** `fn` → `fn`: `fun p₁ … pₙ => f (conv p₁) … >>= fun r => pure (conv r)` over the `n` parameters the VALUE
@@ -509,10 +593,15 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
     // `Shape | undefined` cast to an arm: the option unwrap, then the projection (two failures in sequence).
     const projected = projection(src.some, to, scope, calling)
     if (projected !== undefined) return { k: "unwrap", then: projected, absent: [] }
+    const member = typeofProjection(src.some, to, scope, calling)
+    if (member !== undefined) return { k: "unwrap", then: { k: "project", asFn: member.asFn, then: member.then, absent: [] }, absent: [] }
   }
   if (site.assumed !== undefined) {
     const projected = projection(from, to, scope, calling)
     if (projected !== undefined) return projected
+    // `x as string` on a union of primitive members (T-P6-08): the member, under the cast's ASSUMED id.
+    const member = typeofProjection(from, to, scope, calling)
+    if (member !== undefined) return { k: "project", asFn: member.asFn, then: member.then, absent: [] }
   }
   return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${describe(from, scope)} → ${describe(to, scope)} has no conversion`)
 }

@@ -161,10 +161,10 @@ export const EMITTER_VOCABULARY: ReadonlySet<string> = new Set([
   "ε",
 ])
 
-/** The declaration names of a module: `Record_`, `Enum_`, `Alias_` and
- * `Union_` (and the shape abbreviations, `Shape_`) are type names, and the
- * union helpers live under them (`Union_X.tsTag`). */
-const TYPE_NAME = /^(?:Record|Enum|Alias|Union|Shape)_/
+/** The declaration names of a module: `Record_`, `Enum_`, `Alias_`,
+ * `Union_` and `Sum_` (and the shape abbreviations, `Shape_`) are type names, and the
+ * union helpers live under them (`Union_X.tsTag`, `Sum_X.tsTypeof`). */
+const TYPE_NAME = /^(?:Record|Enum|Alias|Union|Sum|Shape)_/
 
 /** {@link EMITTER_VOCABULARY} for a translation under `root`: the default
  * root's own spelling is vocabulary only under the default root, and `root` is
@@ -195,7 +195,7 @@ export function declLeanName(name: string, root: string): string {
 }
 
 /** The name of a type declaration: `Record_<Name>`, `Enum_<Name>`,
- * `Alias_<Name>` or `Union_<Name>`, keyed on the declaration kind. `<Name>`
+ * `Alias_<Name>`, `Union_<Name>` or `Sum_<Name>` (a `typeofUnion`), keyed on the declaration kind. `<Name>`
  * keeps `[A-Za-z0-9_]` and spells every other UTF-16 unit `ᵤXXXX` (its hex;
  * `ᵤ` is a Lean identifier character, so the name stays plain and composes,
  * `enc_<name>`, `<name>.mk`). The spelling is injective (`ᵤ` itself is
@@ -204,7 +204,7 @@ export function declLeanName(name: string, root: string): string {
  * are distinct Lean names, where `_` for each merged them (T-P2-48). */
 export function declName(id: string, kind: TsirTypeDecl["k"] = "record"): string {
   const fragment = idName(id).replaceAll(/[^a-zA-Z0-9_]/g, (c) => `ᵤ${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`)
-  const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union" }[kind]
+  const prefix = { record: "Record", enum: "Enum", alias: "Alias", union: "Union", typeofUnion: "Sum" }[kind]
   return `${prefix}_${fragment}`
 }
 

@@ -1,5 +1,5 @@
 import * as fc from "fast-check"
-import { TslValueError, minOf } from "@ts-lean/tsir"
+import { TslValueError, minOf, typeofTagOfMember } from "@ts-lean/tsir"
 import type { KeyForm, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
@@ -204,6 +204,12 @@ function declGraph(
       case "alias":
         visit(decl.target)
         return
+      case "typeofUnion": {
+        // The members are primitives and enums: the form refuses the union when one has no encoding (`bigint`).
+        const form = codec.form({ k: "ref", decl: decl.id })
+        if ("refused" in form) throw new TslValueError(form.refused, "$")
+        return
+      }
       case "enum":
         return
     }
@@ -238,6 +244,9 @@ function finiteRanks(decls: ReadonlyMap<TypeId, TsirTypeDecl>): ReadonlyMap<Type
     switch (decl.k) {
       case "enum":
         return decl.members.length > 0 ? 1 : undefined
+      case "typeofUnion":
+        // At least two members, each a primitive or an enum with a member.
+        return 1
       case "alias": {
         const target = typeRank(decl.target, at)
         return target === undefined ? undefined : target + 1
@@ -430,6 +439,9 @@ function smallestDecl(id: TypeId, b: Builder): fc.Arbitrary<unknown> {
     case "enum":
       arb = fc.constantFrom(...decl.members)
       break
+    case "typeofUnion":
+      arb = fc.oneof(...decl.members.map((member) => smallestType(member, b)))
+      break
     case "alias":
       arb = smallestType(decl.target, b)
       break
@@ -504,6 +516,9 @@ function buildDeclAt(decl: TsirTypeDecl, level: number, b: Builder): fc.Arbitrar
       return buildTypeAt(decl.target, level, b)
     case "enum":
       return fc.constantFrom(...decl.members)
+    case "typeofUnion":
+      // One member drawn per sample, each a leaf (a primitive, a literal, an enum).
+      return fc.oneof(...decl.members.map((member) => buildTypeAt(member, level, b)))
     case "union":
       return buildUnionAt(decl, level, b)
     case "record":
@@ -697,6 +712,12 @@ function slotsOf(args: unknown[], params: readonly TsirType[], codec: ValueCodec
         const decl = resolved.decl
         if (decl.k === "enum") {
           out.push({ key: `enum:${decl.id}`, leaf: true, pinned: false, get, set })
+          return
+        }
+        if (decl.k === "typeofUnion") {
+          // The position holds the member its value's `typeof` names: it is a position of that member's type.
+          const member = decl.members.find((m) => typeofTagOfMember(m, (id) => types.decl(id)?.k === "enum") === typeof x)
+          if (member !== undefined) visit(x, member, get, set, depth + 1, field)
           return
         }
         if (typeof x !== "object" || Array.isArray(x)) return

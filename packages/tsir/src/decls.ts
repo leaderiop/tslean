@@ -3,18 +3,19 @@ import type { TsirModule, TsirType, TsirTypeDecl, TypeId } from "./schema.ts"
 export type RecordDecl = Extract<TsirTypeDecl, { readonly k: "record" }>
 export type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 export type EnumDecl = Extract<TsirTypeDecl, { readonly k: "enum" }>
+export type TypeofUnionDecl = Extract<TsirTypeDecl, { readonly k: "typeofUnion" }>
 
 /** A declaration source: a map by id, or anything with `resolve(id)`. */
 export type DeclTable = ReadonlyMap<string, TsirTypeDecl> | { readonly resolve: (id: string) => TsirTypeDecl | undefined }
 
 export type Resolved =
   | { readonly k: "type"; readonly ty: Exclude<TsirType, { readonly k: "ref" }> }
-  | { readonly k: "decl"; readonly ty: Extract<TsirType, { readonly k: "ref" }>; readonly decl: RecordDecl | UnionDecl | EnumDecl }
+  | { readonly k: "decl"; readonly ty: Extract<TsirType, { readonly k: "ref" }>; readonly decl: RecordDecl | UnionDecl | EnumDecl | TypeofUnionDecl }
   | { readonly k: "unresolved"; readonly reason: "unknown-id" | "alias-cycle"; readonly detail: string }
 
 export interface TypeTable {
   /** Follows alias chains of any length; never returns an alias. An alias whose target is structural
-   *  resolves to `{ k: "type" }`; one ending at a record/union/enum resolves to `{ k: "decl" }` whose
+   *  resolves to `{ k: "type" }`; one ending at a record/union/enum/typeofUnion resolves to `{ k: "decl" }` whose
    *  `ty` is the ref naming THAT declaration (not the first alias). */
   resolve(ty: TsirType): Resolved
   /** The raw declaration of an id (aliases included), or undefined. */
