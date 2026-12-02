@@ -3,7 +3,7 @@ id: T-P2-71
 title: "Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf35-impl-T-P2-71
 claimed_at: 2026-12-02T05:23:11Z
 size: M
@@ -40,7 +40,7 @@ ccr: null
 - [x] the narrowed run exits 0; cite score, Ignored count, and the report path
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -97,3 +97,9 @@ ccr: null
 - baseline-only: n/a (no full run; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T08:51Z · wf35-train-2 · review → done
+- Merge train wf35-train-2 (§9.1), carrying T-P2-71 alone. Boarded at dd39d1e5 (`.git/tsl-train`); stack worktree `../tsl-train-wf35-2` detached at dd39d1e5 (a direct descendant of main 5c61a995). R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf35-train-2, `pnpm check` on dd39d1e5 → exit 1 with baseline-only + load flakes: 13605 tests, 3 KNOWN-FAILURE (evaluate-decision.differential, baseline) and 2 ratchet "unexpected" timing failures outside the diff's package, both re-run alone and passed (§11.10): `packages/front/test/scale-sweep.test.ts` "10,000 interfaces … within 20 s" (61066 ms under load; alone → passed, 12.1 s) and `packages/smt/test/check-isolation.test.ts` "a timed-out check leaves the next check able to answer" (`sat` instead of `unknown` for the 1 ms check under load; alone → passed). Load during the gate 1-min 23–124; at the re-runs 30.57 51.57 53.25. The other 92 check-steps OK. The diff is tests-only in `packages/translate`, which neither failing test imports. Judged green (baseline-only plus §11.10 flakes).
+- Main moved during the gate (d805486b, a plan-only filing commit: three task files and `.plan/TRACKER.md`). §9 step 3 rule: rebased onto d805486b (clean; the `packages/` tree is byte-identical to the gated stack) and re-ran what it can affect: `node scripts/check-plan.mjs` → exit 0 (stale-tracker warning only, by design on a branch).
+- Ticks "`pnpm check` exits 0". Status done.
