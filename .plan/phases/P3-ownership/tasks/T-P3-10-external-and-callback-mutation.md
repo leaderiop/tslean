@@ -213,3 +213,16 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 - **R4:** no §8 regenerated artifact in `touches`; TSIR goldens and Lean corpus byte-identical (72, 74), so the digest's inputs do not change; nothing regenerated.
 - Not solo: no §7 exception (a)/(b) path in the diff, not an exit task, `priority: normal`. Full gate: left to the merge train (§9.1); "`pnpm check` exits 0" stays unticked until the train's line.
 - train: ready
+
+### 2026-12-02T05:05Z · wf34-impl-T-P3-10 · in-progress → review (train bounce: reboard)
+- **Finding (merge train wf34-train-1):** *reboard*: the task sat above the red culprit T-P6-38, so no full gate ran green on main + T-P3-10 alone. The train reported no failure attributable to T-P3-10; on its stack the branch rebased cleanly (only conflict: the append-only `fixtures/README.md` row, resolved by keeping both rows) and `71-census-freshness` passed (48/986). Nothing to fix in the diff: no source, test or fixture change in this entry.
+- **State:** branch head 401d8f5c is still a descendant of `main` f9c7ed59 (`git merge-base --is-ancestor main HEAD` → true; `main` has not moved since the 03:16Z review), so no rebase was needed; `git diff --name-only main...HEAD` unchanged and inside `touches`; tracker diff on the branch: none.
+- **Re-run on the unchanged tree (load 13–25):**
+  - acceptance: `npx vitest run packages/front/test/external-and-callback-mutation.test.ts packages/front/test/ownership-params.test.ts packages/translate/test/rest-params.test.ts` → 3 files, 931 passed;
+  - check-step `71-census-freshness` (one module) → exit 0, qadi.json fresh (48/986, qadi @ a3ac039a);
+  - cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 605 tasks valid (warnings: stale tracker on the branch by design; active overlap with T-P6-08 on `spec/README.md` and `qadi.json`, as before).
+  - The whole `packages/front` / `packages/translate` suites were not re-run: the tree is byte-identical to the one the 03:16Z pre-merge gate passed (front 7458, translate 1427).
+- No mutations: no new guard, branch or refusal since the 03:16Z review.
+- [ ] `pnpm check` exits 0: deferred to the next merge train (§9.1 step 4).
+- The 03:16Z reviewer verdict `approved (train)` stands unchanged (the train's bounce was *reboard*, not a change request on the diff); carried over so the next train boards it:
+- train: ready
