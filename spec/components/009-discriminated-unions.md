@@ -1,20 +1,32 @@
 # Discriminated unions in TSIR (v0 capability)
 
-> **Document ID:** EL-COMP-018 · **Revision:** 1.6 · **Date:** 2026-09-29
+> **Document ID:** EL-COMP-018 · **Revision:** 1.7 · **Date:** 2026-12-02
 >
 > | Property | Value |
 > | --- | --- |
 > | Status | Active (capability statement) |
-> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22) |
+> | Registered | CCR-EL-135 (T-P1-15); revision 1.1: CCR-EL-136 (T-P1-16); revision 1.2: CCR-EL-137 (T-P1-17); revision 1.4: CCR-EL-145 (T-P0-29); revision 1.5: CCR-EL-148 (T-P0-37); revision 1.6: CCR-EL-150 (T-P2-22); revision 1.7: CCR-EL-277 (T-P6-14) |
 
 ## What maps
 
 A type alias whose target is a union maps to a TSIR `union` declaration when
-EVERY member carries a unique string-literal discriminant (`_tag`, `kind` or
-`type`):
+the members have a common discriminant (revision 1.7, T-P6-14): a property that
+EVERY member declares, required, with a unit literal type — a string literal or
+a boolean literal — the literals pairwise distinct. This is TypeScript's own
+narrowing rule (a property of a unit literal type in every member), not a name
+convention. When several properties qualify, the first in a stable order is the
+discriminant: `_tag`, `kind`, `type` (a union they discriminated before keeps its
+form, and a schema-wrapper member is read from its declaration text for them),
+then every other qualifying property by name (code-unit order). The others stay
+fields of each variant record; a read of one on a value of the union (not yet
+narrowed to a variant) is refused by the translator (`TSL-E500`). A number
+literal is no tag (the TSIR union form carries strings and booleans), and a
+boolean discriminant has at most two members (`tsir/0.8`, EL-COMP-005 §3):
 
 | Shape | v0 behaviour |
 | --- | --- |
+| `type Issue = { code: "too_small"; minimum: number } \| { code: "custom"; message: string }` | maps; `tagField` is `code` |
+| `type SafeParse = { success: true; data: number } \| { success: false; error: string }` | maps; `tagField` is `success`, the variant tags the booleans `true` and `false` |
 | `type M = { _tag: "Eq"; … } \| { _tag: "SomeMatch"; matcher: M }` | maps; the self-referencing member fields become the union's own ref (the alias name is pre-registered before member fields map, so recursion terminates) |
 | `type V = typeof Schema.Union([Schema.Struct({ _tag: Schema.Literal("A"), … })]).Type` | maps from the initializer's SYNTAX (the schema wrapper hides the carried type from every checker relation); members must be `Schema.Struct` calls with literal `_tag`s |
 | `Schema.Struct` consts (`const R = Schema.Struct({ … })`, `type R2 = typeof R.Type`) | map to a single record ref |
@@ -52,7 +64,7 @@ The census's residual 69 `TSL-E103` declarations are classified:
 
 | Shape | Code |
 | --- | --- |
-| non-discriminated unions (no literal tag) | `TSL-E103` |
+| non-discriminated unions (no common literal tag): the detail names each property every member declares with a literal in some member that fails the rule — optional in a member, not a literal in every member, a number literal, a string literal in one member and a boolean in another, or a value repeated in two members | `TSL-E103` |
 | unions mixing literal and object members | `TSL-E117` |
 | `Schema.Union` members without a literal `_tag`, or with properties outside the schema subset (`Schema.String`/`Finite`/`Number`/`Boolean`/`Literal`/`Array`/`Struct`) | `TSL-E103` (sharp detail) |
 | structurally recursive types beyond the unifier's depth bound during monomorphization | `TSL-E122` |

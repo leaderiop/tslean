@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-005 |
-> | Revision | 1.24 |
+> | Revision | 1.25 |
 > | Effective Date | 2026-09-26 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.25 (2026-12-02): CCR-EL-277 — T-P6-14 (P6 generality census gap #5, TSL-C3; ADR-EL-001) admits boolean variant tags and moves the spelling to `tsir/0.8` (§1, §3, §8.1, §8.2). The front end chose a union's discriminant among three fixed property names (`_tag`, `kind`, `type`) and string literals only, and refused every other union `TSL-E103` (33 generality census declarations: zod's `code`-, `status`- and `success`-discriminated unions, tempo's); it now chooses, as TypeScript's narrowing does, any property every member declares with a unit literal type (a string or a boolean literal), distinct per member (EL-COMP-018), so a union's `tagField` may be any property name and its variants' `tag` a string or, from `tsir/0.8`, a boolean (`success: true \| false`). In every version the tags of one union are pairwise distinct and all strings or all booleans (a document that breaks it is refused); a `tsir/0.7` (or older) document with a boolean tag is refused, and reads losslessly otherwise. A variant's name (`variantName`: the tag as a string, `"true"`) names its tsl-value/0 `{variant}` (EL-COMP-009) and its Lean constructor. Unions already discriminated by `_tag`, `kind` or `type` keep their form: the goldens differ from their `tsir/0.7` form only by the manifest's `schemaVersion`. |
 > | Change History | 1.24 (2026-12-02): CCR-EL-276 — T-P6-08 (P6 generality census gap #8, TSL-C3) adds the declaration kind `typeofUnion` and moves the spelling to `tsir/0.7` (§1, §3, §8.1, §8.2). A union whose members are of distinct primitive kinds (`string \| number`, `string \| boolean`, `number \| bigint`, a literal or a string enum standing for its kind) needs no tag property: `typeof` discriminates it at run time. The front end refused it `TSL-E103` (17 census declarations: zod's issue `path: (string \| number)[]` field, compare-versions' `forceType`); it now writes `{k: "typeofUnion", id, name, members}`, at least two members, each with one `typeof` tag (`string`, `number`, `bigint`, `boolean`), the tags distinct and in that order. A union that also holds `null` or `undefined` keeps the option rules (`TSL-E123` when it holds both), and a union of string literals stays an `enum`. The decoder refuses the kind in a `tsir/0.6` (or older) document and refuses an ill-formed one in every version; a `tsir/0.6` document reads losslessly (it has no such declaration). The declaration graph has an edge from the union to each enum member. The goldens differ from their `tsir/0.6` form only by the manifest's `schemaVersion` (no corpus module has such a union). EL-COMP-009 revision 1.13 states its value encoding. |
 > | Change History | 1.23 (2026-12-01): CCR-EL-261 — T-P0-69 narrows the taint of §2.1, module initialization: a writing reach taints a lookup table only when some code of the reach can hand it to a write. A `const` whose initializer is an object literal of data properties, none of which can hold a function, is new (no other code holds it) and runs no code with itself as `this`; when every use of it in the reach reads a primitive out of it (a property or element read that is no write target, `in`, `typeof`, or an argument of a call of a lib global or package export named directly, or of a lib or package member of a lib global or of a module namespace object (never a method looked up on another receiver, a package export object included, which user code may assign, implement or override), that is no mutator, whose other arguments are all primitives (a function, or an object holding a method at any depth, could be called with the table) and which returns a primitive or an array of primitives), no write of that code can change it. Found by the T-P2-56 review on qadi core: `Record<Tag, true>` tables read only through `Record.keys`/`Object.hasOwn`/`T[k]` were refused `TSL-E244` because a refused Effect initializer that read them wrote a cache entry or called a package method named `set`; qadi core extracts 46 → 51 declarations. A reach that builds code at run time still taints every declaration. |
 > | Change History | 1.22 (2026-10-12): CCR-EL-239 — T-CHK-25 (C09.24; D-09) models a rest parameter and moves the spelling to `tsir/0.6` (§2, §3, §8.1, §8.2). A parameter of a function or lambda, and the parameter list of a `fn` type, may carry `rest: true` on the LAST entry only (never `false`: absent means not rest). A rest parameter is an ordinary LIST parameter (`array` typed): a call of a rest signature carries ONE `array` argument in the rest position, packed by the front end (`sum(1, 2, 3)` is `[1, 2, 3]`, `sum()` is `[]`, `sum(...ys)` is `[...ys]`, `sum(1, ...ys)` is `[1, ...ys]`; an omitted optional parameter before the list is the `undefined` constant). A consumer of `tsir/0.5` refuses the new key (strict decode), so it never reads a rest function as taking a single list at every call (C09.20). A `tsir/0.5` (or older) document reads losslessly (no parameter is rest in it: the front refused every rest signature `TSL-E230` until 0.6). The flow rules of §6.1 compare function types positionally up to the rest list and structurally past it: a rest value landing in a fixed-arity slot (or the reverse) is adapted by the translator at the site (EL-COMP-008), never passed as it is. The goldens differ from their `tsir/0.5` form only by the manifest's `schemaVersion`. |
@@ -46,7 +47,7 @@ A `TsirProgram` has these required fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `schemaVersion` | `"tsir/0.7"` | Producers write `tsir/0.7`. Consumers accept exactly the range of §8 (`tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
+| `schemaVersion` | `"tsir/0.8"` | Producers write `tsir/0.8`. Consumers accept exactly the range of §8 (`tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1`, `tsir/0`) and refuse every other version. |
 | `project` | `ProjectInfo` | Repository-relative tsconfig, required compiler-option snapshot, and TypeScript version. |
 | `dependencies` | string-to-string map | Package versions occur once here; origins never carry versions. |
 | `modules` | `TsirModule[]` | Sorted by `path` by the producer. |
@@ -190,7 +191,7 @@ them all finds the same writers (a function nothing calls included).
 | `k` | Required payload | Meaning |
 | --- | --- | --- |
 | `record` | `id`, `name`, `fields`, `exact` | Named record; each field has `name`, `type`, `optional`. <!-- k:record --> |
-| `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. <!-- k:union --> |
+| `union` | `id`, `name`, `tagField`, `variants` | Discriminated union; each variant maps a tag to a record type id. `tagField` is the property every member declares with its own literal (the discriminant, EL-COMP-018); a variant's `tag` is that literal, a string or (from `tsir/0.8`) a boolean. The tags of one union are pairwise distinct and all strings or all booleans. <!-- k:union --> |
 | `enum` | `id`, `name`, `members` | String-literal union. <!-- k:enum --> |
 | `alias` | `id`, `name`, `target` | Named alias after checker reduction and monomorphization. <!-- k:alias --> |
 | `typeofUnion` | `id`, `name`, `members` | From `tsir/0.7`: a union of members of distinct primitive kinds, discriminated by `typeof` at run time (`string \| number`). Each member is `str`, `num`, `bigint` or `bool`, a `lit` of one of them, or a `ref` to a string `enum` (kind `string`); there are at least two, their `typeof` tags (`string`, `number`, `bigint`, `boolean`) are pairwise distinct and the members are in that tag order. A value is a value of exactly one member, the one its `typeof` names. A union that also admits `null` or `undefined` is an `option` of it (one nil only, `TSL-E123`); a union of string literals alone is an `enum`. <!-- k:typeofUnion --> |
@@ -207,7 +208,9 @@ that consumer, never a different well-typed program). A reference that closes a 
 `map`/`set` value or a `fn` type is not produced (front-end refusal `TSL-E109`).
 
 A variant record holds the variant's own fields WITHOUT the union's tag field: the tag is the
-union's discriminant. An `object` expression of a variant record lists the tag literal among its
+union's discriminant. A variant's name is its tag as a string (`variantName`: `"true"` for the
+boolean tag `true`); it names the variant's tsl-value/0 `{variant}` and its Lean constructor, and the
+tags of one union being of one kind, the names of its variants are distinct. An `object` expression of a variant record lists the tag literal among its
 fields (it is the source object literal); a consumer builds the union value from the variant.
 
 ## 4. Types
@@ -557,6 +560,7 @@ drifting fails the merge gate.
 | | The `spreadMerge` expression and its source list (`props`, `spread`, `when`), where the front-end used to refuse (`TSL-E214`). | CCR-EL-142 |
 | | `TsirFunction.ownership` filled (EL-COMP-007 §2) where it was always `null`, the five `realm` assumptions on every module, and `mutatesParams` narrowed to a write below the parameter. | CCR-EL-152 |
 | `tsir/0.2` | One `LocalId` per binding (§5.1): the first binding of a name in a declaration is `l:<name>`, a later one `l:<name>#<k>` (`k ≥ 2`); a declaration binds no id twice. No key, node or kind is new; the spelling of the ids of later bindings is, and a `tsir/0.1` consumer that parsed the text after the last `#` of an id would misread it, so the spelling changes. The ownership facts and `mutatesParams` of a function name bindings, so a parameter and a block-level binding of its name are no longer one entry. | CCR-EL-163 |
+| `tsir/0.8` | Boolean variant tags (§3): a `union` discriminated by a boolean literal property (`success: true \| false`) carries the booleans as its variants' `tag`. Refused on a `tsir/0.7` (or older) document; in every version a union's tags are pairwise distinct and all strings or all booleans. The goldens differ from their `tsir/0.7` form only by the manifest's `schemaVersion`. | CCR-EL-277 |
 | `tsir/0.7` | The declaration kind `typeofUnion` (§3): a union of members of distinct primitive kinds, discriminated by `typeof`. Refused on a `tsir/0.6` (or older) document; an ill-formed one (fewer than two members, a member with no `typeof` tag, tags repeated or out of order) is refused in every version. The goldens differ from their `tsir/0.6` form only by the manifest's `schemaVersion`. | CCR-EL-276 |
 | `tsir/0.6` | The rest flag (§2, §3): `rest: true` on the last parameter of a function or lambda and on a `fn` type whose last parameter is the rest list, absent otherwise (never `false`). A call of a rest signature carries one `array` argument in the rest position. Optional, and refused on a `tsir/0.5` (or older) document. The goldens differ from their `tsir/0.5` form only by the manifest's `schemaVersion`. | CCR-EL-239 |
 | `tsir/0.5` | The `TsirFunction.hoisted` key (§2): `true` on a function the source declares with a `function` declaration, absent otherwise (never `false`). Optional, and refused on a `tsir/0.4` (or older) document. The translator's declared-after rule for a constant skips a function with `hoisted` and nothing else (EL-COMP-008, `TSL-E502`). The goldens differ from their `tsir/0.4` form only by the manifest's `schemaVersion` (the corpus has no `function` declaration). | CCR-EL-230 |
@@ -583,15 +587,15 @@ recorded it with the existing kind `cast`; CCR-EL-235 gives it the kind `exact`,
 
 ### 8.2 Accepted range
 
-Producers write `tsir/0.7`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
+Producers write `tsir/0.8`. Every decoder of `@ts-lean/tsir` (`decodeTsirProgram`,
 `decodeTsirModule`), and through them the translator (its tests read the corpus goldens with `readTsirGoldens`), the corpus
 generator (which also writes the corpus source maps and DRT oracles) and the source-map
-gate, accepts exactly `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
+gate, accepts exactly `tsir/0.8`, `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`. The versions are spelled in one place,
 `packages/tsir/src/version.ts` (`SCHEMA_VERSION`, `ACCEPTED_SCHEMA_VERSIONS`), and every
 other producer or consumer names them through it.
 
 - **Unknown versions are refused.** A document whose `schemaVersion` is outside the range
-  (including a later minor such as `tsir/0.8`, and a missing one) is refused before its
+  (including a later minor such as `tsir/0.9`, and a missing one) is refused before its
   shape is decoded, with a message naming the accepted range.
 - **Unknown keys are refused.** A key the schema does not declare, at any depth, is a
   decode error, never dropped (the codec runs with `onExcessProperty: "error"`; the open
@@ -620,6 +624,10 @@ other producer or consumer names them through it.
   A `tsir/0.1` document the front-end wrote for a bare block that shadows an outer local
   states the spliced scope (the block's binding visible to the rest of the list): that
   loss happened in its producer, and the reading keeps what the document states.
+- **Reading `tsir/0.7` as `tsir/0.8` is lossless.** The schema differs by the value domain of a variant's `tag` (§3). A
+  `tsir/0.7` document never carries a boolean tag (its producer refused a union discriminated by one, `TSL-E103`), so it
+  decodes to the same value, keeps its `schemaVersion` and re-encodes to the same bytes. The decoder refuses a boolean
+  tag in a document that declares `tsir/0.7` or older.
 - **Reading `tsir/0.6` as `tsir/0.7` is lossless.** The schema differs by one declaration kind (§3). A `tsir/0.6`
   document never carries `typeofUnion` (its producer refused such a union, `TSL-E103`), so it decodes to the same value,
   keeps its `schemaVersion` and re-encodes to the same bytes. The decoder refuses the kind in a document that declares
