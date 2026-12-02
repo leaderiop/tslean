@@ -158,3 +158,15 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
   - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception in the diff).
 - Diff vs the previous review head: `expr.ts`, `truthiness.test.ts`, `fixtures/truthiness/{input.ts,no-carrier.ts}`, this file; all inside `touches`; no tracker edits. Load during the gate: 39-62 (1-min); no flakes seen.
 - Open: none.
+
+### 2026-12-02T21:55Z · wf36-impl-T-FLOW-32 · in-progress → review (rebase only, third review cut short)
+- Did: no implementation change. The third review stopped before its mutation probes returned anything, and no finding was open. I rebased onto `main` `7c8199f0` (merge-base was `e5725e82`), and the 10 branch commits applied cleanly. `main` had changed `packages/front/src/{diagnostics,project,tsapi,types}.ts` and translate tests outside touches, so I re-ran the acceptance tests and the gates on the rebased tree.
+- Acceptance / tests (rebased tree):
+  - `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` → exit 0, 3 files, 1109 passed.
+  - Pre-review gate (§7): `npx vitest run packages/translate` → 119 files, 2066 passed. `npx vitest run packages/tsir` → 31 files, 1919 passed. Check-steps, one at a time (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step …`): `12-fixture-types`, `71-census-freshness`, `72-tsir-goldens`, `74-corpus-lean`, `75-lake-corpus` and `80-drt-pr` all exit 0. The DRT `pr` run covered 107 functions and 20803 cases, with 0 divergences, 0 flaky and 0 harness errors.
+  - Generators: `gen-tsir-goldens`, `gen-corpus-lean`, `gen-lean-grids`, `gen-lean-tokens` and `gen-loop-examples` all exit 0 with `--check`.
+  - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (620 tasks valid; its only warnings are the stale trackers expected on a branch).
+  - `pnpm check` exits 0: deferred to §9 step 5.
+  - Mutations: unchanged (the code is the same as the previous handoff's).
+- Load (1-min) was 17 to 50 during the run. No flakes.
+- Open: none.
