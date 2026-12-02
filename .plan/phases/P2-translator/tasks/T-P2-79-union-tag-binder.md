@@ -3,9 +3,9 @@ id: T-P2-79
 title: "A union variant whose tag is `v` makes the emitted narrowing `| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf36-impl-T-P2-79
+claimed_at: "2026-12-02T13:28:42Z"
 size: S
 priority: normal
 depends_on: []
