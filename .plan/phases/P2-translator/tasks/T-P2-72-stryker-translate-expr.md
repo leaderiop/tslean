@@ -3,7 +3,7 @@ id: T-P2-72
 title: "Translate Stryker, area expr: land the first in-process test file and the slice plan (re-scoped)"
 phase: P2
 lane: translate
-status: blocked
+status: review
 owner: wf35-impl-T-P2-72
 claimed_at: 2026-12-02T05:23:22Z
 size: S
@@ -35,9 +35,9 @@ ccr: null
 
 ## Acceptance criteria
 
-- [ ] both narrowed runs exit 0; cite each range, score, counts and report path. Expected: no survivor of the 7 hand-checked mutants remains.
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
+- [x] both narrowed runs exit 0; cite each range, score, counts and report path. Expected: no survivor of the 7 hand-checked mutants remains.
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -99,3 +99,26 @@ ccr: null
   - s10 1778-1926 (183)
   - Filed as T-P2-83..T-P2-92. Each one is about 1 to 3 h per run.
 - This task keeps its owner and branch. It lands the work already done: `mutation-expr.test.ts` and its two slices. On resume the status goes blocked → in-progress → review.
+
+### 2026-12-02T21:20Z · wf35-impl-T-P2-72 (session wf37-impl-T-P2-72) · blocked → in-progress → review
+- Resumed after the orchestrator's re-scope (11ce1789). Same owner and `claimed_at`, no re-claim. Rebased onto `main` 7c8199f0; the task-file conflict kept both handoff entries (blocked entry, then the re-scope entry).
+- Ranges re-derived from their anchors on the rebased `src/expr.ts` (each checked byte-identical to the old range with `diff` against the pre-rebase copy):
+  - `null` literal arm of `emitExprInner`: still `331-345`.
+  - `writesLocal`: was `1207-1230`, now `1214-1237` (+7 from T-P6-14).
+- Did: no code change; `packages/translate/test/mutation-expr.test.ts` lands as written. Both narrowed runs re-run detached, one after the other, under the §14 load guard (the script waited at load 36.8 and 28.7 before the second run). Committed config, concurrency 4, `incremental` off. Reports were copied to the worktree's `.tmp/r2a.json` and `.tmp/r2b.json`; Stryker writes to `.reports/tmp/stryker/translate/mutation.json`.
+- Acceptance:
+  - `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:331-345 npx stryker run stryker.config.mjs` → exit 0. 36 mutants: 36 Killed, 0 Survived, 0 NoCoverage, 0 Timeout, 0 errors. Score 100.00 % (was 83.33 %). 20 min 7 s; load at start `17.84 19.81 22.53`.
+  - `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:1214-1237 npx stryker run stryker.config.mjs` → exit 0. 25 mutants: 25 Killed, 0 Survived. Score 100.00 % (was 96.00 %). 9 min 18 s; load at start `21.71 35.76 38.09`.
+  - The 7 hand-checked mutants (6 survivors and 1 NoCoverage before) are all killed now.
+  - `npx vitest run packages/translate` → exit 0: 120 files, 2071 tests passed (the whole-package pre-review gate).
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → empty (0 bytes).
+  - `pnpm check` exits 0 → deferred to §9 step 5 (or the merge train, §9.1).
+- Cheap gates:
+  - `npx vitest run packages/translate/test/mutation-expr.test.ts` → 6 passed.
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0: 620 tasks valid, 1 warning (the branch's stale tracker, by design).
+  - Check-steps: none apply. The diff adds one in-process test file (it spawns nothing, so no `SPAWNING_TESTS` change) and edits this task file. It changes no refusal code, TSIR, translator output or Lean.
+- Implementer mutations: the diff adds no guard, branch, refusal or fallback to the implementation. The mutation evidence for the new tests is the two Stryker runs above: every mutant in both slices is killed. The hand-applied kills are listed in the blocked entry.
+- `git diff --name-only main...HEAD` → this task file and `packages/translate/test/mutation-expr.test.ts`, both inside `touches`. No tracker edits.
+- Open: none. Next: T-P2-83..T-P2-92 (one slice of `expr.ts` each) can start from this file.
