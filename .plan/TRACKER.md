@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 79 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 262 |
+| `done` | 263 |
 | `dropped` | 4 |
 | **total** | **350** |
 
@@ -243,7 +243,7 @@ Sizes: S = 136, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-68](phases/P2-translator/tasks/T-P2-68-stryker-lean-probe-skip.md) | Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped | process | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-68 |
 | [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
 | [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `done` | wf33-impl-T-P2-70 |
-| [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-71 |
+| [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `done` | wf35-impl-T-P2-71 |
 | [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker raise, area expr: expr.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-72 |
 | [T-P2-73](phases/P2-translator/tasks/T-P2-73-stryker-translate-convert.md) | Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-73 |
 | [T-P2-74](phases/P2-translator/tasks/T-P2-74-stryker-translate-stmt.md) | Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-74 |
