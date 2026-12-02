@@ -23,10 +23,12 @@ const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const SEED = 0x7e0f0614
 const CASES = 120
 
-/** Every function of the fixture whose declarations map (the refused unions' functions, `injectExtra` (TSL-E305), and
- * `byMode` and `optionalMode`, refused by the translator, are not candidates). */
-const STRING_TAGGED = ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "twoTagsN", "kindFirst", "toFlatTagged", "issueFlat"]
-const BOOLEAN_TAGGED = ["unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "toFlat", "notedValue", "injectRead", "injectTrue"]
+/** Every function of the fixture whose declarations map (the refused unions' functions, `injectExtra` and
+ * `relabelExtra` (TSL-E305), and `byMode` and `optionalMode`, refused by the translator, are not candidates). The `as`
+ * casts `castArm` and `castNamed` are left out: on the other arm the cast's assumption is false (Node reads `undefined`
+ * where the declared result is a number, the model fails), which is the cast assumption's report, not this gate's. */
+const STRING_TAGGED = ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "twoTagsN", "kindFirst", "toFlatTagged", "issueFlat", "toFlatLitS"]
+const BOOLEAN_TAGGED = ["unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "toFlat", "notedValue", "injectRead", "injectTrue", "toFlatLit", "altValue", "relabel", "narrowedSuccess", "maybeUnwrap", "maybeData"]
 
 let dir = ""
 let module: TsirModule

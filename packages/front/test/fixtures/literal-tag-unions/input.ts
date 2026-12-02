@@ -219,3 +219,90 @@ export function issueFlat(issue: Issue): number {
   }
   return 0
 }
+
+// A narrowed variant converted into a NAMED record that holds the tag as a literal slot (`success: true`, `_tag: "Ok"`):
+// the slot is the variant's own tag, which must equal the literal; for a boolean tag the literal is a boolean. (An
+// anonymous `{ success: true; data: number }` is the union's own member type, so no conversion would happen.)
+export interface FlatLit {
+  success: true
+  data: number
+}
+
+export function toFlatLit(u: SafeParse): number {
+  if (u.success) {
+    const r: FlatLit = u
+    return r.data
+  }
+  return 0
+}
+
+export interface FlatLitS {
+  _tag: "Ok"
+  data: number
+}
+
+export function toFlatLitS(u: Outcome): number {
+  if (u._tag === "Ok") {
+    const r: FlatLitS = u
+    return r.data
+  }
+  return -1
+}
+
+// The variant record of one boolean-tagged union widened into ANOTHER boolean-tagged union: the record holds no tag
+// field, so the tag it has as `SafeParse`'s `true` variant picks the target's `true` variant (rebuilt without `data`).
+// (The target's `true` member is not `{ success: true; data: number }`: a member of the same shape as `SafeParse`'s
+// maps to `SafeParse`'s variant record, the first union that claims it, so a narrowed `SafeAlt` would read as a
+// `SafeParse` variant; that collision is T-P6-41's, filed by T-P6-14.)
+export type SafeAlt = { success: true } | { success: false; code: number }
+
+export function altValue(a: SafeAlt): number {
+  return a.success ? 1 : -a.code
+}
+
+export function relabel(u: SafeParse): number {
+  if (u.success) {
+    const a: SafeAlt = u
+    return altValue(a)
+  }
+  return altValue({ success: false, code: u.error.length })
+}
+
+// The same widening when the target's `true` variant has an optional field the variant record lacks: that variant is
+// the path, and reading its absent optional `extra` is an exactness finding (TSL-E305, refused).
+export type SafeDataExtra = { success: true; data: number; extra?: string } | { success: false; error: string }
+
+export function relabelExtra(u: SafeParse): SafeDataExtra {
+  if (u.success) {
+    const e: SafeDataExtra = u
+    return e
+  }
+  return { success: false, error: u.error }
+}
+
+// A read of the discriminant of a narrowed boolean-tagged variant: the tag is known statically, a `Bool`.
+export function narrowedSuccess(u: SafeParse): boolean {
+  if (u.success) return u.success
+  return u.success
+}
+
+// An `as` cast of a boolean-tagged union to a record of one arm: by the arm record itself (the anonymous member type),
+// and by a named record whose own `success: true` names the arm (T-FLOW-24 projection).
+export function castArm(u: SafeParse): number {
+  return (u as { success: true; data: number }).data
+}
+
+export function castNamed(u: SafeParse): number {
+  return (u as FlatLit).data
+}
+
+// `SafeParse | undefined` is an option of the named union: its flattened members are recognised as `SafeParse`'s
+// variants (by their boolean tags), and a narrowing through the option reaches a variant.
+export function maybeUnwrap(u: SafeParse | undefined): number {
+  return u === undefined ? -1 : unwrap(u)
+}
+
+export function maybeData(u: SafeParse | undefined): number {
+  if (u !== undefined && u.success) return u.data
+  return -2
+}

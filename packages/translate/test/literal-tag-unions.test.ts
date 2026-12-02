@@ -17,7 +17,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/literal-tag-unions/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted" | "Outcome"
+type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted" | "Outcome" | "SafeAlt" | "MaybeSafe"
 
 interface Signature {
   readonly params: readonly Kind[]
@@ -47,6 +47,15 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   injectRead: { params: ["SafeTrue"], result: "num" },
   toFlatTagged: { params: ["Outcome"], result: "num" },
   issueFlat: { params: ["Issue"], result: "num" },
+  toFlatLit: { params: ["Safe"], result: "num" },
+  toFlatLitS: { params: ["Outcome"], result: "num" },
+  altValue: { params: ["SafeAlt"], result: "num" },
+  relabel: { params: ["Safe"], result: "num" },
+  narrowedSuccess: { params: ["Safe"], result: "bool" },
+  castArm: { params: ["Safe"], result: "num" },
+  castNamed: { params: ["Safe"], result: "num" },
+  maybeUnwrap: { params: ["MaybeSafe"], result: "num" },
+  maybeData: { params: ["MaybeSafe"], result: "num" },
 }
 
 const ISSUES: readonly Record<string, unknown>[] = [
@@ -76,6 +85,21 @@ const ROWS: { readonly fn: string; readonly args: readonly unknown[] }[] = [
   // A narrowed string-tagged variant rebuilt into a record whose tag slot is a `string` (`_tag`, and the chosen `code`).
   ...[{ _tag: "Ok", data: 5 }, { _tag: "Err", error: "e" }].map((u) => ({ fn: "toFlatTagged", args: [u] })),
   ...ISSUES.map((issue) => ({ fn: "issueFlat", args: [issue] })),
+  // The same conversion into a NAMED record whose tag slot is a literal: `success: true` (a boolean literal, which the
+  // variant's boolean tag must equal) and `_tag: "Ok"` (a string literal).
+  ...SAFES.map((r) => ({ fn: "toFlatLit", args: [r] })),
+  ...[{ _tag: "Ok", data: 5 }, { _tag: "Err", error: "e" }].map((u) => ({ fn: "toFlatLitS", args: [u] })),
+  // The `true` variant record of `SafeParse` widened into `SafeAlt`: its tag as a variant picks the target's variant.
+  ...[{ success: true }, { success: false, code: 2 }].map((a) => ({ fn: "altValue", args: [a] })),
+  ...SAFES.map((r) => ({ fn: "relabel", args: [r] })),
+  // The discriminant read on a narrowed variant is its tag, a `Bool`.
+  ...SAFES.map((r) => ({ fn: "narrowedSuccess", args: [r] })),
+  // An `as` cast to one arm (T-FLOW-24 projection), by the arm record and by a named record holding `success: true`;
+  // only the arm the cast assumes (another arm's value is an assumption the model reports as a failure).
+  ...[{ success: true, data: 9 }, { success: true, data: -4 }].flatMap((r) => ["castArm", "castNamed"].map((fn) => ({ fn, args: [r] }))),
+  // `SafeParse | undefined` is an option of the named union (its members, flattened, are recognised as `SafeParse`'s),
+  // narrowed through the option to a variant by its boolean tag.
+  ...[...SAFES, undefined].flatMap((r) => ["maybeUnwrap", "maybeData"].map((fn) => ({ fn, args: [r] }))),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -114,6 +138,10 @@ function term(kind: Kind, v: unknown): string {
       return `({ success := true, value := ${num(o["value"] as number)} } : Record_SafeTrue)`
     case "Outcome":
       return o["_tag"] === "Ok" ? `(Union_Outcome.Ok { data := ${num(o["data"] as number)} })` : `(Union_Outcome.Err { error := ${str(o["error"] as string)} })`
+    case "MaybeSafe":
+      return v === undefined ? "(none : Option Union_SafeParse)" : `(some ${term("Safe", v)})`
+    case "SafeAlt":
+      return o["success"] === true ? "(Union_SafeAlt.true {})" : `(Union_SafeAlt.false { code := ${num(o["code"] as number)} })`
     case "SafeNoted":
       if (o["success"] === true) return `(Union_SafeNoted.true { value := ${num(o["value"] as number)} })`
       return `(Union_SafeNoted.false { error := ${str(o["error"] as string)}, note := ${o["note"] === undefined ? "none" : `(some ${str(o["note"] as string)})`} })`
