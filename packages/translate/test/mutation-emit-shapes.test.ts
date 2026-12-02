@@ -1,0 +1,331 @@
+import { createHash } from "node:crypto"
+import { describe, expect, it } from "vitest"
+import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { collectExternalSignatures, externalSignature, renderExternalsFile } from "../src/externals.ts"
+import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
+import type { LeanNames } from "../src/lean-names.ts"
+import { indexProgram } from "../src/program.ts"
+import { collectShapes, derivable, renderShapesFile, shapeOfRecord } from "../src/shapes.ts"
+import type { TypeDecls } from "../src/types.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
+
+/** In-process coverage of the structural record shapes (`src/shapes.ts`, T-P2-09-F4) and the signature-keyed externals
+ * (`src/externals.ts`, T-P2-09-F2) for the Stryker run of the `emit` area (T-P2-76). Each case states a rule of the
+ * module's header:
+ * - a record's shape is its fields sorted by name with their canonical Lean types (an enum is `JsString`, an alias its
+ *   target, a nested record its own shape, an optional field `Option` once); the name is `Shape_<stem>_<8 hex of the
+ *   SHA-256 of the key>`; a record that mentions a union, recurses or names a declaration outside the table stays nominal;
+ * - `deriving Repr, BEq` only when every field's type is derivable, a recursive or union type never;
+ * - `collectShapes` orders shapes dependencies first, then by name; `Shapes.lean` declares them in that order;
+ * - an external's name is `ext_<id stem>_<8 hex of the SHA-256 of its signature>`; a module-local type is a universe
+ *   variable `α<n>` numbered by first occurrence; the receiver is the first parameter, an optional-chain receiver its
+ *   payload; `External.lean` declares each distinct signature once, sorted by name. */
+
+const NUM: TsirType = { k: "num" }
+const STR: TsirType = { k: "str" }
+const BOOL: TsirType = { k: "bool" }
+const P = "p.ts"
+const tid = (name: string, path = P): string => `t:${path}#${name}`
+const ref = (name: string, path = P): TsirType => ({ k: "ref", decl: tid(name, path) }) as TsirType
+type RecordDecl = Extract<TsirTypeDecl, { k: "record" }>
+const record = (name: string, fields: readonly [string, TsirType, boolean?][], path = P): RecordDecl =>
+  ({ k: "record", id: tid(name, path), name, fields: fields.map(([n, type, optional]) => ({ name: n, type, optional: optional === true })), exact: true }) as unknown as RecordDecl
+const alias = (name: string, target: TsirType): TsirTypeDecl => ({ k: "alias", id: tid(name), name, target }) as unknown as TsirTypeDecl
+const enumOf = (name: string): TsirTypeDecl => ({ k: "enum", id: tid(name), name, members: ["x"] }) as unknown as TsirTypeDecl
+const union = (name: string, variants: readonly [string, string][]): TsirTypeDecl =>
+  ({ k: "union", id: tid(name), name, tagField: "kind", variants: variants.map(([tag, rec]) => ({ tag, record: tid(rec) })) }) as unknown as TsirTypeDecl
+const typeofUnion = (name: string): TsirTypeDecl => ({ k: "typeofUnion", id: tid(name), name, members: [STR, NUM] }) as unknown as TsirTypeDecl
+const array = (elem: TsirType): TsirType => ({ k: "array", elem, readonly: true }) as TsirType
+const option = (some: TsirType): TsirType => ({ k: "option", some, none: "undef" }) as TsirType
+const fn = (params: TsirType[], result: TsirType): TsirType => ({ k: "fn", params, result, throws: null }) as TsirType
+
+const namesOf = (types: readonly TsirTypeDecl[]): LeanNames => leanNames(indexProgram([moduleOf(P, { types })]), DEFAULT_LEAN_ROOT)
+const declsOf = (types: readonly TsirTypeDecl[]): TypeDecls => new Map(types.map((d) => [d.id as string, d]))
+const hash8 = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 8)
+const S = "TsLeanCorpus.Shapes"
+
+describe("a record's canonical shape", () => {
+  it("sorts the fields by name, and names the shape by its stem and the hash of the key", () => {
+    const r = record("R", [["b", STR], ["a", NUM], ["B", BOOL]])
+    const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
+    const key = '"B":Bool;"a":TsLean.JsNum;"b":TsLean.JsString'
+    expect(shape.name).toBe(`Shape_B_a_b_${hash8(key)}`)
+    expect(shape.qualified).toBe(`${S}.${shape.name}`)
+    expect(shape.lines).toEqual([`structure ${shape.name} where`, "  B : Bool", "  a : TsLean.JsNum", "  b : TsLean.JsString", "  deriving Repr, BEq"])
+    expect(shape.deps).toEqual([])
+  })
+  it("one shape for two declarations of the same fields in another order", () => {
+    const a = record("A", [["x", NUM], ["y", STR]])
+    const b = record("B", [["y", STR], ["x", NUM]])
+    const decls = declsOf([a, b])
+    const names = namesOf([a, b])
+    expect(shapeOfRecord(a, decls, names)!.name).toBe(shapeOfRecord(b, decls, names)!.name)
+  })
+  it("strips non-alphanumeric characters from the stem, keeps at most 40 characters, and escapes the field", () => {
+    const r = record("R", [["my-field", NUM], ["ç", STR]])
+    const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
+    expect(shape.name).toBe(`Shape_myfield__${hash8('"my-field":TsLean.JsNum;"ç":TsLean.JsString')}`)
+    expect(shape.lines).toContain("  «my-field» : TsLean.JsNum")
+    const long = record("L", [["a".repeat(30), NUM], ["b".repeat(30), NUM]])
+    expect(shapeOfRecord(long, declsOf([long]), namesOf([long]))!.name).toMatch(new RegExp(`^Shape_${"a".repeat(30)}_${"b".repeat(9)}_[0-9a-f]{8}$`))
+  })
+  it("an empty record is Shape_empty with one unit field", () => {
+    const r = record("E", [])
+    const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
+    expect(shape.name).toBe(`Shape_empty_${hash8("")}`)
+    expect(shape.lines).toEqual([`structure ${shape.name} where`, "  unit : Unit := ()", "  deriving Repr, BEq"])
+  })
+  it("an optional field is an Option once; a field already an option is not wrapped again", () => {
+    const r = record("R", [["a", NUM, true], ["b", option(NUM), true], ["c", option(STR)]])
+    const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
+    expect(shape.lines.slice(1, 4)).toEqual(["  a : (Option TsLean.JsNum)", "  b : (Option TsLean.JsNum)", "  c : (Option TsLean.JsString)"])
+  })
+  it("names an enum JsString, an alias by its target, a nested record by its own shape (a dependency)", () => {
+    const inner = record("In", [["n", NUM]])
+    const types = [inner, enumOf("E"), alias("A", array(STR)), alias("AR", ref("In")), record("Out", [["e", ref("E")], ["a", ref("A")], ["i", ref("In")], ["j", ref("AR")]])]
+    const decls = declsOf(types)
+    const names = namesOf(types)
+    const sink = new Map()
+    const innerShape = shapeOfRecord(inner, decls, names)!
+    const out = shapeOfRecord(types[4] as RecordDecl, decls, names, [tid("Out")], sink)!
+    expect(out.lines.slice(1, 5)).toEqual(["  a : (List TsLean.JsString)", "  e : TsLean.JsString", `  i : ${innerShape.qualified}`, `  j : ${innerShape.qualified}`])
+    expect(out.deps).toEqual([innerShape.name])
+    expect([...sink.keys()].sort()).toEqual([innerShape.name, out.name].sort())
+    expect(sink.get(innerShape.name)).toEqual(innerShape)
+  })
+  it("lists each dependency once, sorted", () => {
+    const x = record("X", [["x", NUM]])
+    const y = record("Y", [["y", NUM]])
+    const out = record("O", [["c", ref("Y")], ["a", ref("X")], ["b", ref("Y")], ["d", array(ref("X"))]])
+    const types = [x, y, out]
+    const shape = shapeOfRecord(out, declsOf(types), namesOf(types))!
+    const sx = shapeOfRecord(x, declsOf(types), namesOf(types))!
+    const sy = shapeOfRecord(y, declsOf(types), namesOf(types))!
+    expect(shape.deps).toEqual([sx.name, sy.name].sort())
+  })
+  it("a function field is typed under TslValue", () => {
+    const r = record("F", [["f", fn([NUM], NUM)]])
+    const shape = shapeOfRecord(r, declsOf([r]), namesOf([r]))!
+    expect(shape.lines).toEqual([`structure ${shape.name} where`, "  f : (TsLean.JsNum → TsLean.JsResult TsLean.TslValue TsLean.JsNum)"])
+  })
+  it("stays nominal when it mentions a union or a typeof union, recurses, or names an unknown declaration", () => {
+    const v = record("V", [["n", NUM]])
+    const cases: [RecordDecl, TsirTypeDecl[]][] = [
+      [record("R", [["u", ref("U")]]), [v, union("U", [["a", "V"]])]],
+      [record("R", [["u", ref("T")]]), [typeofUnion("T")]],
+      [record("R", [["me", ref("R"), true]]), []],
+      [record("R", [["x", ref("Missing")]]), []],
+      [record("R", [["a", ref("Loop")]]), [alias("Loop", array(ref("Loop")))]],
+      [record("R", [["m", ref("M")]]), [record("M", [["r", ref("R")]])]],
+      [record("R", [["m", ref("M")]]), [record("M", [["u", ref("T")]]), typeofUnion("T")]],
+    ]
+    for (const [r, others] of cases) {
+      const types = [r, ...others]
+      expect(shapeOfRecord(r, declsOf(types), namesOf(types))).toBeUndefined()
+    }
+  })
+  it("a same-named shape with different lines is an internal error, the same lines are reused", () => {
+    const r = record("R", [["a", NUM]])
+    const names = namesOf([r])
+    const shape = shapeOfRecord(r, declsOf([r]), names)!
+    const sink = new Map([[shape.name, { ...shape, lines: ["structure other"] }]])
+    expect(() => shapeOfRecord(r, declsOf([r]), names, [r.id], sink)).toThrow(`ts-lean internal error: record shape name ${shape.name} denotes two different structures`)
+    const same = new Map([[shape.name, shape]])
+    expect(shapeOfRecord(r, declsOf([r]), names, [r.id], same)).toBe(shape)
+  })
+  it("an internal error of the type mapper is not swallowed", () => {
+    const r = record("R", [["o", { k: "option", some: NUM, none: "both" } as TsirType]])
+    expect(() => shapeOfRecord(r, declsOf([r]), namesOf([r]))).toThrow(/internal error/)
+  })
+})
+
+describe("derivable: deriving Repr, BEq", () => {
+  const v = record("V", [["n", NUM]])
+  const types = [
+    v,
+    union("U", [["a", "V"]]),
+    enumOf("E"),
+    alias("A", array(NUM)),
+    alias("Loop", array(ref("Loop"))),
+    alias("Cyc", ref("Cyc2")),
+    alias("Cyc2", ref("Cyc")),
+    record("Self", [["me", ref("Self"), true]]),
+    record("HasFn", [["f", fn([], NUM)]]),
+    record("Outer", [["v", ref("V")]]),
+    record("Mut", [["n", ref("Mut2")]]),
+    record("Mut2", [["m", option(ref("Mut"))]]),
+  ]
+  const decls = declsOf(types)
+  it.each([
+    [NUM, true], [{ k: "bigint" }, true], [STR, true], [BOOL, true], [{ k: "undef" }, true], [{ k: "null" }, true], [{ k: "void" }, true], [{ k: "lit", value: 1 }, true],
+    [array(NUM), true], [array(fn([], NUM)), false],
+    [option(STR), true], [option(fn([], NUM)), false],
+    [{ k: "tuple", elems: [NUM, STR], readonly: true }, true], [{ k: "tuple", elems: [NUM, fn([], NUM)], readonly: true }, false],
+    [{ k: "map", key: STR, value: NUM }, false], [{ k: "set", elem: NUM }, false], [fn([], NUM), false], [{ k: "opaque" }, false],
+    [ref("V"), true], [ref("U"), false], [ref("E"), true], [ref("A"), true], [ref("Loop"), false], [ref("Cyc"), false],
+    [ref("Self"), false], [ref("HasFn"), false], [ref("Outer"), true], [ref("Mut"), false], [ref("Missing"), false],
+  ] as [TsirType, boolean][])("%j → %s", (type, ok) => {
+    expect(derivable(type, decls)).toBe(ok)
+  })
+  it("a shape with an underivable field derives nothing", () => {
+    const r = record("R", [["u", ref("HasFn")]])
+    const all = [...types, r]
+    const shape = shapeOfRecord(record("R2", [["s", { k: "set", elem: NUM } as TsirType]]), declsOf(all), namesOf(all))!
+    expect(shape.lines.at(-1)).toBe("  s : TsLean.JsSet")
+  })
+})
+
+describe("collectShapes and Shapes.lean", () => {
+  it("collects each shape once, dependencies first, then by name", () => {
+    const leaf = record("Leaf", [["z", NUM]], "a.ts")
+    const top = record("Top", [["a", { k: "ref", decl: tid("Leaf", "a.ts") } as TsirType]], "a.ts")
+    const twin = record("Twin", [["z", NUM]], "b.ts")
+    const other = record("Other", [["b", STR]], "b.ts")
+    const nominal = record("Nom", [["me", { k: "ref", decl: tid("Nom", "b.ts") } as TsirType, true]], "b.ts")
+    const modules = [moduleOf("b.ts", { types: [twin, other, nominal] }), moduleOf("a.ts", { types: [leaf, top] })]
+    const names = leanNames(indexProgram(modules), DEFAULT_LEAN_ROOT)
+    const shapes = collectShapes(modules, names)
+    const sLeaf = shapeOfRecord(leaf, declsOf([leaf, top]), names)!
+    const sTop = shapeOfRecord(top, declsOf([leaf, top]), names)!
+    const sOther = shapeOfRecord(other, declsOf([other]), names)!
+    expect(shapes.map((s) => s.name).filter((n) => n === sLeaf.name)).toHaveLength(1)
+    expect(shapes).toHaveLength(3)
+    const order = shapes.map((s) => s.name)
+    expect(order.indexOf(sLeaf.name)).toBeLessThan(order.indexOf(sTop.name))
+    // The roots are visited by name: a dependency that sorts after its dependant still comes first.
+    const sorted = [sLeaf.name, sTop.name, sOther.name].sort()
+    const expected: string[] = []
+    const visit = (n: string): void => {
+      if (expected.includes(n)) return
+      if (n === sTop.name) visit(sLeaf.name)
+      expected.push(n)
+    }
+    for (const n of sorted) visit(n)
+    expect(order).toEqual(expected)
+  })
+  it("the file declares every shape in order, inside the shapes namespace", () => {
+    const a = record("A", [["x", NUM]])
+    const b = record("B", [["y", STR]])
+    const names = namesOf([a, b])
+    const shapes = collectShapes([moduleOf(P, { types: [a, b] })], names)
+    const file = renderShapesFile(shapes, names)
+    const body = shapes.flatMap((s) => [...s.lines, ""])
+    expect(file).toBe([
+      "import TsLean",
+      "import TsLean.Value",
+      "",
+      "/-!",
+      "# Canonical record shapes",
+      "",
+      "One `structure` per structural record type (T-P2-09-F4). TypeScript compares",
+      "records by shape, so a record declared in two modules (or twice in one) is one",
+      "type: every module's `Record_X` is an `abbrev` of the shape declared here.",
+      "The name ends in the first 8 hex digits of the SHA-256 of the shape (sorted",
+      "field names with their canonical Lean types). Generated by",
+      "`scripts/gen-corpus-lean.mjs`; do not edit.",
+      "-/",
+      "",
+      "open TsLean",
+      "",
+      `namespace ${S}`,
+      "",
+      ...body,
+      `end ${S}`,
+      "",
+    ].join("\n"))
+    expect(renderShapesFile([], names)).toMatch(/namespace TsLeanCorpus\.Shapes\n\nend TsLeanCorpus\.Shapes\n$/)
+  })
+})
+
+describe("externalSignature", () => {
+  const ID = "x:es/ReadonlyArray#prototype.find"
+  it("spells the signature with primitives and containers concrete", () => {
+    const sig = externalSignature("x:pkg/m#f", [NUM, { k: "bigint" } as TsirType, STR, BOOL, { k: "undef" } as TsirType, { k: "null" } as TsirType, { k: "void" } as TsirType], NUM)
+    const text = "(p0 : TsLean.JsNum) (p1 : Int) (p2 : TsLean.JsString) (p3 : Bool) (p4 : Unit) (p5 : Unit) (p6 : Unit) : TsLean.JsResult ε TsLean.JsNum"
+    expect(sig).toEqual({ id: "x:pkg/m#f", name: `ext_pkg_m_f_${hash8(text)}`, decl: `opaque ext_pkg_m_f_${hash8(text)} {ε : Type} ${text}` })
+  })
+  it("spells literals by their carrier, and every container", () => {
+    const sig = externalSignature("x:pkg/m#g", [
+      { k: "lit", value: "s" } as TsirType, { k: "lit", value: 1 } as TsirType, { k: "lit", value: false } as TsirType,
+      array(NUM), { k: "tuple", elems: [], readonly: true } as TsirType, { k: "tuple", elems: [NUM, STR], readonly: true } as TsirType,
+      option(STR), { k: "map", key: STR, value: BOOL } as TsirType, { k: "set", elem: NUM } as TsirType, fn([NUM, STR], BOOL), fn([], NUM),
+    ], { k: "void" } as TsirType)
+    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} (p0 : TsLean.JsString) (p1 : TsLean.JsNum) (p2 : Bool) (p3 : (List TsLean.JsNum)) (p4 : Unit) (p5 : (TsLean.JsNum × TsLean.JsString)) (p6 : (Option TsLean.JsString)) (p7 : (TsLean.JsMap Bool)) (p8 : TsLean.JsSet) (p9 : (TsLean.JsNum → TsLean.JsString → TsLean.JsResult ε Bool)) (p10 : (TsLean.JsResult ε TsLean.JsNum)) : TsLean.JsResult ε Unit`)
+  })
+  it("generalises every other type to a variable numbered by first occurrence, one per distinct type", () => {
+    const a = ref("A")
+    const b = ref("B")
+    const sig = externalSignature(ID, [b, a, b, { k: "opaque" } as TsirType], array(a))
+    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} {α0 α1 α2 : Type} (p0 : α0) (p1 : α1) (p2 : α0) (p3 : α2) : TsLean.JsResult ε (List α1)`)
+  })
+  it("a call with no parameter has none in its declaration", () => {
+    const sig = externalSignature("x:pkg/m#now", [], NUM)
+    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} : TsLean.JsResult ε TsLean.JsNum`)
+    expect(sig.name).toBe(`ext_pkg_m_now_${hash8(": TsLean.JsResult ε TsLean.JsNum")}`)
+  })
+  it("the stem drops the x: prefix and replaces every other character by an underscore", () => {
+    expect(externalSignature("x:@scope/pkg-a#b.c", [], NUM).name).toMatch(/^ext__scope_pkg_a_b_c_[0-9a-f]{8}$/)
+    expect(externalSignature("y:x:a", [], NUM).name).toMatch(/^ext_y_x_a_[0-9a-f]{8}$/)
+  })
+  it("the receiver is the first parameter; an optional-chain receiver is its payload", () => {
+    const plain = externalSignature(ID, [fn([NUM], BOOL)], option(NUM), array(NUM))
+    expect(plain.decl).toBe(`opaque ${plain.name} {ε : Type} (p0 : (List TsLean.JsNum)) (p1 : (TsLean.JsNum → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (Option TsLean.JsNum)`)
+    const chained = externalSignature(ID, [fn([NUM], BOOL)], option(NUM), option(array(NUM)))
+    expect(chained).toEqual(plain)
+    const none = externalSignature(ID, [fn([NUM], BOOL)], option(NUM))
+    expect(none.decl).toBe(`opaque ${none.name} {ε : Type} (p0 : (TsLean.JsNum → TsLean.JsResult ε Bool)) : TsLean.JsResult ε (Option TsLean.JsNum)`)
+  })
+})
+
+describe("collectExternalSignatures and External.lean", () => {
+  const SPAN = { file: P, start: 0, end: 0, line: 1, column: 1 }
+  const ext = (id: string, type: TsirType, args: TsirExpr[] = []): TsirExpr => ({ k: "extCall", ext: id, args, type, span: SPAN }) as unknown as TsirExpr
+  const ret = (value: TsirExpr) => [{ k: "return", value, span: SPAN }] as never
+  it("one declaration per distinct signature, sorted by name, from functions and constants of every module", () => {
+    const m1 = moduleOf("a.ts", {
+      functions: [functionOf("a.ts", "f", { result: NUM, body: ret(ext("x:pkg/z#z", NUM)) }), functionOf("a.ts", "g", { result: NUM, body: ret(ext("x:pkg/z#z", NUM)) })],
+      constants: [{ id: "v:a.ts#c", name: "c", exported: false, type: STR, value: ext("x:pkg/a#a", STR), span: SPAN } as never],
+    })
+    const m2 = moduleOf("b.ts", { functions: [functionOf("b.ts", "h", { result: STR, body: ret(ext("x:pkg/z#z", STR)) })] })
+    const sigs = collectExternalSignatures([m1, m2])
+    expect(sigs.map((s) => s.id)).toEqual(["x:pkg/a#a", "x:pkg/z#z", "x:pkg/z#z"].sort())
+    expect(sigs).toHaveLength(3)
+    const names = sigs.map((s) => s.name)
+    expect(names).toEqual([...names].sort())
+    expect(new Set(names).size).toBe(3)
+    const reversed = collectExternalSignatures([m2, m1])
+    expect(reversed).toEqual(sigs)
+  })
+  it("the file declares each signature after its id's doc comment, in the external namespace", () => {
+    const names = namesOf([])
+    const sigs = [externalSignature("x:pkg/m#f-/", [], NUM), externalSignature("x:pkg/m#g", [NUM], NUM)]
+    const file = renderExternalsFile(sigs, names)
+    expect(file).toBe([
+      "import TsLean",
+      "",
+      "/-!",
+      "# Corpus externals",
+      "",
+      "Declarations for the library operations the TSIR goldens call but the",
+      "TsLean facade does not model (T-P2-09-F2). Generated by",
+      "`scripts/gen-corpus-lean.mjs` from the call sites; do not edit.",
+      "",
+      "Every constant is `opaque` (never `axiom`) and keyed by its signature: the",
+      "name ends in the first 8 hex digits of the SHA-256 of the signature text.",
+      "The receiver of a member call (`xs.find f`) is the first parameter.",
+      "Types local to a module are generalised to the variables `α0 α1 …`.",
+      "-/",
+      "",
+      "namespace TsLeanCorpus.External",
+      "",
+      "/-- `x:pkg/m#f- /` -/",
+      sigs[0]!.decl,
+      "",
+      "/-- `x:pkg/m#g` -/",
+      sigs[1]!.decl,
+      "",
+      "end TsLeanCorpus.External",
+      "",
+    ].join("\n"))
+  })
+})
