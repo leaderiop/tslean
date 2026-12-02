@@ -3,8 +3,8 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: in-progress
-owner: wf33-impl-T-P6-14
+status: review
+owner: wf36-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
 priority: normal
@@ -314,3 +314,54 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Findings (to fix before the next review):
   - [ ] G3 (§7, survivor Q3): add a test for the literal-slot arm of `rebuildRecord` with a boolean tag. Use a narrowed boolean-tagged variant converted into a named record whose tag slot is the literal `true`, for example the `FlatLit`/`toFlatLit` probe above. It must be extracted, emitted, not in the refused list, and have Node `#guard` rows in `packages/translate/test/literal-tag-unions.test.ts`. Also add it to the DRT `BOOLEAN_TAGGED` run. The mutant's TSL-E512 must then fail the test. Adding the string twin (`FlatLitS`/`toFlatLitS`) is recommended, so both arms of the literal clause are pinned. Use a named interface: an anonymous `{ success: true; data: number }` is the union's own member type, so no conversion happens. An added optional field triggers TSL-E305 instead.
 - baseline-only: n/a (no full run).
+
+### 2026-12-02T11:55Z · wf36-impl-T-P6-14 · in-progress → review
+- Base: rebased onto `main` eaf10890 (deb8bdad already held T-P3-10 and T-P2-71; eaf10890 is this round's filing of T-P6-41). Owner field set to this round's implementer.
+- Did (round 3 finding G3, plus an audit of every comparison or stringification of `TsirTag = string | boolean`; tests and fixture only, no source change, all files inside touches, no §6.3 amendment):
+  - [x] G3: fixture `interface FlatLit { success: true; data: number }` + `toFlatLit(u: SafeParse)` (the reviewer's probe) and the string twin `interface FlatLitS { _tag: "Ok"; data: number }` + `toFlatLitS(u: Outcome)`. Both extracted (front list), emitted (not in the translator's refused list), with Node `#guard` rows (3 and 2), and in the DRT `BOOLEAN_TAGGED` / `STRING_TAGGED` runs.
+  - Audit. Each site where a tag is compared or turned into text, with the input that now pins its boolean arm:
+    - `convert.ts` `tagOfRecord` fallback (the tag a variant record has in its union), `plan`'s injection `target.variants.find(v.tag === tag)`: new `SafeAlt = { success: true } | { success: false; code: number }`, `altValue`, `relabel(u: SafeParse)` (`SafeParse`'s `true` variant record widened into `SafeAlt`). Node rows and DRT.
+    - `exact.ts` `tagOfRecord` fallback: new `SafeDataExtra` + `relabelExtra`, refused TSL-E305 naming `extra` (front test "the variant record of one boolean-tagged union widened into another …").
+    - `convert.ts` `projection` (`as` cast, T-FLOW-24), own arm and named-record arm: `castArm` (`u as { success: true; data: number }`) and `castNamed` (`u as FlatLit`). Node rows on the assumed arm only. They are not in the DRT run: on the other arm the cast assumption is false.
+    - `expr.ts` narrowed discriminant read (`tagTerm`): `narrowedSuccess` (`if (u.success) return u.success; return u.success`). Node rows and DRT.
+    - `types.ts` `namedUnionOf` (`SafeParse | undefined` flattened back to the named union), and `expr.ts` `narrow` through an option: `maybeUnwrap`, `maybeData`. Node rows (8, including `undefined`) and DRT.
+    - Already pinned: `unions.ts` `tagTerm`/`tagType`/`ctorIdent`, `codec.ts` `tagged`, `convert.ts` `kind`, `exact.ts` own tag and `variant.tag !== tag`, `types.ts` `variantRecordOf`.
+  - Translate Node rows: 79 (54 before). DRT functions: 12 string-tagged and 17 boolean-tagged (11 and 11 before).
+- Found and filed (pre-existing, not fixed here): **T-P6-41**, plan commit eaf10890 on `main`. A narrowed member of a union whose shape equals a variant of an EARLIER union maps to that earlier union's variant record (`variantRecordOf`, first claimant). The emitted Lean then reads `a.data` on the union value and does not compile (`Invalid field data … of type Union_OutAlt`).
+  - Reproduced with string tags (`Outcome`/`OutAlt`, a scratch fixture under `.tmp`). That path is unchanged from `main`.
+  - Reproduced with boolean tags, `SafeAlt = { success: true; data: number } | …` after `SafeParse`. This is the first `SafeAlt` I tried. The fixture's `SafeAlt` avoids the collision, and its comment names T-P6-41.
+- Mutations, each followed by the front and translate literal-tag-unions tests (source restored after each, `git diff --quiet` on `packages/*/src`):
+  - M1 `convert.ts:206` `slot.type.value === String(variant.tag)` (the reviewer's Q3) → translate "a read of the candidate tag … refused TSL-E500" fails (the refused list gains `toFlatLit` and `castNamed`, TSL-E512 "SafeParseTrue → FlatLit has no conversion") and "every row agrees with Node" fails: 2 failed. **Killed.**
+  - M1b: the whole literal clause removed → `toFlatLit`, `toFlatLitS`, `castNamed` refused TSL-E512 (seen in a probe run). The same 2 tests fail.
+  - M2 `convert.ts` `tagOfRecord` fallback `String(variant.tag)` → translate, 2 failed.
+  - M3 `convert.ts:284` `v.tag === String(tag)` → translate, 2 failed.
+  - M4 `convert.ts:589` projection `v.tag === String(tag)` → translate, 2 failed.
+  - M6 `exact.ts` `tagOfRecord` fallback `String(variant.tag)` → front, 2 failed (both E305 tests).
+  - M7 `exact.ts:649` `variant.tag !== String(tag)` → front, 3 failed.
+  - M8 `expr.ts:568` `jsStringTerm(String(tag))` → translate "every row agrees with Node", 1 failed.
+  - M9 `unions.ts` `tagType` always `JsString` → translate, 2 failed.
+  - M11 `convert.ts` `kind` always `"str"` → translate, 2 failed.
+  - M12 `types.ts` `variantRecordOf` string tags only → translate rows, 1 failed.
+  - M13 `types.ts` `namedUnionOf` `v.tag === String(tag)`: survived before `maybeUnwrap`/`maybeData`; now killed by translate rows, 1 failed.
+  - M14 `types.ts` `variantRecordOf` `String(wantedTag)` → translate rows, 1 failed.
+  - M16 `unions.ts` `tagTerm` as a string → translate, 2 failed.
+  - **Survivor M15**, `types.ts` `isVariantOf` `v.tag === String(tag)`. It is not specific to booleans: instrumented, `isVariantOf` is never called in the whole front suite (0 calls over 7488 tests, for string tags as well). It is reached only when a named union's variant record already exists (the T-P2-51 re-mapping), and nothing in the suite triggers that path. I record it as unreached for both tag kinds, not as a T-P6-14 arm; the reviewer may want it filed against T-P2-51's coverage.
+  - Also unreachable: `expr.ts:893` `tagEq` with a narrowed boolean tag. `tagEq` is lowered only for `_tag` compared with a string literal, and TypeScript rejects comparing a boolean `_tag` with a string (TS2367).
+- Acceptance and gates (this round, branch rebased on eaf10890):
+  - `npx vitest run packages/front/test/literal-tag-unions.test.ts packages/translate/test/literal-tag-unions.test.ts`: 12/12 (front 8, translate 4, real Lean).
+  - `npx vitest run packages/cli/test/drt-literal-tag-unions.test.ts`: 2/2, exit 0 (seed 0x7e0f0614, 120 cases).
+  - Whole suites (pre-review gate), each `npx vitest run packages/<pkg>` exit 0:
+    - front 7488/7488 (load 17)
+    - translate 1905/1905 (load 56)
+    - cli 856/856 (load 33)
+  - tsir and drt not re-run: no file of theirs changed this round.
+  - `npx vitest run packages/tsir/test/spread-calls.test.ts`: 9/9.
+  - Check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one per command): 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean all exit 0.
+  - Cheap gates:
+    - `pnpm typecheck:packages`: exit 0
+    - `node scripts/check-front-hygiene.mjs`: ok
+    - `node scripts/check-plan.mjs`: exit 0, 609 tasks valid (warnings only for the stale trackers on the branch)
+    - No `spec/` change this round.
+  - `pnpm check` exits 0: deferred to §9 step 5. The branch diff touches `packages/tsir/src/schema.ts`, so §7 exception (a) applies to the final gate; this round changes tests and the fixture only.
+  - `git diff --stat main...HEAD`: inside touches, plus the membership-only `vitest.config.ts` `SPAWNING_TESTS` entries from round 1. No tracker edits.
+- Open: T-P6-41 (filed, depends on T-P6-14). M15 is unreached for both tag kinds (see above).
