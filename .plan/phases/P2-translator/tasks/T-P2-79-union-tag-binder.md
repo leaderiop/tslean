@@ -3,7 +3,7 @@ id: T-P2-79
 title: "A union variant whose tag is `v` makes the emitted narrowing `| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf36-impl-T-P2-79
 claimed_at: "2026-12-02T13:28:42Z"
 size: S
@@ -54,7 +54,7 @@ and Lean rejects the module: `Invalid pattern: Not enough arguments to 'v'; expe
 
 - [x] the union with a `v` tag elaborates and agrees with Node — `pnpm vitest run packages/translate/test/union-tag-binder.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, or the regenerated corpus is justified
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -104,3 +104,7 @@ and Lean rejects the module: `Invalid pattern: Not enough arguments to 'v'; expe
 - Pre-merge gate (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (warnings: stale tracker on the branch, T-P6-21/T-P6-37 overlap, unrelated); `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean; `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 117 files, 2063 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → all steps passed. Load 1-min 37-46 during the runs (shared machine), no flakes.
 - baseline-only: n/a (full gate deferred to the train).
 train: ready
+
+### 2026-12-02T15:07Z · wf36-train-1 · review → done
+- full gate: train wf36-train-1, pnpm check exit 0 on the stack top d850fd8c (main 38710884 + T-P2-79 + T-P0-36), run-check: all steps passed; vitest 3 failed | 13789 passed, the 3 failures being the baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only); load 1-min 24 to 67 during the run
+- Merged by the train in stack order (1 of 2); R4: no regenerated artifact listed by either carried task, nothing regenerated.
