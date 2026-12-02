@@ -3,7 +3,7 @@ id: T-P3-10
 title: "Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments"
 phase: P3
 lane: front
-status: in-progress
+status: review
 owner: wf23-impl-T-P3-10
 claimed_at: 2026-12-01T08:24:22Z
 size: M
@@ -80,9 +80,9 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 
 ## Acceptance criteria
 
-- [ ] each probe is refused with a registered code or carried by a backward function
-- [ ] the `pkg:` throws-branch test of `externalMayThrow` kills the three listed mutations (cite them in the handoff)
-- [ ] EL-COMP-007 section 13 no longer says "until backward functions are emitted" (`rg "until backward functions are emitted" spec/` → no match) and `spec/README.md` carries the change row
+- [x] each probe is refused with a registered code or carried by a backward function
+- [x] the `pkg:` throws-branch test of `externalMayThrow` kills the three listed mutations (cite them in the handoff)
+- [x] EL-COMP-007 section 13 no longer says "until backward functions are emitted" (`rg "until backward functions are emitted" spec/` → no match) and `spec/README.md` carries the change row
 - [ ] `pnpm check` exits 0
 
 ## Pitfalls
@@ -132,3 +132,48 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 ### 2026-12-02T00:00Z · wf34-impl-T-P3-10 · blocked → in-progress (resumed; touches amended, PROTOCOL §6.3)
 - Rebased onto main (spec/README.md Change History cell: both kept, this task's row renumbered 1.275; handoff log: both entries kept).
 - §6.3, reason: the orchestrator re-plan above (keep R-External TSL-E309 as specified; fixtures that hand a record or array to a function value or a package callee state the refusal). touches += `packages/translate/test/{call-callee-guard,callee-option-unwrap,constant-calls-function,flow-conversions,record-fn-field-error-type,rest-params}.test.ts` and the fixture directories `packages/translate/test/fixtures/{callee-option-unwrap,constant-calls-function,flow-conversions,record-fn-field-error-type,rest-params}/**`. `node scripts/check-plan.mjs` → 603 tasks valid; the only active overlaps naming T-P3-10 are `spec/README.md` (append-only Change History cell) with T-P2-70 and T-P6-08.
+
+### 2026-12-02T04:10Z · wf34-impl-T-P3-10 · in-progress → review
+- **Did (after the orchestrator re-plan, 0518a33b):** rebased onto main twice (first onto 125d7324, then onto b07aa907 after T-P2-70 merged): `spec/README.md` Change History cell kept both entries each time, this task's row renumbered to **1.276** (Revision 1.276) above T-P2-70's 1.275; the handoff log kept both entries.
+  - **Wiring** (the saved `wiring-final.diff` applied cleanly): `TSL-E309` `CODES` row in `packages/front/src/diagnostics.ts`; `integrate.ts#ownershipFindings` runs `externalHandOffViolations` and `OwnershipRefusalCode` includes `TSL-E309`. `external.ts` header now states the wiring.
+  - **Precision sharpening (narrows the new refusal only, never relative to main):** case 1/2 also accept a fresh allocation whose elements/keys/values cannot hold a writable slot (`isFreshStorage(operand) && !contentsWritable(type)`): `isUniquelyOwned` follows values, not types, so `[...ys]` over numbers and the rest pack of `f(...ys)` counted as "holding `ys`". Soundness: the callee can write only the allocation, which no other name holds. Stated in spec 007 §9. New fixture cases `keptPkgFreshCopy`, `keptFnFreshSpread` (kept) and `refusedFnFreshHoldingArrays` (refused: elements are arrays).
+  - **End-to-end probe test:** `external-and-callback-mutation.test.ts` gains "R-External refuses through extraction" (findings applied, not report-only): every `refused*` declaration is `refused` with codes `["TSL-E309"]`, removed from the program, with a located error diagnostic (line > 1) carrying the message fragments; every `kept*` is extracted.
+  - **Spec:** EL-COMP-007 §9 R-External gains the enforcement paragraph (three shapes, known function values, the fresh-contents rule, no contract field yet); §13's pass table gains the R-External row; revision 1.16 row rewritten to cover (a) enforcement and (b) the §13 rewrite. EL-COMP-008 revision 1.61: the `TSL-E309` row states trigger/examples/fix, and the "produced since" paragraph names T-P3-10. `fixtures/README.md` provenance row for `external-and-callback-mutation/**` (§8).
+  - **Tests and fixtures stating the refusal** (the refusal is not weakened; where a test's purpose is downstream of the call, the fixture hands a fresh value and a sibling or a generated cell states the refusal):
+    - front `internal-error-sweep.test.ts`: `formOutcome` expects `refused:TSL-E309` for every cell whose callee is a function value of unknown body handed `r`/`xs` (56 cells); fixture `internal-error-sweep/input.ts` hands `{ n: r.n }` so its flow-landing test and translate `call-callee-guard` keep their purpose;
+    - front `call-flows.test.ts` (T-FLOW-22): the 13 relation-accepted package calls are `refused:TSL-E309` (`acceptedThenExternal`), `optLenIdxLen` still extracted;
+    - front `lower-panic.test.ts`: the 9 `reached` outcomes on `generic-constraint/package` and `panic-packages/rest` are `refused:TSL-E309` (the pass runs after the lowering, which still reads each wrap), with a comment;
+    - front `ownership-realm.test.ts`: `shadowReflectHas` is not refused TSL-E310 (its purpose) and is `refused` `["TSL-E309"]` (a function value read out of a local record's field is not followed as known);
+    - front `rest-function-types.test.ts`: `mapWith` (`xs.map(f)`) lowers and is refused TSL-E309;
+    - front `externals-from-lowered-calls` (T-P0-57, merged after the first measurement: a ripple the earlier handoff did not list), `externals-register`, `externals-params` fixtures: the `map` callback is a lambda `(n) => f(n)`; `externals-from-lowered-calls.test.ts` adds `mapWithThisValue` (`xs.map(f, undefined)`) refused TSL-E309;
+    - front `ownership-corpus.test.ts`: `TSL-E309` stays in `NO_PRODUCER` (the corpus has no package), header and `why` say it is produced since T-P3-10;
+    - translate `callee-option-unwrap`: `viaRecord`/`optRecord` take numbers and hand `{ ...{ n, m } }` (widening kept: `let x := ({ n := n, m := m } : Record_Wide); ({ n := x.n } : Record_Rec)`, regex updated); `refused.ts` gains `viaRecordShared`/`optRecordShared`, asserted `TSL-E309`; `call-callee-guard` still counts 42 unwraps;
+    - translate `flow-conversions`: `applyOne/Two/Three` hand a fresh `{ condition, effect }`; new `applyShared` asserted refused `["TSL-E309"]`;
+    - translate `record-fn-field-error-type`: `viaMap` (`xs.map(o.g)`) refused TSL-E309 and `mapDbl` TSL-E217, asserted; removed from `FIXED`/`ROWS`; the signature control uses `viaLambdaMap`;
+    - translate `constant-calls-function`: `dead-arrow-through-function` and `dead-function-ok` call the returned function inside a lambda (`[1, 2].map((x) => { const f = pick(); return f(x) })`); `C` is still TSL-E502 "reached through `pick`", `VIA_HOISTED_RETURN` still emitted and agrees with Node;
+    - translate `rest-params`: unchanged (passes once the fresh-contents rule accepts `f(...ys)`).
+  - **§6.3 touches** (this entry is the reason): += `packages/front/test/externals-from-lowered-calls.test.ts`, `packages/front/test/fixtures/{externals-from-lowered-calls,externals-params,externals-register,internal-error-sweep}/**`, `fixtures/README.md`; the 6 translate tests and their fixture dirs (committed in c0bc0bcb); −= `packages/front/test/externals-params.test.ts` (not edited here, and T-P6-08, claimed, lists it since f8d623af). `git diff --name-only main...HEAD` is inside touches (checked by glob).
+  - **Filed** T-P3-17 (b07aa907, plan commit on main under the lock, `--check-trackers` exit 0): Deliverable 1's second half (a `modifies`/`captures` contract on the TSIR external record feeding R-External and the backward function) needs a `packages/tsir/src/schema.ts` field, §7 exception (a). Every external is uncontracted until then. Not added to T-P3-EXIT's `depends_on` (a `.plan` filing does not require it; the reviewer or owner may).
+- **Wiring's effect (re-measured on the rebased tree):**
+  - TSIR goldens: `72-tsir-goldens` → exit 0, 51 byte-identical; Lean corpus: `74-corpus-lean` → exit 0, 138 byte-identical; so the corpus report digest's inputs do not change (R3: no regeneration);
+  - generality census: `88-census-generality-fresh` → exit 0, unchanged (TSL-C3 26/636, 4.09 %; no TSL-E309 in it);
+  - qadi census: regenerated (`node --experimental-strip-types scripts/tsl-census.mjs`, qadi @ a3ac039a): `Wording.ts#fieldsClause` refused `TSL-E309` (`fields.map(term)`, `term` a parameter); extracted 49 → 48 of 986, refused 689 → 690; `71-census-freshness` → exit 0 (replay equal). **Overlap to resolve at merge:** T-P6-08 (claimed, wf33) added `.reports/tsl/census/qadi.json` to its touches in 2e511e64 (after this task's re-plan) and flagged the overlap; it is not a §8 regenerated artifact, so whichever merges second regenerates it after rebasing.
+- **Pre-review gate (§7):**
+  - `npx vitest run packages/front` → exit 0, 111 files, 7454 passed;
+  - `npx vitest run packages/translate` → exit 0, 106 files, 1427 passed;
+  - check-steps, one module at a time (`node --input-type=module -e '…' ./scripts/check-steps/<NN>.mjs`): `71-census-freshness` exit 0 (48/986); `71-tsir-determinism` exit 0; `72-tsir-goldens` exit 0; `73-assumptions` exit 0 (50 modules, 348 assumptions, 0 undeclared); `74-corpus-lean` exit 0; `88-census-generality-fresh` exit 0.
+- **Cheap gates:** `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 605 tasks valid (warnings: stale tracker on the branch by design; active overlap with T-P6-08 on `spec/README.md` (append-only cell) and `qadi.json`, above); `node spec/scripts/check-registries.mjs` → 5 OK; `check-links.mjs` → 262 OK; `check-ccr.mjs` → 272 registered, 272 cited; tracker diff on the branch: none.
+- **Acceptance:**
+  - [x] probes refused with a registered code: `npx vitest run packages/front/test/external-and-callback-mutation.test.ts` → 91 passed (the 19 `refused*` shapes refused `TSL-E309` through extraction, located; the non-ES receivers refused upstream with `TSL-E205`/`TSL-E118`/`TSL-E103`/`TSL-E213`);
+  - [x] `pkg:` throws-branch test kills the three mutations (unchanged since the 09:40 entry: "ignore throws", "always a throw site", "inverted" → "a `pkg:` model is a throw site exactly when its registry entry records `throws` (synthetic registry)");
+  - [x] `rg "until backward functions are emitted" spec/` → no match (exit 1); `spec/README.md` row 1.276;
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5.
+- **Implementer mutations (this round; `mutation → killing test`, run by a script over `external-and-callback-mutation.test.ts` + `rest-params.test.ts`, each restored):**
+  - `integrate.ts` `...externalHandOffViolations(program)` removed → 18 failures, e.g. "R-External refuses through extraction > refusedCbReceiver / refusedFnParam / refusedPkgLocal" (and the front ripple tests above);
+  - fresh-contents guard removed (always refuse) → `keptFnFreshSpread`, `keptPkgFreshCopy` (both describes) and both `rest-params.test.ts` tests;
+  - guard weakened to "any fresh storage accepted" → `refusedFnFreshHoldingArrays`, `refusedPkgFreshHoldingShared` (both describes);
+  - guard's freshness dropped (accept any operand whose contents are not writable) → 19 failures (`refusedPkgArrayLocal`, `refusedFnParam`, `refusedPkgReadonly`, …);
+  - the R-External pass's own mutations (cases 1–3, knownness, writability, sources) are those of the 09:40 entry; `external.ts` changed since only by the guard above and its header comment.
+- Pitfalls: relative to main the change only refuses (the fresh-contents rule narrows the new refusal, it accepts nothing main refused), so no throwing function value newly crosses a backward boundary; R1 untouched.
+- Loads seen: 92 / 58 / 41 (first front run, 02:44), 11–20 for the gates. No flake re-runs were needed.
+- Open: T-P3-17 (contracts). The orchestrator's handoff counted qadi "47 → 46"; the measured file moves extracted 49 → 48 (one declaration, the same `fieldsClause`).
