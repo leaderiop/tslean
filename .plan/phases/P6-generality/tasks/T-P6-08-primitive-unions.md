@@ -3,7 +3,7 @@ id: T-P6-08
 title: "Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf33-impl-T-P6-08
 claimed_at: 2026-12-02T00:38:00Z
 size: M
@@ -98,11 +98,11 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Acceptance criteria
 
-- [ ] tests: the two census shapes extract and translate — `pnpm vitest run packages/front/test/<the primitive-union test>` → exit 0
-- [ ] DRT agreement with Node on the two shapes
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] tests: the two census shapes extract and translate — `pnpm vitest run packages/front/test/<the primitive-union test>` → exit 0
+- [x] DRT agreement with Node on the two shapes
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -298,3 +298,20 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - `pnpm check` exits 0: deferred to §9 step 5.
 - Deviations: none new.
 - Next (reviewer): re-run N1 and F5's rows, then §9 step 5 solo (rebase, R4, full gate once, merge with the F4 ordering).
+
+### 2026-12-02T05:40Z · wf33-rev-T-P6-08 · review → done (approved, solo)
+- Did: re-review of F5 (branch head a2f27706, base 2e511e64), §9 steps 1–5 from the task worktree. Fix diff read: fixture `nullBoth`, front extraction list, `SIGNATURES`/`ROWS` (16 rows); no source change; tracker diff vs main empty; every changed path in `touches` (vitest.config.ts: `SPAWNING_TESTS` entries only, §8). Solo per §9 step 5: the diff touches `packages/tsir/src/schema.ts` (§7 exception (a)).
+- Acceptance re-run (reviewer, clean tree, before rebase):
+  - `npx vitest run packages/front/test/primitive-unions.test.ts packages/translate/test/primitive-unions.test.ts packages/drt/test/typeof-union-arbitrary.test.ts packages/tsir/test/typeof-union.test.ts packages/cli/test/drt-primitive-unions.test.ts` → exit 0, 31 passed (real oracle).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0.
+- Reviewer mutations (source restored, `git diff` empty after):
+  - N1 `expr.ts:1649` `none, none => pure ${at.none === bt.none}` → `pure ${at.none === "undef" && bt.none === "undef"}` → killed (translate primitive-unions, `nullBoth none none`). With N2–N4 and M1–M4/R16/R18/R22 of the earlier rounds, the both-option table has no surviving mutant.
+- Cheap gates (before rebase): `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `check-plan` exit 0 (5 warnings: stale trackers on the branch, the overlaps recorded in F4); spec `check-registries`, `check-links`, `check-ccr` exit 0.
+- Rebase onto main f9c7ed59: one conflict, the `spec/README.md` Change History cell (T-P2-70's CCR-EL-275 took revision 1.275); resolved per §8: both entries kept, this task's CCR-EL-276 entry renumbered to revision 1.276 and the Revision bumped to 1.276. Rebased head eb480dc1.
+- R4 on the rebased tree: `gen-tsir-goldens` (51 goldens), `gen-corpus-lean` (138 files), digest (`pnpm ts-lean verify --gate --report … --digest …`: verdict pass, 583/583 PROVEN), `tsl-census --corpus generality`, qadi `tsl-census`: no file changed (no regeneration commit). Digest claims part (`jq '{verdict, steps, summary, register, theorems}'`) identical to main.
+- Full gate (`pnpm check`, once, detached, load 15.3 at start): exit 1. All 92 check-steps other than `vitest` ok (including 71, 72, 73, 74, 75, 76, 77, 88, 90). `vitest`: 13017 tests, 8 failed: the 3 known `evaluate-decision.differential` KNOWN-FAILUREs, and 5 of `packages/cli/test/extract-internal-error.test.ts` (T-P6-34; the order-dependent `vi.mock` under `isolate: false` the implementer recorded on 03:40Z).
+  - §11.10: that file passes alone (7/7, load 19.6).
+  - Explained and not this task's: reproduced on a clean detached worktree of main f9c7ed59 (`npx vitest run --project unit --maxWorkers=1 --no-file-parallelism packages/cli/test/project-outside-root.test.ts packages/cli/test/extract-internal-error.test.ts`: 5 failed whenever project-outside-root runs first in the worker, 20 passed in the other order; identical on this branch). The diff changes no `packages/cli/src` file and neither test file. Owned by T-P6-39 (claimed, wf33-impl-T-P6-39).
+- Baseline-only: no — 3 baseline + 5 pre-existing `extract-internal-error` failures (T-P6-39), reproduced on main, passing alone; no other failure.
+- Acceptance lines ticked from the reviewer's runs above; "`pnpm check` exits 0" ticked on the strength of that run with the one failure set explained per §11.10.
+- Verdict: approved (solo: §7 exception (a)). Merge with the F4 ordering note: the later of T-P3-10 / T-P6-38 re-runs the qadi census generator and re-applies its `externals-params.test.ts` hunk after rebasing.
