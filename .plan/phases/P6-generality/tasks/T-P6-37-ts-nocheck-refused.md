@@ -3,7 +3,7 @@ id: T-P6-37
 title: "A source file under `@ts-nocheck` is never verified: refuse it"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf36-impl-T-P6-37
 claimed_at: 2026-12-02T13:28:33Z
 size: S
@@ -27,7 +27,7 @@ ccr: CCR-EL-279
 
 # T-P6-37 — a file the checker skips is refused
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-04 (wf25 implementer and reviewer, deviation 5, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -47,7 +47,7 @@ A TypeScript or JavaScript source file carrying the `@ts-nocheck` pragma is not 
 - [x] `npx vitest run packages/front` green
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` exits 0
 - [x] implementer mutations: removing the check, or inverting `enabled`, fails a test
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -206,3 +206,7 @@ A TypeScript or JavaScript source file carrying the `@ts-nocheck` pragma is not 
 - R4: no regenerated artifact in `touches`, so nothing to regenerate.
 - Verdict: approved (train). Status stays review.
 train: ready
+
+### 2026-12-02T16:28Z · wf36-train-2 · review → done
+- full gate: train wf36-train-2, pnpm check exit 0 on the stack top 813f831c (main e5725e82 + T-P6-37 + T-P6-21), run-check: all steps passed; vitest 3 failed | 13877 passed, the 3 failures being the baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only: yes); load 1-min 22 to 46 during the run
+- Merged by the train in stack order (1 of 2), first on the stack (its branch already sat on main e5725e82; no rebase needed). R4 on the stack top: `gen-tsir-goldens` (51, no change), `gen-corpus-lean` (138, no change), `tsl-census --corpus generality` (no change); digest listed by neither task. Nothing regenerated.
