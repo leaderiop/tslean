@@ -53,6 +53,8 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   refusedPkgReadonly: ["the parameter `xs`", "`tsl-probe#sinkRo`"],
   refusedPkgField: ["the field `box` of the parameter `o`", "`tsl-probe#sink`"],
   refusedPkgFreshHoldingShared: ["a fresh value that holds a value another name reaches", "`tsl-probe#sinkNested`"],
+  refusedPkgReceiver: ["the parameter `c`", "the external `tsl-probe#bump`"],
+  refusedPkgReceiverLocal: ["the local `c`", "the external `tsl-probe#bump`"],
   keptPkgFreshCopy: null,
   keptPkgFresh: null,
   keptPkgPrimitive: null,

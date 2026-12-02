@@ -3,8 +3,8 @@ id: T-P3-10
 title: "Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments"
 phase: P3
 lane: front
-status: in-progress
-owner: wf23-impl-T-P3-10
+status: review
+owner: wf34-impl-T-P3-10
 claimed_at: 2026-12-01T08:24:22Z
 size: M
 priority: normal
@@ -188,3 +188,14 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
   - [ ] Add a fixture case (and `EXPECTED` row, so both describes cover it) for case 1's receiver operand: a package export with a method on a package-typed receiver, e.g. `interface Counter { n: number; bump(): void }` in `pkg-src/index.d.ts` and `export function refusedPkgReceiver(c: Counter): number { c.bump(); return c.n }` refused `["TSL-E309"]` with fragments naming the parameter `c` and the external `tsl-probe#bump`; a local from a package factory (`const c = counter(); c.bump(); return c.n`) is a useful second case. It must kill the mutation above (record it as `mutation → killing test`). This is the Goal's "Ref.set" shape (a package member that writes its receiver), so the branch is soundness-bearing.
   - [ ] Re-run the pre-review gate for the touched packages (`npx vitest run packages/front`, `npx vitest run packages/translate`) and check-step `71-census-freshness` (the new fixture is not in the qadi corpus, so no census change is expected).
 - full gate: not run (bounce before §9 step 5). baseline-only: n/a.
+
+### 2026-12-02T04:20Z · wf34-impl-T-P3-10 · in-progress → review (review findings addressed)
+- **Finding 1 (case 1 receiver operand untested):** fixture `external-and-callback-mutation` gains, in `pkg-src/index.d.ts`, `interface Counter { n: number; bump(): void }` and `declare function counter(): Counter`; in `input.ts`, `refusedPkgReceiver(c: Counter)` (`c.bump(); return c.n`) and `refusedPkgReceiverLocal()` (`const c = counter(); c.bump(); return c.n`, the package-factory local). `EXPECTED` rows: `refusedPkgReceiver` → ["the parameter `c`", "the external `tsl-probe#bump`"], `refusedPkgReceiverLocal` → ["the local `c`", "the external `tsl-probe#bump`"], so both describes ("R-External over the fixture", "R-External refuses through extraction") cover them. `npx vitest run packages/front/test/external-and-callback-mutation.test.ts` → 95 passed (91 + 4).
+  - mutation → killing test: `external.ts` case 1 `for (const operand of [...(receiver === undefined || receiver === null ? [] : [receiver]), ...expr.args])` → `for (const operand of [...expr.args])` → 4 failures: "R-External over the fixture (T-P3-10) > refusedPkgReceiver / refusedPkgReceiverLocal" and "R-External refuses through extraction (T-P3-10) > refusedPkgReceiver / refusedPkgReceiverLocal" (restored, `git diff` on `external.ts` empty).
+- **Finding 2 (pre-review gate re-run):**
+  - `npx vitest run packages/front` → exit 0, 111 files, 7458 passed (load 11.1);
+  - `npx vitest run packages/translate` → exit 0, 106 files, 1427 passed (load 13.6);
+  - check-step `71-census-freshness` (one module) → exit 0, qadi.json fresh (48/986, unchanged).
+- **Cheap gates:** `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 605 tasks valid (warnings: stale tracker on the branch by design; active overlap with T-P6-08 on `spec/README.md` and `qadi.json`, as before).
+- Changed files: the test, `input.ts` and `pkg-src/index.d.ts` of the fixture only (all inside `touches`); no source change. `owner:` front matter set to the current owner `wf34-impl-T-P3-10`.
+- [ ] `pnpm check` exits 0: deferred to §9 step 5.

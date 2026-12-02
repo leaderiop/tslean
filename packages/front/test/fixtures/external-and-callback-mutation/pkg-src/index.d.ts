@@ -8,3 +8,6 @@ export declare function sinkNested(xss: number[][]): void
 export declare function fmt(n: number, s: string): string
 export declare function sinkCb(f: (xs: number[]) => void): void
 export declare function make(): Box
+// A package member that may write its own receiver (the Goal's `Ref.set` shape).
+export interface Counter { n: number; bump(): void }
+export declare function counter(): Counter

@@ -2,8 +2,8 @@
 // declaration hands a value that can hold a writable slot, and that another name can observe, to code
 // whose body is not in the program; each `kept*` declaration is the safe variant. The test lists the
 // expected finding of every declaration.
-import { fmt, make, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
-import type { Box } from "tsl-probe"
+import { counter, fmt, make, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
+import type { Box, Counter } from "tsl-probe"
 
 // 1. Package externals (no TSIR external carries a `modifies` clause).
 export function refusedPkgLocal(): number {
@@ -30,6 +30,16 @@ export function refusedPkgField(o: { readonly box: Box }): number {
 export function refusedPkgFreshHoldingShared(xs: number[]): number {
   sinkNested([xs])
   return xs.length
+}
+// A package method hands the external its receiver (case 1's receiver operand).
+export function refusedPkgReceiver(c: Counter): number {
+  c.bump()
+  return c.n
+}
+export function refusedPkgReceiverLocal(): number {
+  const c = counter()
+  c.bump()
+  return c.n
 }
 // A fresh copy of numbers holds what `xs` holds, but nothing in it can be written: only the copy itself, which no one else holds.
 export function keptPkgFreshCopy(xs: number[]): number {
