@@ -169,7 +169,7 @@ safe-integer predicate has no call form yet and stays an opaque external.
 
 The global functions `isNaN(a)` and `isFinite(a)` (ECMA-262 §19.2.3, §19.2.2)
 run ToNumber first, which is the identity on the `number` argument the lib
-declares, so over a number they are the `Number.isNaN` and `Number.isFinite`
+declares, so over a number they are the NaN and finiteness predicates of the
 rows above (`isNaN("abc")` is not a number argument and has no form). Their
 call forms `globalThis.isNaN` and `globalThis.isFinite`, and the call forms
 `globalThis.parseInt`, `globalThis.parseFloat`, `globalThis.String`,
