@@ -3,9 +3,9 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf33-impl-T-P6-14
+claimed_at: 2026-12-02T04:58:31Z
 size: M
 priority: normal
 depends_on: [T-P6-02]
@@ -22,10 +22,35 @@ touches:
   - "packages/translate/test/literal-tag-unions.test.ts"
   - "packages/translate/test/fixtures/literal-tag-unions/**"
   - ".reports/tsl/census/generality/**"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/tsir/test/schema.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/spread-calls.test.ts"
+  - "packages/tsir/test/typeof-union.test.ts"
+  - "packages/tsir/test/literal-tag-unions.test.ts"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/test/typeof-union-arbitrary.test.ts"
+  - "packages/drt/test/literal-tag-union-arbitrary.test.ts"
+  - "packages/cli/test/drt-literal-tag-unions.test.ts"
+  - "lean/TsLean/Oracle.lean"
+  - "lean/TsLean/Tests/Oracle.lean"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/components/009-discriminated-unions.md"
+  - "spec/README.md"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-277
 ---
 
 # T-P6-14 — A union of object types discriminated by any common literal-typed property maps to a tagged sum
