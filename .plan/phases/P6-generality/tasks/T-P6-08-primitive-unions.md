@@ -3,7 +3,7 @@ id: T-P6-08
 title: "Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf33-impl-T-P6-08
 claimed_at: 2026-12-02T00:38:00Z
 size: M
@@ -260,3 +260,24 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - `pnpm check` exits 0: deferred to §9 step 5 (solo; §7 exception (a), schema.ts, ran on the earlier tree).
 - Deviations: deviation 4 is superseded (see F1). The rest are unchanged.
 - Next (reviewer): re-run R16, R18 and R22. Then §9 step 5 solo: rebase, regenerate TSIR goldens → Lean corpus → digest and both censuses, run the full gate once, merge, with the F4 ordering.
+
+### 2026-12-02T04:45Z · wf33-rev-T-P6-08 · review → in-progress (changes requested, re-review of F1–F4)
+- Did: §9 steps 1–4 on branch head 3059b36e (base 2e511e64), from the task worktree. Fix diff read (`typeofUnionEquality` both-option case, five fixture functions, rows, UNDER_TEST); tracker diff vs main empty; every changed path in `touches` (vitest.config.ts: `SPAWNING_TESTS` entries only). Step 5 (rebase, R4, solo full gate) not run: the outcome is not approve.
+- Acceptance re-run (reviewer, clean tree, load 11–16):
+  - `npx vitest run packages/front/test/primitive-unions.test.ts packages/translate/test/primitive-unions.test.ts packages/drt/test/typeof-union-arbitrary.test.ts packages/tsir/test/typeof-union.test.ts` → exit 0, 29 passed.
+  - `npx vitest run packages/cli/test/drt-primitive-unions.test.ts` → exit 0, 2 passed (real oracle).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (TSL-C3 28/636).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `check-plan` exit 0 (5 warnings: stale trackers on the branch, active overlaps already recorded in F4).
+- Deviation judged: F1 by emission instead of the refusal: accepted (cleaner; same IsStrictlyEqual table; throwaway probes below agree with Node). `nullOrOptional` outside UNDER_TEST: accepted (a `null` option has no tsl-value/0 form).
+- Throwaway probes (extract → translate → real Lean `#guard`, not committed): `x: string|number|null === y: string|number|null` on {null,1,"1",NaN}²; `x?: number === y?: string|number` on {undefined,1,NaN,0}×{undefined,1,"1",NaN,0}; `x: string|undefined !== y: string|number` — all agree with Node.
+- Reviewer mutations (independent; source restored after each):
+  - N2 both-option `some, some => <inner>` → `pure true` → killed (translate primitive-unions)
+  - N3 `expr.negate` ignored → killed (translate primitive-unions)
+  - N4 both-option mixed arm `_, _ => pure false` → `pure true` → killed (cli drt-primitive-unions)
+  - **N1 SURVIVED** (translate primitive-unions and cli drt-primitive-unions both green): `none, none => pure ${at.none === bt.none}` → `pure ${at.none === "undef" && bt.none === "undef"}`. It makes `null === null` between two `string | number | null` values `false` (Node: `true`); no committed row compares two null-options. The probe `pNullBoth(x: string|number|null, y: string|number|null) { return x === y }` with rows {null,1,"1",NaN}² kills it (`pNullBoth none none`).
+  - Equivalent (accepted): the `none === "both"` internal-error throw (TSL-E123 in the front end).
+  - Result: 4 run, 3 killed, 1 survivor (blocking, F5).
+- Baseline-only: n/a (full gate not run).
+- Findings (changes requested):
+  - [ ] **F5 (soundness test gap, N1).** Add a fixture function comparing two `null`-options, e.g. `nullBoth(x: string | number | null, y: string | number | null): boolean { return x === y }` in `packages/front/test/fixtures/primitive-unions/input.ts`, to the front extraction list in `packages/front/test/primitive-unions.test.ts`, and to `SIGNATURES` (`params: ["nullSN", "nullSN"]`) and `ROWS` (grid {null, 1, "1", NaN}²) of `packages/translate/test/primitive-unions.test.ts` (not to the DRT UNDER_TEST: no tsl-value/0 form). Show N1 killed by it.
+- Next: re-review runs F5's rows and N1, then §9 step 5 solo (schema.ts, §7 exception (a)): rebase onto main (moved 2e511e64 → f9c7ed59), R4 (TSIR goldens → Lean corpus → digest, both censuses), full gate once, merge.
