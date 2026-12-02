@@ -3,9 +3,9 @@ id: T-P6-37
 title: "A source file under `@ts-nocheck` is never verified: refuse it"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf36-impl-T-P6-37
+claimed_at: 2026-12-02T13:28:33Z
 size: S
 priority: normal
 depends_on: [T-P6-04]
@@ -21,7 +21,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-006]
 evidence: []
-ccr: null
+ccr: CCR-EL-279
 ---
 
 # T-P6-37 — a file the checker skips is refused

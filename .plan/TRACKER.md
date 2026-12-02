@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 76 |
-| `claimed` | 6 |
+| `todo` | 75 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -397,7 +397,7 @@ Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-34](phases/P6-generality/tasks/T-P6-34-extract-internal-error-exit.md) | `ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1) | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-34 |
 | [T-P6-35](phases/P6-generality/tasks/T-P6-35-instance-id-user-name-collision.md) | A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-35 |
 | [T-P6-36](phases/P6-generality/tasks/T-P6-36-anonymous-outcome-id-collision.md) | Two destructuring declarations in one module produce two outcome rows with the same id `v:<rel>#anonymous` | front | S |  | T-P6-35 |  | `done` | wf31-impl-T-P6-36 |
-| [T-P6-37](phases/P6-generality/tasks/T-P6-37-ts-nocheck-refused.md) | A source file under `@ts-nocheck` is never verified: refuse it | front | S |  | T-P6-04 |  | `todo` | — |
+| [T-P6-37](phases/P6-generality/tasks/T-P6-37-ts-nocheck-refused.md) | A source file under `@ts-nocheck` is never verified: refuse it | front | S |  | T-P6-04 |  | `claimed` | wf36-impl-T-P6-37 |
 | [T-P6-38](phases/P6-generality/tasks/T-P6-38-merged-declaration-outcome-rows.md) | Merged and redeclared module declarations give several outcome rows with one id; then assert outcome ids unique program-wide | front | M |  | T-P6-36 |  | `done` | wf34-impl-T-P6-38 |
 | [T-P6-39](phases/P6-generality/tasks/T-P6-39-extract-internal-error-mock-order.md) | extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false | process | S |  | — |  | `done` | wf33-impl-T-P6-39 |
 | [T-P6-40](phases/P6-generality/tasks/T-P6-40-census-retired-literal-pinned.md) | The frozen RETIRED census rows are pinned whole by a test (fields no rendered row shows can change silently today) | process | S |  | T-P6-29 |  | `done` | wf33-impl-T-P6-40 |
