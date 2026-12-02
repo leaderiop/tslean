@@ -49,6 +49,12 @@ export async function fee(units: number): Promise<number> {
   return units > 100 ? 5 : 1
 }
 
+// T-P6-21: `5 | 1` above maps to `number` on its own, so this is the returned value whose own type has no TSIR form
+// (`5n | 1n`, a bigint literal union): it takes the `T` of the async function's `T | PromiseLike<T>` contextual type.
+export async function bigFee(units: number): Promise<bigint> {
+  return units > 100 ? 5n : 1n
+}
+
 export async function catches(a: number): Promise<number> {
   try {
     return await rejecting(a)
