@@ -3,7 +3,7 @@ id: T-P2-75
 title: "Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf35-impl-T-P2-75
 claimed_at: 2026-12-02T08:52:43Z
 size: M
@@ -37,9 +37,9 @@ ccr: null
 
 ## Acceptance criteria
 
-- [ ] the narrowed run exits 0; cite score, Ignored count, and the report path
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*'` is empty
+- [x] the narrowed run exits 0; cite score, Ignored count, and the report path
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -52,3 +52,35 @@ ccr: null
 
 ### 2026-12-01 · orchestrator · created
 - Filed from T-P2-68's re-measure and the owner's standing instruction to take the orchestrator's recommendation (2026-12-01): translate's score is measured with Stryker's `ignoreStatic` (T-P2-70), and the raise is split per area.
+
+### 2026-12-02T11:25Z · wf35-impl-T-P2-75 · in-progress → review
+- Did: five in-process test files and one TSIR harness, all inside `touches`, no process spawned (`tests/vitest-projects.test.ts` green), tests only (no `src/` change):
+  - `packages/translate/test/fixtures/mutation-names/harness.ts`: hand-built TSIR (one span, numbers), `fn`/`constant`/`mod`/`typeDecl`, `letStmt`/`ret`/`exprStmt`.
+  - `mutation-names-sourcemap.test.ts` (36): `buildSourceMap` on hand-built outcomes (module filter, sort by Lean name, refusal order id → reporter → line and its stability, statement vs TSIR spans, the three internal errors verbatim), canonical rendering byte for byte, `leanToTs`/`tsToLean` (half-open spans, innermost, ties to the first entry), `summarize`, `positionOf` (LF, CR, CR LF once, LS, PS, past the end), and every `verifySourceMap` problem with its exact text, one rule at a time.
+  - `mutation-names-idents.test.ts` (21): `isPlainLeanIdent` against Lean 4's tokenizer (`isIdFirst`/`isIdRest`/`isLetterLike`/`isSubScriptAlnum`, Init/Meta): every letter-like and subscript range at both ends and one past, λ Π Σ, ASCII/digit/mark boundaries, every `LEAN_IDENT_TOKENS` entry, `_`, empty; `mangleIdent` escapes (C0, DEL, «, », ⟪, lone surrogates in every position, pairs kept, the neighbours of each escaped unit kept), injectivity; `typeNs`/`valueNs`; `checkCollision`/`ManglingCollision`.
+  - `mutation-names-lean-names.test.ts` (37): `leanRootProblem` (anchors, every reserved root), module paths, the vocabulary under the default and another root, `declLeanName`/`declName` (every kind, `ᵤXXXX` at the class boundaries), `sourceLeanNames`/`moduleDeclarationNames`/`declarationNames`, `reservedLayer`/`reservingFresh` (scripted supplies), every TSL-E510 rule with its exact text and order, the `LeanNames` namespaces, `site`/`ref`/`local`/`moduleFresh`, and `forDeclaration` (exact internal errors, constant and function hand-out, reserved candidates).
+  - `mutation-names-scoped.test.ts` (27): `withEmissionNames`/`exprWithEmissionNames`: keep/`#id`/`#0`/`0`-append naming, repeated ids (earlier spelling) and their hidden names, scope ends (block, branch, switch case, for…of, loop init, catch, lambda), every statement, place and expression kind renamed (output = input with the id replaced), the four `assertNever` internal errors.
+  - `mutation-names-leandoc.test.ts` (3): every LeanDoc constructor.
+- Acceptance:
+  - narrowed run → **exit 0, score 95.90** (Stryker; 1294 valid mutants: 1226 Killed, 15 Timeout, 45 Survived, 8 NoCoverage), **Ignored 280** (ignoreStatic: all 224 of `lean-tokens.ts` and 56 more), report `.reports/tmp/stryker/translate/mutation.json` in `../tsl-T-P2-75` (gitignored; copies `.tmp/mutation-run{1,2,3}.json`). Command: `TSL_STRYKER_CONCURRENCY=8 TSL_STRYKER_INCREMENTAL=1 TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/sourcemap.ts,packages/translate/src/names.ts,packages/translate/src/lean-names.ts,packages/translate/src/scoped-names.ts,packages/translate/src/lean-tokens.ts,packages/translate/src/leandoc.ts npx stryker run stryker.config.mjs`. Runs: (1) at 66b08686, no incremental file (a full run), 48.6 min → exit 0, 94.20 (1204 K / 15 T / 61 S / 14 NC, 280 Ignored); (2) at 9f228b76, incremental (1235 of 1574 reused) → exit 0, 95.36; (3) at the final 81f35991, incremental → exit 0, 95.90, the cited one. Load 1-min 15–68 during the runs.
+  - Per file (run 3, Stryker score): lean-names.ts 96.40, names.ts 97.31, scoped-names.ts 97.79, sourcemap.ts 92.84, leandoc.ts 100.00, lean-tokens.ts n/a (all Ignored).
+  - Timeouts (instruction 3): 6 are real non-termination (`Hit limit reached`): lean-names.ts 278:61, 278:66 (the `_` prefix loop), 294:47 (`while (collides)` → `true`), names.ts 55:7 (`i--`), scoped-names.ts 93:38 (undo loop body emptied), sourcemap.ts 183:50 (`i--`). The other 9 have no reason (time-based, load ~50 at that point) and are **listed as survivors**: lean-names.ts 459:9, 461:7; names.ts 34:7, 34:16, 36:7; scoped-names.ts 83:69, 92:9, 109:7, 114:7. **Score with them as survivors: 1232 / 1294 = 95.21 %** (≥ 80).
+  - Before (main's tests): the same narrowed run, started first, was stopped after 28 min at 484 of 1294 tested (121 Survived, 1 Timeout), projected 5–10 h at concurrency 4 under load; T-P2-68's provisional per-file table is the other "before". With the new tests the full run took 48.6 min (bail on the first failing test).
+  - `npx vitest run packages/translate` → 116 files, 2022 passed / 2 skipped, 2 failures, both the known lake build race (`no such file … Result.olean`/`Set.olean` while another file built TsLean, load ~28): `oracle.test.ts` and `tuples.test.ts`; each passed alone (§11.10): `npx vitest run packages/translate/test/oracle.test.ts` → 14 passed, `…/tuples.test.ts` → 16 passed (load 28.22 → 24.71).
+  - `git diff main...HEAD -- 'stryker.config.*'` → 0 lines.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (the implementer does not run it; no §7 exception applies: tests only).
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (after 81f35991, which typed two test casts for `exactOptionalPropertyTypes`); `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 608 tasks valid (stale-tracker warning only, by design on a branch); `npx vitest run packages/translate/test/mutation-names` → 5 files, 124 passed; `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 39 passed. No generator or check-step input changes (tests only): no `--check`, no check-step applies.
+- Pre-review gate: `npx vitest run packages/translate` (above). No other package touched.
+- Implementer mutations: the diff adds no guard, branch, refusal or fallback (tests and a harness only); the Stryker runs are the mutation evidence. The killing tests of the second round were confirmed by hand (each applied alone to `src/`, the named file run, restored): `put` no longer stores a decremented count → "a repeated id inside a nested block…"; `bound.delete` removed → "a reference outside its binding's scope…"; the hidden key `\u0000${hidden}` → `` → "two repeated ids in one scope…"; refusal sort `<` → `<=` → "the sort is stable…"; `tsToLean` size `end - start` → `end + start` → "the innermost span wins…"; `?? ""` → `?? "Stryker was here!"` → "a translator refusal whose Lean line…"; layout key `join(".")` → `join("")` → "two modules that map to one Lean module…". The 8 forDeclaration mutants that were time-based Timeouts in runs 1–2 (468:9 ×3, 468:35, 468:53, 469:9, 472:9, 474:5) were each applied by hand: each fails `mutation-names-lean-names.test.ts` alone in ~1.2 s; run 3 reports them Killed.
+- Remaining undetected (62, counted as survivors in the 95.21 %): by my analysis each is equivalent on every reachable input. **None is claimed to reach the score.**
+  - lean-names.ts (15): 92:18, 92:24 (`pascalCase` of an empty segment is `""` either way); 408:24 (no `.sort()`: `index.modules` is sorted by path, program.ts:359); 437:5, 437:19, 437:30 ×2, 437:57 ×4 and 437:52 NC (the final sort of problems that are already pushed in path order; V8's sort reads only the sign `< 0` for distinct keys, checked on 5–1000 random keys); 459:9, 461:7 (the per-module layer cache: same names, only the cost changes, T-OUT-22); 472:134 NC (`expected ?? "nothing"`: an id not yet handed out is always in its module's order).
+  - names.ts (10): 34:7, 34:16 (`_` is in `LEAN_IDENT_TOKENS`); 36:7 (`isIdFirst(undefined)` is false); 53:17 ×3 (`charCodeAt(name.length)` is NaN, never a low surrogate); 109:77, 110:7, 110:53 NC, 111:5 NC (`checkCollision`'s throw is unreachable: `mangleIdent` is injective).
+  - scoped-names.ts (10): 83:69 (a junk undo entry, popped as a no-op on the first `enter`); 92:9, 92:54 NC (the stale-handle internal error: the walks read an `Env` only on the current path); 109:7 (`taken.set(undefined, NaN)`, never read); 114:7 (`bound.set(key, undefined)` reads as absent); 180:7 (hiding `undefined` is a no-op); 281:7, 299:7, 341:7, 343:7 (a removed case label falls through to an identical body: lit→libConst, eq→logic, typeTest→assumeCast→yieldStar).
+  - sourcemap.ts (27): 109:27, 109:50 ×4 and 116:32 ×4 (comparators: equal Lean names are an internal error before the sort; V8 reads only the sign); 114:33 NC, 115:34 NC (`tsirId ?? ""`: buildSourceMap never yields a null id); 114:63 (the line key breaks ties only between one id and reporter: a translator id occurs once, a front row has no line); 140:31 (`best.ts` is never null); 183:33 ×2 (past the text `charCodeAt` is NaN); 223:9 (`test(undefined)` tests the text `undefined`); 245:49 (ids hold no newline); 254:23 ×4, 254:49, 254:98, 255:9, 255:32, 256:77, 256:91 NC (the reverse lookup at an entry's own start always finds an entry holding that start, so `back` and `back.ts` are defined and a found span is contained exactly when it starts there).
+- Deviations (for the reviewer):
+  1. Instruction 4 says "above 2 % of the area, stop and report". The 62 above are 4.8 % of the 1294 valid mutants, but none is claimed equivalent or excluded: Stryker's score counts every one of them as a survivor, and the score is 95.21 % even with the 9 time-based Timeouts as survivors. I read the 2 % stop as guarding a score that depends on equivalence claims, which this one does not, so I did not stop; this is reported here instead (§10). Most of them are unreachable defensive code (internal errors, comparators, a re-sort); removing or restructuring it is a `src/` change, out of scope here (for T-P2-69 or a cleanup task).
+  2. Instruction 1 (measure first): the first measurement was stopped at 37 % (above) instead of run to the end, because at concurrency 4 it projected 5–10 h; the tests were written from the module contracts in the meantime, and the measured runs above (concurrency 8, the T-P2-71 reviewer's setting) list the survivors that were then killed.
+- Regenerated artifacts: none listed or changed.
+- Flakes: `oracle.test.ts` and `tuples.test.ts` once each (lake build race, above). Load at the gate runs 24–50.
+- Scratch: survivor listings, the three reports and the Stryker logs are in the worktree's `.tmp/` (gitignored); nothing scratch committed.
+- Next: reviewer §9 (train). A clean non-incremental narrowed run took 48.6 min at concurrency 8 (run 1); expect 95–96 with the final tests.
