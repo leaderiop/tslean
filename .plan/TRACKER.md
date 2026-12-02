@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 4 |
+| `todo` | 76 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -245,7 +245,7 @@ Sizes: S = 133, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `done` | wf33-impl-T-P2-70 |
 | [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-71 |
 | [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker raise, area expr: expr.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-72 |
-| [T-P2-73](phases/P2-translator/tasks/T-P2-73-stryker-translate-convert.md) | Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
+| [T-P2-73](phases/P2-translator/tasks/T-P2-73-stryker-translate-convert.md) | Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-73 |
 | [T-P2-74](phases/P2-translator/tasks/T-P2-74-stryker-translate-stmt.md) | Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-74 |
 | [T-P2-75](phases/P2-translator/tasks/T-P2-75-stryker-translate-names.md) | Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
 | [T-P2-76](phases/P2-translator/tasks/T-P2-76-stryker-translate-emit.md) | Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
