@@ -3,7 +3,7 @@ id: T-FLOW-32
 title: "The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean | undefined`) lowers; and `n || p` tests a converted left operand at the type it landed at"
 phase: FLOW
 lane: translate
-status: claimed
+status: in-progress
 owner: wf36-impl-T-FLOW-32
 claimed_at: "2026-12-02T15:25:21Z"
 size: S
