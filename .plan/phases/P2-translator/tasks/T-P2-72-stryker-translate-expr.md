@@ -122,3 +122,56 @@ ccr: null
 - Implementer mutations: the diff adds no guard, branch, refusal or fallback to the implementation. The mutation evidence for the new tests is the two Stryker runs above: every mutant in both slices is killed. The hand-applied kills are listed in the blocked entry.
 - `git diff --name-only main...HEAD` → this task file and `packages/translate/test/mutation-expr.test.ts`, both inside `touches`. No tracker edits.
 - Open: none. Next: T-P2-83..T-P2-92 (one slice of `expr.ts` each) can start from this file.
+
+### 2026-12-03T00:30Z · wf37-rev-T-P2-72 · review → review (approved (train))
+- Verdict: **approved (train)**. Status stays `review`; the merge train (§9.1) runs the full gate and merges.
+- §9.1 diff check: `git diff --name-only main...HEAD` lists only this task file and `packages/translate/test/mutation-expr.test.ts`, both inside `touches`. The tracker diff is empty. `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is 0 bytes. The new file is in-process: `support/translate-one.ts` spawns nothing, so `SPAWNING_TESTS` does not change. No regenerated artifact is listed, so R4 has nothing to regenerate.
+- Rebased three times while main moved: onto c50f9f72 (plan only), then 4bf9ce37 (T-FLOW-32, which edits `expr.ts`), then ba953b58 (T-P2-93: `unions.ts`, `codec.ts`) and 3a0d2be0 (plan only). Final branch base: main 3a0d2be0.
+- After T-FLOW-32, the ranges were re-derived from their anchors, and each was checked byte-identical with `diff` against the old lines:
+  - `null` arm: still `331-345`.
+  - `writesLocal`: was `1214-1237`, now `1218-1241`. The +4 lines come from T-FLOW-32's import/hunk at 531.
+  - T-P2-93 does not change `expr.ts`. It also leaves every test file that killed a slice mutant unchanged (`git diff --stat 4bf9ce37 ba953b58` over them is empty).
+- §9.2 acceptance, re-run by the reviewer. Every Stryker run used the committed config, concurrency 4, `incremental` off (cold) and `ignoreStatic` (translate). Each started under the §14 guard, at 1-min load ≤ 24.
+  - On the branch at base c50f9f72:
+    - `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:331-345 npx stryker run stryker.config.mjs` → exit 0. 36 of 36 Killed, 100.00 %. 22 min 57 s.
+    - The same command with `:1214-1237` → exit 0. 25 of 25 Killed, 100.00 %. 9 min 10 s.
+  - At head c8e281b8 (base 4bf9ce37):
+    - `:331-345` → exit 0. 36 of 36 Killed, 100.00 %. 12 min 58 s.
+    - `:1218-1241` → exit 0. 25 of 25 Killed, 100.00 %. 7 min 36 s.
+  - Reports are in the worktree's `.tmp/rev-*.json` and `.tmp/rev3-*.json`. No survivors, no NoCoverage, no timeouts, no Ignored mutants. So the D-15 strict full-denominator score of both slices is also 100 %.
+  - The 7 hand-checked mutants are killed: the 6 survivors and the NoCoverage mutant at `334:44/60/74/100` and `1208:60`, now `1219:60`.
+  - `npx vitest run packages/translate` → exit 0 on every rebased tree:
+    - base c50f9f72: 120 files, 2071 tests.
+    - base 4bf9ce37: 120 files, 2072 tests.
+    - base ba953b58: 121 files, 2077 tests. Run detached. A first foreground attempt hit my 590 s tool timeout at load ~45 (rc 124, not a test failure).
+  - `pnpm check` exits 0: left to the merge train (§9.1).
+- §9.3 independent probes (mine). Each was applied alone, the new file was run, then the source was restored. `git diff -- packages/translate` is empty afterwards.
+  - Implementation mutants and the test that kills each:
+    - regex `[^\s|(]` → `[^\s|]`: killed by "does not take a binding, a pattern or a guard".
+    - `^\s*` → `^\s`: killed by "finds an assignment to a local of any name length".
+    - `"TsLean.JsNum.nan"` → `"TsLean.JsNum.inf"`: killed by "is NaN at number".
+    - `raw("()")` → `raw("none")`: killed by "is the unit value at null/undefined/void" (3 fail).
+    - `type.k === "num"` → `=== "str"`: killed by "is NaN at number".
+  - Test mutants, each killed (the test goes red):
+    - expected `nan` → `inf`.
+    - `(x) := 1` expected `true`.
+    - `total := 1` expected `false`.
+  - Survivors in the new file. Both are outside Stryker's operator set (the slice report has neither mutant) and are recorded as nits, not blockers:
+    - (a) Regex `[^\s|(]` → `[^\s(]` (dropping `|`). It is equivalent on the test's `"  | x := 1"`, and on every Lean arm line, which is `| <pat>` with a space. It differs only on `"|x := "`.
+    - (b) `line.split("\n").some(l => re.test(l))` → `re.test(line)`. The new file has no binding element with an embedded newline. The slice's own `split` mutants (`every`, `() => undefined`) are killed.
+- §9.4 cheap gates on the final rebased tree:
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0: 636 tasks valid, 1 warning (the branch's stale tracker, by design).
+  - `npx vitest run packages/translate/test/mutation-expr.test.ts` → 6 passed.
+  - Check-steps: none apply. The diff is test-only, so no refusal code, TSIR, translator output or Lean changes.
+- Deviations judged:
+  - "No implementer mutations beyond Stryker": accepted. The diff adds no guard or branch. The Stryker slice runs, reproduced above, are the mutation evidence.
+  - Untracked `.lake/.lake/`: not committed, left alone.
+- **D-15 (c50f9f72), reported conflict.** D-15 reopens the re-scope entry's claim that "every slice at ≥ 80 gives the file ≥ 80 exactly". It also says the amendment for claimed T-P2-72 reaches it through its owner, and that §9 checks it is present.
+  - No amendment was delivered: the implementer session ended before c50f9f72, and this review prompt carries none. So the task merges under its old acceptance.
+  - D-15's per-work-unit rule is still met by the evidence above: cold, non-incremental, narrowed runs at the head, strict full-denominator score 100 % over each slice's mutants. That rests on Stryker's own mutant list, because the T-P2-94 enumerator does not exist yet.
+  - For T-P2-107: the strict score of both slices is 36/36 and 25/25.
+  - The file-level claim stays with the T-P2-69 attestation.
+- baseline-only: n/a (no full gate run by the reviewer; the train runs it).
+- train: ready
