@@ -3,7 +3,7 @@ id: T-FLOW-32
 title: "The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean | undefined`) lowers; and `n || p` tests a converted left operand at the type it landed at"
 phase: FLOW
 lane: translate
-status: review
+status: in-progress
 owner: wf36-impl-T-FLOW-32
 claimed_at: "2026-12-02T15:25:21Z"
 size: S
@@ -101,3 +101,18 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
 - Load: the first full translate run under load ~50-70 failed only `constant-initialiser-17.test.ts`, which was a real bug of the first cut (above), deterministic alone, fixed; no flakes.
 - Open: none. Next: T-FLOW-EXIT can count C01.26 closed.
 
+
+### 2026-12-02T17:25Z · wf36-rev-T-FLOW-32 · review → in-progress (changes requested)
+- Reviewed: branch head ce79e588 vs main e5725e82. §9 step 1: diff inside `touches` (8 files), tracker diff empty. Step 2: `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` → exit 0, 3 files, 1108 passed (load 34.6). The `landed` deviation (shape from the site, payload at the left operand's own type) is sound for the option shapes and is accepted; the `n && p` pin is accepted.
+- Step 3 (throwaway probes at the interface, `extractTypeValid` + `translate` on a scratch fixture, the branch vs main's `flows.ts`/`expr.ts`, then `lake env lean` on the emitted module) found a regression, so steps 4-5 were not run:
+- Findings:
+  - [ ] **F1 (regression: refused → emitted ill-typed Lean).** `logicLeftFlows` makes a `boolean` `&&` left operand a site whenever the result is not boolean, including a UNION result; `valueLogic` then computes `landed = expr.type`, so the `&&` refusal (`tyOf(landed) !== tyOf(expr.type)`) can never fire for a boolean left operand, and the truthiness test is not given the union shape. Five shapes refused TSL-E500 on main now report `emitted` and do not elaborate (`lake env lean`: `Type mismatch` / `Application type mismatch`):
+    `(c: boolean, n: number) => c && n` (emits `let and_l := Sum_NumberOrBoolean.boolean c; if and_l then …`, a Sum in an `if`),
+    `(c: boolean, s: string) => c && s`,
+    `(c: boolean, n: number | undefined) => c && n` (result `Option Sum_NumberOrBoolean`; `match and_l with | some v => v` returns a Sum as Bool),
+    the same with an explicit `: number | boolean | undefined` annotation, and
+    `(c: boolean, p: number | undefined) => c && p`. Also `(c: boolean, n: number | boolean) => c && n` (main: refused) now emits.
+    Fix: the site and the emission must agree on the shape the task names (Goal / title: the result is OPTIONAL with the left's Lean type as payload). Either restrict `logicLeftFlows` under `and` to a result that is an `option` whose payload is boolean (resolving aliases), or keep the site and make `valueLogic` refuse TSL-E500 whenever the resolved landed type is neither the left's Lean type nor an `option` whose payload has the left's Lean type (that guard also covers F2). Add rows pinning `c && n` (`n: number`) and `c && n` (`n: number | undefined`) refused TSL-E500 (or, if you choose to support them, Node-vs-Lean rows), and a flows row for the chosen site rule; record the mutation that removes the new guard and its killing test.
+  - [ ] **F2 (same class, pre-existing on main, Deliverable 2 "any left operand converted at its site").** `(n: number, s: string) => n || s` is emitted on main and on the branch as `let or_l := Sum_StringOrNumber.number n` tested by `JsNum` patterns (ill-typed): the left operand landed at a union, and the test still reads its TSIR type. The F1 guard (refuse when the landed shape is not the left's type or `Option` of it) fixes it too; pin it with a refusal row. If you judge it out of scope instead, file it per §6 step 5 and say so in the handoff.
+- Checked correct by inspection of the emitted Lean (no change needed): `true && p`, `a && b && p`, `a && (b && p)`, `(a && p) || q`, `!(c && p)`, `(c && p) ?? true`, `const x: boolean | undefined = c && p`, `c && p` with `p: boolean | null`, `n || p` with `p: number | null`, an aliased `type M = number | undefined` left of `||` (tested at its own option type, no double wrap).
+- Mutations run: none beyond the probes (bounced at step 3). baseline-only: n/a (no full check run).
