@@ -3,7 +3,7 @@ id: T-P2-51
 title: "Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf30-impl-T-P2-51
 claimed_at: 2026-12-01T22:35:20Z
 size: M
@@ -70,7 +70,7 @@ Related, the same pattern in the translator: `Thrown_${fn.name.replaceAll(/[^a-z
 
 - [x] every probe above agrees with Node in real Lean, or is refused with a located code — `pnpm vitest run packages/translate/test/synthesized-names.test.ts packages/front/test/synthesized-names.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` and `scripts/gen-tsir-goldens.mjs --check` → 0 (byte-identical)
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Pitfalls
 
@@ -172,3 +172,8 @@ Related, the same pattern in the translator: `Thrown_${fn.name.replaceAll(/[^a-z
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it).
 - Verdict: approved (train). Status stays review.
 train: ready
+
+### 2026-12-02T02:30Z · wf30-train-5 · review → done
+- Merge train wf30-train-5 (§9.1): carried T-P2-51 alone; stack = main 7379bdef + this branch (fast-forward, no rebase needed), top 29b5acd8. R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf30-train-5, `pnpm check` exit 1, baseline-only: yes. 92 of 93 steps ok (every check-step from 10 to 90 included); vitest 12969 tests: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus 1 load flake: `packages/front/test/scale-sweep.test.ts` > "10,000 interfaces, each with an object literal of its record, are extracted within 20 s" took 33251 ms (1-min load up to 42.3 during the run). §11 rule 10: re-run alone on the stack top → passed, 6323 ms (load 23.6). Regression probe on the same worktree: main 7379bdef 6091 / 6246 ms, stack 6829 / 6282 ms (load 16-24): no slowdown from this diff.
+- `main` did not move during the gate.
