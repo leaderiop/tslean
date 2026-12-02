@@ -7,6 +7,8 @@ import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
+  SyntaxKind,
+  getLeadingCommentRanges,
   withApi,
   type CheckerAdapter,
   type CompilerOptions,
@@ -21,7 +23,7 @@ export interface ProjectInput {
 }
 
 export interface ProjectError extends Diagnostic {
-  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007"
+  readonly code: "TSL-E001" | "TSL-E002" | "TSL-E003" | "TSL-E005" | "TSL-E006" | "TSL-E007" | "TSL-E008"
   readonly typescriptCode?: number
 }
 
@@ -232,6 +234,54 @@ function javaScriptCheckErrors(options: CompilerOptions, tsconfig: string, repoR
 
 const CHECK_JS_HINT = 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".'
 
+/** TypeScript's single-line pragma form (its `extractPragmas`): `//` or `///`, optional blanks, `@`, then the pragma name,
+ * which runs to the first blank or colon (anything after it is the pragma's argument). The checker reads
+ * `@ts-check`/`@ts-nocheck` only in this form; a block or JSDoc comment is not one. */
+const SINGLE_LINE_PRAGMA = /^\/\/\/?\s*@([^\s:]+)/
+
+interface CommentSpan {
+  readonly pos: number
+  readonly end: number
+}
+
+/** The `@ts-nocheck` comment that makes the checker skip `file`, if any. The TypeScript 7 API does not hand out the
+ * parser's `checkJsDirective`, so it is read as the parser reads it: among the file's leading comments
+ * (`getLeadingCommentRanges(text, 0)`, which steps over a shebang), each `//` comment whose pragma name is `ts-check` or
+ * `ts-nocheck` (without case) sets the directive, and the last one wins. `ts-nocheck` disables checking: the checker
+ * then reports no semantic error in the file, TypeScript or JavaScript. */
+function noCheckPragma(file: SourceFile): CommentSpan | undefined {
+  let directive: { readonly enabled: boolean; readonly span: CommentSpan } | undefined
+  for (const range of getLeadingCommentRanges(file.text, 0) ?? []) {
+    if (range.kind !== SyntaxKind.SingleLineCommentTrivia) continue
+    const name = SINGLE_LINE_PRAGMA.exec(file.text.slice(range.pos, range.end))?.[1]?.toLowerCase()
+    if (name === "ts-check" || name === "ts-nocheck") directive = { enabled: name === "ts-check", span: { pos: range.pos, end: range.end } }
+  }
+  return directive === undefined || directive.enabled ? undefined : directive.span
+}
+
+const NO_CHECK_HINT = "Remove the @ts-nocheck comment and fix what the checker reports, or leave the file out of the project."
+
+/** TSL-E008 at the pragma (ADR-EL-006, T-P6-37): a project source under `@ts-nocheck` is not type-checked, even under
+ * `strict` and `checkJs`, so its types are not evidence. Refused at the project, like TSL-E007, one diagnostic per such
+ * file in program order: no declaration of the program is extracted, so nothing reads a type the checker never checked.
+ * Declaration files declare and are out of scope; a file outside the root is TSL-E005's. */
+function noCheckErrors(sourceFiles: ReadonlyArray<SourceFile>, repoRoot: string): ReadonlyArray<ProjectError> {
+  return sourceFiles.flatMap((file): ReadonlyArray<ProjectError> => {
+    const relative = relativeToRoot(slash(file.fileName), slash(repoRoot))
+    if (relative === undefined || file.isDeclarationFile) return []
+    const pragma = noCheckPragma(file)
+    if (pragma === undefined) return []
+    const position = file.getLineAndCharacterOfPosition(pragma.pos)
+    return [{
+      code: "TSL-E008",
+      category: "error",
+      message: `Source file is not type-checked: ${relative} carries a @ts-nocheck comment, so the checker reports no error in it and its types are not evidence.`,
+      span: { file: relative, start: pragma.pos, end: pragma.end, line: position.line + 1, column: position.character + 1 },
+      hint: NO_CHECK_HINT,
+    }]
+  })
+}
+
 /** At most this many offending files are named in the TSL-E005 message (the rest are counted). */
 const NAMED_OUTSIDE_FILES = 5
 
@@ -364,6 +414,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
     const outsideError = outside.length === 0 ? [] : [outsideRootError(outside, tsconfig, repoRoot)]
     const strictErrors = strictOptionErrors(options, tsconfig, repoRoot)
     const javaScriptErrors = javaScriptCheckErrors(options, tsconfig, repoRoot)
+    const uncheckedSources = noCheckErrors(sourceFiles, repoRoot)
     const loaded: LoadedProject = {
       program,
       adapter,
@@ -372,6 +423,7 @@ export function withProject<A>(input: ProjectInput, use: (loaded: LoadedProject)
         ...outsideError,
         ...strictErrors,
         ...javaScriptErrors,
+        ...uncheckedSources,
         ...partitioned.errors.map((diagnostic) => errorFromTypeScript(diagnostic, program, repoRoot, tsconfig)),
       ],
       advisory: partitioned.advisory.map((diagnostic) =>

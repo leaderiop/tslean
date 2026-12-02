@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/project.ts"
   - "packages/front/src/diagnostics.ts"
+  - "packages/front/src/tsapi.ts"
   - "packages/front/test/ts-nocheck.test.ts"
   - "packages/front/test/fixtures/ts-nocheck/**"
   - "spec/components/008-tsl-diagnostics.md"

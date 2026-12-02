@@ -109,7 +109,7 @@ export type {
   VariableDeclarationList,
   VariableStatement,
 } from "typescript/unstable/ast"
-export { skipTrivia } from "typescript/unstable/ast/scanner"
+export { getLeadingCommentRanges, skipTrivia } from "typescript/unstable/ast/scanner"
 
 declare const typeBrand: unique symbol
 declare const symbolBrand: unique symbol

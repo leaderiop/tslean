@@ -39,6 +39,11 @@ export const CODES = {
     title: "JavaScript sources are not type-checked",
     hint: 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".',
   },
+  "TSL-E008": {
+    block: "loader",
+    title: "Source file is not type-checked",
+    hint: "Remove the @ts-nocheck comment and fix what the checker reports, or leave the file out of the project.",
+  },
   "TSL-E200": {
     block: "expr",
     title: "Loose equality is outside the verified subset",
