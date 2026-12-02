@@ -3,7 +3,7 @@ id: T-P6-37
 title: "A source file under `@ts-nocheck` is never verified: refuse it"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf36-impl-T-P6-37
 claimed_at: 2026-12-02T13:28:33Z
 size: S
@@ -27,7 +27,7 @@ ccr: CCR-EL-279
 
 # T-P6-37 — a file the checker skips is refused
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-04 (wf25 implementer and reviewer, deviation 5, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -89,3 +89,36 @@ A TypeScript or JavaScript source file carrying the `@ts-nocheck` pragma is not 
 - New spawning test files: none (the test reaches no child-process API; `withProject` is reached through relative imports of `src/`, like `project.test.ts`).
 - Open: none. On a rebase conflict with T-P6-21 in the 008 Change History or code table, keep both entries (append-only, §8).
 
+
+### 2026-12-02T14:09Z · wf36-rev-T-P6-37 · review → in-progress (changes requested)
+- Reviewed the diff at 6b4b067c (base 6b271747) against Goal, Instructions, Out of scope and §7. The tracker diff is empty, and every file in the diff is inside `touches`, counting the tsapi.ts amendment, which I accept. Deviation 1 is confirmed: `grep -rln checkJsDirective` over `typescript@7.0.2` finds nothing, and `dist/ast/scanner.d.ts:89` exports `getLeadingCommentRanges`. The refusal level, project-level beside TSL-E007, is well justified. The finding below shows, though, that the pattern taken from TS 5's `extractPragmas` is **not** what the TypeScript 7 (Go) checker does.
+- Re-run:
+  - `npx vitest run packages/front/test/ts-nocheck.test.ts` → exit 0, 51 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `npx vitest run packages/front` not re-run: the review bounces, so the next review runs it
+- Cheap gates (all exit 0):
+  - `pnpm typecheck:packages`
+  - `node scripts/check-front-hygiene.mjs` (ok)
+  - `node scripts/check-plan.mjs` (2 warnings)
+  - `check-registries`, `check-links`, `check-ccr` (275/275), `check-subset-rules`
+- Reviewer mutations of `project.ts` (each → result):
+  - pattern without the optional third `/` → killed (triple slash ×2)
+  - `\s*` → ` ?` → killed (tab ×2)
+  - `[^\s:]+` → `[^\s]+` → killed (": reason" ×2, program order)
+  - column without `+1` → killed (3)
+  - span end `+1` → killed (3)
+  - only the first leading comment read → killed (9)
+  - message names the absolute path → killed (2)
+  - drop `...uncheckedSources` → killed (32)
+  - **survived:** E008 moved before `...outsideError` (first in the list)
+  - **survived:** E008 moved before `...javaScriptErrors`
+- Probes at the interface. I extended the agreement table in throwaway copies, which are deleted; each case has a type error, and I recorded checker-reports-E001 against loader-refuses-E008, .ts and .js alike:
+  - These agree: CRLF, `/* a */ // @ts-nocheck` on one line, after a `/// <reference lib>` directive, after `"use strict"` (not a pragma), `// @Ts-NoCheck`, `// @@ts-nocheck`, `// @ts-nocheckx`, `// @ts-nocheck-foo`.
+  - **These disagree** (checker skips the file, loader admits it): `// @ts-nocheck` followed directly by `=1`, `.`, `,`, `;`, `(x)`, `/x`, `1`, `_`, `$`, `@`, `#`, `'`, `!`, `é`, `*`, `+`, `&`, `?`, `<`, `>`, `` ` ``, `%`, `~`, `|`, `[`, `{`, `\`. In every case the TS 7 checker reports **no** E001 and the loader does **not** refuse.
+  - **These disagree the other way** (loader refuses a file the checker checks): `// @ts-nocheck` then `// @ts-check1` or `// @ts-check.`
+  - Read empirically, TS 7 ends the pragma name at the first character that is not an ASCII letter or `-`, and does not take `[^\s:]+` as TS 5 does. `ts-nocheckx` and `ts-nocheck-foo` are other names; `ts-nocheck1`, `ts-nocheck.` and `ts-nocheck=1` are `ts-nocheck`.
+- Findings (fix all, then re-request review):
+  - [ ] **F1 (soundness, blocks):** `SINGLE_LINE_PRAGMA` in `packages/front/src/project.ts` disagrees with the TypeScript 7 checker. Example: `// @ts-nocheck.\nexport const value: number = "x"\n` (and `// @ts-nocheck;`, `// @ts-nocheck(legacy)`, `// @ts-nocheck=1`, `// @ts-nocheck1`, `// @ts-nocheck_`, …). The checker skips the file and the loader does not refuse it, so an unchecked file extracts silently, which is the defect this task exists to close. Make the name end where TS 7 ends it: empirically `[A-Za-z-]+`, so `/^\/\/\/?\s*@([A-Za-z-]+)/`; derive or confirm the exact class against the checker. Update the code comment, which attributes the pattern to `extractPragmas`, the TS 5 regex, and update the TYPE-IN-6 / EL-COMP-008 wording if it states the name's extent.
+  - [ ] **F2 (tests for F1):** add the disagreeing placements to the agreement table: `// @ts-nocheck` + `.`, `;`, `=1`, `(x)`, `1`, `_`, `é`; and `// @ts-nocheck\n// @ts-check1` (not skipped). Keep `ts-nocheckx` / `ts-nocheck-foo` (not skipped). This pins the boundary in both directions, so a pattern that is too wide or too narrow fails.
+  - [ ] **F3 (ordering, survivors):** the test "reports TSL-E008 after the configuration refusals and before the checker's errors" checks only E001, so E008 moved before E005, E002 or E007 survives, while EL-COMP-008 and the CCR state the order. Pin it as project.test.ts:235 does for E007: for example, `allowJs` without `checkJs` plus a strict flag off plus a `@ts-nocheck` file → `["TSL-E002", "TSL-E007", "TSL-E008", …]`, and E005 before E008.
+- Not run because of the bounce: §9 step 5 (rebase, pre-merge gate). Load at review: 42-46 (1-min).
