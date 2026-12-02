@@ -23,7 +23,8 @@ import type { TypeDecls } from "./types.ts"
  *
  * and the constructor `Union_X.V (v : Record_V)` builds a value. A variant's
  * constructor is named by its tag (`variantName`: `true`/`false` for a boolean
- * tag). */
+ * tag). A tag that spells a name Lean declares with the inductive, and a helper
+ * that a constructor spells, are spelled apart (`unionSpelling`, T-P2-93). */
 
 type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
@@ -53,9 +54,68 @@ const unionName = (names: LeanNames, union: UnionDecl): string => names.site(uni
 const unionRef = (names: LeanNames, union: UnionDecl): string => names.ref(union.id, "union")
 
 const tsTagSuffix = "tsTag"
-const asSuffix = (tag: TsirTag): string => mangleIdent(`tsAs_${variantName(tag)}`)
-/** The constructor of variant `tag`, unqualified. */
-const ctorIdent = (tag: TsirTag): string => mangleIdent(variantName(tag))
+
+/** The one-component names Lean 4.34 declares under every inductive `U` besides its constructors (measured over a
+ * plain, a recursive and a nested-recursive `inductive` by listing the environment, T-P2-93): the recursors and
+ * no-confusion principles of any inductive; `below`/`brecOn` for a recursive one; `rec_<n>`, `below_<n>`, `brecOn_<n>`
+ * per nested occurrence (`List U`, `Option U`); `_sizeOf_<n>`, `_sizeOf_<n>_eq` and `_sizeOf_inst` for its `SizeOf`
+ * instance. A constructor spelling one of them is `already declared` (or a kernel type mismatch for `ctorIdx`), so a
+ * tag that spells one names its constructor apart ({@link unionSpelling}). Two-component names (`U.c.inj`, `U.c.elim`,
+ * `U.brecOn.go`) sit under a constructor or one of these, never beside a constructor. */
+const LEAN_DERIVED = new Set(["rec", "recOn", "casesOn", "noConfusion", "noConfusionType", "ctorIdx", "ctorElim", "ctorElimType", "below", "brecOn", "_sizeOf_inst"])
+const LEAN_DERIVED_NUMBERED = /^(?:(?:rec|below|brecOn)_[1-9][0-9]*|_sizeOf_[1-9][0-9]*(?:_eq)?)$/
+/** Whether Lean declares `U.<name>` for an inductive `U` on its own (see {@link LEAN_DERIVED}). */
+export const isLeanDerivedName = (name: string): boolean => LEAN_DERIVED.has(name) || LEAN_DERIVED_NUMBERED.test(name)
+
+/** How one union spells the declarations under its name, unmangled: each variant's constructor, the tag function and
+ * each variant's narrowing. */
+interface UnionSpelling {
+  readonly ctors: ReadonlyMap<TsirTag, string>
+  readonly tagFn: string
+  readonly asFns: ReadonlyMap<TsirTag, string>
+}
+
+const spellings = new WeakMap<UnionDecl, UnionSpelling>()
+
+/** The declarations under a union's name, pairwise distinct (T-P2-93). A constructor is its tag, unless the tag spells
+ * a name Lean declares with the inductive ({@link isLeanDerivedName}); the tag function is `tsTag` and the narrowing to
+ * `V` is `tsAs_V`, unless a constructor spells it. A name spelled apart takes the first of `n'`, `n''`, … that no tag,
+ * no constructor and no other helper spells (nor Lean, for a constructor). A union none of whose tags spells such a
+ * name keeps the text it had, since its tags are distinct and `tsTag` is no `tsAs_V`. */
+function unionSpelling(union: UnionDecl): UnionSpelling {
+  const known = spellings.get(union)
+  if (known !== undefined) return known
+  const tags = union.variants.map((v) => variantName(v.tag))
+  const taken = new Set(tags)
+  const fresh = (base: string, avoid: (name: string) => boolean): string => {
+    let name = `${base}'`
+    while (taken.has(name) || avoid(name)) name += "'"
+    taken.add(name)
+    return name
+  }
+  const ctorList = tags.map((tag) => (isLeanDerivedName(tag) ? fresh(tag, isLeanDerivedName) : tag))
+  const ctorSet = new Set(ctorList)
+  const natural = [tsTagSuffix, ...tags.map((tag) => `tsAs_${tag}`)]
+  for (const name of natural) taken.add(name)
+  const helper = (name: string): string => (ctorSet.has(name) ? fresh(name, () => false) : name)
+  const spelling: UnionSpelling = {
+    ctors: new Map(union.variants.map((v, i) => [v.tag, ctorList[i]!])),
+    tagFn: helper(tsTagSuffix),
+    asFns: new Map(union.variants.map((v, i) => [v.tag, helper(natural[i + 1]!)])),
+  }
+  spellings.set(union, spelling)
+  return spelling
+}
+
+const tagFnIdent = (union: UnionDecl): string => mangleIdent(unionSpelling(union).tagFn)
+const spelled = (names: ReadonlyMap<TsirTag, string>, union: UnionDecl, tag: TsirTag): string => {
+  const name = names.get(tag)
+  if (name === undefined) throw new Error(`ts-lean internal error: ${String(tag)} is not a tag of the union ${union.name}`)
+  return mangleIdent(name)
+}
+const asSuffix = (union: UnionDecl, tag: TsirTag): string => spelled(unionSpelling(union).asFns, union, tag)
+/** The constructor of variant `tag`, unqualified (the codec's matches and decoder name it too). */
+export const ctorIdent = (union: UnionDecl, tag: TsirTag): string => spelled(unionSpelling(union).ctors, union, tag)
 
 /** A tag as a Lean term of the union's tag type: a `JsString`, or a `Bool` (`_root_`-qualified: inside the union's own
  * namespace `true` would also name its constructor). */
@@ -64,11 +124,11 @@ export const tagTerm = (tag: TsirTag): string => (typeof tag === "string" ? jsSt
 const tagType = (union: UnionDecl): string => (typeof union.variants[0]?.tag === "boolean" ? "Bool" : "TsLean.JsString")
 
 /** The constructor of variant `tag`: `<Root>.<M>.Union_X.V` (a reference). */
-export const ctorName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${ctorIdent(tag)}`
+export const ctorName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${ctorIdent(union, tag)}`
 /** The tag function of the union (a reference). */
-export const tagFnName = (names: LeanNames, union: UnionDecl): string => `${unionRef(names, union)}.${tsTagSuffix}`
+export const tagFnName = (names: LeanNames, union: UnionDecl): string => `${unionRef(names, union)}.${tagFnIdent(union)}`
 /** The narrowing function to variant `tag` (a reference). */
-export const asFnName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${asSuffix(tag)}`
+export const asFnName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${asSuffix(union, tag)}`
 
 /** The line of {@link unionInductiveLines} that declares the union (after its doc comment). */
 export const UNION_SITE_LINE = 1
@@ -79,7 +139,7 @@ export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent =
   return [
     `${indent}/-- \`${docCommentText(union.name)}\`: tagged union (tag \`${docCommentText(union.tagField)}\`), one constructor per variant (T-P0-29). -/`,
     `${indent}inductive ${unionName(names, union)} where`,
-    ...union.variants.map((v) => `${indent}  | ${ctorIdent(v.tag)} (v : ${names.ref(v.record, "record")})`),
+    ...union.variants.map((v) => `${indent}  | ${ctorIdent(union, v.tag)} (v : ${names.ref(v.record, "record")})`),
   ]
 }
 
@@ -91,7 +151,7 @@ export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent =
  * them, so a union whose constructors shadow nothing keeps its text. A dotted name (`TsLean.JsString`, a reference
  * under the Lean root) still resolves to the global declaration when its head is a constructor: the test pins it. */
 function helperScope(union: UnionDecl): { readonly binder: string; readonly option: string; readonly some: string; readonly none: string } {
-  const ctors = new Set(union.variants.map((v) => variantName(v.tag)))
+  const ctors = new Set(unionSpelling(union).ctors.values())
   let binder = "v"
   while (ctors.has(binder)) binder += "'"
   const rooted = (name: string, root: string): string => (ctors.has(name) ? root : name)
@@ -104,13 +164,13 @@ export function unionHelperLines(names: LeanNames, union: UnionDecl): readonly s
   const name = unionRef(names, union)
   const { binder, option, some, none } = helperScope(union)
   const lines: string[] = [
-    `def ${unionName(names, union)}.${tsTagSuffix} : ${name} → ${tagType(union)}`,
-    ...union.variants.map((v) => `  | .${ctorIdent(v.tag)} _ => ${tagTerm(v.tag)}`),
+    `def ${unionName(names, union)}.${tagFnIdent(union)} : ${name} → ${tagType(union)}`,
+    ...union.variants.map((v) => `  | .${ctorIdent(union, v.tag)} _ => ${tagTerm(v.tag)}`),
   ]
   for (const v of union.variants) {
     lines.push(
-      `def ${unionName(names, union)}.${asSuffix(v.tag)} : ${name} → ${option} ${names.ref(v.record, "record")}`,
-      `  | .${ctorIdent(v.tag)} ${binder} => ${some} ${binder}`,
+      `def ${unionName(names, union)}.${asSuffix(union, v.tag)} : ${name} → ${option} ${names.ref(v.record, "record")}`,
+      `  | .${ctorIdent(union, v.tag)} ${binder} => ${some} ${binder}`,
       ...(union.variants.length > 1 ? [`  | _ => ${none}`] : []),
     )
   }

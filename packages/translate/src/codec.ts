@@ -9,6 +9,7 @@ import { docCommentText, isWellFormedUtf16, leanNumLiteral, leanStringLiteral, l
 import type { ProgramIndex } from "./program.ts"
 import { idModule } from "@ts-lean/tsir"
 import { typeofCtorName } from "./typeof-unions.ts"
+import { ctorIdent } from "./unions.ts"
 
 /* ------------------------------------------------------------------ *
  * Lean codecs rendered from value forms (T-VAL-05, D-04 Decision 5,
@@ -291,7 +292,7 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
       name: leanLit(variantName(v.tag)),
       // The structural encoding puts the tag field back: a string tag (`encTagged`), or a boolean one (T-P6-14).
       tagged: typeof v.tag === "string" ? `${O}.encTagged ${leanLit(tagField)} ${leanLit(v.tag)}` : `${O}.encTaggedWith ${leanLit(tagField)} (TsLean.TslValue.bool _root_.Bool.${v.tag})`,
-      ctor: mangleIdent(variantName(v.tag)),
+      ctor: ctorIdent(decl, v.tag),
       enc: codecName(record.id, "record", "enc", names),
       encS: codecName(record.id, "record", view.structural.has(record.id) ? "encS" : "enc", names),
       dec: codecName(record.id, "record", "dec", names),
