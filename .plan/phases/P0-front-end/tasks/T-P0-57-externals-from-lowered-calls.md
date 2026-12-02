@@ -96,3 +96,31 @@ Every `extCall` of a module names an external that module declares (`TsirModule.
   4. No spec edit: spec 005 §2 already states the invariant ("for every module m: { e.id } = { c.ext }", cited in externals-register.test.ts); the TSIR scope doc comment now names it. No CCR.
 - Open: none.
 - Next: reviewer: §9 step 5; the train's full gate ticks acceptance (4).
+
+### 2026-12-02T00:14Z · wf31-rev-T-P0-57 · review (approved (train))
+- Verdict: **approved (train)**. Reviewer is a different agent from the implementer (wf31-impl-T-P0-57); every result below was reproduced in `/home/yopu/Project/Perso/tsl-T-P0-57`, nothing taken from the implementer's log.
+- §9 step 1 (diff): `git diff --stat main...HEAD` lists only `packages/front/src/tsir-scope.ts`, `packages/front/test/externals-from-lowered-calls.test.ts`, `packages/front/test/fixtures/externals-from-lowered-calls/{input.ts,tsconfig.json}` and this task file, all inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Instruction 1 needs no code: confirmed, `collectExternals` (`lower/module.ts`) registers exactly the ids in the lowered `extCall`s (`collectExternalIds(lowered, emitted)`, plus its own "emitted but no call node" internal error). The new test does not reach a child-process API (`tests/vitest-projects.test.ts` → passed), so no `SPAWNING_TESTS` entry is needed.
+- Deviations, judged against reproduced evidence:
+  1. accepted: `grep -l '"extCall"' fixtures/golden/tsir/*.json` → no file; `apps__field-path-shape.tsir.json` holds 0 `extCall`s although `fixtures/apps/field-path-shape.ts:40,43` still call `every((segment, i) => …)`. The fallback the Goal names is pinned on `xs.map(f, undefined)`; probe P4 below shows the test depends on that fallback shape.
+  2. accepted: `gen-tsir-goldens.mjs --check` → exit 0, 51 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical; check-step 80 → 0 stale modules. No re-pin needed (§8 R1).
+  3. accepted: `externals-register.test.ts` unchanged on the branch; `node scripts/check-plan.mjs` → exit 0.
+  4. accepted: `spec/components/005-tsir-v0.md` §2 (line 98, CCR-EL-185) already states "`externals` lists exactly the external ids the module's kept declarations call"; no spec change, no CCR.
+- §9 step 2 (acceptance, re-run):
+  - (1) superseded (deviation 1); `npx vitest run packages/front/test/externals-from-lowered-calls.test.ts packages/front/test/scope.test.ts tests/vitest-projects.test.ts` → exit 0, 3 files, 43 passed
+  - (2) same run: unit rejections, per-module, assertWellScoped and the corpus test pass
+  - (3) `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (51 byte-identical); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0 (138 byte-identical)
+  - (4) `pnpm check`: train (§9.1), not run by the reviewer
+  - (5) check-step 80 (`80-drt-pr.mjs`, alone) → exit 0, `0 rise(s), 0 stale module(s), 0 unpinned`; `npx vitest run packages/cli/test/drt-gate.test.ts -t "the committed pin is fresh"` → exit 0, 1 passed
+- §9 step 3 (independent mutation probes; each applied alone, file restored with `git checkout -- <file>`; tests: the new file + `scope.test.ts`):
+  - P1 `scopeViolations` reads `module.externals.slice(1)` → killed (the fixture extraction throws `ill-scoped TSIR`, file fails at collection)
+  - P2 the `extCall` violation only fires when `e.args.length > 0` → killed (4 unit tests)
+  - P3 the LOWERING regresses: `collectExternals` skips pushing `x:…#prototype.map` → killed (fixture extraction throws `ill-scoped TSIR`): the new check catches the exact regression the task guards
+  - P4 test probe: fixture `xs.map(f, undefined)` → `xs.map(f)` (modelled, no fallback) → killed (2 fixture tests): the fixture really exercises the opaque fallback
+  - P5 the spec checker gets `new Set()` instead of the module's externals → SURVIVES the new file, `scope.test.ts` and the whole `npx vitest run packages/front` (7353 passed). Equivalent on every reachable input: `lowerSpecExpression` (`specs.ts`, `nodeCallRefusal`) refuses every `extCall` in a spec with TSL-E214, so no extracted spec expression holds one and the spec-side set is never consulted with a declared id. Not a bounce.
+  - P6 the constant checker gets `new Set()` → killed (fixture extraction throws on `sliced`)
+- §9 step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (601 tasks valid, 1 warning: stale tracker on the branch, by design); generator `--check` forms as in (3).
+- §9 step 5 (pre-merge gate, train): main is still 7379bdef = the branch's merge base, so no rebase was needed. R4: the listed regenerated artifacts (TSIR goldens; Lean corpus by `--check`) are byte-identical; no digest change, nothing to commit. Pre-review gate: `npx vitest run packages/front` → exit 0, 109 files, 7353 passed; check-steps one module per command: `71-census-freshness` exit 0, `71-tsir-determinism` exit 0, `72-tsir-goldens` exit 0, `73-assumptions` exit 0 (348, 0 undeclared), `88-census-generality-fresh` exit 0, `80-drt-pr` exit 0. Extra: `npx vitest run packages/cli/test/extract.test.ts` → exit 0, 9 passed.
+- Load: 16-29 during the gates; no flakes, no re-runs.
+- Note (not a finding): the new fixture has no `fixtures/README.md` provenance row; only 5 of 90 `packages/front/test/fixtures/*` have one, so this follows the package's practice.
+- baseline-only: n/a (no full run by the reviewer; the train's full gate ticks acceptance (4))
+- train: ready
