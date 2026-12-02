@@ -3,7 +3,7 @@ id: T-P2-73
 title: "Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf35-impl-T-P2-73
 claimed_at: 2026-12-02T07:01:04Z
 size: M
@@ -37,9 +37,9 @@ ccr: null
 
 ## Acceptance criteria
 
-- [ ] the narrowed run exits 0; cite score, Ignored count, and the report path
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*'` is empty
+- [x] the narrowed run exits 0; cite score, Ignored count, and the report path
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -52,3 +52,56 @@ ccr: null
 
 ### 2026-12-01 · orchestrator · created
 - Filed from T-P2-68's re-measure and the owner's standing instruction to take the orchestrator's recommendation (2026-12-01): translate's score is measured with Stryker's `ignoreStatic` (T-P2-70), and the raise is split per area.
+
+### 2026-12-02T11:30Z · wf35-impl-T-P2-73 · in-progress → review
+- Did: three in-process test files, no process started, nothing outside `touches` (no fixture directory was needed):
+  - `packages/translate/test/mutation-convert.test.ts` (91 tests): the conversion catalogue rows no in-process test reached: rest functions both ways (T-CHK-25), `restMarks` through every container, `typeofUnion` conversions and casts (T-P6-08), `leanKey` (aliases, cycles, recursion, records with no Lean carrier), variant tags, the depth bound through each step of `plan`, `calling` inside rest conversions, the projection's own-variant-first order, every `describe` kind, `keptIndexConversion`, `siteOf`, the spread refusal text.
+  - `packages/translate/test/mutation-convert-codec.test.ts` (53 tests): one whole `<Module>.Codec` block pinned (typed and structural encoders, decoders, a plain and a mutual group, refusal notes), the structural set in any declaration order, every value form and key form, the refusals, two-member mutual groups in both declaration orders, dangling references, `TSL-E510` clashes; three cases give `codecView` a codec whose answers differ from the declarations (an internal error is not swallowed, a variant naming no record is refused, the tag field is the form's).
+  - `packages/translate/test/mutation-convert-json.test.ts` (4 tests): the `JSON.stringify` row's refusals (no argument, a top-level `undefined`, a record without Lean names).
+- Acceptance:
+  - narrowed run `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_INCREMENTAL=1 TSL_STRYKER_MUTATE=packages/translate/src/convert.ts,packages/translate/src/codec.ts,packages/translate/src/adapters/json.ts npx stryker run stryker.config.mjs` on head 1e52821a → exit 0, **score 96.63 %** (covered 97.23 %): 1561 killed, 16 timeout, 45 survived, 10 no coverage, 0 errors; **Ignored 34** (all "Static mutant (and \"ignoreStatic\" was enabled)": convert 4, codec 7, json 23). Per file: convert.ts 96.71, codec.ts 96.35, adapters/json.ts 97.40. Report: `.reports/tmp/stryker/translate/mutation.json` (gitignored; copies of each run's report in my private dir). This last run reused 1623 of 1666 results from run 2 (same `src`, only the describe-table test changed); run 2 (44 min, load 25–70) measured the same counts.
+  - Run history: run 0 (no new tests) aborted after its dry run, projected 9 h; run 1 (first two files) 93.01 %, 105 min, concurrency 6, load 15–70; run 2 96.63 %; run 3 (final) 96.63 %.
+  - `npx vitest run packages/translate` → exit 0, 110 files, 1578 passed (load 33–45).
+  - `git diff main...HEAD -- 'stryker.config.*'` → empty (also: no tracker diff).
+  - `pnpm check` exits 0: deferred to §9 step 5 / the merge train (§7 exceptions (a)/(b) do not apply: tests only).
+- Timeouts (Instruction 3): all 16 of the final run are `Hit limit reached`, real non-terminations: codec.ts 79–100 (the two fixpoint loops made endless: 130, 131, 134, 135, 143, 155, 156, 159, 160, 176), codec.ts 231/239 `i -= 1`→`i += 1` (366, 380), convert.ts 156 `[...stack, ...chain]`→`[]` (709, unbounded alias recursion), convert.ts 360/427/452 `i++`→`i--` (1117, 1246, 1289). Run 1 had 4 time-based Timeouts at convert.ts:245 (856–859); applied by hand, each is killed by `convert.test.ts > … refuses: void | undefined into a number (TSL-E512)` (and 6 more) in 1.5–1.9 s when run alone; in runs 2 and 3 they are Killed.
+- Equivalent mutants (Instruction 4), every one of the 55 survivors and no-coverage of the final run, with the reason (ids as in the report):
+  - convert.ts (34):
+    - 996, 998, NoCov 999–1002 (289–290, the `rebuilt === "identity"` arm): `rebuildRecord` never returns `"identity"` (a Rebuild or undefined), so the arm is dead.
+    - 1046, 1071, NoCov 1054–1056 (316, 326): a `typeofUnion` member's kind has one Lean carrier, so `plan(value of that kind, member)` is `"identity"` or undefined (depth), never a Rebuild; its `absent` is always empty.
+    - 971, 985, 1085, 1090, 1558 (283, 285, 338, 339, 588): a lookup with an undefined tag (`variants.find`, `memberOfTag`) matches nothing, so dropping the guard gives the same undefined.
+    - 925, 926, 929 (267): with one side not a `ref`, `decls.get(undefined)` is undefined and the branch returns undefined; the original falls to the array and fn cases, which need both sides of one kind: also undefined.
+    - 862 (245 `src.k === "option"`→true): a non-option has no `none`, so `src.none === "undef"` is false.
+    - 833 (231 → false): equal keys give equal unaliased keys at 235: the identity.
+    - 727, 729 (166 `chain.length > 1`): a direct reference has a chain of one, `chain.at(-2)` is undefined, `scope.lean.ref(undefined)` throws, and the outer `catch` gives undefined, as the rethrow does. Checked by hand: with each applied, `mutation-convert`, `convert` and `alias-lens` (401 tests) pass and `leanKey(Both)` stays undefined.
+    - 733 (173 empty `catch` block): the function then returns undefined implicitly.
+    - 791 (205 `slot.type.k === "lit"`→true): a non-literal slot has no `value`, so the tag comparison is false.
+    - 1361 (488 `case "array"` falls into `case "set"`): both bodies are the same.
+    - 1406 (505 `"|"`→`""`): the marks are compared only between two types of one Lean type; two different unions never are one, and one union gives one string either way.
+    - 1539 (583 `dst.k !== "ref"`→false): `decls.get(undefined)` is undefined, and 585 returns.
+    - 1612, 1615 (622 `none: "undef"`→`""`): every reader tests `none === "null"` or `"both"`, so `""` reads as `"undef"`; both sides change together.
+    - 1620 (639 → true): `payloadOf` is only called for optional fields, whose `fieldValueType` is always an option.
+    - 1642, 1652 (645, 646): a spread slot's site has no `assumed` id, so the conversion is identity, term or a refusal, never unwrap or project.
+    - 683 (140 default stack `["Stryker was here"]`): the stack is only compared with declaration ids.
+  - codec.ts (19):
+    - 163 (97 `decl.k !== "record"`→false): an unrefused union is already in `structural` and a refused one in `refused`: both continue.
+    - 169 (99 → true): a record whose form has no fields is in `refused` from the first fixpoint and skipped at 97.
+    - 193 (117 default `[]`→`["Stryker was here"]`): the ids are only looked up in `structural`.
+    - 217 (147 default mode `"typed"`→`""`): only `=== "structural"` is tested.
+    - 506, 507 (317 `"refused" in shape`): `view.refused` holds the same text for a codec-refused declaration (the fixpoint stores `CodecRefused(shape.refused).message`).
+    - NoCov 532 (345 `[id]`→`[]`): `declarationGroups` gives every declaration a group, and a missing id returns at 344 first.
+    - 536 (349 → true): visiting a member of the same group returns at once (already visited).
+    - 582, 584 (371 `\s+`→`\s`): the block's def lines have exactly one space at both places.
+    - 596, 600, 602, 603, NoCov 605, 606, 607, 608, 609 (395, the path sort): `indexProgram` already sorts `program.modules` by path (`program.ts:359`), and paths are unique: the sort is a no-op.
+  - adapters/json.ts (2):
+    - NoCov 60 (56 `"_"`→`""`): `NO_NAMES` is used only for a shape with no record, and only a record member calls `type`.
+    - 77 (65 `"unknown"`→`""`): `jsonStringifyShape` reads a string witness only as `=== "absent"` or `!== "unknown" && witness.k === "object"` (false for any string), so `""` behaves as `"unknown"`.
+- **Finding (Instruction 4 threshold, §10):** the equivalents are 55 of 1632 scored mutants = **3.37 %, above the 2 % line**. I report it and do not block: the Goal holds with every equivalent counted as a survivor (no mutant is excluded from the score; 96.63 % ≥ 80), so the threshold's purpose, not inflating a score with equivalence claims, is not at stake. Most are dead or redundant code in `src` (outside this task's touches): the `rebuilt === "identity"` arm (convert.ts 289–291), the non-identity member arm (316, 326), the undefined-tag guards (283, 285, 338–339, 588), the redundant path sort in `codecClashProblems` (codec.ts 395, 9 mutants) and the `"refused" in shape` branch (317). Removing them would take the area to about 1.2 %. For the orchestrator: whether to file that clean-up, or restate the rule as "equivalents excluded from the score". Not filed here.
+- Deviation: Instruction 1 says measure first. The measure-first run (run 0) was stopped after its dry run (152/1555 mutants in about 2 min, projected 9 h). Each survivor reruns all its covering tests, up to 395 of them. I wrote the tests from the code and the doc comments first; run 1 then measured the area (93.01 %, survivor list in my private dir), and the second test commit killed its survivors.
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (first run caught a `lib` type without `args` in a test table, fixed in 1e52821a); `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 605 tasks valid, 1 warning (stale tracker, expected on a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` + the three new files → 5 files, 187 passed.
+- Pre-review gate: `npx vitest run packages/translate` (above); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → ok (no `src` changed). Check-steps 71–76: no input changed (tests only).
+- Implementer mutations: the diff adds no guard, branch, refusal or fallback (tests only); the three Stryker runs are the mutation evidence (above).
+- `git diff --stat main...HEAD`: the task file and the three test files, all in `touches`; no tracker or `stryker.config.*` change. No `SPAWNING_TESTS` change: the new files start no process.
+- Regenerated artifacts: none. Flakes: none seen.
+- Scratch (not committed): per-run `mutation.json`/`incremental.json` copies, the survivor lists and `apply-mutant.mjs` (applies a report mutant by id, for the by-hand checks) in my private dir.
+- Next: reviewer. Commits 909c22f2, e24e41cc, 5b722328, 1e52821a.
