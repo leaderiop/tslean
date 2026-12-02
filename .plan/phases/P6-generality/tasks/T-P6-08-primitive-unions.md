@@ -44,6 +44,11 @@ touches:
   - "packages/tsir/test/form-migration.test.ts"
   - "packages/tsir/test/generate-sample.mjs"
   - "packages/tsir/test/spread-calls.test.ts"
+  - "packages/front/test/alias-chains.test.ts"
+  - "packages/front/test/corpus-accounting.test.ts"
+  - "packages/front/test/externals-params.test.ts"
+  - "packages/front/test/fixtures/collection-constructor-refusals/input.ts"
+  - "packages/front/test/fixtures/expr/input.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
@@ -120,4 +125,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-02T02:45Z · wf33-impl-T-P6-08 · claimed (plan amendment, PROTOCOL §6.3)
 - touches added: `packages/tsir/test/schema.test.ts` and `packages/tsir/test/form-migration.test.ts` (their expected decoder messages spell the current version, `tsir/0.6 requires \`form\`` → `tsir/0.7`; the inventory test needs the committed sample to carry the new kind), `packages/tsir/test/generate-sample.mjs` (the sample generator gains one `typeofUnion` declaration, the schema/sample/spec change unit of EL-COMP-005 §8), `packages/tsir/test/spread-calls.test.ts` (the DRT generator's two `fc.oneof(...decl.members.map(` calls join the bounded variadic-combinator list: at most four members, one per `typeof` tag).
+
+### 2026-12-02T03:40Z · wf33-impl-T-P6-08 · in-progress (plan amendment, PROTOCOL §6.3)
+- touches added: tests and fixtures that used `string | number` as an UNMAPPABLE type, which it no longer is: `packages/front/test/fixtures/collection-constructor-refusals/input.ts` (C03.22's refused key `string | number` → `string | number[]`) and `packages/front/test/fixtures/expr/input.ts` with `packages/front/test/corpus-accounting.test.ts` (the embedded-diagnostic local `Array<string | number>` → `Array<string | number[]>`); `packages/front/test/externals-params.test.ts` (the array fallback of `...a: number[] | string[]` now lists `string | number`, as its comment says it should: it was opaque only because that union had no TSIR type); `packages/front/test/alias-chains.test.ts` (the lens-parity oracle counts a `typeofUnion` as a primitive declaration for R-Identity, as `primitiveDeclaration` now does).
 
