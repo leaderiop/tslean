@@ -18,3 +18,5 @@ export { a }
 export { b }
 a + b; b + a
 export function useI(i: I): number { return i.p + i.q }
+export interface J { p: number }
+export interface J { [k: string]: number }

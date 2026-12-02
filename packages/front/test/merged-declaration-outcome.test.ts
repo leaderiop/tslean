@@ -56,6 +56,8 @@ describe("one outcome row per declaration id (T-P6-38)", () => {
     expect(row(outcomes, input("C", "t"))).toEqual(["refused", ["TSL-E121"]])
     expect(row(outcomes, input("N"))).toEqual(["refused", ["TSL-E242"]])
     expect(row(outcomes, input("T", "t"))).toEqual(["typeOnly", []])
+    // The type collection refuses the merged interface at each part; the row is refused with it.
+    expect(row(outcomes, input("J", "t"))).toEqual(["refused", ["TSL-E104"]])
   })
 
   it("two module-level statements on one line have one row", async () => {
