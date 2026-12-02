@@ -3,7 +3,7 @@ id: T-TRK-41
 title: "Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a)"
 phase: TRK
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf33-impl-T-TRK-41
 claimed_at: 2026-12-02T00:37:40Z
 size: S
