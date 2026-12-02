@@ -228,15 +228,15 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "globalThis.isNaN": pureFirst("TsLean.JsNum.isNaN"),
   "globalThis.isFinite": pureFirst("TsLean.JsNum.isFinite"),
   // The conversions called without `new`, by the argument's primitive kind (the form's own `conversionKind`).
-  "globalThis.String": conversion("String", { num: ["TsLean.JsString.ofNum", true], str: ["_root_.id", false], bool: ["TsLean.JsString.ofBool", false] }),
-  "globalThis.Number": conversion("Number", { num: ["_root_.id", false], str: ["TsLean.JsNum.ofJsString", true], bool: ["TsLean.JsNum.ofBool", false] }),
-  "globalThis.Boolean": conversion("Boolean", { num: ["TsLean.JsNum.toBool", false], str: ["TsLean.JsString.toBool", false], bool: ["_root_.id", false] }),
+  "globalThis.String": primitiveConversionRow("String", { num: ["TsLean.JsString.ofNum", true], str: ["_root_.id", false], bool: ["TsLean.JsString.ofBool", false] }),
+  "globalThis.Number": primitiveConversionRow("Number", { num: ["_root_.id", false], str: ["TsLean.JsNum.ofJsString", true], bool: ["TsLean.JsNum.ofBool", false] }),
+  "globalThis.Boolean": primitiveConversionRow("Boolean", { num: ["TsLean.JsNum.toBool", false], str: ["TsLean.JsString.toBool", false], bool: ["_root_.id", false] }),
 }
 
 /** A global conversion (`String(x)`, `Number(x)`, `Boolean(x)`): the Lean function, and whether it is fallible, per primitive
  * kind of the argument. The kind is read with the catalogue's `conversionKind`, the decision the form accepted the call
  * with; without the program's types (a checker-less caller) only the structural kinds are read. */
-function conversion(name: string, byKind: { readonly [K in "num" | "str" | "bool"]: readonly [string, boolean] }): FacadeRow {
+function primitiveConversionRow(name: string, byKind: { readonly [K in "num" | "str" | "bool"]: readonly [string, boolean] }): FacadeRow {
   return {
     names: [...new Set(Object.values(byKind).map(([fn]) => fn))],
     emit: (call) => {

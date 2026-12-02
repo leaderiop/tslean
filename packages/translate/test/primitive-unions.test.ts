@@ -10,7 +10,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
  * constructor per `typeof` kind; `typeof` tests, `switch (typeof x)`, strict equality, truthiness and the conversions into
  * and between such unions agree with Node. Each row runs the fixture function in Node (this process imports the fixture)
  * and becomes a `#guard` on the emitted Lean, through the real compiler. The two census shapes are here: the
- * compare-versions `forceType` comparison (`orderByKind`; `forceType` itself calls the ES global `String`, TSL-E213, T-P6-18)
+ * compare-versions `forceType` comparison (`orderByKind`; `forceType` itself calls the ES global `String` on the union, TSL-E219, T-P6-18)
  * and the zod issue `path: (string | number)[]` field (`issuePathLength`, `joinPath`). */
 
 const REL = "packages/front/test/fixtures/primitive-unions/input.ts"
@@ -57,9 +57,9 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   isBig: { params: ["NBig"], result: "bool" },
 }
 
-/** Refused: each needs a kind the static type does not fix (or, for `forceType`, the unmodelled ES global `String`). */
+/** Refused: each needs a kind the static type does not fix (`forceType`: `String(a)` of the union, T-P6-18). */
 const REFUSED: Readonly<Record<string, string>> = {
-  forceType: "TSL-E213",
+  forceType: "TSL-E219",
   prefixed: "TSL-E219",
   templated: "TSL-E219",
   less: "TSL-E212",
