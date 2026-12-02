@@ -54,3 +54,12 @@ T-P6-29 froze the last rows of luxon and compare-versions in a `RETIRED` constan
 - Load during the runs: `cat /proc/loadavg` 16.41 18.60 25.34.
 - Open: none.
 
+
+### 2026-12-02T01:45Z · wf33-rev-T-P6-40 · review → review (approved (train))
+- §9.1: diff = task file, `tests/census-generality.test.ts` (+30), `vitest.config.ts` (+1, `SPAWNING_TESTS` membership only, inside touches per §8, not §7 exception (b)). Matches the Goal; the `git show` choice is justified (repo not shallow: `git rev-parse --is-shallow-repository` → false; `git cat-file -t 11abcc5b` → commit). Tracker diff vs main: empty. Deviation (the config entry) accepted: without it rule (d) fails, and §8 makes it no touch.
+- §9.2 acceptance re-run: `npx vitest run tests/census-generality.test.ts tests/vitest-projects.test.ts` → 2 files, 44 passed; `npx vitest run --project spawning tests/census-generality.test.ts` → 37 passed.
+- §9.3 independent mutations of `RETIRED` (each alone, reverted; run with `-t "is the census of 11abcc5b whole"`): `summary.valueTranslationRate` 0.8947→0.8948 killed; luxon `translation.types.refused` 0→1 killed; compare-versions `problem` null→undefined killed; luxon added `extra: undefined` killed; zod added `foo: 1` killed; `retiredLibraries` order swapped killed; `commit` 11abcc5b→11abcc5c killed; luxon `translation` key reorder survives (equivalent: object key order is not data; the renderer reads fields by name). Test mutations: `toStrictEqual`→`toEqual` with luxon `extra: undefined` survives, so `toStrictEqual` is load-bearing and its loss is detected by that probe; expectation `libraries` sliced to 2 rows → killed.
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 603 tasks valid (2 warnings: other tasks' overlap, stale tracker on a branch by design).
+- §9.5 rebase onto main 087211be: already up to date. R4: no regenerated artifact listed. Pre-merge gate: no `packages/<pkg>` in the diff, no check-step input changed; `npx vitest run tests/vitest-projects.test.ts tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → 3 files, 48 passed. Full `pnpm check` left to the merge train (§9.1). Load: 13.41 16.64 23.93.
+- Verdict: approved (train)
+- train: ready
