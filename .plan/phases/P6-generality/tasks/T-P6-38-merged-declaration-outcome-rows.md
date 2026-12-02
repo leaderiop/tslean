@@ -3,9 +3,9 @@ id: T-P6-38
 title: "Merged and redeclared module declarations give several outcome rows with one id; then assert outcome ids unique program-wide"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf34-impl-T-P6-38
+claimed_at: 2026-12-02T01:41:40Z
 size: M
 priority: normal
 depends_on: [T-P6-36]
