@@ -3,7 +3,7 @@ id: T-P6-21
 title: "A union of number literal types (`0 | 1 | -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 \"non-string literal union has no enum form\""
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf36-impl-T-P6-21
 claimed_at: 2026-12-02T13:28:25Z
 size: S
@@ -32,7 +32,7 @@ ccr: null
 
 # T-P6-21 — A union of number literal types maps to the number model
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from a probe of generality library A: `TSL-E103` *non-string literal union has no enum form in v0*. Not in the census: masked by the first refusal of each comparator of compare-versions (the census counts a declaration's first refusal).
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -130,3 +130,15 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 - Open: none filed. The Goal's corpus payoff is blocked elsewhere. compare-versions `compareStrings` is blocked by TSL-E230 (destructuring, T-P6-19) and `compareSegments` by its `string | string[]` parameter (T-P6-22). `0 | -0` is one literal `0` on the checker, so that Pitfall does not arise.
 - Next: reviewer runs §9. Its full gate ticks the `pnpm check` line.
 
+
+### 2026-12-02T16:20Z · wf36-rev-T-P6-21 · review → in-progress (changes requested)
+- Reviewed: 10b49a2e (base main e291159a). Tracker diff vs main empty; every changed file is in `touches` (the `vitest.config.ts` hunk is a `SPAWNING_TESTS` entry only, §8). Deviations 1–3 accepted: the front suite (with `bigFee`) and the moved rows are consistent with `1 | 2` now mapping to `num`.
+- Acceptance re-run: `npx vitest run packages/front/test/number-literal-unions.test.ts packages/translate/test/number-literal-unions.test.ts tests/vitest-projects.test.ts` → 15 passed; `node scripts/tsl-census.mjs --corpus generality` → 0, tree unchanged (byte-identical to the committed census); `--check` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 0 (51 identical).
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (stale-tracker warning only).
+- Reviewer probes (throwaway extract + translate of a scratch fixture): narrowed return of `x: 1 | 2`, exhaustive `switch` with no default (falls to `failModel unsupported`, as for a string enum), `typeof x`, comparator lambda in `sort`, generic `T extends 1 | 2` all extract/translate as on a number; numeric discriminated union `{k:1}|{k:2}` stays TSL-E103, `1 | 2 | {a:number}` TSL-E117, `1 | 2 | unique symbol` TSL-E103.
+- Reviewer mutations (packages/front/src/types.ts): guard `tag === "number"` → `"string"` → killed (number-literal-unions + 2 primitive-unions tests); `return { k: "num" }` → the first member's own mapping → killed (3 tests); **`rest.every(numberLiteralMember)` → `rest.some(...)` → SURVIVES** the two new test files, primitive-unions.test.ts and the whole `npx vitest run packages/front` (115 files, 7493 passed). The mutant is unsound and reachable: `mixObj(x: 1 | 2 | { readonly a: number })`, `mixOneObj(x: 1 | { a: number })` and `mixSym(x: 1 | 2 | typeof sym)` extract with `x : TsLean.JsNum`, and `typeof x === "number" ? x : x.a` translates to `if true then x else x.a`.
+- Findings (fix, then re-request review):
+  - [ ] Add a test that kills `every` → `some` in the T-P6-21 branch of `mapUnion`: number literal members mixed with a non-primitive member stay refused with their existing codes, e.g. fixture rows `x: 1 | 2 | { readonly a: number }` → TSL-E117 (and `1 | { readonly a: number }` → TSL-E117), `x: 1 | 2 | typeof uniqueSym` → TSL-E103, asserted in `packages/front/test/number-literal-unions.test.ts`. Record the mutation and its killing test in the handoff.
+  - [ ] (optional) a number literal mixed with a numeric enum member (`E.A | 3`, ambient enum) stays refused, so the `every` condition is pinned on the enum side too.
+- Not run: §9 step 5 (pre-merge gate) — the outcome is not approve.
+- baseline-only: n/a (no full run)
