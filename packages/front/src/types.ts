@@ -1675,9 +1675,13 @@ function mapUnion(
 }
 
 /** The `typeof` kind of a union member when it is a primitive or a literal of one (`stringLike` holds template literal
- * and string-mapped types too: they map, or refuse, with their group). */
+ * and string-mapped types too: they map, or refuse, with their group). A member of a TypeScript `enum` has none: an
+ * enum's members map by the enum's own rules (a string enum is one `enum` declaration, a mixed or numeric one is refused
+ * `TSL-E114`), which this union must not bypass, even when the refused-enum check above could not read the member's
+ * owner (a contained checker panic, T-CHK-04). */
 function primitiveKind(ctx: TypeMapContext, part: CheckerType): TypeofTag | undefined {
   const facts = ctx.adapter.typeFacts(part)
+  if (facts.has("enum")) return undefined
   if (facts.has("stringLike")) return "string"
   if (facts.has("numberLike")) return "number"
   if (facts.has("bigintLike")) return "bigint"
@@ -1710,7 +1714,8 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
     if (isDiagnostic(member)) return member
     const isEnum = (id: TypeId): boolean => caches(ctx).decls.get(id)?.k === "enum"
     if (typeofTagOfMember(member, isEnum) !== tag) {
-      return typeDiagnostic(ctx, "TSL-E103", at, `the ${tag} members of ${parts.map((p) => ctx.adapter.typeText(p)).join(" | ")} map to no ${tag} type`)
+      // Defensive (each kind's parts map to that kind by the rules above); no checker read, so no panic site.
+      return typeDiagnostic(ctx, "TSL-E103", at, `the ${tag} members of a union of primitive members map to no ${tag} type`)
     }
     members.push(member)
   }

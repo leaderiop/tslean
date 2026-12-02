@@ -5,9 +5,9 @@ export type Lit = "a" | "b"
 export type Lit3 = "a" | "b" | "c"
 export enum Dir { Up = "up", Down = "down" }
 
-// C03.22: the constructed type is one the mapper refuses (a `string | number` key).
-export const mapWiderKeyEmpty = (): number => new Map<string | number, number>().size
-export const mapWiderKeyCopy = (m: ReadonlyMap<string, number>): number => new Map<string | number, number>(m).size
+// C03.22: the constructed type is one the mapper refuses (a `string | number[]` key: no tag, and not of primitive kinds).
+export const mapWiderKeyEmpty = (): number => new Map<string | number[], number>().size
+export const mapWiderKeyCopy = (m: ReadonlyMap<string, number>): number => new Map<string | number[], number>(m).size
 
 // C03.23: an array whose element type is not the constructed Set's.
 export const setOptionalFromNums = (nums: readonly number[]): number => new Set<number | undefined>(nums).size

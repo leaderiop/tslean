@@ -776,7 +776,8 @@ describe("front lowering reads the declaration lens (T-SRC-05)", () => {
           const table = new Map(decls)
           const oraclePrimitive = (id: string): boolean => {
             const resolved = resolveDecl({ k: "ref", decl: id as TypeId }, table)
-            if (resolved !== undefined) return resolved.k === "enum"
+            // A string enum, and a union of primitive members (compared by kind, then value: T-P6-08).
+            if (resolved !== undefined) return resolved.k === "enum" || resolved.k === "typeofUnion"
             const type = unaliased({ k: "ref", decl: id as TypeId }, table)
             return type.k !== "ref" && isPrimitiveIdentityType(type, { isEnumDecl: oraclePrimitive })
           }
@@ -795,7 +796,7 @@ describe("front lowering reads the declaration lens (T-SRC-05)", () => {
     }
     expect(failures).toEqual([])
     expect(compared).toBeGreaterThan(100)
-    expect([...kinds].sort()).toEqual(["alias", "enum", "record", "union"])
+    expect([...kinds].sort()).toEqual(["alias", "enum", "record", "typeofUnion", "union"])
     // The lens predicate used above is the one the front shares: a smoke check that it is the real function.
     expect(isPrimitiveType({ k: "str" })).toBe(true)
   }, 300_000)

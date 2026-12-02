@@ -59,6 +59,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   less: "TSL-E212",
   negated: "TSL-E212",
   nullable: "TSL-E123",
+  enumOrNumber: "TSL-E103",
 }
 
 const SN_VALUES: readonly (string | number)[] = ["a", "", "1", 0, 1, -7, Number.NaN, Number.POSITIVE_INFINITY]

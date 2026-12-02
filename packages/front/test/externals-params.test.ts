@@ -234,8 +234,10 @@ describe("external rest exactness and one entry per id (T-CHK-19, C09.16, C09.17
     for (const name of ["unionSameElemRest", "unionMixedRest", "unionBrandedRest"]) {
       expect({ name, params: entry(name)?.params }).toEqual({ name, params: opaqueList(name) })
     }
-    // a union of plain arrays has no tuple member: the fallback is the exact answer
-    expect(entry("unionArraysRest")?.params).toEqual(opaqueList("unionArraysRest"))
+    // a union of plain arrays has no tuple member: the fallback is the exact answer, the list of the union of the element
+    // types (`number[] | string[]` lists `string | number`, a union of primitive members since T-P6-08; it was opaque while
+    // that union had no TSIR type)
+    expect(entry("unionArraysRest")?.params).toEqual([{ k: "array", elem: { k: "ref", decl: "t:input.ts#StringOrNumber" }, readonly: false }])
     expect(entry("unionArrayRoRest")?.params).toEqual([{ k: "array", elem: num, readonly: false }])
   })
 

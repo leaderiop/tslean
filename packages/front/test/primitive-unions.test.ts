@@ -105,5 +105,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
     expect(codes.get("negated")).toEqual(["TSL-E212"])
     // `null` and `undefined` together keep TSL-E123; the union of the other members is not the reason.
     expect(codes.get("nullable")).toEqual(["TSL-E123"])
+    // A TypeScript `enum`'s members follow the enum's rules: `Dir | number` is not a union of primitive members.
+    expect(codes.get("enumOrNumber")).toEqual(["TSL-E103"])
   })
 })

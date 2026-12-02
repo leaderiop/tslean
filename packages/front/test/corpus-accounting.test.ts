@@ -102,7 +102,7 @@ describe("record literals through the whole pipeline (T-P0-24)", () => {
     for (const name of ["twoSpreads", "propBeforeSpread", "optMerge", "condSpread"]) expect(byName(name), `${name} was lowered`).toBeDefined()
     expect(byName("undefSpread")).toBeUndefined()
     expect(byName("maybeSpread")).toBeUndefined()
-    // A local of an unmappable declared type (`Array<string | number>`) is refused by the
+    // A local of an unmappable declared type (`Array<string | number[]>`) is refused by the
     // embedded-diagnostic net; it was previously lowered with a diagnostic-shaped type in the IR
     // (this is why `ownership-local`'s `buildTails` fixture was narrowed to `Array<number>`).
     expect(byName("mixedLocal")).toBeUndefined()
