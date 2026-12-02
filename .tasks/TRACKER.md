@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 36 | 0 | 42 | 83 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 96 % |
+| [FLOW](epics/FLOW/README.md) | 1 | 2 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 96 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 97 % |
 | [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 15 | 1 | 0 | 0 | 0 | 0 | 242 | 0 | 258 | 96 % |
+| **all** | 14 | 2 | 0 | 0 | 0 | 0 | 242 | 0 | 258 | 96 % |
 
 Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M = 1½, L = 4).
 
@@ -27,9 +27,7 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-| ID | Task | Pri | Size | Lane | Fulfils |
-|---|---|---|---|---|---|
-| [T-FLOW-37](epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) |  | S | translate | — |
+_None._
 
 ## 3. External waits
 
@@ -320,7 +318,7 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M 
 | C10.21 | **Coverage (loud).** A function with 12 or more sequential `while` loops (`while (s < k) … | T-OUT-24 (`done`) | closed |
 | C10.22 | **Documentation.** Spec 008's `TSL-E500` trigger list does not name the function-body dep… | T-OUT-25 (`done`) | closed |
 | C10.23 | **Coverage (located refusal).** A numeric `switch` of 67 or more cases (`switch (x) { cas… | T-OUT-26 (`done`) | closed |
-| C10.24 | **Decision drift (structural; no wrong output).** D-05 Decision 6 says "No test builds a … | T-FLOW-37 (`todo`) | open |
+| C10.24 | **Decision drift (structural; no wrong output).** D-05 Decision 6 says "No test builds a … | T-FLOW-37 (`claimed`) | open |
 | C11.1 | Four ownership helpers decide differently which subexpressions pass a value through: `isA… | T-FLOW-10 (`done`), T-SRC-03 (`done`), T-SRC-04 (`done`) | closed |
 | C11.2 | The set of primitive type kinds is declared four times. | T-SRC-02 (`done`) | closed |
 | C11.3 | TSIR alias, record and field lookups are duplicated: `exact.ts` (`unaliased`, `recordOf`,… | T-SRC-01 (`done`), T-SRC-02 (`done`) | closed |
@@ -495,7 +493,7 @@ T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-FLOW-34](epics/FLOW/tasks/T-FLOW-34-recursive-constraint-taken-apart.md) | A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation | `done` | wf17-impl-T-FLOW-34 | M | soundness | W39 | T-FLOW-29, T-FLOW-33 | D-02, D-09 | C01.28 | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` | `done` | wf16-impl-T-FLOW-35 | S |  | W42 | T-BLT-35 | D-02 | C01.29 | — |
 | [T-FLOW-36](epics/FLOW/tasks/T-FLOW-36-mapped-index-argument-against-parameter-properties.md) | R7 relates a mapped record argument against every member of an index-signature parameter, not its index signatures alone (`{ a: [1, 2] }` into `{ readonly a?: Len; readonly [k: string]: unknown }`) | `done` | wf17-impl-T-FLOW-36 | S | soundness | W40 | T-FLOW-33, T-FLOW-34 | D-02, D-09 | C01.30 | — |
-| [T-FLOW-37](epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) | `todo` | — | S |  | W0 | T-P6-08, T-P6-14, T-P0-36 | D-05 | C10.24 | — |
+| [T-FLOW-37](epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) | `claimed` | wf37-impl-T-FLOW-37 | S |  | W0 | T-P6-08, T-P6-14, T-P0-36 | D-05 | C10.24 | — |
 | [T-FLOW-EXIT](epics/FLOW/tasks/T-FLOW-EXIT-flow-exit.md) | Close FLOW: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `todo` | — | S |  | W46 | T-FLOW-01, T-FLOW-02, T-FLOW-03, T-FLOW-04, T-FLOW-05, T-FLOW-06, T-FLOW-07, T-FLOW-08, T-FLOW-09, T-FLOW-10, T-FLOW-11, T-FLOW-12, T-FLOW-13, T-FLOW-14, T-FLOW-15, T-FLOW-16, T-FLOW-17, T-FLOW-18, T-FLOW-19, T-FLOW-20, T-FLOW-21, T-FLOW-22, T-FLOW-23, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-FLOW-29, T-FLOW-30, T-FLOW-31, T-FLOW-32, T-FLOW-33, T-FLOW-34, T-FLOW-35, T-FLOW-36, T-FLOW-37 | D-02, D-03, D-09, D-10 | — | — |
 
 ### [REF — Declaration reference graph](epics/REF/README.md)

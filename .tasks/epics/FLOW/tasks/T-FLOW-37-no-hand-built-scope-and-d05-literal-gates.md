@@ -3,9 +3,9 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf37-impl-T-FLOW-37
+claimed_at: 2026-12-02T20:37:20Z
 size: S
 priority: normal
 depends_on: [T-P6-08, T-P6-14, T-P0-36]
