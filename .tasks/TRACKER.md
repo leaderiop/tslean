@@ -11,7 +11,7 @@
 | [FLOW](epics/FLOW/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 37 | 98 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 97 % |
-| [VAL](epics/VAL/README.md) | 0 | 1 | 0 | 0 | 0 | 0 | 9 | 0 | 10 | 97 % |
+| [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
 | [NAME](epics/NAME/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [RUN](epics/RUN/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 13 | 0 | 15 | 96 % |
 | [PIPE](epics/PIPE/README.md) | 2 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 12 | 90 % |
@@ -19,9 +19,9 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 1 | 0 | 0 | 0 | 0 | 0 | 26 | 0 | 27 | 98 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 16 | 2 | 0 | 0 | 0 | 0 | 239 | 0 | 257 | 96 % |
+| **all** | 16 | 1 | 0 | 0 | 0 | 0 | 240 | 0 | 257 | 96 % |
 
-Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 12 agent-days (S = ½, M = 1½, L = 4).
+Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 11.5 agent-days (S = ½, M = 1½, L = 4).
 
 ## 2. Eligible now
 
@@ -376,7 +376,7 @@ Sizes: S = 154, M = 80, L = 23 · remaining effort ≈ 12 agent-days (S = ½, M 
 - **W41** — T-BLT-35 ✓
 - **W42** — T-TRK-16 ✓, T-FLOW-35 ✓, T-OUT-23 ✓
 - **W43** — T-BLT-21 ✓, T-VAL-08 ✓, T-OUT-24 ✓
-- **W44** — T-TRK-29 ✓, T-FLOW-31 ✓, T-VAL-EXIT, T-OUT-26 ✓
+- **W44** — T-TRK-29 ✓, T-FLOW-31 ✓, T-VAL-EXIT ✓, T-OUT-26 ✓
 - **W45** — T-TRK-41, T-FLOW-32, T-OUT-EXIT
 - **W46** — T-FLOW-EXIT, T-BLT-37
 - **W47** — T-BLT-EXIT
@@ -559,7 +559,7 @@ T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-VAL-07](epics/VAL/tasks/T-VAL-07-throw-values-admit-tuples.md) | throw-values: tuple throws are encoded and compared with Node, not refused (update the T-VAL-05 fixture and test after T-CHK-06) | `done` | impl-T-VAL-07 | S |  | W31 | T-VAL-05, T-CHK-06, T-PIPE-07 | D-04 | C04.8 | — |
 | [T-VAL-08](epics/VAL/tasks/T-VAL-08-translator-alias-walks-through-lens.md) | The translator's alias-chain walks read declarations through the lens; the alias deletion check is restated as an allowlist | `done` | wf23-impl-T-VAL-08 | M |  | W43 | T-VAL-05, T-VAL-07, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-FLOW-24, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-28, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36 | D-04, D-10 | C04.9 | — |
 | [T-VAL-09](epics/VAL/tasks/T-VAL-09-deletion-grep-residues.md) | The D-04 deletion grep returns nothing: SENTINEL_SPELLINGS is renamed in tsir/value.ts and the 'retype' pattern no longer collides with the front's retyped | `done` | wf2-impl-T-VAL-09 | S |  | W32 | T-VAL-05, T-VAL-07 | D-04, D-09 | C04.10 | — |
-| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf31-impl-T-VAL-EXIT | S |  | W44 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07, T-VAL-08, T-VAL-09 | D-04, D-09, D-10 | — | — |
+| [T-VAL-EXIT](epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `done` | wf31-impl-T-VAL-EXIT | S |  | W44 | T-VAL-01, T-VAL-02, T-VAL-03, T-VAL-04, T-VAL-05, T-VAL-06, T-VAL-07, T-VAL-08, T-VAL-09 | D-04, D-09, D-10 | — | — |
 
 ### [NAME — Lean spelling of a reference](epics/NAME/README.md)
 

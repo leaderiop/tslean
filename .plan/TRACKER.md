@@ -426,4 +426,3 @@ Sizes: S = 133, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-TRK-41](../.tasks/epics/TRK/tasks/T-TRK-41-qadi-e2e-census-at-pin.md) | Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a) | `claimed` | wf33-impl-T-TRK-41 | `.reports/tsl/census/qadi-e2e.json` |
-| [T-VAL-EXIT](../.tasks/epics/VAL/tasks/T-VAL-EXIT-val-exit.md) | Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms | `claimed` | wf31-impl-T-VAL-EXIT | `.tasks/reports/VAL-exit.md`, `.plan/GLOSSARY.md` |
