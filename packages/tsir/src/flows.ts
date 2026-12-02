@@ -32,11 +32,23 @@ export type FlowRule =
   | "place" // assign.value → the place's type (local's declared type · a field place's record slot · an index place's element)
   | "result" // return.value; a lambda's expression body → the enclosing result (own fn result, or inherited when the lambda's type is not fn)
   | "thrown" // throw.value → the enclosing function's declared thrown type (lambdas inherit it)
-  | "self" // cond.then / cond.else, logic.r, logic.l (declines when op = "and"), assumeCast.arg → the parent's own `type`
+  | "self" // cond.then / cond.else, logic.r, logic.l (under "and" only when `logicLeftFlows`), assumeCast.arg → the parent's own `type`
   | "castTo" // assumeCast.arg → its `to` when it differs from `type` (a second, check-only site on the same value)
   | "slot" // ExprField.value of object / spreadUpdate / spreadMerge-props → the record slot (optional slot: Option T)
   | "element" // ArrayItem "item".value → element (tuple: position); ArrayItem "spread".value → the array type itself
   | "parameter" // call.args → same-program / local function value params; libCall / extCall args → LibraryFlowFacts or an opaque site
+
+/** Whether the left operand of a `logic` node is a flow site (`self` rule, target the node's own `type`; T-FLOW-32,
+ * C01.26, D-02). `a || b` and `a ?? b` yield `a` itself when it is truthy / present, so it always lands at the result.
+ * `a && b` yields `a` only when it is falsy (ECMA-262 §13.13.1): a non-boolean falsy value (`0`, `""`, `NaN`) is not
+ * one constant, so the left operand of `and` is no flow, EXCEPT a `boolean` one (or a boolean literal) under a
+ * non-boolean result (`c && p`, `p: boolean | undefined`): its falsy value is exactly `false`, which lands at the result.
+ * The translator reads this to know the type the left operand landed at (`expr.ts#valueLogic`). */
+export function logicLeftFlows(logic: { readonly op: "and" | "or" | "nullish"; readonly l: { readonly type: TsirType }; readonly type: TsirType }): boolean {
+  return logic.op !== "and" || (isBooleanType(logic.l.type) && !isBooleanType(logic.type))
+}
+
+const isBooleanType = (type: TsirType): boolean => type.k === "bool" || (type.k === "lit" && typeof type.value === "boolean")
 
 export const FLOW_RULES: readonly FlowRule[] = ["declared", "place", "result", "thrown", "self", "castTo", "slot", "element", "parameter"]
 
@@ -621,8 +633,8 @@ class Enumeration {
       case "thrown":
         return site(ctx.thrown)
       case "self":
-        // `a && b` yields `a` only when it is falsy, a primitive: the left operand of `and` is no flow.
-        if (table === "expr" && kind === "logic" && field === "l" && entry.op === "and") return []
+        // `a && b` yields `a` only when it is falsy: the left operand of `and` is a flow only when that is `false` (`logicLeftFlows`).
+        if (table === "expr" && kind === "logic" && field === "l" && !logicLeftFlows(entry as unknown as Extract<TsirExpr, { readonly k: "logic" }>)) return []
         return site(entry.type as TsirType)
       case "castTo": {
         const to = entry.to as TsirType

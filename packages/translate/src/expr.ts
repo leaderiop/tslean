@@ -1,4 +1,4 @@
-import { fieldValueType, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
+import { fieldValueType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -500,13 +500,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
       const consumesOption = (expr.op === "nullish" || expr.op === "or") && expr.l.type.k === "option" && expr.type.k !== "option"
+      const consumedAt: TsirType | undefined = consumesOption ? { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } : undefined
       // Operands of `||` / `&&` over values that are not booleans must be values of the result's type, or the
       // expression has no single Lean carrier (`0 || ""`): that refusal is `TSL-E500`, not a missing conversion.
       const valueOperands = expr.op !== "nullish" && !(isBoolType(expr.l.type) && isBoolType(expr.r.type))
       let l: Emission
       let r: Emission
       try {
-        l = emitExpr(expr.l, ctx, consumesOption ? { to: { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } } : {})
+        l = emitExpr(expr.l, ctx, consumedAt === undefined ? {} : { to: consumedAt })
         r = emitExpr(expr.r, ctx)
       } catch (error) {
         if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
@@ -531,7 +532,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           doc: ident(bound.name),
         }
       }
-      if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, ctx)
+      // T-FLOW-32: the type the left operand LANDED at: the `Option` it is consumed as, else its flow site's target (the
+      // result's type, `logicLeftFlows`), else its own type (the left operand of a non-boolean `&&` is no flow).
+      const landed = consumedAt ?? (logicLeftFlows(expr) ? expr.type : expr.l.type)
+      if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, landed, ctx)
       return boolLogic(expr.op, l, r, ctx)
     }
     case "cond": {
@@ -1284,27 +1288,27 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
  * of an operand, not a boolean. `a || b` is `a` when `a` is truthy, else `b`;
  * `a && b` is `b` when `a` is truthy, else `a`; `b` is evaluated only on the
  * path that reaches it. The left value is bound once (`let or_l_N := a`) and
- * tested with {@link truthiness}. Both operands must have the result's Lean
- * type, except `a || b` with an optional `a` whose payload has it (`x || 0`
- * for `x: number | undefined`): a truthy `a` is present, so it is unwrapped
- * (a model failure if not, never a wrong value). Any other shape (`0 || ""`,
- * a union result) has no single carrier and is refused. */
-function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, ctx: DeclarationScope): Emission {
+ * tested with {@link truthiness} at `landed`, the type it was emitted at.
+ * Both operands must have the result's Lean type, except `a || b` with an
+ * optional `a` whose payload has it (`x || 0` for `x: number | undefined`): a
+ * truthy `a` is present, so it is unwrapped (a model failure if not, never a
+ * wrong value). Any other shape (`0 || ""`, a union result) has no single
+ * carrier and is refused. */
+function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, landed: TsirType, ctx: DeclarationScope): Emission {
   // Both operands were converted to the result's type at their flow sites (`emitExpr`): a pair with no single
   // carrier never gets here. An optional `a` of `a || b` lands at `Option` of the result and is unwrapped below.
   const optionL = expr.op === "or" && expr.l.type.k === "option" && expr.type.k !== "option"
-  // `a && b` yields `a` itself when it is falsy: the left operand is no flow site, so it must already be a value of
+  // `a && b` yields `a` itself when it is falsy. Its left operand is a flow site only when that value is `false`
+  // (`logicLeftFlows`, T-FLOW-32: `c && p`, converted there to the result); otherwise it must already be a value of
   // the result's Lean type.
-  if (expr.op === "and" && tyOf(expr.l.type, ctx) !== tyOf(expr.type, ctx)) {
+  if (expr.op === "and" && tyOf(landed, ctx) !== tyOf(expr.type, ctx)) {
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
   const left = ctx.names.fresh(`${expr.op}_l`)
-  // T-BLT-32: `c || p` with a `boolean` `c` and an optional result: `c` landed at its flow site as the result's
-  // `Option Bool` (`some c`), so the binding is tested as that value (`some v => v`, i.e. `c` itself) and is the
-  // result exactly when `c` is `true` (ECMA-262 §13.13: a truthy Bool is `true`). Testing it at `c`'s own `bool` type
-  // would put an `Option Bool` in an `if` (C03.39). The `&&` analogue has no flow site for `c` (refused above).
-  const boolLeftOr = expr.op === "or" && isBoolType(expr.l.type) && expr.type.k === "option"
-  const test = truthiness(left, boolLeftOr ? expr.type : expr.l.type, ctx)
+  // The binding is tested at the type it landed at, not its TSIR type: `c || p` / `c && p` with a `boolean` `c` and an
+  // optional result bind `some c` (T-BLT-32, T-FLOW-32: `some v => v`, i.e. `c`; a truthy Bool is `true`, a falsy one
+  // `false`, ECMA-262 §13.13), and `n || p` binds `some n` (an `Option JsNum`, never a `JsNum` pattern over it, C01.26).
+  const test = truthiness(left, landed, ctx)
   if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
   const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
   if (!optionL && r.bindings.length === 0) {

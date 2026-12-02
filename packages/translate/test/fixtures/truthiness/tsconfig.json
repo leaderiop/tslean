@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts", "bool-and-option.ts"]
+  "files": ["input.ts"]
 }

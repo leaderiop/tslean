@@ -49,7 +49,7 @@ export function whileNum(n: number): number {
 
 // T-BLT-32: `||` with a `boolean` left operand and a `boolean | undefined` right operand (ECMA-262 §13.13): `c || p`
 // is `true` when `c`, else `p`; `p` is evaluated only on the path that reaches it. The option-first shapes are
-// controls, emitted as before. The `&&` analogue is refused by kind (`bool-and-option.ts`, T-FLOW-32).
+// controls, emitted as before.
 export function orIf(c: boolean, p: boolean | undefined): number {
   if (c || p) return 1
   return 0
@@ -62,3 +62,16 @@ export const optAndBool = (p: boolean | undefined, c: boolean): boolean | undefi
 export const optAndOpt = (p: boolean | undefined, q: boolean | undefined): boolean | undefined => p && q
 // The right operand faults the model (`x + 0.5` is a value-erased fraction): it must run only on the path that reaches it.
 export const shortOr = (c: boolean, x: number): boolean | undefined => c || (x + 0.5 > 1 ? true : undefined)
+
+// T-FLOW-32: `c && p` is `p` when `c`, else `false` itself, which lands at the optional result (the left operand's flow
+// site); `p` is evaluated only when `c`. And `n || p` with a `number` `n` and a `number | undefined` result: `n` lands
+// at the result as `some n`, so it is tested at that type.
+export function andIf(c: boolean, p: boolean | undefined): number {
+  if (c && p) return 1
+  return 0
+}
+export const andVal = (c: boolean, p: boolean | undefined): boolean | undefined => c && p
+export const andCoal = (c: boolean, p: boolean | undefined): boolean => (c && p) ?? false
+export const shortAnd = (c: boolean, x: number): boolean | undefined => c && (x + 0.5 > 1 ? true : undefined)
+export const numOrOpt = (n: number, p: number | undefined): number | undefined => n || p
+export const strOrOpt = (s: string, p: string | undefined): string | undefined => s || p

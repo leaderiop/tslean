@@ -308,7 +308,7 @@ describe("context inheritance (C01.2: computed only here)", () => {
 describe("logic, cond and assumeCast (self / castTo)", () => {
   const logic = (op: "and" | "or" | "nullish", l: TsirExpr, r: TsirExpr): TsirExpr => ({ k: "logic", op, l, r, type: STR, span })
 
-  it("logic.l is a site for or and nullish and not for and; logic.r always is", () => {
+  it("logic.l is a site for or and nullish and not for a non-boolean and; logic.r always is", () => {
     for (const op of ["or", "nullish"] as const) {
       const l = leaf()
       const r = leaf()
@@ -322,6 +322,27 @@ describe("logic, cond and assumeCast (self / castTo)", () => {
     expect(sitesAt(flows, l)).toEqual([])
     expect(flows.targetOf(l)).toBeUndefined()
     expect(only(flows, r)).toMatchObject({ rule: "self", to: STR })
+  })
+
+  it("logic.l under and is a site exactly when it is a boolean and the result is not (T-FLOW-32, C01.26)", () => {
+    // `c && p` (`c: boolean`, `p: boolean | undefined`) yields `c` when it is `false`: that value lands at the result.
+    const andOf = (l: TsirExpr, type: TsirType): TsirExpr => ({ k: "logic", op: "and", l, r: leaf(type), type, span })
+    for (const lType of [BOOL, { k: "lit", value: false } as TsirType, { k: "lit", value: true } as TsirType]) {
+      const l = leaf(lType)
+      const flows = flowsOf(fn({ body: [exprStmt(andOf(l, optionOf(BOOL)))] }))
+      expect(only(flows, l)).toMatchObject({ rule: "self", to: optionOf(BOOL), path: "body[0].expr.l" })
+      expect(flows.targetOf(l)).toEqual(optionOf(BOOL))
+    }
+    // A boolean result: the left operand is already a value of it (and `boolLogic` emits it), no site.
+    const same = leaf(BOOL)
+    expect(sitesAt(flowsOf(fn({ body: [exprStmt(andOf(same, BOOL))] })), same)).toEqual([])
+    // A non-boolean falsy left value (`0`, `""`, `NaN`) is not one constant: still no site, whatever the result.
+    for (const [lType, result] of [[NUM, optionOf(NUM)], [STR, optionOf(STR)], [NUM, NUM]] as const) {
+      const l = leaf(lType)
+      const flows = flowsOf(fn({ body: [exprStmt(andOf(l, result))] }))
+      expect(sitesAt(flows, l)).toEqual([])
+      expect(flows.targetOf(l)).toBeUndefined()
+    }
   })
 
   it("an `and` whose left operand is itself a flow elsewhere keeps that other site", () => {

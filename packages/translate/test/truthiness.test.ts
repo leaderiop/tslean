@@ -22,8 +22,8 @@ import { translateOne } from "./support/translate-one.ts"
 const DIR = "packages/translate/test/fixtures/truthiness"
 const REL = `${DIR}/input.ts`
 
-/** Slots: `n` number, `o` number | undefined, `s` string, `b` boolean, `p` boolean | undefined. */
-type Slot = "n" | "o" | "s" | "b" | "p"
+/** Slots: `n` number, `o` number | undefined, `s` string, `t` string | undefined, `b` boolean, `p` boolean | undefined. */
+type Slot = "n" | "o" | "s" | "t" | "b" | "p"
 
 /** The model's image of a JS number (EL-COMP-006: a finite non-integer is the
  * value-erased `frac`, `-0` is `int 0`). */
@@ -40,6 +40,7 @@ function term(v: unknown, slot: Slot): string {
     case "n": return num(v as number)
     case "o": return v === undefined ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
     case "s": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
+    case "t": return v === undefined ? "(none : Option TsLean.JsString)" : `(some (TsLean.JsString.ofUtf16 ${JSON.stringify(v)}))`
     case "b": return v ? "true" : "false"
     case "p": return v === undefined ? "(none : Option Bool)" : `(some ${v ? "true" : "false"})`
   }
@@ -70,6 +71,16 @@ const OPTION_BOOL_ROWS: readonly Row[] = [
   ...grid("optOrBool", "pb", "b"), ...grid("optOrOpt", "pp", "p"), ...grid("optAndBool", "pb", "p"), ...grid("optAndOpt", "pp", "p"),
   // Evaluation order: the right operand faults the model (`x + 0.5` is the value-erased `frac`) only where it runs.
   { fn: "shortOr", args: [true, 1], slots: "bn", result: "p" }, { fn: "shortOr", args: [false, 1], slots: "bn", result: "p", leanError: true },
+  // T-FLOW-32: `c && p`, the falsy `c` converted to the optional result at its flow site; `p` runs only when `c`.
+  ...grid("andIf", "bp", "n"), ...grid("andVal", "bp", "p"), ...grid("andCoal", "bp", "b"),
+  { fn: "shortAnd", args: [false, 1], slots: "bn", result: "p" }, { fn: "shortAnd", args: [true, 1], slots: "bn", result: "p", leanError: true },
+]
+
+/** T-FLOW-32: `n || p` / `s || p` with a non-optional left operand converted to the optional result at its flow site
+ * (`some n`), tested at that type. */
+const LANDED_OR_ROWS: readonly Row[] = [
+  ...[0, NaN, 3, -0, 0.5].flatMap((n) => [undefined, 0, 5].map((p): Row => ({ fn: "numOrOpt", args: [n, p], slots: "no", result: "o" }))),
+  ...["", "a"].flatMap((v) => [undefined, "", "b"].map((p): Row => ({ fn: "strOrOpt", args: [v, p], slots: "st", result: "t" }))),
 ]
 
 const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b], slots: "nn", result: "n" })
@@ -94,6 +105,7 @@ const ROWS: readonly Row[] = [
   { fn: "condStr", args: [""], slots: "s", result: "n" }, { fn: "condStr", args: ["x"], slots: "s", result: "n" },
   { fn: "whileNum", args: [3], slots: "n", result: "n" }, { fn: "whileNum", args: [0], slots: "n", result: "n" },
   ...OPTION_BOOL_ROWS,
+  ...LANDED_OR_ROWS,
 ]
 
 /** T-BLT-32 controls: the declarations with the option on the LEFT, as `main` @ 47a5e119 emitted them (recorded before
@@ -172,10 +184,10 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
 })
 
 describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (T-BLT-32)", () => {
-  it("emits every `||` shape, and the option-on-the-left controls exactly as on main", async () => {
+  it("emits every `||` and `&&` shape (T-FLOW-32), and the option-on-the-left controls exactly as on main", async () => {
     const { mod } = await fixture()
     const translation = translate([mod])
-    for (const fn of ["orIf", "orVal", "orCoal", "shortOr"]) {
+    for (const fn of ["orIf", "orVal", "orCoal", "shortOr", "andIf", "andVal", "andCoal", "shortAnd", "numOrOpt", "strOrOpt"]) {
       const o = translation.declarations.get(`v:${REL}#${fn}`)
       expect(o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`).toBe(`${fn}: emitted`)
     }
@@ -183,20 +195,6 @@ describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` 
     // The ill-typed form (`if` over the `Option Bool` the left operand was converted to) is gone.
     expect(lines.join("\n")).not.toMatch(/if or_l_[0-9]+ then or_l_/)
     expect(declText(lines, ["optAndBool", "optAndOpt", "optOrBool", "optOrOpt"]).replaceAll(/_[0-9]+\b/g, "_N")).toBe(CONTROLS_ON_MAIN)
-  })
-
-  it("`c && p` is refused TSL-E500 by kind until its left operand has a flow site (T-FLOW-32), never emitted", async () => {
-    const rel = `${DIR}/bool-and-option.ts`
-    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
-    expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
-    const mod = program.modules.find((m) => m.path === rel) as TsirModule
-    const translation = translate([mod])
-    const verdicts = ["andIf", "andVal", "andCoal", "shortAnd"].map((fn) => {
-      const o = translation.declarations.get(`v:${rel}#${fn}`)
-      return o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`
-    })
-    const refusal = "TSL-E500 `&&` over a `bool` and a `option` value with a `option` result has no single Lean carrier"
-    expect(verdicts).toEqual(["andIf", "andVal", "andCoal", "shortAnd"].map((fn) => `${fn}: ${refusal}`))
   })
 
   it("a guard that contradicts Node is rejected by Lean (the rows are not vacuous)", { timeout: 600000 }, async () => {
