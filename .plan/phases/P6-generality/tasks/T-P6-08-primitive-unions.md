@@ -22,10 +22,28 @@ touches:
   - "packages/translate/test/primitive-unions.test.ts"
   - "packages/translate/test/fixtures/primitive-unions/**"
   - ".reports/tsl/census/generality/**"
+  - "packages/tsir/src/schema.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/tsir/src/decls.ts"
+  - "packages/tsir/src/value.ts"
+  - "packages/tsir/src/groups.ts"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/typeof-union.test.ts"
+  - "packages/drt/src/arbitrary.ts"
+  - "packages/drt/test/typeof-union-arbitrary.test.ts"
+  - "packages/cli/test/drt-primitive-unions.test.ts"
+  - "spec/components/005-tsir-v0.md"
+  - "spec/components/009-drt-encoding.md"
+  - "spec/README.md"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
-ccr: null
+ccr: CCR-EL-276
 ---
 
 # T-P6-08 — Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`
@@ -91,3 +109,8 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/primitive-unions.test.ts`, `packages/front/test/fixtures/primitive-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/primitive-unions.test.ts`, `packages/translate/test/fixtures/primitive-unions/**`
+
+### 2026-12-02T02:10Z · wf33-impl-T-P6-08 · claimed (plan amendment, PROTOCOL §6.3, §8)
+- ccr: CCR-EL-276 reserved (next free: register high-water CCR-EL-274, reservations up to CCR-EL-275). The union form is a new TSIR declaration kind `typeofUnion`, so the schema version moves `tsir/0.6` → `tsir/0.7` (EL-COMP-005 §8) and its value encoding is specified in EL-COMP-009.
+- touches added: `packages/tsir/src/{schema,version,decls,value,groups}.ts` (the new declaration kind, its decoder checks, version bump, value codec and declaration-graph edges); `packages/tsir/test/{version.test.ts,sample.tsir.json,typeof-union.test.ts}` (the version range, the committed sample re-versioned, the kind's decoder and codec tests); `packages/drt/src/arbitrary.ts` and `packages/drt/test/typeof-union-arbitrary.test.ts` (DRT generates a member per case: Instruction 4); `packages/cli/test/drt-primitive-unions.test.ts` (the end-to-end DRT run against the built oracle); `spec/components/005-tsir-v0.md`, `spec/components/009-drt-encoding.md`, `spec/README.md` (the normative kind, its encoding, the CCR); regenerated artifacts `fixtures/golden/tsir/**`, `lean/TsLeanCorpus/**`, `packages/cli/test/golden/corpus.report.digest.json` and `.reports/tsl/verify/report.json` (the schema version every golden and report carries changes, §8 R1/R3).
+
