@@ -16,6 +16,7 @@ import TsLean.Lib.Json
 import TsLean.Oracle
 import TsLean.Loop
 import TsLean.Backward
+import TsLean.Global
 
 /-!
 The root module for the TsLean foundational library.

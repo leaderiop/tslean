@@ -13,6 +13,7 @@ import TsLean.Tests.MathCallee
 import TsLean.Tests.Oracle
 import TsLean.Tests.Loop
 import TsLean.Tests.Backward
+import TsLean.Tests.GridGlobals
 
 /-!
 Import-only aggregator for TsLean test modules.

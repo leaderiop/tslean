@@ -1,4 +1,4 @@
-import { ownResultOf } from "@ts-lean/tsir/builtins"
+import { conversionKind, ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
@@ -215,6 +215,37 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Set.new:copy": { names: ["TsLean.JsSet.copy"], emit: (call) => ({ fn: "TsLean.JsSet.copy", monadic: false, args: [...call.args] }) },
   // `JSON.stringify(v)`: the JSON adapter's row (`adapters/json.ts`, T-P5-06), the encoder spelled from `v`'s type.
   "JSON.stringify": JSON_STRINGIFY_ROW,
+  // The ES global functions (T-P6-18, `lean/TsLean/Global.lean`, EL-COMP-006 §5). `parseInt(s, radix?)` and
+  // `parseFloat(s)` parse a prefix of the string and fail the model where the double they produce is not decided
+  // (an unsafe integer, a rounding that may land on an integer); the radix is optional in the facade too.
+  "globalThis.parseInt": {
+    names: ["TsLean.JsNum.parseInt"],
+    emit: (call) => ({ fn: "TsLean.JsNum.parseInt", monadic: true, args: [call.args[0]!, call.args[1] === undefined ? "none" : `(some ${call.args[1]})`] }),
+  },
+  "globalThis.parseFloat": receiverFirst("TsLean.JsNum.parseFloat"),
+  // `isNaN(x)` / `isFinite(x)` over a number (the lib's parameter type): ToNumber of a number is the number, so these are
+  // the total `JsNum` predicates (never `Number.isNaN` over a string: no form accepts one).
+  "globalThis.isNaN": pureFirst("TsLean.JsNum.isNaN"),
+  "globalThis.isFinite": pureFirst("TsLean.JsNum.isFinite"),
+  // The conversions called without `new`, by the argument's primitive kind (the form's own `conversionKind`).
+  "globalThis.String": conversion("String", { num: ["TsLean.JsString.ofNum", true], str: ["_root_.id", false], bool: ["TsLean.JsString.ofBool", false] }),
+  "globalThis.Number": conversion("Number", { num: ["_root_.id", false], str: ["TsLean.JsNum.ofJsString", true], bool: ["TsLean.JsNum.ofBool", false] }),
+  "globalThis.Boolean": conversion("Boolean", { num: ["TsLean.JsNum.toBool", false], str: ["TsLean.JsString.toBool", false], bool: ["_root_.id", false] }),
+}
+
+/** A global conversion (`String(x)`, `Number(x)`, `Boolean(x)`): the Lean function, and whether it is fallible, per primitive
+ * kind of the argument. The kind is read with the catalogue's `conversionKind`, the decision the form accepted the call
+ * with; without the program's types (a checker-less caller) only the structural kinds are read. */
+function conversion(name: string, byKind: { readonly [K in "num" | "str" | "bool"]: readonly [string, boolean] }): FacadeRow {
+  return {
+    names: [...new Set(Object.values(byKind).map(([fn]) => fn))],
+    emit: (call) => {
+      const kind = call.argTypes[0] === undefined ? undefined : conversionKind(call.argTypes[0], call.types ?? { resolve: (type) => type })
+      if (kind === undefined) return new TranslatorRefusal("TSL-E500", `the library call form \`globalThis.${name}\` has no facade row for this argument type (a number, a string or a boolean only)`)
+      const [fn, monadic] = byKind[kind]
+      return { fn, monadic, args: [call.args[0]!] }
+    },
+  }
 }
 
 function setConstructor(withArray: boolean): FacadeRow {
