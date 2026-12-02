@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf36-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -101,12 +101,12 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ## Acceptance criteria
 
-- [ ] tests: unions tagged by `code`, `status` and `success` map and narrow; a union with two candidate tags picks the documented one; duplicate tag values and an optional tag refuse — `pnpm vitest run packages/front/test/<the tag-rule test>` → exit 0
-- [ ] DRT agreement with Node on a `status`-tagged and a `success`-tagged union
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and the corpus digest check unchanged (no existing union changes its form)
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] tests: unions tagged by `code`, `status` and `success` map and narrow; a union with two candidate tags picks the documented one; duplicate tag values and an optional tag refuse — `pnpm vitest run packages/front/test/<the tag-rule test>` → exit 0
+- [x] DRT agreement with Node on a `status`-tagged and a `success`-tagged union
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and the corpus digest check unchanged (no existing union changes its form)
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -398,3 +398,18 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - `pnpm typecheck:packages`: exit 0. `node scripts/check-front-hygiene.mjs`: ok. `node scripts/check-plan.mjs`: exit 0, 609 tasks valid (2 stale-tracker warnings, by design on a branch). No `spec/` change.
   - `pnpm check` exits 0: deferred to §9 step 5 (the branch diff touches `packages/tsir/src/schema.ts`: §7 exception (a), a solo full gate at approval).
 - Open: T-P6-41 (filed), M15 (unreached, see round 3).
+
+### 2026-12-02T13:55Z · wf36-rev-T-P6-14 · review → done (approved, round 5; train: solo)
+- Base: rebased onto `main` c5104ea2 (main moved twice during the review: 7277e96c T-P2-73 merge, test files in `packages/translate/test/**`; c5104ea2 a plan-only claim of T-P2-76). No conflicts. Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` empty. Round-5 diff: fixture `packages/front/test/fixtures/literal-tag-unions/input.ts` and `packages/front/test/literal-tag-unions.test.ts` only, inside touches. The branch diff touches `packages/tsir/src/schema.ts`: §7 exception (a), so this is a **solo** full gate and merge (train: solo), not the train.
+- Step 1: G4 and G5 fixed as described: `MixedConventional` (line 313, conventional `kind`, `"a"` vs `false`, common non-literal `n`), both names asserted `refused`, exact TSL-E103 detail at line 313. No deviation.
+- Step 2 (branch tree): `npx vitest run` over front/translate/tsir literal-tag-unions tests, `packages/drt/test/literal-tag-union-arbitrary.test.ts`, `packages/cli/test/drt-literal-tag-unions.test.ts` (DRT agreement with Node, `status`- and `success`-tagged unions), `packages/tsir/test/version.test.ts`: 138/138 exit 0. `gen-tsir-goldens.mjs --check`: 51 byte-identical. `gen-corpus-lean.mjs --check`: 138 byte-identical. `tsl-census.mjs --corpus generality --check`: exit 0.
+- Step 3, reviewer mutations (`packages/front/src/types.ts`, run against `packages/front/test/literal-tag-unions.test.ts`, source restored, `git diff --quiet -- packages` after):
+  - R3+R14 (both mixed-kind clauses, lines 1829 and 1875, removed) → killed (`MixedConventional: expected 'typeOnly' to be 'refused'`).
+  - R12 (`else if (literals.some(…)) failures.push` → `else failures.push`) → killed (exact-detail assertion at 313).
+  - R3 alone (pass-1 clause → `false`) → survives, as expected: masked by pass 2; the pair is pinned (accepted, same reading as round 4).
+- Step 4 (cheap gates): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0, 609 valid (stale-tracker warnings only, by design on a branch).
+- Step 5, R4: goldens and corpus `--check` byte-identical; digest regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` (verdict pass, 583 PROVEN): no file change; claims part `jq -S '{verdict, steps, summary, register, theorems}'` identical to `main`.
+- Full gate run 1 (HEAD 895969cd on eaf10890, load 22 at start, up to 118 during): exit 1, ratchet "13636 tests, 1 unexpected failure(s), 3 known": the unexpected one `packages/front/test/scale-sweep.test.ts` "10,000 interfaces … within 20 s" (27.4 s), a timing test. §11.10: rerun alone at load 36-118: fails on the branch; rerun on a clean detached `main` worktree at load 116: fails too (20.1 s, and the 20,000-interface test 20.6 s); then branch at load 100 and 77 passes, main at load 81 passes: a load flake, not this change. Every other one of the 92 steps passed.
+- Full gate run 2 (rebased HEAD bc3dfdaf on 7277e96c; main had moved with tests in `packages/translate`, a package this task touches, so the full gate was re-run per §9 step 3; `npx vitest run packages/translate` first: 115 files, 2053/2053): `pnpm check` **exit 0**, "run-check: all steps passed", ratchet "13784 tests, 0 unexpected failure(s), 3 known failure(s) still failing: OK" (the 3 evaluate-decision differential baseline). Ticks "`pnpm check` exits 0". Main then moved only by the plan claim c5104ea2 (no code): nothing to re-run.
+- baseline-only: yes.
+- Verdict: approved; status done; merged solo with `git merge --ff-only`.
