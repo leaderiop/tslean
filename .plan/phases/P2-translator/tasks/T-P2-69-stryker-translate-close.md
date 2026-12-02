@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76]
+depends_on: [T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92]
 human_gate: null
 touches:
   - "packages/translate/test/mutation-*.test.ts"
@@ -54,3 +54,12 @@ ccr: null
 
 ### 2026-12-01 · orchestrator · re-scoped
 - T-P2-68 measured that a static mutant runs all 994 tests (about 5.5 min), so a full run is infeasible. Decision (orchestrator recommendation, owner standing instruction): `ignoreStatic` for translate (T-P2-70); per-area tasks T-P2-71..76 filed and added to depends_on.
+
+### 2026-12-02 · orchestrator · re-planned (the package run is long-running)
+- T-P2-72 measured 11.5 to 31 s per mutant. A full package run is therefore tens of hours, even with `ignoreStatic`, and it cannot be waited on inside one implementer session.
+- Plan for this task's run:
+  - Once every area and slice task is merged, the orchestrator starts the full run on a clean worktree at a pinned main commit.
+  - The run is detached and owned outside any agent context. It runs under the §14 load guard at the config's concurrency.
+  - The implementer starts from that run's report. It kills what remains below 80 and proves each kill with a narrowed run of the lines involved.
+  - Added tests can only kill more mutants, so the full run's score plus those narrowed runs is the acceptance evidence.
+- depends_on += T-P2-83..T-P2-92 (the expr.ts slices).
