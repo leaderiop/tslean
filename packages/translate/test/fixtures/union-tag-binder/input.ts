@@ -46,7 +46,7 @@ export function optValue(o: Opt): number {
   return o.n - 1
 }
 
-/** Tags that name the heads of the other names the helpers mention: the `Option` type, the `TsLean` library (the tag
+/** Tags that name the `Option` type and the heads of the dotted names the helpers mention: the `TsLean` library (the tag
  * type and the tag terms) and the Lean root of every qualified reference. */
 export type Shadow = { readonly kind: "Option"; readonly m: number } | { readonly kind: "TsLean"; readonly n: number } | { readonly kind: "TsLeanCorpus"; readonly o: number }
 

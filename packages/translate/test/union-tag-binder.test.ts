@@ -9,7 +9,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-P2-79: the `tsAs_<tag>` narrowing of a union is a match `| .<ctor> <binder> => some <binder>` declared inside the
  * union's own namespace, where a bare identifier that names one of the union's constructors resolves to it. Before, the
  * binder was always `v`, so a variant tagged `v` (the T-P2-51 probe) emitted `| .v v => some v` and Lean rejected the
- * whole module (`Not enough arguments to 'v'`). The binder now skips every constructor name of its union. Each row runs
+ * whole module (`Not enough arguments to 'v'`). The binder now skips every constructor name of its union, and the
+ * `Option`, `some` and `none` the helpers mention are `_root_`-qualified when a constructor spells them. Each row runs
  * the fixture function in Node (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through
  * the real compiler. */
 
@@ -81,11 +82,11 @@ describe("a union's narrowing binder never spells one of its constructors (T-P2-
     expect(emitted).toMatch(/def Union_Hole\.tsTag : TsLeanCorpus\.[^\n]* → TsLean\.JsString\n {2}\| \.«_» _ => \(TsLean\.JsString\.ofUtf16 "_"\)\n/)
     // `some` and `none` are constructors: the arms build the `Option`'s, by their root names.
     expect(emitted).toMatch(/def Union_Opt\.tsAs_some : [^\n]* → Option [^\n]*\n {2}\| \.some v => _root_\.Option\.some v\n {2}\| _ => _root_\.Option\.none\n/)
-    // `Option`, `TsLean` and the Lean root are constructors: every name with one of those heads is rooted.
-    expect(emitted).toMatch(
-      /def Union_Shadow\.tsTag : _root_\.TsLeanCorpus\.[^\n]*\.Union_Shadow → _root_\.TsLean\.JsString\n {2}\| \.Option _ => \(_root_\.TsLean\.JsString\.ofUtf16 "Option"\)\n/,
-    )
-    expect(emitted).toMatch(/def Union_Shadow\.tsAs_TsLean : _root_\.TsLeanCorpus\.[^\n]* → _root_\.Option _root_\.TsLeanCorpus\.[^\n]*\.Record_ShadowTsLean\n {2}\| \.TsLean v => some v\n/)
+    // `Option` is a constructor: the narrowing's type names the root `Option`. `TsLean` and the Lean root are
+    // constructors too, but a dotted name whose head is one still resolves to the global declaration (the rows below
+    // elaborate), so those names keep their text.
+    expect(emitted).toMatch(/def Union_Shadow\.tsTag : TsLeanCorpus\.[^\n]*\.Union_Shadow → TsLean\.JsString\n {2}\| \.Option _ => \(TsLean\.JsString\.ofUtf16 "Option"\)\n/)
+    expect(emitted).toMatch(/def Union_Shadow\.tsAs_TsLean : TsLeanCorpus\.[^\n]* → _root_\.Option TsLeanCorpus\.[^\n]*\.Record_ShadowTsLean\n {2}\| \.TsLean v => some v\n/)
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {
