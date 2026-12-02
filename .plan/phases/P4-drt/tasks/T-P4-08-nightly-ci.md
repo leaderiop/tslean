@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P4-05, T-P0-17, T-P1-11, T-M0-14]
+depends_on: [T-P4-05, T-P0-17, T-P1-11, T-M0-14, T-P2-101]
 human_gate: H-10
 touches:
   - ".github/workflows/nightly.yml"
@@ -26,9 +26,12 @@ evidence: []
 
 ## Goal
 
-A scheduled workflow runs the DRT nightly profile (≥ 10⁶ cases), the TypeScript and Lean canaries, and (if it's slow) the mutation gate, publishing results as artifacts. After the human enables it (H-10), 7 consecutive green nights are recorded.
+A scheduled workflow runs the DRT nightly profile (≥ 10⁶ cases) and the TypeScript and Lean canaries, publishing results as artifacts, and checks that the mutation runner is alive (re-scoped 2026-12-02, see below). After the human enables it (H-10), 7 consecutive green nights are recorded.
 
 ## Why
+
+**Mutation gate (re-scoped 2026-12-02 by the owner-delegated agent panel, wf_50afc3f3-c64, record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md)):** the T-P2-101 continuous runner supersedes this workflow as the authority on mutation scores. The nightly `TSL_MUTATION=nightly` mode becomes a **runner liveness check only**: it reads the `mutation-ledger` branch and fails when the newest attestation of tsir, front or translate is older than the staleness bound set by T-P2-108, or the runner has posted no heartbeat. It does not run Stryker and its result is never cited as a score. Dedicated runner hardware is owner gate H-16, not H-10.
+
 
 The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 need canaries. Nothing ran them (review I5, missing T-P4-08).
 
@@ -45,10 +48,12 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
 ## Instructions
 
 1. The agent writes and validates the YAML. Only the human can push and enable it (H-10).
+2. The mutation job is a liveness check of the T-P2-101 runner over the `mutation-ledger` branch (fetch the branch; compare the newest attestation dates with the T-P2-108 bound). It never runs Stryker.
 
 ## Acceptance criteria
 
 - [ ] the YAML parses
+- [ ] the mutation job is a runner liveness check only (cite the job lines; it fails on a fixture ledger whose newest attestation is past the bound)
 - [ ] after H-10: 7 consecutive green runs recorded
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
@@ -63,3 +68,6 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-02 · orchestrator · re-scoped (agent panel)
+- Decision: owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record D-15. Superseded as the mutation authority by the T-P2-101 continuous runner; the nightly `TSL_MUTATION` mode becomes a runner liveness check only. The hardware question is H-16 (Open). Goal, Why, Instructions and Acceptance edited; depends_on += T-P2-101.
