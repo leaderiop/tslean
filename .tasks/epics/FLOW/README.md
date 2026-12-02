@@ -55,6 +55,7 @@ D-02 **reopens a task-level choice, not an ADR**: T-P3-14 picked a black-box gua
 | C01.28 | A recursive constraint whose base constraint mentions its type parameter (`T extends Sized<T>`) is not taken apart, so an array argument is accepted; found by the T-FLOW-29 reviewer | T-FLOW-34 |
 | C01.29 | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the whole option, so no `some` is emitted and Lean rejects it (`= [n]` works); found by the T-BLT-35 reviewer | T-FLOW-35 |
 | C01.30 | R7 relates a mapped record argument only against the parameter's index signatures, not its properties: `takesOptLenIdx({ a: [1, 2] })` (`{ readonly a?: Len; readonly [k: string]: unknown }`) is accepted; found by the T-FLOW-33 reviewer | T-FLOW-36 |
+| C10.24 | D-05 Decision 6 "no test builds a scope by hand" is broken by `convert.test.ts` and `alias-lens.test.ts`; the D-05 `fresh: (` test gate and T-OUT-EXIT's `moduleIdentity` deletion pattern have literal residuals | T-FLOW-37 (found by the T-OUT-EXIT review) |
 | C03.1 (part) | `ELEMENT_CONTAINERS` is one of the built-in fact tables | T-FLOW-11 |
 | C11.1 (part) | `flowExact` keeps its own pass-through list | T-FLOW-10 |
 
@@ -143,6 +144,8 @@ Later tasks that depend on FLOW:
 **T-FLOW-35** (finding C01.29; filed 2026-11-30, `[wf14-hygiene]`, from the T-BLT-35 review observation): an empty array literal under an optional or nullable contextual type is typed by the non-nullish constituent in `lowerArrayLiteral`, so it lands through the one conversion point as `some …` like `= [n]`; an ambiguous context stays the located `TSL-E116`. No open `.tasks` task shares its touches (V8); the rows extend T-BLT-35's test and fixture.
 
 **T-FLOW-36** (finding C01.30; filed 2026-12-01, `[wf16-impl-T-FLOW-33]`, from the T-FLOW-33 review, finding F3): R7 relates a mapped record argument against every property of an index-signature parameter as well as its index signatures. Ordered after T-FLOW-33 and T-FLOW-34 (`call-flows.ts`, V8).
+
+**T-FLOW-37** (finding C10.24; filed 2026-12-02, `[wf34-impl-T-OUT-EXIT]`, from the T-OUT-EXIT review, findings F1 and F2): no translator test builds a `DeclarationScope` by hand (D-05 Decision 6; `convert.test.ts` is FLOW's through T-FLOW-05), and D-05's literal deletion gates (`fresh: (` in `packages/translate/test`, T-OUT-EXIT's `moduleIdentity|…` pattern) hold, or a clarifying D-15 corrects their wording with the evidence. Ordered after the in-flight T-P6-08 (`packages/translate/src/**`, V10); no open `.tasks` task shares its touches (V8).
 
 ## Known limits
 
