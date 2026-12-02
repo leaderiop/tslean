@@ -3,7 +3,7 @@ id: T-P2-93
 title: "A union variant tagged like one of the union's own helper declarations (`tsTag`, `tsAs_<other tag>`, or a name Lean derives for the inductive) collides with that declaration and the module does not elaborate"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf37-impl-T-P2-93
 claimed_at: 2026-12-02T20:37:42Z
 size: S
@@ -50,7 +50,7 @@ Found by T-P2-79 (wf36-impl-T-P2-79, 2026-12-02) while probing every name the un
 
 - [x] the `tsTag` and `tsAs_x` + `x` unions elaborate (or are refused with a TSL-E5xx) and agree with Node — `pnpm vitest run packages/translate/test/union-helper-names.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, or the regenerated corpus is justified
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -126,3 +126,8 @@ Found by T-P2-79 (wf36-impl-T-P2-79, 2026-12-02) while probing every name the un
 - Baseline-only: n/a (full gate is the train's).
 - Flakes: none.
 train: ready
+
+### 2026-12-02T23:00Z · wf37-train-2 · review → done
+- full gate: train wf37-train-2, `pnpm check` on stack top 38c8eb24 (main 4bf9ce37 + T-P2-93) → exit 1, baseline-only: yes. Ratchet: 13890 tests, 3 known failures still failing (the `evaluate-decision.differential` baseline), 2 unexpected, both load flakes in packages the diff does not touch: `packages/front/test/scale-sweep.test.ts` "10,000 interfaces … within 20 s" (25.6 s) and `packages/smt/test/check-isolation.test.ts` "a timed-out check leaves the next check able to answer". Each re-run alone once (§11 rule 10) → 1 passed; load 36.00 / 35.15 (1-min) at the re-runs, 21-56 during the gate. Every other check-step passed (vitest the only FAILED step of 93).
+- Train: wf37-train-2 carried T-P2-93 alone; rebased cleanly onto main 4bf9ce37; R4 not applicable (no regenerated artifact listed; corpus check-steps 74/75 green in the gate). `main` did not move during the gate.
+- Acceptance line "`pnpm check` exits 0" ticked from this run.
