@@ -3,7 +3,7 @@ id: T-FLOW-32
 title: "The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean | undefined`) lowers; and `n || p` tests a converted left operand at the type it landed at"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf36-impl-T-FLOW-32
 claimed_at: "2026-12-02T15:25:21Z"
 size: S
@@ -66,11 +66,11 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
 - **Kept unchanged (regression guards):** `conversion-point-guard.test.ts`, T-P2-41's and T-BLT-32's rows, the goldens, the corpus.
 
 ## Acceptance criteria
-- [ ] `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` exits 0; on `main` the new rows fail.
-- [ ] Mutations recorded: the `&&` constant arm `some true` → KILLED by `(false, *)`; arms swapped → KILLED; right-operand bindings before the test → KILLED by `shortAnd`; the decline restored → KILLED.
-- [ ] The five `gen-*.mjs --check` generators exit 0; DRT `pr` 0 divergences.
+- [x] `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` exits 0; on `main` the new rows fail.
+- [x] Mutations recorded: the `&&` constant arm `some true` → KILLED by `(false, *)`; arms swapped → KILLED; right-operand bindings before the test → KILLED by `shortAnd`; the decline restored → KILLED.
+- [x] The five `gen-*.mjs --check` generators exit 0; DRT `pr` 0 divergences.
 - [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
 - A non-boolean falsy left value (`0`, `""`, `NaN`) is not one constant; the site stays declined for it unless its own type equals the result's (T-P2-41's domain).
@@ -81,3 +81,23 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-02T16:45Z · wf36-impl-T-FLOW-32 · in-progress → review
+- Did:
+  - `packages/tsir/src/flows.ts`: new exported `logicLeftFlows(logic)` (the one rule): `logic.l` is a `self` site unless `op = "and"`, and under `and` exactly when the left operand is `boolean` / a boolean literal and the result is not. The `self` case reads it (the blanket `and` decline is gone). `flows.test.ts`: new row (bool, `lit false`, `lit true` left under an `Option Bool` result → `self` site at the result; boolean result → no site; `num`/`str` left → no site, `targetOf` undefined); the old row title now says "non-boolean and".
+  - `packages/translate/src/expr.ts`: the `logic` case computes `landed = logicLeftFlows(expr) ? expr.type : expr.l.type` and passes it to `valueLogic`. The `&&` refusal now fires only when the LANDED type's Lean type differs from the result's (so `c && p` passes; `n && p` stays TSL-E500). T-BLT-32's `boolLeftOr` is generalised: the binding is tested in the shape it landed in (an `Option` wrap when the landed type is an option and the left is not), with the payload tested at the left operand's OWN type. No new conversion call: `c` is converted by `emitExpr` at its new flow site (conversion-point guard unchanged, green).
+  - Fixtures: `bool-and-option.ts` deleted, its four functions moved into `input.ts` (and the tsconfig `files` list trimmed), plus `numOrOpt` (`n || p`), `strOrOpt` (`s || p`) and `zeroOrOpt` (`0 || p`, `p: 5 | undefined`).
+  - `truthiness.test.ts`: T-BLT-32's "`c && p` is refused TSL-E500 by kind" pin deleted; Node-vs-Lean rows added: `andIf`/`andVal`/`andCoal` over the six `(c, p)` cells, `shortAnd(false, 1)` (ok, `some false`) and `shortAnd(true, 1)` (the faulting right operand runs), `numOrOpt` 5x3, `strOrOpt` 2x3, `zeroOrOpt` x2; the T-BLT-32 "emits every shape" test lists the new functions (controls unchanged); new interface pin "`n && p` ... stays refused TSL-E500" (Pitfalls / Out of scope).
+- Local deviation (keeps the Goal and D-02; for the reviewer): the Decision says the test "reads the type the left operand LANDED at". Taken literally (truthiness at the site's target) it is WRONG for a narrowed result: the checker drops the left operand's falsy part from the result type (`0 || 5` is typed `5`; `0 || p` for `p: 5 | undefined` is `5 | undefined`), so the test folds to `true` and returns the falsy `0`. The first cut did exactly that and `constant-initialiser-17.test.ts` caught it (`OR_TAKEN = 0 || 5` emitted `if true then or_l`; Lean: `decide (OR_TAKEN = JsNum.int 5)` did not evaluate to true). The implementation therefore reads the landed SHAPE (the `Option` wrap the site conversion added) and keeps the left operand's own type for the payload; `zeroOrOpt` pins it (mutation M7). When the landed Lean type equals the left's, this is byte-identical to `main` (every golden and corpus file unchanged).
+- Acceptance:
+  - `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` → exit 0, 3 files, 1108 passed. Red first on the branch before the `expr.ts` change (flows row: `expected [] to have a length of 1`; truthiness: `-- TSL-E500: function andVal: \`&&\` over a \`bool\` and a \`option\` value ...` and `andIf: TSL-E500 ...` instead of `emitted`), i.e. the new rows fail on `main`.
+  - Mutations (`$scratch/wf36-impl-T-FLOW-32/mutate-T-FLOW-32.py`, each applied alone, the three acceptance files run, reverted): M1 `&&` falsy arm → `some true` (boolean left) → KILLED by the Node-vs-Lean rows `andIf(false, *)` (Lean: `decide (v = JsNum.int 0)` did not evaluate to true); M2 `&&` arms swapped → KILLED (Node-vs-Lean rows + "emits every shape"); M3 right-operand bindings before the test → KILLED by `shortAnd(false, 1)` (Node-vs-Lean rows); M4 the decline restored in `flows.ts` → KILLED (flows row + Node-vs-Lean rows + non-vacuity test); implementer's own: M5 `logicLeftFlows` ignores the result type → KILLED (flows row, boolean result); M6 ignores the left type → KILLED (flows rows + `n && p` pin); M7 payload tested at the landed type → KILLED (`zeroOrOpt` rows); M8 no `Option` wrap (test at own type) → KILLED (Node-vs-Lean rows, ill-typed); M9 the `&&` refusal removed → KILLED (`n && p` pin); M10 `landed` ignores the flow site → KILLED. One equivalent mutant found and removed from the code: routing the consumed `Option` of `a || b` into `landed` (it never changed the test or the refusal, which is `&&`-only).
+  - Generators: `gen-tsir-goldens --check` (51 byte-identical), `gen-corpus-lean --check` (138 byte-identical), `gen-lean-grids --check`, `gen-lean-tokens --check`, `gen-loop-examples --check` → all exit 0. DRT `pr` (check-step `80-drt-pr`) → exit 0: 107 functions, 20803 cases, divergences 0, flaky 0, harness 0, 0 rises vs the pin.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: no `scripts/**`, `package.json`, lockfile, lakefile, toolchain, `schema.ts` or vitest config in the diff).
+  - `node scripts/check-plan.mjs` → exit 0 (620 tasks valid; warnings only: stale trackers, as expected on a branch, and the T-P6-21/T-P6-37 overlap, not mine).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0; generators above; affected vitest files above.
+- Pre-review gate (§7): `npx vitest run packages/tsir` → 31 files, 1919 passed; `npx vitest run packages/translate` → 117 files, 2059 passed (final tree). Also `npx vitest run packages/front` (task Instruction 2) → 115 files, 7490 passed. Check-steps, one module at a time: `71-census-freshness` 0, `71-tsir-determinism` 0, `72-tsir-goldens` 0, `73-assumptions` 0, `74-corpus-lean` 0 (re-run on the final tree), `75-lake-corpus` 0 (74 jobs, axioms clean), `80-drt-pr` 0. Steps 74/75/80 ran before the last `expr.ts` commit, which only removed an equivalent variable; 74 re-run after it is byte-identical, so 75 and 80 read identical inputs.
+- `git diff --stat main...HEAD`: 8 files, all inside `touches` (`packages/tsir/src/flows.ts`, `packages/tsir/test/flows.test.ts`, `packages/translate/src/expr.ts`, `packages/translate/test/truthiness.test.ts`, `packages/translate/test/fixtures/truthiness/**` incl. the deletion and the tsconfig) plus this task file; no tracker edits on the branch.
+- Load: the first full translate run under load ~50-70 failed only `constant-initialiser-17.test.ts`, which was a real bug of the first cut (above), deterministic alone, fixed; no flakes.
+- Open: none. Next: T-FLOW-EXIT can count C01.26 closed.
+
