@@ -163,3 +163,46 @@ A TypeScript or JavaScript source file carrying the `@ts-nocheck` pragma is not 
   - `npx vitest run packages/translate/test/elaboration-depth-spec.test.ts packages/front/test/diagnostics.test.ts` → 6 passed
 - Diff: inside `touches` (project.ts, ts-nocheck.test.ts, the three spec docs). No tracker edit. No new spawning test file.
 - Open: none.
+
+### 2026-12-02T16:35Z · wf36-rev-T-P6-37 · review (approved (train))
+- Second review, of the fix round 6f1deb22 (now 5dc1074d after the rebase), against F1–F3 of the first review, Goal, Instructions, Out of scope and §7. All three findings are fixed. The tracker diff is empty. `git diff --stat main...HEAD` shows 8 files, all inside `touches` (with the tsapi.ts amendment). Not a solo exception: no §7 (a)/(b) path, `priority: normal`, not an exit task.
+- Deviations:
+  - The `\s*` → `[ \t]*` widening of F1 is accepted. I reproduced it independently: `//\v@ts-nocheck`, `// @ts-nocheck`, `//﻿@ts-nocheck`, `//​@ts-nocheck` and `//\0@ts-nocheck` are all checked by the TS 7 checker and admitted by the loader.
+  - Steps 72/73 not re-run by the implementer: I re-ran them below.
+  - Hygiene rewording: fine.
+- Independent agreement probes. These were throwaway test files, now deleted. Each case carries a type error, and I compared checker-reports-E001 with loader-refuses-E008 for .ts and .js. **64/64 agree**:
+  - mixed spaces and tabs before `@`, many spaces
+  - `// @ts-check @ts-nocheck` (checked) and `// @ts-nocheck @ts-check` (skipped): first `@` of the comment
+  - Kelvin sign `@ts-nochecK` (checked), `@ts-nocheckı` (skipped)
+  - CR-only, CRLF, U+2028 after the name and before the comment, shebang with CRLF, a tab after the name
+  - `@ts-check-` after nocheck (skipped), `@TS-CHECK` after nocheck (checked)
+  - `/* x */ // @ts-nocheck`, a pragma between two block comments, after `/// <reference lib>`
+  - `@-ts-nocheck`, `@@ts-nocheck`, `@ ts-nocheck`, `// /@ts-nocheck`
+  - leading FF, leading NBSP, a BOM after a newline, `;` before the comment
+  - `/** @ts-nocheck */`
+  - NUL after the name, a 5000-character comment, after 300 line comments
+  - Extensions .tsx/.mts/.cts/.jsx/.mjs/.cjs with `// @ts-nocheck`, `// @ts-nocheck.` and no pragma: 18/18 agree.
+- Re-run on the rebased tree (base e5725e82):
+  - `npx vitest run packages/front/test/ts-nocheck.test.ts` → exit 0, 79 passed
+  - `npx vitest run packages/front` → exit 0, 115 files, 7567 passed (612 s, load ~45). This ran on the first rebase (base 38710884). Then `main` moved to e5725e82: T-P0-36 and T-P2-79 add `packages/front/test/loud-emission-failures.test.ts` and touch translate and `vitest.config.ts`. After re-rebasing, I re-ran `npx vitest run packages/front/test/loud-emission-failures.test.ts packages/front/test/ts-nocheck.test.ts tests/vitest-projects.test.ts` → 3 files, 88 passed. No new fixture carries `@ts-nocheck`.
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one module at a time: `71-census-freshness` ok, `72-tsir-goldens` ok, `73-assumptions` ok, `88-census-generality-fresh` ok
+  - `pnpm check` exits 0 → the merge train (§9.1), not run here
+- Reviewer mutations of `project.ts`, independent of the implementer's list (each → result):
+  - name class `[a-z-]+` → killed ("// @TS-NOCHECK (case)" ×2)
+  - `\/\/\/?` → `\/\/+` → killed ("four slashes" ×2)
+  - lazy name `[A-Za-z-]+?` → killed (refusal tests and the table)
+  - `[ \t\v]*` → killed ("blank before @: a vertical tab" ×2)
+  - `...uncheckedSources` moved before `...strictErrors` → killed ("reports TSL-E008 after TSL-E002 and TSL-E007…")
+  - **survived:** `[ \t\f]*` (a form feed admitted before `@`). Not blocking: the loader would then over-refuse `//\f@ts-nocheck`, which the checker checks, and that is the safe direction. The vertical-tab and NBSP rows pin the class, but not a form feed specifically.
+- Test mutation: the agreement assertion weakened to `refused` only, with the TS 5 pattern restored → 20 failures. The loader side is pinned on its own; the checker side remains the guard against a TypeScript upgrade.
+- Cheap gates on the rebased tree (all exit 0):
+  - `pnpm typecheck:packages`
+  - `node scripts/check-front-hygiene.mjs` (ok)
+  - `node scripts/check-plan.mjs` (warnings: stale tracker by design, V9 overlap with T-P6-21 on the append-only 008)
+  - `check-registries && check-links && check-ccr` (275/275)
+  - `check-subset-rules`
+  - `npx vitest run packages/translate/test/elaboration-depth-spec.test.ts packages/front/test/diagnostics.test.ts` → 6 passed
+- R4: no regenerated artifact in `touches`, so nothing to regenerate.
+- Verdict: approved (train). Status stays review.
+train: ready
