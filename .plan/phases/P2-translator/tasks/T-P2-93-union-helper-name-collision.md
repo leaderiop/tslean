@@ -3,9 +3,9 @@ id: T-P2-93
 title: "A union variant tagged like one of the union's own helper declarations (`tsTag`, `tsAs_<other tag>`, or a name Lean derives for the inductive) collides with that declaration and the module does not elaborate"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf37-impl-T-P2-93
+claimed_at: 2026-12-02T20:37:42Z
 size: S
 priority: normal
 depends_on: [T-P2-79]
