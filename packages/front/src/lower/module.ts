@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { maxOf, pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -380,7 +380,7 @@ function oneRowPerDeclaration(rows: readonly DeclarationOutcome[]): DeclarationO
     const codes = [...new Set(parts.flatMap((p) => p.codes))]
     const spans = parts.flatMap((p) => (p.span === undefined ? [] : [p.span]))
     const first = spans[0]
-    const span = first === undefined ? undefined : { ...first, end: Math.max(...spans.map((s) => s.end)) }
+    const span = first === undefined ? undefined : { ...first, end: maxOf(spans.map((s) => s.end)) }
     return { decl: parts[0]!.decl, status, codes, ...(span === undefined ? {} : { span }) }
   })
 }

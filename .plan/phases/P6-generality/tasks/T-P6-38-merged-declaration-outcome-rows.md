@@ -3,7 +3,7 @@ id: T-P6-38
 title: "Merged and redeclared module declarations give several outcome rows with one id; then assert outcome ids unique program-wide"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf34-impl-T-P6-38
 claimed_at: 2026-12-02T01:41:40Z
 size: M
@@ -114,6 +114,16 @@ train: ready
 - Train wf34-train-1 (§9.1) carried T-P6-38, T-P3-10, stacked by cherry-pick on `main` f9c7ed59 (this branch applied cleanly; stack top 25d16321). One full gate: `pnpm check` → exit 1. Failures: the 3 known `evaluate-decision.differential` tests (baseline) and **1 unexpected**: `packages/tsir/test/spread-calls.test.ts > no input-sized array is spread into a call in a package source (T-CHK-16, C09.14) > every call that still spreads an array is listed as bounded, and every listed call still exists` → `unlisted` = `["packages/front/src/lower/module.ts:383: Math.max(...spans.map((s) => s.end))"]`. Every other step of the gate was ok.
 - Bisect (targeted, `npx vitest run packages/tsir/test/spread-calls.test.ts`): `main` f9c7ed59 → 9 passed; prefix main + T-P6-38 (c5817053) → 1 failed / 8 passed (the same assertion). Deterministic, not a load flake; the guard predates this branch's base (T-CHK-16, 49e22c0d). The pre-review and pre-merge gates ran `packages/front` only; this guard lives in `packages/tsir`.
 - **Findings (checklist):**
-  - [ ] `oneRowPerDeclaration` (`packages/front/src/lower/module.ts`, merged span end) spreads an input-sized array into `Math.max`. Use the bounded-stack helper `maxOf` from `@ts-lean/tsir` (`packages/tsir/src/bulk.ts`, same Math.max semantics) or a loop, not a spread and not a new `BOUNDED` entry (the parts of one merged declaration are input-sized). Keep the mutation "M5 span end = first part's" killed.
-  - [ ] Re-run `npx vitest run packages/tsir/test/spread-calls.test.ts` and the pre-review gate (`npx vitest run packages/front`), then hand back for review; the branch then reboards a train.
+  - [x] `oneRowPerDeclaration` (`packages/front/src/lower/module.ts`, merged span end) spreads an input-sized array into `Math.max`. Use the bounded-stack helper `maxOf` from `@ts-lean/tsir` (`packages/tsir/src/bulk.ts`, same Math.max semantics) or a loop, not a spread and not a new `BOUNDED` entry (the parts of one merged declaration are input-sized). Keep the mutation "M5 span end = first part's" killed.
+  - [x] Re-run `npx vitest run packages/tsir/test/spread-calls.test.ts` and the pre-review gate (`npx vitest run packages/front`), then hand back for review; the branch then reboards a train.
 - full gate: train wf34-train-1, `pnpm check` exit 1 (1 unexpected failure above + 3 known baseline). baseline-only: no.
+
+### 2026-12-02T04:58Z · wf34-impl-T-P6-38 · in-progress → review
+- Did: train finding fixed. `oneRowPerDeclaration` (`packages/front/src/lower/module.ts:383`) now computes the merged span end with `maxOf(spans.map((s) => s.end))` from `@ts-lean/tsir` (`packages/tsir/src/bulk.ts`, same `Math.max` semantics, bounded stack); no spread, no new `BOUNDED` entry. Import added to the existing `@ts-lean/tsir` import. No touches change.
+- Finding-specific:
+  - `npx vitest run packages/tsir/test/spread-calls.test.ts packages/front/test/merged-declaration-outcome.test.ts` → exit 0, 2 files, 20 passed.
+  - Mutation: restore `Math.max(...spans.map((s) => s.end))` → killed by `spread-calls.test.ts` "every call that still spreads an array is listed as bounded …" (1 failed / 8 passed, `unlisted` = module.ts:383). M5 re-run on the new code (span end = `first.end`) → killed by "a merged row spans its parts: it starts at the first, ends at the last, …" (1 failed / 10 passed).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 111 files, 7372 passed (load ~21); `npx vitest run packages/tsir` (the guard's package, not touched) → exit 0, 29 files, 1887 passed. Check-steps one at a time (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step …`, load ~8-16): 71-census-freshness 0, 88-census-generality-fresh 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok", exit 0; `node scripts/check-plan.mjs` → exit 0, 603 tasks valid (tracker-stale warnings only, by design on a branch); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical.
+- `pnpm check` exits 0: deferred to §9 step 5 (train).
+- Open: none. The branch can reboard a train after review.
