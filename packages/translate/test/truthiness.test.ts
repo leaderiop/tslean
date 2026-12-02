@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { translate } from "../src/translation.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
@@ -187,7 +187,7 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
   it("`n && p` with a non-boolean left operand and an optional result stays refused TSL-E500 (T-FLOW-32 out of scope)", () => {
     // `0 && p` yields the falsy `0` itself, which is no single constant of the result: its left operand is no flow site.
     const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
-    const OPT = { k: "option", some: { k: "num" }, none: "undef" }
+    const OPT: TsirType = { k: "option", some: { k: "num" }, none: "undef" }
     const v = (ref: string, type: unknown): unknown => ({ k: "var", ref, type, span: SPAN })
     const and = { k: "logic", op: "and", l: v("l:a", { k: "num" }), r: v("l:b", OPT), type: OPT, span: SPAN }
     const { outcome } = translateOne({ expr: and as never }, { params: { a: { k: "num" }, b: OPT } })
