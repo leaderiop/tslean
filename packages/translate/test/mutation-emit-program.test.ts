@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { TsirExpr, TsirModule, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import { indexProgram, mentionedIds, mentionsFunction, referencedTypes } from "../src/program.ts"
+import type { DeclRefusal } from "../src/program.ts"
+import type { TranslatorCode } from "../src/refusal.ts"
 import type { TypeDecls } from "../src/types.ts"
 
 /** In-process coverage of the program reference graph (`src/program.ts`, T-REF-01, D-05 Decision 3) for the Stryker run
@@ -240,17 +242,21 @@ describe("throws, reachesExternal, fixedError and meetsFunctionField", () => {
     constants: [constant("p.ts", "fixedConst", field(v("v:p.ts#rc", ref("t:p.ts#R")), "f", FN), FN), constant("p.ts", "rc", lit(0), ref("t:p.ts#R"))],
     types: [record("p.ts", "R", [["f", FN], ["n", NUM]])],
   })
-  const index = indexProgram([m])
+  // Indexed inside each test: the mutation run activates a mutant per test, not while the suite is collected.
+  const indexed = () => indexProgram([m])
   const id = (name: string): string => `v:p.ts#${name}`
   it("throws: declared, closed over calls and values", () => {
+    const index = indexed()
     expect(["thrower", "callsThrower", "passesThrower"].map((n) => index.throws(id(n)))).toEqual([true, true, true])
     expect(["hof", "plain", "external", "readsField"].map((n) => index.throws(id(n)))).toEqual([false, false, false, false])
   })
   it("reachesExternal: an extCall, closed over calls", () => {
+    const index = indexed()
     expect(["external", "callsExternal"].map((n) => index.reachesExternal(id(n)))).toEqual([true, true])
     expect(["plain", "thrower", "hof"].map((n) => index.reachesExternal(id(n)))).toEqual([false, false, false])
   })
   it("meetsFunctionField: a function field read, a stored ε-typed function, closed over calls and constant reads", () => {
+    const index = indexed()
     const yes = ["readsField", "storesLocal", "storesLambdaCallingLocal", "readsFixedConstant"]
     const no = ["readsPlainField", "storesModuleFn", "storesLocalNumber", "plain", "thrower", "callsThrower"]
     expect(yes.map((n) => index.meetsFunctionField(id(n)))).toEqual(yes.map(() => true))
@@ -258,6 +264,7 @@ describe("throws, reachesExternal, fixedError and meetsFunctionField", () => {
     expect(index.meetsFunctionField(id("fixedConst"))).toBe(true)
   })
   it("fixedError: a thrower or a field meeter, closed over calls and reads", () => {
+    const index = indexed()
     const yes = ["thrower", "callsThrower", "passesThrower", "readsField", "storesLocal", "readsFixedConstant"]
     const no = ["plain", "hof", "external", "storesModuleFn", "readsPlainField"]
     expect(yes.map((n) => index.fixedError(id(n)))).toEqual(yes.map(() => true))
@@ -272,6 +279,7 @@ describe("throws, reachesExternal, fixedError and meetsFunctionField", () => {
     }
   })
   it("the facts: the program's types, constant types, signatures and throwers by id", () => {
+    const index = indexed()
     expect([...index.facts.types.keys()]).toEqual(["t:p.ts#R"])
     expect(index.facts.constants.get(id("rc"))).toEqual(ref("t:p.ts#R"))
     expect(index.facts.functions.get(id("readsField"))).toEqual({ params: [ref("t:p.ts#R")], result: NUM })
@@ -300,7 +308,7 @@ describe("externalUses", () => {
 })
 
 describe("link", () => {
-  const refused = (code = "TSL-E500", detail = "why") => ({ code, detail }) as const
+  const refused = (code: TranslatorCode = "TSL-E500", detail = "why"): DeclRefusal => ({ code, detail })
   it("TSL-E507 for a use of a value the program does not hold, or a type it does not declare", () => {
     const m = mod("p.ts", {
       functions: [

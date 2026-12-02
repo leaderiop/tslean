@@ -43,9 +43,13 @@ function program(): TsirModule {
 }
 
 describe("a module file", () => {
-  const t = translate([program()])
-  const text = t.files["TsLeanCorpus/P.lean"]!
+  // Translated inside each test: the mutation run activates a mutant per test, not while the suite is collected.
+  const run = () => {
+    const t = translate([program()])
+    return { t, text: t.files["TsLeanCorpus/P.lean"]! }
+  }
   it("is assembled block by block", () => {
+    const { text } = run()
     const lines = text.split("\n")
     expect(lines.slice(0, 9)).toEqual([
       "import TsLean",
@@ -99,11 +103,13 @@ describe("a module file", () => {
     expect(lines.slice(56)).toEqual([""])
   })
   it("places every outcome on its line", () => {
+    const { t } = run()
     const at = (id: string): number => t.declarations.get(`${id}`)!.leanLine
     expect([at("t:p.ts#R"), at("t:p.ts#J"), at("v:p.ts#c"), at("v:p.ts#s"), at("v:p.ts#m"), at("v:p.ts#n"), at("v:p.ts#a"), at("v:p.ts#b"), at("v:p.ts#x"), at("v:p.ts#y"), at("v:p.ts#plain")])
       .toEqual([11, 12, 30, 31, 32, 33, 35, 40, 46, 47, 48])
   })
   it("records each outcome", () => {
+    const { t } = run()
     expect(t.declarations.get("t:p.ts#R")).toEqual({ id: "t:p.ts#R", module: "p.ts", kind: "type", leanLine: 11, status: "emitted", lean: "TsLeanCorpus.P.Record_R", invented: [] })
     expect(t.declarations.get("t:p.ts#J")).toMatchObject({ kind: "type", status: "refused", code: "TSL-E503" })
     expect(t.declarations.get("t:p.ts#J")).not.toHaveProperty("span")
@@ -121,9 +127,11 @@ describe("a module file", () => {
     expect(translate([m]).declarations.get("v:p.ts#k")).toMatchObject({ status: "refused", code: "TSL-E507", because: "v:p.ts#s", detail: "uses s, which the translator refused (TSL-E500)" })
   })
   it("the module's identity and imports", () => {
+    const { t } = run()
     expect(t.modules.get("p.ts")).toEqual({ path: "p.ts", lean: "TsLeanCorpus.P", file: "TsLeanCorpus/P.lean", imports: ["TsLean", "TsLean.Value", "TsLeanCorpus.External", "TsLeanCorpus.Shapes"] })
   })
   it("the root file imports the externals, the shapes and every module", () => {
+    const { t } = run()
     expect(t.files["TsLeanCorpus.lean"]).toBe("import TsLeanCorpus.External\nimport TsLeanCorpus.Shapes\nimport TsLeanCorpus.P\n")
     expect(t.root).toBe("TsLeanCorpus")
     expect(t.projectRefusals).toEqual([])

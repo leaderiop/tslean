@@ -161,17 +161,22 @@ describe("a module's oracle file", () => {
 })
 
 describe("backward-mode entries answer the post-state of the mutated parameters, in parameter order", () => {
-  const t = translate([MODULE])
-  const file = Object.entries(t.files).find(([k]) => k.endsWith("/Probes/Oracle.lean"))![1]
+  // Translated inside each test: the mutation run activates a mutant per test, not while the suite is collected.
+  const run = () => {
+    const t = translate([MODULE])
+    return { t, file: Object.entries(t.files).find(([k]) => k.endsWith("/Probes/Oracle.lean"))![1] }
+  }
   const key = (name: string): string => `v:${REL}#${name}`
   const NS = "TsLeanCorpus.Packages.Translate.Test.Fixtures.Backward.Probes"
   const enc = `${NS}.Codec.enc_Record_Counter`
   it("one mutated parameter: its own encoder", () => {
+    const { t, file } = run()
     expect(t.oracle.find((o) => o.key === key("bump"))!.post).toEqual([0])
     expect(file).toContain(`/-- \`${key("bump")}\` (backward mode: the answer carries the post-state of the mutated parameters). -/`)
     expect(file).toContain(`      pure (${O}.observeBackward ${O}.encNum ${O}.encEmpty (fun p0 => [${enc} p0]) false (${NS}.bump (ε := Empty) x0))`)
   })
   it("several: a tuple pattern over them, each through its parameter's encoder", () => {
+    const { t, file } = run()
     expect(t.oracle.find((o) => o.key === key("mix"))!.post).toEqual([0, 2])
     expect(t.oracle.find((o) => o.key === key("onlyB"))!.post).toEqual([1])
     expect(t.oracle.find((o) => o.key === key("threeWrites"))!.post).toEqual([0, 1, 2])
@@ -179,6 +184,7 @@ describe("backward-mode entries answer the post-state of the mutated parameters,
     expect(file).toMatch(/observeBackward \S+ \S+ \(fun \(p0, p1, p2\) => \[\S+ p0, \S+ p1, \S+ p2\]\) false \(\S+\.threeWrites/)
   })
   it("a forward entry, a constant and a refused entry carry no post-state", () => {
+    const { t, file } = run()
     const forward = t.oracle.filter((o) => o.refused === null && o.post.length === 0)
     expect(forward.length).toBeGreaterThan(0)
     for (const o of t.oracle.filter((o) => o.refused !== null)) expect(o.post).toEqual([])
@@ -241,8 +247,10 @@ describe("foreign codec owners and argument decoders", () => {
   const q = moduleOf("q.ts", { types })
   const r = moduleOf("r.ts", { types: [record("r.ts", "S")] })
   const p = moduleOf("p.ts", { types: [record("p.ts", "Own")] })
-  const prog = indexProgram([p, q, r])
-  const ctx = (mod: TsirModule) => ({ module: mod, view: codecView(prog, leanNames(prog, DEFAULT_LEAN_ROOT)) })
+  const ctx = (mod: TsirModule) => {
+    const prog = indexProgram([p, q, r])
+    return { module: mod, view: codecView(prog, leanNames(prog, DEFAULT_LEAN_ROOT)) }
+  }
   const owners = (type: TsirType, mod: TsirModule = p): string[] => {
     const out = new Set<string>()
     foreignCodecOwners(type, ctx(mod), out)
@@ -268,7 +276,7 @@ describe("foreign codec owners and argument decoders", () => {
     expect([...out]).toEqual([])
   })
   it("a referenced id that is not a declaration id is an internal error", () => {
-    const bogus = { k: "ref", decl: "t:" } as TsirType
+    const bogus = { k: "ref", decl: "t:" } as unknown as TsirType
     const local = moduleOf("p.ts", { types: [{ k: "record", id: "t:", name: "X", fields: [], exact: true } as unknown as TsirTypeDecl] })
     const view = codecView(indexProgram([local]), leanNames(indexProgram([local]), DEFAULT_LEAN_ROOT))
     expect(() => foreignCodecOwners(bogus, { module: local, view }, new Set())).toThrow("ts-lean internal error: t: is not a declaration id")
