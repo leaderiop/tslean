@@ -281,6 +281,14 @@ class TypeMapCaches {
    * pending alias, so one object costs at most one mapping per pending alias (nested trials would be exponential in the
    * number of union aliases whose variants hold tagged object fields no union claims). Not journaled: the trial resets it. */
   onDemandTrial = false
+  /** The unions whose variant record an object type has claimed (`variantRecordOf`, T-P2-77). After a collection pass,
+   * one that the pass refused (positivity, a transitive refusal) makes `collectTypeDecls` run the pass again with it
+   * unclaimable. */
+  readonly claimedUnions: Set<TypeId> = new JournaledSet<TypeId>(this.#journal)
+  /** Unions refused by an earlier collection pass after an object type claimed one of their variants (T-P2-77): no object
+   * type claims them, in either declaration order, as the checker path does not once the refusal has removed them. Not
+   * journaled: it outlives the rollback of the pass that found them. */
+  readonly unclaimableUnions: Set<TypeId> = new Set<TypeId>()
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
@@ -2419,9 +2427,9 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
 function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
   // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
   // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
-  let found: { readonly id: TypeId; readonly rank: number } | undefined
+  let found: { readonly id: TypeId; readonly union: TypeId; readonly rank: number } | undefined
   for (const decl of caches(ctx).unions()) {
-    if (decl.k !== "union") continue
+    if (decl.k !== "union" || caches(ctx).unclaimableUnions.has(decl.id)) continue
     const rank = caches(ctx).rankOf(decl.id)
     if (found !== undefined && found.rank < rank) continue
     const tagged = fields.find((f) => f.name === decl.tagField)
@@ -2436,8 +2444,9 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
       const given = rest.find((f) => f.name === own.name)
       return given !== undefined && given.optional === own.optional && sameType(given.type, own.type)
     })
-    if (same) found = { id: record.id, rank }
+    if (same) found = { id: record.id, union: decl.id, rank }
   }
+  if (found !== undefined) caches(ctx).claimedUnions.add(found.union)
   return found?.id
 }
 
@@ -2606,6 +2615,16 @@ export function collectTypeDecls(
     const progress: CollectProgress = { current: undefined }
     try {
       const collected = collectTypeDeclsOnce(ctx, files, asideKeys, progress)
+      // A union refused by this pass after an object type claimed one of its variants (T-P2-77: positivity, a transitive
+      // refusal) left that object on a record the checker path no longer gives it: the pass runs again with the union
+      // unclaimable, so the object maps as if the union were never declared, whichever was declared first. Each retry
+      // makes at least one more union unclaimable, so the loop ends.
+      const refusedClaims = [...caches(ctx).claimedUnions].filter((id) => !caches(ctx).decls.has(id) && !caches(ctx).unclaimableUnions.has(id))
+      if (refusedClaims.length > 0) {
+        rollbackTypeMap(ctx, checkpoint)
+        for (const id of refusedClaims) caches(ctx).unclaimableUnions.add(id)
+        continue
+      }
       for (const { statement, file, panic } of aside) refuseUnreadableDeclaration(ctx, statement, file, panic)
       return collected
     } catch (error) {

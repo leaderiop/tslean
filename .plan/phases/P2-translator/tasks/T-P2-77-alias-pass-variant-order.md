@@ -3,7 +3,7 @@ id: T-P2-77
 title: "A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf36-impl-T-P2-77
 claimed_at: "2026-12-02T16:31:15Z"
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P2-77 — a nested field's record does not depend on the declaration order of the unions
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P2-62 (wf30-impl-T-P2-62, 2026-12-01).
 
 ## Goal
@@ -120,3 +120,29 @@ TSIR: `WUW.inner` refs the anonymous `Record_tagM-5e9246144bf4`; `wuVal`'s narro
   - [ ] **F4 (test gap, M1):** add two later unions that both claim the field's shape (`BU`, `CU` both with `{ _tag: "B"; m: string }`), with an assertion that `WUW.inner` is the first-declared claimant's record (`BUB`), as in the `WU`-last order.
   - [ ] After the fix, re-run the pre-review gate (front and translate suites, check-steps 71–75) and record each new mutation → killing test.
 - baseline-only: n/a (no full run; changes requested before §9 step 5).
+
+### 2026-12-02T20:45Z · wf36-impl-T-P2-77 · in-progress → review
+- Did (findings of wf36-rev-T-P2-77):
+  - **F1** `packages/front/src/types.ts`: a union whose variant record an object type claimed during collection is recorded (`TypeMapCaches.claimedUnions`, journaled, written by `variantRecordOf`). After a collection pass, `collectTypeDecls` looks for claimed unions the pass refused (gone from `decls`: positivity TSL-E109, a transitive refusal). If it finds any, it rolls the pass back, marks them unclaimable (`unclaimableUnions`, not journaled, skipped by `variantRecordOf`) and runs the pass again (the loop that already sets panicking declarations aside). Each retry adds at least one union, so the loop ends. A union refused later therefore claims nothing in EITHER order, which is what the checker path sees once the refusal has removed it. This also fixes the PU-first order, which was already red on main, so nothing is filed for it. A module with no claim on a later-refused union runs one pass, as before (corpus and goldens byte-identical).
+  - **Deviation text corrected** (the handoff log is append-only, so the correction goes here): the deviation in the 18:20Z entry is wrong. A union alias refused only after the alias pass did NOT make the asking alias "refused as a dependent". On `1941832b`, the WU-first order regressed: `WUW.inner` = `PUP`, the checker path synthesized `UnionWY-…`, and the result was TSL-E512/E507 (reviewer's measurement). After the fix, such a union claims nothing in either order: the field is the anonymous record, the asking alias stays `typeOnly`, and its readers agree with Node in real Lean.
+  - Fixture rows (`input.ts`, all in Lean `#guard` rows against fresh Node): **F1** `WV` before `PU` and `PV` before `VW` (PU/PV recurse through a function field, TSL-E109): `WVV1.inner` and `VWU1.inner` are anonymous records, `wvOf`/`vwOf`/readers extracted. **F2** `WX`, then the non-claiming `XU` (same tag `XB`, other fields), then the claimant `XC`: `WXX1.inner` = `XCXB`. **F3** boolean tag `WO` / `OB = { ok: true; v } | { ok: false; e }`: `WOO1.inner` = `OBTrue`. **F4** two later claimants `BB1`, `BB2`: `WBB1.inner` = `BB1BB`, the same as `WC` declared after `BC1` and `BC2` (`WCC1.inner` = `BC1BC`). The refused list is now RU E102, PU E109, PV E109. 13 readers × 4 inputs = 52 `#guard` rows.
+  - Found while writing F1 and already filed (not fixed here): a tag spelled like a type alias name (`_tag: "PV"` next to `type PV`) refuses the function that builds the object with the alias's refusal. This is T-P2-78 (`propertyNameOf(at)` lookup of a string literal node). The new rows use tags that are not alias names.
+- Red before the fix: `alias-variant-order.test.ts` with `main:packages/front/src/types.ts` → test 1 red (31 unions vs 23); with `1941832b:packages/front/src/types.ts` (the reviewed branch) → test 1 red (25 unions: the F1 regression).
+- Acceptance:
+  - `npx vitest run packages/translate/test/alias-variant-order.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → `138 corpus files byte-identical`
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 (a)/(b) path in the diff)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → `620 tasks valid` (1 warning: stale .plan/TRACKER.md, by design on a branch); `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → `51 goldens byte-identical`; gen-corpus-lean `--check` as above.
+- Pre-review gate: `npx vitest run packages/front` → 117 files, 7575 passed; `npx vitest run packages/translate` → 119 files, 2065 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → exit 0, `all steps passed`, for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh (one command each). Load average was 21–45.
+- Mutations (each run against `alias-variant-order.test.ts`; all killed by test 1):
+  - reviewer's M1: pending aliases tried in reverse order → field assertion (`WBB1.inner` = `BB2BB`)
+  - reviewer's M14: `tagged` precheck narrowed to string literals → union count (24: a second union for `WO`)
+  - reviewer's M15: `if (!claims) continue` → `return undefined` → union count (24: a second union for `WX`)
+  - N1: drop the `unclaimableUnions.has` skip in `variantRecordOf` → union count (25)
+  - N2: drop the `claimedUnions.add` record → union count (25)
+  - N3: never retry (`if (refusedClaims.length > 0)` → `if (false)`) → union count (25)
+  - N4: retry by `break` without marking unclaimable → union count (15)
+  - N5: refused-claim filter inverted (`!decls.has` → `decls.has`) → union count (25)
+  - survivor, defensive: the `!unclaimableUnions.has(id)` clause of the refused-claim filter. An unclaimable union is never claimed again, and a pass's claims are rolled back with the pass, so the clause only matters for a refused union claimed before the checkpoint. That cannot happen: after a collection a refused union is out of `unions()`. The clause keeps the loop finite whatever `claimedUnions` holds.
+- Out of touches: none (`vitest.config.ts` unchanged since the first review, still the `SPAWNING_TESTS` membership-only hunk).
+- Open: none.

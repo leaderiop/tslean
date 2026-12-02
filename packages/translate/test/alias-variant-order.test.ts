@@ -30,7 +30,7 @@ interface Row { readonly fn: string; readonly args: readonly unknown[]; readonly
 
 const NS = [0, 1, 7, -3]
 const READERS: readonly (readonly [string, Slot])[] = [
-  ["wuVal", "n"], ["wuInnerTag", "s"], ["buVal", "n"], ["juVal", "n"], ["auVal", "n"], ["cuVal", "n"], ["wrVal", "n"], ["wsVal", "n"], ["wsInnerTag", "s"], ["suVal", "n"],
+  ["wuVal", "n"], ["wuInnerTag", "s"], ["buVal", "n"], ["juVal", "n"], ["auVal", "n"], ["cuVal", "n"], ["wrVal", "n"], ["wvVal", "n"], ["vwVal", "n"], ["wxVal", "n"], ["xuVal", "n"], ["woVal", "n"], ["wbVal", "n"], ["wcVal", "n"], ["wsVal", "n"], ["wsInnerTag", "s"], ["suVal", "n"],
 ]
 const ROWS: readonly Row[] = READERS.flatMap(([fn, result]) => NS.map((i): Row => ({ fn, args: [i], result })))
 
@@ -39,7 +39,7 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     const mod = program.modules.find((m) => m.path === INPUT) as TsirModule
     const status = new Map(outcomes.map((o) => [o.decl, o]))
-    const aliases = ["AU", "BU", "CU", "EU", "JU", "KU", "SU", "WR", "WS", "WU"]
+    const aliases = ["AU", "BB1", "BB2", "BC1", "BC2", "BU", "CU", "EU", "JU", "KU", "OB", "SU", "VW", "WB", "WC", "WO", "WR", "WS", "WU", "WV", "WX", "XC", "XU"]
     expect(aliases.map((a) => [a, status.get(`t:${INPUT}#${a}`)?.status])).toEqual(aliases.map((a) => [a, "typeOnly"]))
     // The unions are the aliases' own only: no synthesized same-shape union
     // for a narrowing reader.
@@ -51,19 +51,23 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
       const decl = mod.types.find((t) => t.id === `t:${INPUT}#${record}`)
       return decl?.k === "record" ? decl.fields.find((f) => f.name === name)?.type : undefined
     }
-    expect([field("WUW", "inner"), field("JUJ", "inner"), field("WSSW", "inner"), field("AUA", "inner"), field("CUD", "e")]).toEqual([
-      { k: "ref", decl: `t:${INPUT}#BUB` },
-      { k: "ref", decl: `t:${INPUT}#KUK` },
-      { k: "ref", decl: `t:${INPUT}#SUSB` },
-      { k: "ref", decl: `t:${INPUT}#CUC` },
-      { k: "ref", decl: `t:${INPUT}#EUE` },
-    ])
-    // The one anonymous record is WR's field: the union that has its shape
-    // as a variant, RU, is refused, so it claims nothing.
+    // A non-claiming union between the asker and the claimant (XU before XC),
+    // a boolean tag (OB), and two later claimants (BB1 and BB2: the first
+    // declared wins, as BC1 does when both are declared first).
+    const fields = [
+      ["WUW", "inner"], ["JUJ", "inner"], ["WSSW", "inner"], ["AUA", "inner"], ["CUD", "e"], ["WXX1", "inner"], ["WOO1", "inner"], ["WBB1", "inner"], ["WCC1", "inner"],
+    ] as const
+    expect(fields.map(([record, name]) => field(record, name))).toEqual(
+      ["BUB", "KUK", "SUSB", "CUC", "EUE", "XCXB", "OBTrue", "BB1BB", "BC1BC"].map((record) => ({ k: "ref", decl: `t:${INPUT}#${record}` })),
+    )
+    // The anonymous records are the fields whose shape is a variant only of a
+    // REFUSED union, which claims nothing in either order: RU (refused while
+    // mapped, TSL-E102) and PU, PV (refused after the alias pass by
+    // positivity, TSL-E109; PU declared after WV, PV before VW).
     const anonymous = mod.types.filter((t) => t.k === "record" && t.id.startsWith(`t:${INPUT}#Record_`)).map((t) => t.id)
-    expect(anonymous).toHaveLength(1)
-    expect(field("WRWR", "inner")).toEqual({ k: "ref", decl: anonymous[0] })
-    for (const fn of ["wuOf", "buOf", "juOf", "auOf", "cuOf", "wrOf", "wsOf", "suOf", ...READERS.map(([f]) => f)]) {
+    expect(anonymous).toHaveLength(3)
+    expect([field("WRWR", "inner"), field("WVV1", "inner"), field("VWU1", "inner")].map((type) => type?.k === "ref" && anonymous.includes(type.decl))).toEqual([true, true, true])
+    for (const fn of ["wuOf", "buOf", "juOf", "auOf", "cuOf", "wrOf", "wvOf", "vwOf", "wxOf", "xuOf", "woOf", "wbOf", "wcOf", "wsOf", "suOf", ...READERS.map(([f]) => f)]) {
       expect([fn, status.get(`v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
     }
     const index = indexProgram([mod])
@@ -81,7 +85,11 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     const result = await lean(`${HEADER([mod])}\n${emitted}\n${guards.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
-    expect(outcomes.filter((o) => o.status === "refused" && o.decl.includes(INPUT)).map((o) => [o.decl, o.codes])).toEqual([[`t:${INPUT}#RU`, ["TSL-E102"]]])
+    expect(outcomes.filter((o) => o.status === "refused" && o.decl.includes(INPUT)).map((o) => [o.decl, o.codes])).toEqual([
+      [`t:${INPUT}#RU`, ["TSL-E102"]],
+      [`t:${INPUT}#PU`, ["TSL-E109"]],
+      [`t:${INPUT}#PV`, ["TSL-E109"]],
+    ])
   })
 
   it("many union aliases with unclaimed tagged object fields: the collection stays polynomial and maps each alias once", { timeout: 120000 }, async () => {

@@ -60,6 +60,70 @@ export const wrVal = (n: number): number => {
   return w._tag === "WR" ? w.inner.m.length : w.n
 }
 
+// A later union alias refused only after the alias pass (positivity: PU
+// recurses through a function field, TSL-E109) claims nothing, in either
+// order: WV's and VW's field `inner` stays the anonymous record, as the
+// checker path maps the readers' objects once PU and PV are refused. No tag
+// is spelled like an alias here (T-P2-78).
+export type WV = { _tag: "V1"; inner: { _tag: "P"; m: string } } | { _tag: "V2"; m: number }
+export type PU = { _tag: "P"; m: string } | { _tag: "N"; f: (x: PU) => number }
+export const wvOf = (n: number): WV => (n === 0 ? { _tag: "V1", inner: { _tag: "P", m: "hey" } } : { _tag: "V2", m: n })
+export const wvVal = (n: number): number => {
+  const w = wvOf(n)
+  return w._tag === "V1" ? w.inner.m.length : w.m
+}
+export type PV = { _tag: "PQ"; m: string } | { _tag: "NQ"; f: (x: PV) => number }
+export type VW = { _tag: "U1"; inner: { _tag: "PQ"; m: string } } | { _tag: "U2"; m: number }
+export const vwOf = (n: number): VW => (n === 0 ? { _tag: "U1", inner: { _tag: "PQ", m: "pv" } } : { _tag: "U2", m: n })
+export const vwVal = (n: number): number => {
+  const w = vwOf(n)
+  return w._tag === "U1" ? w.inner.m.length : w.m
+}
+
+// A union alias that claims nothing (same tag, other fields) declared
+// between the asking alias and the claimant: the claimant is still found.
+export type WX = { _tag: "X1"; inner: { _tag: "XB"; m: string } } | { _tag: "X2"; m: number }
+export type XU = { _tag: "XB"; k: number } | { _tag: "XQ"; q: boolean }
+export type XC = { _tag: "XB"; m: string } | { _tag: "XD"; d: boolean }
+export const wxOf = (n: number): WX => (n === 0 ? { _tag: "X1", inner: { _tag: "XB", m: "ex" } } : { _tag: "X2", m: n })
+export const wxVal = (n: number): number => {
+  const w = wxOf(n)
+  return w._tag === "X1" ? w.inner.m.length : w.m
+}
+export const xuOf = (n: number): XU => (n > 0 ? { _tag: "XB", k: n } : { _tag: "XQ", q: n < 0 })
+export const xuVal = (n: number): number => {
+  const x = xuOf(n)
+  return x._tag === "XB" ? x.k : x.q ? 1 : 0
+}
+
+// A boolean-tagged later union claims the field's shape too.
+export type WO = { _tag: "O1"; inner: { ok: true; v: number } } | { _tag: "O2"; m: number }
+export type OB = { ok: true; v: number } | { ok: false; e: string }
+export const woOf = (n: number): WO => (n === 0 ? { _tag: "O1", inner: { ok: true, v: 5 } } : { _tag: "O2", m: n })
+export const woVal = (n: number): number => {
+  const w = woOf(n)
+  return w._tag === "O1" ? w.inner.v : w.m
+}
+
+// Two later unions claim the field's shape: the first declared wins, as when
+// both are declared first (WC after BC1 and BC2).
+export type WB = { _tag: "B1"; inner: { _tag: "BB"; m: string } } | { _tag: "B2"; m: number }
+export type BB1 = { _tag: "BB"; m: string } | { _tag: "BX"; q: boolean }
+export type BB2 = { _tag: "BB"; m: string } | { _tag: "BY"; r: number }
+export const wbOf = (n: number): WB => (n === 0 ? { _tag: "B1", inner: { _tag: "BB", m: "bb" } } : { _tag: "B2", m: n })
+export const wbVal = (n: number): number => {
+  const w = wbOf(n)
+  return w._tag === "B1" ? w.inner.m.length : w.m
+}
+export type BC1 = { _tag: "BC"; m: string } | { _tag: "BZ"; q: boolean }
+export type BC2 = { _tag: "BC"; m: string } | { _tag: "BW"; r: number }
+export type WC = { _tag: "C1"; inner: { _tag: "BC"; m: string } } | { _tag: "C2"; m: number }
+export const wcOf = (n: number): WC => (n === 0 ? { _tag: "C1", inner: { _tag: "BC", m: "bcc" } } : { _tag: "C2", m: n })
+export const wcVal = (n: number): number => {
+  const w = wcOf(n)
+  return w._tag === "C1" ? w.inner.m.length : w.m
+}
+
 // Schema form, the member union LATER: TW's field `inner` is SB, a member of
 // SU, which is declared after WS.
 const SB = Schema.Struct({ _tag: Schema.Literal("SB"), m: Schema.String })
