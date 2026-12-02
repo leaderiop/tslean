@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest"
+import type { Diagnostic, TsirModule, TsirTypeDecl } from "@ts-lean/tsir"
+import { extractTypeValid } from "../src/extract.ts"
+
+/** T-P6-14: the discriminant of a union of object types is ANY property every member declares with a unit literal type
+ * (a string or a boolean literal), distinct per member, as TypeScript's own narrowing reads it, not only `_tag`, `kind`
+ * or `type`. Several candidates: the conventional names first (a union they discriminated keeps its form), then by
+ * name. An optional tag, a tag that is not a string or boolean literal in some member, a string tag in one member and
+ * a boolean one in another, and a value repeated across members keep TSL-E103, the detail naming the property. The Lean
+ * side and the Node agreement are `packages/translate/test/literal-tag-unions.test.ts`. */
+
+const DIR = "packages/front/test/fixtures/literal-tag-unions"
+const INPUT = `${DIR}/input.ts`
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const extracted = (async () => {
+  const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  const status = new Map<string, string>()
+  for (const o of outcomes) status.set(o.decl.slice(o.decl.indexOf("#") + 1), o.status)
+  return { status, diagnostics: program.diagnostics, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
+})()
+
+const id = (name: string): string => `t:${INPUT}#${name}`
+
+function union(mod: TsirModule, name: string): TsirTypeDecl {
+  const decl = mod.types.find((t) => t.id === id(name))
+  if (decl === undefined) throw new Error(`no declaration ${name}`)
+  return decl
+}
+
+/** The TSL-E103 detail reported at the type alias `name` (its declaration's line in the fixture). */
+function refusalOf(diagnostics: readonly Diagnostic[], line: number): string | undefined {
+  return diagnostics.find((d) => d.code === "TSL-E103" && d.span.line === line)?.message
+}
+
+describe("a union discriminated by any common literal-typed property maps to a tagged sum (T-P6-14)", () => {
+  it("a `code`-tagged and a `status`-tagged union (string literals) map, one variant per tag", async () => {
+    const { input } = await extracted
+    expect(union(input, "Issue")).toEqual({
+      k: "union",
+      id: id("Issue"),
+      name: "Issue",
+      tagField: "code",
+      variants: [
+        { tag: "too_small", record: id("IssueToo_small") },
+        { tag: "too_big", record: id("IssueToo_big") },
+        { tag: "custom", record: id("IssueCustom") },
+      ],
+    })
+    expect(union(input, "ParseResult")).toMatchObject({ k: "union", tagField: "status", variants: [{ tag: "valid" }, { tag: "dirty" }, { tag: "aborted" }] })
+    // A variant record holds the variant's fields WITHOUT the tag (EL-COMP-005 §3).
+    expect(union(input, "IssueToo_small")).toEqual({ k: "record", id: id("IssueToo_small"), name: "IssueToo_small", fields: [{ name: "minimum", type: { k: "num" }, optional: false }], exact: true })
+  })
+
+  it("a `success`-tagged union (boolean literals) maps with boolean tags", async () => {
+    const { input } = await extracted
+    expect(union(input, "SafeParse")).toEqual({
+      k: "union",
+      id: id("SafeParse"),
+      name: "SafeParse",
+      tagField: "success",
+      variants: [
+        { tag: true, record: id("SafeParseTrue") },
+        { tag: false, record: id("SafeParseFalse") },
+      ],
+    })
+  })
+
+  it("two candidates: the first by name is chosen; a conventional name comes before every other", async () => {
+    const { input } = await extracted
+    // `level` and `mode` both qualify: `level` sorts first, and `mode` stays a field of each variant record.
+    expect(union(input, "TwoTags")).toMatchObject({ tagField: "level", variants: [{ tag: "one" }, { tag: "two" }] })
+    expect(union(input, "TwoTagsOne")).toMatchObject({ fields: [{ name: "mode", type: { k: "lit", value: "x" } }, { name: "n" }] })
+    // `kind` and `code` both qualify: `kind` is conventional, so it discriminates.
+    expect(union(input, "KindFirst")).toMatchObject({ tagField: "kind", variants: [{ tag: "a" }, { tag: "b" }] })
+  })
+
+  it("the functions over them, narrowing included, are extracted", async () => {
+    const { status } = await extracted
+    for (const fn of ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "twoTagsN", "byMode", "kindFirst"]) {
+      expect(status.get(fn), fn).toBe("extracted")
+    }
+  })
+
+  it("an optional tag, a repeated tag value, mixed string and boolean tags and a number-literal tag refuse TSL-E103, naming the property", async () => {
+    const { status, diagnostics } = await extracted
+    for (const name of ["OptionalTag", "optionalTag", "DuplicateTag", "duplicateTag", "MixedTag", "mixedTag", "NumberTag", "numberTag"]) expect(status.get(name), name).toBe("refused")
+    const head = "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member) — "
+    expect(refusalOf(diagnostics, 118)).toBe(`${head}\`state\` is optional in a member`)
+    expect(refusalOf(diagnostics, 125)).toBe(`${head}\`state\` has the value "on" in two members`)
+    expect(refusalOf(diagnostics, 132)).toBe(`${head}\`ok\` is a string literal in one member and a boolean literal in another`)
+    expect(refusalOf(diagnostics, 139)).toBe(`${head}\`version\` is a number literal in a member, and a tag is a string or boolean literal`)
+  })
+})

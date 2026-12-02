@@ -83,6 +83,9 @@ const unhashed = {
       { k: "union", id: "t:src/sample.ts#Choice", name: "Choice", tagField: "tag", variants: [{ tag: "alt", record: "t:src/sample.ts#Alt" }] },
       { k: "enum", id: "t:src/sample.ts#Color", name: "Color", members: ["red", "blue"] },
       { k: "typeofUnion", id: "t:src/sample.ts#ColorOrNumber", name: "ColorOrNumber", members: [{ k: "ref", decl: "t:src/sample.ts#Color" }, num] },
+      // tsir/0.8 (T-P6-14): a union discriminated by a boolean literal property.
+      { k: "record", id: "t:src/sample.ts#Done", name: "Done", fields: [{ name: "value", type: num, optional: false }], exact: true },
+      { k: "union", id: "t:src/sample.ts#Outcome", name: "Outcome", tagField: "ok", variants: [{ tag: true, record: "t:src/sample.ts#Done" }, { tag: false, record: "t:src/sample.ts#Alt" }] },
       ...aliases,
     ],
     functions: [{

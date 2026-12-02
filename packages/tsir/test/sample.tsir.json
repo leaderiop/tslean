@@ -1,5 +1,5 @@
 {
-  "contentHash": "bbf4ebfece9fb65e3bdf7a36a48602d0a80cb084cb12bfad294dcfa9c385ff03",
+  "contentHash": "b38dba80f6a34d99a59d8fbc07ec9c491c80be7a8dd86555dc5ecec11630372a",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1695,6 +1695,37 @@
           "name": "ColorOrNumber"
         },
         {
+          "exact": true,
+          "fields": [
+            {
+              "name": "value",
+              "optional": false,
+              "type": {
+                "k": "num"
+              }
+            }
+          ],
+          "id": "t:src/sample.ts#Done",
+          "k": "record",
+          "name": "Done"
+        },
+        {
+          "id": "t:src/sample.ts#Outcome",
+          "k": "union",
+          "name": "Outcome",
+          "tagField": "ok",
+          "variants": [
+            {
+              "record": "t:src/sample.ts#Done",
+              "tag": true
+            },
+            {
+              "record": "t:src/sample.ts#Alt",
+              "tag": false
+            }
+          ]
+        },
+        {
           "id": "t:src/sample.ts#T0",
           "k": "alias",
           "name": "T0",
@@ -1893,5 +1924,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.7"
+  "schemaVersion": "tsir/0.8"
 }
