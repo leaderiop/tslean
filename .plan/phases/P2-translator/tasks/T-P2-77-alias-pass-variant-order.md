@@ -3,7 +3,7 @@ id: T-P2-77
 title: "A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf36-impl-T-P2-77
 claimed_at: "2026-12-02T16:31:15Z"
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P2-77 — a nested field's record does not depend on the declaration order of the unions
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P2-62 (wf30-impl-T-P2-62, 2026-12-01).
 
 ## Goal
@@ -87,3 +87,36 @@ TSIR: `WUW.inner` refs the anonymous `Record_tagM-5e9246144bf4`; `wuVal`'s narro
 - Out of touches: none (`vitest.config.ts` is the `SPAWNING_TESTS` membership-only hunk, §8). No fixtures/README row: package-test fixtures, as T-P2-62's `schema-nested-record`.
 - Open: none.
 
+
+### 2026-12-02T19:45Z · wf36-rev-T-P2-77 · review → in-progress (changes requested)
+- Reviewed `1941832b` (worktree `../tsl-T-P2-77`, not rebased: the verdict is a change request, so §9 step 5 was not run).
+- Step 1: the diff is inside touches, plus the `SPAWNING_TESTS` membership-only hunk (§8). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. The approach matches instruction 2 ("resolve on demand").
+- Step 2 (acceptance): `npx vitest run packages/translate/test/alias-variant-order.test.ts` → 3 passed. With `main:packages/front/src/types.ts` swapped in → test 1 red: extra unions `UnionAA2-…`, `UnionCD-…`, `UnionSWSY-…`, `UnionWY-…`. A throwaway real-Lean probe on main shows TSL-E512 (`UnionWY-… → WU has no conversion`) and Lean `Application type mismatch`, so the failure is loud, as claimed. `gen-corpus-lean --check` → 138 byte-identical.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 620 tasks valid (stale-tracker warning only); `gen-tsir-goldens --check` → 51 byte-identical; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- Step 3, reviewer mutations on `types.ts` (each run against `alias-variant-order.test.ts`):
+  - the trial flag is never reset (`finally` body emptied) → killed by test 1
+  - the claimant is mapped for good with `onDemandTrial = true` → killed by test 1
+  - `return undefined` after the mapping for good → killed by test 1
+  - no `pending.delete(id)` before the trial → survives; equivalent (while the flag is set, no ask reads the pending entry, and the rollback restores it)
+  - **M15** `if (!claims) continue` → `return undefined` (stop at the first pending alias that does not claim) → **survives, NOT equivalent**
+  - **M14** the `tagged` precheck accepts string literals only (drops `boolean`) → **survives, NOT equivalent**
+  - **M1** pending aliases tried in reverse order (`[...pending].reverse()`) → **survives, NOT equivalent**
+- Step 3, throwaway real-Lean probes (both orders, main vs branch, Lean `#guard` rows against Node):
+  - order-free and green on the branch, red on main: an unrelated union `XU` between `WU` and `BU`; a boolean tag (`inner: { ok: true; v: number }`, `OB = { ok: true; … } | { ok: false; … }`); two later claimants `BU` and `CU`.
+  - mutation kills: **M15** turns the in-between case red again (`WUW.inner` anonymous, Lean status 1). **M14** turns the boolean case red again. **M1** makes `WUW.inner` = `CUB` with `WU` first but `BUB` with `WU` last, which breaks order-freedom without any loud failure.
+  - generic union alias (`BG<T>`, TSL-E122), a mutually recursive `BU ∋ { w: WU }`, and overlapping variants across `XU`/`BU`: the branch gives the same result in both orders; the remaining Lean failures (`buVal`, `xuVal`) also occur on main in the other order (outside this task).
+- **Regression (deviation 1 does not hold):** a union refused later by positivity (TSL-E109), with `WU` declared FIRST:
+  ```ts
+  export type WU = { _tag: "W"; inner: { _tag: "P"; m: string } } | { _tag: "Y"; m: number }
+  export type PU = { _tag: "P"; m: string } | { _tag: "N"; f: (x: PU) => number }
+  export const wuOf = (n: number): WU => (n === 0 ? { _tag: "W", inner: { _tag: "P", m: "hey" } } : { _tag: "Y", m: n })
+  export const wuVal = (n: number): number => { const w = wuOf(n); return w._tag === "W" ? w.inner.m.length : w.m }
+  ```
+  On main: `WUW.inner` = anonymous `Record_tagM-3d0025df08ce`, no synthesized union, Lean status 0, agrees with Node. On the branch: `WUW.inner` = `PUP`, while the checker path still maps `wuOf`'s object to the anonymous record and synthesizes `UnionWY-95dc7cf02ffd`, which gives `TSL-E512: function wuOf: result … UnionWY-… → WU has no conversion` and `TSL-E507` for `wuVal`. `WU` stays `typeOnly`. It is not "refused as a dependent" as the handoff says. So the checker path does NOT see PU's variant after collection. The branch carries main's broken PU-first behaviour over to the order that worked. Declared PU first, the case is red on main and on the branch alike.
+- Findings (to fix before the next review):
+  - [ ] **F1 (regression):** a union alias that is refused later by positivity (TSL-E109) must claim nothing in EITHER order, which is what the checker path sees: `WUW.inner` stays the anonymous record and the readers agree with Node in real Lean, in both orders. Add the example above, in both orders, to the fixture and the Lean rows. Fix the deviation-1 text in the handoff: the asking alias is not refused as a dependent. If making the PU-first order (already red on main) green is out of reach in this task, at least do not regress the WU-first order, and file the PU-first order per §6.5.
+  - [ ] **F2 (test gap, M15):** add a fixture case with a non-claiming union alias declared between the asking alias and the claimant (for example `WU`, `XU = { _tag: "P"; k: number } | { _tag: "Q"; q: boolean }`, `BU`). Today every claimant is the next pending alias.
+  - [ ] **F3 (test gap, M14):** add a boolean-tagged later union (`inner: { ok: true; v: number }` against `OB = { ok: true; v: number } | { ok: false; e: string }`). The handoff argues the `tagged` precheck is equivalent when removed, but narrowing it is not: no test pins boolean tags.
+  - [ ] **F4 (test gap, M1):** add two later unions that both claim the field's shape (`BU`, `CU` both with `{ _tag: "B"; m: string }`), with an assertion that `WUW.inner` is the first-declared claimant's record (`BUB`), as in the `WU`-last order.
+  - [ ] After the fix, re-run the pre-review gate (front and translate suites, check-steps 71–75) and record each new mutation → killing test.
+- baseline-only: n/a (no full run; changes requested before §9 step 5).
