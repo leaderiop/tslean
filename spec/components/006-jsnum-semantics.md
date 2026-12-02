@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.2 |
-> | Effective Date | 2026-12-01 |
+> | Revision | 1.3 |
+> | Effective Date | 2026-12-02 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.3 (2026-12-02): CCR-EL-280 — T-P6-18: §5 adds the rows of the ES global functions `parseInt` and `parseFloat` (ECMA-262 §19.2.5, §19.2.4) and of `Number(s)`, `Boolean(a)`, `String(b)`, `Number(b)` called without `new` (§21.1.1.1, §20.3.1.1, §22.1.1.1), over the exact parsed value: a safe integer is `int`, a value of at least `2^1024` an infinity, a decimal far from every integer `frac`, one of at most `2^-1076` `int 0`, and the model fails `unsafeNumber` beyond the safe range and `unsupported` where the rounding may land on an integer or on zero. §4 names their call forms `globalThis.parseInt`, `globalThis.parseFloat`, `globalThis.isNaN`, `globalThis.isFinite`, `globalThis.String`, `globalThis.Number`, `globalThis.Boolean` as `FormId`s (the global `isNaN`/`isFinite` over a number are the `Number` predicates of §4). §7 no longer refuses `Number(string)`, `parseInt`, `parseFloat`; unary `+` on strings and implicit coercion stay refused. The grid `lean/TsLean/Tests/GridGlobals.lean` (`scripts/grids/globals.mjs`) checks the rows against Node. |
 > | Change History | 1.2 (2026-12-01): CCR-EL-265 — T-P2-26: §4 names the call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` as `FormId`s of the built-in catalogue (`packages/tsir/src/builtins/forms.ts`), which the translator interprets onto the `JsNum` predicates of the §4 rows instead of opaque externals; the safe-integer predicate has no form and stays an opaque external. Check-step 83 (`scripts/check-builtin-ids.mjs`, rule (b)) reads §4 as one of its specification sources. The normative rows are unchanged. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-105 — §8 rewritten as the model's justification-and-trust record: the IEEE-domain exactness lemma stated precisely with its representability/correct-rounding proof sketch, the explicit TCB declaration (risk R-15, ASSUMED in every relying report), the scope limits excluding division, remainder, and bitwise rows, the deterministic boundary-grid evidence `.reports/tsl/jsnum/boundary-grid.json` (363 Node rows at ±2^53, ±(2^53−1), ±2^52, 2^52±1), and the two grid-caught model defects kept as regression guards. |
 > | Change History | 1.0 (2026-09-27): CCR-EL-101 — The `JsNum` domain, input boundary, operator semantics, model failures, signed-zero policy, and refused operations are established by CCR-EL-101. |
@@ -166,12 +167,32 @@ of its row above. These predicates do not coerce (`Number.isFinite("5")` is
 false), so an argument of any other type stays an opaque external. The
 safe-integer predicate has no call form yet and stays an opaque external.
 
+The global functions `isNaN(a)` and `isFinite(a)` (ECMA-262 §19.2.3, §19.2.2)
+run ToNumber first, which is the identity on the `number` argument the lib
+declares, so over a number they are the `Number.isNaN` and `Number.isFinite`
+rows above (`isNaN("abc")` is not a number argument and has no form). Their
+call forms `globalThis.isNaN` and `globalThis.isFinite`, and the call forms
+`globalThis.parseInt`, `globalThis.parseFloat`, `globalThis.String`,
+`globalThis.Number` and `globalThis.Boolean` of the §5 conversion rows, are
+`FormId`s of the built-in catalogue (CCR-EL-280; the catalogue area
+`packages/tsir/src/builtins/es/globals.ts`, owner `globalThis`). A call reaches
+one only when its callee is the library's own global (by symbol), on the
+argument kinds of its row; `String(o)` and `Number(o)` of an object run its own
+`toString` / `valueOf` and are refused (`TSL-E219`), and any other argument is
+refused `TSL-E214`.
+
 ## 5. Conversion and display
 
 | JavaScript form | Normative result |
 | --- | --- |
 | `String(a)`, template interpolation, or numeric `a + ""` lowered as string concatenation | safe `int i` becomes its base-10 digits (`0` for either source zero); unsafe int fails `unsafeNumber`; `nan` becomes `"NaN"`; infinities become `"Infinity"`/`"-Infinity"`; `frac` fails `nonIntegral`. |
 | `JSON.stringify(a)` | safe int uses the same decimal digits; unsafe int fails `unsafeNumber`; NaN and infinities become `null`; `frac` fails `nonIntegral`; either zero sign becomes `0`. |
+| `parseInt(s, radix)` | `s` trimmed at the start (WhiteSpace ∪ LineTerminator, `JsString.trimStart`), an optional sign, then the radix `ToInt32(radix)`: absent or `0` reads 10 and a `0x`/`0X` prefix switches to 16; 16 also strips the prefix; any other radix outside 2–36 is `nan`. The longest prefix of digits of that radix is the value (`parseInt("  12abc")` = 12, `parseInt("1e3")` = 1, `parseInt("0x1f")` = 31); no digit is `nan`; `-0` is `int 0`. A safe value is `int`; a value of at least `2^1025` is an infinity (it is one under every approximation the clause admits); any other unsafe value fails `unsafeNumber`. A `frac` radix fails `nonIntegral` (ToInt32 would truncate its erased value). |
+| `parseFloat(s)` | `s` trimmed at the start, then the longest `StrDecimalLiteral` prefix (a sign, `Infinity`, or digits with an optional fraction and exponent; no radix prefix, `parseFloat("0x1f")` = 0); none is `nan`. The exact decimal value converts by the decimal rule below. |
+| `Number(s)` on a string | `StringToNumber` (ECMA-262 §7.1.4.1.1): `s` trimmed at both ends; empty is `int 0`; a `0x`/`0o`/`0b` literal (no sign) or a signed `StrDecimalLiteral` (`Infinity` included) that is the whole string converts (the integer rule of `parseInt`, with the bound `2^1024`; the decimal rule below); anything else is `nan` (`Number("12abc")`, `Number("1_000")`, `Number("-0x1")`). |
+| decimal rule | For the exact value `r` of a decimal: `0` and `abs(r) ≤ 2^-1076` are `int 0`; `abs(r) ≥ 2^1024` is the infinity of its sign; an integral `r` is `int r` when safe and fails `unsafeNumber` otherwise; a non-integral `r` with `abs(r) ≥ 2^-1074` (the least subnormal) whose distance to the nearest integer exceeds `abs(r) · 2^-52` is `frac`. Every other `r` fails: `unsafeNumber` beyond the safe range, `unsupported` otherwise (the rounding may land on an integer or on zero; `RoundMVResult` may truncate after the 20th significant digit, and every row above holds under both of its choices). |
+| `Boolean(a)` on a number | `false` exactly for either zero and `nan`; `true` for any other `int`, `frac` and the infinities. |
+| `Number(b)`, `String(b)` on a boolean; `Boolean(s)` on a string | `int 1` / `int 0`; `"true"` / `"false"`; `false` exactly for the empty string. |
 
 [ECMA-262 `Number::toString`](https://tc39.es/ecma262/#sec-numeric-types-number-tostring)
 switches ordinary base-10 rendering to exponential notation at magnitude
@@ -203,7 +224,8 @@ not silently approximated:
   zero's sign; the generic division model returns `signOfZero` when this is not
   statically refused;
 - a `Math.sign` result flowing into an operation that observes zero's sign;
-- `Number(string)`, `parseInt`, `parseFloat`, and unary `+` on strings;
+- unary `+` on strings (`Number(s)`, `parseInt` and `parseFloat` are the §5
+  rows);
 - implicit numeric coercion from strings, objects, booleans, `null`, or
   `undefined`, including mixed numeric/string operators not already lowered as
   explicit string concatenation;
