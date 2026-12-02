@@ -183,7 +183,8 @@ describe("verifySourceMap: refusal problems", () => {
     expect(verify(map([], [translator({ tsirId: null, ts: null, leanLine: 2 })]))).toEqual(["refused <none>: Lean line 2 does not hold TSL-E501"])
     expect(verify(map([], [translator({ codes: ["TSL-E599", "TSL-E501"] })]))).toEqual(["refused v:m.ts#h: Lean line 4 does not hold TSL-E599"])
     // The line is checked only for a translator refusal that has one.
-    expect(verify(map([], [translator({ leanLine: undefined })]))).toEqual([])
+    const { leanLine: _line, ...withoutLine } = translator({})
+    expect(verify(map([], [withoutLine]))).toEqual([])
     expect(verify(map([], [{ ...translator({ leanLine: 2 }), reporter: "front" }]))).toEqual([])
   })
 

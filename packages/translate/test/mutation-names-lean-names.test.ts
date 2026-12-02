@@ -380,7 +380,7 @@ describe("the names of a translation", () => {
     expect(h.fresh("v")).toBe("v_3")
     expect([...h.invented]).toEqual(["v_3"])
     expect([...g.invented]).toEqual(["v_1"])
-    const src = h.source as { body: unknown; params: { id: string }[] }
+    const src = h.source as unknown as { body: unknown; params: { id: string }[] }
     expect(src.params.map((p) => p.id)).toEqual(["l:a"])
     expect(JSON.stringify(src.body)).toContain('"l:none#0"')
   })
