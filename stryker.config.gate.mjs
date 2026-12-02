@@ -9,6 +9,47 @@ export const PACKAGES = ["tsir", "front", "translate"]
 /** The DoD 45 threshold: a run whose mutation score is below it fails (Stryker's `thresholds.break`). */
 export const BREAK = 80
 
+/**
+ * The packages whose run sets Stryker's `ignoreStatic` (T-P2-70). A static mutant (code that runs at module load, so
+ * per-test coverage cannot narrow it) runs every test of the package: in translate, 994 tests at about 5.5 min per
+ * mutant over 6,827 static mutants (T-P2-68), a run that cannot finish. Stryker leaves such a mutant out of the run and
+ * the score and reports it as Ignored, so a translate score excludes static mutants and step 65 prints how many it
+ * left out (staticIgnored). stryker.config.mjs reads this table; tsir and front measure every mutant.
+ */
+export const IGNORE_STATIC = ["translate"]
+
+/** The JSON report of a package's run: stryker.config.mjs writes it, step 65 reads its Ignored count. */
+export const reportPath = (pkg) => `.reports/tmp/stryker/${pkg}/mutation.json`
+
+/** The statusReason Stryker gives a mutant it left out under `ignoreStatic` (mutant-test-planner.js). */
+export const STATIC_REASON = 'Static mutant (and "ignoreStatic" was enabled)'
+
+/**
+ * The number of static mutants a run left out: the mutants of a mutation-testing-report-schema report whose status is
+ * Ignored for the `ignoreStatic` reason. A mutant ignored for another reason (a `// Stryker disable` comment) does not
+ * count.
+ */
+export function staticIgnored(report) {
+  let count = 0
+  for (const file of Object.values(report?.files ?? {})) {
+    for (const mutant of file?.mutants ?? []) {
+      if (mutant.status === "Ignored" && mutant.statusReason === STATIC_REASON) count++
+    }
+  }
+  return count
+}
+
+/** Every reason an `ignoreStatic` table is inconsistent: each entry is a measured package, listed once. */
+export function ignoreStaticFailures(table) {
+  const failures = []
+  if (!Array.isArray(table)) return ["IGNORE_STATIC is not an array of package names"]
+  for (const [index, pkg] of table.entries()) {
+    if (!PACKAGES.includes(pkg)) failures.push(`IGNORE_STATIC lists "${pkg}", which is not a measured package (${PACKAGES.join(", ")})`)
+    else if (table.indexOf(pkg) !== index) failures.push(`IGNORE_STATIC lists "${pkg}" twice`)
+  }
+  return failures
+}
+
 /** The modes of TSL_MUTATION: unset = consistency only; `pr` = the files a branch changed; `nightly` = every package. */
 export const MODES = ["", "pr", "nightly"]
 
@@ -46,6 +87,8 @@ export function titleLiterals(title) {
 
 /**
  * Every reason the committed gate data is inconsistent (empty when it is consistent):
+ * - the `ignoreStatic` table (IGNORE_STATIC unless a test passes another) names measured packages only, once each
+ *   (ignoreStaticFailures);
  * - stryker.config.skip.json lists exactly the measured packages, each with an array of names;
  * - every skipped test name ("describe > … > test", the exact full name stryker.config.vitest.mjs leaves out) still
  *   names a test of that package: one of the package's test files (`*.test.ts`) contains every segment of the name
@@ -53,15 +96,15 @@ export function titleLiterals(title) {
  *   leave an entry that silently skips nothing.
  *   What is not checked: that the segments nest in that order, or that the literal is a describe/it title.
  */
-export function consistencyFailures(root) {
-  const failures = []
+export function consistencyFailures(root, ignoreStatic = IGNORE_STATIC) {
+  const failures = ignoreStaticFailures(ignoreStatic)
   const skipFile = path.join(root, "stryker.config.skip.json")
-  if (!existsSync(skipFile)) return ["stryker.config.skip.json is missing"]
+  if (!existsSync(skipFile)) return [...failures, "stryker.config.skip.json is missing"]
   let skip
   try {
     skip = JSON.parse(readFileSync(skipFile, "utf8"))
   } catch (error) {
-    return [`stryker.config.skip.json does not parse: ${error.message}`]
+    return [...failures, `stryker.config.skip.json does not parse: ${error.message}`]
   }
   const keys = Object.keys(skip).sort()
   if (JSON.stringify(keys) !== JSON.stringify([...PACKAGES].sort())) {

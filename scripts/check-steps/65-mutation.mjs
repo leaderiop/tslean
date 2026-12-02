@@ -13,9 +13,13 @@
 //   TSL_MUTATION=nightly Stryker on every measured package, each failing below the threshold.
 //
 // Reports: .reports/tmp/stryker/<package>/mutation.json (gitignored).
+//
+// T-P2-70: the packages of IGNORE_STATIC (translate) run with Stryker's `ignoreStatic`, so their score excludes static
+// mutants; after each such run this step prints how many the run left out, and the score is cited with that count.
 
 import { execFileSync, spawnSync } from "node:child_process"
-import { BREAK, MODES, PACKAGES, consistencyFailures, mutatedByPackage } from "../../stryker.config.gate.mjs"
+import { readFileSync, rmSync } from "node:fs"
+import { BREAK, IGNORE_STATIC, MODES, PACKAGES, consistencyFailures, mutatedByPackage, reportPath, staticIgnored } from "../../stryker.config.gate.mjs"
 
 export const title = "mutation gate (stryker, DoD 45)"
 
@@ -23,6 +27,8 @@ function stryker(pkg, files) {
   const env = { ...process.env, TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_BREAK: String(BREAK) }
   if (files === undefined) delete env.TSL_STRYKER_MUTATE
   else env.TSL_STRYKER_MUTATE = files.join(",")
+  // A run that stops before its report must not leave the previous run's report to be read as its own.
+  rmSync(reportPath(pkg), { force: true })
   const result = spawnSync("npx", ["stryker", "run", "stryker.config.mjs"], { stdio: "inherit", env })
   if (result.error !== undefined) throw result.error
   return result.status ?? 1
@@ -62,6 +68,17 @@ export function run() {
     const code = stryker(pkg, files)
     console.log(`mutation gate: ${pkg} ${files === undefined ? "(all sources)" : `(${files.length} changed source(s))`} exit ${code}`)
     if (code !== 0) status = 1
+    if (IGNORE_STATIC.includes(pkg)) {
+      let report
+      try {
+        report = JSON.parse(readFileSync(reportPath(pkg), "utf8"))
+      } catch (error) {
+        console.error(`mutation gate: ${pkg} runs with ignoreStatic, but its report ${reportPath(pkg)} is unreadable (${error.message}), so the static mutants it left out are uncounted`)
+        status = 1
+        continue
+      }
+      console.log(`mutation gate: ${pkg} score excludes ${staticIgnored(report)} static mutant(s) (ignoreStatic, reported as Ignored)`)
+    }
   }
   return status
 }

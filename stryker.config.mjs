@@ -8,9 +8,10 @@
 //
 // TSL_STRYKER_MUTATE (optional, comma-separated globs or files) narrows `mutate` to a subset, which is how the
 // PR-scoped incremental run (scripts/check-steps/65-mutation.mjs) mutates only the files a branch changed.
+// Translate runs with Stryker's `ignoreStatic` (IGNORE_STATIC in stryker.config.gate.mjs, T-P2-70); tsir and front do not.
 // Reports and the sandbox go under .reports/tmp/ (gitignored); nothing here writes a tracked file.
 
-import { BREAK, PACKAGES } from "./stryker.config.gate.mjs"
+import { BREAK, IGNORE_STATIC, PACKAGES, reportPath } from "./stryker.config.gate.mjs"
 
 const pkg = process.env.TSL_STRYKER_PACKAGE ?? ""
 if (!PACKAGES.includes(pkg)) {
@@ -30,6 +31,9 @@ export default {
   vitest: { configFile: "stryker.config.vitest.mjs" },
   mutate: narrowed.length > 0 ? narrowed : [`packages/${pkg}/src/**/*.ts`, `!packages/${pkg}/src/**/*.d.ts`],
   coverageAnalysis: "perTest",
+  // T-P2-70: translate leaves static mutants out of the run and the score (stryker.config.gate.mjs says why); its
+  // score cites the Ignored count step 65 prints. Requires perTest coverage (above).
+  ignoreStatic: IGNORE_STATIC.includes(pkg),
   // Vitest strips types without checking them, so Stryker's `// @ts-nocheck` insertion is not needed; left on, it
   // rewrites the TypeScript fixtures the front-end tests parse (packages/*/test/fixtures/**) and fails the dry run.
   disableTypeChecks: false,
@@ -46,5 +50,5 @@ export default {
   timeoutMS: 30_000,
   thresholds: { high: 90, low: BREAK, break: Number(process.env.TSL_STRYKER_BREAK ?? BREAK) },
   reporters: ["clear-text", "progress", "json"],
-  jsonReporter: { fileName: `.reports/tmp/stryker/${pkg}/mutation.json` },
+  jsonReporter: { fileName: reportPath(pkg) },
 }

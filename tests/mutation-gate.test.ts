@@ -2,14 +2,27 @@
  * T-P2-16 (DoD 45): the mutation gate's pure rules, from stryker.config.gate.mjs. The Stryker run itself is the
  * nightly / PR-scoped mode of scripts/check-steps/65-mutation.mjs; this file starts no process.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
-import { BREAK, MODES, PACKAGES, consistencyFailures, mutatedByPackage, titleLiterals } from "../stryker.config.gate.mjs"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  BREAK,
+  IGNORE_STATIC,
+  MODES,
+  PACKAGES,
+  STATIC_REASON,
+  consistencyFailures,
+  ignoreStaticFailures,
+  mutatedByPackage,
+  reportPath,
+  staticIgnored,
+  titleLiterals,
+} from "../stryker.config.gate.mjs"
 
 const roots: string[] = []
 afterEach(() => {
+  vi.unstubAllEnvs()
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
@@ -137,5 +150,72 @@ describe("the mutation gate (T-P2-16, DoD 45)", () => {
       { "packages/tsir/test/helpers.ts": 'describe("d", () => { it("kept") })', "packages/tsir/test/notes.test.md": '"d" "kept"' },
     )
     expect(consistencyFailures(root)).toEqual([undefinedName("tsir", "d > kept")])
+  })
+})
+
+/** stryker.config.mjs as Stryker loads it for one package (it reads TSL_STRYKER_PACKAGE at module load). */
+const strykerConfigFor = async (pkg: string): Promise<Record<string, unknown>> => {
+  vi.stubEnv("TSL_STRYKER_PACKAGE", pkg)
+  vi.resetModules()
+  return ((await import("../stryker.config.mjs")) as { default: Record<string, unknown> }).default
+}
+
+describe("translate's score leaves static mutants out and counts them (T-P2-70)", () => {
+  it("only translate runs with ignoreStatic, read from the one IGNORE_STATIC table", async () => {
+    expect(IGNORE_STATIC).toEqual(["translate"])
+    for (const pkg of PACKAGES) {
+      const config = await strykerConfigFor(pkg)
+      expect([pkg, config.ignoreStatic]).toEqual([pkg, pkg === "translate"])
+      // Stryker refuses ignoreStatic without per-test coverage (options-validator.js).
+      expect(config.coverageAnalysis).toBe("perTest")
+      expect(config.jsonReporter).toEqual({ fileName: reportPath(pkg) })
+    }
+  })
+
+  it("rejects an IGNORE_STATIC entry that is not a measured package, or is listed twice", () => {
+    expect(ignoreStaticFailures(["translate"])).toEqual([])
+    expect(ignoreStaticFailures([])).toEqual([])
+    expect(ignoreStaticFailures(["smt", "translate", "translate"])).toEqual([
+      'IGNORE_STATIC lists "smt", which is not a measured package (tsir, front, translate)',
+      'IGNORE_STATIC lists "translate" twice',
+    ])
+    expect(ignoreStaticFailures("translate")).toEqual(["IGNORE_STATIC is not an array of package names"])
+  })
+
+  it("the consistency check reports an inconsistent IGNORE_STATIC table with the skip list's failures", () => {
+    const consistent = fixtureRoot({ tsir: [], front: [], translate: [] })
+    expect(consistencyFailures(consistent)).toEqual([])
+    expect(consistencyFailures(consistent, ["translator"])).toEqual([
+      'IGNORE_STATIC lists "translator", which is not a measured package (tsir, front, translate)',
+    ])
+    expect(consistencyFailures(fixtureRoot(undefined), ["x"])).toEqual([
+      'IGNORE_STATIC lists "x", which is not a measured package (tsir, front, translate)',
+      "stryker.config.skip.json is missing",
+    ])
+    expect(consistencyFailures(fixtureRoot("{"), ["x"])[1]).toMatch(/^stryker\.config\.skip\.json does not parse: /)
+  })
+
+  it("counts the mutants a report marks Ignored for the ignoreStatic reason, and no other", () => {
+    const mutant = (status: string, statusReason?: string) => ({ id: "1", mutatorName: "m", location: {}, status, statusReason })
+    const report = {
+      schemaVersion: "1",
+      thresholds: { high: 90, low: 80 },
+      files: {
+        "packages/translate/src/print.ts": {
+          language: "typescript",
+          source: "",
+          mutants: [mutant("Ignored", STATIC_REASON), mutant("Ignored", STATIC_REASON), mutant("Ignored", "Ignored by user comment"), mutant("Killed"), mutant("Survived", STATIC_REASON)],
+        },
+        "packages/translate/src/emit/expr.ts": { language: "typescript", source: "", mutants: [mutant("Ignored", STATIC_REASON)] },
+      },
+    }
+    expect(staticIgnored(report)).toBe(3)
+    expect(staticIgnored({ files: {} })).toBe(0)
+    expect(staticIgnored({})).toBe(0)
+  })
+
+  it("STATIC_REASON is the reason the installed Stryker gives (an upgrade that rewords it fails here)", () => {
+    const planner = path.join("node_modules", "@stryker-mutator", "core", "dist", "src", "mutants", "mutant-test-planner.js")
+    expect(readFileSync(planner, "utf8")).toContain(`statusReason: '${STATIC_REASON}'`)
   })
 })
