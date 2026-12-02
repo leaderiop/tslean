@@ -3,7 +3,7 @@ id: T-P6-08
 title: "Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf33-impl-T-P6-08
 claimed_at: 2026-12-02T00:38:00Z
 size: M
