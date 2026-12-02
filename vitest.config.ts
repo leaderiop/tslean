@@ -143,6 +143,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/truthiness.test.ts",
   "packages/translate/test/union-helper-names.test.ts",
   "packages/translate/test/union-tag-binder.test.ts",
+  "packages/translate/test/union-narrowing-paths.test.ts",
   "packages/translate/test/variant-cast.test.ts",
   "packages/translate/test/void-discards-option-void.test.ts",
   "packages/translate/test/zero-arg-call.test.ts",

@@ -615,9 +615,24 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const plainLength = expr.name === "length" ? lengthRowOf(expr.obj.type) : undefined
       if (plainLength !== undefined) return { bindings: obj.bindings, doc: raw(`(${plainLength} ${arg(obj.doc)})`) }
+      const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
+      // A union field read at one of its variants (`o.inner._tag === "Ok" ? o.inner.data : …`, T-P2-80): the checker
+      // narrowed the path, as it narrows a union local (`narrow`), and Lean's inductive does not follow it: the variant
+      // record is extracted through the union's `tsAs_<tag>` (through the field's option first when it is optional),
+      // a wrong narrowing a model failure, never a wrong value.
+      const pathVariant = stored === undefined ? undefined : variantOf(expr.type, declsOf(ctx))
+      if (stored !== undefined && pathVariant !== undefined) {
+        const optional = stored.k === "option"
+        const storedUnion = unionOf(optional ? stored.some : stored, declsOf(ctx))
+        if (storedUnion !== undefined && storedUnion.id === pathVariant.union.id) {
+          const some = optional ? bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx) : undefined
+          const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
+          const bound = bindMonadic(`${expr.name}_${variantName(pathVariant.tag)}`, `(${asFnName(ctx.lean, storedUnion, pathVariant.tag)} ${read}).getDM (${NARROW_FAIL})`, ctx)
+          return { bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }
+        }
+      }
       // A field of a union of primitive members read at one of its kinds (`typeof o.f === "string" ? o.f.length : 0`,
       // T-P6-08): narrowed like a local, through the field's option first when it is optional.
-      const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
       if (stored !== undefined && !isOptionType(expr.type) && !isNilType(expr.type)) {
         const optional = stored.k === "option"
         const member = typeofNarrowing(optional ? stored.some : stored, expr.type, declsOf(ctx), ctx.lean)
