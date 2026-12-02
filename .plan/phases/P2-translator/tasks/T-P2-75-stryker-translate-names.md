@@ -109,3 +109,21 @@ ccr: null
   - narrowed Stryker run: not re-run (test-only addition; the reviewer's 95.75 stands, per the change request).
   - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train.
 - Next: reviewer re-review (steps 1–4 on the new diff, the pre-merge gate).
+
+### 2026-12-02T13:06Z · wf35-rev-T-P2-75 · review (approved (train))
+- Re-review after the change request (§9 step 2 last sentence): steps 1–4 on the new diff, the finding-specific test and mutations, then the pre-merge gate on the rebased tree.
+- §9.1 diff: new commit touches only `packages/translate/test/mutation-names-scoped.test.ts` (+5 lines: two block-body lambdas with a renamed parameter, `l:a#3` → `l:a` and `l:none` → `l:none#0`, body references follow) and this task file. Whole branch: 7 files, all inside `touches`, tests only, no `src/` change, no process spawned; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff main...HEAD -- 'stryker.config.*'` → 0 lines.
+  - [x] finding resolved: the block-body lambda binding is now checked.
+- §9.2 acceptance: `npx vitest run packages/translate/test/mutation-names-scoped.test.ts` → 27 passed. Narrowed Stryker run: my earlier non-incremental run (score 95.75, Ignored 280, exit 0) stands for this test-only addition; adding a test cannot lower the score.
+- §9.3 probes (each applied alone, the scoped test file run, restored, `git status` clean):
+  - scoped-names.ts:338 block body walked in `env` instead of `inner` → killed ("a lambda: captures renamed, parameters bound over an expression or a block body…", 1 failed / 26 passed).
+  - each parameter bound in `env` instead of the chained `inner` → killed ("names a lambda's parameters for emission, a vocabulary one by its unique id").
+  - `params.push({ ...p, id })` → `{ ...p }` (parameter id not renamed) → killed (3 tests).
+  - test mutations: expected `["l:none#0", "l:none#0"]` → `["l:none#0", "l:none"]` → fails; expected `["l:a", "l:b", "l:a", "l:b"]` → `[…, "l:a#3", …]` → fails.
+- §9 step 5 (train): rebased onto main c5104ea2 (clean, 10 commits). R4: no regenerated artifact listed or changed. Pre-merge gate on the rebased tree (load 1-min 26–30):
+  - `npx vitest run packages/translate` → exit 0, 119 files, 2173 passed.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 609 tasks valid (stale-tracker warning only, by design on a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 39 passed. No generator or check-step input changes (tests only).
+- Not a solo exception (tests only, no §7 (a)/(b), not an exit task, priority normal): full gate left to the merge train; the "`pnpm check` exits 0" line stays unticked for the train.
+- baseline-only: n/a (no full gate run by the reviewer; the train runs it).
+- Verdict: approved (train).
+train: ready
