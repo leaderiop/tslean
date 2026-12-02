@@ -51,6 +51,7 @@ touches:
   - "packages/front/test/record-field-accounting.test.ts"
   - "packages/drt/src/compare.ts"
   - ".reports/tsl/census/qadi.json"
+  - "packages/front/test/lower-panic.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []

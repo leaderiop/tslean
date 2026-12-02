@@ -623,9 +623,10 @@ const SURVIVORS: readonly Survivor[] = [
     text: "a miss returns `[type]`, the intersection ITSELF; `mapIntersection` starts by refusing TSL-E108 when a member has no `object` fact, and an intersection type carries the `intersection` flag and never the `object` flag, so the single member fails that test before any property is read. Attempts (`panic-survivors`: `Inter2`, `InterOpt`, `InterNarrow`, `InterSame`, `InterConflict`, `InterEmpty`), every read: refused TSL-E108 or identical",
   },
   { key: "types.ts:1158", how: "fixture", sites: ["src/types.ts|const props = certain(() => ctx.adapter.properties(member))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
-  { key: "types.ts:1162", how: "fixture", sites: ["src/types.ts|const tagType = certain(() => ctx.adapter.typeOfSymbol(tagSymbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
+  { key: "types.ts:1162", how: "fixture", sites: ["src/types.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
   { key: "types.ts:1203", how: "fixture", sites: ["src/types.ts|const checkerProps = certain(() => ctx.adapter.properties(member))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
-  { key: "types.ts:1206", how: "fixture", sites: ["src/types.ts|const tagType = certain(() => ctx.adapter.typeOfSymbol(checkerTagSymbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
+  // T-P6-14: the tag reads of `types.ts:1162` and `types.ts:1206` are one wrap since both call `tagOfSymbol`.
+  { key: "types.ts:1206", how: "fixture", sites: ["src/types.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))"], check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } }, text: TAG_SCAN },
   {
     key: "types.ts:1238", how: "fixture", sites: ["src/types.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))"],
     check: { target: "panic-survivors", decl: "input.ts#bothTag", outcome: "extracted:", item: { id: "input.ts#Both", contains: '"tagField":"_tag"' } },
@@ -670,9 +671,8 @@ const NAMED_KILLS: readonly NamedKill[] = [
   { site: "src/types.ts|let properties = certain(() => ctx.adapter.properties(type))", target: "panic", read: 0, sticky: true },
   // The tag scan and the field mapping of a union whose members carry two tag candidates (`Both`): the `_tag` attempt is unusable and the union is re-tagged `kind`.
   { site: "src/types.ts|const props = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
-  { site: "src/types.ts|const tagType = certain(() => ctx.adapter.typeOfSymbol(tagSymbol))", target: "panic-survivors", read: 1, sticky: false },
+  { site: "src/types.ts|const type = certain(() => ctx.adapter.typeOfSymbol(symbol))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types.ts|const checkerProps = certain(() => ctx.adapter.properties(member))", target: "panic-survivors", read: 1, sticky: false },
-  { site: "src/types.ts|const tagType = certain(() => ctx.adapter.typeOfSymbol(checkerTagSymbol))", target: "panic-survivors", read: 1, sticky: false },
   { site: "src/types.ts|const propType = certain(() => ctx.adapter.typeOfSymbol(prop))", target: "panic-survivors", read: 0, sticky: false },
   // The parts of a union alias flattened into another union (`AnyFailure = AppError | Missing`).
   { site: "src/types.ts|const flat = members.flatMap((member) => certain(() => ctx.adapter.unionParts(member)))", target: "effect-adapter", read: 0, sticky: true },
