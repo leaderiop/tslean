@@ -3,7 +3,7 @@ id: T-P2-74
 title: "Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf35-impl-T-P2-74
 claimed_at: 2026-12-02T06:16:20Z
 size: M
