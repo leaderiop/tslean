@@ -3,7 +3,7 @@ id: T-P6-40
 title: "The frozen RETIRED census rows are pinned whole by a test (fields no rendered row shows can change silently today)"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf33-impl-T-P6-40
 claimed_at: 2026-12-02T00:38:01Z
 size: S
@@ -30,7 +30,7 @@ T-P6-29 froze the last rows of luxon and compare-versions in a `RETIRED` constan
 
 - [x] `npx vitest run tests/census-generality.test.ts` green
 - [x] mutating any one field of `RETIRED`, including the unrendered ones, fails the test (cite 3 such mutations)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -63,3 +63,8 @@ T-P6-29 froze the last rows of luxon and compare-versions in a `RETIRED` constan
 - §9.5 rebase onto main 087211be: already up to date. R4: no regenerated artifact listed. Pre-merge gate: no `packages/<pkg>` in the diff, no check-step input changed; `npx vitest run tests/vitest-projects.test.ts tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → 3 files, 48 passed. Full `pnpm check` left to the merge train (§9.1). Load: 13.41 16.64 23.93.
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-02T02:40Z · wf33-train-1 · review → done
+- full gate: train wf33-train-1, `pnpm check` → exit 0 on the stack top ff09a111 (T-P6-40 + T-TRK-41 on main 087211be); vitest 373 files, 12967 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline-only: yes); `run-check: all steps passed`. Load at start 20.85, at end 17.29.
+- Main moved during the gate (087211be → 3132e0b8: plan and report files only: T-VAL-EXIT merge, T-P6-08 plan amendments; no package, script or check-step input). §9.1 step 6 / §9 step 3: stack rebased onto 3132e0b8 cleanly; re-ran `node scripts/check-plan.mjs` → exit 0; check-steps 10-plan-lint, 11-dod-table → ok; `pnpm typecheck:packages` → exit 0; `npx vitest run tests/check-plan.test.ts tests/census-generality.test.ts tests/vitest-projects.test.ts` → 3 files, 233 passed.
+- Ticks "`pnpm check` exits 0". Merged by the train (`--ff-only`, stack position 1 of 2).
