@@ -3,7 +3,7 @@ id: T-P6-39
 title: "extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false"
 phase: P6
 lane: process
-status: review
+status: done
 owner: wf33-impl-T-P6-39
 claimed_at: "2026-12-02T00:37:59Z"
 size: S
@@ -38,7 +38,7 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
 
 - [x] the step-1 reproduction fails on main and passes on the branch (cite both)
 - [x] `npx vitest run packages/cli --sequence.shuffle` × 20 green
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
 
@@ -87,3 +87,8 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T05:45Z · wf33-train-2 · review → done
+- Train wf33-train-2 (§9.1), carrying T-P6-39 alone. Boarded at branch head 6bf8f4de on main 85cc17a1; stacked by cherry-pick onto main 85cc17a1 in a detached worktree, applied cleanly (branch head now fbecbc94 + this entry). R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf33-train-2, `pnpm check` exit 0 on fbecbc94 (`run-check: all steps passed`; vitest `Tests 3 failed | 13015 passed (13018)`, the 3 failures are the known `evaluate-decision.differential` baseline; baseline-only: yes; `extract-internal-error.test.ts` green in the full run). Load at end 8.98 23.89 35.76 (peak 1-min ~98 during the run, no flake seen).
+- main did not move during the gate (85cc17a1 before and after).
