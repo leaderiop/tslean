@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 78 |
-| `claimed` | 4 |
+| `todo` | 77 |
+| `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -381,7 +381,7 @@ Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-19](phases/P6-generality/tasks/T-P6-19-destructuring-declarations.md) | Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-20](phases/P6-generality/tasks/T-P6-20-string-relational-comparison.md) | Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string \| number` operands (the ECMA-262 IsLessThan algorithm) | front | M |  | T-P6-02, T-P6-08, T-P6-18 |  | `todo` | — |
-| [T-P6-21](phases/P6-generality/tasks/T-P6-21-number-literal-unions.md) | A union of number literal types (`0 \| 1 \| -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 "non-string literal union has no enum form" | front | S |  | T-P6-02 |  | `todo` | — |
+| [T-P6-21](phases/P6-generality/tasks/T-P6-21-number-literal-unions.md) | A union of number literal types (`0 \| 1 \| -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 "non-string literal union has no enum form" | front | S |  | T-P6-02 |  | `claimed` | wf36-impl-T-P6-21 |
 | [T-P6-22](phases/P6-generality/tasks/T-P6-22-string-or-array-unions.md) | A union of `string` and string arrays (`string \| string[] \| RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it | front | M |  | T-P6-02, T-P6-07, T-P6-08 |  | `todo` | — |
 | [T-P6-23](phases/P6-generality/tasks/T-P6-23-literal-union-keyed-record-access.md) | Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' \| '>=' \| …`) lowers to a match on the key (TSL-E214 today) | front | S |  | T-P6-02 |  | `todo` | — |
 | [T-P6-24](phases/P6-generality/tasks/T-P6-24-reflection-on-const-object-literals.md) | `Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 "runtime key set is not provably the static type" today) | front | S |  | T-P6-02 |  | `todo` | — |
