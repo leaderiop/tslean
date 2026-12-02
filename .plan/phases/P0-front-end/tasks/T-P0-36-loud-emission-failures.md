@@ -3,7 +3,7 @@ id: T-P0-36
 title: "Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf36-impl-T-P0-36
 claimed_at: 2026-12-02T13:28:30Z
 size: M
@@ -58,7 +58,7 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 ## Acceptance criteria
 
 - [x] each of the four probes either elaborates in Lean and `#guard`-evaluates to the ECMAScript value, or is refused with a registered TSL code (front-end test)
-- [ ] `lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0
+- [x] `lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0
 
 ## Pitfalls
 
@@ -126,3 +126,7 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` → 620 tasks valid (3 warnings: stale trackers on a branch, by design, and the T-P6-21/T-P6-37 overlap, not this task); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical.
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it)
 train: ready
+
+### 2026-12-02T15:07Z · wf36-train-1 · review → done
+- full gate: train wf36-train-1, pnpm check exit 0 on the stack top d850fd8c (main 38710884 + T-P2-79 + T-P0-36), run-check: all steps passed; vitest 3 failed | 13789 passed, the 3 failures being the baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only); load 1-min 24 to 67 during the run
+- Merged by the train in stack order (2 of 2), rebased onto T-P2-79 (clean; the shared `vitest.config.ts` `SPAWNING_TESTS` array auto-merged, both entries kept). R4: no regenerated artifact listed by either carried task, nothing regenerated. `lake build TsLeanCorpus` and `check-lean-axioms` re-verified by the reviewer and inside the full gate.
