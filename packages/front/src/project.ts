@@ -233,10 +233,13 @@ function javaScriptCheckErrors(options: CompilerOptions, tsconfig: string, repoR
 
 const CHECK_JS_HINT = 'Set "checkJs": true in tsconfig.json and fix what it reports, or remove "allowJs".'
 
-/** TypeScript's single-line pragma form (its `extractPragmas`): `//` or `///`, optional blanks, `@`, then the pragma name,
- * which runs to the first blank or colon (anything after it is the pragma's argument). The checker reads
- * `@ts-check`/`@ts-nocheck` only in this form; a block or JSDoc comment is not one. */
-const SINGLE_LINE_PRAGMA = /^\/\/\/?\s*@([^\s:]+)/
+/** The single-line pragma form as the TypeScript 7 (Go) checker reads it: `//` or `///`, then only spaces and tabs (a
+ * vertical tab, form feed or Unicode blank there makes it no pragma), `@`, then the pragma name, which is the longest run
+ * of ASCII letters and `-` (case-insensitive) and ends at the first other character, whatever it is: `ts-nocheck1`,
+ * `ts-nocheck.`, `ts-nocheck=1` and `ts-nocheck(x)` are `ts-nocheck`; `ts-nocheckx` and `ts-nocheck-foo` are other names.
+ * This differs from TypeScript 5's `extractPragmas` (`\s*`, name `[^\s:]+`); the agreement table of
+ * `test/ts-nocheck.test.ts` pins every boundary against what the checker does; a block or JSDoc comment is not a pragma. */
+const SINGLE_LINE_PRAGMA = /^\/\/\/?[ \t]*@([A-Za-z-]+)/
 
 interface CommentSpan {
   readonly pos: number

@@ -3,7 +3,7 @@ id: T-P6-37
 title: "A source file under `@ts-nocheck` is never verified: refuse it"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf36-impl-T-P6-37
 claimed_at: 2026-12-02T13:28:33Z
 size: S
@@ -27,7 +27,7 @@ ccr: CCR-EL-279
 
 # T-P6-37 — a file the checker skips is refused
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P6-04 (wf25 implementer and reviewer, deviation 5, 2026-12-01); filed by the orchestrator.
 
 ## Goal
@@ -122,3 +122,44 @@ A TypeScript or JavaScript source file carrying the `@ts-nocheck` pragma is not 
   - [ ] **F2 (tests for F1):** add the disagreeing placements to the agreement table: `// @ts-nocheck` + `.`, `;`, `=1`, `(x)`, `1`, `_`, `é`; and `// @ts-nocheck\n// @ts-check1` (not skipped). Keep `ts-nocheckx` / `ts-nocheck-foo` (not skipped). This pins the boundary in both directions, so a pattern that is too wide or too narrow fails.
   - [ ] **F3 (ordering, survivors):** the test "reports TSL-E008 after the configuration refusals and before the checker's errors" checks only E001, so E008 moved before E005, E002 or E007 survives, while EL-COMP-008 and the CCR state the order. Pin it as project.test.ts:235 does for E007: for example, `allowJs` without `checkJs` plus a strict flag off plus a `@ts-nocheck` file → `["TSL-E002", "TSL-E007", "TSL-E008", …]`, and E005 before E008.
 - Not run because of the bounce: §9 step 5 (rebase, pre-merge gate). Load at review: 42-46 (1-min).
+
+### 2026-12-02T14:35Z · wf36-impl-T-P6-37 · in-progress → review (review findings fixed)
+- [x] **F1:** `SINGLE_LINE_PRAGMA` in `packages/front/src/project.ts` is now `/^\/\/\/?[ \t]*@([A-Za-z-]+)/`, derived from probes of the TypeScript 7 checker (a throwaway script in my scratch dir; each case carried a type error, and I compared checker-reports-E001 with loader-refuses-E008). Results:
+  - Every printable ASCII character after `// @ts-nocheck`: the checker checks the file after an ASCII letter or `-`, and skips it after any other character (digits, `_`, `:`, punctuation, `é`, NUL, NBSP). So the name is the run `[A-Za-z-]+`, and `ts-nocheck-` is another name.
+  - Between `//` and `@` (a second finding, wider than the review's): the checker accepts only spaces and tabs. A vertical tab, form feed, NBSP, U+2003, U+3000, U+1680, U+0085 or BOM there makes it no pragma, while JS `\s` matched most of them. So `\s*` became `[ \t]*`. `////@ts-nocheck` is not a pragma and `/// @ts-nocheck` is, as before.
+  - Already in agreement before and after the fix: the comment's own leading blanks (NBSP, VT, FF, U+2003, U+2028, U+0085, double BOM, CRLF), `;` before the comment (not leading), `/* a */ // @ts-nocheck`, a `/// <reference>` before the pragma, and `@ts-check-foo`/`@ts-checkx`/`@ts-checkA` (not `ts-check`).
+  - The code comment now describes the TS 7 reading and says how it differs from TS 5's `extractPragmas`. The name's extent is now written into TYPE-IN-6 (`spec/subset/002-supported-subset-v1.md`), EL-COMP-008 (the loader paragraph and the 1.63 Change History entry) and the CCR-EL-279 line in `spec/README.md`. These are this branch's own entries, so revision numbers are unchanged.
+- [x] **F2:** the agreement table gained 14 rows × .ts/.js = 28 cases:
+  - skipped: `// @ts-nocheck` followed by `.`, `;`, `=1`, `(x)`, `1`, `_` or `é`
+  - not skipped: `// @ts-nocheck-foo`, `// @ts-nocheck-` (trailing hyphen), `// @ts-nocheck\n// @ts-check1`, `//\v@ts-nocheck`, `// @ts-nocheck`, `////@ts-nocheck`
+  - `// @ts-nocheckx` is kept (not skipped).
+- [x] **F3:** two new ordering tests:
+  - "reports TSL-E008 after TSL-E002 and TSL-E007, each on its own, and before the checker's errors": `noImplicitAny: false` plus `allowJs` without `checkJs` gives `[TSL-E002, TSL-E007, TSL-E008, TSL-E001 TS2322]`.
+  - "reports TSL-E008 after TSL-E005": an outside file plus a `@ts-nocheck` file in the root gives `[TSL-E005 tsconfig.json, TSL-E008 src/input.ts]`.
+- Implementer mutations for this round, each → killing test:
+  - MF1a: back to the TS 5 pattern `\s*@([^\s:]+)` → 20 failures in the name-boundary rows
+  - MF1b: `[ \t]*` → `\s*` → "blank before @: a vertical tab", "a no-break space" (.ts, .js)
+  - MF1c: name `[A-Za-z0-9-]+` → "followed by a digit", "@ts-nocheck then @ts-check1" (.ts, .js)
+  - MF1d: name `[A-Za-z_-]+` → "followed by _" (.ts, .js)
+  - MF1e: name `[A-Za-z]+(?:-[A-Za-z]+)*` → "a trailing hyphen is part of the name" (.ts, .js)
+  - MF3a: E008 before E005 → "reports TSL-E008 after TSL-E005"
+  - MF3b: E008 before E007 → "reports TSL-E008 after TSL-E002 and TSL-E007…"
+  - MF3c: E008 before E002 → same test
+  - No survivors.
+- Acceptance / pre-review gate:
+  - `npx vitest run packages/front/test/ts-nocheck.test.ts` → exit 0, 79 passed (was 51)
+  - `npx vitest run packages/front` → exit 0, 115 files, 7567 passed (598 s, load ~45)
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → all steps passed
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → all steps passed
+  - Steps 72/73 were not re-run: this round changes only the pragma pattern, and no fixture or corpus file carries `@ts-nocheck`. They passed in the first round.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception (a)/(b))
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0. A first draft of the comment tripped the `checker.<member>` rule on the text "checker. A", and I reworded it.
+  - `node scripts/check-plan.mjs` → exit 0
+  - `check-registries && check-links && check-ccr` → exit 0 (275/275)
+  - `check-subset-rules` → exit 0
+  - `npx vitest run packages/translate/test/elaboration-depth-spec.test.ts packages/front/test/diagnostics.test.ts` → 6 passed
+- Diff: inside `touches` (project.ts, ts-nocheck.test.ts, the three spec docs). No tracker edit. No new spawning test file.
+- Open: none.

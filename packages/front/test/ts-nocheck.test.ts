@@ -26,13 +26,17 @@ const ILL_TYPED = {
 
 type Extension = keyof typeof ILL_TYPED
 
-function temporaryProject(files: Readonly<Record<string, string>>): { readonly repoRoot: string; readonly tsconfig: string } {
+const CHECKED_OPTIONS = { strict: true, noEmit: true, types: [], allowJs: true, checkJs: true }
+
+function temporaryProject(
+  files: Readonly<Record<string, string>>,
+  compilerOptions: Readonly<Record<string, unknown>> = CHECKED_OPTIONS,
+): { readonly repoRoot: string; readonly tsconfig: string } {
   const repoRoot = mkdtempSync("/tmp/tsl-nocheck-")
   tempDirectories.push(repoRoot)
   mkdirSync(`${repoRoot}/src`)
   for (const [name, text] of Object.entries(files)) writeFileSync(`${repoRoot}/src/${name}`, text, "utf8")
   const tsconfig = `${repoRoot}/tsconfig.json`
-  const compilerOptions = { strict: true, noEmit: true, types: [], allowJs: true, checkJs: true }
   writeFileSync(tsconfig, `${JSON.stringify({ compilerOptions, files: Object.keys(files).map((name) => `src/${name}`) }, null, 2)}\n`, "utf8")
   return { repoRoot, tsconfig }
 }
@@ -127,11 +131,36 @@ describe("a project source under @ts-nocheck is refused (TSL-E008)", () => {
     const errors = errorsOf({ "a.ts": 'export const a: number = "x"\n', "b.ts": "// @ts-nocheck\nexport const b = 1\n" })
     expect(codesOf(errors)).toEqual(["TSL-E008", "TSL-E001 TS2322"])
   })
+
+  it("reports TSL-E008 after TSL-E002 and TSL-E007, each on its own, and before the checker's errors", () => {
+    const files = { "a.ts": 'export const a: number = "x"\n', "b.ts": "// @ts-nocheck\nexport const b = 1\n" }
+    const errors = withProject(
+      temporaryProject(files, { strict: true, noImplicitAny: false, allowJs: true, noEmit: true, types: [] }),
+      ({ errors }) => errors,
+    )
+    expect(codesOf(errors)).toEqual(["TSL-E002", "TSL-E007", "TSL-E008", "TSL-E001 TS2322"])
+  })
+
+  it("reports TSL-E008 after TSL-E005", () => {
+    const parent = mkdtempSync("/tmp/tsl-nocheck-outside-")
+    tempDirectories.push(parent)
+    const repoRoot = `${parent}/root`
+    mkdirSync(`${repoRoot}/src`, { recursive: true })
+    writeFileSync(`${parent}/outside.ts`, "export const outside = 1\n", "utf8")
+    writeFileSync(`${repoRoot}/src/input.ts`, "// @ts-nocheck\nexport const value = 1\n", "utf8")
+    const tsconfig = `${repoRoot}/tsconfig.json`
+    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["../outside.ts", "src/input.ts"] }), "utf8")
+    const errors = withProject({ repoRoot, tsconfig }, ({ errors }) => errors)
+    expect(errors.map(({ code, span }) => `${code} ${span.file}`)).toEqual(["TSL-E005 tsconfig.json", "TSL-E008 src/input.ts"])
+  })
 })
 
 /**
  * Agreement with the checker: `skipped` is whether the checker leaves the file unchecked (no TSL-E001 for its type
- * error), and the loader refuses the file exactly then. A placement TypeScript ignores is not refused.
+ * error), and the loader refuses the file exactly then. A placement TypeScript ignores is not refused. The TypeScript 7
+ * checker ends the pragma name at the first character that is not an ASCII letter or `-`, and allows only spaces and
+ * tabs between `//` and `@` (T-P6-37 review F1); the rows marked "name boundary" and "blank before @" pin both edges,
+ * so a pattern that is too wide or too narrow fails.
  */
 const PLACEMENTS: ReadonlyArray<readonly [string, string, boolean]> = [
   ["// @ts-nocheck", "// @ts-nocheck\n", true],
@@ -151,6 +180,19 @@ const PLACEMENTS: ReadonlyArray<readonly [string, string, boolean]> = [
   ["in a block comment", "/* @ts-nocheck */\n", false],
   ["in a JSDoc comment", "/**\n * @ts-nocheck\n */\n", false],
   ["a longer pragma name", "// @ts-nocheckx\n", false],
+  ["name boundary: a hyphenated longer name", "// @ts-nocheck-foo\n", false],
+  ["name boundary: a trailing hyphen is part of the name", "// @ts-nocheck-\n", false],
+  ["name boundary: followed by .", "// @ts-nocheck.\n", true],
+  ["name boundary: followed by ;", "// @ts-nocheck;\n", true],
+  ["name boundary: followed by =1", "// @ts-nocheck=1\n", true],
+  ["name boundary: followed by (x)", "// @ts-nocheck(x)\n", true],
+  ["name boundary: followed by a digit", "// @ts-nocheck1\n", true],
+  ["name boundary: followed by _", "// @ts-nocheck_\n", true],
+  ["name boundary: followed by é", "// @ts-nocheck\u00e9\n", true],
+  ["name boundary: @ts-nocheck then @ts-check1 (still ts-check)", "// @ts-nocheck\n// @ts-check1\n", false],
+  ["blank before @: a vertical tab", "//\v@ts-nocheck\n", false],
+  ["blank before @: a no-break space", "//\u00a0@ts-nocheck\n", false],
+  ["four slashes", "////@ts-nocheck\n", false],
   ["not the first word of the comment", "// see @ts-nocheck\n", false],
   ["after the first statement", "export {}\n// @ts-nocheck\n", false],
   ["no pragma", "", false],
