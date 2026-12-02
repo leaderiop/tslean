@@ -80,24 +80,25 @@ const spellings = new WeakMap<UnionDecl, UnionSpelling>()
 /** The declarations under a union's name, pairwise distinct (T-P2-93). A constructor is its tag, unless the tag spells
  * a name Lean declares with the inductive ({@link isLeanDerivedName}); the tag function is `tsTag` and the narrowing to
  * `V` is `tsAs_V`, unless a constructor spells it. A name spelled apart takes the first of `n'`, `n''`, … that no tag,
- * no constructor and no other helper spells (nor Lean, for a constructor). A union none of whose tags spells such a
- * name keeps the text it had, since its tags are distinct and `tsTag` is no `tsAs_V`. */
+ * no constructor and no other helper spells. A union none of whose tags spells such a name keeps the text it had,
+ * since its tags are distinct and `tsTag` is no `tsAs_V`. */
 function unionSpelling(union: UnionDecl): UnionSpelling {
   const known = spellings.get(union)
   if (known !== undefined) return known
   const tags = union.variants.map((v) => variantName(v.tag))
   const taken = new Set(tags)
-  const fresh = (base: string, avoid: (name: string) => boolean): string => {
+  // No name Lean derives ends in `'`, so a primed name is never one of them.
+  const fresh = (base: string): string => {
     let name = `${base}'`
-    while (taken.has(name) || avoid(name)) name += "'"
+    while (taken.has(name)) name += "'"
     taken.add(name)
     return name
   }
-  const ctorList = tags.map((tag) => (isLeanDerivedName(tag) ? fresh(tag, isLeanDerivedName) : tag))
+  const ctorList = tags.map((tag) => (isLeanDerivedName(tag) ? fresh(tag) : tag))
   const ctorSet = new Set(ctorList)
   const natural = [tsTagSuffix, ...tags.map((tag) => `tsAs_${tag}`)]
   for (const name of natural) taken.add(name)
-  const helper = (name: string): string => (ctorSet.has(name) ? fresh(name, () => false) : name)
+  const helper = (name: string): string => (ctorSet.has(name) ? fresh(name) : name)
   const spelling: UnionSpelling = {
     ctors: new Map(union.variants.map((v, i) => [v.tag, ctorList[i]!])),
     tagFn: helper(tsTagSuffix),

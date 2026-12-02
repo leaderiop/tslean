@@ -5,7 +5,8 @@ import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { mangleIdent } from "../src/names.ts"
-import { isLeanDerivedName } from "../src/unions.ts"
+import type { LeanNames } from "../src/lean-names.ts"
+import { asFnName, ctorName, isLeanDerivedName, tagFnName } from "../src/unions.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P2-93: every declaration under a union's name is distinct. Before, a variant tagged `tsTag` emitted the
@@ -104,7 +105,30 @@ async function extracted(): Promise<TsirModule> {
 
 type Fn = (...args: unknown[]) => unknown
 
+/** A union declaration of the given tags, named `U`, for the spelling alone (no extraction, no Lean). */
+const unionOfTags = (tags: readonly string[]): Parameters<typeof ctorName>[1] =>
+  ({ k: "union", id: "t:u.ts#U", name: "U", tagField: "kind", variants: tags.map((tag, i) => ({ tag, record: `t:u.ts#R${i}` })) }) as never
+const BARE = { ref: () => "U", site: () => "U" } as unknown as LeanNames
+const declared = (tags: readonly string[]): readonly string[] => {
+  const union = unionOfTags(tags)
+  return [...tags.map((t) => ctorName(BARE, union, t)), tagFnName(BARE, union), ...tags.map((t) => asFnName(BARE, union, t))]
+}
+
 describe("the declarations under a union's name are distinct (T-P2-93)", () => {
+  it("a helper spelled apart skips every name another helper or a constructor takes, natural or primed", () => {
+    // Every narrowing below but the last two is a constructor's name, so each is primed past the others.
+    const names = declared(["x", "x'", "tsAs_x", "tsAs_x'", "tsAs_x''"])
+    expect(new Set(names).size).toBe(names.length)
+    expect(names).toEqual(["U.x", "U.x'", "U.tsAs_x", "U.tsAs_x'", "U.tsAs_x''", "U.tsTag", "U.tsAs_x'''", "U.tsAs_x''''", "U.tsAs_tsAs_x", "U.tsAs_tsAs_x'", "U.tsAs_tsAs_x''"])
+    // A tag `x` with constructors `x'` and `tsAs_x`: the narrowing to `x` skips the natural narrowing to `x'`.
+    expect(declared(["x", "x'", "tsAs_x"])).toEqual(["U.x", "U.x'", "U.tsAs_x", "U.tsTag", "U.tsAs_x''", "U.tsAs_x'", "U.tsAs_tsAs_x"])
+    // A union whose tags spell nothing keeps every natural name.
+    expect(declared(["a", "b"])).toEqual(["U.a", "U.b", "U.tsTag", "U.tsAs_a", "U.tsAs_b"])
+    // A tag that is not one of the union's is an internal error, never a guessed name.
+    expect(() => ctorName(BARE, unionOfTags(["a"]), "b")).toThrow(/not a tag of the union U/)
+    expect(() => asFnName(BARE, unionOfTags(["a"]), "b")).toThrow(/not a tag of the union U/)
+  })
+
   it("a helper a constructor spells, and a constructor Lean spells, are spelled apart; other names keep their text", async () => {
     const emitted = moduleText(await extracted()).join("\n")
     // `tsTag` and `tsTag'` are constructors: the tag function is `tsTag''`; the narrowings keep their names.
