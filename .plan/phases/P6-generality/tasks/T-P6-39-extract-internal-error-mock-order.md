@@ -3,9 +3,9 @@ id: T-P6-39
 title: "extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false"
 phase: P6
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf33-impl-T-P6-39
+claimed_at: "2026-12-02T00:37:59Z"
 size: S
 priority: normal
 depends_on: []
