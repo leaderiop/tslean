@@ -89,3 +89,7 @@ export function shadowed(s: string): number {
 export function encoded(s: string): string {
   return encodeURIComponent(s)
 }
+
+export function showEither(v: string | number): string {
+  return String(v)
+}

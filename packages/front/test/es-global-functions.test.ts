@@ -130,6 +130,9 @@ describe("ES global functions get catalogue rows (T-P6-18)", () => {
     expect(box?.span).toMatchObject({ line: 73, column: 17 })
     expect(at("TSL-E219", "`Number(…)` of a record")?.span).toMatchObject({ line: 77, column: 17 })
     expect(at("TSL-E214", "the global `String` call")?.message).toContain("not a number, a string or a boolean")
+    // A union of primitive members converts by the kind it holds (T-P6-08): refused like its implicit ToString.
+    expect((refusal("showEither") as { codes?: readonly string[] }).codes).toEqual(["TSL-E219"])
+    expect(at("TSL-E219", "`String(…)` of a union of primitive members")?.message).toContain("narrow it to one kind with `typeof` first")
     expect(at("TSL-E213", "encodeURIComponent")?.message).toContain("names an ambient declaration")
   })
 })

@@ -21,7 +21,7 @@ const check = (condition, message) => {
 const STRINGS = [
   "", " ", "0", "-0", "+0", "00012", "0.0", "-0.0",
   "12", "-12", "+12", "--12", "+-12", "  12abc", "12 ", "\t\n\u000B\u000C\r 12", " 12", "　12", "﻿12", "​12", "12 ", " 12 ",
-  "0x1f", "0X1F", "-0x1f", "0x", "0xg", "0b101", "0B1", "0o17", "0O8",
+  "0x1f", "0X1F", "-0x1f", "0x", "0xg", "0b101", "0B1", "0o17", "0O17", "0O8",
   "1e3", "1E3", "1e", "1e+", "1e-3", "1e-0", "12e1", "1.25e1", "0.5e1", ".5", "5.", ".", "-.5", ".e1", "1.5", "-1.5", "1.2.3", "4.5", "0.1", "1e-7",
   "Infinity", "-Infinity", "+Infinity", "infinity", "Infinityx", " Infinity ", "-Infinityx",
   "1_000", "١٢", "\u{1F600}", "\uD800", "12\u{1F600}", "zz", "Z", "abc", "10", "11", "777", "ff", "101",
@@ -29,6 +29,7 @@ const STRINGS = [
   "1e308", "1.7976931348623158e308", "1e400", "-1e400", "1e1000000000000", "9".repeat(310), "1".repeat(309),
   "1e-400", "1e-324", "1e-1000000000000", "0.30000000000000004",
   "0.99999999999999999999", "1.0000000000000001", "2e-324", "3e-324",
+  "12.0", "12.50e1", "0x1fz", "0b102", "2" + "0".repeat(308), "2" + "0".repeat(308) + ".5", "9007199254740993.5",
 ]
 
 // The decimal rows the model fails on purpose although Node has a value: the exact decimal is not an integer, and the
@@ -43,6 +44,20 @@ const ROUNDING_FAILURES = new Map([
 const justifyRoundingFailure = (s, v) => {
   check(/^[0-9.e-]+$/.test(s) && /[.e]/.test(s), `${JSON.stringify(s)}: a rounding failure needs a decimal with a fraction or a negative exponent`)
   check(Number.isInteger(v) || v === 5e-324, `${JSON.stringify(s)} = ${v}: a rounding failure needs Node to land on an integer or the least subnormal`)
+}
+
+// `parseInt` past `2^1024` but below `2^1025`: Node answers Infinity, the model fails `unsafeNumber`. ECMA-262 §19.2.5
+// step 16 lets an implementation approximate the value for a radix outside {2, 4, 8, 10, 16, 32} (and past 20 decimal
+// digits), so the model declares an infinity only from `2^1025` on, where every approximation is one.
+const PARSE_INT_UNSAFE = new Set(["2" + "0".repeat(308), "2" + "0".repeat(308) + ".5"])
+
+/** Whether `parseInt` reads a radix as decimal: absent, or `ToInt32(radix)` (`radix | 0`) is 0 or 10. */
+const decimalRadix = (radix) => radix === undefined || (radix | 0) === 0 || (radix | 0) === 10
+
+const justifyParseIntUnsafe = (s, radix, v) => {
+  const value = BigInt(/^[0-9]+/.exec(s)[0])
+  check(decimalRadix(radix), `${s.length} digits, radix ${radix}: the unsafe override is for a decimal reading`)
+  check(v === Infinity && value >= 2n ** 1024n && value < 2n ** 1025n, `${s.length} digits: the unsafe override needs Node's Infinity for a value in [2^1024, 2^1025)`)
 }
 
 const RADIXES = [
@@ -118,6 +133,9 @@ export function generate() {
         // ToInt32 truncates a fractional radix; the model erases its value and fails.
         check(Number.isFinite(radix.js) && !Number.isInteger(radix.js), `radix ${radix.js} should be fractional`)
         expected = fail("nonIntegral")
+      } else if (PARSE_INT_UNSAFE.has(s) && decimalRadix(radix.js)) {
+        justifyParseIntUnsafe(s, radix.js, v)
+        expected = fail("unsafeNumber")
       } else {
         expected = okOrUnsafe(v)
       }
