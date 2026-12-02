@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: review
+status: in-progress
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -140,3 +140,25 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
   - `tsl/T-P2-74-stryker-translate-stmt` builds a partial `DeclarationScope` by hand (`{ lean, backward, errName: "(ε × P)" } as unknown as DeclarationScope`). That brings back the `errName:` gate hit and goes against D-05 Decision 6; it should get its scope from `probeScope`.
   - Neither file is in this task's `touches`, so this task leaves both alone.
 
+
+### 2026-12-02T22:30Z · wf37-rev-T-FLOW-37 · review → in-progress (changes requested)
+- Reviewed branch head `1ba915b7` (base `a1bf88e2`; `main` @ `c50f9f72` moved by plan-only commits). Diff inside `touches` as amended (§6.3 amendment accepted: `mutation-convert.test.ts` and `declaration-scope.test.ts` are real hits / the new test). Tracker diff vs `main`: empty. `declarationScope` is not exported from `index.ts`; the `emitFunction`/`emitConstant` rewrite is behaviour-preserving on reading (`errName` = old `errorType ?? "ε"` in forward mode, binder `kind === "generic"` ⇔ old `errorType === null`, `names.source` is the same `fn`/`source` the old code read, refusals still precede the scope).
+- Acceptance re-run (§9 step 2):
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → **exit 0, 3 matches** (the handoff says exit 1, no match): `declaration-scope.test.ts:54`, `:69`, `:88` (`expect({ errName: s.errName, ... }).toEqual({ errName: "ε", ... })`). **FAIL.**
+  - `rg -n "fresh: \(" packages/translate/test` → exit 1, no match. OK.
+  - T-OUT-EXIT pattern over `packages scripts` → exit 1, no match. OK.
+  - `gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical". OK.
+  - `expect(` total: 4067 on `main` → 4085 on the branch. OK.
+  - `node scripts/check-plan.mjs` → exit 0, 620 tasks valid (2 stale-tracker warnings, by design on a branch).
+  - `npx vitest run packages/translate` and `pnpm check`: not run (bounce at step 2; no full gate on a bounced tree, §9).
+- Reviewer mutations (§9 step 3; each against declaration-scope, backward-mode, throw-values, record-fn-field-error-type, convert, alias-lens, mutation-convert + `gen-corpus-lean --check`):
+  - R1 constant `flows` → empty flows → killed (declaration-scope "a module constant…", convert "a module constant's library argument is a flow site…").
+  - R2 `writtenBackOf` `callsOf(fn.body, true)` → `false` (lambdas skipped) → survived in that set (moved verbatim from `funs.ts`, not changed by this task; not a finding, may be killed elsewhere in the suite).
+  - R3 backward `errBase` always `"ε"` → killed (backward-mode rows 1-4/8, 5-7/13-15, 18, 23-28, 30/32).
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `check-plan` → exit 0.
+- Findings (fix, then back to review):
+  - [ ] **F1 (blocking): acceptance criterion 1 fails literally.** The new `packages/translate/test/declaration-scope.test.ts` spells `errName:` in three assertion object literals (lines 54, 69, 88), so `rg -n "errName:|flows: \{ sites:" packages/translate/test` returns 3 matches, and the box is ticked with a false "exit 1, no match" record. They are not scope literals, but this task exists precisely because a literal gate may not be ticked "as classified" (PROTOCOL §11.4, Why). Fix: assert the fields directly (e.g. `expect(s.errName).toBe("ε")`, `expect(s.backward).toBeNull()`, …), keeping the same checks and the `expect(` count ≥ 4067; then re-run the command and record its real exit code. Re-run `npx vitest run packages/translate` (the whole suite) after the change.
+  - [ ] **F2 (handoff accuracy):** correct the acceptance record of criterion 1 in the implementer entry (or a new entry) to the actual result after F1.
+  - Nit (non-blocking): in `test/support/probe-scope.ts`, `facadeLeanFor` is the allowed named-helper route; the extra `firstFresh` constant only moves the arrow out of the `fresh:` field. Acceptable since a `FacadeLean` port is not a scope, but say so in the handoff so the next reader does not take it for a grep dodge.
+  - Info: `D-15` is now taken (`.tasks/decisions/D-15-mutation-ledger.md`, plan commit `c50f9f72`); if route B were ever needed the next free id is `D-16`.
+  - Note for the next review: this is a §7 exception (a) diff (`scripts/check-regeneration.mjs`), so the reviewer runs the full gate solo (§9 step 5).
