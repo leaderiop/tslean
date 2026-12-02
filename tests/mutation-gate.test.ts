@@ -1,6 +1,7 @@
 /**
- * T-P2-16 (DoD 45): the mutation gate's pure rules, from stryker.config.gate.mjs. The Stryker run itself is the
- * nightly / PR-scoped mode of scripts/check-steps/65-mutation.mjs; this file starts no process.
+ * T-P2-16 (DoD 45): the mutation gate's pure rules, from stryker.config.gate.mjs, and (T-P2-70) the step
+ * scripts/check-steps/65-mutation.mjs run with a fake Stryker run. This file starts no process; it is in
+ * SPAWNING_TESTS only because the step it imports can (rule (d) of tests/vitest-projects.test.ts is static).
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -19,6 +20,7 @@ import {
   staticIgnored,
   titleLiterals,
 } from "../stryker.config.gate.mjs"
+import { run as runStep } from "../scripts/check-steps/65-mutation.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -217,5 +219,64 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
   it("STATIC_REASON is the reason the installed Stryker gives (an upgrade that rewords it fails here)", () => {
     const planner = path.join("node_modules", "@stryker-mutator", "core", "dist", "src", "mutants", "mutant-test-planner.js")
     expect(readFileSync(planner, "utf8")).toContain(`statusReason: '${STATIC_REASON}'`)
+  })
+
+  describe("check-step 65 cites the Ignored count after each translate run", () => {
+    const staticMutant = { id: "1", mutatorName: "m", location: {}, status: "Ignored", statusReason: STATIC_REASON }
+    const writeReport = (root: string, pkg: string, text: string): void => {
+      mkdirSync(path.dirname(path.join(root, reportPath(pkg))), { recursive: true })
+      writeFileSync(path.join(root, reportPath(pkg)), text)
+    }
+    /** The step in nightly mode over a consistent fixture root, with a fake run per package; its status and output. */
+    const nightly = (fake: (pkg: string, root: string) => number, before: (root: string) => void = () => {}) => {
+      const root = fixtureRoot({ tsir: [], front: [], translate: [] })
+      before(root)
+      vi.stubEnv("TSL_MUTATION", "nightly")
+      const log = vi.spyOn(console, "log").mockImplementation(() => {})
+      const error = vi.spyOn(console, "error").mockImplementation(() => {})
+      const calls: unknown[] = []
+      try {
+        const status = runStep({ root, runStryker: (pkg: string, files: unknown, at: string) => (calls.push([pkg, files, at === root]), fake(pkg, at)) })
+        return { status, calls, out: log.mock.calls.map((c) => String(c[0])), err: error.mock.calls.map((c) => String(c[0])) }
+      } finally {
+        log.mockRestore()
+        error.mockRestore()
+      }
+    }
+
+    it("prints the static mutants a translate run left out, and no count for tsir or front", () => {
+      const result = nightly((pkg, root) => {
+        if (pkg === "translate") writeReport(root, pkg, JSON.stringify({ files: { "a.ts": { mutants: [staticMutant, staticMutant, { ...staticMutant, status: "Killed" }] } } }))
+        return 0
+      })
+      expect(result.calls).toEqual([["tsir", undefined, true], ["front", undefined, true], ["translate", undefined, true]])
+      expect(result.out).toEqual([
+        "mutation gate: tsir (all sources) exit 0",
+        "mutation gate: front (all sources) exit 0",
+        "mutation gate: translate (all sources) exit 0",
+        "mutation gate: translate score excludes 2 static mutant(s) (ignoreStatic, reported as Ignored)",
+      ])
+      expect(result.err).toEqual([])
+      expect(result.status).toBe(0)
+    })
+
+    it("fails when a translate run leaves no readable report, and never reads a previous run's report as its own", () => {
+      const stale = (root: string): void => writeReport(root, "translate", JSON.stringify({ files: { "a.ts": { mutants: [staticMutant] } } }))
+      const result = nightly(() => 0, stale)
+      expect(result.out.some((line) => line.includes("score excludes"))).toBe(false)
+      expect(result.err).toHaveLength(1)
+      expect(result.err[0]).toMatch(/^mutation gate: translate runs with ignoreStatic, but its report \.reports\/tmp\/stryker\/translate\/mutation\.json is unreadable \(/)
+      expect(result.status).toBe(1)
+
+      const garbled = nightly((pkg, root) => (pkg === "translate" && writeReport(root, pkg, "{"), 0))
+      expect(garbled.err).toHaveLength(1)
+      expect(garbled.status).toBe(1)
+    })
+
+    it("a failing run still fails the step after its count is printed", () => {
+      const result = nightly((pkg, root) => (pkg === "translate" ? (writeReport(root, pkg, JSON.stringify({ files: {} })), 1) : 0))
+      expect(result.out.slice(-2)).toEqual(["mutation gate: translate (all sources) exit 1", "mutation gate: translate score excludes 0 static mutant(s) (ignoreStatic, reported as Ignored)"])
+      expect(result.status).toBe(1)
+    })
   })
 })

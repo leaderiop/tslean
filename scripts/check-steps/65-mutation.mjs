@@ -18,24 +18,28 @@
 // mutants; after each such run this step prints how many the run left out, and the score is cited with that count.
 
 import { execFileSync, spawnSync } from "node:child_process"
-import { readFileSync, rmSync } from "node:fs"
+import { existsSync, readFileSync, rmSync } from "node:fs"
+import path from "node:path"
 import { BREAK, IGNORE_STATIC, MODES, PACKAGES, consistencyFailures, mutatedByPackage, reportPath, staticIgnored } from "../../stryker.config.gate.mjs"
 
 export const title = "mutation gate (stryker, DoD 45)"
 
-function stryker(pkg, files) {
+/** One Stryker run of a package in `root` (all its sources when `files` is undefined); returns the exit status. */
+function stryker(pkg, files, root) {
   const env = { ...process.env, TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_BREAK: String(BREAK) }
   if (files === undefined) delete env.TSL_STRYKER_MUTATE
   else env.TSL_STRYKER_MUTATE = files.join(",")
-  // A run that stops before its report must not leave the previous run's report to be read as its own.
-  rmSync(reportPath(pkg), { force: true })
-  const result = spawnSync("npx", ["stryker", "run", "stryker.config.mjs"], { stdio: "inherit", env })
+  const result = spawnSync("npx", ["stryker", "run", "stryker.config.mjs"], { cwd: root, stdio: "inherit", env })
   if (result.error !== undefined) throw result.error
   return result.status ?? 1
 }
 
-export function run() {
-  const failures = consistencyFailures(process.cwd())
+/**
+ * The step. `root` and `runStryker` are the repository and the Stryker run (`(pkg, files, root) => status`); the
+ * check-step runner passes neither, and tests/mutation-gate.test.ts passes a fixture root and a fake run.
+ */
+export function run({ root = process.cwd(), runStryker = stryker } = {}) {
+  const failures = consistencyFailures(root)
   if (failures.length > 0) {
     for (const failure of failures) console.error(`mutation gate: ${failure}`)
     return 1
@@ -54,10 +58,10 @@ export function run() {
     groups = new Map(PACKAGES.map((pkg) => [pkg, undefined]))
   } else {
     const base = process.env.TSL_MUTATION_BASE ?? "main"
-    const changed = execFileSync("git", ["diff", "--name-only", "--diff-filter=d", `${base}...HEAD`], { encoding: "utf8" })
+    const changed = execFileSync("git", ["diff", "--name-only", "--diff-filter=d", `${base}...HEAD`], { cwd: root, encoding: "utf8" })
       .split("\n")
       .filter((line) => line !== "")
-    groups = mutatedByPackage(changed)
+    groups = mutatedByPackage(changed, (file) => existsSync(path.join(root, file)))
     if (groups.size === 0) {
       console.log(`mutation gate: no source of ${PACKAGES.join(", ")} changed since ${base}; nothing to mutate`)
       return 0
@@ -65,20 +69,22 @@ export function run() {
   }
   let status = 0
   for (const [pkg, files] of groups) {
-    const code = stryker(pkg, files)
+    const report = path.join(root, reportPath(pkg))
+    // A run that stops before its report must not leave the previous run's report to be read as its own.
+    rmSync(report, { force: true })
+    const code = runStryker(pkg, files, root)
     console.log(`mutation gate: ${pkg} ${files === undefined ? "(all sources)" : `(${files.length} changed source(s))`} exit ${code}`)
     if (code !== 0) status = 1
-    if (IGNORE_STATIC.includes(pkg)) {
-      let report
-      try {
-        report = JSON.parse(readFileSync(reportPath(pkg), "utf8"))
-      } catch (error) {
-        console.error(`mutation gate: ${pkg} runs with ignoreStatic, but its report ${reportPath(pkg)} is unreadable (${error.message}), so the static mutants it left out are uncounted`)
-        status = 1
-        continue
-      }
-      console.log(`mutation gate: ${pkg} score excludes ${staticIgnored(report)} static mutant(s) (ignoreStatic, reported as Ignored)`)
+    if (!IGNORE_STATIC.includes(pkg)) continue
+    let ignored
+    try {
+      ignored = staticIgnored(JSON.parse(readFileSync(report, "utf8")))
+    } catch (error) {
+      console.error(`mutation gate: ${pkg} runs with ignoreStatic, but its report ${reportPath(pkg)} is unreadable (${error.message}), so the static mutants it left out are uncounted`)
+      status = 1
+      continue
     }
+    console.log(`mutation gate: ${pkg} score excludes ${ignored} static mutant(s) (ignoreStatic, reported as Ignored)`)
   }
   return status
 }
