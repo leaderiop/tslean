@@ -3,7 +3,7 @@ id: T-TRK-41
 title: "Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a)"
 phase: TRK
 lane: evidence
-status: review
+status: done
 owner: wf33-impl-T-TRK-41
 claimed_at: 2026-12-02T00:37:40Z
 size: S
@@ -56,7 +56,7 @@ The committed file was last written 2026-10-01 (commit 0548975e) at qadi `dd4d24
 ## Acceptance criteria
 - [x] `node --experimental-strip-types scripts/tsl-census.mjs --translate` run twice → both exit 0, outputs `cmp` identical, equal to the committed file
 - [x] `test "$(jq -r .qadi.sha .reports/tsl/census/qadi-e2e.json)" = "$(jq -r .sha scripts/qadi-pin.json)"` → exit 0
-- [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
+- [x] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
 ## Pitfalls
 - A pin bump does not ride along: if the pin moved before this task is claimed, regenerate at the then-current pin and say so.
@@ -99,3 +99,9 @@ The committed file was last written 2026-10-01 (commit 0548975e) at qadi `dd4d24
 - Load at gates: 20.88 (1-min).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T02:40Z · wf33-train-1 · review → done
+- full gate: train wf33-train-1, `pnpm check` → exit 0 on the stack top ff09a111 (T-P6-40 + T-TRK-41 on main 087211be); vitest 373 files, 12967 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline-only: yes); `run-check: all steps passed`. Load at start 20.85, at end 17.29.
+- Main moved during the gate (087211be → 3132e0b8: plan and report files only; no package, script or check-step input). Stack rebased onto 3132e0b8 cleanly; re-ran `node scripts/check-plan.mjs` → exit 0; check-steps 10-plan-lint, 11-dod-table → ok; `pnpm typecheck:packages` → exit 0; `npx vitest run tests/check-plan.test.ts tests/census-generality.test.ts tests/vitest-projects.test.ts` → 3 files, 233 passed.
+- R4: no D-11 regenerated artifact listed by either carried task; no regeneration commit.
+- `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge: pre-verified on this tree (`--write` then `--check-trackers` → exit 0, trackers restored), and re-run by the train's merge script on `main` after the merge (it aborts otherwise). Merged by the train (`--ff-only`, stack position 2 of 2).
