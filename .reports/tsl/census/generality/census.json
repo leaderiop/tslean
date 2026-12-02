@@ -51,17 +51,17 @@
       "project": "fixtures/generality/tempo@e80e7f2/tsconfig.ts-lean.json",
       "problem": null,
       "declarations": 220,
-      "extracted": 6,
+      "extracted": 8,
       "typeOnly": 13,
       "reexport": 72,
-      "refused": 129,
-      "extractionRate": 0.0273,
-      "errorDiagnostics": 133,
+      "refused": 127,
+      "extractionRate": 0.0364,
+      "errorDiagnostics": 131,
       "unattributedDiagnostics": 6,
       "translation": {
         "values": {
-          "extracted": 6,
-          "emitted": 6,
+          "extracted": 8,
+          "emitted": 8,
           "refused": 0
         },
         "types": {
@@ -103,13 +103,13 @@
     "libraries": 3,
     "measured": 3,
     "declarations": 636,
-    "extracted": 28,
+    "extracted": 30,
     "typeOnly": 48,
     "reexport": 112,
-    "refused": 448,
+    "refused": 446,
     "values": {
-      "extracted": 28,
-      "emitted": 28,
+      "extracted": 30,
+      "emitted": 30,
       "refused": 0
     },
     "types": {
@@ -117,7 +117,7 @@
       "emitted": 19,
       "refused": 0
     },
-    "extractionRate": 0.044,
+    "extractionRate": 0.0472,
     "valueTranslationRate": 1,
     "codeRanking": [
       {
@@ -129,10 +129,9 @@
       },
       {
         "code": "TSL-E213",
-        "declarations": 47,
+        "declarations": 43,
         "libraries": {
-          "std-semver@f834d02": 4,
-          "tempo@e80e7f2": 2,
+          "std-semver@f834d02": 2,
           "zod@ca42965": 41
         }
       },
@@ -205,9 +204,9 @@
       },
       {
         "code": "TSL-E205",
-        "declarations": 10,
+        "declarations": 12,
         "libraries": {
-          "std-semver@f834d02": 6,
+          "std-semver@f834d02": 8,
           "tempo@e80e7f2": 3,
           "zod@ca42965": 1
         }
@@ -1172,8 +1171,8 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E213",
-      "construct": "callee Number names an ambient declaration",
+      "code": "TSL-E205",
+      "construct": "new TypeError",
       "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
@@ -1183,7 +1182,7 @@
       "examples": {
         "std-semver@f834d02": {
           "decl": "v:semver/_shared.ts#parseNumber",
-          "message": "Identifier does not resolve to a local or a collected declaration: callee Number names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
+          "message": "Constructor call is outside the registry: new TypeError: no facade row models this call"
         }
       },
       "rank": 40
@@ -1191,17 +1190,17 @@
     {
       "stage": "extract",
       "code": "TSL-E213",
-      "construct": "callee String names an ambient declaration",
+      "construct": "identifier Boolean names an ambient declaration",
       "class": "construct",
       "declarations": 2,
       "diagnostics": 2,
       "libraries": {
-        "tempo@e80e7f2": 2
+        "std-semver@f834d02": 2
       },
       "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#four",
-          "message": "Identifier does not resolve to a local or a collected declaration: callee String names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
+        "std-semver@f834d02": {
+          "decl": "v:semver/_shared.ts#parseBuild",
+          "message": "Identifier does not resolve to a local or a collected declaration: identifier Boolean names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
       "rank": 41
@@ -1461,7 +1460,7 @@
     {
       "stage": "extract",
       "code": "TSL-E205",
-      "construct": "new TypeError",
+      "construct": "new Error",
       "class": "construct",
       "declarations": 1,
       "diagnostics": 1,
@@ -1470,8 +1469,8 @@
       },
       "examples": {
         "std-semver@f834d02": {
-          "decl": "v:semver/parse.ts#parse",
-          "message": "Constructor call is outside the registry: new TypeError: no facade row models this call"
+          "decl": "v:semver/_shared.ts#compareNumber",
+          "message": "Constructor call is outside the registry: new Error: no facade row models this call"
         }
       },
       "rank": 56
@@ -1496,42 +1495,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E213",
-      "construct": "callee isNaN names an ambient declaration",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "std-semver@f834d02": 1
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_shared.ts#compareNumber",
-          "message": "Identifier does not resolve to a local or a collected declaration: callee isNaN names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
-        }
-      },
-      "rank": 58
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E213",
-      "construct": "identifier Boolean names an ambient declaration",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "std-semver@f834d02": 1
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_shared.ts#parseBuild",
-          "message": "Identifier does not resolve to a local or a collected declaration: identifier Boolean names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
-        }
-      },
-      "rank": 59
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E214",
       "construct": "callee <name> reads a function-typed record field, and a call names a declaration or a local only",
       "class": "construct",
@@ -1546,7 +1509,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 60
+      "rank": 58
     },
     {
       "stage": "extract",
@@ -1921,7 +1884,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 61
+      "rank": 59
     },
     {
       "stage": "extract",
@@ -1973,7 +1936,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 62
+      "rank": 60
     },
     {
       "stage": "extract",
@@ -1991,7 +1954,7 @@
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
         }
       },
-      "rank": 63
+      "rank": 61
     },
     {
       "stage": "extract",
@@ -2009,7 +1972,7 @@
           "message": "A reflective operation on a value that is not exact: spread construction on v:semver/_constants.ts#ANY, whose runtime key set is not provably the static type (spec 007 R-Exact); realm assumption 6 does not admit it: the spread is not in first position (an excess own key of its value would override an earlier explicit field)"
         }
       },
-      "rank": 64
+      "rank": 62
     },
     {
       "stage": "extract",
@@ -2027,7 +1990,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 65
+      "rank": 63
     },
     {
       "stage": "extract",
@@ -2045,7 +2008,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 66
+      "rank": 64
     }
   ],
   "typeInput": [
@@ -2162,17 +2125,17 @@
         "project": "fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json",
         "problem": null,
         "declarations": 21,
-        "extracted": 1,
+        "extracted": 2,
         "typeOnly": 1,
         "reexport": 5,
-        "refused": 14,
-        "extractionRate": 0.0476,
-        "errorDiagnostics": 14,
+        "refused": 13,
+        "extractionRate": 0.0952,
+        "errorDiagnostics": 13,
         "unattributedDiagnostics": 0,
         "translation": {
           "values": {
-            "extracted": 1,
-            "emitted": 1,
+            "extracted": 2,
+            "emitted": 2,
             "refused": 0
           },
           "types": {
