@@ -26,10 +26,17 @@ touches:
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
   - "packages/tsir/test/fixtures/mutation-catalogue/**"
+  - "packages/tsir/src/builtins/forms.ts"
+  - "packages/tsir/src/builtins/ref.ts"
+  - "packages/front/test/support/lib-members.ts"
+  - "packages/front/test/builtins-lib.test.ts"
+  - "lean/TsLean.lean"
+  - "spec/components/006-jsnum-semantics.md"
+  - "spec/README.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008, ADR-EL-009]
 evidence: []
-ccr: null
+ccr: CCR-EL-280
 ---
 
 # T-P6-18 — The ES global functions and the primitive conversion calls get built-in catalogue rows
@@ -106,3 +113,7 @@ Evidence (`ts-lean extract --project <lib>/tsconfig.ts-lean.json --json`, spans 
 
 ### 2026-12-01 · orchestrator · touches amended
 - §6.3: added `packages/tsir/test/fixtures/mutation-catalogue/**`. T-P2-63's catalogue golden pins every built-in row; a catalogue change regenerates it with `TSL_UPDATE_CATALOGUE_GOLDEN=1 npx vitest run packages/tsir/test/mutation-catalogue.test.ts` (byte-stable).
+
+### 2026-12-02T00:00Z · wf36-impl-T-P6-18 · in-progress (plan amendment, PROTOCOL §6.3 and §8)
+- touches widened: `packages/tsir/src/builtins/forms.ts` (the seven calls need `FormId`s: `FORM_IDS` and the forms live there, and `FACADE` is keyed by them), `packages/tsir/src/builtins/ref.ts` (the one speller of the `es/globalThis#<name>` origin, beside `constructorOriginName`), `packages/front/test/support/lib-members.ts` and `packages/front/test/builtins-lib.test.ts` (the lib reader reads interfaces only; a `globalThis` owner must be read from the `declare function` / callable `declare var` bindings of the ES lib, or the "no member the lib does not declare" test fails), `lean/TsLean.lean` (append-only import of the new `TsLean.Global` module), `spec/components/006-jsnum-semantics.md` (§7 lists `Number(string)`, `parseInt`, `parseFloat` as refused; check-step 83 requires every `FormId` to be named in §4) and `spec/README.md` (the CCR register).
+- ccr reserved: CCR-EL-280 (the 006 §4/§5/§7 and 008 `TSL-E219` changes are normative). No in-flight task touches any added path (§3.4 checked against every claimed / in-progress / review task).
