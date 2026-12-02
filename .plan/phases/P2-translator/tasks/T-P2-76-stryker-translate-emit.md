@@ -3,7 +3,7 @@ id: T-P2-76
 title: "Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf35-impl-T-P2-76
 claimed_at: 2026-12-02T12:48:53Z
 size: M
@@ -113,3 +113,38 @@ ccr: null
     The 95.05 figure therefore scores mutants that no longer exist and misses the new ones. Re-run the Goal command on the rebased tree. `TSL_STRYKER_INCREMENTAL=1` may reuse the unchanged files' results. Cite the new score, the Ignored count, the per-file scores for externals.ts and unions.ts, and the report path. List any new survivors in those two files, and either kill them or give a reason each is equivalent. Keep the equivalents at or under 2 %.
 - baseline-only: n/a (no full gate; changes requested).
 - Verdict: changes requested.
+
+### 2026-12-02T23:20Z · wf35-impl-T-P2-76 · in-progress → review
+- Base: main feecd8a7 (the reviewer's rebase). The branch head before this fix was ae9f8f7d.
+- Finding 1 (rebase break): fixed. `mutation-emit-shapes.test.ts` "spells literals by their carrier, and every container" now expects `(p10 : (Unit → TsLean.JsResult ε TsLean.JsNum))`. Since T-P0-36 (ca97c208, `externals.ts` `generalisedType`), a zero-parameter function argument is a function of `Unit`.
+  - `npx vitest run packages/translate/test/mutation-emit-shapes.test.ts`: exit 0, 53 passed.
+  - `npx vitest run packages/translate`: exit 0, 125 files, 2394 passed.
+- Finding 2 (score on stale sources): re-measured on the rebased tree.
+  - Command: `TSL_STRYKER_INCREMENTAL=1 TSL_STRYKER_CONCURRENCY=6 TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=<the 11 files as packages/translate/src/... paths> npx stryker run stryker.config.mjs`.
+  - Incremental reuse: "2 files changed (+61 -22)" in mutants and "8 files changed (+17 -4)" in tests. 2268 of 2635 results were reused and 189 mutants were re-tested.
+  - Result: exit 0, 114 min. Score **95.48** (covered 95.56). Killed 2305, Timeout 41, Survived 109, NoCoverage 2, **Ignored 178**.
+  - Report: `.reports/tmp/stryker/translate/mutation.json` (worktree).
+  - Per-file scores: **externals.ts 93.59** (146 killed, 10 survived). **unions.ts 97.73** (85 killed, 1 timeout, 2 survived, 10 ignored).
+  - Other files: facade 94.20, library-args 95.24, oracle 94.46, print 95.77, program 94.84, refusal 100, shapes 97.06, translation 97.96, types 95.68.
+  - Code main changed in the area:
+    - `externals.ts` `generalisedType` `fn` arm (lines 62-67, T-P0-36): 13 mutants, all killed.
+    - `unions.ts` changes (lines 1-10 and 55 to the end: `tagTerm`, `tagType`, `ctorIdent`, `helperScope`, the boolean-tag `asSuffix`): 52 killed, 8 ignored (static), 1 Timeout. The Timeout is line 96 StringLiteral `""`, a real loop (`Hit limit reached (2401/2400)`): with `""` appended, the `while (ctors.has(binder))` loop never ends.
+  - **New survivors in externals.ts and unions.ts: none.** The 12 survivors in these two files are the pre-rebase report's own survivors, moved by +4 lines. They are the same mutators with the same replacements:
+    - externals.ts:102: 4 regex mutants.
+    - externals.ts:115: `!found.has` → true.
+    - externals.ts:118: 5 sort-comparator mutants. They were already among the 27 equivalents.
+    - unions.ts:31 and 41: `false`.
+  - Equivalents: still the 27 of the first handoff (25 sort comparators, 2 print.ts switch arms). That is 27 of 2457 non-ignored mutants, **1.10 %**, under the 2 % limit.
+  - Timeouts: 27 of 41 have `Hit limit reached`. 14 have no reason: print.ts 72 and 115 (2 mutants), program.ts 164, 205, 215 (2), 344 (2), 372, 385 and 547 (2), and shapes.ts 115. The pre-rebase run had 3. The rise matches the load during the run (`/proc/loadavg` 28.17 26.99 25.98 mid-run and 21.89 29.24 37.00 at the end). Counted as survivors, the score is 2332/2457 = **94.91**, still ≥ 80.
+- Cheap gates (rebased tree):
+  - `pnpm typecheck:packages`: exit 0.
+  - `node scripts/check-front-hygiene.mjs`: exit 0.
+  - `node scripts/check-plan.mjs`: exit 0. 620 tasks valid, 1 warning (stale tracker, expected on a branch).
+  - `git diff main...HEAD -- 'stryker.config.*'`: empty.
+  - `git diff --name-only main...HEAD`: the task file and the 7 `mutation-emit-*.test.ts` files, all inside `touches`.
+- Pre-review gate: `npx vitest run packages/translate` green (above). Check-steps: none apply, because the diff changes tests only and no generator input.
+- `pnpm check` exits 0: deferred to §9 step 5 (or the train, §9.1).
+- Implementer mutations: none apply. The fix changes one test expectation and adds no guard. The Stryker run above is the mutation evidence.
+- Baseline-only: n/a (no full check by the implementer).
+- Flakes: none in vitest.
+- Open: none.

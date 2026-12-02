@@ -250,7 +250,7 @@ describe("externalSignature", () => {
       array(NUM), { k: "tuple", elems: [], readonly: true } as TsirType, { k: "tuple", elems: [NUM, STR], readonly: true } as TsirType,
       option(STR), { k: "map", key: STR, value: BOOL } as TsirType, { k: "set", elem: NUM } as TsirType, fn([NUM, STR], BOOL), fn([], NUM),
     ], { k: "void" } as TsirType)
-    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} (p0 : TsLean.JsString) (p1 : TsLean.JsNum) (p2 : Bool) (p3 : (List TsLean.JsNum)) (p4 : Unit) (p5 : (TsLean.JsNum × TsLean.JsString)) (p6 : (Option TsLean.JsString)) (p7 : (TsLean.JsMap Bool)) (p8 : TsLean.JsSet) (p9 : (TsLean.JsNum → TsLean.JsString → TsLean.JsResult ε Bool)) (p10 : (TsLean.JsResult ε TsLean.JsNum)) : TsLean.JsResult ε Unit`)
+    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} (p0 : TsLean.JsString) (p1 : TsLean.JsNum) (p2 : Bool) (p3 : (List TsLean.JsNum)) (p4 : Unit) (p5 : (TsLean.JsNum × TsLean.JsString)) (p6 : (Option TsLean.JsString)) (p7 : (TsLean.JsMap Bool)) (p8 : TsLean.JsSet) (p9 : (TsLean.JsNum → TsLean.JsString → TsLean.JsResult ε Bool)) (p10 : (Unit → TsLean.JsResult ε TsLean.JsNum)) : TsLean.JsResult ε Unit`)
   })
   it("generalises every other type to a variable numbered by first occurrence, one per distinct type", () => {
     const a = ref("A")
