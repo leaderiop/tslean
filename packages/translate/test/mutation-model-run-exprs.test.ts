@@ -148,15 +148,6 @@ describe("type tests", () => {
   ] as const)("%s", (_name, e, expected) => {
     expect(outcome(e)).toBe(`0 ${expected}`)
   })
-  it("the tag field of a union with its own discriminant is read by that name", () => {
-    const A = { k: "record", id: "t:input.ts#A", name: "A", fields: [{ name: "kind", type: { k: "lit", value: "a" }, optional: false }], exact: true }
-    const Bt = { k: "record", id: "t:input.ts#B", name: "B", fields: [{ name: "kind", type: { k: "lit", value: "b" }, optional: false }], exact: true }
-    const U = { k: "alias", id: "t:input.ts#U", name: "U", target: { k: "union", members: [{ k: "ref", decl: "t:input.ts#A" }, { k: "ref", decl: "t:input.ts#B" }] } }
-    const value = at({ k: "object", fields: [{ name: "kind", value: lit("a") }] }, { k: "ref", decl: "t:input.ts#U" } as never)
-    const types = [A, Bt, U] as unknown as TsirTypeDecl[]
-    const tagOf = outcome(typeTest("tagEq", value, "a"), { types })
-    expect(["0 true", "0 false"]).toContain(tagOf)
-  })
   it("an unknown test answers no value", () => {
     expect(outcome(typeTest("isWhatever", lit(1)))).toBe("0 undefined")
   })

@@ -35,7 +35,7 @@ export const arrayOf = (...items: readonly TsirExpr[]): TsirExpr => at({ k: "arr
 export const spreadItems = (...items: readonly (TsirExpr | { readonly spread: TsirExpr })[]): TsirExpr =>
   at({ k: "array", items: items.map((i) => ("spread" in i ? { k: "spread", value: i.spread } : { k: "item", value: i })) }, arrayT())
 export const objectOf = (fields: Readonly<Record<string, TsirExpr>>): TsirExpr =>
-  at({ k: "object", fields: Object.entries(fields).map(([name, value]) => ({ name, value })) }, { k: "object" } as TsirType)
+  at({ k: "object", fields: Object.entries(fields).map(([name, value]) => ({ name, value })) }, { k: "object" } as unknown as TsirType)
 export const field = (obj: TsirExpr, name: string, type: TsirType = NUM, optionalChain = false): TsirExpr => at({ k: "field", obj, name, optionalChain }, type)
 export const index = (arr: TsirExpr, i: TsirExpr, type: TsirType = NUM): TsirExpr => at({ k: "index", arr, index: i }, type)
 export const local = (name: string, type: TsirType = NUM): TsirExpr => at({ k: "var", ref: `l:${name}` }, type)
