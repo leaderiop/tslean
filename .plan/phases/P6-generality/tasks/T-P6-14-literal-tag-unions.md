@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -293,3 +293,24 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - `pnpm check` exits 0: deferred to §9 step 5 (§7 exception (a) was used once in the first round; this round changes tests only).
   - `git diff --stat`: 4 test/fixture files, all inside touches; no tracker edits.
 - Open: none.
+
+### 2026-12-02T10:58Z · wf33-rev-T-P6-14 · review → in-progress (changes requested, round 3)
+- Base: branch already on main deb8bdad (main has not moved); no rebase needed. The tracker diff is empty. Round-3 diff 5b0170a5..92e2ad4d is 4 test/fixture files plus this task file, all inside touches. The diff touches `packages/tsir/src/schema.ts`, so §7 exception (a) applies and an approval would be a solo full gate. The gate was not run, because the verdict is changes requested.
+- Step 1: G1 and G2 are fixed as described. `injectExtra` is refused with exactly one TSL-E305 at line 199, and the message names `extra`. `toFlatTagged` and `issueFlat` are extracted, emitted, have 5 Node `#guard` rows, and are in the DRT `STRING_TAGGED` run. The renames for T-P2-82 are accepted.
+- Step 2 (branch tree): `npx vitest run` over the front, translate, tsir and drt literal-tag-unions tests, `packages/cli/test/drt-literal-tag-unions.test.ts` and `packages/tsir/test/version.test.ts` passed 137/137, exit 0.
+- Step 3, reviewer mutations. They are independent and run against the front and translate literal-tag-unions tests and the cli DRT test. Every source was restored byte-identical afterwards (`git diff --quiet`).
+  - Killed:
+    - Q4: `exact.ts` `tagOfRecord` own tag string only. Killed by front (2), translate rows and DRT boolean (4 failed).
+    - Q6: `convert.ts` `rebuildRecord` emits `jsStringTerm(String(variant.tag))` for the tag slot. Killed by translate rows and the DRT file.
+  - Survivor **Q3**: `convert.ts:206` `rebuildRecord` compares the literal slot with `slot.type.value === String(variant.tag)`. This is the boolean arm of the literal-slot clause, which is new with `TsirTag = string | boolean`. It survives the whole translate suite, 1905/1905.
+    - A throwaway probe shows it is reachable. It was added to the fixture, not committed, and removed afterwards. Shape: `export interface FlatLit { success: true; data: number }` and `function toFlatLit(u: SafeParse) { if (u.success) { const r: FlatLit = u; return r.data } return 0 }`.
+    - Unmutated: emitted, and 2 Node `#guard` rows pass in real Lean (`{success:true,data:9}` → 9, `{success:false,error:"x"}` → 0).
+    - Mutant: refused TSL-E512 "SafeParseTrue → FlatLit has no conversion". A correct program is refused, with no wrong value. This is the same class as G2.
+    - The string twin `interface FlatLitS { _tag: "Ok"; data: number }` (`toFlatLitS` over `Outcome`) is also emitted and passes 2 rows.
+- Step 4 (cheap gates, branch tree):
+  - `pnpm typecheck:packages`: exit 0
+  - `check-front-hygiene`: ok
+  - `check-plan`: 608 valid, exit 0, warnings only for the stale trackers on the branch
+- Findings (to fix before the next review):
+  - [ ] G3 (§7, survivor Q3): add a test for the literal-slot arm of `rebuildRecord` with a boolean tag. Use a narrowed boolean-tagged variant converted into a named record whose tag slot is the literal `true`, for example the `FlatLit`/`toFlatLit` probe above. It must be extracted, emitted, not in the refused list, and have Node `#guard` rows in `packages/translate/test/literal-tag-unions.test.ts`. Also add it to the DRT `BOOLEAN_TAGGED` run. The mutant's TSL-E512 must then fail the test. Adding the string twin (`FlatLitS`/`toFlatLitS`) is recommended, so both arms of the literal clause are pinned. Use a named interface: an anonymous `{ success: true; data: number }` is the union's own member type, so no conversion happens. An added optional field triggers TSL-E305 instead.
+- baseline-only: n/a (no full run).
