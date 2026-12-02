@@ -49,6 +49,7 @@ touches:
   - "packages/front/test/externals-params.test.ts"
   - "packages/front/test/fixtures/collection-constructor-refusals/input.ts"
   - "packages/front/test/fixtures/expr/input.ts"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
@@ -128,4 +129,8 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-02T03:40Z · wf33-impl-T-P6-08 · in-progress (plan amendment, PROTOCOL §6.3)
 - touches added: tests and fixtures that used `string | number` as an UNMAPPABLE type, which it no longer is: `packages/front/test/fixtures/collection-constructor-refusals/input.ts` (C03.22's refused key `string | number` → `string | number[]`) and `packages/front/test/fixtures/expr/input.ts` with `packages/front/test/corpus-accounting.test.ts` (the embedded-diagnostic local `Array<string | number>` → `Array<string | number[]>`); `packages/front/test/externals-params.test.ts` (the array fallback of `...a: number[] | string[]` now lists `string | number`, as its comment says it should: it was opaque only because that union had no TSIR type); `packages/front/test/alias-chains.test.ts` (the lens-parity oracle counts a `typeofUnion` as a primitive declaration for R-Identity, as `primitiveDeclaration` now does).
+
+### 2026-12-02T04:20Z · wf33-impl-T-P6-08 · in-progress (plan amendment, PROTOCOL §6.3)
+- touches added: `.reports/tsl/census/qadi.json`. check-step 71-census-freshness fails on the branch: the qadi census moves with this change (replay at qadi a3ac039a: 49 → 52 extracted, 248 → 255 type-only, 689 → 679 refused; `TSL-E103` 33 → 18), and the gate's own instruction is to regenerate it in the change that moved it (`node --experimental-strip-types scripts/tsl-census.mjs`).
+- **Overlap (PROTOCOL §3 rule 4), flagged for the orchestrator:** T-P3-10 (wf23) and T-P6-38 (wf34), both `claimed`, also list this file. It is a deterministic function of the pinned qadi commit and the front end (no hand edits), so the overlap is resolved the way the gate prescribes: whichever of the three merges later re-runs the generator after its rebase, never a textual merge. check-plan reports it as a warning only.
 
