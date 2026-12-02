@@ -12,6 +12,7 @@ import { extractTypeValid } from "../src/extract.ts"
 const DIR = "packages/front/test/fixtures/number-literal-unions"
 const INPUT = `${DIR}/input.ts`
 const ENUMS = `${DIR}/enums.ts`
+const MIXED = `${DIR}/mixed.ts`
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -21,7 +22,7 @@ const extracted = (async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
   for (const o of outcomes) {
-    for (const file of [INPUT, ENUMS]) {
+    for (const file of [INPUT, ENUMS, MIXED]) {
       if (o.decl.startsWith(`v:${file}#`)) codes.set(o.decl.slice(`v:${file}#`.length), o.status === "extracted" ? [] : (JSON.stringify(o).match(/TSL-E\d{3}/g) ?? ["?"]))
     }
   }
@@ -111,6 +112,17 @@ describe("a union of number literal types maps to the number model (T-P6-21)", (
     expect(codes.get("lowOrHigh")).toEqual(["TSL-E114"])
     // An ambient enum is never collected, so the refused-enum check does not know it: only the enum test keeps it out.
     expect(codes.get("remoteAOrB")).toEqual(["TSL-E103"])
-    expect(e103(ENUMS)).toEqual([NO_ENUM_FORM])
+    // A number literal next to an ambient enum member: not every member is a plain number literal.
+    expect(codes.get("remoteAOrThree")).toEqual(["TSL-E103"])
+    expect(e103(ENUMS)).toEqual([NO_ENUM_FORM, NO_ENUM_FORM])
+  })
+
+  it("number literals mixed with an object member stay TSL-E117, and with a unique symbol TSL-E103 (every member, not some)", async () => {
+    const { codes, e103 } = await extracted
+    // Were these the number model, `typeof x === "number" ? x : x.a` would translate to `if true then x else x.a`.
+    expect(codes.get("mixObj")).toEqual(["TSL-E117"])
+    expect(codes.get("mixOneObj")).toEqual(["TSL-E117"])
+    expect(codes.get("mixSym")).toEqual(["TSL-E103"])
+    expect(e103(MIXED).length).toBe(1)
   })
 })

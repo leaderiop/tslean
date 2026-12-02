@@ -15,3 +15,9 @@ export function lowOrHigh(l: Level.Low | Level.High): boolean {
 export function remoteAOrB(r: Remote.A | Remote.B): Remote.A | Remote.B {
   return r
 }
+
+// A number literal mixed with an ambient numeric enum member: one member is not a plain number literal, so the union is
+// not the number model.
+export function remoteAOrThree(r: Remote.A | 3): boolean {
+  return r === 3
+}

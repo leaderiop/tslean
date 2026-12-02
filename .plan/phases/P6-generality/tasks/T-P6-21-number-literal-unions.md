@@ -3,7 +3,7 @@ id: T-P6-21
 title: "A union of number literal types (`0 | 1 | -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 \"non-string literal union has no enum form\""
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf36-impl-T-P6-21
 claimed_at: 2026-12-02T13:28:25Z
 size: S
@@ -32,7 +32,7 @@ ccr: null
 
 # T-P6-21 — A union of number literal types maps to the number model
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from a probe of generality library A: `TSL-E103` *non-string literal union has no enum form in v0*. Not in the census: masked by the first refusal of each comparator of compare-versions (the census counts a declaration's first refusal).
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -142,3 +142,19 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
   - [ ] (optional) a number literal mixed with a numeric enum member (`E.A | 3`, ambient enum) stays refused, so the `every` condition is pinned on the enum side too.
 - Not run: §9 step 5 (pre-merge gate) — the outcome is not approve.
 - baseline-only: n/a (no full run)
+
+### 2026-12-02T16:20Z · wf36-impl-T-P6-21 · in-progress → review
+- Did (reviewer findings of wf36-rev-T-P6-21):
+  - [x] `every` → `some` survivor killed. New fixture file `packages/front/test/fixtures/number-literal-unions/mixed.ts` (added to the fixture tsconfig `files`): `mixObj(x: 1 | 2 | { readonly a: number })`, `mixOneObj(x: 1 | { readonly a: number })` (both `typeof x === "number" ? x : x.a`), `mixSym(x: 1 | 2 | typeof uniqueSym)`. New test "number literals mixed with an object member stay TSL-E117, and with a unique symbol TSL-E103 (every member, not some)" in `packages/front/test/number-literal-unions.test.ts`: `mixObj`/`mixOneObj` → TSL-E117, `mixSym` → TSL-E103 (one TSL-E103 in mixed.ts).
+  - [x] (optional) enum side pinned: `remoteAOrThree(r: Remote.A | 3)` in `enums.ts` (ambient enum member + number literal) stays TSL-E103 with the existing detail, asserted in "a union of numeric enum members follows the enum's rules".
+  - No source change; all edits inside `touches` (`packages/front/test/number-literal-unions.test.ts`, `packages/front/test/fixtures/number-literal-unions/**`). The fixture directory has only two consumers (the front and translate number-literal-unions tests; `grep -rln fixtures/number-literal-unions packages scripts tests`); the translate test imports `input.ts` only.
+- Implementer mutation (added to the list of the previous entry):
+  - M6: `rest.every((p) => numberLiteralMember(ctx, p))` → `rest.some(...)` in `mapUnion` → killed by 2 tests of `packages/front/test/number-literal-unions.test.ts`: "number literals mixed with an object member stay TSL-E117, and with a unique symbol TSL-E103 (every member, not some)" and "a union of numeric enum members follows the enum's rules, collected (TSL-E114) or ambient (TSL-E103)" (via `remoteAOrThree`). Source restored (`git diff packages/front/src/types.ts` empty against the reviewed commit).
+- Acceptance / tests:
+  - `npx vitest run packages/front/test/number-literal-unions.test.ts` → exit 0, 6 passed
+  - `npx vitest run packages/translate/test/number-literal-unions.test.ts` → exit 0, 3 passed (the shared fixture's tsconfig changed)
+  - `pnpm check` → deferred to §9 step 5
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (stale-tracker warning only, expected on a branch).
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 115 files, 7494 passed (second run). The first run (load 40–54) reported 1 failed / 7493 passed; its output was lost to a pipe timeout before the failing name was read, and the immediate full re-run was green at load avg 42.74 54.24 51.35 (§11.10 load flake, recorded). `packages/translate`: only the fixture of `number-literal-unions.test.ts` changed, re-run above; the previous whole-suite run (2056 passed) stands for the unchanged translate tree. Check-steps: no input of 71/72/73/74/75/88 changed (front test fixtures only; no source, golden, corpus or census change), so none re-run.
+- Baseline-only: n/a (no implementer full run, §7)
+- Open: none. Next: reviewer re-runs §9 for the new diff (finding-specific test and the `every` → `some` mutation) and the pre-merge gate.
