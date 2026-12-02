@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { TsirExpr } from "@ts-lean/tsir"
-import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST } from "../src/model-run.ts"
-import { AT, add, arrayOf, arrayT, at, body, fails, lambda, letOf, libCall, lit, local, num, objectOf, one, option, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
+import { BIND_COST, BUILD_COST, ELEMENT_COST, FRAME_COST, LEAN_POW_THRESHOLD, reference } from "../src/model-run.ts"
+import { AT, REASON, add, arrayOf, arrayT, at, body, fails, lambda, letOf, libCall, lit, local, num, objectOf, one, option, outcome, ret, undef } from "./fixtures/mutation-model-run/harness.ts"
 
 /** T-P2-71: the library rows of the reference run (`src/model-run.ts`): the facade forms of `TsLean.Array`, `Math`,
  * `JsSet`, `JsMap`, `TsLean.Json` and `JsString` (`facade.ts`), with ECMA-262's results, and the depth each charges: a
@@ -266,5 +266,134 @@ describe("strings", () => {
     expect(lib("String.split", csv, lit(","), lit("x"))).toBe("undecided: a `split` limit that is not a number")
     expect(lib("String.split", csv, lit(5))).toBe("undecided: a `split` separator that is not a string")
     expect(lib("String.split", lit(5), lit(","))).toBe("undecided: `split` on a value that is not a string")
+  })
+})
+
+/** T-P6-18 review: the global forms' rows of the reference run (`parseIntM`, `parseFloatM`, `stringToNumberM`,
+ * `decimalPrefix`, `nonDecimalAll`, and the `isNaN` / `isFinite` / `Boolean` / `String` / `Number` rows) mirror
+ * `lean/TsLean/Global.lean`; a drift would give a constant a `completes` verdict whose `rfl` Lean cannot finish. Every
+ * guard of the Node-derived grid `scripts/grids/globals.mjs` (the one `lean/TsLean/Tests/GridGlobals.lean` checks Lean
+ * against) is replayed through the run: the run's value is the grid's (Node's value, re-derived here for every `ok`
+ * row), or the run fails the model with exactly the grid's reason. The depth budget is lifted so the semantics are
+ * compared alone (the per-unit charge is pinned by `es-global-functions.test.ts`); the one other margin, a power `10^k`
+ * with `k > 256` that Lean's evaluator does not compute, is allowed only on the rows listed in `POW_MARGIN`. */
+describe("the global forms over the grid of scripts/grids/globals.mjs", async () => {
+  const grid = ((await import(new URL("../../../scripts/grids/globals.mjs", import.meta.url).href)) as { generate(): { guards: string[] } }).generate().guards
+  const UNITS = String.raw`\(JsString\.ofUnits #\[([0-9, ]*)\]\)`
+  const NUM = String.raw`(\.nan|\.posInf|\.negInf|\.frac|\(\.int \(?-?[0-9]+\)?\))`
+  const decode = (body: string): string => (body.trim() === "" ? "" : String.fromCharCode(...body.split(",").map(Number)))
+  /** A Lean `JsNum` literal of the grid as the run's `show` writes it. */
+  const leanNum = (t: string): string => ({ ".nan": "NaN", ".posInf": "Infinity", ".negInf": "-Infinity", ".frac": "frac" })[t] ?? /-?[0-9]+/.exec(t)![0]
+  /** A grid expectation (`some (.ok x)` or `some (.error (.model .r))`) as `show(x)` or `fail:r`. */
+  function expectation(t: string): string {
+    const failure = /^some \(\.error \(\.model \.(\w+)\)\)$/.exec(t)
+    if (failure) return `fail:${failure[1]}`
+    const ok = /^some \(\.ok (.+)\)$/.exec(t)!
+    const str = new RegExp(`^${UNITS}$`).exec(ok[1]!)
+    return str ? JSON.stringify(decode(str[1]!)) : leanNum(ok[1]!)
+  }
+  /** Node's value in the same vocabulary: a fraction is `frac`, an unsafe integer the model failure. */
+  const node = (v: number | string | boolean): string =>
+    typeof v !== "number" ? (typeof v === "string" ? JSON.stringify(v) : String(v))
+      : Number.isNaN(v) ? "NaN" : v === Infinity ? "Infinity" : v === -Infinity ? "-Infinity" : !Number.isInteger(v) ? "frac"
+        : Number.isSafeInteger(v) ? String(v === 0 ? 0 : v) : "fail:unsafeNumber"
+  /** The run's outcome in the same vocabulary (a model failure by its reason; anything else verbatim). */
+  function run(e: TsirExpr): string {
+    const shown = outcome(e)
+    const done = /^[0-9]+ (.*)$/.exec(shown)
+    if (done) return done[1]!
+    for (const [r, text] of Object.entries(REASON)) if (shown.startsWith("fails:") && (shown.endsWith(`: ${text}`) || shown.endsWith(`: ${text} (at ${AT})`))) return `fail:${r}`
+    return shown
+  }
+  const g = (name: string, ...args: TsirExpr[]) => libCall(`globalThis.${name}`, null, ...args)
+
+  interface Row { readonly label: string; readonly e: TsirExpr; readonly expected: string; readonly node: string | null }
+  const rows: Row[] = []
+  const ok = (expected: string, v: number | string | boolean): string | null => (expected.startsWith("fail:") ? null : node(v))
+  for (const line of grid.filter((l) => l.startsWith("#guard"))) {
+    let m: RegExpExecArray | null
+    if ((m = new RegExp(`^#guard \\(JsNum\\.parseInt ${UNITS} (?:none|\\(some ${NUM}\\)) : JsResult Unit JsNum\\)\\.run = (.+?) -- (.*)$`).exec(line))) {
+      const s = decode(m[1]!)
+      const r = m[4]!.slice(m[4]!.lastIndexOf(", ") + 2)
+      const radix = r === "undefined" ? undefined : Number(r)
+      const expected = expectation(m[3]!)
+      rows.push({ label: `parseInt(${JSON.stringify(s)}, ${r})`, e: radix === undefined ? g("parseInt", lit(s)) : g("parseInt", lit(s), lit(radix)), expected, node: ok(expected, parseInt(s, radix)) })
+    } else if ((m = new RegExp(`^#guard \\(JsNum\\.(parseFloat|ofJsString) ${UNITS} : JsResult Unit JsNum\\)\\.run = (.+?) -- `).exec(line))) {
+      const s = decode(m[2]!)
+      const float = m[1] === "parseFloat"
+      const expected = expectation(m[3]!)
+      rows.push({ label: `${float ? "parseFloat" : "Number"}(${JSON.stringify(s)})`, e: g(float ? "parseFloat" : "Number", lit(s)), expected, node: ok(expected, float ? parseFloat(s) : Number(s)) })
+    } else if ((m = new RegExp(`^#guard JsString\\.toBool ${UNITS} = (true|false) -- `).exec(line))) {
+      const s = decode(m[1]!)
+      rows.push({ label: `Boolean(${JSON.stringify(s)})`, e: g("Boolean", lit(s)), expected: m[2]!, node: node(Boolean(s)) })
+    } else if ((m = new RegExp(`^#guard \\(JsString\\.ofNum ${NUM} : JsResult Unit JsString\\)\\.run = (.+?) -- (.*)$`).exec(line))) {
+      const n = Number(m[3])
+      const expected = expectation(m[2]!)
+      rows.push({ label: `String(${m[3]})`, e: g("String", lit(n)), expected, node: ok(expected, String(n)) })
+    } else if ((m = new RegExp(`^#guard JsNum\\.(toBool|isNaN|isFinite) ${NUM} = (true|false) -- (.*)$`).exec(line))) {
+      const n = Number(m[4])
+      const f = m[1] === "toBool" ? Boolean : m[1] === "isNaN" ? isNaN : isFinite
+      const name = m[1] === "toBool" ? "Boolean" : m[1]!
+      rows.push({ label: `${name}(${m[4]})`, e: g(name, lit(n)), expected: m[3]!, node: node(f(n)) })
+    } else if ((m = new RegExp(`^#guard JsString\\.ofBool (true|false) = ${UNITS}$`).exec(line))) {
+      rows.push({ label: `String(${m[1]})`, e: g("String", lit(m[1] === "true")), expected: JSON.stringify(decode(m[2]!)), node: JSON.stringify(m[1]) })
+    } else if ((m = new RegExp(`^#guard JsNum\\.ofBool (true|false) = ${NUM}$`).exec(line))) {
+      rows.push({ label: `Number(${m[1]})`, e: g("Number", lit(m[1] === "true")), expected: leanNum(m[2]!), node: m[1] === "true" ? "1" : "0" })
+    } else {
+      throw new Error(`a grid guard this test does not read: ${line}`)
+    }
+  }
+
+  /** The rows where the run fails on a power `10^k`, `k > 256`, that the definition would compute (a margin, located
+   * TSL-E502), with the grid's value: `10^308` and `10^292` for the largest doubles, `10^324` for the subnormal band. */
+  const POW_MARGIN: readonly string[] = [
+    'parseFloat("1e308") = fail:unsafeNumber',
+    'parseFloat("1.7976931348623158e308") = fail:unsafeNumber',
+    'parseFloat("1e-324") = 0',
+    'parseFloat("2e-324") = fail:unsupported',
+    'parseFloat("3e-324") = fail:unsupported',
+    'Number("1e308") = fail:unsafeNumber',
+    'Number("1.7976931348623158e308") = fail:unsafeNumber',
+    'Number("1e-324") = 0',
+    'Number("2e-324") = fail:unsupported',
+    'Number("3e-324") = fail:unsupported',
+  ]
+
+  const budget = reference.budget
+  beforeAll(() => { reference.budget = Number.POSITIVE_INFINITY })
+  afterAll(() => { reference.budget = budget })
+
+  it("reads every guard of the grid, and its ok rows are Node's values", () => {
+    expect(rows.length).toBe(grid.filter((l) => l.startsWith("#guard")).length)
+    expect(rows.length).toBeGreaterThan(1700)
+    expect(rows.filter((r) => r.node !== null && r.node !== r.expected).map((r) => `${r.label}: grid ${r.expected}, Node ${r.node}`)).toEqual([])
+  })
+
+  it("the run's value is the grid's on every row (or the pinned power margin)", () => {
+    const margins: string[] = []
+    const wrong: string[] = []
+    for (const r of rows) {
+      const got = run(r.e)
+      if (got === r.expected) continue
+      if (got.startsWith("fails:") && got.includes(`past the exponent ${LEAN_POW_THRESHOLD} above which`)) margins.push(`${r.label} = ${r.expected}`)
+      else wrong.push(`${r.label}: run ${got}, grid ${r.expected}`)
+    }
+    expect(wrong).toEqual([])
+    expect(margins).toEqual(POW_MARGIN)
+  })
+
+  it.each([
+    ["Number(\"Infinityx\")", g("Number", lit("Infinityx")), "NaN"],
+    ["Number(\"1e\")", g("Number", lit("1e")), "NaN"],
+    ["parseFloat(\" 1\")", g("parseFloat", lit(" 1")), "1"],
+    ["parseInt(\"0x10\", 16)", g("parseInt", lit("0x10"), lit(16)), "16"],
+    ["isNaN(1.5)", g("isNaN", lit(1.5)), "false"],
+    ["isNaN(Infinity)", g("isNaN", lit(Infinity)), "false"],
+    ["isNaN(-Infinity)", g("isNaN", lit(-Infinity)), "false"],
+    ["isFinite(1.5)", g("isFinite", lit(1.5)), "true"],
+    ["isFinite(Infinity)", g("isFinite", lit(Infinity)), "false"],
+    ["isFinite(-Infinity)", g("isFinite", lit(-Infinity)), "false"],
+  ] as const)("%s, named by the review", (_name, e, expected) => {
+    expect(run(e)).toBe(expected)
   })
 })
