@@ -3,7 +3,7 @@ id: T-P2-70
 title: "The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf33-impl-T-P2-70
 claimed_at: "2026-12-02T00:37:43Z"
 size: S
@@ -25,7 +25,7 @@ ccr: CCR-EL-275
 
 # T-P2-70 — translate's mutation score is measured without static mutants
 
-> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision (2026-12-01, orchestrator recommendation under the owner's standing instruction):** option (a) of the T-P2-68 follow-up. Reverse it by owner decision only.
 
 ## Goal
@@ -44,7 +44,7 @@ After T-P2-68, translate's mutation run includes 994 tests, and a *static* mutan
 - [x] `npx vitest run tests/mutation-gate.test.ts` green; `node scripts/check-steps/65-mutation.mjs` exit 0
 - [x] narrowed translate run: Ignored count > 0, wall time cited
 - [x] a tsir narrowed run is unchanged (no Ignored)
-- [ ] `pnpm check` exits 0 (§7 exception (a) applies only if `scripts/**` changes; then the implementer runs it once)
+- [x] `pnpm check` exits 0 (§7 exception (a) applies only if `scripts/**` changes; then the implementer runs it once)
 
 ## Out of scope
 
@@ -95,3 +95,31 @@ After T-P2-68, translate's mutation run includes 994 tests, and a *static* mutan
 - Open (for the orchestrator; not fixed here): **a full translate run stays infeasible with `ignoreStatic` on.** The plan's summed net test time over the 13,383 Run plans is about 908 machine-hours (per file, minutes: expr.ts 11,753, stmt.ts 6,523, program.ts 4,993, convert.ts 3,509, funs.ts 3,348, lean-names.ts 2,875, codec.ts 2,757, print.ts 2,647, ...; dry run under load ~19–30, so absolute numbers are inflated perhaps 2×). The cost driver is that most translate tests cover most of the printer and emitters (hundreds of covering tests per mutant), not static mutants. The per-area raises (T-P2-71..76) will hit this: a narrowed run of one large area is still tens of hours. Worth a decision before they start (e.g. smaller per-run `mutate` slices, a faster per-test path, or sampling).
 - Next: reviewer runs §9 solo (exception (a): `scripts/**` changed): full gate once, ticks "`pnpm check` exits 0", merges. CCR-EL-275 reserved in the claim commit.
 
+
+### 2026-12-02T02:20Z · wf33-rev-T-P2-70 · review → done (approved, solo)
+- Train: solo (§7 exception (a): `scripts/check-steps/65-mutation.mjs` changed, so §9 step 5 solo; not boarded on a train).
+- §9.1 diff: 8 files, all in touches + own task file + one `SPAWNING_TESTS` entry (membership-only, §8); tracker diff vs main empty; no regenerated artifacts listed or changed (R4: nothing to regenerate). Matches Deliverables; Out of scope respected (no mutant killing).
+- Deviations judged against reproduced evidence:
+  1. `lean-tokens.ts` instead of `print.ts`: accepted. Verified in the installed Stryker (`@stryker-mutator/core/dist/src/mutants/mutant-test-planner.js` `planMutant`): a mutant is Ignored under `ignoreStatic` only when it is static **and** has no per-test coverage; a hybrid one runs its covering tests. A file whose static mutants are all covered (print.ts per the implementer's plan dump) therefore shows no Ignored, so the instruction's file could not meet "Ignored count > 0".
+  2. "Only-static" wording: accepted; it is what the planner code above does, and the spec text says so.
+  3. `run({ root, runStryker })` seam + SPAWNING_TESTS entry: accepted; production caller passes neither (defaults = old behaviour).
+- Acceptance re-run (clean branch):
+  - `npx vitest run tests/mutation-gate.test.ts tests/vitest-projects.test.ts` → 2 files, 27 passed.
+  - step 65 module run → exit 0, "consistent for tsir, front, translate".
+  - narrowed translate run `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/lean-tokens.ts npx stryker run stryker.config.mjs` → exit 0, wall 376 s (load 1-min up to ~90 during the run); report: 224 mutants, all `Ignored`, `staticIgnored` = 224.
+  - narrowed tsir runs: `ids.ts` → exit 0, wall 27 s, 39 Killed / 5 Survived, 0 Ignored; `version.ts` → 17 Killed / 7 Survived, 1 static mutant (ran, not Ignored), 0 Ignored, exit 1 (pre-existing break threshold, as the implementer said).
+  - `pnpm check` (full gate, once, detached, rebased tree 145b3817 on main b357f541) → exit 0, "run-check: all steps passed"; vitest 1 failed | 373 passed files, 3 failed | 12983 passed tests, the 3 = KNOWN-FAILURE `evaluate-decision.differential` baseline. Baseline-only: yes.
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` 0; `node scripts/check-plan.mjs` 0 (stale-tracker warning only, by design); `check-registries && check-links && check-ccr` 0 (271 registered, 271 cited); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 11-dod-table` → all steps passed.
+- Reviewer mutations (independent; each run against `tests/mutation-gate.test.ts`), 9 run, 6 killed, 3 survivors judged equivalent/benign:
+  - P1 drop `continue` after the unreadable-report error → killed ("fails when a translate run leaves no readable report…")
+  - P2 remove the stale report after the run instead of before → killed ("prints the static mutants…", "a failing run still fails…")
+  - P9 print the count only when the run exited 0 → killed ("a failing run still fails…")
+  - P10 a failing run does not set status 1 → killed ("a failing run still fails…")
+  - P12 `consistencyFailures` does not fold in `ignoreStaticFailures` → killed ("the consistency check reports an inconsistent IGNORE_STATIC table…")
+  - P14 config's `jsonReporter.fileName` not `reportPath(pkg)` → killed ("only translate runs with ignoreStatic…")
+  - P3 `else if` → `if` in `ignoreStaticFailures` (a non-package listed twice gets two messages): SURVIVED; message count only, pass/fail identical (nit).
+  - P11 step uses `process.cwd()` not `root` for the consistency check: SURVIVED; equivalent in production (the runner passes no root).
+  - P13 reason match loosened to `startsWith("Static")`: SURVIVED; no other Stryker reason starts with "Static" and `STATIC_REASON` is pinned to the installed planner source (nit).
+- Main moved after the full run (b357f541 → 2e511e64): plan-only commits (.plan/.tasks task files, FINDINGS, a FLOW README); nothing they touch is an input of this diff beyond check-plan, re-run on the rebased tree before the merge.
+- Note for the orchestrator (carried from the implementer, confirmed by the planner source): `ignoreStatic` does not make a full translate run feasible; hybrid static mutants still run their covering tests. T-P2-71..76 need a decision on run size before they start.
+- Verdict: approved; merged solo.
