@@ -3,7 +3,7 @@ id: T-VAL-EXIT
 title: "Close VAL: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: VAL
 lane: process
-status: review
+status: done
 owner: wf31-impl-T-VAL-EXIT
 claimed_at: 2026-12-01T21:48:58Z
 size: S
@@ -95,7 +95,7 @@ None directly. The exit verifies that C04.1–C04.7 are closed. The tracker's §
 - [x] `node scripts/gen-corpus-lean.mjs --check` twice → byte-identical
 - [x] Metrics recorded: TSL-E509 dropped or stayed, oracle entries rose or stayed, PROVEN did not drop (else the report names the regression and the exit fails)
 - [x] `.tasks/reports/VAL-exit.md` written; four glossary terms appended
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node .tasks/tracker.mjs` exits 0 (§5 shows C04.1–C04.7 closed)
 
 ## Pitfalls
@@ -140,3 +140,27 @@ None directly. The exit verifies that C04.1–C04.7 are closed. The tracker's §
 - Deviations: (1) the literal `retype` alternative is read as `\bretype\b` per T-VAL-09/C04.10 and the epic README exit gate; (2) `function leanStr` read with a word boundary (the hit is the printer's own writer); (3) the alias criterion is met as T-VAL-08's accepted two-hit allowlist, not the literal "no match". All three are recorded in report §2.3 and §6 (R1, R2) for the reviewer to accept or turn into a finding.
 - Open: R5, the mutation survivor, owner T-RUN-07 (todo, depends on this task; it must explain or file every status change). No task filed by me; the reviewer/orchestrator may file a pr-generator-power task if they judge T-RUN-07 too narrow.
 - Next: reviewer runs the solo full gate (§9 step 5, epic exit), re-runs the DRT mutation per the epic-exit exception if it treats the score as an acceptance command (it is not one here), and then T-P4-EXIT can proceed.
+
+### 2026-12-02T00:40Z · wf31-rev-T-VAL-EXIT · review → done
+- Verdict: **approved (solo)**. `train: solo` (epic exit task, PROTOCOL §9 step 5: the reviewer runs the full gate once and merges alone).
+- Step 1 (diff): `git diff --stat main...HEAD` → `.plan/GLOSSARY.md` (+4 rows), `.tasks/reports/VAL-exit.md` (new), the task file: inside touches + own task file; tracker diff on the branch empty. No code, no regenerated artifact. Glossary rows checked against `packages/tsir/src/value.ts` (`valueCodec`, `ValueForm`, `FormOutcome`, `FORM_REFUSALS`, `recordForm`, `unionForm`, `encodeAt`, `encodeUntyped`, `inhabits`, `outside` all present) and spec 009 / CCR-EL-181 (version policy wording matches).
+- Rebased onto `main` `2ebd073e` before re-running, so every acceptance command below re-measures the merged state (the implementer measured `0ee4cb6d`; `main` gained T-OUT-26's translator change and corpus/digest regeneration since).
+- Step 2 (acceptance, re-run on the rebased tree):
+  - `npx vitest run packages/tsir/test/value.codec.test.ts packages/tsir/test/value.property.test.ts packages/tsir/test/value.test.ts` → exit 0, 3 files, 143 passed
+  - `lake build TsLean.Tests.Value TsLean.Tests.Oracle` → exit 0, "Build completed successfully (11 jobs)"
+  - deletion `rg` (literal) → exit 0, 11 hits, all `retyped`/`acrossRetyping` in `front/src/value-sources.ts` (9) and `front/src/ownership/exact.ts` (2); with `\bretype\b` → exit 1. **Deviation 1 accepted**: the epic README exit gate (the binding D-04-as-reconciled-by-D-10 text) states the alternative as `\bretype\b` with the C04.10/T-VAL-09 reason; the task's literal line predates it.
+  - `rg -n 'k: "utf16"|k === "utf16"' packages --glob '!packages/tsir/src/value.ts'` → exit 1; `rg -n '\.utf16' lean/TsLean` → exit 1
+  - `rg -n 'resolveAlias|function numLiteral|function leanStr' packages/translate/src` → exit 0, 1 hit `print.ts:147 leanStringLiteral`; with `\b` → exit 1. **Deviation 2 accepted**: C04.5 targets `oracle.ts#leanStr`; `oracle.ts` now imports and uses `leanStringLiteral` from `print.ts` (lines 11, 140, 265), the single owner.
+  - `rg -n 'decl\.k === "alias"|k === "alias"' packages/{drt,smt,cli,translate}/src` → exit 0, 2 hits `type-decls.ts:132`, `program.ts:286`. **Deviation 3 accepted**: T-VAL-08 (`done`, title "the alias deletion check is restated as an allowlist", AC "only the allowlist recorded in the handoff") recorded exactly these two as kind dispatches, reviewed in each of its review rounds.
+  - `pnpm ts-lean drt --profile pr --jobs 4 --out "$(mktemp -d)"` → exit 0, 107 functions, 20803 cases, divergences 0, flaky 0, harness 0
+  - `pnpm ts-lean drt --profile nightly --jobs 8 --out "$(mktemp -d)"` → exit 0, 1000067 cases (≥ 10⁶), divergences 0, flaky 0, harness 0, PASS (1716 s)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` twice → exit 0 both, "138 corpus files byte-identical", outputs identical (`cmp`)
+  - metrics: `rg -c TSL-E509 lean/TsLeanCorpus` → exit 1 (0); oracle entries `def entry_` in `Oracle.lean` files → 123; digest `summary.proven/theorems` → 583/583, unproven 0; the 586 → 582 → 583 history re-derived from `git show c6416a4e^/c6416a4e/797edd69^/797edd69` (586, 582, 582, 583; T-P2-26 and T-P6-27, not VAL). qadi census `node scripts/tsl-census.mjs --translate` → exit 0, qadi `a3ac039a`, 51 extracted → 51 translated (0 refused by the translator), E509 count 0; tracked `qadi-e2e.json` restored with `git checkout --`.
+  - report and glossary: present, 4 rows (above)
+  - `pnpm check` (rebased tree `66eb775f`, base `main` `2ebd073e`, started at load 20.7) → exit 0, "run-check: all steps passed"; vitest 370 files, 3 failed | 12947 passed: the 3 failures are exactly the KNOWN-FAILURE `evaluate-decision.differential` tests → **baseline-only: yes**
+  - `node .tasks/tracker.mjs` → exit 1 on the branch (stale trackers by design, §5); re-run on the merge result after `--write` (merge snippet).
+- Step 3 (independent probes): no code to mutate (exit task). Probes: R5 reproduced: `node scripts/drt-mutation.mjs --only 'isBoundedValue:drop-left-and'` (pr) → survived; same with `--profile nightly` → killed at case 315. Accepted as a residual owned by T-RUN-07 (`todo`, depends on T-VAL-EXIT, must explain or file each status change against the committed mutation report); not a VAL exit criterion (the epic README's metrics are E509, oracle entries, PROVEN).
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 601 tasks valid (2 stale-tracker warnings, by design); `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` above.
+- Step 5: R4: no regenerated artifact listed; nothing to regenerate. DRT mutation full run: not an acceptance command of this task (implementer's informational run, 99.69 %, cited in the report §3.1).
+- Main moved after the full run (`2ebd073e` → `7379bdef`: T-FLOW-31, front/translate code, no corpus change): rebased, re-ran the deletion greps (unchanged: same hits as above, 0 in the reconciled forms), `gen-corpus-lean --check` twice and `gen-tsir-goldens --check` (byte-identical), `pnpm typecheck:packages` (exit 0), `npx vitest run packages/front packages/translate` (213 files, 8769 passed), the value probes (143 passed) and `drt --profile pr` (20803 cases, 0 div, 0 harness). The task touches no package, so no second full gate (§9 step 3).
+- Flakes: none.
