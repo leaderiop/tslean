@@ -3,7 +3,7 @@ id: T-P2-75
 title: "Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf35-impl-T-P2-75
 claimed_at: 2026-12-02T08:52:43Z
 size: M
@@ -84,3 +84,16 @@ ccr: null
 - Flakes: `oracle.test.ts` and `tuples.test.ts` once each (lake build race, above). Load at the gate runs 24–50.
 - Scratch: survivor listings, the three reports and the Stryker logs are in the worktree's `.tmp/` (gitignored); nothing scratch committed.
 - Next: reviewer §9 (train). A clean non-incremental narrowed run took 48.6 min at concurrency 8 (run 1); expect 95–96 with the final tests.
+
+### 2026-12-02T12:51Z · wf35-rev-T-P2-75 · review → in-progress (changes requested)
+- §9.1 diff: 7 files, all inside `touches` (5 `mutation-names-*.test.ts`, `fixtures/mutation-names/harness.ts`, this task file); tests only, no `src/` change; no process spawned; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff main...HEAD -- 'stryker.config.*'` → 0 lines.
+- §9.2 acceptance, re-run independently (not incremental, the implementer's incremental file not used): `TSL_STRYKER_CONCURRENCY=8 TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=<the six files> npx stryker run stryker.config.mjs` → **exit 0, score 95.75** (1294 valid: 1204 Killed, 35 Timeout, 47 Survived, 8 NoCoverage; **Ignored 280**), 84 min at load 25–120. Per file: lean-names 97.51, names 96.54, scoped-names 96.32, sourcemap 92.84, leandoc 100, lean-tokens n/a. Even with every Timeout counted as a survivor (most here are load-induced), 1204 / 1294 = 93.04 % ≥ 80. Report copy: `.tmp/rev-mutation.json` in this worktree (gitignored). Agrees with the implementer's runs (94.20 full, 95.90 incremental).
+- §9.3 probes (each applied alone to `src/`, `npx vitest run packages/translate/test/mutation-names`, restored, `git diff` clean):
+  - killed (11): names.ts Σ exclusion dropped; DEL no longer escaped; `⟪XXX⟫` padStart 3; sourcemap `positionOf` without PS (0x2029); `tsToLean` tie `<` → `<=`; `tsToLean` file check removed; lean-names `"Lake"` reserved root removed; `ᵤ` fragment drops `_` from the kept class; `ᵤ` hex lowercase; scoped-names catch handler walked in `env` instead of `handlerEnv`; expression-body lambda walked in `env` instead of `inner`.
+  - **survived (1)**: scoped-names.ts:338 block-body lambda `block(e.body as readonly TsirStmt[], inner)` → `block(…, env)`: the new tests pass (124/124), and so do `shadowing.test.ts`, `name-capture.test.ts`, `local-types-scope.test.ts` (15/15).
+  - test mutations (4, all killed): a `verifySourceMap` problem text, a letter-like range bound, an expected scoped-name list, a LeanDoc constructor field.
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 608 tasks valid (stale-tracker warning only, by design on a branch).
+- Deviations judged: (1) accepted: the ≥ 80 score depends on no equivalence claim (93.04 % with every Timeout and every one of the 62 as a survivor), and the dead defensive code is reported for T-P2-69 or a cleanup task; (2) accepted: the measured runs list the survivors; (3) accepted: reproduced here by a non-incremental run.
+- Findings (fix, then re-review steps 1–4 on the new diff and the pre-merge gate; the narrowed Stryker result above stands for a test-only change):
+  - [ ] `packages/translate/test/mutation-names-scoped.test.ts:228` ("a lambda: … parameters bound over an expression or a block body") does not check the block-body binding: its block case binds `l:a#3` under an outer `l:a#2`, so the parameter keeps its id and the body's references read the same whether the block is walked in `inner` or in `env`. Add a block-body lambda whose parameter is renamed (for example a parameter `l:a#3` with no outer `a`, which becomes `l:a`, or a vocabulary parameter `l:none` → `l:none#0`) and assert the body's references follow it. Killing mutation to record: scoped-names.ts:338 `block(e.body as readonly TsirStmt[], inner)` → `block(e.body as readonly TsirStmt[], env)`.
+- baseline-only: n/a (no full gate; changes requested).
