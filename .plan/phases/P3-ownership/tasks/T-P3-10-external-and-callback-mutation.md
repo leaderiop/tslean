@@ -3,7 +3,7 @@ id: T-P3-10
 title: "Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments"
 phase: P3
 lane: front
-status: blocked
+status: in-progress
 owner: wf23-impl-T-P3-10
 claimed_at: 2026-12-01T08:24:22Z
 size: M
@@ -34,6 +34,17 @@ touches:
   - "packages/front/test/externals-params.test.ts"
   - "packages/front/test/externals-register.test.ts"
   - "packages/front/test/ownership-realm.test.ts"
+  - "packages/translate/test/call-callee-guard.test.ts"
+  - "packages/translate/test/callee-option-unwrap.test.ts"
+  - "packages/translate/test/fixtures/callee-option-unwrap/**"
+  - "packages/translate/test/constant-calls-function.test.ts"
+  - "packages/translate/test/fixtures/constant-calls-function/**"
+  - "packages/translate/test/flow-conversions.test.ts"
+  - "packages/translate/test/fixtures/flow-conversions/**"
+  - "packages/translate/test/record-fn-field-error-type.test.ts"
+  - "packages/translate/test/fixtures/record-fn-field-error-type/**"
+  - "packages/translate/test/rest-params.test.ts"
+  - "packages/translate/test/fixtures/rest-params/**"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
@@ -112,3 +123,7 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 ### 2026-12-01 · orchestrator · re-planned (blocker cleared)
 - T-P6-27 merged, so `diagnostics.ts` is free; T-TRK-29 merged, so `qadi.json` is free. Decision (orchestrator recommendation under the owner's standing instruction): keep the spec 007 R-External refusal as specified. The 7 front and 6 translate fixtures that hand a record or array to a function value or package callee get updated expectations (TSL-E309), and the qadi census is regenerated (Wording.ts#fieldsClause refused, 47 → 46).
 - §6.3: touches += `diagnostics.ts`, `qadi.json`, the 7 front test files. The resumed implementer adds the 6 translate test files (and their fixtures) by name in its first commit with this entry as the reason.
+
+### 2026-12-02T00:00Z · wf34-impl-T-P3-10 · blocked → in-progress (resumed; touches amended, PROTOCOL §6.3)
+- Rebased onto main (spec/README.md Change History cell: both kept, this task's row renumbered 1.275; handoff log: both entries kept).
+- §6.3, reason: the orchestrator re-plan above (keep R-External TSL-E309 as specified; fixtures that hand a record or array to a function value or a package callee state the refusal). touches += `packages/translate/test/{call-callee-guard,callee-option-unwrap,constant-calls-function,flow-conversions,record-fn-field-error-type,rest-params}.test.ts` and the fixture directories `packages/translate/test/fixtures/{callee-option-unwrap,constant-calls-function,flow-conversions,record-fn-field-error-type,rest-params}/**`. `node scripts/check-plan.mjs` → 603 tasks valid; the only active overlaps naming T-P3-10 are `spec/README.md` (append-only Change History cell) with T-P2-70 and T-P6-08.
