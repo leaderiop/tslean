@@ -3,7 +3,7 @@ id: T-P2-77
 title: "A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf36-impl-T-P2-77
 claimed_at: "2026-12-02T16:31:15Z"
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P2-77 — a nested field's record does not depend on the declaration order of the unions
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** T-P2-62 (wf30-impl-T-P2-62, 2026-12-01).
 
 ## Goal
