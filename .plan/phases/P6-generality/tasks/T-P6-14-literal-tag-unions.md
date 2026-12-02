@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -212,3 +212,28 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - (a) narrowing through a property path, `o.inner._tag === "Ok" ? o.inner.data : o.z`, is emitted as a projection that does not elaborate ("Invalid field `data` … Union_Safe").
   - (b) an optional-chain tag read, `u?._tag === "Ok"` on `U | undefined`, is emitted and fails with "Invalid field `_tag` … Option". The same holds for `u?.success === true`.
 - baseline-only: n/a (no full run).
+
+### 2026-12-02T08:58Z · wf33-impl-T-P6-14 · in-progress → review
+- Did (the five findings of wf33-rev-T-P6-14, commit 9d9e64a6; tree based on the rebased branch at main 5c61a995):
+  - [x] F1: fixture `optionalMode(t: TwoTags | undefined) { return t?.mode }` (the option-receiver branch of the TSL-E500 guard). The translate test now expects exactly `byMode` and `optionalMode` refused TSL-E500, each with the full detail "`.mode` of a value of the union `TwoTags` has no emission: the union is discriminated by `level`, and `mode` is read only on a value narrowed to one variant (test `level` first)".
+  - [x] F2: fixture `toFlat(u: SafeParse)` (the reviewer's shape: a narrowed `true` variant into `{ success: boolean; data: number }`), 3 Node `#guard` rows in the translate test; it is not in the refused list, so the mutant's TSL-E512 fails that test too. Also a DRT row (`BOOLEAN_TAGGED`).
+  - [x] F3: fixture `interface SafeTrue { success: true; value: number }`, `SafeNoted = { success: true; value: number } | { success: false; error: string; note?: string }`, `injectTrue(r: SafeTrue): SafeNoted { return r }`, `notedValue(u: SafeNoted)`, `injectRead(r: SafeTrue)` (`const u: SafeNoted = r`). The own boolean tag picks the `true` variant, so no field of the `false` variant is read; matching every variant (the mutant) reads its optional `note`: TSL-E305 "widening of l:r to SafeNoted reads `note`", both functions refused. New front test "a record of another declaration lands in a boolean-tagged union by the variant its own boolean tag names" (extracted, no TSL-E305); Node `#guard` rows for `injectTrue` (also exercises the translator's `tagOfRecord` boolean case in `convert.ts`), `notedValue`, `injectRead`; all three in the DRT run.
+  - [x] F4: `spec/components/008-tsl-diagnostics.md` revision 1.62 (CCR-EL-277): the trigger appended to the `TSL-E500` row (a non-discriminant read on an unnarrowed union value or, through `?.`, an option of one; a non-chosen candidate included; the detail quoted), Change History entry. The CCR-EL-277 entry in `spec/README.md` names EL-COMP-008 revision 1.62. Touches amended (§6.3): `spec/components/008-tsl-diagnostics.md` (no claimed, in-progress or review task on main lists it).
+  - [x] F5: `TSIR_0_8 = "tsir/0.8"` in `packages/tsir/src/version.ts`, `SCHEMA_VERSION = TSIR_0_8`; `validateUnionTags` gates boolean tags on `versionAtLeast(version, TSIR_0_8)`.
+  - Pre-existing defects filed on main per §6 step 5 (plan commit d805486b, under the lock; `check-plan --check-trackers` exit 0 on main), each reproduced on a detached worktree of main 5c61a995 (`lean` exit 1, the error quoted in the task), each `depends_on: [T-P6-14]` so its fix covers boolean tags:
+    - T-P2-80 (defect (a)): a union narrowed through a property path, `o.inner._tag === "Ok" ? o.inner.data : o.z`.
+    - T-P2-81 (defect (b)): the optional-chain tag read, `u?._tag === "Ok"` (and `u?.success === true`).
+    - T-P2-82 (new, found while writing F3): two unions with a structurally identical member (`{ _tag: "A"; data: number }` in `S` and `N`); a narrowed `N` value is typed at `S`'s variant record `SA`, so `u.data` is emitted on `Union_N` and does not elaborate. The first F3 fixture hit it (`SafeNoted`'s `true` member was `SafeParse`'s), which is why `SafeNoted` holds `value`, not `data`.
+- Mutations (→ killing test):
+  - M3, `unionOf(expr.obj.type, …)` (option receiver ignored) → translate literal-tag-unions "a read of the candidate tag the rule did not choose is refused TSL-E500 … through an optional chain" and "every row agrees with Node" (2 failed).
+  - M9, `const kind = "str"` in `rebuildRecord` → the same two translate tests (`toFlat` refused TSL-E512, its rows missing).
+  - M10, `tagOfRecord` string only → front literal-tag-unions "the functions over them … are extracted" and "a record of another declaration lands in a boolean-tagged union …", translate "every row agrees with Node" (3 failed).
+  - F5 floor `TSIR_0_8` → `TSIR_0_7` → tsir `version.test.ts` (1 failed). `TSIR_0_8` → `SCHEMA_VERSION` is equivalent today (same value); the fixed name is what keeps it right after the next bump.
+- Acceptance and gates (this round):
+  - `npx vitest run packages/front/test/literal-tag-unions.test.ts`: 6/6. `npx vitest run packages/translate/test/literal-tag-unions.test.ts`: 4/4 (real Lean, 59 `#guard` rows). `npx vitest run packages/cli/test/drt-literal-tag-unions.test.ts`: 2/2 (seed 0x7e0f0614, 120 cases each, now 11 boolean-tagged functions).
+  - Whole suites (pre-review gate): tsir 1918/1918, front 7486/7486, translate 1434/1434, drt 378/378, cli 856/856 (each `npx vitest run packages/<pkg>`, exit 0; load 21 to 85 during the runs). `npx vitest run tests/vitest-projects.test.ts`: 7/7.
+  - Check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`): 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean: all exit 0 (no generated output changes: the fixture is not a corpus, `SCHEMA_VERSION` keeps its value). The census steps (71-census-freshness, 88) were not re-run: no front source changed in this round.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 605 tasks valid (warnings: the stale trackers on the branch); `check-registries` 5 OK, `check-links` 262 OK, `check-ccr` 274/274.
+  - `pnpm check` exits 0: deferred to §9 step 5. §7 exception (a) applies (`packages/tsir/src/schema.ts`): the one implementer run was made in the first round (entry above); this round's schema change is the floor's name only, covered by the tsir suite, so no second run (§7 allows one only to confirm the fix of a failure the first run found).
+  - `git diff --stat main...HEAD`: inside touches (with the amendment) plus the membership-only `SPAWNING_TESTS` hunk; no tracker edits.
+- Open: none for this task. T-P2-80, T-P2-81, T-P2-82 filed.
