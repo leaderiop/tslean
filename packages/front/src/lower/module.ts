@@ -304,18 +304,30 @@ export function buildProgram(
     // the module, and the type declaration they sit on is a refused
     // outcome — never a `typeOnly` declaration that quietly lost a field.
     surfaceTypeRefusals(context, moduleDiagnostics, lowered.outcomes)
-    for (const outcome of lowered.outcomes) outcomes.push(outcome)
+    // After the type refusals, which find a row by its statement's span: one row per declaration id (T-P6-38).
+    const merged = oneRowPerDeclaration(lowered.outcomes)
+    for (const outcome of merged) outcomes.push(outcome)
+    // The TSIR follows the row: a value whose row is refused leaves the module, with the externals only it used.
+    const refused = new Set(merged.filter((o) => o.status === "refused").map((o) => o.decl))
+    const functions = lowered.functions.filter((fn) => !refused.has(fn.id))
+    const constants = lowered.constants.filter((constant) => !refused.has(constant.id))
+    const pruned = functions.length !== lowered.functions.length || constants.length !== lowered.constants.length
+    const used = new Set<string>()
+    if (pruned) collectExternalIds([functions, constants], used)
     modules.push({
       path: rel,
       types,
-      functions: [...lowered.functions].sort((a, b) => a.name.localeCompare(b.name)),
-      constants: lowered.constants,
-      externals: lowered.externals,
+      functions: [...functions].sort((a, b) => a.name.localeCompare(b.name)),
+      constants,
+      externals: pruned ? lowered.externals.filter((e) => used.has(e.id)) : lowered.externals,
       assumptions: moduleAssumptions,
     })
     pushAll(programDiagnostics, moduleDiagnostics)
   }
 
+  // No two rows share an id (T-P6-38): checked once, before any pass finds a row by id (the closure below, the late
+  // refusals, the census, the reports).
+  assertUniqueOutcomeIds(outcomes)
   const closed = closeOverRefusedDependencies(modules, outcomes, programDiagnostics, repoRoot)
   // A refused named type re-refuses at every reference site with its own
   // located diagnostic (T-P0-28): one entry per distinct (code, message, span).
@@ -339,6 +351,52 @@ export function buildProgram(
     diagnostics: distinct,
   }
   return { program: withContentHash(program), outcomes }
+}
+
+/** The status a merged row takes from its parts, strongest first (T-P6-38). */
+const STATUS_RANK: readonly DeclarationOutcome["status"][] = ["refused", "extracted", "typeOnly", "reexport"]
+
+/** One outcome row per declaration id, in first-occurrence order (T-P6-38). TypeScript merges several statements into
+ * one declaration (`var v` twice, interface or enum merging, a function or class with a namespace or an interface of its
+ * name), and two module-level statements that are not one declaration may share an id (the module's re-exports,
+ * `v:<rel>#reexport`; two statements on one line, `v:<rel>#top-level@<line>`). Their rows become one:
+ * - its status is `refused` when any part is refused, with the refused parts' codes (in order, each once); otherwise the
+ *   strongest of `extracted`, `typeOnly`, `reexport`, with every part's codes. A re-export names no declaration, so a
+ *   declaration with its id (one named `reexport`) decides the row;
+ * - its span runs from the first part's start (its line and column) to the end of the last part, so every diagnostic of
+ *   a part lies inside the row (the census attributes a diagnostic to the refused row whose span holds it), and the
+ *   module-state pass (`module-init.ts`, which finds a statement's rows by its start) still finds it at the first part.
+ * The caller removes the function or constant of a refused row from the program. A merged TYPE stays a type of the
+ * program when the type collection mapped it (a class merged with an interface: the interface's record), as the instance
+ * type of any refused class does: the row is about the declaration, the type about the values that have it. */
+function oneRowPerDeclaration(rows: readonly DeclarationOutcome[]): DeclarationOutcome[] {
+  const groups = new Map<string, DeclarationOutcome[]>()
+  for (const row of rows) {
+    const group = groups.get(row.decl)
+    if (group === undefined) groups.set(row.decl, [row])
+    else group.push(row)
+  }
+  return [...groups.values()].map((parts) => {
+    if (parts.length === 1) return parts[0]!
+    const status = STATUS_RANK.find((s) => parts.some((p) => p.status === s)) ?? parts[0]!.status
+    const deciding = status === "refused" ? parts.filter((p) => p.status === "refused") : parts
+    const codes = [...new Set(deciding.flatMap((p) => p.codes))]
+    const spans = parts.flatMap((p) => (p.span === undefined ? [] : [p.span]))
+    const first = spans[0]
+    const span = first === undefined ? undefined : { ...first, end: Math.max(...spans.map((s) => s.end)) }
+    return { decl: parts[0]!.decl, status, codes, ...(span === undefined ? {} : { span }) }
+  })
+}
+
+/** Two outcome rows of one program never share an id (T-P6-38): a pass that finds a row by id (`findIndex`), the census
+ * and the reports would act on, count or hide the wrong one. The lowering guarantees it (`oneRowPerDeclaration`); a
+ * duplicate is an internal error. */
+export function assertUniqueOutcomeIds(outcomes: readonly DeclarationOutcome[]): void {
+  const seen = new Set<string>()
+  for (const outcome of outcomes) {
+    if (seen.has(outcome.decl)) throw new Error(`ts-lean/front: internal error: the outcome id ${outcome.decl} names two rows (T-P6-38)`)
+    seen.add(outcome.decl)
+  }
 }
 
 /** Every `v:` declaration a lowered body mentions (calls and value
