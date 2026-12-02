@@ -51,6 +51,13 @@ export const FORM_IDS = [
   "Set.new:array",
   "Set.new:copy",
   "JSON.stringify",
+  "globalThis.parseInt",
+  "globalThis.parseFloat",
+  "globalThis.isNaN",
+  "globalThis.isFinite",
+  "globalThis.String",
+  "globalThis.Number",
+  "globalThis.Boolean",
 ] as const
 
 export type FormId = (typeof FORM_IDS)[number]
@@ -90,6 +97,27 @@ export interface CallShapeFacts {
 }
 
 const isNumType = (type: TsirType): boolean => type.k === "num" || (type.k === "lit" && typeof type.value === "number")
+
+/** The primitive kind a conversion form reads its argument as (T-P6-18): `num` for a number or number literal, `str` for
+ * a type whose Lean carrier is `TsLean.JsString` with nothing around it (`stringCarried`: a string, a string literal, a
+ * string enum), `bool` for a boolean or boolean literal, aliases followed; `undefined` for every other type (an option,
+ * a union, a record, an object: no conversion form reads it). The one decision the forms and the translator's
+ * `FACADE` rows share, so the emitted function always matches the accepted argument. */
+export function conversionKind(type: TsirType, types: TypeResolver): "num" | "str" | "bool" | undefined {
+  const resolved = types.resolve(type)
+  if (isNumType(resolved)) return "num"
+  if (resolved.k === "bool" || (resolved.k === "lit" && typeof resolved.value === "boolean")) return "bool"
+  return stringCarried(resolved, types) ? "str" : undefined
+}
+
+/** A global conversion of one primitive argument (`String(x)`, `Number(x)`, `Boolean(x)`, ECMA-262 §22.1.1.1, §21.1.1.1,
+ * §20.3.1.1, called without `new`): a number, a string or a boolean. Any other argument is no form's call (an object
+ * runs its own `toString` / `valueOf`: the front refuses it, T-P0-41). */
+const conversionForm = (id: FormId, name: string): CallForm => ({
+  id,
+  args: { min: 1, max: 1 },
+  accepts: (call, types) => (conversionKind(call.args[0]!, types) === undefined ? `a \`${name}\` argument that is not a number, a string or a boolean` : undefined),
+})
 
 function mayHoldUndefined(type: TsirType, types: TypeResolver, seen: ReadonlySet<TsirType> = new Set()): boolean {
   switch (type.k) {
@@ -599,6 +627,24 @@ const FORMS: Record<FormId, CallForm> = {
   "Number.isInteger": { id: "Number.isInteger", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isInteger` argument that is not a plain number") },
   "Number.isFinite": { id: "Number.isFinite", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isFinite` argument that is not a plain number") },
   "Number.isNaN": { id: "Number.isNaN", args: { min: 1, max: 1 }, accepts: (call) => (isNumType(call.args[0]!) ? undefined : "a `Number.isNaN` argument that is not a plain number") },
+  // The ES global functions (ECMA-262 §19.2.5 `parseInt`, §19.2.4 `parseFloat`, §19.2.3 `isNaN`, §19.2.2 `isFinite`) and the
+  // primitive conversions called without `new` (T-P6-18). The lib types `parseInt(string: string, radix?: number)`,
+  // `parseFloat(string: string)`, `isNaN(number: number)` and `isFinite(number: number)`: ToNumber of a number is the
+  // number itself, so the global predicates over a number are the `Number` ones (never over a string: no form).
+  "globalThis.parseInt": {
+    id: "globalThis.parseInt",
+    args: { min: 1, max: 2 },
+    accepts: (call, types) => {
+      if (conversionKind(call.args[0]!, types) !== "str") return "a `parseInt` argument that is not a string"
+      return call.args[1] === undefined || conversionKind(call.args[1], types) === "num" ? undefined : "a `parseInt` radix that is not a plain number"
+    },
+  },
+  "globalThis.parseFloat": { id: "globalThis.parseFloat", args: { min: 1, max: 1 }, accepts: (call, types) => (conversionKind(call.args[0]!, types) === "str" ? undefined : "a `parseFloat` argument that is not a string") },
+  "globalThis.isNaN": { id: "globalThis.isNaN", args: { min: 1, max: 1 }, accepts: (call, types) => (conversionKind(call.args[0]!, types) === "num" ? undefined : "an `isNaN` argument that is not a plain number") },
+  "globalThis.isFinite": { id: "globalThis.isFinite", args: { min: 1, max: 1 }, accepts: (call, types) => (conversionKind(call.args[0]!, types) === "num" ? undefined : "an `isFinite` argument that is not a plain number") },
+  "globalThis.String": conversionForm("globalThis.String", "String"),
+  "globalThis.Number": conversionForm("globalThis.Number", "Number"),
+  "globalThis.Boolean": conversionForm("globalThis.Boolean", "Boolean"),
   "Set.has": {
     id: "Set.has",
     args: { min: 1, max: 1 },

@@ -86,3 +86,13 @@ export function constructorModelId(owner: "Map" | "Set"): LibModelId {
 export function canonicalModelId(ref: Pick<BuiltinRef, "owner" | "member" | "placement">): LibModelId {
   return `lib:es/${ref.owner}#${ref.placement === "instance" ? "prototype." : ""}${ref.member}` as LibModelId
 }
+
+/** The owner of the global function bindings of the ES library (`parseInt`, `String`, …, ECMA-262 §19.2 and the
+ * callable constructors §20–§22): the global object, whose properties a bare call reaches with no qualifier. */
+export const GLOBAL_OWNER = "globalThis"
+
+/** The only speller of global-binding origin names: `"es/globalThis#parseInt"` (the origin of a call `parseInt(s)` whose
+ * callee is the library's own global, by symbol, never by its spelling). */
+export function globalOriginName(name: string): string {
+  return `es/${GLOBAL_OWNER}#${name}`
+}

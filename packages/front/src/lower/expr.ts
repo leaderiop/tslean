@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, memberResultOf, selectForm } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, GLOBAL_OWNER } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -563,6 +563,20 @@ function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "li
   return { k: "lib", name: constructorOriginName(ctx.adapter.symbolName(canonical)) }
 }
 
+/** The global function a bare callee names (`parseInt(s)`, `String(n)`, T-P6-18): the callee is an identifier that is the
+ * library's own global by symbol (a local or imported `parseInt` is an ordinary function, ADR-EL-005), and the origin is
+ * the row of the global object named by the symbol's name, never by the spelling. Only a row the catalogue gives a form
+ * is reached: every other global binding (`encodeURI`, `Date()`, …) keeps its `TSL-E213` refusal. `resolveOrigin` gives
+ * a global function no origin (it has no parent symbol), so the origin is built here. */
+function esGlobalFunctionOrigin(ctx: LowerContext, callee: Node): { readonly k: "lib"; readonly name: string } | undefined {
+  if (callee.kind !== SyntaxKind.Identifier || !isEsGlobalAt(ctx.adapter, callee)) return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(callee))
+  if (symbol === undefined) return undefined
+  const origin = { k: "lib" as const, name: globalOriginName(ctx.adapter.symbolName(certain(() => ctx.adapter.canonicalSymbol(symbol)) ?? symbol)) }
+  const ref = builtinRefOfOrigin(origin)
+  return ref !== undefined && builtinRow(ref).forms.length > 0 ? origin : undefined
+}
+
 /** Alias refs of the program's types followed, for the catalogue's form selection (D-03 §7). */
 export function typeResolverOf(ctx: LowerContext): TypeResolver {
   const decls = declarations(ctx.types)
@@ -664,7 +678,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
   if (adapted !== undefined) return adapted
 
   // A `new` target resolves through the constructor row of its global; every other callee through the checker's declaration.
-  const origin = (isNew ? esConstructorOrigin(ctx, callee) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee)
+  const origin = (isNew ? esConstructorOrigin(ctx, callee) : undefined) ?? resolveOrigin(ctx.adapter, ctx.program, callee) ?? (isNew ? undefined : esGlobalFunctionOrigin(ctx, callee))
   const ref: BuiltinRef | undefined = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
 
   // Scheduling the sequential model does not run (the async adapter, T-P5-05): `Promise.race`, `then`, `new Promise`,
@@ -794,6 +808,15 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).
       if (ref.placement === "constructor") return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${selected.reason}`)
+      // `String(o)` / `Number(o)` of a value that is not primitive run its own `toString` / `valueOf` (ECMA-262 ToPrimitive,
+      // §7.1.1), code the model does not run: refused at the argument like the implicit ToString (T-P6-18, T-P0-41).
+      if (ref.owner === GLOBAL_OWNER && (ref.member === "String" || ref.member === "Number") && args[0] !== undefined) {
+        const refusal = refuseExplicitConversion(ctx, ref.member, args[0], view.arguments[0]!)
+        if (refusal !== undefined) return refusal
+      }
+      // A global function call no form accepts (`String(n)` with `n: number | undefined`, `parseInt(s, r)` with an optional
+      // radix) is refused, located: the global has no external signature to stand for it (T-P6-18).
+      if (ref.owner === GLOBAL_OWNER) return refuseExpr(ctx, "TSL-E214", node, `the global \`${ref.member}\` call: ${selected.reason}`)
     }
 
     // A call SHAPE no form models (`thisArg`, a callback that observes the index or the array, `reduce`
@@ -1078,6 +1101,15 @@ export function refuseImplicitToString(ctx: LowerContext, operand: TsirExpr, nod
   // T-P6-08: a union of primitive members converts by the kind it holds, which the operand's type does not fix.
   if (kind === TYPEOF_UNION_OPERAND) return refuseExpr(ctx, "TSL-E219", node, "the implicit ToString of a union of primitive members depends on the kind of value it holds: narrow it to one kind with `typeof` first")
   return refuseExpr(ctx, "TSL-E219", node, `the implicit ToString of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
+}
+
+/** Refuse the argument of an explicit `String(v)` / `Number(v)` whose type is not primitive (T-P6-18): TSL-E219, as for the
+ * implicit ToString, located at the argument. `undefined` when the argument converts without user code (a primitive, an
+ * option of one, which stays an opaque call). */
+function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", operand: TsirExpr, node: Node): Diagnostic | undefined {
+  const kind = implicitToStringKind(ctx, operand.type)
+  if (kind === undefined || kind === TYPEOF_UNION_OPERAND) return undefined
+  return refuseExpr(ctx, "TSL-E219", node, `\`${name}(…)\` of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
 }
 
 /** `typeof x === "…"` and `x._tag === "…"` lower to typeTest nodes; numeric
