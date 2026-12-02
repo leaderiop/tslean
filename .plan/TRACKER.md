@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 81 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 256 |
+| `done` | 257 |
 | `dropped` | 4 |
 | **total** | **346** |
 
@@ -108,7 +108,7 @@ Sizes: S = 133, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-54](phases/P0-front-end/tasks/T-P0-54-scope-outlives-function.md) | A function's parameter names stay in the lowering scope after the function: name-based captures over-approximate | front | S | ★ | — |  | `done` | omp-front-54 |
 | [T-P0-55](phases/P0-front-end/tasks/T-P0-55-loop-updates-and-labels.md) | Lower `x++`/`x--` and compound `for` updates (extraction crash), and fix the loop-label stack (spurious TSL-E237) | front | M | ★ | T-P2-32 |  | `dropped` | — |
 | [T-P0-56](phases/P0-front-end/tasks/T-P0-56-shadowed-local-ids.md) | Shadowed bindings share one LocalId: the per-function analyses keyed by LocalId conflate an inner binding with the outer one | front | M |  | T-P0-54 |  | `dropped` | — |
-| [T-P0-57](phases/P0-front-end/tasks/T-P0-57-externals-from-lowered-calls.md) | A module's externals omit the opaque external a modelled library entry falls back to | front | S |  | T-P0-54 |  | `claimed` | wf31-impl-T-P0-57 |
+| [T-P0-57](phases/P0-front-end/tasks/T-P0-57-externals-from-lowered-calls.md) | A module's externals omit the opaque external a modelled library entry falls back to | front | S |  | T-P0-54 |  | `done` | wf31-impl-T-P0-57 |
 | [T-P0-58](phases/P0-front-end/tasks/T-P0-58-bare-block-scope.md) | A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value) | front | S | ★ | — |  | `done` | omp-front-58 |
 | [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `done` | omp-tsir-59 |
 | [T-P0-60](phases/P0-front-end/tasks/T-P0-60-exponent-lowered-as-floor-division.md) | `a ** b` is lowered as floor division (`floorDiv`): a miscompilation and a false BOUNDED | front | S | ★ | — |  | `dropped` | — |
