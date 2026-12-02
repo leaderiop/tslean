@@ -10,8 +10,8 @@ import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
 import { asFnName, tagFnName, unionOf, variantOf } from "./unions.ts"
-import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofUnionOf } from "./typeof-unions.ts"
-import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt, typeofProjection } from "./convert.ts"
+import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
+import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -260,19 +260,19 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   }
   // A union of primitive members read at one of its kinds (`x` inside `if (typeof x === "string")`, T-P6-08): the member
   // is extracted like a variant, a wrong narrowing a model failure.
-  const member = declared === undefined ? undefined : typeofProjection(declared, useType, ctx)
+  const member = declared === undefined ? undefined : typeofNarrowing(declared, useType, declsOf(ctx), ctx.lean)
   if (member !== undefined) {
-    const bound = bindMonadic(`${name}_kind`, `(${member.asFn} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
-    return applyConversion({ bindings: [bound.binding], doc: ident(bound.name) }, member.then, ctx)
+    const bound = bindMonadic(`${name}_kind`, `(${member} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   if (declared === undefined || !isOptionType(declared)) return null
   if (isOptionType(useType) || isNilType(useType)) return null
   // `Option U` read at a kind of the union of primitive members `U`: unwrapped, then narrowed to the member.
-  const optionMember = declared.k === "option" ? typeofProjection(declared.some, useType, ctx) : undefined
+  const optionMember = declared.k === "option" ? typeofNarrowing(declared.some, useType, declsOf(ctx), ctx.lean) : undefined
   if (optionMember !== undefined) {
     const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
-    const bound = bindMonadic(`${name}_kind`, `(${optionMember.asFn} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
-    return applyConversion({ bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }, optionMember.then, ctx)
+    const bound = bindMonadic(`${name}_kind`, `(${optionMember} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }
   }
   // `Option U` read at a variant of `U` (`const s: Shape | undefined = c; … s.kind === "c" ? s.r`): the option is
   // unwrapped, then the union narrowed to the variant, both failing as model failures if the checker's narrowing
@@ -609,12 +609,12 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const stored = fieldTypeOf(expr.obj.type, expr.name, ctx)
       if (stored !== undefined && !isOptionType(expr.type) && !isNilType(expr.type)) {
         const optional = stored.k === "option"
-        const member = typeofProjection(optional ? stored.some : stored, expr.type, ctx)
+        const member = typeofNarrowing(optional ? stored.some : stored, expr.type, declsOf(ctx), ctx.lean)
         if (member !== undefined) {
           const some = optional ? bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx) : undefined
           const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
-          const bound = bindMonadic(`${expr.name}_kind`, `(${member.asFn} ${read}).getDM (${NARROW_FAIL})`, ctx)
-          return applyConversion({ bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }, member.then, ctx)
+          const bound = bindMonadic(`${expr.name}_kind`, `(${member} ${read}).getDM (${NARROW_FAIL})`, ctx)
+          return { bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }
         }
       }
       if (isOptionFieldOf(expr.obj.type, expr.name, ctx) && !isOptionType(expr.type) && !isNilType(expr.type)) {

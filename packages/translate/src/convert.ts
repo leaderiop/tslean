@@ -10,7 +10,7 @@ import { isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
 import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
-import { memberOfTag, memberTagOf, memberTags, typeofAsFnName, typeofCtorName, typeofUnionOf } from "./typeof-unions.ts"
+import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
 
 /** The one place a conversion is emitted (D-02 Decision 6, T-FLOW-05).
@@ -341,42 +341,6 @@ function intoTypeofUnion(src: TsirType, into: TypeofUnionDecl, scope: Declaratio
   return wrapped === undefined ? undefined : { apply: wrapped.arm, absent: wrapped.absent }
 }
 
-/** The narrowing of a value of a `typeofUnion` (`from`, through aliases) to `to`, a type the checker narrowed it to by
- * `typeof` (or by a cast, `x as string`): the member of one kind (`Sum_X.tsAs_<tag>`, then the member's conversion to
- * `to`), or another `typeofUnion` of a subset of its kinds (a `match` into `Option` of it). The function term is applied
- * to the value and bound through `getDM`: a narrowing the checker proved never fails, and a wrong one is a model failure,
- * never a wrong value. `undefined` when `from` is no `typeofUnion`, or `to` is not one of its kinds. */
-export function typeofProjection(from: TsirType, to: TsirType, scope: DeclarationScope, calling = true): { readonly asFn: string; readonly then: Conversion } | undefined {
-  const decls = scope.program.facts.types
-  const union = typeofUnionOf(from, decls)
-  if (union === undefined) return undefined
-  const sub = typeofUnionOf(to, decls)
-  if (sub !== undefined) {
-    if (sub.id === union.id) return undefined
-    const subTags = new Set(memberTags(sub, decls))
-    const tags = memberTags(union, decls)
-    const arms: string[] = []
-    for (const [i, member] of union.members.entries()) {
-      const tag = tags[i]!
-      if (!subTags.has(tag)) continue
-      const target = memberOfTag(sub, tag, decls)!
-      const inner = plan(member, target, scope, 0, calling)
-      if (inner === undefined || (inner !== "identity" && inner.absent.length > 0)) return undefined
-      arms.push(`| ${typeofCtorName(scope.lean, union, tag)} v => some (${typeofCtorName(scope.lean, sub, tag)} ${inner === "identity" ? "v" : inner.apply("v")})`)
-    }
-    if (arms.length !== subTags.size) return undefined
-    // A wildcard arm only for the kinds the target lacks: Lean rejects a redundant alternative.
-    const rest = arms.length < union.members.length ? " | _ => none" : ""
-    return { asFn: `(fun (u : ${tyOf({ k: "ref", decl: union.id } as TsirType, scope)}) => match u with ${arms.join(" ")}${rest})`, then: { k: "identity" } }
-  }
-  const tag = memberTagOf(to, decls)
-  const member = tag === undefined ? undefined : memberOfTag(union, tag, decls)
-  if (tag === undefined || member === undefined) return undefined
-  const inner = plan(member, to, scope, 0, calling)
-  if (inner === undefined || (inner !== "identity" && inner.absent.length > 0)) return undefined
-  return { asFn: typeofAsFnName(scope.lean, union, tag), then: inner === "identity" ? { k: "identity" } : { k: "term", apply: inner.apply, absent: [] } }
-}
-
 /** `fn` → `fn`: `fun p₁ … pₙ => f (conv p₁) … >>= fun r => pure (conv r)` over the `n` parameters the VALUE
  * declares. A parameter is converted from the target's parameter type (what the caller passes) to the value's
  * (contravariant); the result from the value's to the target's (covariant). A value that declares more parameters
@@ -593,15 +557,15 @@ export function conversion(from: TsirType, to: TsirType, site: ConversionSite, s
     // `Shape | undefined` cast to an arm: the option unwrap, then the projection (two failures in sequence).
     const projected = projection(src.some, to, scope, calling)
     if (projected !== undefined) return { k: "unwrap", then: projected, absent: [] }
-    const member = typeofProjection(src.some, to, scope, calling)
-    if (member !== undefined) return { k: "unwrap", then: { k: "project", asFn: member.asFn, then: member.then, absent: [] }, absent: [] }
+    const member = typeofNarrowing(src.some, to, decls, scope.lean)
+    if (member !== undefined) return { k: "unwrap", then: { k: "project", asFn: member, then: { k: "identity" }, absent: [] }, absent: [] }
   }
   if (site.assumed !== undefined) {
     const projected = projection(from, to, scope, calling)
     if (projected !== undefined) return projected
     // `x as string` on a union of primitive members (T-P6-08): the member, under the cast's ASSUMED id.
-    const member = typeofProjection(from, to, scope, calling)
-    if (member !== undefined) return { k: "project", asFn: member.asFn, then: member.then, absent: [] }
+    const member = typeofNarrowing(from, to, decls, scope.lean)
+    if (member !== undefined) return { k: "project", asFn: member, then: { k: "identity" }, absent: [] }
   }
   return new TranslatorRefusal("TSL-E512", `${site.rule} at ${site.path}: ${describe(from, scope)} → ${describe(to, scope)} has no conversion`)
 }

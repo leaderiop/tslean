@@ -86,3 +86,34 @@ export function typeofUnionLines(names: LeanNames, union: TypeofUnionDecl, decls
   }
   return lines
 }
+
+/** The narrowing of a value of a `typeofUnion` (`from`, through aliases) to `to`, a type the checker narrowed it to by
+ * `typeof` (`x` inside `if (typeof x === "string")`, an equality with a literal, a sub-union under `!==`) or that a cast
+ * asserts (`x as string`): a function term from the union to `Option` of `to`, applied and bound through `getDM` by the
+ * caller, so a narrowing the checker proved never fails and a wrong one is a model failure, never a wrong value.
+ *
+ * - `to` of one kind: the member of that kind, `Sum_X.tsAs_<tag>`. A member and a type of the same `typeof` kind have
+ *   one Lean carrier (`JsString` for `str`, a string literal and a string enum; `JsNum`, `Int`, `Bool`), so the member's
+ *   value IS a value of `to`: no conversion follows, and none is emitted here (the conversion point is `convert.ts`).
+ * - `to` another `typeofUnion` whose kinds are a subset: a `match` rebuilding each kept member with the target's
+ *   constructor of the same kind, `none` for the others.
+ *
+ * `undefined` when `from` is no `typeofUnion`, `to` is the same declaration, or `to` is not one of its kinds. */
+export function typeofNarrowing(from: TsirType, to: TsirType, decls: TypeDecls, names: LeanNames): string | undefined {
+  const union = typeofUnionOf(from, decls)
+  if (union === undefined) return undefined
+  const sub = typeofUnionOf(to, decls)
+  if (sub !== undefined) {
+    if (sub.id === union.id) return undefined
+    const tags = memberTags(union, decls)
+    const kept = memberTags(sub, decls)
+    if (!kept.every((tag) => tags.includes(tag))) return undefined
+    const arms = kept.map((tag) => `| ${typeofCtorName(names, union, tag)} v => some (${typeofCtorName(names, sub, tag)} v)`)
+    // A wildcard arm only for the kinds the target lacks: Lean rejects a redundant alternative.
+    const rest = kept.length < tags.length ? " | _ => none" : ""
+    return `(fun (u : ${unionRef(names, union)}) => match u with ${arms.join(" ")}${rest})`
+  }
+  const tag = memberTagOf(to, decls)
+  if (tag === undefined || memberOfTag(union, tag, decls) === undefined) return undefined
+  return typeofAsFnName(names, union, tag)
+}
