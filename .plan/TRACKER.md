@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 77 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 261 |
+| `done` | 262 |
 | `dropped` | 4 |
 | **total** | **347** |
 
@@ -267,7 +267,7 @@ Sizes: S = 133, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P3-07](phases/P3-ownership/tasks/T-P3-07-ownership-corpus.md) | Ownership corpus: positive and negative fixtures | front | M |  | T-P3-08 |  | `done` | wf9-impl-T-P3-07 |
 | [T-P3-08](phases/P3-ownership/tasks/T-P3-08-ownership-integration.md) | Integrate ownership passes into extract, TSIR and the translator | front | M |  | T-P3-02, T-P3-03, T-P3-04, T-P3-05, T-P3-06, T-PS-02, T-P0-38, T-P0-39, T-P0-40, T-P0-41, T-P0-42, T-P0-43 |  | `done` | omp-front-p308 |
 | [T-P3-09](phases/P3-ownership/tasks/T-P3-09-p309-normative.md) | Normative layer for ADR-EL-012 | front | S |  | T-P3-07 |  | `done` | wf19-impl-T-P3-09 |
-| [T-P3-10](phases/P3-ownership/tasks/T-P3-10-external-and-callback-mutation.md) | Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments | front | M |  | T-P0-47, T-P3-06 |  | `claimed` | wf23-impl-T-P3-10 |
+| [T-P3-10](phases/P3-ownership/tasks/T-P3-10-external-and-callback-mutation.md) | Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments | front | M |  | T-P0-47, T-P3-06 |  | `done` | wf35-impl-T-P3-10 |
 | [T-P3-11](phases/P3-ownership/tasks/T-P3-11-exactness-enforcement.md) | Enforce R-Exact (TSL-E305) in extraction under a sixth realm assumption (H-12 option b): declared properties are own, enumerable data properties | front | M |  | T-P3-08 | H-12 | `done` | omp-own-311 |
 | [T-P3-12](phases/P3-ownership/tasks/T-P3-12-realm-refusals.md) | Enforce the realm refusals of spec 007 §10 (TSL-E310): accessors and valueOf on user data types, reflected realm operations | front | M |  | T-P3-08 |  | `done` | claude-impl-bug05 |
 | [T-P3-13](phases/P3-ownership/tasks/T-P3-13-exact-assumption-kind.md) | A dedicated TSIR assumption kind for declared exact boundaries (`//@ exact <param>`), recorded today as `cast` | front | S |  | T-P3-11, T-P0-59, T-CLAIM-07 |  | `done` | impl-p3-13 |
