@@ -3,9 +3,9 @@ id: T-P2-77
 title: "A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf36-impl-T-P2-77
+claimed_at: "2026-12-02T16:31:15Z"
 size: S
 priority: normal
 depends_on: [T-P2-62]
