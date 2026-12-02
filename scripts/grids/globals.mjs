@@ -30,6 +30,36 @@ const STRINGS = [
   "1e-400", "1e-324", "1e-1000000000000", "0.30000000000000004",
   "0.99999999999999999999", "1.0000000000000001", "2e-324", "3e-324",
   "12.0", "12.50e1", "0x1fz", "0b102", "2" + "0".repeat(308), "2" + "0".repeat(308) + ".5", "9007199254740993.5",
+  // the digit ranges of `digitIn` (`0`–`9`, `a`–`z`, `A`–`Z`) at each end, and the code unit just outside each end
+  "09azAZ", "/1", ":1", "`1", "{1", "@1", "[1",
+]
+
+/** The decimal `2^-k` exactly, as its `5^k` digits and a decimal exponent. */
+const pow2Neg = (k) => `${5n ** BigInt(k)}e-${k}`
+
+// The boundaries of `JsNum.ofDecimal` (and `ofIntegral`), each with a value at the boundary and on each side of it;
+// read by `parseInt` (radix absent), `parseFloat` and `Number(s)` only (they are long, and the radix loop adds nothing):
+// - the frac margin `mant < min(rem, d - rem) * 2^52`: `900719925474099.2` is exactly at it (`2 * 2^52 = mant`, so not
+//   frac), the `.3` / `.7` rows at `2*10^15` are past it (the ratio `mant / min` lies in `(2^52, 2^53)`), the `.4` row and
+//   the rows at `10^15` are inside it (ratio in `(2^51, 2^52)`); `.7` reads the `d - rem` arm;
+// - the magnitude `decimalLength mant + exp`: `<= -330` is zero without a power (`1e-332`, `1e-331` at -331, -330;
+//   `1e-330` at -329 computes `10^330`), `400 <` is an infinity without a power (`1e400` at 401; `1e399`, `1e398` at
+//   400, 399 compute `10^399`, `10^398`);
+// - the overflow bound `2^1024` (`ofIntegral`, and `overflowBound * d <= mant`): `2^1024` itself and `2^1024 + 0.5`
+//   are infinities, `2^1024 - 1` and `2^1024 - 0.5` unsafe integers or values (`UNSAFE_ROUNDED`);
+// - the `parseInt` bound `2^1025`: `2^1025` is an infinity, `2^1025 - 1` and `2^1024` unsafe (`PARSE_INT_UNSAFE`);
+// - the zero bound `mant * 2^1076 <= d` (`2^-1076` itself is zero, `2e-324` above it is not) and the subnormal bound
+//   `mant * 2^1074 < d` (`2^-1074` itself is frac, `3e-324` below it fails);
+// - the unsafe bound `MAX_SAFE * d < mant` of a non-integral decimal: `9007199254740991.5` is past it,
+//   `9007199254740990.5` is not (its rounding lands on an integer).
+const TWO_1024 = 2n ** 1024n
+const TWO_1025 = 2n ** 1025n
+const BOUNDARY_STRINGS = [
+  "900719925474099.2", "900719925474099.4", "2000000000000000.3", "2000000000000000.7", "1000000000000000.3", "1000000000000000.7",
+  "1e-332", "1e-331", "1e-330", "1e398", "1e399",
+  `${TWO_1024}`, `${TWO_1024 - 1n}`, `${TWO_1024}.5`, `${TWO_1024 - 1n}.5`, `${TWO_1025}`, `${TWO_1025 - 1n}`,
+  pow2Neg(1076), pow2Neg(1074),
+  "9007199254740991.5", "9007199254740990.5",
 ]
 
 // The decimal rows the model fails on purpose although Node has a value: the exact decimal is not an integer, and the
@@ -39,7 +69,35 @@ const ROUNDING_FAILURES = new Map([
   ["1.0000000000000001", "unsupported"],
   ["2e-324", "unsupported"],
   ["3e-324", "unsupported"],
+  ["9007199254740990.5", "unsupported"],
 ])
+
+// The decimals the model fails `unsupported` although Node's double is not an integer: the exact value lies within
+// `value * 2^-52` of its nearest integer, inside the latitude `RoundMVResult` (a truncation after the 20th significant
+// digit) and the round to nearest (relative error up to `2^-53`) leave, so the model does not decide that the double
+// misses the integer. The frac margin of `JsNum.ofDecimal` (`mant < min(rem, d - rem) * 2^52`) is the boundary.
+const FRAC_MARGIN_FAILURES = new Set(["900719925474099.2", "2000000000000000.3", "2000000000000000.7"])
+
+const justifyFracMargin = (s, v) => {
+  const m = /^([0-9]+)\.([0-9]+)$/.exec(s)
+  check(m !== null, `${JSON.stringify(s)}: a frac-margin failure needs a plain decimal with a fraction`)
+  const d = 10n ** BigInt(m[2].length)
+  const mant = BigInt(m[1] + m[2])
+  const rem = mant % d
+  const near = rem < d - rem ? rem : d - rem
+  check(rem !== 0n && mant >= near * 2n ** 52n, `${s}: a frac-margin failure needs the distance to the nearest integer to be at most value * 2^-52`)
+  check(mant <= 9007199254740991n * d, `${s}: past the safe range the model fails unsafeNumber instead`)
+  check(Number.isFinite(v) && !Number.isInteger(v), `${s} = ${v}: a frac-margin failure is one where Node's double is not an integer`)
+}
+
+// The decimals below `2^1024` that Node rounds up to Infinity (from `2^1024 - 2^970` on): the model never rounds an
+// unsafe value (ADR-EL-008), so it fails `unsafeNumber`; it declares an infinity only from `2^1024` on.
+const UNSAFE_ROUNDED = new Set([`${TWO_1024 - 1n}`, `${TWO_1024 - 1n}.5`])
+
+const justifyUnsafeRounded = (s, v) => {
+  const value = BigInt(/^[0-9]+/.exec(s)[0])
+  check(v === Infinity && value > 9007199254740991n && value < TWO_1024, `${s.length} units: an unsafe-rounded override needs Node's Infinity for an unsafe value below 2^1024`)
+}
 
 const justifyRoundingFailure = (s, v) => {
   check(/^[0-9.e-]+$/.test(s) && /[.e]/.test(s), `${JSON.stringify(s)}: a rounding failure needs a decimal with a fraction or a negative exponent`)
@@ -49,7 +107,7 @@ const justifyRoundingFailure = (s, v) => {
 // `parseInt` past `2^1024` but below `2^1025`: Node answers Infinity, the model fails `unsafeNumber`. ECMA-262 §19.2.5
 // step 16 lets an implementation approximate the value for a radix outside {2, 4, 8, 10, 16, 32} (and past 20 decimal
 // digits), so the model declares an infinity only from `2^1025` on, where every approximation is one.
-const PARSE_INT_UNSAFE = new Set(["2" + "0".repeat(308), "2" + "0".repeat(308) + ".5"])
+const PARSE_INT_UNSAFE = new Set(["2" + "0".repeat(308), "2" + "0".repeat(308) + ".5", `${TWO_1024}`, `${TWO_1024 - 1n}`, `${TWO_1024}.5`, `${TWO_1024 - 1n}.5`, `${TWO_1025 - 1n}`])
 
 /** Whether `parseInt` reads a radix as decimal: absent, or `ToInt32(radix)` (`radix | 0`) is 0 or 10. */
 const decimalRadix = (radix) => radix === undefined || (radix | 0) === 0 || (radix | 0) === 10
@@ -57,7 +115,7 @@ const decimalRadix = (radix) => radix === undefined || (radix | 0) === 0 || (rad
 const justifyParseIntUnsafe = (s, radix, v) => {
   const value = BigInt(/^[0-9]+/.exec(s)[0])
   check(decimalRadix(radix), `${s.length} digits, radix ${radix}: the unsafe override is for a decimal reading`)
-  check(v === Infinity && value >= 2n ** 1024n && value < 2n ** 1025n, `${s.length} digits: the unsafe override needs Node's Infinity for a value in [2^1024, 2^1025)`)
+  check(v === Infinity && value > 9007199254740991n && value < TWO_1025, `${s.length} digits: the unsafe override needs Node's Infinity for an unsafe value below 2^1025`)
 }
 
 const RADIXES = [
@@ -116,6 +174,14 @@ const show = (s) => {
 }
 
 function decimalExpected(s, v) {
+  if (FRAC_MARGIN_FAILURES.has(s)) {
+    justifyFracMargin(s, v)
+    return fail("unsupported")
+  }
+  if (UNSAFE_ROUNDED.has(s)) {
+    justifyUnsafeRounded(s, v)
+    return fail("unsafeNumber")
+  }
   const reason = ROUNDING_FAILURES.get(s)
   if (reason === undefined) return okOrUnsafe(v)
   justifyRoundingFailure(s, v)
@@ -125,8 +191,8 @@ function decimalExpected(s, v) {
 export function generate() {
   const guards = []
   guards.push("-- parseInt(s, radix) — ECMA-262 §19.2.5")
-  for (const s of STRINGS) {
-    for (const radix of RADIXES) {
+  for (const s of [...STRINGS, ...BOUNDARY_STRINGS]) {
+    for (const radix of STRINGS.includes(s) ? RADIXES : RADIXES.slice(0, 1)) {
       const v = radix.js === undefined ? parseInt(s) : parseInt(s, radix.js)
       let expected
       if (radix.js !== undefined && Number.isFinite(radix.js) && !Number.isInteger(radix.js)) {
@@ -143,11 +209,11 @@ export function generate() {
     }
   }
   guards.push("-- parseFloat(s) — ECMA-262 §19.2.4")
-  for (const s of STRINGS) {
+  for (const s of [...STRINGS, ...BOUNDARY_STRINGS]) {
     guards.push(`#guard (JsNum.parseFloat ${units(s)} : JsResult Unit JsNum).run = ${decimalExpected(s, parseFloat(s))} -- ${show(s)}`)
   }
   guards.push("-- Number(s), StringToNumber — ECMA-262 §7.1.4.1.1")
-  for (const s of STRINGS) {
+  for (const s of [...STRINGS, ...BOUNDARY_STRINGS]) {
     guards.push(`#guard (JsNum.ofJsString ${units(s)} : JsResult Unit JsNum).run = ${decimalExpected(s, Number(s))} -- ${show(s)}`)
   }
   guards.push("-- Boolean(s), ToBoolean of a string — ECMA-262 §7.1.2")

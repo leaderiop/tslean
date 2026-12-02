@@ -161,14 +161,14 @@ describe("ES global functions and primitive conversions (T-P6-18)", () => {
     }
     // the fixture's own classification (Node: the value; the model: a fraction erased, an unsafe integer, a power past 256)
     // (and a scan as deep as Lean's recursion limit: one `ELEMENT_COST` per code unit)
-    expect(refused).toEqual(["fracRadix", "numUnsafe", "floatPast256", "floatHuge", "floatUnsafe", "showFrac", "midDigits", "longDigits", "longFloat", "longBlank"])
+    expect(refused).toEqual(["fracRadix", "numUnsafe", "floatPast256", "floatHuge", "floatUnsafe", "showFrac", "midDigits", "longDigits", "longFloat", "longBlank", "fracPastMargin"])
     // The margins: refusals where Lean would still have finished (a power just past 256 at the top level, a 40-digit scan).
     const margin = ["floatPast256", "midDigits"]
     const past = outcome("floatPast256")
     expect(past.status === "refused" ? past.detail : "").toContain("needs the power 10^257")
     const emitted = names.filter((n) => !refused.includes(n))
     expect(emitted).toContain("intDecimal")
-    expect(emitted).toEqual(expect.arrayContaining(["numDecimal", "floatHalf", "showSeven", "zeroFalsy", "floatAt256"]))
+    expect(emitted).toEqual(expect.arrayContaining(["numDecimal", "floatHalf", "showSeven", "zeroFalsy", "floatAt256", "fracInsideMargin", "zeroBound", "infinityBound"]))
     expect(outcome("readsConstants").status).toBe("emitted")
 
     const node = (await import(pathToFileURL(join(REPO, rel)).href)) as Record<string, unknown>

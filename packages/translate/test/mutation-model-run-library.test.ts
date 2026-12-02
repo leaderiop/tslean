@@ -344,20 +344,28 @@ describe("the global forms over the grid of scripts/grids/globals.mjs", async ()
     }
   }
 
-  /** The rows where the run fails on a power `10^k`, `k > 256`, that the definition would compute (a margin, located
-   * TSL-E502), with the grid's value: `10^308` and `10^292` for the largest doubles, `10^324` for the subnormal band. */
-  const POW_MARGIN: readonly string[] = [
-    'parseFloat("1e308") = fail:unsafeNumber',
-    'parseFloat("1.7976931348623158e308") = fail:unsafeNumber',
-    'parseFloat("1e-324") = 0',
-    'parseFloat("2e-324") = fail:unsupported',
-    'parseFloat("3e-324") = fail:unsupported',
-    'Number("1e308") = fail:unsafeNumber',
-    'Number("1.7976931348623158e308") = fail:unsafeNumber',
-    'Number("1e-324") = 0',
-    'Number("2e-324") = fail:unsupported',
-    'Number("3e-324") = fail:unsupported',
+  /** The decimal `2^-k` exactly, as the grid writes it (its `5^k` digits and a decimal exponent). */
+  const pow2Neg = (k: number): string => `${5n ** BigInt(k)}e-${k}`
+  /** The strings whose decimal makes the run fail on a power `10^k`, `k > 256`, that the definition would compute (a
+   * margin, located TSL-E502), with the grid's value, in grid order: `10^308` and `10^292` for the largest doubles,
+   * `10^324` for the subnormal band; then the magnitude boundaries of `ofDecimal`: `1e-330` (magnitude -329, one past
+   * the `<= -330` zero bound: `10^330`) and `1e398` / `1e399` (399 and 400, at and inside the `400 <` infinity bound:
+   * `10^398`, `10^399`), and the exact `2^-1076` (zero) and `2^-1074` (frac), whose `d` is `10^1076` / `10^1074`. The
+   * magnitude bounds themselves (`1e-331` at -330 is zero, `1e400` at 401 an infinity) need no power: a mutation of
+   * either bound moves a row into or out of this list. */
+  const MARGIN_STRINGS: readonly (readonly [string, string])[] = [
+    ["1e308", "fail:unsafeNumber"],
+    ["1.7976931348623158e308", "fail:unsafeNumber"],
+    ["1e-324", "0"],
+    ["2e-324", "fail:unsupported"],
+    ["3e-324", "fail:unsupported"],
+    ["1e-330", "0"],
+    ["1e398", "Infinity"],
+    ["1e399", "Infinity"],
+    [pow2Neg(1076), "0"],
+    [pow2Neg(1074), "frac"],
   ]
+  const POW_MARGIN: readonly string[] = ["parseFloat", "Number"].flatMap((f) => MARGIN_STRINGS.map(([s, v]) => `${f}(${JSON.stringify(s)}) = ${v}`))
 
   const budget = reference.budget
   beforeAll(() => { reference.budget = Number.POSITIVE_INFINITY })
@@ -395,5 +403,35 @@ describe("the global forms over the grid of scripts/grids/globals.mjs", async ()
     ["isFinite(-Infinity)", g("isFinite", lit(-Infinity)), "false"],
   ] as const)("%s, named by the review", (_name, e, expected) => {
     expect(run(e)).toBe(expected)
+  })
+
+  /* The boundaries of `ofDecimalM` (third review: R28 `2^52 -> 2^53` and R3 `400n < magnitude -> <=` survived), each at
+   * the boundary and on each side, through `parseFloat` and `Number` (the grid rows above replay the same strings; these
+   * name them). The frac margin `mant < min(rem, d - rem) * 2^52`: `900719925474099.2` has `mant = 2 * 2^52` exactly (not
+   * frac); `2000000000000000.3` / `.7` have `mant / min` in `(2^52, 2^53)` (unsupported: R28 makes them frac, and the
+   * constant would not elaborate); `900719925474099.4` and `1000000000000000.3` / `.7` have it in `(2^51, 2^52)` (frac).
+   * The magnitude `decimalLength(mant) + exp`: `1e-331` (-330) is zero with no power, `1e-330` (-329) needs `10^330`;
+   * `1e400` (401) is an infinity with no power, `1e399` (400) needs `10^399`. Node's values: `2000000000000000.2`,
+   * `2000000000000000.8`, `900719925474099.2`, `900719925474099.4`, `1000000000000000.2`, `1000000000000000.8`, `0`,
+   * `Infinity`; the model fails where it cannot decide that the double misses an integer. */
+  it.each([
+    ["900719925474099.2", "fail:unsupported"],
+    ["2000000000000000.3", "fail:unsupported"],
+    ["2000000000000000.7", "fail:unsupported"],
+    ["900719925474099.4", "frac"],
+    ["1000000000000000.3", "frac"],
+    ["1000000000000000.7", "frac"],
+    ["1e-332", "0"],
+    ["1e-331", "0"],
+    ["1e-330", 330],
+    ["1e400", "Infinity"],
+    ["1e399", 399],
+    ["1e398", 398],
+  ] as const)("ofDecimal boundary %s", (s, expected) => {
+    for (const f of ["parseFloat", "Number"]) {
+      const got = run(g(f, lit(s)))
+      if (typeof expected === "number") expect(got.startsWith("fails:") && got.includes(`needs the power 10^${expected}, past the exponent ${LEAN_POW_THRESHOLD} above which`), `${f}(${s}): ${got}`).toBe(true)
+      else expect(got, `${f}(${s})`).toBe(expected)
+    }
   })
 })

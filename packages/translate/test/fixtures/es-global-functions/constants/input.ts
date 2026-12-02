@@ -57,6 +57,12 @@ export const nanRadix: number = parseInt("12", Number("x"))
 export const isNotNaN: boolean = isNaN(7)
 export const intOnly: boolean = Number.isInteger(parseFloat("2.5"))
 export const fracFinite: boolean = isFinite(parseFloat("0.5")) && Number.isFinite(parseFloat("-2.5"))
+// the boundaries of `ofDecimal` (third review): the frac margin `2^52` (inside it: frac; past it: unsupported, refused,
+// and its unchecked `def` does not elaborate) and the magnitude bounds that spare a power (`-330`: zero; `400`: infinity)
+export const fracInsideMargin: number = parseFloat("1000000000000000.3")
+export const fracPastMargin: number = parseFloat("2000000000000000.3")
+export const zeroBound: number = Number("1e-331")
+export const infinityBound: number = Number("1e400")
 
 export function readsConstants(): number {
   return intDecimal + numDecimal
