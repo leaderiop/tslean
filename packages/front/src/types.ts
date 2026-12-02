@@ -270,6 +270,12 @@ class TypeMapCaches {
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
   readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
+  /** The union aliases the alias pass of `collectTypeDecls` has not mapped yet, in declaration order, each with the step
+   * that maps it (T-P2-77). An anonymous object type that no collected union claims asks them (`pendingVariantRecordOf`),
+   * so the record of a nested field does not depend on whether the union that has its shape as a variant is declared
+   * before or after the alias that uses the field. Empty outside the alias pass. */
+  readonly pendingUnionAliases: Map<string, () => TsirType | Diagnostic | undefined> =
+    new JournaledMap<string, () => TsirType | Diagnostic | undefined>(this.#journal)
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
@@ -2314,7 +2320,10 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
   // `{ _tag: "Rules", rules }` built against the union): it refs the
   // variant's record, not a second anonymous record of the same shape
   // (T-P0-29). The tag itself is the union's constructor, not a field.
-  const variant = variantRecordOf(ctx, fields)
+  // A union declared LATER than the alias being mapped is asked too
+  // (T-P2-77): the checker path maps the same object after every alias is
+  // collected, so the identity must not depend on the declaration order.
+  const variant = variantRecordOf(ctx, fields) ?? pendingVariantRecordOf(ctx, fields)
   if (variant !== undefined) return variant
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
@@ -2425,6 +2434,27 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
     if (same) found = { id: record.id, rank }
   }
   return found?.id
+}
+
+/** The variant record of a union alias the alias pass has not mapped yet that claims these fields (T-P2-77): each pending
+ * union alias, in declaration order, is mapped now; the first whose union claims the fields (`variantRecordOf`) stays
+ * mapped (the alias pass skips it later), and every other is rolled back, so it maps at its own turn exactly as before.
+ * Only an object with a literal field can be a variant (the tag), so no other object asks. */
+function pendingVariantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
+  const pending = caches(ctx).pendingUnionAliases
+  if (pending.size === 0) return undefined
+  const tagged = fields.some((f) => f.type.k === "lit" && (typeof f.type.value === "string" || typeof f.type.value === "boolean"))
+  if (!tagged) return undefined
+  for (const [name, mapAlias] of [...pending]) {
+    const before = checkpointTypeMap(ctx)
+    // Out of the pending set before it maps: a field of its own that asks again does not map it a second time.
+    pending.delete(name)
+    const mapped = mapAlias()
+    const variant = mapped === undefined || isDiagnostic(mapped) ? undefined : variantRecordOf(ctx, fields)
+    if (variant !== undefined) return variant
+    rollbackTypeMap(ctx, before)
+  }
+  return undefined
 }
 
 /** The signatures and members of an object type, read once (T-CHK-29). `plainCall` is set only for a plain function type: exactly
@@ -2615,6 +2645,16 @@ function refuseUnreadableDeclaration(ctx: TypeMapContext, statement: Node, file:
   }
 }
 
+/** True when an alias target can be a tagged union whose variants an object type of another alias may be (T-P2-77): a union
+ * type node, or a `typeof X.Type` query (a `Schema.Union` const's type, mapped from its text). */
+function isUnionAliasTarget(ctx: TypeMapContext, target: TypeNode | undefined): boolean {
+  if (target === undefined) return false
+  if (target.kind === SyntaxKind.UnionType) return true
+  if (target.kind !== SyntaxKind.TypeQuery) return false
+  const exprText = qualifiedTextOf((target as unknown as { exprName?: Node }).exprName) ?? ""
+  return exprText.endsWith(".Type") && schemaConstTextOf(ctx, exprText.slice(0, -".Type".length))?.startsWith("Schema.Union(") === true
+}
+
 function collectTypeDeclsOnce(
   ctx: TypeMapContext,
   files: readonly SourceFile[] | undefined,
@@ -2765,20 +2805,36 @@ function collectTypeDeclsOnce(
   // Pass 5 — aliases: the target is mapped once here and cached under the
   // alias name (collection-position refusals surface as diagnostics and
   // cache entries). Aliases are transparent: they never become decls.
-  for (const entry of gathered) {
+  // A union alias may be mapped EARLIER, on demand, by an object type of an
+  // alias declared before it that has one of its variants' shape
+  // (`pendingVariantRecordOf`, T-P2-77); its turn then finds it mapped.
+  const mapAlias = (entry: Gathered): TsirType | Diagnostic | undefined => {
+    const asking = progress.current
     progress.current = { statement: entry.declaration, file: entry.file }
-    if (entry.kind !== SyntaxKind.TypeAliasDeclaration) continue
-    // The gathered union is narrowed by the kind guard above.
-    const aliasDecl = entry.declaration as TypeAliasDeclaration
-    const targetNode = aliasDecl.type
-    if (targetNode === undefined) continue
-    const mapped = mapAliasTargetNode(ctx, targetNode, entry.declaration, 1, entry.name)
-    if (mapped === undefined) continue
-    if (isDiagnostic(mapped)) {
-      caches(ctx).diagnostics.push(mapped)
-      continue
+    // The gathered union is narrowed by the kind guard of the caller.
+    const targetNode = (entry.declaration as TypeAliasDeclaration).type
+    const mapped = targetNode === undefined ? undefined : mapAliasTargetNode(ctx, targetNode, entry.declaration, 1, entry.name)
+    if (mapped !== undefined) {
+      if (isDiagnostic(mapped)) caches(ctx).diagnostics.push(mapped)
+      else caches(ctx).aliases.set(entry.name, mapped)
     }
-    caches(ctx).aliases.set(entry.name, mapped)
+    // Restored only on a normal return: a contained checker panic leaves the culprit current (`collectTypeDecls`).
+    progress.current = asking
+    return mapped
+  }
+  const pending = caches(ctx).pendingUnionAliases
+  const aliasEntries = gathered.filter((entry) => entry.kind === SyntaxKind.TypeAliasDeclaration)
+  const unionAliases = new Set(aliasEntries.filter((entry) => {
+    progress.current = { statement: entry.declaration, file: entry.file }
+    return isUnionAliasTarget(ctx, (entry.declaration as TypeAliasDeclaration).type)
+  }))
+  for (const entry of unionAliases) pending.set(entry.name, () => mapAlias(entry))
+  for (const entry of aliasEntries) {
+    if (unionAliases.has(entry)) {
+      if (!pending.has(entry.name)) continue
+      pending.delete(entry.name)
+    }
+    mapAlias(entry)
   }
 
   // Pass 4 — classes are refused outright (v0 subset), except the Effect
