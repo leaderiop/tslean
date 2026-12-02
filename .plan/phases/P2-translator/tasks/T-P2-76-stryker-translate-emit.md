@@ -3,9 +3,9 @@ id: T-P2-76
 title: "Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf35-impl-T-P2-76
+claimed_at: 2026-12-02T12:48:53Z
 size: M
 priority: normal
 depends_on: [T-P2-70]
