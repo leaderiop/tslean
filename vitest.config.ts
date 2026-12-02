@@ -58,6 +58,7 @@ export const SPAWNING_TESTS = [
   "packages/drt/test/run.test.ts",
   "packages/drt/test/smoke.test.ts",
   "packages/front/test/adapter-effect.test.ts",
+  "packages/front/test/literal-alias-text.test.ts",
   "packages/front/test/ownership-realm.test.ts",
   "packages/front/test/overloaded-declaration.test.ts",
   "packages/front/test/specs-wiring.test.ts",
