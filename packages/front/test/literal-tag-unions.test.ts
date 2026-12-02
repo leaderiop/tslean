@@ -80,7 +80,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
 
   it("the functions over them, narrowing included, are extracted", async () => {
     const { status } = await extracted
-    for (const fn of ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "twoTagsN", "byMode", "kindFirst", "optionalMode", "toFlat", "injectTrue", "notedValue", "injectRead"]) {
+    for (const fn of ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "twoTagsN", "byMode", "kindFirst", "optionalMode", "toFlat", "injectTrue", "notedValue", "injectRead", "toFlatTagged", "issueFlat"]) {
       expect(status.get(fn), fn).toBe("extracted")
     }
   })
@@ -93,7 +93,19 @@ describe("a union discriminated by any common literal-typed property maps to a t
     expect(union(input, "SafeTrue")).toMatchObject({ k: "record", fields: [{ name: "success", type: { k: "lit", value: true } }, { name: "value" }] })
     expect(union(input, "SafeNoted")).toMatchObject({ tagField: "success", variants: [{ tag: true }, { tag: false }] })
     for (const fn of ["injectTrue", "injectRead"]) expect(status.get(fn), fn).toBe("extracted")
-    expect(diagnostics.filter((d) => d.code === "TSL-E305").map((d) => d.message)).toEqual([])
+    // The one TSL-E305 of the fixture is `injectExtra`'s (the next test), none of these.
+    expect(diagnostics.filter((d) => d.code === "TSL-E305").map((d) => d.span.line)).toEqual([199])
+  })
+
+  it("the variant a record's own boolean tag names is a path of the widening: its absent optional field refuses TSL-E305, naming the field", async () => {
+    const { status, diagnostics } = await extracted
+    // `SafeCount` declares `success: true` and `count`; the `true` variant of `SafeExtra` also has an optional `extra`.
+    // Its own tag selects that variant, which reads `extra` (an excess own key would supply it): refused. A tag that
+    // matched no variant (`"true"` for `true`) would leave no path and extract the function silently.
+    expect(status.get("injectExtra")).toBe("refused")
+    expect(diagnostics.filter((d) => d.code === "TSL-E305" && d.span.line === 199).map((d) => d.message)).toEqual([
+      "A reflective operation on a value that is not exact: widening of l:r to SafeExtra reads `extra`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)",
+    ])
   })
 
   it("an optional tag, a repeated tag value, mixed string and boolean tags and a number-literal tag refuse TSL-E103, naming the property", async () => {

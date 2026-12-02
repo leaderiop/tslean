@@ -186,3 +186,36 @@ export function injectRead(r: SafeTrue): number {
   const u: SafeNoted = r
   return notedValue(u)
 }
+
+// The same widening when the variant its own tag names has an optional field the source lacks: that variant is the
+// only path, and reading its absent optional `extra` is an exactness finding (TSL-E305, refused). A tag that matched
+// no variant would leave no path at all and drop the refusal.
+export interface SafeCount {
+  success: true
+  count: number
+}
+export type SafeExtra = { success: true; count: number; extra?: string } | { success: false; error: string }
+
+export function injectExtra(r: SafeCount): SafeExtra {
+  return r
+}
+
+// The string arm of the same conversion: a narrowed string-tagged variant converted into a record that holds the tag
+// as a `string` slot, under a conventional name (`_tag`) and under the chosen `code`.
+export type Outcome = { _tag: "Ok"; data: number } | { _tag: "Err"; error: string }
+
+export function toFlatTagged(u: Outcome): number {
+  if (u._tag === "Ok") {
+    const r: { _tag: string; data: number } = u
+    return r.data
+  }
+  return -1
+}
+
+export function issueFlat(issue: Issue): number {
+  if (issue.code === "too_small") {
+    const r: { code: string; minimum: number } = issue
+    return r.minimum
+  }
+  return 0
+}

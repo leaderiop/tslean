@@ -17,7 +17,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/literal-tag-unions/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted"
+type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted" | "Outcome"
 
 interface Signature {
   readonly params: readonly Kind[]
@@ -45,6 +45,8 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   injectTrue: { params: ["SafeTrue"], result: "SafeNoted" },
   notedValue: { params: ["SafeNoted"], result: "num" },
   injectRead: { params: ["SafeTrue"], result: "num" },
+  toFlatTagged: { params: ["Outcome"], result: "num" },
+  issueFlat: { params: ["Issue"], result: "num" },
 }
 
 const ISSUES: readonly Record<string, unknown>[] = [
@@ -71,6 +73,9 @@ const ROWS: { readonly fn: string; readonly args: readonly unknown[] }[] = [
   // A record of another declaration lands in the boolean-tagged union by the variant its own `success: true` names.
   ...[{ success: true, value: 7 }, { success: true, value: -2 }].flatMap((r) => ["injectTrue", "injectRead"].map((fn) => ({ fn, args: [r] }))),
   ...NOTED.map((u) => ({ fn: "notedValue", args: [u] })),
+  // A narrowed string-tagged variant rebuilt into a record whose tag slot is a `string` (`_tag`, and the chosen `code`).
+  ...[{ _tag: "Ok", data: 5 }, { _tag: "Err", error: "e" }].map((u) => ({ fn: "toFlatTagged", args: [u] })),
+  ...ISSUES.map((issue) => ({ fn: "issueFlat", args: [issue] })),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -107,6 +112,8 @@ function term(kind: Kind, v: unknown): string {
       return o["kind"] === "a" ? `(Union_KindFirst.a { code := ${str("z")}, x := ${num(o["x"] as number)} })` : `(Union_KindFirst.b { code := ${str("y")} })`
     case "SafeTrue":
       return `({ success := true, value := ${num(o["value"] as number)} } : Record_SafeTrue)`
+    case "Outcome":
+      return o["_tag"] === "Ok" ? `(Union_Outcome.Ok { data := ${num(o["data"] as number)} })` : `(Union_Outcome.Err { error := ${str(o["error"] as string)} })`
     case "SafeNoted":
       if (o["success"] === true) return `(Union_SafeNoted.true { value := ${num(o["value"] as number)} })`
       return `(Union_SafeNoted.false { error := ${str(o["error"] as string)}, note := ${o["note"] === undefined ? "none" : `(some ${str(o["note"] as string)})`} })`

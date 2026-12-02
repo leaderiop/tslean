@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -275,3 +275,21 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - [ ] G1 (§7, soundness-bearing survivor P1; the positive half of F3): add a test where a record of another declaration with its own boolean tag is widened into a boolean-tagged union whose chosen variant has an optional field the source lacks. The probe shape `BT`/`BU`/`injB` above works. Assert that the function is refused TSL-E305 with the detail naming the field, next to the existing `injectTrue` test, which asserts no E305. P1 (`String(own.value)`) must then fail.
   - [ ] G2 (§7, survivor P3): add a test for the string arm of the changed `rebuildRecord` slot check: a narrowed string-tagged variant converted into a record with a `<tag>: string` slot. The `toFlatS` probe shape works, for example a `_tag`/`status` union in the fixture. It must be emitted and have Node `#guard` rows in `packages/translate/test/literal-tag-unions.test.ts`, so the mutant's TSL-E512 fails it.
 - baseline-only: n/a (no full run).
+
+### 2026-12-02T09:46Z · wf33-impl-T-P6-14 · in-progress → review
+- Did (round 2 findings of wf33-rev-T-P6-14; tests and fixture only, no source change; all files inside touches, no §6.3 amendment):
+  - [x] G1: fixture `interface SafeCount { success: true; count: number }`, `SafeExtra = { success: true; count: number; extra?: string } | { success: false; error: string }`, `injectExtra(r: SafeCount): SafeExtra { return r }` (the reviewer's `BT`/`BU`/`injB` shape, renamed so no member is structurally identical to another union's, T-P2-82). New front test "the variant a record's own boolean tag names is a path of the widening: its absent optional field refuses TSL-E305, naming the field": `injectExtra` refused, exactly one TSL-E305 at its line with the full message "… widening of l:r to SafeExtra reads `extra`, which the value's declared type does not have …". The `injectTrue` test now asserts the fixture's only TSL-E305 is that line (was: none).
+  - [x] G2: fixture `Outcome = { _tag: "Ok"; data: number } | { _tag: "Err"; error: string }`, `toFlatTagged(u: Outcome)` (the reviewer's `toFlatS` shape: narrowed `Ok` into `{ _tag: string; data: number }`) and `issueFlat(issue: Issue)` (the same under the chosen non-conventional `code`: narrowed `too_small` into `{ code: string; minimum: number }`). Both extracted (front list), not in the translator's refused list, and 5 Node `#guard` rows in `packages/translate/test/literal-tag-unions.test.ts` (54 rows, 49 before). Both added to the DRT `STRING_TAGGED` run (`packages/cli/test/drt-literal-tag-unions.test.ts`).
+  - P4 (recorded, not a finding): unchanged; T-P2-81 owns the `u?._tag` path.
+- Mutations (→ killing test):
+  - P1, `exact.ts` `tagOfRecord` returns `String(own.value)` → front literal-tag-unions "the variant a record's own boolean tag names is a path of the widening …" (and "a record of another declaration lands …"): 2 failed.
+  - P3, `convert.ts` `rebuildRecord` `const kind = "bool"` → translate literal-tag-unions "a read of the candidate tag the rule did not choose is refused TSL-E500 …" (the refused list gains `toFlatTagged`/`issueFlat`, TSL-E512) and "every row agrees with Node": 2 failed.
+  - Both sources restored byte-identical (`git diff --quiet` on each).
+- Acceptance and gates (this round):
+  - `npx vitest run packages/front/test/literal-tag-unions.test.ts packages/translate/test/literal-tag-unions.test.ts`: 11/11 (front 7, translate 4, real Lean). `npx vitest run packages/cli/test/drt-literal-tag-unions.test.ts`: 2/2 (seed 0x7e0f0614, 120 cases, 11 string-tagged and 11 boolean-tagged functions).
+  - Whole suites (pre-review gate, packages this round touches): front 7487/7487, translate 1905/1905, cli 856/856 (each `npx vitest run packages/<pkg>`, exit 0; load 19 to 36). tsir and drt not re-run: no file of theirs changed this round (round-1 results above stand).
+  - Check-steps (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`): 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 71-census-freshness: all exit 0 (the fixture is not a corpus; no generated output changes).
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0, 608 tasks valid (warnings: the stale trackers on the branch). No `spec/` change this round.
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7 exception (a) was used once in the first round; this round changes tests only).
+  - `git diff --stat`: 4 test/fixture files, all inside touches; no tracker edits.
+- Open: none.
