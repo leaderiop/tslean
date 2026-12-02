@@ -3,7 +3,7 @@ id: T-P2-73
 title: "Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf35-impl-T-P2-73
 claimed_at: 2026-12-02T07:01:04Z
 size: M
