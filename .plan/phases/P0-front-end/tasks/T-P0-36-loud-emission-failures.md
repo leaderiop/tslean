@@ -17,6 +17,7 @@ touches:
   - "packages/translate/src/stmt.ts"
   - "packages/translate/src/funs.ts"
   - "packages/translate/src/scoped-names.ts"
+  - "packages/translate/src/externals.ts"
   - "packages/front/test/loud-emission-failures.test.ts"
   - "packages/front/test/fixtures/loud-emission-failures/**"
   - "packages/front/test/lower-stmt.test.ts"
@@ -26,6 +27,7 @@ touches:
   - "packages/translate/test/expr.test.ts"
   - "packages/translate/test/stmt.test.ts"
   - "packages/translate/test/funs.test.ts"
+  - "packages/translate/test/externals.test.ts"
   - "spec/components/016-construct-coverage.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
@@ -78,3 +80,6 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/translate/src/**` → `packages/translate/src/expr.ts`, `packages/translate/src/stmt.ts`, `packages/translate/src/funs.ts`, `packages/translate/src/scoped-names.ts`; `packages/front/test/**` → `packages/front/test/loud-emission-failures.test.ts`, `packages/front/test/fixtures/loud-emission-failures/**`, `packages/front/test/lower-stmt.test.ts`, `packages/front/test/lower-expr.test.ts`; `packages/translate/test/**` → `packages/translate/test/loud-emission-failures.test.ts`, `packages/translate/test/fixtures/loud-emission-failures/**`, `packages/translate/test/expr.test.ts`, `packages/translate/test/stmt.test.ts`, `packages/translate/test/funs.test.ts`
+
+### 2026-12-02T14:40Z · wf36-impl-T-P0-36 · claimed (plan amendment, PROTOCOL §6.3)
+- touches amended: + `packages/translate/src/externals.ts`, + `packages/translate/test/externals.test.ts`. Item 3 (zero-parameter callback passed to an opaque external) fails because the External.lean signature generator (`externalSignature`, `generalisedType` case `fn`) renders a zero-parameter function type as a bare `TsLean.JsResult ε R`, while `leanType` (types.ts, T-P2-38) and the emitted lambda use `Unit → TsLean.JsResult ε R`. The fix is in the generator; no claimed/in-progress/review task touches either file (T-P2-76 only measures externals.ts under Stryker, its touches are its own test files). The corpus External.lean has no zero-parameter callback, so it stays byte-identical.

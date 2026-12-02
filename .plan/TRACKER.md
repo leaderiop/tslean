@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 74 |
+| `todo` | 84 |
 | `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 265 |
 | `dropped` | 4 |
-| **total** | **351** |
+| **total** | **361** |
 
-Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 137, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -241,10 +241,10 @@ Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-66](phases/P2-translator/tasks/T-P2-66-stryker-pr-gate-ci.md) | Enforce the Stryker score gate per PR in CI (TSL_MUTATION=pr, DoD merge-gate 45) | process | S |  | T-P2-16, T-P2-63, T-P2-64, T-P2-65 |  | `todo` | — |
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
 | [T-P2-68](phases/P2-translator/tasks/T-P2-68-stryker-lean-probe-skip.md) | Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped | process | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-68 |
-| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
+| [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92 |  | `todo` | — |
 | [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `done` | wf33-impl-T-P2-70 |
 | [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `done` | wf35-impl-T-P2-71 |
-| [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker raise, area expr: expr.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-72 |
+| [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker, area expr: land the first in-process test file and the slice plan (re-scoped) | translate | S |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-72 |
 | [T-P2-73](phases/P2-translator/tasks/T-P2-73-stryker-translate-convert.md) | Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `done` | wf35-impl-T-P2-73 |
 | [T-P2-74](phases/P2-translator/tasks/T-P2-74-stryker-translate-stmt.md) | Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-74 |
 | [T-P2-75](phases/P2-translator/tasks/T-P2-75-stryker-translate-names.md) | Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-75 |
@@ -255,7 +255,17 @@ Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-80](phases/P2-translator/tasks/T-P2-80-union-narrowing-property-path.md) | A union value reached through a property path and narrowed there (`o.inner._tag === "Ok" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-81](phases/P2-translator/tasks/T-P2-81-optional-chain-tag-read.md) | An optional-chain read of a union's tag (`u?._tag === "Ok"`, `u?.success === true` on `U \| undefined`) is emitted as a projection on the `Option` that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-82](phases/P2-translator/tasks/T-P2-82-shared-member-variant-identity.md) | Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate | front | S |  | T-P6-14 |  | `todo` | — |
-| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
+| [T-P2-83](phases/P2-translator/tasks/T-P2-83-stryker-translate-expr-s01.md) | Translate Stryker raise, expr.ts slice s01: head: imports and helpers before `emitExprInner` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-84](phases/P2-translator/tasks/T-P2-84-stryker-translate-expr-s02.md) | Translate Stryker raise, expr.ts slice s02: `emitExprInner` up to `case "logic"` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-85](phases/P2-translator/tasks/T-P2-85-stryker-translate-expr-s03.md) | Translate Stryker raise, expr.ts slice s03: `emitExprInner` arms `logic` up to `call` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-86](phases/P2-translator/tasks/T-P2-86-stryker-translate-expr-s04.md) | Translate Stryker raise, expr.ts slice s04: `emitExprInner` arms `call` up to `spreadUpdate` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-87](phases/P2-translator/tasks/T-P2-87-stryker-translate-expr-s05.md) | Translate Stryker raise, expr.ts slice s05: `emitExprInner` arms from `spreadUpdate` to its end ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-88](phases/P2-translator/tasks/T-P2-88-stryker-translate-expr-s06.md) | Translate Stryker raise, expr.ts slice s06: record and spread helpers (`RecordDecl` … `truthiness`) ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-89](phases/P2-translator/tasks/T-P2-89-stryker-translate-expr-s07.md) | Translate Stryker raise, expr.ts slice s07: `thunkList` … `stringPart` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-90](phases/P2-translator/tasks/T-P2-90-stryker-translate-expr-s08.md) | Translate Stryker raise, expr.ts slice s08: `assertNoNestedOption` … before `typeTestDecision` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-91](phases/P2-translator/tasks/T-P2-91-stryker-translate-expr-s09.md) | Translate Stryker raise, expr.ts slice s09: `typeTestDecision`, `typeofUnionEquality` … before `emitOptionalChainCall` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-92](phases/P2-translator/tasks/T-P2-92-stryker-translate-expr-s10.md) | Translate Stryker raise, expr.ts slice s10: `emitOptionalChainCall` to the end of the file ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
 
