@@ -1624,8 +1624,8 @@ function comparedType(side: TsirExpr, ctx: DeclarationScope): TsirType {
   return declResolver(declsOf(ctx)).resolve(side.type)
 }
 
-/** `a === b` (or `!==`) when an operand is a union of primitive members, or an `Option` of one against a present value
- * (T-P6-08): IsStrictlyEqual (ECMA-262 §7.2.15) is `false` across kinds; within one kind a number compares by
+/** `a === b` (or `!==`) when an operand is a union of primitive members, or an `Option` of one against a present or an
+ * optional value (T-P6-08): IsStrictlyEqual (ECMA-262 §7.2.15) is `false` across kinds; within one kind a number compares by
  * `JsNum.strictEq` (`NaN` equals nothing, a `frac` is a model failure: the `num` relation's row), any other kind by
  * value. The test is one monadic binding, a `match` on each union operand's constructor. `undefined` when no operand
  * is such a union. */
@@ -1635,13 +1635,21 @@ function typeofUnionEquality(expr: Extract<TsirExpr, { readonly k: "eq" }>, l: E
   const rt = comparedType(expr.r, ctx)
   const unionIn = (t: TsirType): boolean => typeofUnionOf(t.k === "option" ? t.some : t, decls) !== undefined
   if (!unionIn(lt) && !unionIn(rt)) return undefined
-  if (lt.k === "option" && rt.k === "option") return refuse("TSL-E500", "`===` between two optional values of which one holds a union of primitive members has no emission")
   /** A pattern variable, or `_` where its arm does not read it (Lean's unused-variable linter). */
   const binder = (x: string, body: string): string => (new RegExp(`(?<![\\w'])${x}(?![\\w'])`).test(body) ? x : "_")
   /** The monadic `Bool` term comparing `a : at` with `b : bt`. */
   const compare = (a: string, at: TsirType, b: string, bt: TsirType): string => {
+    if (at.k === "option" && bt.k === "option") {
+      // Both optional: two present values compare as below; two absent values are equal only when they are the same
+      // nil (`undefined === undefined`, never `null === undefined`); one absent and one present are unequal.
+      if (at.none === "both" || bt.none === "both") throw new Error("ts-lean internal error: an option whose none is both null and undefined has no Lean carrier (the front-end refuses it, TSL-E123)")
+      const x = ctx.names.fresh("eqx")
+      const y = ctx.names.fresh("eqy")
+      const inner = compare(x, at.some, y, bt.some)
+      return `(match ${a}, ${b} with | some ${binder(x, inner)}, some ${binder(y, inner)} => ${inner} | none, none => pure ${at.none === bt.none} | _, _ => pure false)`
+    }
     if (at.k === "option" || bt.k === "option") {
-      // One side optional (the other is present, never nil: the nil cases are decided above): absent is unequal.
+      // One side optional, the other present (a nil literal is decided above): absent is unequal.
       const [o, ot, p, pt] = at.k === "option" ? [a, at, b, bt] : [b, bt as Extract<TsirType, { k: "option" }>, a, at]
       const x = ctx.names.fresh("eqx")
       const inner = o === a ? compare(x, ot.some, p, pt) : compare(p, pt, x, ot.some)

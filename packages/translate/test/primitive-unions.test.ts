@@ -16,7 +16,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/primitive-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/primitive-unions/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "SN" | "SB" | "SNB" | "NBig" | "optSN" | "SNs" | "Issue" | "Labelled"
+type Kind = "num" | "bool" | "str" | "SN" | "SB" | "SNB" | "NBig" | "optSN" | "nullSN" | "SNs" | "Issue" | "Labelled"
 
 interface Row {
   readonly fn: string
@@ -44,6 +44,11 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   noteFlag: { params: ["Labelled"], result: "bool" },
   pick: { params: ["bool"], result: "SNB" },
   optionalKind: { params: ["optSN"], result: "str" },
+  optionalNumber: { params: ["optSN"], result: "num" },
+  optionalIsOne: { params: ["optSN"], result: "bool" },
+  optionalIsNotOne: { params: ["optSN"], result: "bool" },
+  bothOptional: { params: ["optSN", "optSN"], result: "bool" },
+  nullOrOptional: { params: ["nullSN", "optSN"], result: "bool" },
   isA: { params: ["SN"], result: "bool" },
   sameValue: { params: ["SN", "SN"], result: "bool" },
   code: { params: ["SN"], result: "num" },
@@ -62,6 +67,8 @@ const REFUSED: Readonly<Record<string, string>> = {
 }
 
 const SN_VALUES: readonly (string | number)[] = ["a", "", "1", 0, 1, -7, Number.NaN, Number.POSITIVE_INFINITY]
+/** An optional `string | number`: absent, and a value of each kind that `=== 1` can and cannot match. */
+const OPT_SN_VALUES: readonly (string | number | undefined)[] = [undefined, 1, "1", Number.NaN, 0]
 const PATHS: readonly (readonly (string | number)[])[] = [[], ["a", 0, "b"], [1, 2], ["", ""]]
 const LABELLED: readonly Record<string, unknown>[] = [{ label: "x" }, { label: 3 }, { label: "", note: "n" }, { label: 0, note: true }, { label: 1, note: false }]
 
@@ -83,6 +90,11 @@ const ROWS: Row[] = [
   ...LABELLED.map((l) => ({ fn: "noteFlag", args: [l] })),
   ...[true, false].map((flag) => ({ fn: "pick", args: [flag] })),
   ...[undefined, "a", 1].map((x) => ({ fn: "optionalKind", args: [x] })),
+  ...OPT_SN_VALUES.map((x) => ({ fn: "optionalNumber", args: [x] })),
+  ...OPT_SN_VALUES.map((x) => ({ fn: "optionalIsOne", args: [x] })),
+  ...OPT_SN_VALUES.map((x) => ({ fn: "optionalIsNotOne", args: [x] })),
+  ...OPT_SN_VALUES.flatMap((a) => OPT_SN_VALUES.map((b) => ({ fn: "bothOptional", args: [a, b] }))),
+  ...[null, 1, "1", Number.NaN].flatMap((a) => OPT_SN_VALUES.map((b) => ({ fn: "nullOrOptional", args: [a, b] }))),
   ...SN_VALUES.map((x) => ({ fn: "isA", args: [x] })),
   ...SN_VALUES.flatMap((a) => ["a", "1", 1, Number.NaN].map((b) => ({ fn: "sameValue", args: [a, b] }))),
   ...["a", "b", "2", 2, 3, Number.NaN].map((x) => ({ fn: "code", args: [x] })),
@@ -137,6 +149,8 @@ function term(kind: Kind, v: unknown): string {
       return member("Sum_NumberOrBigint", v)
     case "optSN":
       return v === undefined ? "none" : `(some ${term("SN", v)})`
+    case "nullSN":
+      return v === null ? "none" : `(some ${term("SN", v)})`
     case "SNs":
       return `([${(v as unknown[]).map((x) => term("SN", x)).join(", ")}] : List Sum_StringOrNumber)`
     case "Issue": {

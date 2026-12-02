@@ -24,8 +24,10 @@ const SEED = 0x7e0f0608
 const CASES = 120
 
 /** The functions whose every input and output is a union of primitive members, or holds one. `isBig` (`number | bigint`)
- * is not among them: a `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1), so DRT does not run it (the last test). */
-const UNDER_TEST = ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "labelText", "noteFlag", "pick", "optionalKind", "isA", "sameValue", "code", "firstId", "literalMembers"]
+ * is not among them: a `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1), so DRT does not run it (the last test).
+ * Nor is `nullOrOptional`: an option whose none is `null` has no encoding either; its Node-vs-Lean rows are in
+ * `packages/translate/test/primitive-unions.test.ts`. */
+const UNDER_TEST = ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "labelText", "noteFlag", "pick", "optionalKind", "optionalNumber", "optionalIsOne", "optionalIsNotOne", "bothOptional", "isA", "sameValue", "code", "firstId", "literalMembers"]
 
 let dir = ""
 let module: TsirModule

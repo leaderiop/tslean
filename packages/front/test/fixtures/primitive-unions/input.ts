@@ -86,6 +86,30 @@ export function optionalKind(x?: string | number): string {
   return typeof x
 }
 
+// An optional union narrowed by `typeof`: the option is unwrapped, then the member extracted.
+export function optionalNumber(x?: string | number): number {
+  if (typeof x === "number") return x
+  return -1
+}
+
+// An optional union against a present value: absent is unequal.
+export function optionalIsOne(x?: string | number): boolean {
+  return x === 1
+}
+
+export function optionalIsNotOne(x?: string | number): boolean {
+  return x !== 1
+}
+
+// Two optional unions: absent equals absent of the same nil only (`undefined === undefined`, `null !== undefined`).
+export function bothOptional(x?: string | number, y?: string | number): boolean {
+  return x === y
+}
+
+export function nullOrOptional(x: string | number | null, y?: string | number): boolean {
+  return x !== y
+}
+
 export function literalMembers(x: "a" | "b" | number): string {
   return typeof x === "string" ? x : "n"
 }

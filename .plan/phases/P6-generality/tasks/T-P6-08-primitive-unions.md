@@ -3,7 +3,7 @@ id: T-P6-08
 title: "Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-08
 claimed_at: 2026-12-02T00:38:00Z
 size: M
@@ -229,3 +229,34 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - [ ] **F3 (test gap, R22).** A row for `typeof` narrowing of an optional LOCAL/parameter (`x?: string | number`, `if (typeof x === "number") return x`), through `narrow`'s `optionMember` branch; disabling it must fail (it currently only breaks Lean compilation of code no test emits).
   - [ ] **F4 (PROTOCOL §3 rule 4 / §6.3, record only).** The 03:40Z amendment added `packages/front/test/externals-params.test.ts`, which is also in the touches of claimed T-P3-10 (check-plan V9 warning); it is an ordinary test file (neither append-only nor a regenerated artifact) and the amendment does not flag it. Record it next to the qadi.json flag so the orchestrator orders the two merges (the later one rebases and re-applies its hunk). The `qadi.json` overlap (T-P3-10, T-P6-38) is likewise outside the closed D-11 regenerated class; it stays an orchestrator decision.
 - Next: after F1–F3 (and the F4 note), the re-review runs the finding tests and R16/R18/R22 again, then §9 step 5 solo (schema.ts, §7 exception (a)): rebase, R4 (TSIR goldens → Lean corpus → digest, both censuses), full gate once, merge.
+
+### 2026-12-02T03:40Z · wf33-impl-T-P6-08 · in-progress → review (review findings F1–F4)
+- Did:
+  - **F1 (R18), fixed by emission instead of the refusal.** `===`/`!==` between two optional values where one holds a union of primitive members is now emitted rather than refused TSL-E500 (`packages/translate/src/expr.ts` `typeofUnionEquality`, the `compare` both-option case). Two present values compare as before. Two absent values are equal only when both are the same nil (`undefined === undefined` is true, `null === undefined` is false). One absent and one present are unequal. An option whose none is `both` stays an internal error (TSL-E123 in the front end). This replaces deviation 4's refusal: it was the only reason a program with this shape did not translate, and the emitted match is the same IsStrictlyEqual table the existing different-nil option path uses. New fixture functions `bothOptional(x?, y?)` (`===`) and `nullOrOptional(x: string|number|null, y?)` (`!==`), with Node-vs-Lean rows on the 5×5 and 4×5 grids of {undefined/null, 1, "1", NaN, 0}.
+  - **F2 (R16).** New `optionalIsOne(x?: string|number)` (`x === 1`) and `optionalIsNotOne` (`x !== 1`), with rows undefined, 1, "1", NaN, 0.
+  - **F3 (R22).** New `optionalNumber(x?: string|number)` (`if (typeof x === "number") return x; return -1`), which goes through `narrow`'s `optionMember` branch, with the same rows.
+  - All five functions are in the front extraction list (`packages/front/test/primitive-unions.test.ts`) and in `SIGNATURES`/`ROWS` (`packages/translate/test/primitive-unions.test.ts`, new term kind `nullSN`). Four of them are in `UNDER_TEST` of `packages/cli/test/drt-primitive-unions.test.ts`. `nullOrOptional` is not: an option whose none is `null` has no tsl-value/0 encoding ("no oracle: an option whose none is null has no tsl-value/0 encoding"), so its Node-vs-Lean rows are its evidence.
+  - **F4 (record, for the orchestrator).** The 03:40Z amendment's `packages/front/test/externals-params.test.ts` is also in the touches of claimed T-P3-10. It is an ordinary test file, neither append-only nor a D-11 regenerated artifact. The `.reports/tsl/census/qadi.json` overlap (T-P3-10, T-P6-38) is also outside the closed D-11 class. The orchestrator orders the merges. For externals-params, whichever lands later rebases and re-applies its hunk: this task changes only the expected array-fallback listing of `...a: number[] | string[]`. For qadi.json, the later task re-runs `node --experimental-strip-types scripts/tsl-census.mjs`; it is never merged textually.
+- Tests (cwd worktree, TMPDIR=.tmp):
+  - `npx vitest run packages/translate/test/primitive-unions.test.ts packages/front/test/primitive-unions.test.ts`: exit 0, 8 passed.
+  - `npx vitest run packages/cli/test/drt-primitive-unions.test.ts`: exit 0, 2 passed (real oracle, 21 functions × 120 cases, 0 divergences, 0 harness).
+- Mutations (mutation → killing test; scratch script, the source restored after each):
+  - M1 both-option `none, none => pure <same nil>` → `pure false` → translate primitive-unions (`bothOptional(undefined, undefined)`); also cli drt-primitive-unions
+  - M2 same → `pure true` → translate primitive-unions (`nullOrOptional(null, undefined)`)
+  - M3 both-option mixed arm `_, _ => pure false` → `pure true` → translate primitive-unions
+  - M4 both-option branch removed → translate primitive-unions
+  - R16 one-sided `| none => pure false` → `pure true` → translate primitive-unions (`optionalIsOne(undefined)`); also cli drt-primitive-unions
+  - R22 `narrow` `optionMember` disabled → translate primitive-unions (`optionalNumber`, Lean type mismatch)
+  - R18-inverse: the old TSL-E500 refusal restored → translate primitive-unions
+  - Equivalent: the `none === "both"` internal-error throw (the front end refuses null with undefined, TSL-E123, pinned by `nullable`).
+  - Result: 7 run, 7 killed, 0 survivors.
+- Pre-review gate:
+  - `npx vitest run packages/translate`: exit 0, 1429/1429.
+  - `npx vitest run packages/front`: exit 0, 7366/7366.
+  - `npx vitest run packages/cli`: exit 0, 853/853, on the third run. The first two runs, with this diff, had 5 failures, all in `packages/cli/test/extract-internal-error.test.ts` (T-P6-34, exit 0 where 1 was expected: the `vi.mock`ed extractor was not the module `runExtract` used). That file passes alone (7/7). A run with this diff stashed passed 853/853, and the third run with the diff also passed 853/853. So the failure depends on file order (`vi.mock` under `isolate: false`, with vitest's results-cache ordering), not on this diff, which touches no extract code. Load was 14.6–17.1 (1-min). This is recorded for the orchestrator as a possible pre-existing order flake on main.
+  - tsir and drt are unchanged by this fix; their earlier suites stand.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one module at a time, for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus and 88-census-generality-fresh: each "all steps passed". The tree stayed clean.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0. It gave 5 warnings: the stale trackers on the branch, plus the active overlaps of F4 and spec/README.md with T-P2-70/T-P3-10.
+- `pnpm check` exits 0: deferred to §9 step 5 (solo; §7 exception (a), schema.ts, ran on the earlier tree).
+- Deviations: deviation 4 is superseded (see F1). The rest are unchanged.
+- Next (reviewer): re-run R16, R18 and R22. Then §9 step 5 solo: rebase, regenerate TSIR goldens → Lean corpus → digest and both censuses, run the full gate once, merge, with the F4 ordering.
