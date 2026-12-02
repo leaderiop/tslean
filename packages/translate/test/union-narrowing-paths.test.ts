@@ -107,6 +107,22 @@ describe("a union value narrowed through a property path is read through its var
     expect(emitted).not.toMatch(/\b(?:o|m)\.inner\.(?:data|error)\b|\bp\.mid\.inner\.(?:data|error)\b|\bh\.t\.value\b/)
   })
 
+  it("a path narrowed to another union's structurally identical variant record (T-P2-82, front) follows the rule of a local: projected through `tsAs_<tag>` exactly when the local is", async () => {
+    const { program } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+    const shared = program.modules.find((m) => m.path === `${DIR}/shared-member.ts`) as TsirModule
+    const emitted = moduleText(shared).join("\n")
+    const body = (fn: string): string => emitted.slice(emitted.indexOf(`def ${fn} `), emitted.indexOf("\ndef ", emitted.indexOf(`def ${fn} `) + 1))
+    // The control: the first union's own local is narrowed.
+    expect(body("localS")).toMatch(/Union_SX\.tsAs_A u\)/)
+    // The path read and the local read of the second union agree, whatever the front types the narrowed member at
+    // (today the first union's record, so neither is projected; once T-P2-82 lands, its own, so both are).
+    const local = /Union_NX\.tsAs_A u\)/.test(body("localN"))
+    const path = /Union_NX\.tsAs_A h\.inner\)/.test(body("pathN"))
+    expect(path).toBe(local)
+    // Never projected through the union the value is not declared at.
+    expect(body("pathN")).not.toMatch(/Union_SX\.tsAs_/)
+  })
+
   it("every row agrees with Node", { timeout: 600000 }, async () => {
     const mod = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
