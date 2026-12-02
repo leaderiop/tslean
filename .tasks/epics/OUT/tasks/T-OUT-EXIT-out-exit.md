@@ -3,9 +3,9 @@ id: T-OUT-EXIT
 title: "Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: OUT
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf34-impl-T-OUT-EXIT
+claimed_at: 2026-12-02T01:41:41Z
 size: S
 priority: normal
 depends_on: [T-OUT-01, T-OUT-02, T-OUT-03, T-OUT-04, T-OUT-05, T-OUT-06, T-OUT-07, T-OUT-08, T-OUT-09, T-OUT-10, T-OUT-11, T-OUT-12, T-OUT-13, T-OUT-14, T-OUT-15, T-OUT-16, T-OUT-17, T-OUT-18, T-OUT-19, T-OUT-20, T-OUT-21, T-OUT-22, T-OUT-23, T-OUT-24, T-OUT-25, T-OUT-26]
