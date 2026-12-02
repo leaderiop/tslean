@@ -195,6 +195,17 @@ describe("a binding initialiser is a value only when what it reaches is total an
     expect(outcomeOf("C", { constants: [constOf("C", callOf("f", lit(0)), 10)], functions: [f] })).toBe(`${FALLIBLE}it calls \`f\`, which writes into its parameters`)
   })
 
+  it("a library call with no facade form in a callee is named by its model; a pure facade form is judged by the reference run", () => {
+    const adapter = at(0, { k: "libCall", model: "lib:effect/Effect#runSync", form: null, receiver: null, args: [] })
+    expect(outcomeOf("C", { constants: [callerOf("f")], functions: [before("f", [ret(adapter)])] })).toBe(
+      `${FALLIBLE}it calls \`f\`, which uses the library call \`lib:effect/Effect#runSync\`, which has no facade form (it has no value Lean can compute)`,
+    )
+    const other = at(0, { k: "libCall", model: "lib:effect/Effect#runPromise", form: null, receiver: null, args: [] })
+    expect(outcomeOf("C", { constants: [callerOf("f")], functions: [before("f", [{ k: "expr", expr: adapter } as TsirStmt, ret(other)])] })).toContain("the library call `lib:effect/Effect#runSync`")
+    const floor = at(0, { k: "libCall", model: "lib:es/test#Math.floor", form: "Math.floor", receiver: null, args: [lit(2)] })
+    expect(outcomeOf("C", { constants: [callerOf("f")], functions: [before("f", [ret(floor)])] })).not.toContain("library call")
+  })
+
   it("an asynchronous callee", () => {
     expect(outcomeOf("C", { constants: [callerOf("f")], functions: [before("f", [ret(lit(1))], { async: true })] })).toBe(`${FALLIBLE}it calls \`f\`, which is asynchronous`)
   })
