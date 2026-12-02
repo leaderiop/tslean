@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 98 |
-| `claimed` | 5 |
+| `todo` | 97 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -252,7 +252,7 @@ Sizes: S = 140, M = 186, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-77](phases/P2-translator/tasks/T-P2-77-alias-pass-variant-order.md) | A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union | front | S |  | T-P2-62 |  | `done` | wf36-impl-T-P2-77 |
 | [T-P2-78](phases/P2-translator/tasks/T-P2-78-literal-named-like-alias.md) | A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value | front | S |  | T-P2-51 |  | `todo` | — |
 | [T-P2-79](phases/P2-translator/tasks/T-P2-79-union-tag-binder.md) | A union variant whose tag is `v` makes the emitted narrowing `\| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace | translate | S |  | — |  | `done` | wf36-impl-T-P2-79 |
-| [T-P2-80](phases/P2-translator/tasks/T-P2-80-union-narrowing-property-path.md) | A union value reached through a property path and narrowed there (`o.inner._tag === "Ok" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
+| [T-P2-80](phases/P2-translator/tasks/T-P2-80-union-narrowing-property-path.md) | A union value reached through a property path and narrowed there (`o.inner._tag === "Ok" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate | translate | S |  | T-P6-14 |  | `claimed` | wf37-impl-T-P2-80 |
 | [T-P2-81](phases/P2-translator/tasks/T-P2-81-optional-chain-tag-read.md) | An optional-chain read of a union's tag (`u?._tag === "Ok"`, `u?.success === true` on `U \| undefined`) is emitted as a projection on the `Option` that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-82](phases/P2-translator/tasks/T-P2-82-shared-member-variant-identity.md) | Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate | front | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-83](phases/P2-translator/tasks/T-P2-83-stryker-translate-expr-s01.md) | Translate Stryker raise, expr.ts slice s01: head: imports and helpers before `emitExprInner` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `todo` | — |

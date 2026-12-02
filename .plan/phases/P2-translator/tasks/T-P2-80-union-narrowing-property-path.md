@@ -3,9 +3,9 @@ id: T-P2-80
 title: "A union value reached through a property path and narrowed there (`o.inner._tag === \"Ok\" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf37-impl-T-P2-80
+claimed_at: 2026-12-02T23:01:45Z
 size: S
 priority: normal
 depends_on: [T-P6-14]
