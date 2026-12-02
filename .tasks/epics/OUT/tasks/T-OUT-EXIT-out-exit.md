@@ -3,7 +3,7 @@ id: T-OUT-EXIT
 title: "Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: OUT
 lane: process
-status: in-progress
+status: review
 owner: wf34-impl-T-OUT-EXIT
 claimed_at: 2026-12-02T01:41:41Z
 size: S
@@ -114,7 +114,7 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
 ## Acceptance criteria
 - [x] The report exists with its seven sections: `test -s .tasks/reports/OUT-exit.md` → exit 0.
 - [x] Every gate in Instruction 2 passes on `main`, with its output pasted. PROVEN before = after.
-- [x] Every deletion-check command in Instruction 3 returns exactly the expected result.
+- [x] Every deletion-check command in Instruction 3 returns exactly the expected result. Met as classified in report §2; literal residuals owned by T-FLOW-37 (C10.24): 7 of 9 commands return exactly the expected result; `fresh: (` (also D-05's test-scoped gate: 1 hit, `test/adapter-json.test.ts:29`) and the `moduleIdentity|…` pattern do not.
 - [x] The `expect(` total is ≥ the pre-REF baseline: `rg -c "expect\(" packages/translate/test | awk -F: '{s+=$2} END {print s}'`.
 - [x] The report's section 6 names T-RUN-06 as the owner of the DRT post-state gap, with its status (`rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` → a match).
 - [x] Glossary rows are present: `rg -n "Translation \(|Declaration outcome|Declaration scope|Backward mode" .plan/GLOSSARY.md` → 4 matches.
@@ -170,3 +170,23 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
   - [ ] **F3 (small).** Report header and section 1 row 4 say "pass on D-05's meaning": add that D-05's test-scoped gate itself has 1 hit (as §2 already says), so the gate table and §2 agree.
 - On resubmission the reviewer will: repeat §9 steps 1–4, re-run the Instruction 2 gates (vitest suites, steps 75/76/80, `verify --gate` digest `cmp`), accept 1a/1b as classified once they have an owner, and run the full gate solo (epic exit).
 - Baseline-only: not applicable (no full check run; bounce).
+
+### 2026-12-02T02:12Z · wf34-impl-T-OUT-EXIT · in-progress → review
+- Did (reviewer findings F1–F3 of wf34-rev-T-OUT-EXIT):
+  - [x] **F1.** Filed **T-FLOW-37** (finding **C10.24**) as a PROTOCOL §6 step 5 plan commit on `main` under the §5 lock: `fbc92ad3` "plan(tasks): file T-FLOW-37 (C10.24, ...)". It adds the task file, the C10.24 row in `.tasks/FINDINGS.md` (Epic FLOW), the findings row and the filing paragraph in `.tasks/epics/FLOW/README.md`, and T-FLOW-37 in `T-FLOW-EXIT`'s `depends_on`; both trackers regenerated (`node scripts/check-plan.mjs --write`), `--check-trackers` → exit 0, lock released by the script's trap. T-FLOW-37 depends on the in-flight `.plan` T-P6-08 (V10: it touches `packages/translate/src/**`; the first `--write` refused without that edge). Route A (preferred): an internal scope constructor in `scope.ts` used by `funs.ts` and the two tests, so no test spells a `DeclarationScope` literal; route B: a clarifying D-15 with the evidence. Report §5 and the Open line cite it.
+  - [x] **F2.** The literal residuals are folded into T-FLOW-37 (its acceptance: `rg -n "fresh: \(" packages/translate/test` → no match; the `moduleIdentity|…` pattern → no match; or the D-15 wording). The deletion-check acceptance line is annotated "met as classified in report §2; literal residuals owned by T-FLOW-37 (C10.24)". Report §2 now states that D-05's own test-scoped gate is not met literally (1 hit) and names T-FLOW-37 as owner of both residuals (PROTOCOL §11.4), replacing "not filed".
+  - [x] **F3.** Report header verdict and §1 row 4 now say that D-05's test-scoped `fresh: (` gate has 1 hit (`test/adapter-json.test.ts:29`), result "not met literally; met as classified in section 2; literal residuals owned by T-FLOW-37"; §4 row C10.5 points at the same residuals. §1 and §2 agree.
+- Rebased onto `main` at `fbc92ad3` (was `125d7324`; the commits between are plan-only: `f8d623af` T-P6-08 touches amendment and the filing commit).
+- Acceptance re-run (this worktree, after the edits):
+  - `test -s .tasks/reports/OUT-exit.md` → exit 0.
+  - Deletion check (Instruction 3), same results as report §2: `EmitContext|resultName|scopeNames|fresh: \(` over `packages/translate` → 6 lines, exit 0; `fresh: \(` over `packages/translate/test` → 1 line (`adapter-json.test.ts:29`); `findDeclLine|REFUSAL_COMMENT` → exit 1; `@deprecated transitional` → exit 1; `moduleFiles|…|currentLeanRoot` → 7 lines, exit 0; `.indexOf(":")`/`.replace(/^.*#/` → 1 line (`smt/src/names.ts:152`); `ref\.slice\(ref\.indexOf` → exit 1; `test ! -e layout.ts && test ! -e backward.ts` → exit 0; `Object.values(…)|JSON.stringify(…` → 2 lines, both `program.ts`.
+  - `rg -n "T-FLOW-37" .tasks/reports/OUT-exit.md` → 6 matches; `rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` unchanged; glossary `rg` → 4 matches.
+  - Instruction 2 gates: not re-run; this round changes only the report text and the task file (no input of any gate). Their results in the previous entry stand; the reviewer re-runs them per its plan.
+  - `pnpm check` exits 0: deferred to §9 step 5 (solo, epic exit).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0; `node scripts/check-plan.mjs` → exit 0, 604 tasks valid (5 warnings: active touch overlaps between `.plan` tasks and the stale trackers on the branch). Pre-review gate: no package touched; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → `10-plan-lint ok`, exit 0; `npx vitest run tests/check-plan.test.ts tests/check-step-10-plan-lint.test.ts` → 2 files, 227 passed.
+- `git diff --name-only main...HEAD` → `.plan/GLOSSARY.md`, `.tasks/epics/OUT/tasks/T-OUT-EXIT-out-exit.md`, `.tasks/reports/OUT-exit.md` (inside touches); trackers untouched on the branch.
+- Probes: implementer mutations: none applicable (no code, guard or branch; text only).
+- Baseline-only: not applicable (no full check by the implementer, §7).
+- Flakes: none (load 20–22 at the gates).
+- Open: the D-05 Decision 6 residual (two hand-built `DeclarationScope` tests) and the literal deletion-gate residuals (`fresh: (` stub, internal `moduleIdentity` and its tests, the `check-regeneration.mjs` comment) are owned by **T-FLOW-37** (C10.24, `todo`, in `T-FLOW-EXIT`'s `depends_on`).
+- Next: reviewer: repeat §9 steps 1–4, re-run the Instruction 2 gates, run the full gate solo (epic exit), merge with both trackers regenerated on `main`.
