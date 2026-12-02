@@ -141,3 +141,10 @@ export type NumberTag = { version: 1; a: string } | { version: 2; b: string }
 export function numberTag(v: NumberTag): string {
   return v.version === 1 ? v.a : v.b
 }
+
+// No discriminant: a conventional name (`_tag`, always tried first) that is optional in a member.
+export type OptionalConventional = { _tag: "a"; n: number } | { _tag?: "b" }
+
+export function optionalConventional(o: OptionalConventional): number {
+  return o._tag === "a" ? o.n : 0
+}

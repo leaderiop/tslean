@@ -87,11 +87,13 @@ describe("a union discriminated by any common literal-typed property maps to a t
 
   it("an optional tag, a repeated tag value, mixed string and boolean tags and a number-literal tag refuse TSL-E103, naming the property", async () => {
     const { status, diagnostics } = await extracted
-    for (const name of ["OptionalTag", "optionalTag", "DuplicateTag", "duplicateTag", "MixedTag", "mixedTag", "NumberTag", "numberTag"]) expect(status.get(name), name).toBe("refused")
+    for (const name of ["OptionalTag", "optionalTag", "DuplicateTag", "duplicateTag", "MixedTag", "mixedTag", "NumberTag", "numberTag", "OptionalConventional", "optionalConventional"]) expect(status.get(name), name).toBe("refused")
     const head = "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member) — "
     expect(refusalOf(diagnostics, 118)).toBe(`${head}\`state\` is optional in a member`)
     expect(refusalOf(diagnostics, 125)).toBe(`${head}\`state\` has the value "on" in two members`)
     expect(refusalOf(diagnostics, 132)).toBe(`${head}\`ok\` is a string literal in one member and a boolean literal in another`)
     expect(refusalOf(diagnostics, 139)).toBe(`${head}\`version\` is a number literal in a member, and a tag is a string or boolean literal`)
+    // A conventional name is tried even when it does not qualify; an optional one still is no tag.
+    expect(refusalOf(diagnostics, 146)).toBe(`${head}\`_tag\` is optional in a member`)
   })
 })
