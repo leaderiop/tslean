@@ -40,6 +40,10 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/tsir/test/schema.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
+  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/tsir/test/spread-calls.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
@@ -113,4 +117,7 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 ### 2026-12-02T02:10Z · wf33-impl-T-P6-08 · claimed (plan amendment, PROTOCOL §6.3, §8)
 - ccr: CCR-EL-276 reserved (next free: register high-water CCR-EL-274, reservations up to CCR-EL-275). The union form is a new TSIR declaration kind `typeofUnion`, so the schema version moves `tsir/0.6` → `tsir/0.7` (EL-COMP-005 §8) and its value encoding is specified in EL-COMP-009.
 - touches added: `packages/tsir/src/{schema,version,decls,value,groups}.ts` (the new declaration kind, its decoder checks, version bump, value codec and declaration-graph edges); `packages/tsir/test/{version.test.ts,sample.tsir.json,typeof-union.test.ts}` (the version range, the committed sample re-versioned, the kind's decoder and codec tests); `packages/drt/src/arbitrary.ts` and `packages/drt/test/typeof-union-arbitrary.test.ts` (DRT generates a member per case: Instruction 4); `packages/cli/test/drt-primitive-unions.test.ts` (the end-to-end DRT run against the built oracle); `spec/components/005-tsir-v0.md`, `spec/components/009-drt-encoding.md`, `spec/README.md` (the normative kind, its encoding, the CCR); regenerated artifacts `fixtures/golden/tsir/**`, `lean/TsLeanCorpus/**`, `packages/cli/test/golden/corpus.report.digest.json` and `.reports/tsl/verify/report.json` (the schema version every golden and report carries changes, §8 R1/R3).
+
+### 2026-12-02T02:45Z · wf33-impl-T-P6-08 · claimed (plan amendment, PROTOCOL §6.3)
+- touches added: `packages/tsir/test/schema.test.ts` and `packages/tsir/test/form-migration.test.ts` (their expected decoder messages spell the current version, `tsir/0.6 requires \`form\`` → `tsir/0.7`; the inventory test needs the committed sample to carry the new kind), `packages/tsir/test/generate-sample.mjs` (the sample generator gains one `typeofUnion` declaration, the schema/sample/spec change unit of EL-COMP-005 §8), `packages/tsir/test/spread-calls.test.ts` (the DRT generator's two `fc.oneof(...decl.members.map(` calls join the bounded variadic-combinator list: at most four members, one per `typeof` tag).
 
