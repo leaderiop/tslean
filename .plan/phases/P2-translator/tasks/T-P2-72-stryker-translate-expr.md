@@ -3,7 +3,7 @@ id: T-P2-72
 title: "Translate Stryker, area expr: land the first in-process test file and the slice plan (re-scoped)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf35-impl-T-P2-72
 claimed_at: 2026-12-02T05:23:22Z
 size: S
