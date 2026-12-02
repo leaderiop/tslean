@@ -3,7 +3,7 @@ id: T-FLOW-32
 title: "The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean | undefined`) lowers; and `n || p` tests a converted left operand at the type it landed at"
 phase: FLOW
 lane: translate
-status: review
+status: done
 owner: wf36-impl-T-FLOW-32
 claimed_at: "2026-12-02T15:25:21Z"
 size: S
@@ -69,7 +69,7 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
 - [x] `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` exits 0; on `main` the new rows fail.
 - [x] Mutations recorded: the `&&` constant arm `some true` → KILLED by `(false, *)`; arms swapped → KILLED; right-operand bindings before the test → KILLED by `shortAnd`; the decline restored → KILLED.
 - [x] The five `gen-*.mjs --check` generators exit 0; DRT `pr` 0 divergences.
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Pitfalls
@@ -180,3 +180,9 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
 - Not a solo exception (no §7 (a)/(b) path in the diff, not an exit task, `priority: normal`): `pnpm check` exits 0 is left to the merge train's full gate. baseline-only: n/a (no full check run by the reviewer).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T23:20Z · wf37-train-1 · review → done (merge train)
+- full gate: train wf37-train-1, `pnpm check` on the stack top b0632c24 (main c6ec02b7 + this branch, detached `../tsl-train-wf37-1`, started at load 21.98): 93 steps, 92 ok; vitest 13885 tests, 4 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests + 1 load flake, `packages/front/test/scale-sweep.test.ts` > "10,000 interfaces, each with an object literal of its record, are extracted within 20 s" (22.0 s in the gate; re-run alone with `-t`: passed, 15.0 s, load 40.30 / 38.42; §11 rule 10, a package this task does not touch). baseline-only: yes (plus the recorded flake).
+- R4: no regenerated artifact listed; nothing regenerated.
+- Main moved during the gate by c50f9f72 (plan-only: `.plan/**`, `.tasks/decisions/D-15-mutation-ledger.md`; no package, script or this task's file). §9 step 3 rule: rebased the branch onto c50f9f72 (clean; package diff identical to the gated tree), re-ran `node scripts/check-plan.mjs` → exit 0 (636 tasks valid; warnings: stale trackers on a branch).
+- Ticked "`pnpm check` exits 0" from this gate. status: done.
