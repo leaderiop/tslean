@@ -110,6 +110,10 @@ export function nullOrOptional(x: string | number | null, y?: string | number): 
   return x !== y
 }
 
+export function nullBoth(x: string | number | null, y: string | number | null): boolean {
+  return x === y
+}
+
 export function literalMembers(x: "a" | "b" | number): string {
   return typeof x === "string" ? x : "n"
 }

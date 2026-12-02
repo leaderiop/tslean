@@ -3,7 +3,7 @@ id: T-P6-08
 title: "Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-08
 claimed_at: 2026-12-02T00:38:00Z
 size: M
@@ -281,3 +281,20 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Findings (changes requested):
   - [ ] **F5 (soundness test gap, N1).** Add a fixture function comparing two `null`-options, e.g. `nullBoth(x: string | number | null, y: string | number | null): boolean { return x === y }` in `packages/front/test/fixtures/primitive-unions/input.ts`, to the front extraction list in `packages/front/test/primitive-unions.test.ts`, and to `SIGNATURES` (`params: ["nullSN", "nullSN"]`) and `ROWS` (grid {null, 1, "1", NaN}²) of `packages/translate/test/primitive-unions.test.ts` (not to the DRT UNDER_TEST: no tsl-value/0 form). Show N1 killed by it.
 - Next: re-review runs F5's rows and N1, then §9 step 5 solo (schema.ts, §7 exception (a)): rebase onto main (moved 2e511e64 → f9c7ed59), R4 (TSIR goldens → Lean corpus → digest, both censuses), full gate once, merge.
+
+### 2026-12-02T04:50Z · wf33-impl-T-P6-08 · in-progress → review (review finding F5)
+- Did:
+  - **F5 (N1).** New fixture function `nullBoth(x: string | number | null, y: string | number | null): boolean { return x === y }` in `packages/front/test/fixtures/primitive-unions/input.ts`, added to the front extraction list (`packages/front/test/primitive-unions.test.ts`) and to `SIGNATURES` (`params: ["nullSN", "nullSN"], result: "bool"`) and `ROWS` (grid {null, 1, "1", NaN}², 16 rows) of `packages/translate/test/primitive-unions.test.ts`. Not in DRT `UNDER_TEST`: a `null` option has no tsl-value/0 form. No source change.
+- Tests (cwd worktree, TMPDIR=.tmp):
+  - `npx vitest run packages/translate/test/primitive-unions.test.ts packages/front/test/primitive-unions.test.ts`: exit 0, 8 passed (unmutated code agrees with Node on all `nullBoth` rows).
+- Mutations (source restored after; `git diff packages/translate/src/expr.ts` empty):
+  - N1 `expr.ts:1649` `none, none => pure ${at.none === bt.none}` → `pure ${at.none === "undef" && bt.none === "undef"}` → killed by translate primitive-unions ("every row agrees with Node", `nullBoth none none`).
+- Pre-review gate (load 1-min 21.9 at start):
+  - `npx vitest run packages/translate`: exit 0, 1429/1429.
+  - `npx vitest run packages/front`: exit 0, 7366/7366.
+  - cli, tsir, drt untouched by this fix; their earlier suites stand.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time for 71-census-freshness, 72-tsir-goldens, 88-census-generality-fresh: each "all steps passed"; tree stayed clean.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0.
+- `pnpm check` exits 0: deferred to §9 step 5.
+- Deviations: none new.
+- Next (reviewer): re-run N1 and F5's rows, then §9 step 5 solo (rebase, R4, full gate once, merge with the F4 ordering).

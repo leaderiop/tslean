@@ -95,7 +95,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
 
   it("the census shapes and every kind-preserving use extract; the uses that need the kind refuse with their existing codes", async () => {
     const { codes } = await extracted
-    for (const fn of ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "castToString", "labelText", "noteFlag", "pick", "optionalKind", "optionalNumber", "optionalIsOne", "optionalIsNotOne", "bothOptional", "nullOrOptional", "literalMembers", "isA", "sameValue", "code", "firstId", "isBig", "onlyLiterals"]) {
+    for (const fn of ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "castToString", "labelText", "noteFlag", "pick", "optionalKind", "optionalNumber", "optionalIsOne", "optionalIsNotOne", "bothOptional", "nullOrOptional", "nullBoth", "literalMembers", "isA", "sameValue", "code", "firstId", "isBig", "onlyLiterals"]) {
       expect(codes.get(fn), fn).toEqual([])
     }
     // `forceType` itself: the union maps; what remains is the unmodelled ES global `String` (T-P6-18), not TSL-E103.
