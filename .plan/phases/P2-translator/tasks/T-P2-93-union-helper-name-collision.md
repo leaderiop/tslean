@@ -98,3 +98,31 @@ Found by T-P2-79 (wf36-impl-T-P2-79, 2026-12-02) while probing every name the un
 - Open: none.
 - Next: reviewer re-runs the test (needs `lake` + the built `TsLean`), `gen-corpus-lean --check`; full gate via the train.
 
+
+### 2026-12-02T22:40Z · wf37-rev-T-P2-93 · review → approved (train)
+- Verdict: **approved (train)**. Reviewer is not the implementer (wf37-impl-T-P2-93). Status stays `review`; the merge train runs the full gate and merges (§9.1). No solo exception: no §7 (a)/(b) diff (the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry), not an exit task, priority normal.
+- §9.1 diff review: the diff matches Deliverables (helper/ctor spelling in `unions.ts`, real-Lean test vs Node); Pitfall respected (no union is renamed unless a tag collides; corpus byte-identical). Every reader of a union constructor/helper name checked by grep: `convert.ts` (`ctorName`, `asFnName`), `expr.ts` (`asFnName`, `tagFnName`), `codec.ts` (now `ctorIdent`); `typeof-unions.ts` has fixed tags (out of scope); no other package spells `Union_X.<ctor>`. `mangleIdent` quotes with `«»` (same Lean name), so comparing raw spellings is sound. Files inside touches (+ the `SPAWNING_TESTS` hunk, §8). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+- Deviations judged: (1) `codec.ts` added under §6.3: necessary, reproduced (reviewer mutation R7 below: the codec naming the raw tag fails Lean); no active task lists `codec.ts` or `unions.ts` in touches (T-P2-76, claimed, scores `unions.ts` but touches only its own test files; its mutation tests should cover `unionSpelling`). Accepted. (2) derived names spelled apart in non-recursive unions too: harmless over-approximation (only that constructor's Lean name changes; the codec keeps the TS tag on the wire). Accepted. (3) test written after the fix: red on `main` reproduced independently (below). Accepted.
+- Acceptance (re-run, tree 14f33cda and rebased 992ca62b):
+  - `npx vitest run packages/translate/test/union-helper-names.test.ts` → exit 0, 5 passed
+  - red on main: `main`'s `unions.ts` + `codec.ts` swapped in → 4 failed, Lean `Union_TagFn.tsTag has already been declared`, `Union_AsPair.tsAs_x has already been declared`, `(kernel) constant has already been declared '…Union_Derived.rec'`
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 corpus files byte-identical
+  - `pnpm check` exits 0 → the merge train's full gate (§9.1)
+- Reviewer mutations (independent; focused test; all killed):
+  - R1 `_sizeOf_<n>_eq` suffix made mandatory → real-Lean measurement + Node rows
+  - R2 `below`/`brecOn` dropped from the set → emitted-text + measurement + Node rows
+  - R3 `fresh` `while` → `if` (one prime only) → unit rows
+  - R4 natural helper names not reserved in `taken` → unit rows
+  - R5 tag function never primed → emitted-text + Node rows (Lean)
+  - R6 narrowing never primed → unit rows + emitted-text + Node rows
+  - R7 codec names `mangleIdent(variantName(tag))` again → emitted-text + Node rows (Lean)
+  - R8 numbered derived names accept `0`/leading zero → measurement (`rec_0`, `rec_01` rows)
+  - Survivors: none. Implementer's claimed equivalents re-derived: binder scope over raw tags vs final ctors differ only on derived names and their primes, which no `v…`/`Option`/`some`/`none` equals.
+- Throwaway probe (deleted): a recursive (mutual, `List` nested) union with tags `tsTag`, `casesOn`, `tsAs_casesOn`, `casesOn'`, `tsAs_tsTag` → ctor `casesOn''`, tag fn `tsTag'`, narrowings `tsAs_tsTag'`, `tsAs_casesOn''`, `tsAs_tsAs_casesOn`, `tsAs_casesOn'`, `tsAs_tsAs_tsTag`; module elaborates in real Lean (helpers after `end`), codec arms match, a `#guard` over a function iterating the children agrees with the expected value. A `TSL-E512` refusal of an anonymous-to-named union conversion in that probe is identical on `main` (pre-existing, unrelated).
+- Rebase: `main` moved to c50f9f72 (plan-only: task files, D-15, trackers; no code); rebased cleanly onto it, HEAD 992ca62b before this entry. Code tree identical to 14f33cda (`git diff --stat 14f33cda 992ca62b -- packages scripts lean vitest.config.ts package.json pnpm-lock.yaml tests` → empty), so the pre-merge gate runs on 14f33cda stand for the rebased tree; cheap gates re-run after the rebase.
+- R4 (regenerated artifacts): the task lists none; corpus `--check` byte-identical on the rebased tree; no TSIR/digest input changed.
+- Pre-merge gate (§9 step 5): `npx vitest run packages/translate` → exit 0, 120 files, 2070 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → all steps passed. Load 1-min 27-56 during the runs.
+- Cheap gates (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0 (636 tasks valid; stale-tracker warning, by design on a branch); `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/union-helper-names.test.ts` → 12 passed.
+- Baseline-only: n/a (full gate is the train's).
+- Flakes: none.
+train: ready
