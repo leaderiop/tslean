@@ -156,6 +156,12 @@ describe("backwardCallee and writeBacksOf: what a call writes back", () => {
     expect(writeBacksOf(call("v:m.ts#bump", lit(0), index(lit(1), lit(0))), program)).toEqual([null, null])
   })
 
+  it("a local callee is never a backward callee, even when an index resolves its id to a backward function", () => {
+    const shadowing = programOf({ "l:bump": bump })
+    expect(backwardCallee("l:bump", shadowing)).toBeUndefined()
+    expect(writeBacksOf(call("l:bump", lit(0), v("l:o"), v("l:k")), shadowing)).toEqual([])
+  })
+
   it("a forward or local callee writes nothing back", () => {
     expect(writeBacksOf(call("v:m.ts#fwd", v("l:o")), program)).toEqual([])
     expect(writeBacksOf(call("l:bump", lit(0), v("l:o"), v("l:k")), program)).toEqual([])
@@ -207,6 +213,10 @@ describe("callsOf and placeRootId", () => {
     const place = { k: "index", base: { k: "field", base: at("l:o"), name: "a" }, index: lit(0) } as unknown as Place
     expect(placeRootId(place)).toBe("l:o")
   })
+
+  it("an unknown place kind is refused, not given a root", () => {
+    expect(() => placeRootId({ k: "nope" } as unknown as Place)).toThrow(/no emission for place "nope"/)
+  })
 })
 
 describe("refuseLateWriteLambdas: a throwing lambda built before a write to a mutated parameter", () => {
@@ -250,6 +260,10 @@ describe("refuseLateWriteLambdas: a throwing lambda built before a write to a mu
   it("a backward call that writes the parameter back is a write", () => {
     expect(() => check([expr(throwing()), expr(call("v:m.ts#bump", v("l:p")))])()).toThrow(TranslatorRefusal)
     expect(check([expr(throwing()), expr(call("v:m.ts#bump", lit(1)))])).not.toThrow()
+  })
+
+  it("a write-back made by a call nested in another call's argument is a write", () => {
+    expect(() => check([expr(throwing()), expr(call("v:m.ts#use", call("v:m.ts#bump", v("l:p"))))])()).toThrow(TranslatorRefusal)
   })
 
   it("a write in the same statement counts (the lambda may be called after it)", () => {
