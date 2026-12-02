@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { describe, expect, it } from "vitest"
 import {
   GENERALITY_GROUPS,
@@ -461,6 +462,35 @@ describe("the type-input line", () => {
 })
 
 describe("retired.md (the frozen 11abcc5b rows)", () => {
+  /**
+   * T-P6-40: the source of truth of `RETIRED` is the census committed at
+   * `11abcc5b`, read here from the local git history (`git show`, no network)
+   * rather than from a committed snapshot: a snapshot would be a second copy
+   * that one edit could change together with `RETIRED`, while a commit's
+   * content cannot change. The commit is spelled here, not read from
+   * `RETIRED.commit`, so a mutated commit field cannot move the source.
+   */
+  const SOURCE_COMMIT = "11abcc5b"
+  const censusAtSource = () =>
+    JSON.parse(execFileSync("git", ["show", `${SOURCE_COMMIT}:.reports/tsl/census/generality/census.json`], { encoding: "utf8" })) as {
+      censusVersion: string
+      summary: Record<string, unknown> & { codeRanking: unknown }
+      libraries: { name: string }[]
+    }
+
+  it("is the census of 11abcc5b whole: every field of every row, the summary without its ranking, nothing added (T-P6-40)", () => {
+    const census = censusAtSource()
+    const { codeRanking: _ranking, ...summary } = census.summary
+    expect(RETIRED).toStrictEqual({
+      commit: SOURCE_COMMIT,
+      censusVersion: census.censusVersion,
+      // The retired libraries are the libraries of that census that are no longer scored (D-13 §7).
+      retiredLibraries: census.libraries.map((row) => row.name).filter((name) => !GENERALITY_GROUPS.scored.includes(name)),
+      summary,
+      libraries: census.libraries,
+    })
+  })
+
   // Copied from `git show 11abcc5b:.reports/tsl/census/generality/report.md`.
   const AT_11ABCC5B = [
     "**TSL-C3 extraction rate: 3.08 %** (19 extracted / 617 declaration outcomes across 3 of 3 libraries). Translation of extracted values: 17/19 emitted (89.47 %), 2 refused by the translator; types: 4/16 emitted.",
