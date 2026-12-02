@@ -205,9 +205,11 @@ function declGraph(
         visit(decl.target)
         return
       case "typeofUnion": {
-        // The members are primitives and enums: the form refuses the union when one has no encoding (`bigint`).
+        // The members are primitives and enums: the form refuses the union when one has no encoding (`bigint`). An enum
+        // member is a declaration the member's generator ranks and builds.
         const form = codec.form({ k: "ref", decl: decl.id })
         if ("refused" in form) throw new TslValueError(form.refused, "$")
+        decl.members.forEach(visit)
         return
       }
       case "enum":

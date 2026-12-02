@@ -25,7 +25,7 @@ const CASES = 120
 
 /** The functions whose every input and output is a union of primitive members, or holds one. `isBig` (`number | bigint`)
  * is not among them: a `bigint` has no tsl-value/0 encoding (EL-COMP-009 §1), so DRT does not run it (the last test). */
-const UNDER_TEST = ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "labelText", "noteFlag", "pick", "optionalKind", "isA", "sameValue", "code", "firstId"]
+const UNDER_TEST = ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "labelText", "noteFlag", "pick", "optionalKind", "isA", "sameValue", "code", "firstId", "literalMembers"]
 
 let dir = ""
 let module: TsirModule

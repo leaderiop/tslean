@@ -11,6 +11,7 @@ import {
   TSIR_0_3,
   TSIR_0_4,
   TSIR_0_5,
+  TSIR_0_6,
   decodeTsirModule,
   decodeTsirProgram,
   encodeTsirProgram,
@@ -19,9 +20,10 @@ import {
 import type { TsirProgram } from "../src/index.ts"
 
 /* EL-COMP-005 §8 (CCR-EL-161, T-P0-59; CCR-EL-163, T-P0-58; CCR-EL-203, T-BLT-06): producers
- * write `tsir/0.6` (CCR-EL-239, T-CHK-25: the rest flag; before it `tsir/0.5`, CCR-EL-230, T-OUT-16: `TsirFunction.hoisted`; and
- * `tsir/0.4`, CCR-EL-235, T-P3-13: the assumption kind `exact`); decoders accept exactly `tsir/0.6`, `tsir/0.5`, `tsir/0.4`,
- * `tsir/0.3`, `tsir/0.2`, `tsir/0.1` and `tsir/0`, and refuse unknown versions and unknown keys at any depth. */
+ * write `tsir/0.7` (CCR-EL-276, T-P6-08: the declaration kind `typeofUnion`; before it `tsir/0.6`, CCR-EL-239, T-CHK-25: the
+ * rest flag; `tsir/0.5`, CCR-EL-230, T-OUT-16: `TsirFunction.hoisted`; and `tsir/0.4`, CCR-EL-235, T-P3-13: the assumption
+ * kind `exact`); decoders accept exactly `tsir/0.7`, `tsir/0.6`, `tsir/0.5`, `tsir/0.4`, `tsir/0.3`, `tsir/0.2`, `tsir/0.1`
+ * and `tsir/0`, and refuse unknown versions and unknown keys at any depth. */
 
 /** `value` without every `form` key (what a document of version <= 0.2 looks like). */
 function stripForms(value: unknown): unknown {
@@ -45,18 +47,18 @@ function stripHoisted<T>(value: T): T {
 }
 
 /** The committed sample (a current-version document) as a document of an older spelling: relabelled (the sample has no
- * rest parameter, so `tsir/0.6` and `tsir/0.5` differ by the spelling alone), without
+ * rest parameter and no `typeofUnion` declaration, so `tsir/0.7`, `tsir/0.6` and `tsir/0.5` differ by the spelling alone), without
  * `hoisted` (before `tsir/0.5`), with the kind `exact` written as the `cast` an older producer recorded (before `tsir/0.4`),
  * and (for `tsir/0.2` and older) without the forms a 0.2 document never carried. */
 function sampleAs(version: string): Record<string, unknown> {
   const doc = sample()
-  const exact = version === SCHEMA_VERSION || version === TSIR_0_5 || version === TSIR_0_4
+  const exact = version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4
   const modules = (doc.modules as Array<Record<string, unknown>>).map((m) => ({
-    ...(version === SCHEMA_VERSION || version === TSIR_0_5 ? m : stripHoisted(m)),
+    ...(version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 ? m : stripHoisted(m)),
     assumptions: (m.assumptions as Array<Record<string, unknown>>).map((a) => (a.k === "exact" && !exact ? { ...a, k: "cast" } : a)),
   }))
   const relabelled = { ...doc, schemaVersion: version, modules }
-  return version === TSIR_0_5 || version === TSIR_0_4 || version === TSIR_0_3 || version === SCHEMA_VERSION ? relabelled : (stripForms(relabelled) as Record<string, unknown>)
+  return version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4 || version === TSIR_0_3 || version === SCHEMA_VERSION ? relabelled : (stripForms(relabelled) as Record<string, unknown>)
 }
 
 const GOLDEN_DIR = new URL("../../../fixtures/golden/tsir/", import.meta.url)
@@ -83,20 +85,21 @@ function findNode(value: unknown, kind: string): Record<string, unknown> | undef
 }
 
 describe("TSIR version spelling", () => {
-  it("producers write tsir/0.6; the accepted range is exactly tsir/0.6, tsir/0.5, tsir/0.4, tsir/0.3, tsir/0.2, tsir/0.1 and tsir/0", () => {
-    expect(SCHEMA_VERSION).toBe("tsir/0.6")
+  it("producers write tsir/0.7; the accepted range is exactly tsir/0.7, tsir/0.6, tsir/0.5, tsir/0.4, tsir/0.3, tsir/0.2, tsir/0.1 and tsir/0", () => {
+    expect(SCHEMA_VERSION).toBe("tsir/0.7")
+    expect(TSIR_0_6).toBe("tsir/0.6")
     expect(TSIR_0_5).toBe("tsir/0.5")
     expect(TSIR_0_4).toBe("tsir/0.4")
     expect(TSIR_0_3).toBe("tsir/0.3")
     expect(TSIR_0_2).toBe("tsir/0.2")
     expect(TSIR_0_1).toBe("tsir/0.1")
     expect(TSIR_0).toBe("tsir/0")
-    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.6", "tsir/0.5", "tsir/0.4", "tsir/0.3", "tsir/0.2", "tsir/0.1", "tsir/0"])
+    expect([...ACCEPTED_SCHEMA_VERSIONS]).toEqual(["tsir/0.7", "tsir/0.6", "tsir/0.5", "tsir/0.4", "tsir/0.3", "tsir/0.2", "tsir/0.1", "tsir/0"])
   })
 
-  it("the committed sample is a tsir/0.6 document with a numbered local id", () => {
-    expect(sample().schemaVersion).toBe("tsir/0.6")
-    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.6")
+  it("the committed sample is a tsir/0.7 document with a numbered local id", () => {
+    expect(sample().schemaVersion).toBe("tsir/0.7")
+    expect(decodeTsirProgram(sample()).schemaVersion).toBe("tsir/0.7")
     expect(JSON.stringify(sample())).toContain('"l:x#2"')
   })
 
@@ -106,7 +109,7 @@ describe("TSIR version spelling", () => {
 })
 
 describe("unknown versions are refused", () => {
-  it.each(["tsir/0.7", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
+  it.each(["tsir/0.8", "tsir/1", "tsir/0.1.0", "tsir/00", "TSIR/0.1", "", 0, null])("refuses schemaVersion %j", (version) => {
     expect(() => decodeTsirProgram({ ...sample(), schemaVersion: version })).toThrow(/unsupported TSIR schema version/)
   })
 
@@ -117,7 +120,7 @@ describe("unknown versions are refused", () => {
 
   it("refuses a module decoded under an unknown version", () => {
     const module = (sample().modules as unknown[])[0]
-    expect(() => decodeTsirModule("tsir/0.7", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.7"/)
+    expect(() => decodeTsirModule("tsir/0.8", module)).toThrow(/unsupported TSIR schema version "tsir\/0\.8"/)
     expect(() => decodeTsirModule(undefined, module)).toThrow(/unsupported TSIR schema version/)
   })
 })
@@ -178,7 +181,7 @@ describe("unknown keys are refused, never dropped", () => {
   })
 })
 
-describe("tsir/0.2, tsir/0.1 and tsir/0 are read losslessly as tsir/0.6", () => {
+describe("tsir/0.2, tsir/0.1 and tsir/0 are read losslessly as tsir/0.7", () => {
   it.each([TSIR_0_2, TSIR_0_1, TSIR_0])("a %s document decodes, gains the derived libCall.form, and re-encodes to the same document otherwise", (version) => {
     const doc = sampleAs(version)
     const decoded = decodeTsirProgram(doc)
@@ -225,13 +228,13 @@ describe("tsir/0.2, tsir/0.1 and tsir/0 are read losslessly as tsir/0.6", () => 
     const legacyAsCurrent = decodeTsirModule(SCHEMA_VERSION, legacy)
     const stripped = stripForms(legacy)
     for (const version of [TSIR_0_2, TSIR_0_1, TSIR_0]) expect(decodeTsirModule(version, stripped, { types: allGoldenTypes })).toEqual(legacyAsCurrent)
-    for (const version of [TSIR_0_5, TSIR_0_4, TSIR_0_3]) expect(decodeTsirModule(version, legacy)).toEqual(legacyAsCurrent)
+    for (const version of [TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3]) expect(decodeTsirModule(version, legacy)).toEqual(legacyAsCurrent)
     // Only the declared functions differ between the two readings: `hoisted: true`, on every function the golden states it for.
     expect(asCurrent.functions.map((f) => ({ ...f, hoisted: undefined }))).toEqual(legacyAsCurrent.functions.map((f) => ({ ...f, hoisted: undefined })))
   })
 })
 
-describe("tsir/0.3 is read losslessly as tsir/0.6 (T-P3-13)", () => {
+describe("tsir/0.3 is read losslessly as tsir/0.7 (T-P3-13)", () => {
   it("a tsir/0.3 document keeps its forms, its version and its bytes, and its `cast` boundary stays a cast", () => {
     const doc = sampleAs(TSIR_0_3)
     const decoded = decodeTsirProgram(doc)
@@ -290,7 +293,7 @@ describe("the assumption kind exact belongs to tsir/0.4 (T-P3-13)", () => {
   })
 })
 
-describe("tsir/0.4 is read losslessly as tsir/0.6, a function is not hoisted in it (T-OUT-16, CCR-EL-230)", () => {
+describe("tsir/0.4 is read losslessly as tsir/0.7, a function is not hoisted in it (T-OUT-16, CCR-EL-230)", () => {
   const withHoisted = (version: string, value: unknown): Record<string, unknown> => {
     const doc = sampleAs(version)
     ;(((doc["modules"] as Array<Record<string, unknown>>)[0]!["functions"] as Array<Record<string, unknown>>)[0]!)["hoisted"] = value
