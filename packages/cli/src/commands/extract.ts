@@ -68,7 +68,14 @@ Exit codes:
   2  project refused (ill-typed: TSL-E001; strict missing: TSL-E002;
      bad options), with the located diagnostics; nothing written`
 
-export async function runExtract(argv: readonly string[]): Promise<number> {
+/** What `runExtract` takes from outside: the type-valid extractor of the run. Default: the pipeline's
+ * {@link extractTypeValid}. A test seam: it lets a test make the extraction fail or return a forged result without a
+ * module mock, which the shared module cache of an `isolate: false` worker would not reliably apply (T-P6-39). */
+export interface ExtractDeps {
+  readonly extract?: typeof extractTypeValid
+}
+
+export async function runExtract(argv: readonly string[], deps: ExtractDeps = {}): Promise<number> {
   const args = parseExtractArgs(argv)
   if (args.help) {
     console.log(EXTRACT_HELP)
@@ -86,7 +93,7 @@ export async function runExtract(argv: readonly string[]): Promise<number> {
   let result
   let manifest
   try {
-    result = await extractTypeValid(tsconfigPath, repoRoot)
+    result = await (deps.extract ?? extractTypeValid)(tsconfigPath, repoRoot)
     manifest = tsirGoldenFiles(result, { prefix: "", source: tsconfigPath, scope: "." }).files["manifest.json"]!
   } catch (error) {
     if (error instanceof ProjectRefused) {
