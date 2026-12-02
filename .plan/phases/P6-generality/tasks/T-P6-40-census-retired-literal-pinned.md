@@ -3,7 +3,7 @@ id: T-P6-40
 title: "The frozen RETIRED census rows are pinned whole by a test (fields no rendered row shows can change silently today)"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf33-impl-T-P6-40
 claimed_at: 2026-12-02T00:38:01Z
 size: S
