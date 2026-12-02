@@ -3,7 +3,7 @@ id: T-P2-73
 title: "Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf35-impl-T-P2-73
 claimed_at: 2026-12-02T07:01:04Z
 size: M
@@ -40,7 +40,7 @@ ccr: null
 - [x] the narrowed run exits 0; cite score, Ignored count, and the report path
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -125,3 +125,8 @@ ccr: null
 - baseline-only: n/a (no full gate in this review; train).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T13:25Z · wf35-train-3 · review → done
+- Merge train wf35-train-3 (§9.1), carrying T-P2-73 alone; boarded at 438ec1d1 on main eaf10890 (`.git/tsl-train`). Stack: detached worktree `../tsl-train-wf35-3`, fast-forward of the branch onto main (already based on it); no conflict. R4: no regenerated artifact listed or changed, nothing regenerated.
+- full gate: train wf35-train-3, `pnpm check` on 438ec1d1 → exit 1, baseline-and-flake-only: 13753 tests, 6 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` (baseline) + 3 load flakes outside the train's diff, each re-run alone once and green (§11 rule 10): `packages/front/test/scale-sweep.test.ts` "20,000 interfaces … within 20 s" (38838 ms) and "10,000 interfaces … within 20 s" (40479 ms) → alone 11 passed (load 34.90 58.00 68.96); `packages/cli/test/drt-gate.test.ts` "leakyExit (shared worker, 3 cases)" (no fault seen) → alone 2 passed (load 33.09 51.10 65.53). Load during the gate 52–123 (1-min). Every other step passed. The diff adds only three in-process `packages/translate/test/mutation-convert*.test.ts` files, which cannot reach `packages/front` or `packages/cli`.
+- main did not move during the gate (eaf10890). Ticked "`pnpm check` exits 0" from this run; status done.
