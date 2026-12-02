@@ -1102,6 +1102,11 @@ function literalValue(ctx: TypeMapContext, type: CheckerType): string | number |
   return typeof value === "number" || typeof value === "boolean" ? value : undefined
 }
 
+/** A number literal type that is not a member of a TypeScript `enum` (T-P6-21). */
+function numberLiteralMember(ctx: TypeMapContext, type: CheckerType): boolean {
+  return !ctx.adapter.typeFacts(type).has("enum") && typeof literalValue(ctx, type) === "number"
+}
+
 function literalParts(ctx: TypeMapContext, parts: readonly CheckerType[]): readonly (string | number | boolean)[] | undefined {
   const values: (string | number | boolean)[] = []
   for (const part of parts) {
@@ -1624,6 +1629,12 @@ function mapUnion(
   const typeofUnion = mapTypeofUnion(ctx, rest, at, depth)
   if (typeofUnion !== undefined) return typeofUnion
 
+  // T-P6-21: a union of number literal types (`1 | -1 | 0`, the inferred result of a comparator; with `number` among
+  // them the checker has already reduced it to `number`) is the number model: every member is a `JsNum` value
+  // (ADR-EL-008), and the refinement dropped is what a proof re-derives from the body. Not an enum, so arithmetic on it
+  // (`-cmp(a, b)`) keeps its number meaning. A member of a TypeScript `enum` keeps the enum's rules.
+  if (rest.every((p) => numberLiteralMember(ctx, p))) return { k: "num" }
+
   const literals = literalParts(ctx, rest)
   if (literals !== undefined) {
     // `boolean` surfaces as the literal union `true | false` on this
@@ -1710,6 +1721,9 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   for (const tag of TYPEOF_TAGS) {
     const group = groups.get(tag)
     if (group === undefined) continue
+    // T-P6-21 maps a union of number literals alone to `number`; as the number member of a union of primitive kinds
+    // (`"a" | 1 | 2`, `true | 1 | 2`) it keeps its refusal: that union's number member is `number` or one literal.
+    if (tag === "number" && group.length > 1) return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
     const member = group.length === 1 ? mapType(ctx, group[0]!, at, depth + 1) : mapUnion(ctx, group, at, depth + 1)
     if (isDiagnostic(member)) return member
     const isEnum = (id: TypeId): boolean => caches(ctx).decls.get(id)?.k === "enum"
