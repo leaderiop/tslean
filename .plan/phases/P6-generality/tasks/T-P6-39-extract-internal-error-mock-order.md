@@ -3,7 +3,7 @@ id: T-P6-39
 title: "extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false"
 phase: P6
 lane: process
-status: claimed
+status: in-progress
 owner: wf33-impl-T-P6-39
 claimed_at: "2026-12-02T00:37:59Z"
 size: S
@@ -11,6 +11,7 @@ priority: normal
 depends_on: []
 human_gate: null
 touches:
+  - "packages/cli/src/commands/extract.ts"
   - "packages/cli/test/extract-internal-error.test.ts"
 kpis: []
 adrs: []
@@ -44,3 +45,6 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
 
 ### 2026-12-02 · orchestrator · created
 - From T-P6-29's review (non-blocking finding 2).
+
+### 2026-12-02T00:45Z · wf33-impl-T-P6-39 · claimed → in-progress
+- Touches amended (§6.3): `packages/cli/src/commands/extract.ts`, for an explicit extractor seam on `runExtract` (the shape of `runVerify(argv, deps)` and `runReport(argv, combine)`), so the test injects the failure instead of relying on `vi.mock` reaching a module cache another file of the same worker may already have filled. No other claimed/in-progress/review task touches that file (checked on main at claim time).
