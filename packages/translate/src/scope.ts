@@ -1,15 +1,20 @@
-import type { DeclFlows, TsirType } from "@ts-lean/tsir"
+import { constantFlows, functionFlows } from "@ts-lean/tsir"
+import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
+import type { DeclFlows, ProgramFlowContext, TsirConst, TsirFunction, TsirType } from "@ts-lean/tsir"
 import type { DeclarationNames, LeanNames } from "./lean-names.ts"
 import type { ProgramIndex } from "./program.ts"
+import { backwardModeOf, callsOf, placeRootId, writeBacksOf } from "./backward-mode.ts"
 import type { BackwardState } from "./backward-mode.ts"
+import { leanType } from "./types.ts"
 
 /** Everything the emission of ONE declaration (a function or a module constant) reads (D-05 Decision 6).
  *
  * Internal to the translator: never exported from the package. Every field is required, so an emission
  * cannot silently fall back to a default (a scope without the program made every callee local and
- * unqualified, with no error). The only producers are `funs.ts` (`emitFunction`, `emitConstant`), which
- * build it from the program and the declaration's names; a lambda's scope is its enclosing scope with its
- * own `locals` and `resultType`. No test builds one: they go through `translate()`. */
+ * unqualified, with no error). The only constructor is {@link declarationScope}, which derives every field from
+ * the program and the declaration's names; `funs.ts` (`emitFunction`, `emitConstant`) calls it, and a lambda's
+ * scope is its enclosing scope with its own `locals` and `resultType`. No test builds one by hand (T-FLOW-37):
+ * a test goes through `translate()`, or asks {@link declarationScope} for the scope of a probe declaration. */
 export interface DeclarationScope {
   /** The reference graph and facts of the whole program (the types, constants and signatures it declares). */
   readonly program: ProgramIndex
@@ -39,4 +44,87 @@ export interface DeclarationScope {
    * converts a value to the target of its site, once (`convert.ts`). Built over the declaration's emission source
    * (`names.source`), whose nodes are the ones emitted. */
   readonly flows: DeclFlows
+}
+
+/** What a function's `JsResult` is parameterised by: `generic` (the function never throws: `{ε : Type}`), `opaque`
+ * (`TsLean.TslValue`: the thrown value has no declared type) or the declared thrown type. */
+export type ErrorType = "generic" | "opaque" | { readonly declared: TsirType }
+
+/** The error type of `fn`: the thrown type when it throws a declared record (`ref`), `opaque` (`TsLean.TslValue`) for
+ * an opaque thrown value (the front-end could not name it) or for a function that throws only because it calls (or
+ * reads) a thrower, and `generic` when it never throws: it is emitted generic in `{ε : Type}`, so it composes with
+ * every caller's error type (an `Empty` fixed at the definition would not unify with a throwing caller's `ε`).
+ *
+ * The front-end's effect summary is intraprocedural (a caller of a throwing function can still have `throws: null`),
+ * so `fixed` is the PROGRAM's closure (`ProgramIndex.fixedError`), across modules (T-P2-55). It also holds for a
+ * function that reads a function value out of a record field, or writes one into it: a record shape is a plain
+ * `structure` with no `ε`, so the field is `_ → JsResult TslValue _` and only a `TslValue`-typed function meets it
+ * (T-OUT-11). */
+export function errorTypeOf(fn: TsirFunction, fixed: boolean, meetsField = false): ErrorType {
+  if (meetsField) return "opaque"
+  if (fn.throws === null) return fixed ? "opaque" : "generic"
+  if (fn.throws.k === "ref") return { declared: fn.throws }
+  return "opaque"
+}
+
+/** The Lean text of an error type (`null`: generic). */
+function errorTypeText(kind: ErrorType, program: ProgramIndex, lean: LeanNames): string | null {
+  if (kind === "generic") return null
+  if (kind === "opaque") return "TsLean.TslValue"
+  return leanType(kind.declared, { decls: program.facts.types, names: lean })
+}
+
+/** The ids of the locals a call of a backward function writes back to anywhere in `fn` (lambdas included): the
+ * caller's `let mut`s ({@link DeclarationScope.writtenBack}). */
+export function writtenBackOf(fn: TsirFunction, program: ProgramIndex): Set<string> {
+  const writtenBack = new Set<string>()
+  for (const call of callsOf(fn.body, true)) {
+    for (const place of writeBacksOf(call, program)) if (place !== null) writtenBack.add(placeRootId(place))
+  }
+  return writtenBack
+}
+
+/** The one constructor of a {@link DeclarationScope} (T-FLOW-37, D-05 Decision 6): every field is derived from the
+ * program, the speller and the declaration's names (`names.source` is the function or constant emitted), so no caller
+ * can leave one out or set it inconsistently.
+ *
+ * - A function: its error type (`errorTypeOf` over the program's closure), its mode (`backwardModeOf`: in backward
+ *   mode the throw channel carries the mutated parameters' post-state, `E × P`), the locals its backward calls write
+ *   back to, its declared thrown type, its result type and its flow sites.
+ * - A module constant: `ε`, or `TsLean.TslValue` when it meets a function-typed record field (T-OUT-11); forward; a
+ *   `void` result (a constant has no enclosing function to `return` from); its flow sites.
+ *
+ * It reads `names` but hands out no fresh name, so building the scope does not move the declaration's fresh supply.
+ * A function whose mode is refused is the caller's to refuse first (`emitFunction`); here it is read as forward. */
+export function declarationScope(names: DeclarationNames, program: ProgramIndex, lean: LeanNames, flowContext: ProgramFlowContext): DeclarationScope {
+  const source = names.source
+  if (!("params" in source)) {
+    const constant = source as TsirConst
+    const errName = program.fixedError(constant.id as string) ? "TsLean.TslValue" : "ε"
+    return { program, lean, names, errName, backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(constant, flowContext, BUILTIN_FLOW_FACTS) }
+  }
+  const fn = source as TsirFunction
+  const mode = backwardModeOf(fn)
+  const mutated = mode.k === "backward" ? mode.mutated : []
+  const writtenBack = writtenBackOf(fn, program)
+  const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
+  const errorType = errorTypeText(kind, program, lean)
+  // Backward mode: the throw channel carries the parameters' post-state, `E × P`, and the result is `R × P`.
+  const postType = mutated
+    .map((id) => leanType(fn.params.find((p) => String(p.id) === id)!.type, { decls: program.facts.types, names: lean, err: errorType ?? "ε" }))
+    .map((t) => (/\s/.test(t) ? `(${t})` : t))
+    .join(" × ")
+  const backward: BackwardState | null = mode.k === "backward" ? { mutated, errBase: errorType ?? "ε", postType, returns: true } : null
+  return {
+    program,
+    lean,
+    names,
+    errName: backward === null ? (errorType ?? "ε") : `(${errorType ?? "ε"} × ${postType})`,
+    backward,
+    writtenBack,
+    thrownType: typeof kind === "object" ? kind.declared : null,
+    resultType: fn.result,
+    locals: new Map(),
+    flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
+  }
 }

@@ -1,6 +1,6 @@
-import { constantFlows, exprParts, functionFlows, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
-import { BUILTIN_FLOW_FACTS, FORM_IDS } from "@ts-lean/tsir/builtins"
-import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { exprParts, stmtParts, walkExpr, walkStmts } from "@ts-lean/tsir"
+import { FORM_IDS } from "@ts-lean/tsir/builtins"
+import type { ProgramFlowContext, TsirConst, TsirExpr, TsirFunction, TsirModule, TsirPart, TsirStmt } from "@ts-lean/tsir"
 import { completesNormally, emitStmts, unreachableEnd } from "./stmt.ts"
 import { emitExpr, tyOf } from "./expr.ts"
 import { print } from "./print.ts"
@@ -9,10 +9,10 @@ import { leanType } from "./types.ts"
 import type { ProgramIndex } from "./program.ts"
 import { assignedOuterLocals } from "./loops.ts"
 import type { LeanNames } from "./lean-names.ts"
-import type { DeclarationScope } from "./scope.ts"
+import { declarationScope, errorTypeOf, writtenBackOf } from "./scope.ts"
+import type { ErrorType } from "./scope.ts"
 import { refuse } from "./refusal.ts"
-import { backwardModeOf, callsOf, placeRootId, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
-import type { BackwardState } from "./backward-mode.ts"
+import { backwardModeOf, postTerm, refuseLateWriteLambdas, writeBacksOf } from "./backward-mode.ts"
 import { isNilType, isOptionType } from "./types.ts"
 import { checkConstant } from "./model-run.ts"
 
@@ -30,9 +30,9 @@ import { checkConstant } from "./model-run.ts"
  * assembled from them is `translation.ts`'s: this file builds the
  * {@link DeclarationScope} of a declaration and emits it. */
 
-/** What a function's `JsResult` is parameterised by: `generic` (the function never throws: `{ε : Type}`), `opaque`
- * (`TsLean.TslValue`: the thrown value has no declared type) or the declared thrown type. */
-export type ErrorType = "generic" | "opaque" | { readonly declared: TsirType }
+/** Re-exported from `scope.ts`, where the scope constructor reads them. */
+export { errorTypeOf }
+export type { ErrorType }
 
 export interface FunctionEmission {
   readonly name: string
@@ -51,30 +51,6 @@ export interface ConstantEmission {
   readonly lines: readonly string[]
   /** The names the declaration's supply handed out, in order. */
   readonly invented: readonly string[]
-}
-
-/** The error type of `fn`: the thrown type when it throws a declared record (`ref`), `opaque` (`TsLean.TslValue`) for
- * an opaque thrown value (the front-end could not name it) or for a function that throws only because it calls (or
- * reads) a thrower, and `generic` when it never throws: it is emitted generic in `{ε : Type}`, so it composes with
- * every caller's error type (an `Empty` fixed at the definition would not unify with a throwing caller's `ε`).
- *
- * The front-end's effect summary is intraprocedural (a caller of a throwing function can still have `throws: null`),
- * so `fixed` is the PROGRAM's closure (`ProgramIndex.fixedError`), across modules (T-P2-55). It also holds for a
- * function that reads a function value out of a record field, or writes one into it: a record shape is a plain
- * `structure` with no `ε`, so the field is `_ → JsResult TslValue _` and only a `TslValue`-typed function meets it
- * (T-OUT-11). */
-export function errorTypeOf(fn: TsirFunction, fixed: boolean, meetsField = false): ErrorType {
-  if (meetsField) return "opaque"
-  if (fn.throws === null) return fixed ? "opaque" : "generic"
-  if (fn.throws.k === "ref") return { declared: fn.throws }
-  return "opaque"
-}
-
-/** The Lean text of an error type (`null`: generic). */
-function errorTypeText(kind: ErrorType, program: ProgramIndex, lean: LeanNames): string | null {
-  if (kind === "generic") return null
-  if (kind === "opaque") return "TsLean.TslValue"
-  return leanType(kind.declared, { decls: program.facts.types, names: lean })
 }
 
 /** Emit one function. Recursive functions (self or mutual) carry the
@@ -97,10 +73,7 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   if (mode.k === "backward") refuseLateWriteLambdas(fn, mutated, program)
   // The locals a call of a backward function writes back to (the caller's `let mut`s), and the parameters among them:
   // a parameter the function writes back to but does not return would lose the update to its own caller.
-  const writtenBack = new Set<string>()
-  for (const call of callsOf(fn.body, true)) {
-    for (const place of writeBacksOf(call, program)) if (place !== null) writtenBack.add(placeRootId(place))
-  }
+  const writtenBack = writtenBackOf(fn, program)
   for (const p of fn.params) {
     if (writtenBack.has(String(p.id)) && !mutated.includes(String(p.id))) {
       refuse("TSL-E501", `passes its parameter \`${p.name}\` (${String(p.id)}) at a mutated position of a backward function, but is not itself a backward function over it: the update would not reach its caller (spec 007 §4)`)
@@ -112,38 +85,20 @@ export function emitFunction(source: TsirFunction, recursive: boolean, program: 
   const paramNames = new Set(fn.params.map((p) => names.local(String(p.id)) || p.name))
   const reassigned = assignedOuterLocals(fn.body, names.local, (call) => writeBacksOf(call, program)).filter((name) => paramNames.has(name))
   const mutatedNames = mutated.map((id) => names.local(id) || fn.params.find((p) => String(p.id) === id)!.name)
-  const locals = new Map<string, TsirType>()
-  const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
-  const errorType = errorTypeText(kind, program, lean)
-  // Backward mode: the throw channel carries the parameters' post-state, `E × P`, and the result is `R × P`.
-  const postType = mutated
-    .map((id) => leanType(fn.params.find((p) => String(p.id) === id)!.type, { decls: program.facts.types, names: lean, err: errorType ?? "ε" }))
-    .map((t) => (/\s/.test(t) ? `(${t})` : t))
-    .join(" × ")
-  const backward: BackwardState | null = mode.k === "backward" ? { mutated, errBase: errorType ?? "ε", postType, returns: true } : null
   // Invented names avoid every name of the declaration (T-P2-40): `names.fresh`.
-  const scope: DeclarationScope = {
-    program,
-    lean,
-    names,
-    errName: backward === null ? (errorType ?? "ε") : `(${errorType ?? "ε"} × ${postType})`,
-    backward,
-    writtenBack,
-    thrownType: typeof kind === "object" ? kind.declared : null,
-    resultType: fn.result,
-    locals,
-    flows: functionFlows(fn, flowContext, BUILTIN_FLOW_FACTS),
-  }
+  const scope = declarationScope(names, program, lean, flowContext)
+  const { backward } = scope
+  const kind = errorTypeOf(fn, program.fixedError(fn.id as string), program.meetsFunctionField(fn.id as string))
   const params = fn.params.map((p) => {
     const name = names.local(String(p.id)) || p.name
-    locals.set(String(p.id), p.type)
+    scope.locals.set(String(p.id), p.type)
     return { name, text: `(${mangleIdent(name)} : ${tyOf(p.type, scope)})` }
   })
-  const binder = errorType === null ? "{ε : Type} " : ""
+  const binder = kind === "generic" ? "{ε : Type} " : ""
   const resultType = tyOf(fn.result, scope)
   const signature = backward === null
-    ? `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${errorType ?? "ε"} ${resultType} :=`
-    : `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} (${resultType} × ${postType}) :=`
+    ? `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} ${resultType} :=`
+    : `def ${lean.site(fn.id as string)} ${binder}${params.map((p) => p.text).join(" ")}${params.length === 0 ? "" : " "}: TsLean.JsResult ${scope.errName} (${resultType} × ${backward.postType}) :=`
   const lines: string[] = [signature.replace(/ +:/, " :")]
   // The end of the body, where control can reach it: forward, the unreachable-end failure (or nothing for a void
   // body); backward, a void body completes with `((), post)`.
@@ -552,8 +507,7 @@ export function emitConstant(constant: TsirModule["constants"][number], program:
   // coerces to is nothing), exactly the "no result type" an unset field used to mean.
   // A constant that meets a function-typed record field is typed under `TslValue`, not an auto-bound `ε` (T-OUT-11).
   const fixed = program.fixedError(constant.id as string)
-  const errName = fixed ? "TsLean.TslValue" : "ε"
-  const scope: DeclarationScope = { program, lean, names, errName, backward: null, writtenBack: new Set(), thrownType: null, resultType: { k: "void" }, locals: new Map(), flows: constantFlows(source, flowContext, BUILTIN_FLOW_FACTS) }
+  const scope = declarationScope(names, program, lean, flowContext)
   const emitted = emitExpr(value, scope)
   const name = lean.site(constant.id as string)
   // Every constant, pure term or not, is read in source order by JavaScript (T-OUT-18): judged here, before the bindings branch.
