@@ -56,7 +56,8 @@ export interface ExternalHandOffViolation {
 }
 
 /** Whether a value of this type can hold a slot a callee can write: everything but a primitive, an
- * option of one, a function, and a reference to an enum. A type the table cannot resolve is writable. */
+ * option of one, a function, and a reference to a declaration whose values are primitives
+ * ({@link declHoldsWritable}). A type the table cannot resolve is writable. */
 function holdsWritable(type: TsirType | undefined, types: TypeTable): boolean {
   if (type === undefined) return true
   if (isPrimitiveType(type)) return false
@@ -68,10 +69,28 @@ function holdsWritable(type: TsirType | undefined, types: TypeTable): boolean {
     case "ref": {
       const resolved = types.resolve(type)
       if (resolved.k === "type") return holdsWritable(resolved.ty, types)
-      return !(resolved.k === "decl" && resolved.decl.k === "enum")
+      return resolved.k !== "decl" || declHoldsWritable(resolved.decl, types)
     }
     default:
       return true
+  }
+}
+
+/** Whether a value of this declared type can hold a writable slot, by declaration kind: a record or a
+ * tagged union holds fields; an enum's values are strings or numbers; a `typeofUnion` (`tsir/0.7`,
+ * T-P6-08: `string | number`) holds a value of one of its members, each a primitive or a `ref` to an
+ * enum, so it holds a slot only when a member does (none does today). An alias never reaches here:
+ * `TypeTable.resolve` follows aliases. */
+function declHoldsWritable(decl: TsirTypeDecl, types: TypeTable): boolean {
+  switch (decl.k) {
+    case "record":
+    case "union":
+    case "alias":
+      return true
+    case "enum":
+      return false
+    case "typeofUnion":
+      return decl.members.some((member) => holdsWritable(member, types))
   }
 }
 

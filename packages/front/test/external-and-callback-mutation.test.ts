@@ -58,6 +58,8 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   keptPkgFreshCopy: null,
   keptPkgFresh: null,
   keptPkgPrimitive: null,
+  // A `typeofUnion` value (`string | number`, T-P6-08) holds no writable slot, like an enum.
+  keptPkgTypeofUnion: null,
   keptPkgCallback: null,
   keptPkgResult: null,
   // 2. function values
@@ -72,6 +74,8 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   keptFnFreshSpread: null,
   refusedFnFreshHoldingArrays: ["a fresh value that holds a value another name reaches", "the function value `f`"],
   keptFnPrimitive: null,
+  keptFnTypeofUnion: null,
+  refusedFnTypeofUnionRecord: ["the parameter `h`", "the function value `f`"],
   keptFnKnownLocal: null,
   knownConstant: null,
   keptFnKnownConstant: null,
@@ -108,8 +112,19 @@ const nameOf = (decl: string): string => decl.slice(decl.indexOf("#") + 1)
 describe("R-External over the fixture (T-P3-10)", () => {
   it("lists every declaration of the fixture", async () => {
     const { outcomes } = await extracted()
-    const names = outcomes.filter((o) => o.decl.includes("input.ts#")).map((o) => nameOf(o.decl))
+    const own = outcomes.filter((o) => o.decl.includes("input.ts#"))
+    const names = own.filter((o) => o.status !== "typeOnly").map((o) => nameOf(o.decl))
     expect([...names].sort()).toEqual([...Object.keys(EXPECTED), ...Object.keys(NON_ES)].sort())
+    expect(own.filter((o) => o.status === "typeOnly").map((o) => nameOf(o.decl)).sort()).toEqual(["HoldsSN", "SN"])
+  })
+
+  it("`SN` lowers to a `typeofUnion` (tsir/0.7, T-P6-08), so the `*TypeofUnion*` rows exercise that kind", async () => {
+    const { program } = await extracted()
+    const types = program.modules.flatMap((m) => m.types)
+    const field = types.find((t) => t.name === "HoldsSN")
+    expect(field).toMatchObject({ k: "record", fields: [{ name: "sn", type: { k: "ref" } }] })
+    const sn = field?.k === "record" && field.fields[0]?.type.k === "ref" ? field.fields[0].type.decl : undefined
+    expect(types.find((t) => t.id === sn)).toMatchObject({ k: "typeofUnion", members: [{ k: "str" }, { k: "num" }] })
   })
 
   it("the hand-offs and the safe variants lower: nothing upstream refuses them", async () => {
@@ -249,9 +264,12 @@ describe("R-External: known function values and writable types (hand-built TSIR)
     expect(withParam({ k: "ref", decl: "t:input.ts#Unknown" as never })).toHaveLength(1)
   })
 
-  it("a type is resolved through its declaration: an enum and an alias of a primitive hold nothing writable, a record does", () => {
+  it("a type is resolved through its declaration: an enum, a typeofUnion and an alias of a primitive hold nothing writable, a record and a tagged union do", () => {
     const decls = [
       { k: "enum", id: "t:input.ts#Color", name: "Color", members: [] },
+      { k: "typeofUnion", id: "t:input.ts#SN", name: "SN", members: [{ k: "str" }, { k: "num" }] },
+      { k: "union", id: "t:input.ts#Shape", name: "Shape", tagField: "kind", variants: [{ tag: "a", record: "t:input.ts#Rec" }] },
+      { k: "alias", id: "t:input.ts#SNs", name: "SNs", typeParams: [], target: { k: "array", elem: { k: "ref", decl: "t:input.ts#SN" }, readonly: false } },
       { k: "alias", id: "t:input.ts#Name", name: "Name", typeParams: [], target: { k: "str" } },
       { k: "alias", id: "t:input.ts#Names", name: "Names", typeParams: [], target: arr },
       { k: "record", id: "t:input.ts#Rec", name: "Rec", fields: [], exact: true },
@@ -263,6 +281,10 @@ describe("R-External: known function values and writable types (hand-built TSIR)
       return messages(p)
     }
     expect(withRef("t:input.ts#Color")).toEqual([])
+    expect(withRef("t:input.ts#SN")).toEqual([])
+    expect(withRef("t:input.ts#Shape")).toHaveLength(1)
+    // An array of `SN` holds writable slots (its elements), unlike an `SN`.
+    expect(withRef("t:input.ts#SNs")).toHaveLength(1)
     expect(withRef("t:input.ts#Name")).toEqual([])
     expect(withRef("t:input.ts#Names")).toHaveLength(1)
     expect(withRef("t:input.ts#Rec")).toHaveLength(1)

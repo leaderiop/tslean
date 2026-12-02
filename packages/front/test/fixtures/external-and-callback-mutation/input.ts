@@ -2,7 +2,7 @@
 // declaration hands a value that can hold a writable slot, and that another name can observe, to code
 // whose body is not in the program; each `kept*` declaration is the safe variant. The test lists the
 // expected finding of every declaration.
-import { counter, fmt, make, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
+import { counter, fmt, make, show, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
 import type { Box, Counter } from "tsl-probe"
 
 // 1. Package externals (no TSIR external carries a `modifies` clause).
@@ -53,6 +53,11 @@ export function keptPkgFresh(): number {
 export function keptPkgPrimitive(n: number): string {
   return fmt(n, "a")
 }
+// A `typeofUnion` (T-P6-08, `string | number`) holds a primitive of one of its kinds: no writable slot.
+export type SN = string | number
+export function keptPkgTypeofUnion(v: SN): string {
+  return show(v)
+}
 export function keptPkgCallback(): number {
   sinkCb((ys) => {
     ys.length
@@ -102,6 +107,14 @@ export function refusedFnFreshHoldingArrays(f: (xss: number[][]) => number, xss:
 }
 export function keptFnPrimitive(f: (n: number) => number): number {
   return f(1)
+}
+export function keptFnTypeofUnion(f: (x: SN) => number, v: SN): number {
+  return f(v)
+}
+// The refusing sibling: a record holding an `SN` field holds a writable slot (the field itself).
+export interface HoldsSN { sn: SN }
+export function refusedFnTypeofUnionRecord(f: (h: HoldsSN) => number, h: HoldsSN): number {
+  return f(h) + (typeof h.sn === "number" ? h.sn : 0)
 }
 export function keptFnKnownLocal(xs: number[]): number {
   const g = (ys: number[]): number => ys.length

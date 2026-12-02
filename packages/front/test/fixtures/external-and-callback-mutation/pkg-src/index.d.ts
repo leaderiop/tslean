@@ -6,6 +6,7 @@ export declare function sinkArr(xs: number[]): void
 export declare function sinkRo(xs: readonly number[]): number
 export declare function sinkNested(xss: number[][]): void
 export declare function fmt(n: number, s: string): string
+export declare function show(v: string | number): string
 export declare function sinkCb(f: (xs: number[]) => void): void
 export declare function make(): Box
 // A package member that may write its own receiver (the Goal's `Ref.set` shape).
