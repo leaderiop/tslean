@@ -158,3 +158,22 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 - Pre-review gate: `npx vitest run packages/front` → exit 0, 115 files, 7494 passed (second run). The first run (load 40–54) reported 1 failed / 7493 passed; its output was lost to a pipe timeout before the failing name was read, and the immediate full re-run was green at load avg 42.74 54.24 51.35 (§11.10 load flake, recorded). `packages/translate`: only the fixture of `number-literal-unions.test.ts` changed, re-run above; the previous whole-suite run (2056 passed) stands for the unchanged translate tree. Check-steps: no input of 71/72/73/74/75/88 changed (front test fixtures only; no source, golden, corpus or census change), so none re-run.
 - Baseline-only: n/a (no implementer full run, §7)
 - Open: none. Next: reviewer re-runs §9 for the new diff (finding-specific test and the `every` → `some` mutation) and the pre-merge gate.
+
+### 2026-12-02T17:05Z · wf36-rev-T-P6-21 · review (approved (train))
+- Reviewed: da2f0998 (the fix of the change request) on top of 10b49a2e; rebased onto main e5725e82 (branch head before this entry c6f3ac09, clean rebase, the `SPAWNING_TESTS` hunk kept). New diff: test and fixture only (`mixed.ts`, `enums.ts` `remoteAOrThree`, fixture tsconfig `files`, `number-literal-unions.test.ts`), all inside `touches`. Tracker diff vs main empty. Findings of the previous review: both closed.
+- Acceptance re-run (rebased tree): `npx vitest run packages/front/test/number-literal-unions.test.ts packages/translate/test/number-literal-unions.test.ts tests/vitest-projects.test.ts` → exit 0, 16 passed; `node scripts/tsl-census.mjs --corpus generality` → census byte-identical to the committed one (git status clean), `--check` → 0; `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → 0 (51 identical); spec 008 unchanged (no CCR needed).
+- Reviewer mutations (packages/front/src/types.ts:1636, restored after each):
+  - `rest.every(numberLiteralMember)` → `rest.some(...)` → killed by 2 tests of number-literal-unions.test.ts (mixed object/symbol; numeric enum rules via `remoteAOrThree`)
+  - → first member only (`numberLiteralMember(ctx, rest[0])`) → killed by the same 2 tests
+  - → last member only (`numberLiteralMember(ctx, rest[rest.length - 1])`) → survives the test file; judged equivalent on reachable inputs: throwaway probes with the non-number member written and created first (`{ readonly zz: string } | 98765`, `typeof sym | 43210`, an interface used before `I | 77777`, a class `K | 66666`) stay TSL-E117/TSL-E103 under the mutant, as the checker orders the number literal members before object and symbol members. Recorded, not a bounce.
+- R4: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` (51, no change) and `node scripts/tsl-census.mjs --corpus generality` (no change) re-run after the rebase; Lean corpus and digest not in `touches` and unchanged (74/75 green). No regeneration commit.
+- Pre-merge gate (rebased onto fdb2599d; the later main commit e5725e82 is a plan-only claim, re-checked with check-plan):
+  - `npx vitest run packages/front` → 1 failed / 7495 passed (116 files): `scale-sweep.test.ts` "10,000 interfaces, each with an object literal of its record, are extracted within 20 s" took 20656 ms at load ~45; re-run alone → passed (load 36.75 39.88 44.25). §11.10 timing load flake, not related to the diff.
+  - `npx vitest run packages/translate` → exit 0, 118 files, 2062 passed
+  - check-steps, one module at a time (run() import form): 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 75-lake-corpus 0, 88-census-generality-fresh 0
+- Cheap gates: `pnpm typecheck:packages` 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` 0 (warnings: stale tracker, expected on a branch; V9 active overlap with T-P6-37 on `spec/components/008-tsl-diagnostics.md`, which this branch does not change); `npx vitest run tests/vitest-projects.test.ts` passed.
+- Implementer deviation (lost name of 1 front failure at load 40–54): the reviewer's own whole-suite run reproduces only the scale-sweep timing test above, which passes alone; accepted as a load flake.
+- `pnpm check`: not run by the reviewer (merge train, §9.1); the train's full gate ticks that acceptance line.
+- baseline-only: n/a (no full run here)
+- Verdict: approved (train)
+train: ready
