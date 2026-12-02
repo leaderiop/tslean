@@ -3,7 +3,7 @@ id: T-P0-36
 title: "Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf36-impl-T-P0-36
 claimed_at: 2026-12-02T13:28:30Z
 size: M
