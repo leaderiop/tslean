@@ -3,9 +3,9 @@ id: T-P2-75
 title: "Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf35-impl-T-P2-75
+claimed_at: 2026-12-02T08:52:43Z
 size: M
 priority: normal
 depends_on: [T-P2-70]
