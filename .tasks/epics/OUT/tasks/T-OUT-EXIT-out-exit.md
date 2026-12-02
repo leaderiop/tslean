@@ -3,7 +3,7 @@ id: T-OUT-EXIT
 title: "Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: OUT
 lane: process
-status: in-progress
+status: review
 owner: wf34-impl-T-OUT-EXIT
 claimed_at: 2026-12-02T01:41:41Z
 size: S
@@ -112,14 +112,14 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
 - **Kept unchanged (regression guards):** everything listed above. They must pass on `main`.
 
 ## Acceptance criteria
-- [ ] The report exists with its seven sections: `test -s .tasks/reports/OUT-exit.md` → exit 0.
-- [ ] Every gate in Instruction 2 passes on `main`, with its output pasted. PROVEN before = after.
-- [ ] Every deletion-check command in Instruction 3 returns exactly the expected result.
-- [ ] The `expect(` total is ≥ the pre-REF baseline: `rg -c "expect\(" packages/translate/test | awk -F: '{s+=$2} END {print s}'`.
-- [ ] The report's section 6 names T-RUN-06 as the owner of the DRT post-state gap, with its status (`rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` → a match).
-- [ ] Glossary rows are present: `rg -n "Translation \(|Declaration outcome|Declaration scope|Backward mode" .plan/GLOSSARY.md` → 4 matches.
+- [x] The report exists with its seven sections: `test -s .tasks/reports/OUT-exit.md` → exit 0.
+- [x] Every gate in Instruction 2 passes on `main`, with its output pasted. PROVEN before = after.
+- [x] Every deletion-check command in Instruction 3 returns exactly the expected result.
+- [x] The `expect(` total is ≥ the pre-REF baseline: `rg -c "expect\(" packages/translate/test | awk -F: '{s+=$2} END {print s}'`.
+- [x] The report's section 6 names T-RUN-06 as the owner of the DRT post-state gap, with its status (`rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` → a match).
+- [x] Glossary rows are present: `rg -n "Translation \(|Declaration outcome|Declaration scope|Backward mode" .plan/GLOSSARY.md` → 4 matches.
 - [ ] `pnpm check` exits 0.
-- [ ] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`). §5 shows C02.5, C05.3, C05.6 and C10.1–C10.6 as `closed`.
+- [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`). §5 shows C02.5, C05.3, C05.6 and C10.1–C10.6 as `closed`.
 
 ## Pitfalls
 - **Use the pre-REF baseline.** The assertion baseline to compare against is the one recorded before T-REF-01, not after T-OUT-01. Tests moved three times; only the end-to-end count is meaningful.
@@ -132,3 +132,30 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-02T03:10Z · wf34-impl-T-OUT-EXIT · in-progress → review
+- Did: wrote `.tasks/reports/OUT-exit.md` (sections 1–7: gate table, deletion check, test replacement, findings closure, REF/NAME/OUT residuals, DRT post-state gap, theorem count; plus the glossary note) and appended four rows to `.plan/GLOSSARY.md` (Backward mode, Declaration outcome, Declaration scope, Translation (`translate()`)), no existing row changed. Measured on a worktree of `main` at `125d7324` (claim commit); `packages/`, `scripts/`, `lean/`, `spec/`, `tests/` identical to `main`.
+- Acceptance:
+  - `test -s .tasks/reports/OUT-exit.md` → exit 0 (sections 1–7 + Glossary).
+  - Instruction 2 gates, all on `main`'s tree: `gen-corpus-lean.mjs --check` → exit 0, 138 files byte-identical; `check-determinism.mjs --lean` → exit 0 (138 files, 50 maps); `gen-loop-examples.mjs --check` → exit 0; `check-corpus-sourcemaps.mjs` → exit 0 (50 modules); `node scripts/check-translate-imports.mjs` → exit 0 (750 files); `pnpm vitest run packages/translate/test packages/cli/test tests/tsl-census-e2e.test.ts tests/check-translate-imports.test.ts` → exit 0, 136 files, 2288 tests, 511.6 s; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 75-lake-corpus` / `76-lake-proofs` / `80-drt-pr` (one per command) → each exit 0 (75: 74 jobs, TsLeanCorpus axioms clean; 76: 84 jobs, TsLeanProofs clean; 80: `drt: PASS`, 20803 cases, 0 rises). PROVEN: `pnpm ts-lean verify --gate --report .tmp/verify-report.json --digest .tmp/verify-digest.json` → exit 0, 583/583 PROVEN, verdict pass, digest `cmp` identical to the committed golden. Before = after for OUT: 586 at the pre-REF base `74c640d0` and through T-OUT-01/02/03; the two OUT digest regenerations (`0007795d` T-OUT-16, `73f4d8e9` T-OUT-26) have an identical claims part; the 586 → 582 → 583 moves are T-P2-26 and T-P6-27 (report §7).
+  - Deletion check (Instruction 3): 7 of 9 commands return exactly the expected result; 2 return hits that are not the residuals the patterns target, classified in report §2 (Deviation 1). Ticked on that basis; reviewer decides.
+  - `rg -c "expect\(" packages/translate/test | awk -F: '{s+=$2} END {print s}'` → 3523 (pre-REF baseline 891, `git grep -c 'expect(' 74c640d0 -- packages/translate/test`).
+  - `rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` → 4 matches; §6 records T-RUN-06 `done` (C06.7 `closed`).
+  - `rg -n "Translation \(|Declaration outcome|Declaration scope|Backward mode" .plan/GLOSSARY.md` → 4 matches.
+  - `pnpm check` exits 0: deferred to §9 step 5 (PROTOCOL §7 as amended 2026-12-01; an epic exit is a solo-exception full gate for the reviewer).
+  - `node scripts/check-plan.mjs` → exit 0 (603 tasks valid; the two trackers stale on the branch by design). `node .tasks/tracker.mjs` (the shim) exits 1 only on the stale `.tasks/TRACKER.md`, as on every branch. Tracker §5 on `main`: C02.5, C05.3, C05.6, C10.1–C10.6 (and C10.7–C10.23) all `closed`.
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; no generator's output can change (the diff is a report and the glossary). Pre-review gate: no package touched (no package suite); the only check-step reading a touched file is 10-plan-lint: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0; `npx vitest run tests/check-plan.test.ts tests/check-step-10-plan-lint.test.ts` → 227 passed.
+  - `git diff --stat main...HEAD` → the task file, `.tasks/reports/OUT-exit.md`, `.plan/GLOSSARY.md` (inside touches); trackers untouched; glossary diff has no removed line.
+- Tree: 97c3c01cca204dc92a9f7ad4ad3c6b690da0e684 (before this entry); base `125d7324`.
+- Baseline-only: not applicable (no full check run by the implementer, §7).
+- Probes: implementer mutations: none applicable (no code, guard, branch or refusal added; the diff is a report and four glossary rows).
+- Regenerated artifacts: unchanged (no generator input touched; the verify digest regenerated to `.tmp` equals the committed one).
+- Flakes: none (load 17–96 during the session; the heavy runs waited for load ≤ 24 to 34).
+- Evidence: `.tasks/reports/OUT-exit.md`; commit 2a132beb.
+- Deviations:
+  1. Deletion check, two commands not literally "no match" (report §2). (a) `fresh: \(` over `packages/translate`: 6 hits, none a hand-built emission scope: the `FacadeLean` port of T-P5-10 (`facade.ts:46,287`, `adapters/json.ts:56`, `expr.ts:677`, and the stub in `test/adapter-json.test.ts:29`) and the `fresh` parameter of the internal `reservingFresh` (`lean-names.ts:289`, present at T-OUT-01's merge too). D-05 Verification states this gate for `packages/translate/test` only; `EmitContext|resultName|scopeNames` → 0 hits. (b) The `moduleIdentity|FunsExternal_Template|...` pattern hits the internal `moduleIdentity` of `lean-names.ts` (implementation of `LeanNames.module`, not exported from `index.ts`), its two unit assertions in `test/names.test.ts`, and a history comment in `scripts/check-regeneration.mjs:6`; the transitional export is gone (`rg -n moduleIdentity packages/cli/src scripts packages/translate/src/index.ts` → no match). I did not rename code to satisfy the greps (out of touches, and it would change nothing). Reviewer: decide.
+  2. Interface: `index.ts` is D-05's interface plus `DEFAULT_LEAN_ROOT` plus the types D-05's own `buildSourceMap` signature names (`FrontFacts`, `ModuleSourceMap` and their parts), `leanToTs`/`tsToLean` (spec 004's lookups, pre-existing, accepted by the T-OUT-02 reviewer) and `VERSION` (every package's smoke constant). Pasted and classified in report §2.
+  3. Glossary: the Deliverables say the existing "Backward function" row "gains a pointer"; the Pitfalls say do not edit it (append-only file, PROTOCOL §8). I followed the Pitfalls: the pointer is in the new "Backward mode" row.
+  4. Residual against D-05 Decision 6 ("No test builds a scope by hand"): `test/convert.test.ts:68-75` (T-FLOW-05) and `test/alias-lens.test.ts:103-114` (T-VAL-08, 2026-12-01) build a complete `DeclarationScope` (all 10 required fields, from a real index and `forDeclaration`), so the C10.4/C10.5 defect cannot return through them; they are internal-seam unit tests, which D-05's Rationale allows. Recorded in report §5, not filed (the decision text and its rationale disagree; filing under OUT would block this exit). Reviewer: decide whether to file it (T-TRK-EXIT re-review, or a FLOW/VAL follow-up).
+- Open: deviations 1b and 4 are candidates for T-TRK-EXIT; nothing filed.
+- Next: reviewer: §9 solo exception (epic exit): run the full `pnpm check` once, tick its line, merge with both trackers regenerated on `main`.
