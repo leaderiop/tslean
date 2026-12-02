@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 85 |
-| `claimed` | 6 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 267 |
+| `done` | 269 |
 | `dropped` | 4 |
 | **total** | **362** |
 
@@ -392,7 +392,7 @@ Sizes: S = 138, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-19](phases/P6-generality/tasks/T-P6-19-destructuring-declarations.md) | Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-20](phases/P6-generality/tasks/T-P6-20-string-relational-comparison.md) | Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string \| number` operands (the ECMA-262 IsLessThan algorithm) | front | M |  | T-P6-02, T-P6-08, T-P6-18 |  | `todo` | — |
-| [T-P6-21](phases/P6-generality/tasks/T-P6-21-number-literal-unions.md) | A union of number literal types (`0 \| 1 \| -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 "non-string literal union has no enum form" | front | S |  | T-P6-02 |  | `claimed` | wf36-impl-T-P6-21 |
+| [T-P6-21](phases/P6-generality/tasks/T-P6-21-number-literal-unions.md) | A union of number literal types (`0 \| 1 \| -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 "non-string literal union has no enum form" | front | S |  | T-P6-02 |  | `done` | wf36-impl-T-P6-21 |
 | [T-P6-22](phases/P6-generality/tasks/T-P6-22-string-or-array-unions.md) | A union of `string` and string arrays (`string \| string[] \| RegExpMatchArray`) maps to a sum, and the members its kinds share (`length`, `[i]`) lower to a match over it | front | M |  | T-P6-02, T-P6-07, T-P6-08 |  | `todo` | — |
 | [T-P6-23](phases/P6-generality/tasks/T-P6-23-literal-union-keyed-record-access.md) | Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' \| '>=' \| …`) lowers to a match on the key (TSL-E214 today) | front | S |  | T-P6-02 |  | `todo` | — |
 | [T-P6-24](phases/P6-generality/tasks/T-P6-24-reflection-on-const-object-literals.md) | `Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 "runtime key set is not provably the static type" today) | front | S |  | T-P6-02 |  | `todo` | — |
@@ -408,7 +408,7 @@ Sizes: S = 138, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-34](phases/P6-generality/tasks/T-P6-34-extract-internal-error-exit.md) | `ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1) | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-34 |
 | [T-P6-35](phases/P6-generality/tasks/T-P6-35-instance-id-user-name-collision.md) | A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-35 |
 | [T-P6-36](phases/P6-generality/tasks/T-P6-36-anonymous-outcome-id-collision.md) | Two destructuring declarations in one module produce two outcome rows with the same id `v:<rel>#anonymous` | front | S |  | T-P6-35 |  | `done` | wf31-impl-T-P6-36 |
-| [T-P6-37](phases/P6-generality/tasks/T-P6-37-ts-nocheck-refused.md) | A source file under `@ts-nocheck` is never verified: refuse it | front | S |  | T-P6-04 |  | `claimed` | wf36-impl-T-P6-37 |
+| [T-P6-37](phases/P6-generality/tasks/T-P6-37-ts-nocheck-refused.md) | A source file under `@ts-nocheck` is never verified: refuse it | front | S |  | T-P6-04 |  | `done` | wf36-impl-T-P6-37 |
 | [T-P6-38](phases/P6-generality/tasks/T-P6-38-merged-declaration-outcome-rows.md) | Merged and redeclared module declarations give several outcome rows with one id; then assert outcome ids unique program-wide | front | M |  | T-P6-36 |  | `done` | wf34-impl-T-P6-38 |
 | [T-P6-39](phases/P6-generality/tasks/T-P6-39-extract-internal-error-mock-order.md) | extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false | process | S |  | — |  | `done` | wf33-impl-T-P6-39 |
 | [T-P6-40](phases/P6-generality/tasks/T-P6-40-census-retired-literal-pinned.md) | The frozen RETIRED census rows are pinned whole by a test (fields no rendered row shows can change silently today) | process | S |  | T-P6-29 |  | `done` | wf33-impl-T-P6-40 |
