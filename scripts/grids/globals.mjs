@@ -47,6 +47,8 @@ const pow2Neg = (k) => `${5n ** BigInt(k)}e-${k}`
 //   400, 399 compute `10^399`, `10^398`);
 // - the overflow bound `2^1024` (`ofIntegral`, and `overflowBound * d <= mant`): `2^1024` itself and `2^1024 + 0.5`
 //   are infinities, `2^1024 - 1` and `2^1024 - 0.5` unsafe integers or values (`UNSAFE_ROUNDED`);
+//   the same bound through an integral decimal with a fraction of zeros (`2^1024.0`, `(2^1024 - 1).0`) and through a
+//   `0x` literal of `Number` (`0x1` and 256 zeros is `2^1024`, 256 `f`s is `2^1024 - 1`);
 // - the `parseInt` bound `2^1025`: `2^1025` is an infinity, `2^1025 - 1` and `2^1024` unsafe (`PARSE_INT_UNSAFE`);
 // - the zero bound `mant * 2^1076 <= d` (`2^-1076` itself is zero, `2e-324` above it is not) and the subnormal bound
 //   `mant * 2^1074 < d` (`2^-1074` itself is frac, `3e-324` below it fails);
@@ -58,6 +60,7 @@ const BOUNDARY_STRINGS = [
   "900719925474099.2", "900719925474099.4", "2000000000000000.3", "2000000000000000.7", "1000000000000000.3", "1000000000000000.7",
   "1e-332", "1e-331", "1e-330", "1e398", "1e399",
   `${TWO_1024}`, `${TWO_1024 - 1n}`, `${TWO_1024}.5`, `${TWO_1024 - 1n}.5`, `${TWO_1025}`, `${TWO_1025 - 1n}`,
+  `${TWO_1024}.0`, `${TWO_1024 - 1n}.0`, `0x1${"0".repeat(256)}`, `0x${"f".repeat(256)}`,
   pow2Neg(1076), pow2Neg(1074),
   "9007199254740991.5", "9007199254740990.5",
 ]
@@ -92,10 +95,15 @@ const justifyFracMargin = (s, v) => {
 
 // The decimals below `2^1024` that Node rounds up to Infinity (from `2^1024 - 2^970` on): the model never rounds an
 // unsafe value (ADR-EL-008), so it fails `unsafeNumber`; it declares an infinity only from `2^1024` on.
-const UNSAFE_ROUNDED = new Set([`${TWO_1024 - 1n}`, `${TWO_1024 - 1n}.5`])
+// (A `0x` literal is read by `Number` only: `parseFloat` stops at the `x` and reads `0`.)
+const UNSAFE_ROUNDED = new Set([`${TWO_1024 - 1n}`, `${TWO_1024 - 1n}.5`, `${TWO_1024 - 1n}.0`, `0x${"f".repeat(256)}`])
+const unsafeRounded = (s, reader) => UNSAFE_ROUNDED.has(s) && (reader === "Number" || !/^0[xX]/.test(s))
+
+/** The integer a string starts with: a `0x` literal's hexadecimal digits, or the leading decimal digits. */
+const leadingInteger = (s) => (/^0[xX]/.test(s) ? BigInt(`0x${/^0[xX]([0-9a-fA-F]+)/.exec(s)[1]}`) : BigInt(/^[0-9]+/.exec(s)[0]))
 
 const justifyUnsafeRounded = (s, v) => {
-  const value = BigInt(/^[0-9]+/.exec(s)[0])
+  const value = leadingInteger(s)
   check(v === Infinity && value > 9007199254740991n && value < TWO_1024, `${s.length} units: an unsafe-rounded override needs Node's Infinity for an unsafe value below 2^1024`)
 }
 
@@ -107,13 +115,16 @@ const justifyRoundingFailure = (s, v) => {
 // `parseInt` past `2^1024` but below `2^1025`: Node answers Infinity, the model fails `unsafeNumber`. ECMA-262 §19.2.5
 // step 16 lets an implementation approximate the value for a radix outside {2, 4, 8, 10, 16, 32} (and past 20 decimal
 // digits), so the model declares an infinity only from `2^1025` on, where every approximation is one.
-const PARSE_INT_UNSAFE = new Set(["2" + "0".repeat(308), "2" + "0".repeat(308) + ".5", `${TWO_1024}`, `${TWO_1024 - 1n}`, `${TWO_1024}.5`, `${TWO_1024 - 1n}.5`, `${TWO_1025 - 1n}`])
+const PARSE_INT_UNSAFE = new Set([
+  "2" + "0".repeat(308), "2" + "0".repeat(308) + ".5", `${TWO_1024}`, `${TWO_1024 - 1n}`, `${TWO_1024}.5`, `${TWO_1024 - 1n}.5`,
+  `${TWO_1025 - 1n}`, `${TWO_1024}.0`, `${TWO_1024 - 1n}.0`, `0x1${"0".repeat(256)}`, `0x${"f".repeat(256)}`,
+])
 
 /** Whether `parseInt` reads a radix as decimal: absent, or `ToInt32(radix)` (`radix | 0`) is 0 or 10. */
 const decimalRadix = (radix) => radix === undefined || (radix | 0) === 0 || (radix | 0) === 10
 
 const justifyParseIntUnsafe = (s, radix, v) => {
-  const value = BigInt(/^[0-9]+/.exec(s)[0])
+  const value = leadingInteger(s)
   check(decimalRadix(radix), `${s.length} digits, radix ${radix}: the unsafe override is for a decimal reading`)
   check(v === Infinity && value > 9007199254740991n && value < TWO_1025, `${s.length} digits: the unsafe override needs Node's Infinity for an unsafe value below 2^1025`)
 }
@@ -173,12 +184,12 @@ const show = (s) => {
   }).join("")}"`
 }
 
-function decimalExpected(s, v) {
+function decimalExpected(s, v, reader) {
   if (FRAC_MARGIN_FAILURES.has(s)) {
     justifyFracMargin(s, v)
     return fail("unsupported")
   }
-  if (UNSAFE_ROUNDED.has(s)) {
+  if (unsafeRounded(s, reader)) {
     justifyUnsafeRounded(s, v)
     return fail("unsafeNumber")
   }
@@ -210,11 +221,11 @@ export function generate() {
   }
   guards.push("-- parseFloat(s) — ECMA-262 §19.2.4")
   for (const s of [...STRINGS, ...BOUNDARY_STRINGS]) {
-    guards.push(`#guard (JsNum.parseFloat ${units(s)} : JsResult Unit JsNum).run = ${decimalExpected(s, parseFloat(s))} -- ${show(s)}`)
+    guards.push(`#guard (JsNum.parseFloat ${units(s)} : JsResult Unit JsNum).run = ${decimalExpected(s, parseFloat(s), "parseFloat")} -- ${show(s)}`)
   }
   guards.push("-- Number(s), StringToNumber — ECMA-262 §7.1.4.1.1")
   for (const s of [...STRINGS, ...BOUNDARY_STRINGS]) {
-    guards.push(`#guard (JsNum.ofJsString ${units(s)} : JsResult Unit JsNum).run = ${decimalExpected(s, Number(s))} -- ${show(s)}`)
+    guards.push(`#guard (JsNum.ofJsString ${units(s)} : JsResult Unit JsNum).run = ${decimalExpected(s, Number(s), "Number")} -- ${show(s)}`)
   }
   guards.push("-- Boolean(s), ToBoolean of a string — ECMA-262 §7.1.2")
   for (const s of STRINGS) {
