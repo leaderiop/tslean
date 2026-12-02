@@ -78,6 +78,21 @@ describe("a binding keeps its source name unless a visible binding has it", () =
     expect(ids(again.body)).toEqual(["l:x", "l:c", "l:x#0", "l:c", "l:x#0", "l:x#0"])
   })
 
+  it("a repeated id inside a nested block: once both blocks end, no name of them is taken any more", () => {
+    const out = run([], [ifStmt([letStmt("l:x", lit(1)), ifStmt([letStmt("l:x", lit(2))], [])], []), letStmt("l:x#2", lit(3))])
+    expect(ids(out.body)).toEqual(["l:c", "l:x", "l:c", "l:x#0", "l:x"])
+  })
+
+  it("a reference outside its binding's scope is not renamed (the binding ended with its block)", () => {
+    const out = run([], [ifStmt([letStmt("l:q#5", lit(1))], []), ret(variable("l:q#5"))])
+    expect(ids(out.body)).toEqual(["l:c", "l:q", "l:q#5"])
+  })
+
+  it("two repeated ids in one scope each keep their outer name taken", () => {
+    const out = run([], [letStmt("l:x", lit(1)), letStmt("l:y", lit(1)), letStmt("l:x", lit(1)), letStmt("l:y", lit(1)), letStmt("l:x", lit(1)), letStmt("l:y", lit(1))])
+    expect(ids(out.body)).toEqual(["l:x", "l:y", "l:x#0", "l:y#0", "l:x#00", "l:y#00"])
+  })
+
   it("the effect summary's parameters are renamed; an id that is not bound is kept", () => {
     const out = run(["l:x#2", "l:y"], [], ["l:x#2", "l:y", "l:zz"])
     expect(out.effects.mutatesParams).toEqual(["l:x", "l:y", "l:zz"])
@@ -218,6 +233,15 @@ describe("every expression kind renames its sub-expressions", () => {
     expect(ids(out.body)).toEqual(["l:a#3", "l:a#4", "l:a", "l:a#3", "l:a#4", "l:a"])
     const block = e({ k: "lambda", params: [{ id: "l:a#3", name: "a", type: { k: "num" } }], captures: [], body: [letStmt("l:b", variable("l:a#3")), ret(variable("l:b"))] })
     expect(ids(run(["l:a#2"], [exprStmt(block)]).body)).toEqual(["l:a#3", "l:b", "l:a#3", "l:b"])
+  })
+})
+
+describe("a kind the walk does not know is an internal error, never a silent pass-through", () => {
+  it("a statement, an assignment place, an object source", () => {
+    expect(() => run([], [stmt("bogus", {})])).toThrow(new Error('ts-lean internal error: no emission for TSIR statement "bogus"'))
+    expect(() => run([], [stmt("assign", { target: { k: "bogus" }, value: lit(1) })])).toThrow(new Error('ts-lean internal error: no emission for assignment place "bogus"'))
+    expect(() => run([], [exprStmt(e({ k: "spreadMerge", sources: [{ k: "bogus" }] }))])).toThrow(new Error('ts-lean internal error: no emission for object source "bogus"'))
+    expect(() => run([], [exprStmt(e({ k: "bogus" }))])).toThrow(new Error('ts-lean internal error: no emission for TSIR expression "bogus"'))
   })
 })
 

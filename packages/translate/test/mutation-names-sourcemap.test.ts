@@ -178,6 +178,8 @@ describe("verifySourceMap: refusal problems", () => {
   it("a translator refusal whose Lean line does not hold its first code, or is past the end", () => {
     expect(verify(map([], [translator({ leanLine: 2 })]))).toEqual(["refused v:m.ts#h: Lean line 2 does not hold TSL-E501"])
     expect(verify(map([], [translator({ leanLine: 99 })]))).toEqual(["refused v:m.ts#h: Lean line 99 does not hold TSL-E501"])
+    // A line past the end holds no text at all, whatever the code.
+    expect(verify(map([], [translator({ codes: ["here"], leanLine: 99 })]))).toEqual(["refused v:m.ts#h: Lean line 99 does not hold here"])
     expect(verify(map([], [translator({ tsirId: null, ts: null, leanLine: 2 })]))).toEqual(["refused <none>: Lean line 2 does not hold TSL-E501"])
     expect(verify(map([], [translator({ codes: ["TSL-E599", "TSL-E501"] })]))).toEqual(["refused v:m.ts#h: Lean line 4 does not hold TSL-E599"])
     // The line is checked only for a translator refusal that has one.
@@ -246,6 +248,9 @@ describe("lookups", () => {
     expect(tsToLean(map([outer, inner]), MOD, 15)?.lean).toBe("R.M.b")
     expect(tsToLean(map([inner, outer]), MOD, 15)?.lean).toBe("R.M.b")
     expect(tsToLean(map([outer, inner]), MOD, 25)?.lean).toBe("R.M.a")
+    // Sizes are compared, not positions: a later, smaller span far from the start still wins.
+    const late = entry("R.M.d", "function", "v:m.ts#d", 1, { file: MOD, start: 30, end: 40, line: 1, column: 31 })
+    expect(tsToLean(map([outer, late]), MOD, 35)?.lean).toBe("R.M.d")
     const twin = entry("R.M.c", "function", "v:m.ts#c", 1, { file: MOD, start: 12, end: 22, line: 1, column: 13 })
     expect(tsToLean(map([inner, twin]), MOD, 15)?.lean).toBe("R.M.b")
     expect(tsToLean(map([twin, inner]), MOD, 15)?.lean).toBe("R.M.c")
@@ -361,6 +366,11 @@ describe("buildSourceMap", () => {
     const twice = translation([refusedOutcome("v:m.ts#b", "function", 7, F)])
     const after = buildSourceMap(twice, MOD, { refused: [{ decl: "v:m.ts#c", codes: ["TSL-E101"] }], typeSpans: [] })
     expect(after.refused.map((r) => r.tsirId)).toEqual(["v:m.ts#b", "v:m.ts#c"])
+  })
+
+  it("the sort is stable: two front rows of one declaration keep their manifest order", () => {
+    const m = buildSourceMap(translation([]), MOD, { refused: [{ decl: "v:m.ts#a", codes: ["TSL-E101"] }, { decl: "v:m.ts#a", codes: ["TSL-E102"] }, { decl: "v:m.ts#a", codes: ["TSL-E103"] }], typeSpans: [] })
+    expect(m.refused.map((r) => r.codes[0])).toEqual(["TSL-E101", "TSL-E102", "TSL-E103"])
   })
 
   it("the sort's id key is followed by a separator below every character, so `a` sorts before `a-b`", () => {

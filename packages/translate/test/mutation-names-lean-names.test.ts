@@ -258,6 +258,8 @@ describe("layoutProblems (TSL-E510)", () => {
   it("two modules that map to one Lean module without case: the later path, naming the earlier", () => {
     const why = (owner: string) => `as does module ${owner} (Lean module and file names are compared without case): rename one of them`
     expect(problems(["b/x-y.ts", "b/xY.ts"])).toEqual([message("b/xY.ts", "B.XY", why("b/x-y.ts"))])
+    // The key keeps the component boundaries: `a/bc.ts` and `ab/c.ts` are two Lean modules.
+    expect(problems(["a/bc.ts", "ab/c.ts"])).toEqual([])
     expect(problems(["B/xy.ts", "b/XY.ts", "b/x_y.ts"])).toEqual([message("b/XY.ts", "B.XY", why("B/xy.ts")), message("b/x_y.ts", "B.XY", why("B/xy.ts"))])
   })
 
