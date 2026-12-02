@@ -254,7 +254,7 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
         "mutation gate: tsir (all sources) exit 0",
         "mutation gate: front (all sources) exit 0",
         "mutation gate: translate (all sources) exit 0",
-        "mutation gate: translate score excludes 2 static mutant(s) (ignoreStatic, reported as Ignored)",
+        "mutation gate: translate score excludes 2 only-static mutant(s) (ignoreStatic, reported as Ignored)",
       ])
       expect(result.err).toEqual([])
       expect(result.status).toBe(0)
@@ -275,7 +275,7 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
 
     it("a failing run still fails the step after its count is printed", () => {
       const result = nightly((pkg, root) => (pkg === "translate" ? (writeReport(root, pkg, JSON.stringify({ files: {} })), 1) : 0))
-      expect(result.out.slice(-2)).toEqual(["mutation gate: translate (all sources) exit 1", "mutation gate: translate score excludes 0 static mutant(s) (ignoreStatic, reported as Ignored)"])
+      expect(result.out.slice(-2)).toEqual(["mutation gate: translate (all sources) exit 1", "mutation gate: translate score excludes 0 only-static mutant(s) (ignoreStatic, reported as Ignored)"])
       expect(result.status).toBe(1)
     })
   })

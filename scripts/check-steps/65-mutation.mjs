@@ -14,8 +14,9 @@
 //
 // Reports: .reports/tmp/stryker/<package>/mutation.json (gitignored).
 //
-// T-P2-70: the packages of IGNORE_STATIC (translate) run with Stryker's `ignoreStatic`, so their score excludes static
-// mutants; after each such run this step prints how many the run left out, and the score is cited with that count.
+// T-P2-70: the packages of IGNORE_STATIC (translate) run with Stryker's `ignoreStatic`, so their score excludes
+// the only-static mutants (stryker.config.gate.mjs); after each such run this step prints how many the run left out,
+// and the score is cited with that count.
 
 import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync } from "node:fs"
@@ -80,11 +81,11 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
     try {
       ignored = staticIgnored(JSON.parse(readFileSync(report, "utf8")))
     } catch (error) {
-      console.error(`mutation gate: ${pkg} runs with ignoreStatic, but its report ${reportPath(pkg)} is unreadable (${error.message}), so the static mutants it left out are uncounted`)
+      console.error(`mutation gate: ${pkg} runs with ignoreStatic, but its report ${reportPath(pkg)} is unreadable (${error.message}), so the only-static mutants it left out are uncounted`)
       status = 1
       continue
     }
-    console.log(`mutation gate: ${pkg} score excludes ${ignored} static mutant(s) (ignoreStatic, reported as Ignored)`)
+    console.log(`mutation gate: ${pkg} score excludes ${ignored} only-static mutant(s) (ignoreStatic, reported as Ignored)`)
   }
   return status
 }

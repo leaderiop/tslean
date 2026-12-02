@@ -31,7 +31,7 @@ export default {
   vitest: { configFile: "stryker.config.vitest.mjs" },
   mutate: narrowed.length > 0 ? narrowed : [`packages/${pkg}/src/**/*.ts`, `!packages/${pkg}/src/**/*.d.ts`],
   coverageAnalysis: "perTest",
-  // T-P2-70: translate leaves static mutants out of the run and the score (stryker.config.gate.mjs says why); its
+  // T-P2-70: translate leaves only-static mutants out of the run and the score (stryker.config.gate.mjs says why); its
   // score cites the Ignored count step 65 prints. Requires perTest coverage (above).
   ignoreStatic: IGNORE_STATIC.includes(pkg),
   // Vitest strips types without checking them, so Stryker's `// @ts-nocheck` insertion is not needed; left on, it

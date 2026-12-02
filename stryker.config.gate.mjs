@@ -11,10 +11,12 @@ export const BREAK = 80
 
 /**
  * The packages whose run sets Stryker's `ignoreStatic` (T-P2-70). A static mutant (code that runs at module load, so
- * per-test coverage cannot narrow it) runs every test of the package: in translate, 994 tests at about 5.5 min per
- * mutant over 6,827 static mutants (T-P2-68), a run that cannot finish. Stryker leaves such a mutant out of the run and
- * the score and reports it as Ignored, so a translate score excludes static mutants and step 65 prints how many it
- * left out (staticIgnored). stryker.config.mjs reads this table; tsir and front measure every mutant.
+ * per-test coverage cannot narrow it) otherwise runs every test of the package: in translate, 994 tests at about
+ * 5.5 min per mutant (T-P2-68). Under `ignoreStatic`, Stryker leaves a mutant that is only static out of the run and the
+ * score and reports it as Ignored, and runs a static mutant that tests also cover against those tests only (translate,
+ * T-P2-70: 7,204 static mutants, 573 only static). So a translate score excludes the only-static mutants, and step 65
+ * prints how many a run left out (staticIgnored). stryker.config.mjs reads this table; tsir and front measure every
+ * mutant.
  */
 export const IGNORE_STATIC = ["translate"]
 
