@@ -3,7 +3,7 @@ id: T-P0-36
 title: "Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf36-impl-T-P0-36
 claimed_at: 2026-12-02T13:28:30Z
 size: M
@@ -32,7 +32,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: CCR-EL-278
+ccr: null
 ---
 
 # T-P0-36 — Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try
@@ -57,7 +57,7 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 
 ## Acceptance criteria
 
-- [ ] each of the four probes either elaborates in Lean and `#guard`-evaluates to the ECMAScript value, or is refused with a registered TSL code (front-end test)
+- [x] each of the four probes either elaborates in Lean and `#guard`-evaluates to the ECMAScript value, or is refused with a registered TSL code (front-end test)
 - [ ] `lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0
 
 ## Pitfalls
@@ -83,3 +83,23 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 
 ### 2026-12-02T14:40Z · wf36-impl-T-P0-36 · claimed (plan amendment, PROTOCOL §6.3)
 - touches amended: + `packages/translate/src/externals.ts`, + `packages/translate/test/externals.test.ts`. Item 3 (zero-parameter callback passed to an opaque external) fails because the External.lean signature generator (`externalSignature`, `generalisedType` case `fn`) renders a zero-parameter function type as a bare `TsLean.JsResult ε R`, while `leanType` (types.ts, T-P2-38) and the emitted lambda use `Unit → TsLean.JsResult ε R`. The fix is in the generator; no claimed/in-progress/review task touches either file (T-P2-76 only measures externals.ts under Stryker, its touches are its own test files). The corpus External.lean has no zero-parameter callback, so it stays byte-identical.
+
+### 2026-12-02T15:30Z · wf36-impl-T-P0-36 · in-progress → review
+- Did: re-probed the four items and the T-P0-41 fifth shape on current `main` through `extractTypeValid` → `translate` → real Lean. Items 1, 2, 4 and the catch-handler assignment were already fixed by later merged work (item 1: `let mut x := x` shadow; item 2: `throwJs (TsLean.Oracle.encStr …)`; item 4: the try's returns travel as `TsLean.Loop.Ctl.ret`; fifth shape: the `TsLean.Carry` emission of T-P2-61), and now elaborate and evaluate correctly; this task pins them with a Lean probe so they cannot regress. Item 3 still failed, for a different reason than the 2026-09-29 note: the opaque external's signature generator (`externalSignature` → `generalisedType`, case `fn`, `packages/translate/src/externals.ts`) typed a zero-parameter callback as a bare `TsLean.JsResult ε R`, while `leanType` (types.ts, T-P2-38) and the emitted lambda use `Unit → TsLean.JsResult ε R` (`error: Application type mismatch: The argument fun x => ?m.5 … expected to have type JsResult TslValue JsNum`). Fixed there: a function of no parameter is a function of `Unit` (touches amended on `main`, plan commit b8859091, §6.3).
+- Tests (new): `packages/front/test/loud-emission-failures.test.ts` (every fixture function extracts, none refused; TSIR shape of each construct); `packages/translate/test/loud-emission-failures.test.ts` (emitted shapes; real-Lean elaboration of the fixture plus its generated `External.lean`, with 17 `#guard`s against the Node values `incr(1)=2, incr(-3)=-2, bump(0)=4, bump(10)=14, neg(-1) throws "neg", neg(2)=2, neg(0)=0, tryRet(5)=1, tryRet(0)=2, tryRetThrown(5)=-1, tryRetThrown(-2)=-2, catchOnlyReturns(()=>4)=5, catchOnlyReturns(throw)=-1, catchAssign(()=>4)=4, catchAssign(throw)=-1`, from `node --experimental-strip-types` on the fixture; `ones` calls an opaque external, so it is `#check`ed only); one case in `packages/translate/test/externals.test.ts` (zero-parameter, nested, and one-parameter fn signatures). The Lean test is classified in `SPAWNING_TESTS` (membership-only vitest.config.ts change, §8).
+- Deviation (for the reviewer): item 3 elaborates but is not `#guard`-evaluated: no facade form accepts a zero-parameter `map` callback (`elementCallbackForm` in packages/tsir/src/builtins/forms.ts requires exactly 1 or 2 parameters), so the call is an opaque external, which has no value to evaluate. Adding a facade form is outside touches and the Goal (the Goal is that the Lean compiles). Fixture shapes are under `packages/front/test/fixtures/loud-emission-failures/` (one fixture read by both tests). No refusal code was needed, so `spec/components/016-construct-coverage.md` is unchanged (its rows already say `modelled` for these constructs) and the reserved CCR-EL-278 is released (`ccr: null` on the branch).
+- Pitfall (census): no front-end source changed, so extraction outcomes are unchanged; the corpus Lean is byte-identical (`gen-corpus-lean --check`: 138 corpus files byte-identical), so no corpus declaration changes status.
+- Acceptance:
+  - probes: `npx vitest run packages/front/test/loud-emission-failures.test.ts packages/translate/test/loud-emission-failures.test.ts tests/vitest-projects.test.ts` → exit 0, 3 files, 11 passed
+  - `lake build TsLeanCorpus` → Build completed successfully (74 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanCorpus` → exit 0, clean
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: the vitest.config.ts change is `SPAWNING_TESTS` membership only)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` → 619 tasks valid (tracker-stale warnings only, by design on a branch); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical.
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 116 files, 2056 passed; `npx vitest run packages/front tests/vitest-projects.test.ts` → 3 failed / 7494 passed, all 3 in `packages/front/test/specs-wiring.test.ts` (SIGKILL spec-directory sweep, unrelated to this diff); re-run alone (§11.10) → 25 passed, load `37.82 42.76 46.19` (the suite ran at load ~50). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → ok; `--step 75-lake-corpus` → ok. 71-census-freshness/72/73 not run: no front-end source or TSIR changes.
+- Implementer mutations:
+  - remove the `Unit` branch in `generalisedType` (`fn` with no parameter → bare `JsResult`) → killed by externals.test.ts "types a zero-parameter function argument as a function of Unit", loud-emission-failures.test.ts "emits each construct…" and "type-checks with the real Lean compiler…" (Lean: Application type mismatch)
+  - invert the condition (`params.length !== 0 ? ["Unit"]`) → killed by 4 externals.test.ts cases (incl. "generalises module-local types", the new case)
+  - test check: change a guard's expected value (`catchAssign four` → 5) → the Lean test fails (`#guard` is evaluated)
+- `git diff --stat main...HEAD`: 8 files, all inside touches (+ the `SPAWNING_TESTS` hunk); no tracker edits.
+- Open: none. Possible follow-up (not filed, outside the Goal): a facade form for zero-parameter array callbacks (`xs.map(() => 1)`) so they evaluate instead of calling an opaque external.
+
