@@ -3,7 +3,7 @@ id: T-P0-57
 title: "A module's externals omit the opaque external a modelled library entry falls back to"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf31-impl-T-P0-57
 claimed_at: 2026-12-01T23:43:48Z
 size: S
@@ -49,7 +49,7 @@ Every `extCall` of a module names an external that module declares (`TsirModule.
 - [x] `apps__field-path-shape` lists `x:es/ReadonlyArray#prototype.every` (superseded, deviation 1 of the 2026-12-02 handoff: that `every` is no longer an `extCall`; the fallback case is pinned on `x:es/ReadonlyArray#prototype.map` in `externals-from-lowered-calls.test.ts`)
 - [x] the scope check rejects an undeclared external (unit test) and passes on the corpus
 - [x] `node scripts/gen-tsir-goldens.mjs --check` and `node scripts/gen-corpus-lean.mjs --check` after regeneration
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `.reports/tsl/drt/pr.json` re-pinned (not needed: the corpus TSIR is byte-identical, PROTOCOL §8 R1; deviation 2) in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Handoff log
@@ -124,3 +124,9 @@ Every `extCall` of a module names an external that module declares (`TsirModule.
 - Note (not a finding): the new fixture has no `fixtures/README.md` provenance row; only 5 of 90 `packages/front/test/fixtures/*` have one, so this follows the package's practice.
 - baseline-only: n/a (no full run by the reviewer; the train's full gate ticks acceptance (4))
 - train: ready
+
+### 2026-12-02T01:50Z · wf31-train-5 · review → done
+- Merge train wf31-train-5 (§9.1), carrying T-P0-57 alone. Boarded on main b357f541; stack in a detached worktree (`../tsl-train-wf31-5`), the branch's 5 commits cherry-picked cleanly; top of stack 76948b72.
+- R4 on the top of the stack: `gen-tsir-goldens.mjs` (51 goldens) and `gen-corpus-lean.mjs` (138 files) re-run → byte-identical, nothing to commit; the digest is not listed.
+- full gate: train wf31-train-5, `pnpm check` → exit 0 (`run-check: all steps passed`; vitest 373/374 files, 12975 passed, 3 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests), baseline-only: yes. Load 20-69 during the run; no flakes, no re-runs.
+- main did not move during the gate (b357f541). Acceptance (4) ticked from this run.
