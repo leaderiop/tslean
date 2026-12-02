@@ -3,7 +3,7 @@ id: T-P6-39
 title: "extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-39
 claimed_at: "2026-12-02T00:37:59Z"
 size: S
@@ -36,8 +36,8 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
 
 ## Acceptance criteria
 
-- [ ] the step-1 reproduction fails on main and passes on the branch (cite both)
-- [ ] `npx vitest run packages/cli --sequence.shuffle` × 20 green
+- [x] the step-1 reproduction fails on main and passes on the branch (cite both)
+- [x] `npx vitest run packages/cli --sequence.shuffle` × 20 green
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
@@ -50,3 +50,23 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
 ### 2026-12-02T00:45Z · wf33-impl-T-P6-39 · claimed → in-progress
 - Touches amended (§6.3): `packages/cli/src/commands/extract.ts`, for an explicit extractor seam on `runExtract` (the shape of `runVerify(argv, deps)` and `runReport(argv, combine)`), so the test injects the failure instead of relying on `vi.mock` reaching a module cache another file of the same worker may already have filled. No other claimed/in-progress/review task touches that file (checked on main at claim time).
 - Touches amended again (§6.3): `packages/cli/test/pipeline.test.ts`. Its structural test "every command that extracts imports extractTypeValid from pipeline/extract.ts" found users by the literal text `extractTypeValid(`; the seam's default `(deps.extract ?? extractTypeValid)(…)` no longer matched (shuffle seed 1 run: `expected [ 'commands/analyze.ts', …(2) ] to deeply equal [ … (3) ]`). The detector now counts any reference outside import declarations (comments stripped), a strict superset of calls, so the gate is broadened, not weakened; the expected user list is unchanged. No claimed/in-progress/review task touches that file.
+
+### 2026-12-02T03:20Z · wf33-impl-T-P6-39 · in-progress → review
+- Root cause (confirmed): `vitest.config.ts` runs every project with `isolate: false`, so a worker's module cache is shared across files. When `project-outside-root.test.ts` (it imports `commands/extract.ts` and `pipeline/extract.ts`) runs first in a worker, `commands/extract.ts` is already bound to the real `extractTypeValid`; the module-level `vi.mock("../src/pipeline/extract.ts")` of the later file then never reaches `runExtract`, and the 5 tests that injected a failure saw the real extraction (exit 0/1 instead of 1/2: "expected +0 to be 1").
+- Did: no mock, no retry, no skip. `runExtract(argv, deps: ExtractDeps = {})` with `ExtractDeps { extract?: typeof extractTypeValid }` (default the pipeline's `extractTypeValid`; the shape of `runVerify(argv, deps)` / `runReport(argv, combine)`); production-neutral (`main.ts` calls `run(rest)`, the default applies). The test injects `throwing(e)` / `returning(r)` extractors and gains one test pinning the seam's call contract (the extractor receives the tsconfig relative to the project directory, and that directory). `pipeline.test.ts`'s structural test found extractor users by the text `extractTypeValid(`, which the seam's default no longer contains; it now counts every non-comment mention (a strict superset; the expected user list is unchanged).
+- Acceptance:
+  - Reproduction (step 1), the cli files the way `pnpm check` runs them (unit project, `pool: threads`, `isolate: false`), one worker so both files share a cache, order fixed by seed: `TSL_VITEST_SERIAL=1 npx vitest run --project unit --sequence.shuffle --sequence.seed 3 packages/cli/test/project-outside-root.test.ts packages/cli/test/extract-internal-error.test.ts`
+    - on main's content (worktree at f8211ad1, before any src/test change): `Tests 5 failed | 15 passed (20)`, the 5 injected-failure tests, `AssertionError: expected +0 to be 1` (seeds 1, 2, 4, 5, 6 passed: the other order).
+    - on the branch (445f595d): `Tests 21 passed (21)`; seeds 1-6 all pass.
+  - `npx vitest run packages/cli --sequence.shuffle --sequence.seed $i` for i = 1..20 (seeds recorded for replay; script `.tmp/shuffle20.sh`, run on 7ea3dc4f): 19 × `Tests 852 passed (852)` exit 0; seed 15 had 1 failure outside this task, `drt-gate.test.ts > … a request that never answers is div? (outside) …` (`expected 'fail' to be 'pass'`), a timeout-driven test, at load 52.17 56.66 45.22. Per §11.10: re-run alone → `1 passed | 42 skipped` (load 19.83); seed 15 re-run in full → `852 passed (852)` exit 0 (load 17.58). So 20/20 seeds green.
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception: the diff touches no scripts/**, package.json, lockfile, lake files, schema.ts or vitest.config.*).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → `603 tasks valid` exit 0 (warnings: stale tracker on a branch by design; the T-P2-70/T-P3-10 overlap on spec/README.md, not mine); no generator's output can change (no TSIR, Lean, digest or census input touched).
+- Pre-review gate: whole cli suite on the final tree (445f595d): `npx vitest run packages/cli --sequence.shuffle --sequence.seed 21` → `Test Files 28 passed (28)`, `Tests 852 passed (852)`, exit 0. Check-step whose input the diff can change: `85-extract-callers` (one module, node -e import/run) → `check-extract-callers: ok (1217 source files outside packages/front, 8 allowlisted)` exit 0. No other check-step input changes (no refusal codes, extraction outcomes, TSIR, translator output or Lean).
+- Implementer mutations (each applied, killing test shown, reverted):
+  - seam ignored (`(extractTypeValid)(…)`) → 6 tests of `extract-internal-error.test.ts` fail (plain Error ×2, TypeError, seam contract, non-Error throw, injected ProjectRefused).
+  - default dropped (`(deps.extract!)(…)`) → `a real loader refusal (TSL-E005) still exits 2 …` and `the output-directory refusal (staleTsirFiles) stays exit 2` fail.
+  - arguments swapped to the extractor → `the injected extractor receives what the real one would …` fails.
+  - user detector back to call-only (`/\bextractTypeValid\(/`) → `pipeline.test.ts > every command that extracts imports extractTypeValid from pipeline/extract.ts` fails (also seen as the seed-1 failure on 723137a3 before the detector change).
+  - an earlier draft stripped import declarations before matching; removing that strip survived (equivalent: every file that imports the name also uses it), so the strip was deleted instead (445f595d).
+- Scope: `git diff --stat main...HEAD` → the task file, `packages/cli/src/commands/extract.ts`, `packages/cli/test/extract-internal-error.test.ts`, `packages/cli/test/pipeline.test.ts`; all in touches (two amended, entry above). No tracker edits on the branch. No new spawning test file (classification unchanged: `extract-internal-error.test.ts` stays in `unit`, it spawns nothing).
+- Open: none.
