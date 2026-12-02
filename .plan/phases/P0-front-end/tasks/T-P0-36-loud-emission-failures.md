@@ -103,3 +103,26 @@ Turn four constructs that today extract and then fail to elaborate in Lean into 
 - `git diff --stat main...HEAD`: 8 files, all inside touches (+ the `SPAWNING_TESTS` hunk); no tracker edits.
 - Open: none. Possible follow-up (not filed, outside the Goal): a facade form for zero-parameter array callbacks (`xs.map(() => 1)`) so they evaluate instead of calling an opaque external.
 
+
+### 2026-12-02T16:10Z · wf36-rev-T-P0-36 · review (approved (train))
+- Verdict: **approved (train)**. Not a solo exception: the `vitest.config.ts` hunk is `SPAWNING_TESTS` membership only (§8, not §7 (b)), no §7 (a) path, not an exit task, `priority: normal`. Rebased onto `main` 38710884 (clean; branch head after rebase 1df6fbbc). No regenerated artifact is listed in touches, so R4 has nothing to regenerate; `gen-corpus-lean --check` proves the corpus byte-identical.
+- §9.1 diff review: 8 files, all inside touches plus the `SPAWNING_TESTS` hunk; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The fix (`generalisedType` case `fn`: no parameter → `Unit →`) matches `leanType` and the emitted `fun () => do …`. Deviations judged: (1) item 3 `#check`ed, not `#guard`-evaluated: accepted. The task itself frames item 3 as the opaque-external form, and an `opaque` external has no value to evaluate; the Goal (no extracted program whose Lean does not compile) is met, and the reviewer's own probes elaborate more zero-parameter callbacks (below). (2) §6.3 touches amendment b8859091: correct, the cause is in the generator. (3) no spec change, `ccr: null`: correct, spec 016 already says `modelled`. (4) unused translate fixture dir: harmless. (5) V10 `depends_on` additions in the claim commit: follow the check-plan rule. Nit, not a bounce: no `fixtures/README.md` provenance row for the hand-written fixture (89 of 96 `packages/front/test/fixtures/*` dirs have none; rows are kept for derived fixtures).
+- Node values re-derived independently (`node --experimental-strip-types` on a copy of the fixture): `2 -2 4 14 throws "neg" 2 0 [1,1] 1 2 -1 -2 5 -1 4 -1`, which matches all 15 `#guard`s.
+- Acceptance (re-run on the rebased tree):
+  - `npx vitest run packages/front/test/loud-emission-failures.test.ts packages/translate/test/loud-emission-failures.test.ts packages/translate/test/externals.test.ts tests/vitest-projects.test.ts` → exit 0, 4 files, 20 passed
+  - `lake build TsLeanCorpus` → Build completed successfully (74 jobs)
+  - `node scripts/check-lean-axioms.mjs TsLeanCorpus` → exit 0, clean
+  - `pnpm check` exits 0 → left to the merge train (§9.1 step 3)
+- Reviewer mutations (independent), each run against the new Lean test and externals.test.ts:
+  - zero-parameter `fn` → no parameter (bare `JsResult`, the pre-fix shape) → killed (externals new case, both loud-emission-failures tests; Lean type mismatch)
+  - `Unit` prepended to every `fn` → killed (4 externals.test.ts cases)
+  - funs.ts parameter `let mut` copies removed (item 1 regression) → killed (shape test + Lean "Variable … cannot be mutated")
+  - stmt.ts `throw`: `thrownValue` wrap removed (item 2 regression) → killed (both tests)
+  - stmt.ts try return jump `Loop.Ctl.ret v` → `Loop.Ctl.brk` (item 4 regression) → killed (both tests)
+  - test: `tryRet(5)` guard expects 3 → killed; `thrown` JSON `"neg"` → `"neh"` → killed (both prove the `#guard`s are evaluated)
+  - survivors: none
+- Throwaway probe (deleted): `xs.some(() => true)`, `xs.map((ys) => ys.map(() => 0))`, `xs.map(() => "a")` through extract → translate → real Lean with their generated External.lean → elaborates.
+- Pre-merge gate (rebased tree): `npx vitest run packages/translate` → exit 0, 116 files, 2056 passed; `npx vitest run packages/front tests/vitest-projects.test.ts` → exit 0, 116 files, 7497 passed (load 48 to 67); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → all steps passed. 71/72/73 not applicable (no front-end or TSIR change).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` → 620 tasks valid (3 warnings: stale trackers on a branch, by design, and the T-P6-21/T-P6-37 overlap, not this task); `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 138 corpus files byte-identical.
+- baseline-only: n/a (no full gate run by the reviewer; the train runs it)
+train: ready
