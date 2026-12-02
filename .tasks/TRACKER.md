@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | [TRK](epics/TRK/README.md) | 6 | 0 | 0 | 0 | 0 | 0 | 36 | 0 | 42 | 83 % |
 | [BUG](epics/BUG/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 7 | 100 % |
-| [FLOW](epics/FLOW/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 96 % |
+| [FLOW](epics/FLOW/README.md) | 2 | 1 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 96 % |
 | [REF](epics/REF/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 2 | 100 % |
 | [BLT](epics/BLT/README.md) | 3 | 0 | 0 | 0 | 0 | 0 | 35 | 0 | 38 | 97 % |
 | [VAL](epics/VAL/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 0 | 10 | 100 % |
@@ -19,7 +19,7 @@
 | [CHK](epics/CHK/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 48 | 0 | 48 | 100 % |
 | [OUT](epics/OUT/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 27 | 0 | 27 | 100 % |
 | [SRC](epics/SRC/README.md) | 0 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 6 | 100 % |
-| **all** | 16 | 0 | 0 | 0 | 0 | 0 | 242 | 0 | 258 | 96 % |
+| **all** | 15 | 1 | 0 | 0 | 0 | 0 | 242 | 0 | 258 | 96 % |
 
 Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M = 1½, L = 4).
 
@@ -29,7 +29,6 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M 
 
 | ID | Task | Pri | Size | Lane | Fulfils |
 |---|---|---|---|---|---|
-| [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at |  | S | translate | — |
 | [T-FLOW-37](epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) |  | S | translate | — |
 
 ## 3. External waits
@@ -131,7 +130,7 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M 
 | C01.23 | **Relation gap (soundness, package callees; also the catalogue's constrained callees).** … | T-FLOW-29 (`done`) | closed |
 | C01.24 | **Completeness (sound refusal).** A callback that returns an exact fresh value and lands … | T-FLOW-30 (`done`) | closed |
 | C01.25 | **Loud failure (ill-typed Lean).** `libraryArgTypes` reads a library callback's calling t… | T-FLOW-31 (`done`) | closed |
-| C01.26 | **Completeness refusal and a loud failure (ill-typed Lean).** `c && p` (`c: boolean`, `p:… | T-FLOW-32 (`todo`) | open |
+| C01.26 | **Completeness refusal and a loud failure (ill-typed Lean).** `c && p` (`c: boolean`, `p:… | T-FLOW-32 (`claimed`) | open |
 | C01.27 | **Relation gap (soundness, library and package callees).** `libraryCallFlowRefusal` skips… | T-FLOW-33 (`done`) | closed |
 | C01.28 | **Relation gap (soundness).** A recursive constraint whose base constraint mentions its o… | T-FLOW-34 (`done`) | closed |
 | C01.29 | **Loud failure (ill-typed Lean, 0 refused; pre-existing).** An empty array literal under … | T-FLOW-35 (`done`) | closed |
@@ -490,7 +489,7 @@ T-FLOW-32 → T-BLT-37 → T-BLT-EXIT → T-RUN-07 → T-PIPE-11 → T-PIPE-EXIT
 | [T-FLOW-29](epics/FLOW/tasks/T-FLOW-29-nested-type-parameter-through-constraint.md) | The opaque-site relation relates a type parameter NESTED in a parameter type through its constraint (`xs: ReadonlyArray<T>` with `T extends Len`) | `done` | wf10-impl-T-FLOW-29 | M | soundness | W37 | T-FLOW-22, T-CHK-25, T-CHK-39, T-CHK-40, T-P5-05 | D-02, D-09 | C01.23 | — |
 | [T-FLOW-30](epics/FLOW/tasks/T-FLOW-30-lambda-result-exactness.md) | Exactness judges a lambda's returned values at a widening function site (a fresh exact literal returned by a map/flatMap callback is accepted) | `done` | wf3-impl-T-FLOW-30 | M |  | W33 | T-FLOW-21, T-CHK-25, T-BLT-24 | D-02 | C01.24 | — |
 | [T-FLOW-31](epics/FLOW/tasks/T-FLOW-31-flatmap-arm-classified-in-translator.md) | The translator reads a library callback's calling type with the declaration table (a flatMap callback returning a declared reference is declared at the element, not at its own result) | `done` | wf31-impl-T-FLOW-31 | S |  | W44 | T-FLOW-30, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-BLT-25, T-BLT-31, T-BLT-32, T-BLT-34, T-BLT-35, T-CHK-25, T-OUT-14, T-OUT-23, T-VAL-08, T-P5-05, T-P5-10, T-P2-36 | D-02 | C01.25 | — |
-| [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) ★ | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at | `todo` | — | S |  | W45 | T-BLT-32, T-BLT-34, T-BLT-35, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-31, T-VAL-08, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36, T-P6-08, T-P6-14, T-P0-36 | D-02 | C01.26 | — |
+| [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) ★ | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at | `claimed` | wf36-impl-T-FLOW-32 | S |  | W45 | T-BLT-32, T-BLT-34, T-BLT-35, T-FLOW-25, T-FLOW-26, T-FLOW-27, T-FLOW-31, T-VAL-08, T-OUT-14, T-OUT-23, T-P5-10, T-P2-36, T-P6-08, T-P6-14, T-P0-36 | D-02 | C01.26 | — |
 | [T-FLOW-33](epics/FLOW/tasks/T-FLOW-33-unmapped-argument-is-related.md) | An opaque-site argument the type mapper does not map is related by its checker type, not skipped (`Readonly<Record<string, ReadonlyArray<number>>>` into `Readonly<Record<string, Len>>`) | `done` | wf16-impl-T-FLOW-33 | M | soundness | W38 | T-FLOW-29 | D-02, D-09 | C01.27 | — |
 | [T-FLOW-34](epics/FLOW/tasks/T-FLOW-34-recursive-constraint-taken-apart.md) | A recursive constraint whose base constraint mentions the type parameter (`T extends Sized<T>`) is taken apart by the opaque-site relation | `done` | wf17-impl-T-FLOW-34 | M | soundness | W39 | T-FLOW-29, T-FLOW-33 | D-02, D-09 | C01.28 | — |
 | [T-FLOW-35](epics/FLOW/tasks/T-FLOW-35-empty-array-literal-into-optional-slot.md) | An empty array literal under an optional or nullable contextual type (`const xs: number[] \| undefined = []`) is typed by the non-nullish constituent and lands through the one conversion point as `some …`, like `= [n]` | `done` | wf16-impl-T-FLOW-35 | S |  | W42 | T-BLT-35 | D-02 | C01.29 | — |
