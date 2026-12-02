@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 96 |
-| `claimed` | 7 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 271 |
+| `done` | 272 |
 | `dropped` | 4 |
 | **total** | **378** |
 
@@ -405,7 +405,7 @@ Sizes: S = 140, M = 186, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-17](phases/P6-generality/tasks/T-P6-17-error-constructors.md) | `new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type | front | M |  | T-P6-02 |  | `todo` | — |
-| [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `claimed` | wf36-impl-T-P6-18 |
+| [T-P6-18](phases/P6-generality/tasks/T-P6-18-es-global-functions.md) | The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 "names an ambient declaration" today) | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-18 |
 | [T-P6-19](phases/P6-generality/tasks/T-P6-19-destructuring-declarations.md) | Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-20](phases/P6-generality/tasks/T-P6-20-string-relational-comparison.md) | Relational comparison (`<`, `<=`, `>`, `>=`) on two strings (UTF-16 code-unit order) and on `string \| number` operands (the ECMA-262 IsLessThan algorithm) | front | M |  | T-P6-02, T-P6-08, T-P6-18 |  | `todo` | — |
 | [T-P6-21](phases/P6-generality/tasks/T-P6-21-number-literal-unions.md) | A union of number literal types (`0 \| 1 \| -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 "non-string literal union has no enum form" | front | S |  | T-P6-02 |  | `done` | wf36-impl-T-P6-21 |

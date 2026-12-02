@@ -37,7 +37,6 @@ _None._
 |---|---|---|---|
 | T-P2-80 | `claimed` | wf37-impl-T-P2-80 | T-BLT-37 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
-| T-P6-18 | `claimed` | wf36-impl-T-P6-18 | T-BLT-EXIT |
 
 ## 4. Fulfils ledger
 
