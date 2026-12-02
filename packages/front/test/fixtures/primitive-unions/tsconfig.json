@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["input.ts"]
+  "files": ["input.ts", "enums.ts"]
 }

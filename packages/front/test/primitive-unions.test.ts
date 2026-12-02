@@ -20,7 +20,9 @@ const extracted = (async () => {
   const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const codes = new Map<string, readonly string[]>()
   for (const o of outcomes) {
-    if (o.decl.startsWith(`v:${INPUT}#`)) codes.set(o.decl.slice(`v:${INPUT}#`.length), o.status === "extracted" ? [] : (JSON.stringify(o).match(/TSL-E\d{3}/g) ?? ["?"]))
+    for (const file of [INPUT, `${DIR}/enums.ts`]) {
+      if (o.decl.startsWith(`v:${file}#`)) codes.set(o.decl.slice(`v:${file}#`.length), o.status === "extracted" ? [] : (JSON.stringify(o).match(/TSL-E\d{3}/g) ?? ["?"]))
+    }
   }
   return { codes, input: program.modules.find((m) => m.path === INPUT) as TsirModule }
 })()

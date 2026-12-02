@@ -145,13 +145,3 @@ export function nullable(x: string | number | undefined | null): boolean {
 export function onlyLiterals(x: "a" | "b"): string {
   return x
 }
-
-// A member of a TypeScript `enum` follows the enum's rules, never this union's: `Dir | number` stays refused.
-export enum Dir {
-  Up = "up",
-  Down = "down",
-}
-
-export function enumOrNumber(x: Dir | number): number {
-  return typeof x === "number" ? x : 0
-}

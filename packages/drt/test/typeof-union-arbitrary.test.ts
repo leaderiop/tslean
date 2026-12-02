@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { arbitraryFor, correlate } from "../src/index.ts"
+import { arbitraryFor, correlate } from "../src/arbitrary.ts"
 
 /* T-P6-08: DRT generates values of a union of primitive members (`typeofUnion`, tsir/0.7) by choosing a member and
  * generating that member's values; a correlation tie treats a position as one of the member its value's `typeof` names.
