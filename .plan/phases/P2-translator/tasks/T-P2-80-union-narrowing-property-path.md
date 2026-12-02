@@ -94,3 +94,19 @@ is extracted, and the translator emits `o.inner.data`, which Lean rejects: "Inva
   - union-identity guard dropped (`storedUnion !== undefined` alone) → killed by "a path narrowed to another union's structurally identical variant record … follows the rule of a local" (survived before that test was added; the test was added for it)
   - option unwrap skipped on an optional field (`optional` → `false`) → killed by the shape test and "every row agrees with Node" (`maybe`)
 - Open: none. T-P2-82 will flip the parity test's `local`/`path` both to `true` without editing it. T-P2-81 (optional-chain tag read) untouched.
+
+### 2026-12-02T23:36Z · wf37-rev-T-P2-80 · review → review (approved (train))
+- §9.1 step 1: diff matches Deliverables (the `field` emission mirrors `narrow`'s union-local and `Option`-of-union rules, same union-identity guard, `failModel unsupported`; rows against Node in real Lean, string and boolean tags, one and two levels); Out of scope respected (no optional-chain tag read, no front change for T-P2-82); files inside `touches` plus one membership-only `SPAWNING_TESTS` line in `vitest.config.ts` (§8 rule, not §7 (b)); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations judged acceptable: the V10 `depends_on` edge on T-BLT-37 is the plan's own ordering rule; `shared-member.ts` sits under the `fixtures/union-narrowing-paths/**` touch; the load note is recorded. No regenerated artifact listed or changed (R4: nothing to regenerate; corpus and goldens `--check` byte-identical).
+- §9 step 2 (acceptance, re-run on the branch): `npx vitest run packages/translate/test/union-narrowing-paths.test.ts` → exit 0, 4 passed; `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical.
+- §9 step 3 (independent probes):
+  - mutation: path bindings emitted before the object's bindings (order swapped) → killed by "every row agrees with Node" (`h.t.value` / `p.mid.inner` reference an unbound name)
+  - mutation: optional field's union looked up on the `Option` itself (`unionOf(stored)`) → killed by the shape test and the rows test
+  - mutation: `tsAs_<tag>` applied to the still-wrapped `obj.f` instead of the unwrapped `_some` binding → killed by the shape test and the rows test
+  - test mutation: the expected value of only the `maybe({z:4})` row off by one → the rows test fails (each guard is checked individually)
+  - throwaway probe (deleted): `switch (o.inner._tag)` with both cases and `o.inner._tag === "Ok" && o.inner.data > 2` emit `tsAs_Ok`/`tsAs_Err` inside the guarded branch only; `#eval` in real Lean gives 6, 2, true, false = Node. A write through a narrowed path (`o.inner.data = 3`) does not reach this code (`assignPlace`). Survivors: none.
+- Rebased onto `main` 3a0d2be0 (one plan-only claim commit in between; clean).
+- Pre-merge gate on the rebased tree: `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 122 files, 2082 passed (load 33-46); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0; `--step 75-lake-corpus` → exit 0; `--step 71-census-freshness` → exit 0.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (636 tasks valid, 2 warnings: trackers stale on the branch, by design); `gen-corpus-lean --check` → exit 0 (138 byte-identical); `gen-tsir-goldens --check` → exit 0 (51 byte-identical).
+- `pnpm check` exits 0: left to the merge train (§9.1), not run by the reviewer. baseline-only: n/a (no full run here).
+- Verdict: approved (train).
+train: ready
