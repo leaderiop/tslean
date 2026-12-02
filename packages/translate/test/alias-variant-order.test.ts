@@ -98,4 +98,13 @@ describe("a nested field's record is order-free across union aliases (T-P2-77)",
     // Nested trials (2^20 alias mappings) run for many minutes; one level is about N^2 / 2 = 200.
     expect(elapsed).toBeLessThan(60000)
   })
+
+  it("a checker panic in the alias that asked, after a union alias was mapped on demand for it, sets that alias aside, never the one mapped on demand", async () => {
+    const PANIC = `${DIR}/panic/input.ts`
+    const { outcomes } = await extractTypeValid(`${DIR}/panic/tsconfig.json`, { repoRoot: REPO })
+    const of = (name: string) => outcomes.find((o) => o.decl.endsWith(`${PANIC}#${name}`))
+    expect([of("WP")?.status, of("WP")?.codes]).toEqual(["refused", ["TSL-E218"]])
+    expect(of("PU")?.status).toBe("typeOnly")
+    expect(of("puOf")?.status).toBe("extracted")
+  })
 })
