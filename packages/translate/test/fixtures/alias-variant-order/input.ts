@@ -32,6 +32,34 @@ export const juVal = (n: number): number => {
   return j._tag === "J" ? j.inner.m.length + j.v : j.m
 }
 
+// A chain, each union declared after the one that uses its variant: AU's
+// field `inner` is a CU variant, and CU's OTHER variant D has a field `e` of
+// EU's variant shape, which no object of AU holds. CU mapped early (for AU)
+// still gives `e` the EU variant record, as at its own turn.
+export type AU = { _tag: "A"; inner: { _tag: "C"; m: string }; v: number } | { _tag: "A2"; m: number }
+export type CU = { _tag: "C"; m: string } | { _tag: "D"; e: { _tag: "E"; k: number } }
+export type EU = { _tag: "E"; k: number } | { _tag: "F"; f: boolean }
+export const auOf = (n: number): AU => (n === 0 ? { _tag: "A", inner: { _tag: "C", m: "cee" }, v: 4 } : { _tag: "A2", m: n })
+export const auVal = (n: number): number => {
+  const a = auOf(n)
+  return a._tag === "A" ? a.inner.m.length + a.v : a.m
+}
+export const cuOf = (n: number): CU => (n > 0 ? { _tag: "C", m: "c" } : { _tag: "D", e: { _tag: "E", k: n - 1 } })
+export const cuVal = (n: number): number => {
+  const c = cuOf(n)
+  return c._tag === "D" ? c.e.k : c.m.length
+}
+
+// A later union alias that is REFUSED (a symbol field) claims nothing: WR's
+// field `inner` stays the anonymous record, and WR is not refused with it.
+export type WR = { _tag: "WR"; inner: { _tag: "R"; m: string } } | { _tag: "WQ"; n: number }
+export type RU = { _tag: "R"; m: string } | { _tag: "Q"; s: symbol }
+export const wrOf = (n: number): WR => (n === 0 ? { _tag: "WR", inner: { _tag: "R", m: "arr" } } : { _tag: "WQ", n })
+export const wrVal = (n: number): number => {
+  const w = wrOf(n)
+  return w._tag === "WR" ? w.inner.m.length : w.n
+}
+
 // Schema form, the member union LATER: TW's field `inner` is SB, a member of
 // SU, which is declared after WS.
 const SB = Schema.Struct({ _tag: Schema.Literal("SB"), m: Schema.String })
