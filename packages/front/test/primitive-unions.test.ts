@@ -98,8 +98,9 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
     for (const fn of ["issuePathLength", "joinPath", "describe", "kindOf", "widen", "lengthOrValue", "orderByKind", "truthy", "castToString", "labelText", "noteFlag", "pick", "optionalKind", "optionalNumber", "optionalIsOne", "optionalIsNotOne", "bothOptional", "nullOrOptional", "nullBoth", "literalMembers", "isA", "sameValue", "code", "firstId", "isBig", "onlyLiterals"]) {
       expect(codes.get(fn), fn).toEqual([])
     }
-    // `forceType` itself: the union maps; what remains is the unmodelled ES global `String` (T-P6-18), not TSL-E103.
-    expect(codes.get("forceType")).toEqual(["TSL-E213"])
+    // `forceType` itself: the union maps, and the ES global `String` has its row (T-P6-18); what remains is `String(a)` of
+    // the union, whose conversion depends on the kind it holds, refused like the implicit ToString of one (TSL-E219).
+    expect(codes.get("forceType")).toEqual(["TSL-E219"])
     expect(codes.get("prefixed")).toEqual(["TSL-E219"])
     expect(codes.get("templated")).toEqual(["TSL-E219"])
     expect(codes.get("less")).toEqual(["TSL-E212"])

@@ -556,11 +556,18 @@ export function declaredHolder(ctx: LowerContext, type: TsirType): Exclude<TsirT
  * row of the global (`X`'s `constructor` member). `resolveOrigin` gives a bare global no origin (it has no parent symbol), so
  * the constructor origin is built here, from the symbol's name and never from the spelling. */
 function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "lib"; readonly name: string } | undefined {
+  const name = esGlobalName(ctx, target)
+  return name === undefined ? undefined : { k: "lib", name: constructorOriginName(name) }
+}
+
+/** The name of the ES library global a bare identifier is, by its symbol (`isEsGlobalAt`), never by its spelling; `undefined`
+ * for any other node (a local, an import, a member access). */
+function esGlobalName(ctx: LowerContext, target: Node): string | undefined {
   if (target.kind !== SyntaxKind.Identifier || !isEsGlobalAt(ctx.adapter, target)) return undefined
   const symbol = certain(() => ctx.adapter.symbolAt(target))
   if (symbol === undefined) return undefined
   const canonical = certain(() => ctx.adapter.canonicalSymbol(symbol))
-  return { k: "lib", name: constructorOriginName(ctx.adapter.symbolName(canonical)) }
+  return ctx.adapter.symbolName(canonical)
 }
 
 /** The global function a bare callee names (`parseInt(s)`, `String(n)`, T-P6-18): the callee is an identifier that is the
@@ -569,10 +576,9 @@ function esConstructorOrigin(ctx: LowerContext, target: Node): { readonly k: "li
  * is reached: every other global binding (`encodeURI`, `Date()`, …) keeps its `TSL-E213` refusal. `resolveOrigin` gives
  * a global function no origin (it has no parent symbol), so the origin is built here. */
 function esGlobalFunctionOrigin(ctx: LowerContext, callee: Node): { readonly k: "lib"; readonly name: string } | undefined {
-  if (callee.kind !== SyntaxKind.Identifier || !isEsGlobalAt(ctx.adapter, callee)) return undefined
-  const symbol = certain(() => ctx.adapter.symbolAt(callee))
-  if (symbol === undefined) return undefined
-  const origin = { k: "lib" as const, name: globalOriginName(ctx.adapter.symbolName(certain(() => ctx.adapter.canonicalSymbol(symbol)) ?? symbol)) }
+  const name = esGlobalName(ctx, callee)
+  if (name === undefined) return undefined
+  const origin = { k: "lib" as const, name: globalOriginName(name) }
   const ref = builtinRefOfOrigin(origin)
   return ref !== undefined && builtinRow(ref).forms.length > 0 ? origin : undefined
 }
@@ -1103,12 +1109,14 @@ export function refuseImplicitToString(ctx: LowerContext, operand: TsirExpr, nod
   return refuseExpr(ctx, "TSL-E219", node, `the implicit ToString of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
 }
 
-/** Refuse the argument of an explicit `String(v)` / `Number(v)` whose type is not primitive (T-P6-18): TSL-E219, as for the
- * implicit ToString, located at the argument. `undefined` when the argument converts without user code (a primitive, an
- * option of one, which stays an opaque call). */
+/** Refuse the argument of an explicit `String(v)` / `Number(v)` whose type is not primitive, or is a union of primitive
+ * members (T-P6-18): TSL-E219, as for the implicit ToString, located at the argument. `undefined` when the implicit
+ * ToString would accept the argument (a primitive, an option of one: no form reads an option, `TSL-E214` follows). */
 function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", operand: TsirExpr, node: Node): Diagnostic | undefined {
   const kind = implicitToStringKind(ctx, operand.type)
-  if (kind === undefined || kind === TYPEOF_UNION_OPERAND) return undefined
+  if (kind === undefined) return undefined
+  // T-P6-08: a union of primitive members converts by the kind it holds, which the operand's type does not fix.
+  if (kind === TYPEOF_UNION_OPERAND) return refuseExpr(ctx, "TSL-E219", node, `\`${name}(…)\` of a union of primitive members depends on the kind of value it holds: narrow it to one kind with \`typeof\` first`)
   return refuseExpr(ctx, "TSL-E219", node, `\`${name}(…)\` of ${kind} calls its \`toString\` / \`valueOf\` (ECMA-262 ToPrimitive), which the model does not run`)
 }
 

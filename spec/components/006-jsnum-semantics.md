@@ -178,8 +178,9 @@ call forms `globalThis.isNaN` and `globalThis.isFinite`, and the call forms
 `packages/tsir/src/builtins/es/globals.ts`, owner `globalThis`). A call reaches
 one only when its callee is the library's own global (by symbol), on the
 argument kinds of its row; `String(o)` and `Number(o)` of an object run its own
-`toString` / `valueOf` and are refused (`TSL-E219`), and any other argument is
-refused `TSL-E214`.
+`toString` / `valueOf` and are refused (`TSL-E219`), as is a union of
+primitive members (its conversion depends on the kind it holds), and any other
+argument is refused `TSL-E214`.
 
 ## 5. Conversion and display
 
