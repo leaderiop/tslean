@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf36-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -380,3 +380,21 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - [ ] G4 (§7, survivor R3+R14): add a fixture union discriminated by mixed literal kinds on a CONVENTIONAL name, e.g. `export type MixedConventional = { kind: "a"; n: number } | { kind: false }` with a function over it, and assert in `packages/front/test/literal-tag-unions.test.ts` that both are refused TSL-E103 with the detail naming `kind` ("is a string literal in one member and a boolean literal in another"). With both clauses removed the test must fail.
   - [ ] G5 (nit, optional, R12): give one refused fixture union a common non-literal property (e.g. `n: number` in every member) so the exact-detail assertion pins that only properties with a literal in some member are listed.
 - baseline-only: n/a (no full run).
+
+### 2026-12-02T12:10Z · wf36-impl-T-P6-14 · in-progress → review
+- Base: `main` eaf10890 (unchanged since round 4; no rebase). Round-5 diff: the fixture and the front test only, no source change, both inside touches, no §6.3 amendment.
+- Did:
+  - [x] G4 (survivor R3+R14): fixture `export type MixedConventional = { kind: "a"; n: number } | { kind: false; n: number }` (line 313, appended so no earlier line number moves) and `mixedConventional(m)`. `packages/front/test/literal-tag-unions.test.ts` asserts both are `refused` and that the TSL-E103 detail at line 313 is exactly ``…— `kind` is a string literal in one member and a boolean literal in another``.
+  - [x] G5 (nit, R12): the same union's `n: number` is common to both members and a literal in neither; the exact-detail assertion pins that `n` is not listed.
+- Mutations (`packages/front/src/types.ts`, each followed by `npx vitest run packages/front/test/literal-tag-unions.test.ts`, source restored from a copy, `git diff --quiet -- packages/*/src` after):
+  - R3+R14 (both mixed-kind clauses removed, pass 1 `typeof tagValues[0] !== typeof tagValue` and pass 2 `typeof tags[0] !== typeof memberTag`) → "an optional tag, a repeated tag value, mixed string and boolean tags …" fails (`MixedConventional: expected 'typeOnly' to be 'refused'`). **Killed.**
+  - R12 (`else if (literals.some(…)) failures.push` → `else failures.push`) → the same test fails (the detail gains `; \`n\` is not a literal type in every member`). **Killed.**
+  - R3 alone and R14 alone still pass: each clause is the other's backstop (the reviewer's own reading); the pair is now pinned.
+- Gates (load 24-32):
+  - `npx vitest run packages/front/test/literal-tag-unions.test.ts`: 8/8.
+  - `npx vitest run packages/translate/test/literal-tag-unions.test.ts packages/cli/test/drt-literal-tag-unions.test.ts` (both read the fixture; the new functions are front-refused so neither list changes): 6/6, exit 0.
+  - `npx vitest run packages/front` (whole suite, pre-review gate): 114 files, 7488/7488, exit 0. Other packages: no file of theirs changed this round.
+  - Check-steps: none rerun; no input of 71-77 changed (the fixture is read only by the three tests above; `grep -rl front/test/fixtures scripts` names only the `types` fixture).
+  - `pnpm typecheck:packages`: exit 0. `node scripts/check-front-hygiene.mjs`: ok. `node scripts/check-plan.mjs`: exit 0, 609 tasks valid (2 stale-tracker warnings, by design on a branch). No `spec/` change.
+  - `pnpm check` exits 0: deferred to §9 step 5 (the branch diff touches `packages/tsir/src/schema.ts`: §7 exception (a), a solo full gate at approval).
+- Open: T-P6-41 (filed), M15 (unreached, see round 3).

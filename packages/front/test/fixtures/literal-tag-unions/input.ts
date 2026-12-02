@@ -306,3 +306,12 @@ export function maybeData(u: SafeParse | undefined): number {
   if (u !== undefined && u.success) return u.data
   return -2
 }
+
+// No discriminant: a CONVENTIONAL name (`kind`, tried even when it does not qualify) that is a string literal in one
+// member and a boolean literal in the other. `n`, common to both members but a literal in neither, is no candidate and is
+// not named in the refusal (only a property that is a literal in some member is).
+export type MixedConventional = { kind: "a"; n: number } | { kind: false; n: number }
+
+export function mixedConventional(m: MixedConventional): number {
+  return m.kind === false ? 0 : m.n
+}
