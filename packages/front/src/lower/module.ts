@@ -359,8 +359,8 @@ const STATUS_RANK: readonly DeclarationOutcome["status"][] = ["refused", "extrac
 /** One outcome row per declaration id, in first-occurrence order (T-P6-38). TypeScript merges several statements into
  * one declaration (`var v` twice, interface or enum merging, a function or class with a namespace or an interface of its
  * name), and two module-level statements on one line share the id `v:<rel>#top-level@<line>`. Their rows become one:
- * - its status is `refused` when any part is refused, with the refused parts' codes (in order, each once); otherwise the
- *   strongest of `extracted`, `typeOnly`, `reexport`, with every part's codes;
+ * - its status is the strongest of its parts' (`refused` when any part is refused, then `extracted`, `typeOnly`,
+ *   `reexport`), and its codes are the union of the parts' codes, in order, each once;
  * - its span runs from the first part's start (its line and column) to the end of the last part, so every diagnostic of
  *   a part lies inside the row (the census attributes a diagnostic to the refused row whose span holds it), and the
  *   module-state pass (`module-init.ts`, which finds a statement's rows by its start) still finds it at the first part.
@@ -377,8 +377,7 @@ function oneRowPerDeclaration(rows: readonly DeclarationOutcome[]): DeclarationO
   return [...groups.values()].map((parts) => {
     if (parts.length === 1) return parts[0]!
     const status = STATUS_RANK.find((s) => parts.some((p) => p.status === s)) ?? parts[0]!.status
-    const deciding = status === "refused" ? parts.filter((p) => p.status === "refused") : parts
-    const codes = [...new Set(deciding.flatMap((p) => p.codes))]
+    const codes = [...new Set(parts.flatMap((p) => p.codes))]
     const spans = parts.flatMap((p) => (p.span === undefined ? [] : [p.span]))
     const first = spans[0]
     const span = first === undefined ? undefined : { ...first, end: Math.max(...spans.map((s) => s.end)) }

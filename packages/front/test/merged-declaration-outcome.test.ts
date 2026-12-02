@@ -11,8 +11,8 @@ import { assertUniqueOutcomeIds, type DeclarationOutcome } from "../src/lower/mo
  * statements on one line share `v:<rel>#top-level@<line>`.
  *
  * The rule (documented on `oneRowPerDeclaration`): the rows of one id become ONE row. It is `refused` when any part is
- * refused, with the codes of the refused parts in order; otherwise `extracted` when any part is, else `typeOnly`, else
- * `reexport`, with the codes of every part. The span runs from the first part's start (its line and column) to the end of
+ * refused, otherwise `extracted` when any part is, else `typeOnly`, else `reexport`; its codes are the union of the
+ * parts' codes. The span runs from the first part's start (its line and column) to the end of
  * the last part, so every diagnostic of a part lies inside its row. The TSIR follows the row: a refused row's function or
  * constant leaves the program, and its users are refused TSL-E217. A re-export declares nothing and is named by its
  * position, `v:<rel>#reexport@<line>:<column>`. Extraction then checks that no two rows of the program share an id (an
@@ -47,7 +47,7 @@ describe("one outcome row per declaration id (T-P6-38)", () => {
     expect(decls.filter((d, i) => decls.indexOf(d) !== i)).toEqual([])
   })
 
-  it("a merged declaration has one row: refused when any part is refused, with the refused parts' codes", async () => {
+  it("a merged declaration has one row: refused when any part is refused, with the union of the parts' codes", async () => {
     const { outcomes } = await extracted()
     expect(row(outcomes, input("v"))).toEqual(["refused", ["TSL-E231"]])
     expect(row(outcomes, input("I", "t"))).toEqual(["typeOnly", []])
@@ -90,6 +90,14 @@ describe("one outcome row per declaration id (T-P6-38)", () => {
     }
     expect(row(outcomes, input("useI"))).toEqual(["extracted", []])
     expect(row(outcomes, input("a"))).toEqual(["extracted", []])
+  })
+
+  it("a refused merged function takes the external only it calls out of its module", async () => {
+    const { program, outcomes } = await extracted()
+    const module = program.modules.find((m) => m.path === `${DIR}/external.ts`)!
+    expect(row(outcomes, `v:${DIR}/external.ts#g`)).toEqual(["refused", ["TSL-E242"]])
+    expect(module.functions.map((fn) => fn.id)).toEqual([`v:${DIR}/external.ts#h`])
+    expect(module.externals.map((e) => e.id)).toEqual(["x:es/Math#atan2"])
   })
 
   it("a merged row spans its parts: it starts at the first, ends at the last, and holds every part's diagnostic", async () => {

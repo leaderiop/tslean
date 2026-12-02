@@ -10,6 +10,7 @@
   },
   "files": [
     "input.ts",
-    "reexport.ts"
+    "reexport.ts",
+    "external.ts"
   ]
 }
