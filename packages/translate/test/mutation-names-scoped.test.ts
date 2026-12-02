@@ -233,6 +233,11 @@ describe("every expression kind renames its sub-expressions", () => {
     expect(ids(out.body)).toEqual(["l:a#3", "l:a#4", "l:a", "l:a#3", "l:a#4", "l:a"])
     const block = e({ k: "lambda", params: [{ id: "l:a#3", name: "a", type: { k: "num" } }], captures: [], body: [letStmt("l:b", variable("l:a#3")), ret(variable("l:b"))] })
     expect(ids(run(["l:a#2"], [exprStmt(block)]).body)).toEqual(["l:a#3", "l:b", "l:a#3", "l:b"])
+    // A block body is walked under the parameters' bindings: a renamed parameter renames the body's references.
+    const renamedParam = e({ k: "lambda", params: [{ id: "l:a#3", name: "a", type: { k: "num" } }], captures: [], body: [letStmt("l:b", variable("l:a#3")), ret(variable("l:b"))] })
+    expect(ids(run([], [exprStmt(renamedParam)]).body)).toEqual(["l:a", "l:b", "l:a", "l:b"])
+    const vocabularyParam = e({ k: "lambda", params: [{ id: "l:none", name: "none", type: { k: "num" } }], captures: [], body: [ret(variable("l:none"))] })
+    expect(ids(run([], [exprStmt(vocabularyParam)]).body)).toEqual(["l:none#0", "l:none#0"])
   })
 })
 

@@ -3,7 +3,7 @@ id: T-P2-75
 title: "Translate Stryker raise, area names: sourcemap.ts, names.ts, lean-names.ts, scoped-names.ts, lean-tokens.ts, leandoc.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf35-impl-T-P2-75
 claimed_at: 2026-12-02T08:52:43Z
 size: M
@@ -97,3 +97,15 @@ ccr: null
 - Findings (fix, then re-review steps 1–4 on the new diff and the pre-merge gate; the narrowed Stryker result above stands for a test-only change):
   - [ ] `packages/translate/test/mutation-names-scoped.test.ts:228` ("a lambda: … parameters bound over an expression or a block body") does not check the block-body binding: its block case binds `l:a#3` under an outer `l:a#2`, so the parameter keeps its id and the body's references read the same whether the block is walked in `inner` or in `env`. Add a block-body lambda whose parameter is renamed (for example a parameter `l:a#3` with no outer `a`, which becomes `l:a`, or a vocabulary parameter `l:none` → `l:none#0`) and assert the body's references follow it. Killing mutation to record: scoped-names.ts:338 `block(e.body as readonly TsirStmt[], inner)` → `block(e.body as readonly TsirStmt[], env)`.
 - baseline-only: n/a (no full gate; changes requested).
+
+### 2026-12-02T12:59Z · wf35-impl-T-P2-75 · in-progress → review
+- Did (finding of wf35-rev-T-P2-75): `packages/translate/test/mutation-names-scoped.test.ts`, test "a lambda: captures renamed, parameters bound over an expression or a block body, not after it": two block-body lambdas whose parameter is renamed: `l:a#3` with no outer `a` → `l:a`, the body `let l:b := l:a#3; return l:b` → `["l:a", "l:b", "l:a", "l:b"]`; a vocabulary parameter `l:none` → `l:none#0`, its body's reference follows (`["l:none#0", "l:none#0"]`). Tests only, no `src/` change.
+  - [x] block-body lambda binding checked.
+- Implementer mutation: scoped-names.ts:338 `block(e.body as readonly TsirStmt[], inner)` → `block(e.body as readonly TsirStmt[], env)` → killed by the test above (`expected [ 'l:a', 'l:b', 'l:a#3', 'l:b' ] to deeply equal [ 'l:a', 'l:b', 'l:a', 'l:b' ]`; 1 failed / 26 passed); restored, `git diff packages/translate/src` empty.
+- Acceptance / gates (load 1-min 27–34):
+  - `npx vitest run packages/translate/test/mutation-names-scoped.test.ts` → 27 passed; `npx vitest run packages/translate/test/mutation-names` → 5 files, 124 passed.
+  - pre-review gate `npx vitest run packages/translate` → exit 0, 116 files, 2025 passed (no flake this run).
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 608 tasks valid (stale-tracker warning only, by design on a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 39 passed.
+  - narrowed Stryker run: not re-run (test-only addition; the reviewer's 95.75 stands, per the change request).
+  - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train.
+- Next: reviewer re-review (steps 1–4 on the new diff, the pre-merge gate).
