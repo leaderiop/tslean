@@ -931,8 +931,8 @@
       "source": "Errors.ts",
       "declared": 38,
       "extracted": 2,
-      "typeOnly": 13,
-      "refused": 23,
+      "typeOnly": 14,
+      "refused": 22,
       "advisory": 0,
       "loc": 619,
       "refusals": [
@@ -982,12 +982,6 @@
           "decl": "t:packages/core/src/Errors.ts#UndischargedObligation",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Errors.ts#SinkRecordNotEncodable",
-          "codes": [
-            "TSL-E103"
           ]
         },
         {
@@ -1088,7 +1082,7 @@
         {
           "decl": "t:packages/core/src/Evaluate.ts#EvaluateOptions",
           "codes": [
-            "TSL-E103"
+            "TSL-E106"
           ]
         },
         {
@@ -1691,24 +1685,12 @@
     {
       "source": "JsonRefusal.ts",
       "declared": 10,
-      "extracted": 0,
-      "typeOnly": 3,
-      "refused": 7,
+      "extracted": 1,
+      "typeOnly": 5,
+      "refused": 4,
       "advisory": 0,
       "loc": 154,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/JsonRefusal.ts#WirePath",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/JsonRefusal.ts#EncodeRefusal",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
         {
           "decl": "v:packages/core/src/JsonRefusal.ts#EncodeRefusal",
           "codes": [
@@ -1724,13 +1706,7 @@
         {
           "decl": "v:packages/core/src/JsonRefusal.ts#encodeRefusalAnnotations",
           "codes": [
-            "TSL-E103"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/JsonRefusal.ts#where",
-          "codes": [
-            "TSL-E103"
+            "TSL-E217"
           ]
         },
         {
@@ -1745,8 +1721,8 @@
       "source": "Lifecycle.ts",
       "declared": 13,
       "extracted": 1,
-      "typeOnly": 0,
-      "refused": 12,
+      "typeOnly": 1,
+      "refused": 11,
       "advisory": 0,
       "loc": 305,
       "refusals": [
@@ -1796,12 +1772,6 @@
           "decl": "t:packages/core/src/Lifecycle.ts#EvaluationLookup",
           "codes": [
             "TSL-E118"
-          ]
-        },
-        {
-          "decl": "t:packages/core/src/Lifecycle.ts#LifecycleOptions",
-          "codes": [
-            "TSL-E103"
           ]
         },
         {
@@ -2250,9 +2220,9 @@
     {
       "source": "Policy.ts",
       "declared": 104,
-      "extracted": 6,
+      "extracted": 7,
       "typeOnly": 39,
-      "refused": 59,
+      "refused": 58,
       "advisory": 0,
       "loc": 1372,
       "refusals": [
@@ -2500,12 +2470,6 @@
           "decl": "v:packages/core/src/Policy.ts#allOfRoles",
           "codes": [
             "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Policy.ts#UNTRUSTED_DECODE_OPTIONS",
-          "codes": [
-            "TSL-E103"
           ]
         },
         {
@@ -3229,17 +3193,11 @@
       "source": "PortSpan.ts",
       "declared": 10,
       "extracted": 0,
-      "typeOnly": 2,
-      "refused": 8,
+      "typeOnly": 3,
+      "refused": 7,
       "advisory": 0,
       "loc": 141,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/PortSpan.ts#SpanValue",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
         {
           "decl": "t:packages/core/src/PortSpan.ts#SpanKey",
           "codes": [
@@ -3419,7 +3377,7 @@
         {
           "decl": "v:packages/core/src/PortWireEncode.ts#refusal",
           "codes": [
-            "TSL-E103"
+            "TSL-E213"
           ]
         },
         {
@@ -3625,17 +3583,11 @@
       "source": "PredicateLiteral.ts",
       "declared": 7,
       "extracted": 0,
-      "typeOnly": 1,
-      "refused": 6,
+      "typeOnly": 2,
+      "refused": 5,
       "advisory": 0,
       "loc": 105,
       "refusals": [
-        {
-          "decl": "t:packages/core/src/PredicateLiteral.ts#SafeLiteral",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
         {
           "decl": "v:packages/core/src/PredicateLiteral.ts#isSafeLiteral",
           "codes": [
@@ -3920,22 +3872,16 @@
     {
       "source": "RenderablePredicate.ts",
       "declared": 29,
-      "extracted": 2,
-      "typeOnly": 9,
-      "refused": 18,
+      "extracted": 3,
+      "typeOnly": 10,
+      "refused": 16,
       "advisory": 0,
       "loc": 522,
       "refusals": [
         {
-          "decl": "t:packages/core/src/RenderablePredicate.ts#EqualityLiteral",
-          "codes": [
-            "TSL-E103"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/RenderablePredicate.ts#RenderableNode",
           "codes": [
-            "TSL-E103"
+            "TSL-E115"
           ]
         },
         {
@@ -3947,7 +3893,7 @@
         {
           "decl": "v:packages/core/src/RenderablePredicate.ts#ok",
           "codes": [
-            "TSL-E103"
+            "TSL-E115"
           ]
         },
         {
@@ -4002,12 +3948,6 @@
           "decl": "v:packages/core/src/RenderablePredicate.ts#RANGE_UNDER",
           "codes": [
             "TSL-E214"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/RenderablePredicate.ts#isEqualityLiteral",
-          "codes": [
-            "TSL-E103"
           ]
         },
         {
@@ -4944,12 +4884,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 49,
-    "typeOnlyTotal": 248,
-    "refusedTotal": 689,
+    "extractedTotal": 52,
+    "typeOnlyTotal": 255,
+    "refusedTotal": 679,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0497,
+    "extractionRate": 0.0527,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4969,15 +4909,15 @@
       },
       {
         "code": "TSL-E213",
-        "count": 58
+        "count": 59
       },
       {
         "code": "TSL-E106",
-        "count": 42
+        "count": 43
       },
       {
         "code": "TSL-E103",
-        "count": 33
+        "count": 18
       },
       {
         "code": "TSL-E214",
@@ -5001,7 +4941,7 @@
       },
       {
         "code": "TSL-E217",
-        "count": 7
+        "count": 8
       },
       {
         "code": "TSL-E305",
@@ -5045,6 +4985,10 @@
       },
       {
         "code": "TSL-E110",
+        "count": 2
+      },
+      {
+        "code": "TSL-E115",
         "count": 2
       },
       {
@@ -5249,7 +5193,6 @@
         "newExtracted": 2,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E103",
           "TSL-E108",
           "TSL-E122",
           "TSL-E214",
@@ -5262,6 +5205,7 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E103",
+          "TSL-E106",
           "TSL-E108"
         ]
       },
@@ -5376,9 +5320,9 @@
       {
         "source": "JsonRefusal.ts",
         "legacyExtracted": 3,
-        "newExtracted": 0,
+        "newExtracted": 1,
         "newRefusedCodes": [
-          "TSL-E103",
+          "TSL-E217",
           "TSL-E401"
         ]
       },
@@ -5387,7 +5331,6 @@
         "legacyExtracted": 4,
         "newExtracted": 1,
         "newRefusedCodes": [
-          "TSL-E103",
           "TSL-E108",
           "TSL-E118",
           "TSL-E251",
@@ -5430,10 +5373,9 @@
       {
         "source": "Policy.ts",
         "legacyExtracted": 40,
-        "newExtracted": 6,
+        "newExtracted": 7,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E103",
           "TSL-E106",
           "TSL-E107",
           "TSL-E108",
@@ -5545,7 +5487,6 @@
         "legacyExtracted": 1,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E103",
           "TSL-E107",
           "TSL-E110",
           "TSL-E122"
@@ -5583,7 +5524,6 @@
         "legacyExtracted": 1,
         "newExtracted": 0,
         "newRefusedCodes": [
-          "TSL-E103",
           "TSL-E122",
           "TSL-E213"
         ]
@@ -5610,7 +5550,6 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E103",
           "TSL-E208",
           "TSL-E213",
           "TSL-E313"
@@ -5650,10 +5589,10 @@
       {
         "source": "RenderablePredicate.ts",
         "legacyExtracted": 14,
-        "newExtracted": 2,
+        "newExtracted": 3,
         "newRefusedCodes": [
           "TSL-E101",
-          "TSL-E103",
+          "TSL-E115",
           "TSL-E213",
           "TSL-E214",
           "TSL-E244",
