@@ -51,7 +51,10 @@ describe("declarationScope derives every field from the program and the declarat
     expect(s.program).toBe(program)
     expect(s.lean).toBe(lean)
     expect(s.names.source.id).toBe(plain.id)
-    expect({ errName: s.errName, backward: s.backward, thrownType: s.thrownType, resultType: s.resultType }).toEqual({ errName: "ε", backward: null, thrownType: null, resultType: NUM })
+    expect(s.errName).toBe("ε")
+    expect(s.backward).toBeNull()
+    expect(s.thrownType).toBeNull()
+    expect(s.resultType).toEqual(NUM)
     expect([...s.writtenBack]).toEqual([])
     expect([...s.locals]).toEqual([])
     expect(s.flows.sites).toEqual([])
@@ -66,7 +69,8 @@ describe("declarationScope derives every field from the program and the declarat
 
   it("a function with an opaque thrown value: TsLean.TslValue, no thrown type", () => {
     const { s } = scopeOf(opaque)
-    expect({ errName: s.errName, thrownType: s.thrownType }).toEqual({ errName: "TsLean.TslValue", thrownType: null })
+    expect(s.errName).toBe("TsLean.TslValue")
+    expect(s.thrownType).toBeNull()
   })
 
   it("a backward function: the throw channel pairs the error type with the mutated parameters' post-state", () => {
@@ -85,7 +89,10 @@ describe("declarationScope derives every field from the program and the declarat
 
   it("a module constant: ε, forward, a void result, its own flow sites", () => {
     const { s } = scopeOf(constant)
-    expect({ errName: s.errName, backward: s.backward, thrownType: s.thrownType, resultType: s.resultType }).toEqual({ errName: "ε", backward: null, thrownType: null, resultType: { k: "void" } })
+    expect(s.errName).toBe("ε")
+    expect(s.backward).toBeNull()
+    expect(s.thrownType).toBeNull()
+    expect(s.resultType).toEqual({ k: "void" })
     expect([...s.writtenBack]).toEqual([])
     expect(s.flows.sites.length).toBeGreaterThan(0)
   })

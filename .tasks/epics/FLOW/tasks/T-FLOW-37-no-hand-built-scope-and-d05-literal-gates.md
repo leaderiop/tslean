@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -162,3 +162,23 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
   - Nit (non-blocking): in `test/support/probe-scope.ts`, `facadeLeanFor` is the allowed named-helper route; the extra `firstFresh` constant only moves the arrow out of the `fresh:` field. Acceptable since a `FacadeLean` port is not a scope, but say so in the handoff so the next reader does not take it for a grep dodge.
   - Info: `D-15` is now taken (`.tasks/decisions/D-15-mutation-ledger.md`, plan commit `c50f9f72`); if route B were ever needed the next free id is `D-16`.
   - Note for the next review: this is a §7 exception (a) diff (`scripts/check-regeneration.mjs`), so the reviewer runs the full gate solo (§9 step 5).
+
+### 2026-12-02T23:00Z · wf37-impl-T-FLOW-37 · in-progress → review
+- Did: F1: `packages/translate/test/declaration-scope.test.ts` asserts each field directly (`expect(s.errName).toBe("ε")`, `expect(s.backward).toBeNull()`, `expect(s.thrownType).toBeNull()`, `expect(s.resultType).toEqual(…)`) in place of the three assertion object literals that spelled `errName:` (old lines 54, 69, 88). Same checks, test-only; no other file changed.
+- F2 (correction of the 21:40Z entry, which is append-only and stays as written): its acceptance line "`rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1, no match" was false on `1ba915b7`: that command gave exit 0 with 3 matches (the assertion literals above, as the reviewer measured). The real result after F1 is below.
+- Acceptance (re-run on the fixed tree):
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1, no match
+  - `rg -n "fresh: \(" packages/translate/test` → exit 1, no match
+  - `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → exit 1, no match
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → not re-run: F1 changes only a test file, no generator input (last result exit 0, "138 corpus files byte-identical", reviewer re-run on `1ba915b7`)
+  - `expect(` total in `packages/translate/test`: 4067 before (main @ a1bf88e2) → 4092 after (was 4085; the three object assertions became ten direct ones)
+  - `npx vitest run packages/translate` → exit 0, Test Files 120 passed, Tests 2071 passed (437 s, load ~43)
+  - `pnpm check` exits 0: deferred to §9 step 5 (the reviewer's solo full gate, §7 exception (a)). The implementer's one exception-(a) run (21:40Z entry, on `cae54f1d`) is not repeated: §7 allows a second run only to confirm the fix of a failure the first run found, and F1 is a test-only change to an assertion form
+  - `node scripts/check-plan.mjs` → exit 0, "620 tasks valid" (2 stale-tracker warnings, by design on a branch)
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `check-plan` → exit 0. Check-steps: none re-run (a test file is not an input of `74-corpus-lean`/`75-lake-corpus`/`77-regeneration`).
+- Probes: the rewritten assertions still kill (each against `declaration-scope.test.ts`, `scope.ts` restored after each): constant `resultType` void → num → "a module constant…"; constant `backward` non-null → "a module constant…"; constant `thrownType` non-null → "a module constant…"; function `thrownType` non-null for a non-declared throw → "a forward function…", "a function with an opaque thrown value…"; opaque error type `TsLean.TslValue` → `ε` → "a function with an opaque thrown value…". Survivors: none.
+- Nit (reviewer): `test/support/probe-scope.ts` `firstFresh` only names the `fresh` arrow of the `facadeLeanFor` stub. It is not a grep dodge for a scope: a `FacadeLean` is the facade port (`facade.ts`), not a `DeclarationScope`, and the task's Deliverables name "build the stub through a named helper" as the accepted route; `fresh: (` is D-05's gate wording, and the stub never was a scope.
+- Info: `D-15` is taken (`D-15-mutation-ledger.md`); this task used route A only and files no decision.
+- Tree: see the commit; base `a1bf88e2`. Baseline-only: n/a (no full run in this round).
+- Flakes: none. Deviations: none. Open: the merge-order note of the 21:40Z entry (T-P2-75 `moduleIdentity`, T-P2-74 hand-built partial scope) still stands.
+- Next: reviewer runs the full gate solo (§7 exception (a), `scripts/check-regeneration.mjs`).
