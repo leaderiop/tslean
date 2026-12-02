@@ -70,3 +70,20 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
   - an earlier draft stripped import declarations before matching; removing that strip survived (equivalent: every file that imports the name also uses it), so the strip was deleted instead (445f595d).
 - Scope: `git diff --stat main...HEAD` → the task file, `packages/cli/src/commands/extract.ts`, `packages/cli/test/extract-internal-error.test.ts`, `packages/cli/test/pipeline.test.ts`; all in touches (two amended, entry above). No tracker edits on the branch. No new spawning test file (classification unchanged: `extract-internal-error.test.ts` stays in `unit`, it spawns nothing).
 - Open: none.
+
+### 2026-12-02T05:10Z · wf33-rev-T-P6-39 · review → review (approved (train))
+- Step 1 (diff): 3 source/test files + the task file, all in `touches` (two §6.3 amendments, justified: `commands/extract.ts` carries the seam the Goal names; `pipeline.test.ts`'s call-only detector would miss the seam's default reference). No tracker diff (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty). Production-neutral: the only caller of `run` is `main.ts:46 entry.run(rest)` (one argument, default `{}`); `scale-bound`/`project-outside-root` tests call `runExtract(argv)` unchanged. No `vi.mock` remains in `packages/cli/test`. The detector widening is a superset (calls ⊂ mentions), expected list unchanged: accepted. Fixed seeds instead of random for the 20 runs: accepted (replayable, still shuffled).
+- Step 2 (acceptance, re-run by the reviewer):
+  - reproduction `TSL_VITEST_SERIAL=1 npx vitest run --project unit --sequence.shuffle --sequence.seed <s> packages/cli/test/project-outside-root.test.ts packages/cli/test/extract-internal-error.test.ts`: main's 3 files checked out in the worktree → seed 3 `5 failed`, `AssertionError: expected +0 to be 1`; seed 1 `20 passed`. Branch → seeds 1–6 each `Tests 21 passed (21)`.
+  - extra probe, 3 files sharing one worker (+ `scale-bound.test.ts`, another `runExtract` importer), seeds 1–8 → each `Tests 31 passed (31)`.
+  - `npx vitest run packages/cli --sequence.shuffle --sequence.seed <s>` for s = 1001..1020 (seeds disjoint from the implementer's, on the rebased tree, xargs -P2): 20/20 exit 0, each `Tests 852 passed (852)` (load 1-min 7.1–18.0).
+  - `pnpm check` exits 0: left to the merge train (§9.1), not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal).
+- Step 3 (reviewer mutations, independent of the implementer's list):
+  - seam ignored by a conditional (`(deps.extract ? extractTypeValid : extractTypeValid)`) → 6 tests of `extract-internal-error.test.ts` fail.
+  - second argument `repoRoot` → `tsconfigPath` → `the injected extractor receives what the real one would …` and `a real loader refusal (TSL-E005) …` fail.
+  - test mutation: the ProjectRefused test injects via `returning` instead of `throwing` → `an injected ProjectRefused still exits 2 …` fails.
+  - test mutation: detector without comment stripping → `every command that extracts imports extractTypeValid …` fails (`corpus.ts` names it only in comments: 5 users vs 4). Survivors: none.
+- Step 4/5 (rebased onto main f9c7ed59; main's new commits touch no `packages/cli` file; R4: no regenerated artifact listed, nothing to regenerate). Pre-merge gate on the rebased tree: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → `605 tasks valid (2 warning(s))` exit 0; check-step `85-extract-callers` (node -e import/run) → `check-extract-callers: ok (1217 source files outside packages/front, 8 allowlisted)` exit 0; `npx vitest run packages/cli` → `Test Files 28 passed (28)`, `Tests 852 passed (852)`, exit 0 (load 12.00).
+- baseline-only: n/a (no full gate run by the reviewer; the train runs it).
+- Verdict: approved (train)
+train: ready
