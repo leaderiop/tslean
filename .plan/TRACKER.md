@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 76 |
+| `todo` | 79 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 262 |
 | `dropped` | 4 |
-| **total** | **347** |
+| **total** | **350** |
 
-Sizes: S = 133, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 136, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -252,6 +252,9 @@ Sizes: S = 133, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-77](phases/P2-translator/tasks/T-P2-77-alias-pass-variant-order.md) | A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union | front | S |  | T-P2-62 |  | `todo` | — |
 | [T-P2-78](phases/P2-translator/tasks/T-P2-78-literal-named-like-alias.md) | A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value | front | S |  | T-P2-51 |  | `todo` | — |
 | [T-P2-79](phases/P2-translator/tasks/T-P2-79-union-tag-binder.md) | A union variant whose tag is `v` makes the emitted narrowing `\| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace | translate | S |  | — |  | `todo` | — |
+| [T-P2-80](phases/P2-translator/tasks/T-P2-80-union-narrowing-property-path.md) | A union value reached through a property path and narrowed there (`o.inner._tag === "Ok" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
+| [T-P2-81](phases/P2-translator/tasks/T-P2-81-optional-chain-tag-read.md) | An optional-chain read of a union's tag (`u?._tag === "Ok"`, `u?.success === true` on `U \| undefined`) is emitted as a projection on the `Option` that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
+| [T-P2-82](phases/P2-translator/tasks/T-P2-82-shared-member-variant-identity.md) | Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate | front | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
