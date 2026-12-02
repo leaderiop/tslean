@@ -3,7 +3,7 @@ id: T-P2-93
 title: "A union variant tagged like one of the union's own helper declarations (`tsTag`, `tsAs_<other tag>`, or a name Lean derives for the inductive) collides with that declaration and the module does not elaborate"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf37-impl-T-P2-93
 claimed_at: 2026-12-02T20:37:42Z
 size: S
@@ -48,8 +48,8 @@ Found by T-P2-79 (wf36-impl-T-P2-79, 2026-12-02) while probing every name the un
 
 ## Acceptance criteria
 
-- [ ] the `tsTag` and `tsAs_x` + `x` unions elaborate (or are refused with a TSL-E5xx) and agree with Node — `pnpm vitest run packages/translate/test/union-helper-names.test.ts`
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, or the regenerated corpus is justified
+- [x] the `tsTag` and `tsAs_x` + `x` unions elaborate (or are refused with a TSL-E5xx) and agree with Node — `pnpm vitest run packages/translate/test/union-helper-names.test.ts`
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, or the regenerated corpus is justified
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -66,3 +66,35 @@ Found by T-P2-79 (wf36-impl-T-P2-79, 2026-12-02) while probing every name the un
 
 ### 2026-12-02 · wf36-impl-T-P2-79 · created
 - Probe: the T-P2-79 fixture `packages/translate/test/fixtures/union-tag-binder/input.ts` with a fourth variant `{ readonly kind: "tsTag"; readonly t: number }` on the `Shadow` union (the committed fixture omits it).
+
+### 2026-12-02T21:00Z · wf37-impl-T-P2-93 · claimed → review
+- Did: `packages/translate/src/unions.ts` gets `unionSpelling` (cached per union): the one owner of the names declared under a union's name. A constructor is its tag unless the tag spells a name Lean declares with the inductive (`isLeanDerivedName`: `rec`, `recOn`, `casesOn`, `noConfusion`, `noConfusionType`, `ctorIdx`, `ctorElim`, `ctorElimType`, `below`, `brecOn`, `_sizeOf_inst`, and `rec_<n>`, `below_<n>`, `brecOn_<n>`, `_sizeOf_<n>`, `_sizeOf_<n>_eq`); the tag function is `tsTag` and the narrowing to `V` is `tsAs_V` unless a constructor spells it. A name spelled apart takes the first of `n'`, `n''`, … that no tag, constructor or other helper (natural or already primed) spells. `ctorName`/`tagFnName`/`asFnName`, the inductive and the helpers all read it; the binder scope (T-P2-79) now skips the final constructor names. `packages/translate/src/codec.ts` names the constructor through the exported `ctorIdent(union, tag)` instead of re-deriving it from the tag (the decoder `Union_X.<ctor> <$> …` and the encoder matches must agree with the inductive).
+- Lean probe (step 2): listed every constant under a plain, a recursive and a nested-recursive (`List U`, `Option U`, `Option R`, `Array U`) inductive in real Lean 4.34. One-component names besides the constructors: exactly the set above. A constructor named `rec`/`recOn`/`casesOn`/`noConfusion`/`noConfusionType`/`ctorElim`/`ctorElimType` (any inductive), `below`/`brecOn` (recursive), `rec_1`/`below_1`/`brecOn_1` (nested) is `constant has already been declared`; `ctorIdx` is a kernel `application type mismatch`. `binductionOn`, `ibelow`, `toCtorIdx`, `sizeOf_spec`, `inj`, `injEq`, `elim`, `mk`, `match_1` do not collide. Two-component names (`U.c.inj`, `U.brecOn.go`) never sit beside a constructor. The test re-measures it (below), so a Lean upgrade that adds a derived name fails it.
+- Test: `packages/translate/test/union-helper-names.test.ts` + fixture `packages/translate/test/fixtures/union-helper-names/` (unions `TagFn` with `Option`/`tsTag`/`tsTag'`, the T-P2-79 probe; `AsPair` with `x`/`tsAs_x`; `Derived` with every non-recursive derived name plus `rec'`; recursive `Tree` with `below`/`brecOn`/`rec_1`/`below_1`/`brecOn_2`/`_sizeOf_2_eq`). 5 tests: spelling unit rows (primed helpers skip each other and natural names; foreign tag throws); emitted text (spelled-apart names, codec names the same constructors, unaffected names keep their text); the derived-name measurement in real Lean; 44 Node rows + 2 constructor-building rows as `#guard`s in real Lean; a control (wrong guard rejected). Red on `main` (`main`'s `unions.ts`/`codec.ts` swapped in): Lean `Union_TagFn.tsTag has already been declared`, `Union_AsPair.tsAs_x has already been declared`, `(kernel) constant has already been declared '…Union_Derived.rec'`, `Union_Tree` not compiled. Green on the branch. Classified in `SPAWNING_TESTS` (membership-only, §8). No `fixtures/README.md` row (translate test fixtures carry none, as T-P2-79).
+- Acceptance:
+  - `npx vitest run packages/translate/test/union-helper-names.test.ts` → exit 0, 5 passed (the unions elaborate, no TSL-E5xx, agree with Node)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical" (no corpus tag spells a helper or derived name)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: the `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0 (620 tasks valid; warning: stale tracker on the branch); `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/union-helper-names.test.ts` → 12 passed.
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 120 files, 2070 passed (tree 9adb3df1); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → all steps passed. Steps 71/72/73/76 not affected (no TSIR, refusal code, assumption or Lean library change). Load 1-min 40-65 during the runs.
+- Implementer mutations (focused test; all killed):
+  - derived tag not spelled apart (`ctor = tag`) → emitted-text test
+  - numbered derived names not recognised → emitted-text test (`Tree`)
+  - `ctorIdx` dropped from the set → real-Lean measurement test (`expected [ 'ctorIdx' ] to deeply equal []`)
+  - `_sizeOf_inst` dropped from the set → real-Lean measurement test
+  - helper never primed → emitted-text test (+ unit rows)
+  - helper always primed → emitted-text test (an unaffected union keeps `tsTag`)
+  - `fresh` ignores taken names → emitted-text test (`rec''`) + unit rows
+  - `fresh` does not record its name → unit rows (two primed narrowings)
+  - natural helper names not reserved → unit rows (`tsAs_x''` vs natural `tsAs_x'`)
+  - foreign tag guessed instead of thrown → unit rows
+  - codec names the tag instead of `ctorIdent` → emitted-text test (codec arms); also a Lean error in the rows test
+  - Equivalent, no test: dropping the per-union cache (a pure function of the union); reverting the binder scope to raw tags (a primed constructor is a derived name plus `'`, never `v…`, `Option`, `some`, `none`). A first-iteration guard that a primed constructor avoids derived names was removed as unreachable (no derived name ends in `'`).
+- Tree: 9adb3df1 (before this entry); base c6ec02b7.
+- Baseline-only: n/a (full gate is the reviewer's / train's).
+- Regenerated artifacts: unchanged (corpus byte-identical; no TSIR or digest input changed).
+- Flakes: none.
+- Deviations: 1. Touches += `packages/translate/src/codec.ts` (§6.3; no active task lists it): the codec's union decoder and encoder spelled the constructor from the tag on their own (`mangleIdent(variantName(tag))`), so spelling a constructor apart in `unions.ts` alone would leave the codec naming a constructor that does not exist. Accepted alternative to the refusal the Goal also allows: a refusal would need `type-decls.ts` and the function refusal propagation (more files, and a refused type for a tag that is merely a Lean keyword-like name); spelling apart keeps every such union translatable and the corpus byte-identical. 2. The derived-name constructors are spelled apart even for a non-recursive union where `below`/`brecOn`/`rec_<n>` would not collide: one rule, independent of the declaration group, and harmless (only the Lean name of that constructor changes).
+- Open: none.
+- Next: reviewer re-runs the test (needs `lake` + the built `TsLean`), `gen-corpus-lean --check`; full gate via the train.
+
