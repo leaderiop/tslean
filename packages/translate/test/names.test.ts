@@ -14,7 +14,7 @@ import {
   checkModuleCollision,
   leanNames,
   leanRootProblem,
-  moduleIdentity,
+  leanModuleAndFile,
   namespacePrefix,
 } from "../src/lean-names.ts"
 import { indexProgram } from "../src/program.ts"
@@ -86,8 +86,8 @@ describe("module layout", () => {
   })
 
   it("names the Lean module and its file", () => {
-    expect(moduleIdentity("apps/ledger-service.ts", "TsLeanCorpus")).toEqual({ lean: "TsLeanCorpus.Apps.LedgerService", file: "TsLeanCorpus/Apps/LedgerService.lean" })
-    expect(moduleIdentity("input.ts", "MyProj")).toEqual({ lean: "MyProj.Input", file: "MyProj/Input.lean" })
+    expect(leanModuleAndFile("apps/ledger-service.ts", "TsLeanCorpus")).toEqual({ lean: "TsLeanCorpus.Apps.LedgerService", file: "TsLeanCorpus/Apps/LedgerService.lean" })
+    expect(leanModuleAndFile("input.ts", "MyProj")).toEqual({ lean: "MyProj.Input", file: "MyProj/Input.lean" })
   })
 
   it("distinguishes two modules with the same basename", () => {

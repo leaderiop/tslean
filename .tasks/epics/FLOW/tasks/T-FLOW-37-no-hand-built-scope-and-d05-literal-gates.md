@@ -15,6 +15,8 @@ touches:
   - "packages/translate/test/alias-lens.test.ts"
   - "packages/translate/test/adapter-json.test.ts"
   - "packages/translate/test/names.test.ts"
+  - "packages/translate/test/mutation-convert.test.ts"
+  - "packages/translate/test/declaration-scope.test.ts"
   - "packages/translate/test/support/**"
   - "packages/translate/src/scope.ts"
   - "packages/translate/src/funs.ts"

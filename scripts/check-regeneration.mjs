@@ -2,8 +2,8 @@
 // (`lean/TsLeanCorpus/**`, `lean/TsLeanCorpus.lean`) equals a fresh translation of
 // the committed TSIR goldens, byte for byte, so a hand edit of a generated file
 // (or a stale file after a translator change) fails. Until T-OUT-06 this script
-// also ran the unit test of the content-hash header of the deleted
-// `FunsExternal_Template.lean`; with the three-file layout gone (T-OUT-01) the
+// also ran the unit test of the content-hash header of the externals template
+// file the three-file layout had; with that layout gone (T-OUT-01) the
 // byte-compare is the whole guard.
 //
 // Usage: node scripts/check-regeneration.mjs

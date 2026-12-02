@@ -12,6 +12,7 @@ import { print } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import type { DeclarationScope } from "../src/scope.ts"
+import { probeScope } from "./support/probe-scope.ts"
 import { functionOf, moduleOf, translateOne } from "./support/translate-one.ts"
 import type { TsirConst } from "@ts-lean/tsir"
 
@@ -68,9 +69,7 @@ const PROBE = "v:input.ts#probe"
 function scope(): DeclarationScope {
   const module = moduleOf("input.ts", { types: TYPES, functions: [functionOf("input.ts", "probe", { result: NUM, body: [] })] })
   const program = indexProgram([module])
-  const lean = leanNames(program, DEFAULT_LEAN_ROOT)
-  const names = lean.forDeclaration(PROBE)
-  return { program, lean, names, errName: "ε", backward: null, writtenBack: new Set(), thrownType: null, resultType: NUM, locals: new Map(), flows: { sites: [], opaque: [], targetOf: () => undefined } }
+  return probeScope(program, leanNames(program, DEFAULT_LEAN_ROOT), PROBE)
 }
 
 const SITE: ConversionSite = { rule: "declared", path: "body[0].init" }

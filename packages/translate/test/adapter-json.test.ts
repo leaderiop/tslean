@@ -7,6 +7,7 @@ import { runConstant, show } from "../src/model-run.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import { indexProgram } from "../src/program.ts"
 import { moduleOf } from "./support/translate-one.ts"
+import { facadeLeanFor } from "./support/probe-scope.ts"
 
 /** T-P5-06: the JSON adapter's translator half. The `JSON.stringify` facade row spells the encoder of the argument's type
  * from the `TsLean.Json` combinators (`lean/TsLean/Lib/Json.lean`, whose `#guard`s pin it to Node), and the reference
@@ -26,7 +27,7 @@ function encoderFor(type: TsirType, element: boolean): string {
   return encoderOf(shape, LEAN)
 }
 
-const LEAN = { type: (t: TsirType) => (t.k === "ref" ? t.decl.slice(t.decl.indexOf("#") + 1) : "?"), field: (name: string) => name, fresh: (base: string) => `${base}_1` }
+const LEAN = facadeLeanFor((t) => (t.k === "ref" ? t.decl.slice(t.decl.indexOf("#") + 1) : "?"))
 
 describe("the encoder of each admitted type", () => {
   it("primitives, literals and null", () => {

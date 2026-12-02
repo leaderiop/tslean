@@ -8,7 +8,7 @@ import { exprWithEmissionNames, withEmissionNames } from "./scoped-names.ts"
 /** LeanNames: the ONE owner of every Lean spelling the translator produces
  * (T-NAME-01, D-05 Decision 4).
  *
- *  - the Lean module and file identity of a TS module ({@link moduleIdentity});
+ *  - the Lean module and file identity of a TS module ({@link leanModuleAndFile});
  *  - the layout check of those names (`TSL-E510`, {@link LeanNames.layoutProblems});
  *  - the module, External, Shapes and Oracle namespaces;
  *  - the declaration-site name and the fully qualified reference of a value or
@@ -122,7 +122,7 @@ export function checkModuleCollision(a: string, b: string): void {
  * `TsLeanCorpus/Apps/LedgerService.lean`). Pure: no index is needed.
  *
  * Internal to the translator: a consumer reads `Translation.modules`. */
-export function moduleIdentity(path: string, root: string): { readonly lean: string; readonly file: string } {
+export function leanModuleAndFile(path: string, root: string): { readonly lean: string; readonly file: string } {
   const suffix = moduleNamespace(path)
   return { lean: `${root}.${suffix}`, file: `${root}/${suffix.split(".").join("/")}.lean` }
 }
@@ -493,7 +493,7 @@ export function leanNames(index: ProgramIndex, root: string): LeanNames {
   return {
     root,
     layoutProblems,
-    module: (path) => moduleIdentity(path, root),
+    module: (path) => leanModuleAndFile(path, root),
     oracleModule: (path) => `${namespacePrefix(path, root)}.Oracle`,
     oracleNamespace: (path) => `${root}.Oracle.${moduleNamespace(path)}`,
     codecNamespace: (path) => `${namespacePrefix(path, root)}.Codec`,

@@ -8,6 +8,7 @@ import { print } from "../src/print.ts"
 import { indexProgram } from "../src/program.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import type { DeclarationScope } from "../src/scope.ts"
+import { probeScope } from "./support/probe-scope.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /** In-process coverage of the conversion catalogue (`src/convert.ts`, D-02 Decision 6, T-FLOW-05) for the Stryker run of
@@ -98,9 +99,7 @@ const PROBE = "v:input.ts#probe"
 function scope(types: readonly TsirTypeDecl[] = TYPES): DeclarationScope {
   const module = moduleOf("input.ts", { types, functions: [functionOf("input.ts", "probe", { result: NUM, body: [] })] })
   const program = indexProgram([module])
-  const lean = leanNames(program, DEFAULT_LEAN_ROOT)
-  const names = lean.forDeclaration(PROBE)
-  return { program, lean, names, errName: "ε", backward: null, writtenBack: new Set(), thrownType: null, resultType: NUM, locals: new Map(), flows: { sites: [], opaque: [], targetOf: () => undefined } }
+  return probeScope(program, leanNames(program, DEFAULT_LEAN_ROOT), PROBE)
 }
 
 const SITE: ConversionSite = { rule: "declared", path: "body[0].init" }

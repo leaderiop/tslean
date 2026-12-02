@@ -6,6 +6,7 @@ import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { foreignCodecOwners } from "../src/oracle.ts"
 import { indexProgram, mentionsFunction } from "../src/program.ts"
 import type { DeclarationScope } from "../src/scope.ts"
+import { probeScope } from "./support/probe-scope.ts"
 import { derivable } from "../src/shapes.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
 
@@ -100,18 +101,7 @@ const program = indexProgram([
   moduleOf(O, { types: [FOREIGN], functions: [functionOf(O, "far", { result: NUM, body: [] })] }),
 ])
 const lean = leanNames(program, DEFAULT_LEAN_ROOT)
-const scope: DeclarationScope = {
-  program,
-  lean,
-  names: lean.forDeclaration(`v:${P}#probe`),
-  errName: "ε",
-  backward: null,
-  writtenBack: new Set(),
-  thrownType: null,
-  resultType: NUM,
-  locals: new Map(),
-  flows: { sites: [], opaque: [], targetOf: () => undefined },
-}
+const scope: DeclarationScope = probeScope(program, lean, `v:${P}#probe`)
 const decls = program.facts.types
 const self = program.modules.find((m: TsirModule) => m.path === P)!
 
