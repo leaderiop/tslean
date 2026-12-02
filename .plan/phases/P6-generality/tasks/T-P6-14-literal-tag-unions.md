@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
