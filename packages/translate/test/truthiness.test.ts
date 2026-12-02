@@ -196,6 +196,32 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
 })
 
 describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (T-BLT-32)", () => {
+  it("a left operand that lands at a union result is refused TSL-E500, never emitted ill-typed (T-FLOW-32 review F1/F2)", async () => {
+    // `c && n` (`n: number`, `number | undefined`, ...): `c`'s flow site converts the falsy `false` to the result's `Sum`,
+    // which no test over a `Bool` reads; `n || s` / `c || n` (emitted on main as a `Sum` tested by `JsNum` / `Bool`
+    // patterns) likewise. Only the left operand's own Lean type or an `Option` of it is tested (`c && p`, `n || p`).
+    const rel = `${DIR}/no-carrier.ts`
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
+    const translation = translate([program.modules.find((m) => m.path === rel) as TsirModule])
+    const rows: ReadonlyArray<readonly [string, string, string, string]> = [
+      ["boolAndNum", "&&", "Bool", "Sum_NumberOrBoolean"],
+      ["boolAndStr", "&&", "Bool", "Sum_StringOrBoolean"],
+      ["boolAndOptNum", "&&", "Bool", "(Option "],
+      ["boolAndOptNumAnnotated", "&&", "Bool", "(Option "],
+      ["boolAndNumOrBool", "&&", "Bool", "Sum_NumberOrBoolean"],
+      ["numOrStr", "||", "TsLean.JsNum", "Sum_StringOrNumber"],
+      ["boolOrNum", "||", "Bool", "Sum_NumberOrBoolean"],
+    ]
+    for (const [fn, op, own, at] of rows) {
+      const o = translation.declarations.get(`v:${rel}#${fn}`)
+      const verdict = o?.status === "refused" ? `${o.code} ${o.detail}` : `${o?.status}`
+      expect(verdict.startsWith(`TSL-E500 the left operand of \`${op}\` (\`${own}\`) lands at the result's \``), `${fn}: ${verdict}`).toBe(true)
+      expect(verdict, fn).toContain(at)
+      expect(verdict, fn).toMatch(/neither its own Lean type nor an `Option` of it: no single Lean carrier$/)
+    }
+  })
+
   it("emits every `||` and `&&` shape (T-FLOW-32), and the option-on-the-left controls exactly as on main", async () => {
     const { mod } = await fixture()
     const translation = translate([mod])

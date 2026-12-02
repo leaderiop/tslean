@@ -333,6 +333,12 @@ describe("logic, cond and assumeCast (self / castTo)", () => {
       expect(only(flows, l)).toMatchObject({ rule: "self", to: optionOf(BOOL), path: "body[0].expr.l" })
       expect(flows.targetOf(l)).toEqual(optionOf(BOOL))
     }
+    // The rule reads the left operand's and the result's kinds only: `false` lands at ANY non-boolean result (here a
+    // `num`; a `false | number` union alike, `c && n`). Whether the translator can TEST the left operand there is its
+    // own decision: `valueLogic` refuses a landing that is neither the left's Lean type nor an `Option` of it (review F1).
+    const toUnion = leaf(BOOL)
+    const unionFlows = flowsOf(fn({ body: [exprStmt(andOf(toUnion, NUM))] }))
+    expect(only(unionFlows, toUnion)).toMatchObject({ rule: "self", to: NUM })
     // A boolean result: the left operand is already a value of it (and `boolLogic` emits it), no site.
     const same = leaf(BOOL)
     expect(sitesAt(flowsOf(fn({ body: [exprStmt(andOf(same, BOOL))] })), same)).toEqual([])

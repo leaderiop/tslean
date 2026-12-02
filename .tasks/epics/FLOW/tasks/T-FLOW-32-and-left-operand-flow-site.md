@@ -3,7 +3,7 @@ id: T-FLOW-32
 title: "The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean | undefined`) lowers; and `n || p` tests a converted left operand at the type it landed at"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf36-impl-T-FLOW-32
 claimed_at: "2026-12-02T15:25:21Z"
 size: S
@@ -116,3 +116,19 @@ relates: [T-BLT-32, T-P2-41, T-FLOW-05, T-FLOW-07]
   - [ ] **F2 (same class, pre-existing on main, Deliverable 2 "any left operand converted at its site").** `(n: number, s: string) => n || s` is emitted on main and on the branch as `let or_l := Sum_StringOrNumber.number n` tested by `JsNum` patterns (ill-typed): the left operand landed at a union, and the test still reads its TSIR type. The F1 guard (refuse when the landed shape is not the left's type or `Option` of it) fixes it too; pin it with a refusal row. If you judge it out of scope instead, file it per §6 step 5 and say so in the handoff.
 - Checked correct by inspection of the emitted Lean (no change needed): `true && p`, `a && b && p`, `a && (b && p)`, `(a && p) || q`, `!(c && p)`, `(c && p) ?? true`, `const x: boolean | undefined = c && p`, `c && p` with `p: boolean | null`, `n || p` with `p: number | null`, an aliased `type M = number | undefined` left of `||` (tested at its own option type, no double wrap).
 - Mutations run: none beyond the probes (bounced at step 3). baseline-only: n/a (no full check run).
+
+### 2026-12-02T17:50Z · wf36-impl-T-FLOW-32 · in-progress → review (review fixes F1, F2)
+- Did (fix chosen: the reviewer's second option, one guard for F1 and F2; the `flows.ts` site rule is unchanged):
+  - `packages/translate/src/expr.ts#valueLogic`: before binding, the left operand's landing is checked against its own Lean type (`own`): it is tested at its own type when `tyOf(landed) = own`, in the `Option` wrap when the resolved landing is an `option` whose payload's Lean type is `own` (`c && p`, `c || p`, `n || p`, `0 || p`), through the existing `optionL` path for `x || 0`; anything else is refused `TSL-E500 the left operand of \`&&\`|\`||\` (\`<own>\`) lands at the result's \`<landed>\`, neither its own Lean type nor an \`Option\` of it: no single Lean carrier`. The wrap condition now also requires the payload match (it was `at.k = option && l.k ≠ option`); a redundant conjunct found while writing it (`tyOf(landed) ≠ own`, implied by the payload match) was not kept.
+  - Why not restrict the site: `false` does land at a `Sum` result (the site and its conversion are correct); what fails is the TEST of the binding, so the refusal belongs where the test is built, and the same guard covers `||` (F2), which has no `&&`-only site rule to restrict.
+  - New fixture `packages/translate/test/fixtures/truthiness/no-carrier.ts` (added to that tsconfig's `files`): `boolAndNum` (`c && n`, `n: number`), `boolAndStr`, `boolAndOptNum` (`n: number | undefined`, = the reviewer's `c && p` with `p: number | undefined`), `boolAndOptNumAnnotated` (`: number | boolean | undefined`), `boolAndNumOrBool` (`n: number | boolean`), `numOrStr` (`n || s`, F2) and `boolOrNum` (`c || n`, same class, also emitted ill-typed on main).
+  - `truthiness.test.ts`: new test "a left operand that lands at a union result is refused TSL-E500, never emitted ill-typed (T-FLOW-32 review F1/F2)": every fixture function refused with the message above (op, own type, the `Sum_…` / `(Option …` landing). F2 is fixed here (pinned by `numOrStr`), not filed.
+  - `flows.test.ts`: the `and` row now also pins the chosen rule: a `boolean` left operand under a non-boolean, non-option result (`num`) IS a `self` site; whether it can be tested there is `valueLogic`'s decision.
+- Acceptance / tests:
+  - `pnpm exec vitest run packages/translate/test/truthiness.test.ts packages/translate/test/conversion-point-guard.test.ts packages/tsir/test/flows.test.ts` → exit 0, 3 files, 1109 passed (load ~33). The new refusal test fails at the previous head's `expr.ts` (= mutation M11 below).
+  - Mutations (`$scratch/wf36-impl-T-FLOW-32-fix/mutate-fix.py`, each alone, acceptance files + `constant-initialiser-17.test.ts`, reverted): M11 the new guard removed → KILLED by the new union-refusal test; M12 the guard ignores `optionL` → KILLED (T-P2-41 Node-vs-Lean rows, "emits every shape"); M13 the wrap never taken → KILLED (Node-vs-Lean rows, "emits every shape", non-vacuity test); M14 the wrap ignores the payload type (the previous head's condition) → KILLED by the new union-refusal test (`boolAndOptNum*`).
+  - Pre-review gate (§7): `npx vitest run packages/translate` → 117 files, 2060 passed; `npx vitest run packages/tsir` → 31 files, 1919 passed. Check-steps one at a time: `12-fixture-types` 0, `72-tsir-goldens` 0 (51 byte-identical), `74-corpus-lean` 0 (138 byte-identical: no corpus file uses a refused shape), `75-lake-corpus` 0 (74 jobs, axioms clean), `80-drt-pr` 0 (107 functions, 20803 cases, 0 rises vs the pin, PASS). `gen-lean-grids`, `gen-lean-tokens`, `gen-loop-examples` `--check` → 0.
+  - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (620 tasks valid; warnings: stale trackers on a branch).
+  - `pnpm check` exits 0 → deferred to §9 step 5.
+- Diff vs the previous review head: `expr.ts`, `truthiness.test.ts`, `flows.test.ts`, `fixtures/truthiness/{no-carrier.ts,tsconfig.json}`, this file; all inside `touches`; no tracker edits.
+- Open: none.

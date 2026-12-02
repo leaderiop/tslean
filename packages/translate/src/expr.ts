@@ -1304,15 +1304,22 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
   if (expr.op === "and" && tyOf(landed, ctx) !== tyOf(expr.type, ctx)) {
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
-  const left = ctx.names.fresh(`${expr.op}_l`)
   // The binding is tested in the shape it landed in, not its TSIR type's: `c || p` / `c && p` with a `boolean` `c` and
   // an optional result bind `some c` (T-BLT-32, T-FLOW-32: `some v => v`, i.e. `c`; a truthy Bool is `true`, a falsy
   // one `false`, ECMA-262 §13.13), and `n || p` binds `some n` (an `Option JsNum`, never a `JsNum` pattern over it,
   // C01.26). The payload is still tested at the left operand's OWN type: the checker drops its falsy part from the
   // result's (`0 || 5` is typed `5`, `0 || p` for `p: 5 | undefined` is `5 | undefined`), so a test at the result's
   // payload would fold to `true` and take the falsy `0`.
+  const own = tyOf(expr.l.type, ctx)
   const at = declResolver(declsOf(ctx)).resolve(landed)
-  const test = truthiness(left, at.k === "option" && expr.l.type.k !== "option" ? { k: "option", some: expr.l.type, none: at.none } : expr.l.type, ctx)
+  const wrapped = at.k === "option" && tyOf(at.some, ctx) === own ? at : undefined
+  // Any other landing (a union result: `c && n`, `n || s`, `c || n`) has no test over the left operand's own type: the
+  // binding holds a `Sum` the test cannot read, so the shape is refused, never emitted ill-typed (T-FLOW-32 F1/F2).
+  if (!optionL && wrapped === undefined && tyOf(landed, ctx) !== own) {
+    return refuse("TSL-E500", `the left operand of \`${expr.op === "or" ? "||" : "&&"}\` (\`${own}\`) lands at the result's \`${tyOf(landed, ctx)}\`, neither its own Lean type nor an \`Option\` of it: no single Lean carrier`)
+  }
+  const left = ctx.names.fresh(`${expr.op}_l`)
+  const test = truthiness(left, wrapped !== undefined ? { k: "option", some: expr.l.type, none: wrapped.none } : expr.l.type, ctx)
   if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
   const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
   if (!optionL && r.bindings.length === 0) {
