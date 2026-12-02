@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -122,3 +122,50 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/literal-tag-unions.test.ts`, `packages/front/test/fixtures/literal-tag-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/lower-expr.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/literal-tag-unions.test.ts`, `packages/translate/test/fixtures/literal-tag-unions/**`
+
+### 2026-12-02T07:45Z · wf33-impl-T-P6-14 · in-progress (plan amendment, PROTOCOL §6.3)
+- touches added: `packages/front/src/ownership/exact.ts` (its `tagOfRecord` reads a boolean tag), `packages/front/test/record-field-accounting.test.ts` (indexes variants by the tag's name, `String(tag)`), `packages/drt/src/compare.ts` (the comparer finds a `{variant}` by `variantName`, and accepts a boolean in a Node value's tag field), `.reports/tsl/census/qadi.json` (check-step 71-census-freshness: the qadi census moves with this change), `packages/front/test/lower-panic.test.ts` (the T-CHK-13 survivor table named the two tag-read wraps `const tagType = certain(...)` that are now the one wrap of `tagOfSymbol`).
+- **Overlap (PROTOCOL §3 rule 4), flagged for the orchestrator:** T-P3-10 also lists `.reports/tsl/census/qadi.json` and `spec/README.md`. The census is a deterministic function of the pinned qadi commit and the front end: whichever merges later re-runs `node --experimental-strip-types scripts/tsl-census.mjs` after its rebase, never a textual merge; `spec/README.md` is append-only (Change History, Revision).
+
+### 2026-12-02T07:45Z · wf33-impl-T-P6-14 · in-progress → review
+- Did: the discriminant of a union of object types is TypeScript's own (ADR-EL-001; CCR-EL-277): any property every member declares, required, with a unit literal type (a string or a boolean literal), distinct per member. Front (`types.ts` `discriminantCandidates`, `tagOfSymbol`, `mapDiscriminatedUnion`): candidates `_tag`, `kind`, `type` first (a union they discriminated keeps its form; schema wrappers keep their text fallback for them), then every other qualifying common property in code-unit order; pass 1 and pass 2 require one tag kind and distinct values. The final TSL-E103 detail is `no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member) — \`p\` why; …`, naming each failing property: optional in a member, not a literal in every member, a number literal, string in one member and boolean in another, a value in two members. TSIR (`tsir/0.8`): `TsirTag = string | boolean`, `variantName(tag) = String(tag)`, `validateUnionTags` (boolean tag needs `tsir/0.8`; in every version a union's tags are of one kind and pairwise distinct), `versionAtLeast`; value codec names `{variant}` by `variantName` and puts the boolean back. Translator: boolean-tagged unions are inductives with `true`/`false` constructors, `tsTag : … → Bool`, `tagTerm` `_root_.Bool.x`; the structural encoding uses the new `TsLean.Oracle.encTaggedWith` (`encTagged` delegates to it, so string unions emit the same text). `===`/`!==`/truthiness/`switch` on any tag already lower to the tag test (`eq` on the field → `tsTag`), the narrowed reads to `tsAs_*`. New TSL-E500: a read of a non-discriminant property (a non-chosen candidate included) on an unnarrowed union value, which used to emit a Lean projection that does not elaborate. DRT: comparer by `variantName`. Spec: EL-COMP-005 1.25, EL-COMP-009 1.14, EL-COMP-018 1.7, README 1.277.
+- Acceptance:
+  - `npx vitest run packages/front/test/literal-tag-unions.test.ts`: exit 0 (5 tests: `code`/`status` string unions, `success` boolean union, `level` chosen over `mode`, `kind` before `code`, refusals naming the property for `state?`, `_tag?`, a repeated `"on"`, mixed `ok`, numeric `version`).
+  - `npx vitest run packages/translate/test/literal-tag-unions.test.ts`: exit 0 (4 tests: emitted shape; `byMode` reading the non-chosen `mode` refused TSL-E500 naming `level`; 39 Node rows as real-Lean `#guard`s, `===`, `!==`, negation and `switch` on `success` included; a control guard rejected).
+  - DRT: `npx vitest run packages/cli/test/drt-literal-tag-unions.test.ts`: exit 0. Built oracle, seed 0x7e0f0614, 120 cases per function: 9 string-tagged functions (`status`-tagged `parsedValue`, `isAborted`, `dirty` among them) and 7 `success`-tagged functions, 0 divergences, 0 harness failures, 0 not run; `successOf` 120/120 ok. Also `packages/drt/test/literal-tag-union-arbitrary.test.ts` (3) and `packages/tsir/test/literal-tag-unions.test.ts` (6).
+  - Existing unions byte-identical: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` 51 goldens byte-identical (after regeneration the only diff is the manifest's `schemaVersion` 0.7 → 0.8); `gen-corpus-lean.mjs --check` 138 corpus files byte-identical; digest claims part (verdict, steps, summary, register, theorems) sha-identical to main, only the report sha changes (`tsir/0.8` spelling in `report.json`).
+  - Census: `node scripts/tsl-census.mjs --corpus generality`, then `--check`: exit 0 (check-step 88 exit 0).
+  - `pnpm check` exits 0: deferred to §9 step 5. The §7 exception (a) run (`packages/tsir/src/schema.ts`): `pnpm check` on tree 9ff347be1ae65d0572abeadb65447657d50a4731 (HEAD 08122f9a), load about 30: exit 1, ratchet "13046 tests, 1 unexpected failure(s), 3 known failure(s) still failing". The 3 known are the evaluate-decision differential baseline. The unexpected one is `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? (outside)…" (verdict `fail` for `pass`), a timeout test of the restart path. Rerun alone at load about 20, `npx vitest run packages/cli/test/drt-gate.test.ts` 3 times: 43/43 each. This change touches nothing on that path: `compare.ts` only finds a `{variant}` by `variantName` and accepts a boolean in a tag field, and the test unions are `_tag` strings. Every other step passed.
+- Census (generality, TSL-C3):
+  - Group TSL-E103 "no common string-literal tag property": 33 → 0 (tempo@e80e7f2 4, zod@ca42965 29). The residue is the renamed group "no common literal tag property": 8 (tempo 4: `DiffOptions` and kin, members without any common literal; zod 4: `ParseReturnType` and kin).
+  - 25 zod unions now pick their discriminant (`ZodIssueOptionalMessage` by `code`, `SyncParseReturnType` by `status`, …) and refuse at their next construct, a member field: TSL-E100 "`any` cannot be verified" +22, TSL-E111 type parameter not instantiated +2 (1 → 3), TSL-E101 `unknown` +1. No other group moved.
+  - Library totals unchanged: extracted 28/636, type-only 48, refused 448; TSL-C3 value translation rate 1.0 unchanged.
+  - qadi census: 52/986 extracted, 679 refused (unchanged); TSL-E103 18 → 9 (newly discriminated unions now refuse at a member field): E108 125 → 130, E101 104 → 105, E106 43 → 45, E230 13 → 14.
+- Tree: 9ff347be1ae65d0572abeadb65447657d50a4731 (HEAD 08122f9a) for the full check; the handoff commit adds only this entry and the status; base bac36ac8.
+- Baseline-only: no. The single full run is not green, because of the load-timing failure above. §9 step 5 decides.
+- Pre-review gate:
+  - Whole vitest suites: tsir 1918/1918, front 7370/7370 (re-run after the lower-panic fix; first run 4 failures in `lower-panic.test.ts`, the moved wraps), translate 1433/1433, drt 378/378, cli 856/856; spawning project over tsir/front/translate/drt/cli 1757/1757 (its include is `SPAWNING_TESTS`, which lists both new files); `tests/vitest-projects.test.ts` + `tests/check-plan.test.ts` 196/196.
+  - Check-steps one at a time (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step`): 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 88-census-generality-fresh: all exit 0. `lake build TsLean.Tests.Oracle` exit 0 (new `encTaggedWith` `#guard`); `node scripts/check-lean-axioms.mjs TsLean` clean.
+  - Cheap gates: `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `check-plan` 605 tasks valid (warnings: the flagged overlap, stale trackers on the branch); spec `check-registries`, `check-links`, `check-ccr` OK; `ts-lean verify --gate` verdict pass.
+  - `git diff --stat main...HEAD` inside touches (plus the membership-only `vitest.config.ts` `SPAWNING_TESTS` entries); no tracker edits.
+- Probes (mutation → killing test):
+  - candidate optional reason removed → front literal-tag-unions (refusal detail)
+  - front kind-uniformity (`size > 1` → `> 2`) → front literal-tag-unions (MixedTag)
+  - conventional names not first → front literal-tag-unions (KindFirst picks `code`)
+  - front distinct-value check dropped → front literal-tag-unions (DuplicateTag)
+  - boolean-tag version gate dropped → tsir version.test (4 failed)
+  - schema kind uniformity dropped → tsir version.test
+  - schema distinct tags dropped → tsir version.test
+  - `versionAtLeast` `<=` → `<` → tsir version.test (28 failed)
+  - value encode names `{variant}` by raw tag → tsir literal-tag-unions
+  - comparer matches raw tag → drt literal-tag-union-arbitrary
+  - TSL-E500 refusal dropped → translate literal-tag-unions (`-t candidate`)
+  - `tagTerm` emits a string for a boolean → translate literal-tag-unions (`-t inductive`)
+  - codec structural encoding stringifies the boolean → translate literal-tag-unions (`-t inductive`)
+  - Equivalent: `tagOfSymbol`'s own optional check removed survives (also with the added `_tag?` case): under the required `strictNullChecks` the checker types an optional property `"b" | undefined`, no literal, so the read refuses either way; kept as the explicit statement of the rule.
+- Deviations:
+  - Schema bump `tsir/0.7` → `tsir/0.8` for boolean tags (T-P6-08 precedent): goldens and the verify report differ only in the version spelling.
+  - TSL-E500 (translator) for a read of a non-chosen candidate, as the task asks for a refusal; the front end still extracts such a function.
+  - `tagEq` stays `_tag`-only; every other tag lowers through `eq` on the tag field, which the translator emits as the `tsTag` comparison (same Lean as `tagEq`).
+  - A number literal is no tag (the TSIR union form carries strings and booleans): refused TSL-E103 naming it.
+  - Touches amended (entry above).
