@@ -3,7 +3,7 @@ id: T-OUT-EXIT
 title: "Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: OUT
 lane: process
-status: review
+status: done
 owner: wf34-impl-T-OUT-EXIT
 claimed_at: 2026-12-02T01:41:41Z
 size: S
@@ -118,7 +118,7 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
 - [x] The `expect(` total is ≥ the pre-REF baseline: `rg -c "expect\(" packages/translate/test | awk -F: '{s+=$2} END {print s}'`.
 - [x] The report's section 6 names T-RUN-06 as the owner of the DRT post-state gap, with its status (`rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` → a match).
 - [x] Glossary rows are present: `rg -n "Translation \(|Declaration outcome|Declaration scope|Backward mode" .plan/GLOSSARY.md` → 4 matches.
-- [ ] `pnpm check` exits 0.
+- [x] `pnpm check` exits 0.
 - [x] `node .tasks/tracker.mjs` exits 0 (after T-TRK-01: `node scripts/check-plan.mjs`). §5 shows C02.5, C05.3, C05.6 and C10.1–C10.6 as `closed`.
 
 ## Pitfalls
@@ -190,3 +190,27 @@ Every task of OUT is done. This task writes `.tasks/reports/OUT-exit.md` with fi
 - Flakes: none (load 20–22 at the gates).
 - Open: the D-05 Decision 6 residual (two hand-built `DeclarationScope` tests) and the literal deletion-gate residuals (`fresh: (` stub, internal `moduleIdentity` and its tests, the `check-regeneration.mjs` comment) are owned by **T-FLOW-37** (C10.24, `todo`, in `T-FLOW-EXIT`'s `depends_on`).
 - Next: reviewer: repeat §9 steps 1–4, re-run the Instruction 2 gates, run the full gate solo (epic exit), merge with both trackers regenerated on `main`.
+
+### 2026-12-02T02:40Z · wf34-rev-T-OUT-EXIT · review → done (approved, train: solo, epic exit)
+- Reviewed: branch `tsl/T-OUT-EXIT-out-exit` at `b304cf67` (base `fbc92ad3`), then rebased onto `main` `b07aa907` (head `451820aa` before this entry). Diff inside touches (task file, `.tasks/reports/OUT-exit.md`, `.plan/GLOSSARY.md`); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; glossary diff adds 4 rows, removes 0, each in alphabetical position.
+- Findings of the previous review:
+  - F1 fixed: `T-FLOW-37` (C10.24) exists on `main` (`fbc92ad3`): task file `todo`, C10.24 row in `.tasks/FINDINGS.md` (Epic FLOW), findings row and filing paragraph in the FLOW README, `T-FLOW-37` in `T-FLOW-EXIT`'s `depends_on`; `node scripts/check-plan.mjs --check-trackers` on `main` → exit 0. Report §5 and the Open line cite it.
+  - F2 fixed: the deletion-check acceptance line is annotated (met as classified in report §2, literal residuals owned by T-FLOW-37), and T-FLOW-37's acceptance carries all three literal residuals (`fresh: (` stub, internal `moduleIdentity` and its assertions, the `check-regeneration.mjs` comment). Accepted.
+  - F3 fixed: header verdict, §1 row 4 and §4 row C10.5 state the 1 hit of D-05's test-scoped gate; §1 and §2 agree.
+- Acceptance re-run (reviewer, this worktree):
+  - `test -s .tasks/reports/OUT-exit.md` → exit 0.
+  - Instruction 2: covered by the full gate below (steps 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 78-lean-determinism, 53-loop-examples, 79-source-maps, 80-drt-pr, 84-translate-imports all `ok`; every vitest file incl. `packages/translate/test`, `packages/cli/test`, `tests/tsl-census-e2e.test.ts`, `tests/check-translate-imports.test.ts` passed). PROVEN: `pnpm ts-lean verify --gate --report .tmp/rv-report.json --digest .tmp/rv-digest.json` → exit 0, `583 theorems in TsLeanProofs, 583 PROVEN, 0 UNPROVEN; kernel replay of 1706 declarations ok`, verdict pass; `cmp` with `packages/cli/test/golden/corpus.report.digest.json` → identical.
+  - Deletion check (Instruction 3), 9 commands: outputs identical to report §2 (e1 6 lines; `fresh: \(` in `packages/translate/test` 1 line `adapter-json.test.ts:29`; e2 exit 1; e3 exit 1; e4 7 lines; e5 1 line `smt/src/names.ts:152`; e6 exit 1; e7 exit 0; e8 2 lines, both `program.ts`). Accepted as annotated; literal residuals owned by T-FLOW-37.
+  - `expect(` total → 3523; pre-REF `git grep -c 'expect(' 74c640d0 -- packages/translate/test` → 891.
+  - `rg -n 'T-RUN-06' .tasks/reports/OUT-exit.md` → 4 matches; T-RUN-06 `status: done`; every other `T-OUT-*` `done`.
+  - Glossary `rg` → 4 matches (lines 11, 24, 25, 61).
+  - `node scripts/check-plan.mjs` → exit 0 (605 tasks valid after the rebase).
+  - `pnpm check` exits 0: ticked from the full gate below.
+- Probes (independent; text-only diff, no code): replacing `T-RUN-06` in a copy of the report makes the §6 acceptance `rg` exit 1; removing the Backward mode row from a copy of the glossary makes the glossary `rg` print 3 matches. Both acceptance commands discriminate. No survivors.
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (also step 60 ok); `node scripts/check-front-hygiene.mjs` (step 70) ok; `node scripts/check-plan.mjs` → exit 0.
+- Full gate (solo exception: epic exit), once, on the tree rebased onto `fbc92ad3` (load 19.6 at start): `pnpm check` → exit 0, `run-check: all steps passed`; vitest `Test Files 1 failed | 373 passed (374)`, `Tests 3 failed | 12975 passed (12978)`, the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE tests. **baseline-only: yes.**
+- `main` moved to `b07aa907` after the full run (T-P2-70: `scripts/check-steps/65-mutation.mjs`, `stryker.config*.mjs`, `tests/mutation-gate.test.ts`, `vitest.config.ts`, spec text; T-P6-08 amend, T-P3-17 filing: plan-only). None touches this task's files or an input of its gates. Re-run after rebasing (PROTOCOL §9 step 3): `npx vitest run tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/check-plan.test.ts` → 3 files, 216 passed; `pnpm typecheck:packages` → exit 0; `node scripts/check-plan.mjs` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → all steps passed.
+- Deviations: implementer's timestamp note (T-FLOW-37 handoff 05:00Z vs ~02:10Z actual) is a text inaccuracy, not a gate; accepted. Deviations 2 and 3 of the first round accepted as before.
+- Regenerated artifacts: none listed; the verify digest regenerates byte-identical.
+- Flakes: none.
+- Verdict: approved; train: solo (epic exit). Status done; merging from the primary checkout with both trackers regenerated.
