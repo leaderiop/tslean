@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -79,14 +79,14 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
 - **Kept unchanged (regression guards):** `packages/translate/test/**` other than the four files above.
 
 ## Acceptance criteria
-- [ ] No hand-built scope: `rg -n "errName:|flows: \{ sites:" packages/translate/test` → no match (both literals today carry these fields; or the D-15 wording, if route B).
-- [ ] D-05 gate: `rg -n "fresh: \(" packages/translate/test` → no match (or the D-15 wording).
-- [ ] T-OUT-EXIT pattern: `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → no match (or the D-15 wording).
-- [ ] Byte-identical corpus: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0.
-- [ ] `expect(` total in `packages/translate/test` ≥ the count before this task.
-- [ ] `npx vitest run packages/translate` → exit 0.
+- [x] No hand-built scope: `rg -n "errName:|flows: \{ sites:" packages/translate/test` → no match (both literals today carry these fields; or the D-15 wording, if route B).
+- [x] D-05 gate: `rg -n "fresh: \(" packages/translate/test` → no match (or the D-15 wording).
+- [x] T-OUT-EXIT pattern: `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → no match (or the D-15 wording).
+- [x] Byte-identical corpus: `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0.
+- [x] `expect(` total in `packages/translate/test` ≥ the count before this task.
+- [x] `npx vitest run packages/translate` → exit 0.
 - [ ] `pnpm check` exits 0 (§7 exception (a) if `scripts/**` changes; reviewer §9 step 5 or the merge train §9.1).
-- [ ] `node scripts/check-plan.mjs` exits 0.
+- [x] `node scripts/check-plan.mjs` exits 0.
 
 ## Pitfalls
 - **Do not game the grep.** Renaming `fresh:` to a method shorthand only to dodge the pattern meets the letter and not the intent; the intent is "no hand-built scope". If the honest fix for a hit is a corrected gate, take route B.
@@ -101,3 +101,42 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
 
 ### 2026-12-02T05:00Z · wf34-impl-T-OUT-EXIT · filed (todo)
 - Filed under PROTOCOL §6 step 5 from the T-OUT-EXIT review (findings F1, F2): finding C10.24, epic FLOW (the FLOW epic is open and owns `convert.test.ts` through T-FLOW-05), added to T-FLOW-EXIT `depends_on`. V10: depends on the in-flight `.plan` T-P6-08 (claimed, touches `packages/translate/src/**`); no open `.tasks` task shares its touches (V8).
+
+### 2026-12-02T21:40Z · wf37-impl-T-FLOW-37 · in-progress → review
+- Route A for every hit; no route B, no D-15. Instruction 1 re-run on `main` @ `a1bf88e2`: the three commands gave the hits listed under **Why**, plus one the filing did not list: `packages/translate/test/mutation-convert.test.ts:103` (T-P2-73, merged after the filing) builds the same `DeclarationScope` literal. §6.3 scope amendment: `touches` += `packages/translate/test/mutation-convert.test.ts` (no active task lists it) and `packages/translate/test/declaration-scope.test.ts` (the new unit test).
+- Did:
+  - `scope.ts`: `declarationScope(names, program, lean, flowContext)`, the one internal constructor of `DeclarationScope` (not exported from `index.ts`). Every field is derived from the program, the speller and `names.source`: function (error type over the program closure, `backwardModeOf` mode and `E × P` pairing, `writtenBackOf`, thrown type, result, `functionFlows`) or constant (`ε`/`TsLean.TslValue` by `fixedError`, forward, `void`, `constantFlows`). It hands out no fresh name. `errorTypeOf`/`ErrorType`/`errorTypeText` moved to `scope.ts` (no import cycle with `funs.ts`). `funs.ts` re-exports `errorTypeOf` and `ErrorType`, so its 17 importers do not change.
+  - `funs.ts`: `emitFunction` and `emitConstant` build their scopes through it. The refusal order does not change: E501 mode, late-write lambdas and the E501 write-back check all still come before the scope is built, which is where it was built before. `writtenBackOf` is shared, so it is computed twice per function, and it is pure: `assignedOuterLocals` already re-walked `writeBacksOf`.
+  - Tests: `test/support/probe-scope.ts` `probeScope(program, lean, id)` (through `declarationScope`) replaces the hand-built literals in `convert.test.ts`, `mutation-convert.test.ts` and `alias-lens.test.ts`. `facadeLeanFor(type)` builds the `FacadeLean` port stub of `adapter-json.test.ts` as a named, typed helper (production `NO_NAMES` was not reusable: it spells every type `_` and `fresh` is the identity, while the kept assertions need `P` and `r_1`). New `declaration-scope.test.ts`: 6 rows pin each derived field (generic, declared, opaque, backward, backward with a parenthesised post-state, constant).
+  - `moduleIdentity` → `leanModuleAndFile` (`lean-names.ts` and the two `names.test.ts` assertions, which are kept). The `scripts/check-regeneration.mjs` history comment no longer names the deleted template file.
+- Acceptance:
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1, no match
+  - `rg -n "fresh: \(" packages/translate/test` → exit 1, no match
+  - `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → exit 1, no match
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `expect(` total in `packages/translate/test`: 4067 before (main @ a1bf88e2) → 4085 after
+  - `npx vitest run packages/translate` → exit 0, 120 files, 2070 tests passed (582 s at load ~42). Run before the M7 test row was added; `declaration-scope.test.ts` was re-run alone afterwards: 6 passed
+  - `pnpm check` exits 0: left unticked, the reviewer's (solo, §7 exception (a): `scripts/**` changed). The implementer's one exception-(a) run on branch head `cae54f1d` (the code as reviewed; only this handoff follows): `pnpm check` exit 0, "run-check: all steps passed", Test Files 1 failed | 400 passed, Tests 3 failed | 13886 passed; the only failures are the 3 KNOWN-FAILURE `evaluate-decision.differential` tests. baseline-only: yes
+  - `node scripts/check-plan.mjs` → exit 0, "620 tasks valid" (2 warnings: stale trackers on a branch, by design)
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `node scripts/check-plan.mjs` → exit 0. `gen-corpus-lean.mjs --check` → exit 0 (the only generator the diff can change; TSIR goldens and the digest are not inputs).
+- Pre-review gate: `npx vitest run packages/translate` → exit 0 (above). Check-steps, run one at a time: `74-corpus-lean` → exit 0. `75-lake-corpus` → exit 0 (TsLeanCorpus built, axioms clean). `77-regeneration` → exit 0 (that step runs `check-regeneration.mjs`).
+- Implementer mutations (each run against gen-corpus `--check` and declaration-scope, backward-mode, record-fn-field-error-type, throw-values, convert, constant-calls-function and rest-params tests):
+  - M1 constant errName ignores `fixedError` → record-fn-field-error-type "the control rows keep their text…"
+  - M2 constant resultType void → num → declaration-scope "a module constant…"
+  - M3 backward state always null → declaration-scope "a backward function…", backward-mode "emits a function whose written parameters…"
+  - M4 `writtenBackOf` always empty → backward-mode "row 16: … TSL-E501", "a caller settles the call…"
+  - M5 thrownType always null → declaration-scope "a function that throws a declared record…"
+  - M6 backward errName not paired → declaration-scope, backward-mode "the signature returns the result with the mutated parameters…"
+  - M7 post-state paren wrapping dropped → declaration-scope "a backward function whose post-state type has a space…" (it survived the first set; the row was added for it)
+  - M8 constant/function check inverted → convert rows, and the corpus differs
+  - M9 function resultType → void → declaration-scope "a forward function…", throw-values, and the corpus differs
+  - M10 `funs.ts` binder inverted → throw-values, and the corpus differs
+  - M11 `meetsFunctionField` ignored → record-fn-field-error-type "every form elaborates…"
+  - M12 `funs.ts` constant `fixed` refusal dropped (the `fixed` binding was moved) → constant-calls-function "recursion, a loop, … are refused"
+  - Survivors: none.
+- Files: `git diff --stat main...HEAD` → 12 files, all inside `touches` as amended. No tracker edits on the branch.
+- Open (for the reviewer and the orchestrator, merge order): two in-flight branches will conflict with this task's gates whichever merges second:
+  - `tsl/T-P2-75-stryker-names` imports `moduleIdentity` in its new `mutation-names*.test.ts` (3 lines). After this task lands, that file has to use `leanModuleAndFile`, or its typecheck fails and the T-OUT-EXIT pattern hits again.
+  - `tsl/T-P2-74-stryker-translate-stmt` builds a partial `DeclarationScope` by hand (`{ lean, backward, errName: "(ε × P)" } as unknown as DeclarationScope`). That brings back the `errName:` gate hit and goes against D-05 Decision 6; it should get its scope from `probeScope`.
+  - Neither file is in this task's `touches`, so this task leaves both alone.
+
