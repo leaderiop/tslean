@@ -7,7 +7,6 @@ import { MAX_SYNTAX_DEPTH, firstTooDeep } from "./nesting.ts"
 import { relativeToRoot } from "./span.ts"
 import {
   DiagnosticCategory,
-  SyntaxKind,
   getLeadingCommentRanges,
   withApi,
   type CheckerAdapter,
@@ -247,12 +246,12 @@ interface CommentSpan {
 /** The `@ts-nocheck` comment that makes the checker skip `file`, if any. The TypeScript 7 API does not hand out the
  * parser's `checkJsDirective`, so it is read as the parser reads it: among the file's leading comments
  * (`getLeadingCommentRanges(text, 0)`, which steps over a shebang), each `//` comment whose pragma name is `ts-check` or
- * `ts-nocheck` (without case) sets the directive, and the last one wins. `ts-nocheck` disables checking: the checker
+ * `ts-nocheck` (without case) sets the directive, and the last one wins. A block comment never matches the pattern,
+ * which starts with `//`, so the comment kind needs no test of its own. `ts-nocheck` disables checking: the checker
  * then reports no semantic error in the file, TypeScript or JavaScript. */
 function noCheckPragma(file: SourceFile): CommentSpan | undefined {
   let directive: { readonly enabled: boolean; readonly span: CommentSpan } | undefined
   for (const range of getLeadingCommentRanges(file.text, 0) ?? []) {
-    if (range.kind !== SyntaxKind.SingleLineCommentTrivia) continue
     const name = SINGLE_LINE_PRAGMA.exec(file.text.slice(range.pos, range.end))?.[1]?.toLowerCase()
     if (name === "ts-check" || name === "ts-nocheck") directive = { enabled: name === "ts-check", span: { pos: range.pos, end: range.end } }
   }

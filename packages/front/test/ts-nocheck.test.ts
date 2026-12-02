@@ -110,6 +110,19 @@ describe("a project source under @ts-nocheck is refused (TSL-E008)", () => {
     expect(errors).toEqual([])
   })
 
+  it("a file outside the repository root under @ts-nocheck is TSL-E005's, not TSL-E008's", () => {
+    const parent = mkdtempSync("/tmp/tsl-nocheck-outside-")
+    tempDirectories.push(parent)
+    const repoRoot = `${parent}/root`
+    mkdirSync(`${repoRoot}/src`, { recursive: true })
+    writeFileSync(`${parent}/outside.ts`, "// @ts-nocheck\nexport const outside = 1\n", "utf8")
+    writeFileSync(`${repoRoot}/src/input.ts`, "export const value = 1\n", "utf8")
+    const tsconfig = `${repoRoot}/tsconfig.json`
+    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { strict: true, noEmit: true, types: [] }, files: ["../outside.ts", "src/input.ts"] }), "utf8")
+    const errors = withProject({ repoRoot, tsconfig }, ({ errors }) => errors)
+    expect(codesOf(errors)).toEqual(["TSL-E005"])
+  })
+
   it("reports TSL-E008 after the configuration refusals and before the checker's errors", () => {
     const errors = errorsOf({ "a.ts": 'export const a: number = "x"\n', "b.ts": "// @ts-nocheck\nexport const b = 1\n" })
     expect(codesOf(errors)).toEqual(["TSL-E008", "TSL-E001 TS2322"])
