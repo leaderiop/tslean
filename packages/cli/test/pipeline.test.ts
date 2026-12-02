@@ -917,11 +917,11 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []))
   const SRC = join(REPO, "packages/cli/src")
   const rel = (file: string): string => file.slice(SRC.length + 1)
-  /** The import statements of `text`: `import … from "…"`, comments removed. */
+  /** `text` without its comments. */
   const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1")
-  const IMPORT = /import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g
+  /** The import statements of `text`: `import … from "…"`, comments removed. */
   const imports = (text: string): { readonly names: string; readonly from: string }[] =>
-    [...withoutComments(text).matchAll(IMPORT)].map((m) => ({ names: m[1]!, from: m[2]! }))
+    [...withoutComments(text).matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)].map((m) => ({ names: m[1]!, from: m[2]! }))
 
   it("only pipeline/extract.ts imports the front's extraction, and it is the type-valid door, in packages/cli/src", () => {
     // T-PIPE-07: the check moved into the front (`extractTypeValid`); the CLI door wraps it and maps its error. No file of
@@ -934,9 +934,9 @@ describe("structure: type-valid extraction is the only extraction, and the corpu
   })
 
   it("every command that extracts imports extractTypeValid from pipeline/extract.ts", () => {
-    // A user is any file whose code names `extractTypeValid` outside its import declarations: a call, or a reference
-    // such as the default of `runExtract`'s `ExtractDeps` seam (T-P6-39), which a call-only pattern would miss.
-    const users = walk(SRC).filter((f) => /\bextractTypeValid\b/.test(withoutComments(readFileSync(f, "utf8")).replace(IMPORT, ""))).map(rel).sort()
+    // A user is any file whose code (comments aside) names `extractTypeValid`: a call, or a reference such as the
+    // default of `runExtract`'s `ExtractDeps` seam (T-P6-39), which a call-only pattern would miss.
+    const users = walk(SRC).filter((f) => /\bextractTypeValid\b/.test(withoutComments(readFileSync(f, "utf8")))).map(rel).sort()
     expect(users).toEqual(["commands/analyze.ts", "commands/extract.ts", "pipeline/extract.ts", "pipeline/target.ts"])
     for (const f of users.filter((u) => u !== "pipeline/extract.ts")) {
       const from = imports(readFileSync(join(SRC, f), "utf8")).filter((i) => /\bextractTypeValid\b/.test(i.names)).map((i) => i.from)
