@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 85 |
-| `claimed` | 2 |
+| `todo` | 84 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -242,7 +242,7 @@ Sizes: S = 133, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-67](phases/P2-translator/tasks/T-P2-67-dod-row-47-el-comp-006.md) | DoD merge-gate 47 names EL-COMP-006 §4 as the fourth specification source of the built-in id gate | process | S |  | T-P2-26, T-P2-16, T-TRK-40 |  | `done` | wf29-impl-T-P2-67 |
 | [T-P2-68](phases/P2-translator/tasks/T-P2-68-stryker-lean-probe-skip.md) | Mutation runs keep the translate tests that compile with Lean, with the Lean step skipped | process | S |  | T-P2-16 |  | `done` | wf30-impl-T-P2-68 |
 | [T-P2-69](phases/P2-translator/tasks/T-P2-69-stryker-translate-close.md) | @ts-lean/translate reaches a Stryker mutation score ≥ 80 (closing full run, DoD merge-gate 45) | translate | M |  | T-P2-65, T-P2-68, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76 |  | `todo` | — |
-| [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `todo` | — |
+| [T-P2-70](phases/P2-translator/tasks/T-P2-70-stryker-translate-ignore-static.md) | The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out | process | S |  | T-P2-68 |  | `claimed` | wf33-impl-T-P2-70 |
 | [T-P2-71](phases/P2-translator/tasks/T-P2-71-stryker-translate-model-run.md) | Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
 | [T-P2-72](phases/P2-translator/tasks/T-P2-72-stryker-translate-expr.md) | Translate Stryker raise, area expr: expr.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |
 | [T-P2-73](phases/P2-translator/tasks/T-P2-73-stryker-translate-convert.md) | Translate Stryker raise, area convert: convert.ts, codec.ts, json.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `todo` | — |

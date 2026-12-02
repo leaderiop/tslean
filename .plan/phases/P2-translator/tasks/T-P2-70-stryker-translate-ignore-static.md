@@ -3,9 +3,9 @@ id: T-P2-70
 title: "The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf33-impl-T-P2-70
+claimed_at: "2026-12-02T00:37:43Z"
 size: S
 priority: normal
 depends_on: [T-P2-68]
@@ -20,7 +20,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-275
 ---
 
 # T-P2-70 — translate's mutation score is measured without static mutants
