@@ -15,12 +15,17 @@ describe("a function type with a rest parameter is a flagged fn type (T-CHK-25, 
   const fn = (name: string) => program.modules.flatMap((m) => m.functions).find((f) => f.name === name)
   const names = program.modules.flatMap((m) => m.functions.map((f) => f.name))
 
-  for (const name of ["takeRestTyped", "takeAlias", "takeHolder", "takeReadonlyRest", "takeLeadingRest", "takeArrayGeneric", "mapWith", "returnsRest", "mixedUser", "callTake"]) {
+  for (const name of ["takeRestTyped", "takeAlias", "takeHolder", "takeReadonlyRest", "takeLeadingRest", "takeArrayGeneric", "returnsRest", "mixedUser", "callTake"]) {
     it(`${name} is extracted`, () => {
       expect(outcome(name)?.status).toBe("extracted")
       expect(names).toContain(name)
     })
   }
+
+  it("mapWith lowers (no type refusal) and is then refused by R-External: `map` hands the function value `f`, whose body is not in the program, the parameter `xs` (T-P3-10, TSL-E309)", () => {
+    expect(outcome("mapWith")).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
+    expect(names).not.toContain("mapWith")
+  })
 
   it("the parameter's function type carries the rest flag and the list as its last parameter", () => {
     expect(fn("takeRestTyped")?.params[0]?.type).toMatchObject({ k: "fn", rest: true, params: [{ k: "array", elem: { k: "num" } }] })

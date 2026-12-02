@@ -76,7 +76,7 @@ describe("T-P0-57 the scope check: an extCall names an external its module decla
 })
 
 describe("T-P0-57 the lowering declares the externals of the calls it emitted", async () => {
-  const { program: lowered } = await extractProgram(`${FIXTURE}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  const { program: lowered, outcomes } = await extractProgram(`${FIXTURE}/tsconfig.json`, { repoRoot: repositoryRoot() })
   const input = lowered.modules.find((m) => m.path === `${FIXTURE}/input.ts`)
 
   it("lists the opaque external a modelled entry falls back to, and every other emitted one", () => {
@@ -85,6 +85,11 @@ describe("T-P0-57 the lowering declares the externals of the calls it emitted", 
     expect(emitted).toEqual(new Set(["x:es/ReadonlyArray#prototype.map", "x:es/NumberConstructor#isSafeInteger", "x:es/String#prototype.slice"]))
     expect(new Set(input?.externals.map((e) => e.id))).toEqual(emitted)
     expect(scopeViolations(lowered)).toEqual([])
+  })
+
+  it("refuses the same call with a function value of unknown body as its callback (T-P3-10, TSL-E309: map hands it the receiver)", () => {
+    expect(outcomes.find((o) => o.decl.endsWith("#mapWithThisValue"))).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
+    expect(outcomes.find((o) => o.decl.endsWith("#mapWithThis"))).toMatchObject({ status: "extracted", codes: [] })
   })
 
   it("an extraction whose module drops a declared external fails (the check runs on every extraction)", async () => {

@@ -106,10 +106,10 @@ const POSITIVE: Readonly<Record<string, Fixture>> = {
   "r-interiorassignment-rebuild.ts": { rules: ["TSL-E314"], refused: {} },
 }
 
-/** §11 codes that no extraction pass emits today. Each counterexample is still refused, by the
+/** §11 codes that no extraction pass emits over this corpus. Each counterexample is still refused, by the
  * code its negative fixture is named after. */
 const NO_PRODUCER: Readonly<Record<string, { readonly fixture: string; readonly why: string }>> = {
-  "TSL-E309": { fixture: "E243-uncontracted-external.ts", why: "R-External is wired by T-P3-10; an ambient external has no value (TSL-E243)" },
+  "TSL-E309": { fixture: "E243-uncontracted-external.ts", why: "R-External is produced since T-P3-10 (`external-and-callback-mutation.test.ts`), but the corpus project has no package: its counterexample's ambient external has no value (TSL-E243)" },
   "TSL-E311": { fixture: "E214-this-mutation.ts", why: "v0 admits no object-literal method, so `this` cannot be written (TSL-E214)" },
   "TSL-E312": { fixture: "E313-readonly-is-not-frozen.ts", why: "a write through a borrowed parameter is refused as a receiver mutation / R-Escape / R-UniqueParam" },
 }

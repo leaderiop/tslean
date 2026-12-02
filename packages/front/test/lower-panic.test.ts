@@ -981,8 +981,8 @@ const RELATION_WALK: readonly RelationWrap[] = [
   {
     // The argument split of R2 (`argumentConstituents`), listed UNREACHED until T-CHK-40: a package callee reaches it. Its key is today's line.
     key: "call-flows.ts:239", site: "src/lower/call-flows.ts|const kept = certain(() => walk.adapter.unionParts(source))", query: "unionParts", how: "proof",
-    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesLenOrTag", outcome: "extracted:" },
-    text: "a miss answers `[source]` (the adapter's fallback is the union itself), so the argument is related whole, as one constituent whose checker type is the union: a parameter member keeps it only when the WHOLE union is assignable to that member (which every constituent then is too), and with no such member every member of the parameter must be related (F2, the stricter rule); the split exists to let `undefined` land at the parameter's `undefined`. The second case keeps the whole only where each constituent would also have kept that member; it is argued, not proven for every mapped shape (the whole's mapped type is related where each constituent's was), and stays pinned by the source scan. Inputs (`panic-packages/rest`): `callTakesLenOrTag` (`Len1 | undefined` into `Len | { tag?: any } | undefined`, extracted) and `callTakesLenOrTagList` (`number[] | undefined` there, refused TSL-E305), every read one-shot and recurring with the wrap removed: no violation",
+    reached: { target: "panic-packages/rest", decl: "input.ts#callTakesLenOrTag", outcome: "refused:TSL-E309" },
+    text: "a miss answers `[source]` (the adapter's fallback is the union itself), so the argument is related whole, as one constituent whose checker type is the union: a parameter member keeps it only when the WHOLE union is assignable to that member (which every constituent then is too), and with no such member every member of the parameter must be related (F2, the stricter rule); the split exists to let `undefined` land at the parameter's `undefined`. The second case keeps the whole only where each constituent would also have kept that member; it is argued, not proven for every mapped shape (the whole's mapped type is related where each constituent's was), and stays pinned by the source scan. Inputs (`panic-packages/rest`): `callTakesLenOrTag` (`Len1 | undefined` into `Len | { tag?: any } | undefined`, related; since T-P3-10 the declaration is then refused TSL-E309 by R-External, after the lowering read the wrap) and `callTakesLenOrTagList` (`number[] | undefined` there, refused TSL-E305), every read one-shot and recurring with the wrap removed: no violation",
   },
 ]
 
@@ -1058,6 +1058,8 @@ const EXACT_INDEX =
   "`exactLiteralIndex` records, per checker type id, the cooked text of the source literals of that type; a miss only leaves a literal out (no parent: not an expression; no type, no reported value, no ids: skipped), and a type id with no entry has no exact value, so `exactStringLiteralOf` answers undefined and the literal is refused (TSL-E100, TSL-E214). Leaving out one of two DISAGREEING literals of one type id could turn `null` into a value, but the checker keeps the exact UTF-16 units of a literal type (two distinct lone surrogates are two types), so two literals of one type id never disagree"
 const REFUSED_ENUM = "`panic-survivors` `idMixed` (`Mixed.A | Mixed.B`, two string members of an enum refused for a numeric member): the union's parts are the enum's member literals, both strings, so without the refused-enum check (T-CHK-26) they map as the synthesized string enum `Enum(a, b)` and the declaration is extracted (refused TSL-E114 unfaulted). The check misses only when the read misses for EVERY part, so the kill is a recurring panic from the line's first read"
 const REST_RECORD = "`externalParameters` records the external's rest parameter"
+// An outcome `refused:TSL-E309` (T-P3-10) comes from R-External, an ownership pass that runs after the lowering: the declaration
+// still lowers through the wrap, and is refused because it hands a parameter to a package callee with no `modifies` clause.
 const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   {
     key: "call-flows.ts:168", site: "src/lower/call-flows.ts|const residualOf = (walk: Walk, type: CheckerType, kind: string = residualKind(walk, type)): Settled => ({ k: \"residual\", kind, typeText: certain(() => walk.adapter.typeText(type, walk.at)) })", wrap: 1, query: "walk.adapter.typeText(type, walk.at)", how: "proof",
@@ -1066,27 +1068,27 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   },
   {
     key: "call-flows.ts:221", site: "src/lower/call-flows.ts|const parts = certain(() => walk.adapter.unionParts(param))", wrap: 1, query: "walk.adapter.unionParts(param)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#eitherLen", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#eitherLen", outcome: "refused:TSL-E309" },
     text: "`unionRule`: a miss answers `[param]` (the adapter's fallback is the union itself, not `[]`), so each constituent is related to the union one level deeper: `isAssignable` of a constituent to the whole union holds (the program type-checks), the next `unionRule` reads the parts again and decides as the unfaulted run did, and a recurring miss ends at the depth bound (`depth > MAX_DEPTH`: a residual, refused). The same argument as `RELATION_WALK` call-flows.ts:143. Counter-inputs: `panic` (`unionParam`, `values`, `mapFromEntries`), `rest` (`callUnionRest`, `callTakesLenOrTag`, `callTakesLenOrTagList`), `generic-constraint/package` (`eitherArray`, `eitherLen`)",
   },
   {
     key: "call-flows.ts:308", site: "src/lower/call-flows.ts|const name = certain(() => walk.adapter.referenceName(source))", wrap: 1, query: "walk.adapter.referenceName(source)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#iterLens", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#iterLens", outcome: "refused:TSL-E309" },
     text: `\`elementSource\`: a miss skips the Map case and asks \`elementArgument\`, whose own \`referenceName\` read (a different line) answers \`Map\`, which the catalogue gives no element argument (\`libTypeFacts\`), so the element source is undefined; for any other container that second read gives the element the unfaulted run had. So ${SOURCE_UNKNOWN}. Counter-inputs: \`panic\` (\`mapFromEntries\`), \`expr\` (\`newMapFromMap\`), \`generic-constraint/package\` (the \`iter*\`, \`chained*\`, \`many*\`, \`nested*\` calls), \`panic-survivors\` (\`mkSet\`)`,
   },
   {
     key: "call-flows.ts:339", site: "src/lower/call-flows.ts|const slots = source === undefined || value.k !== \"tuple\" ? undefined : certain(() => walk.adapter.tupleElements(source))", wrap: 1, query: "walk.adapter.tupleElements(source)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#iterTupleLens", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#iterTupleLens", outcome: "refused:TSL-E309" },
     text: `\`suppliedSites\` of a tuple argument: a miss leaves every slot's source undefined, so ${SOURCE_UNKNOWN}. Counter-inputs: \`generic-constraint/package\` (\`iterTupleArray\`, \`iterTupleLens\`), \`effect-adapter\` (\`allRow\`)`,
   },
   {
     key: "call-flows.ts:363", site: "src/lower/call-flows.ts|const member = certain(() => walk.adapter.properties(source)).find((symbol) => walk.adapter.symbolName(symbol) === name)", wrap: 1, query: "walk.adapter.properties(source)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#nestedBoxLen", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#nestedBoxLen", outcome: "refused:TSL-E309" },
     text: `\`memberSource\`: a miss is \`[]\`, no member is found and the member's source is undefined, so ${SOURCE_UNKNOWN}. Counter-inputs: \`panic\` (\`fromString\`, \`values\`), \`expr\` (\`newMapFromMap\`), \`generic-constraint/package\` (\`nestedBoxArray\`, \`nestedBoxLen\`)`,
   },
   {
     key: "call-flows.ts:364", site: "src/lower/call-flows.ts|return member === undefined ? undefined : certain(() => walk.adapter.typeOfSymbol(member))", wrap: 1, query: "walk.adapter.typeOfSymbol(member)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#nestedBoxLen", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#nestedBoxLen", outcome: "refused:TSL-E309" },
     text: `\`memberSource\`: a miss is undefined, the member's source, so ${SOURCE_UNKNOWN}. Counter-inputs: as call-flows.ts:363`,
   },
   {
@@ -1096,7 +1098,7 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   },
   {
     key: "call-flows.ts:406", site: "src/lower/call-flows.ts|const slots = source === undefined ? undefined : certain(() => walk.adapter.tupleElements(source))", wrap: 1, query: "walk.adapter.tupleElements(source)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#iterTupleLens", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#iterTupleLens", outcome: "refused:TSL-E309" },
     text: `\`tupleParts\`: a miss leaves the argument's slot sources undefined, so ${SOURCE_UNKNOWN}. Counter-inputs: \`panic\` (\`mapFromEntries\`), \`expr\` (\`newMapFromMap\`), \`generic-constraint/package\` (\`iterTupleLens\`), \`effect-adapter\``,
   },
   {
@@ -1111,12 +1113,12 @@ const CENSUS_SURVIVORS: readonly CensusWrap[] = [
   },
   {
     key: "call-flows.ts:612", site: "src/lower/call-flows.ts|const constraint = certain(() => adapter.baseConstraint(declaredParam))", wrap: 1, query: "adapter.baseConstraint(declaredParam)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#iterLens", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#iterLens", outcome: "refused:TSL-E309" },
     text: "`parameterThrough`: a miss is undefined, so a parameter declared as a CONSTRAINED own type parameter is read as `unanswered` (`declaresConstraint` is true) instead of through its constraint. The constraint reading only adds flows and otherwise falls back to the instantiated reading; `unanswered` is a residual (TSL-E305) unless the argument holds no non-record value at all (R9a), and an argument with no non-record value has no flow in any reading. So a miss refuses where the constraint reading related, or relates where every reading relates: never an acceptance the unfaulted run refused. Counter-inputs: `generic-constraint/package` (every `iter*`, `chained*`, `free*`, `second*`, `many*`, `nested*` call, constrained, unconstrained and circular), `panic` (`arrayOf`, `unionParam`), `panic-packages` (`needsTwin`)",
   },
   {
     key: "call-flows.ts:613", site: "src/lower/call-flows.ts|if (constraint !== undefined) return { k: \"constraint\", param: constraint, typeParameter: certain(() => adapter.typeText(declaredParam)) }", wrap: 1, query: "adapter.typeText(declaredParam)", how: "proof",
-    reached: { target: "generic-constraint/package", decl: "input.ts#iterLens", outcome: "extracted:" },
+    reached: { target: "generic-constraint/package", decl: "input.ts#iterLens", outcome: "refused:TSL-E309" },
     text: `${MESSAGE_ONLY_RELATION}: \`typeParameter\` is read only for the \`via\` text of the flow message. Counter-inputs: \`generic-constraint/package\`, \`literal-node-text\`, \`effect-adapter\``,
   },
   {

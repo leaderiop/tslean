@@ -2,6 +2,7 @@ import { walkExpr, walkStmts, type TsirVisitor, type DeclId, type TsirExpr, type
 import { builtinCallOf } from "@ts-lean/tsir/builtins"
 import type { LibraryRegistry } from "../registry/index.ts"
 import { analyzeExactness, type ExactnessAssumption, type ExactnessViolation, type RealmReliance } from "./exact.ts"
+import { externalHandOffViolations } from "./external.ts"
 import { checkIdentityKey, isPrimitiveIdentityType, type IdentityOptions } from "./identity.ts"
 import { analyzeLocalMutation } from "./local.ts"
 import { analyzeParamOwnership } from "./params.ts"
@@ -25,6 +26,13 @@ import { analyzeParamOwnership } from "./params.ts"
  *    (`TSL-E302`, both halves) are enforced by the lowering itself (T-P0-30,
  *    T-P0-34) and are not repeated here.
  *
+ *  - R-External (`external.ts`, `TSL-E309`, T-P3-10): a value that can hold a
+ *    writable slot, and is not uniquely owned, handed to an uncontracted
+ *    external (a package export, a host global outside ECMA-262) or to a
+ *    function value whose body is not in the program; and a function value
+ *    of unknown body handed to a built-in that calls it over a writable
+ *    operand;
+ *
  *  - R-Exact (`exact.ts`, `TSL-E305`), enforced since T-P3-11 (H-12 option b):
  *    a first-position spread over a non-exact value of a declared record is
  *    admitted under realm assumption 6 and returned as a reliance, not a
@@ -35,7 +43,7 @@ import { analyzeParamOwnership } from "./params.ts"
  * nothing; they are the net for the shapes those refusals will stop covering
  * (T-P2-31, T-P0-48) and for TSIR produced by other front-ends. */
 
-export type OwnershipRefusalCode = "TSL-E300" | "TSL-E301" | "TSL-E304" | "TSL-E305" | "TSL-E306" | "TSL-E307"
+export type OwnershipRefusalCode = "TSL-E300" | "TSL-E301" | "TSL-E304" | "TSL-E305" | "TSL-E306" | "TSL-E307" | "TSL-E309"
 
 export interface OwnershipRefusal {
   readonly decl: DeclId
@@ -72,6 +80,7 @@ export function ownershipFindings(program: TsirProgram, options: OwnershipOption
     ...local.violations,
     ...params.violations,
     ...identityKeyViolations(program),
+    ...externalHandOffViolations(program),
     ...exactness,
   ]
   const seen = new Set<string>()

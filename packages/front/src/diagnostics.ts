@@ -314,6 +314,14 @@ export const CODES = {
     title: "Shared mutable state is live across an `await` boundary",
     hint: "Pass the value as a parameter, or read it before the async call and hand the copy in: an async function that awaits uses no module-level `let`/`var`.",
   },
+  // Spec 007 §9 R-External (T-P3-10, CCR-EL-270): a value that can hold a writable slot, not uniquely owned,
+  // handed to an uncontracted external or to a function value whose body is not in the program
+  // (`ownership/external.ts`).
+  "TSL-E309": {
+    block: "ownership",
+    title: "A call hands a value to an external without the matching contract clause",
+    hint: "Pass a fresh copy (`[...xs]`, `{ ...o }`), or keep the external call outside the verified code; a function value whose body is not in the program counts as such an external.",
+  },
   // Spec 007 §10, realm assumption enforcement (T-BUG-05/T-P3-12, CCR-EL-182):
   // a reflected realm operation (Reflect.*, Object.defineProperty/
   // setPrototypeOf, Proxy), or a user data type with an accessor/valueOf

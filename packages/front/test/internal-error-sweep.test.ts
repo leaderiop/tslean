@@ -199,7 +199,7 @@ function invalid(kind: Kind, type: CalleeType, form: Form): string | undefined {
 }
 
 /** The refusal a valid cell ends in, or `extracted`. Every row is a located code of spec 008. */
-function formOutcome(kind: Kind, type: CalleeType, form: Form): string {
+function formOutcome(kind: Kind, type: CalleeType, form: Form, arg: ArgKind): string {
   // A module constant takes the type of its initializer (the checker narrows the annotation): always a plain `fn`.
   if (narrowed(kind)) return form.refusal === undefined ? "extracted" : `refused:${form.refusal}`
   // The constant itself is refused for its type (the cell is not): a use of a refused declaration is TSL-E217.
@@ -214,6 +214,10 @@ function formOutcome(kind: Kind, type: CalleeType, form: Form): string {
   if (kind.refusal !== undefined) return `refused:${kind.refusal}`
   // A local that gets `undefined` from an index read and `null` from its declared type is the same two-armed option.
   if (effectiveUndef(kind, type) && effectiveNull(kind, type)) return "refused:TSL-E123"
+  // R-External (T-P3-10, spec 007 §9): every callee left here is a function value whose body is not in the program (a
+  // parameter, a local of a read, a call result or a conditional, a mutable local, a for-of or lambda binding), so handing
+  // it the parameter `r` or `xs` (a value it could write, held by the caller) is refused; a number or a lambda is not.
+  if (arg.name === "record" || arg.name === "array") return "refused:TSL-E309"
   return "extracted"
 }
 
@@ -325,7 +329,7 @@ describe("extractProgram never throws an internal error on a type-valid call (T-
       // The generator writes type-valid TypeScript (ADR-EL-006): the checker found no error in it.
       expect(result.typeErrors).toEqual([])
       const mismatches = g.cells.flatMap((c) => {
-        const want = formOutcome(g.kind, g.type, c.form)
+        const want = formOutcome(g.kind, g.type, c.form, c.arg)
         const got = result.outcomes.get(c.name)
         return got === want ? [] : [`${c.form.name} / ${c.arg.name}: expected ${want}, got ${got}`]
       })

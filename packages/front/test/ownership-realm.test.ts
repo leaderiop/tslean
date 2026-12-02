@@ -225,10 +225,12 @@ describe("realm refusals at the extraction interface (TSL-E310, T-BUG-05/T-P3-12
     }
   })
 
-  it("does not refuse a user object shadowing the name Reflect (ADR-EL-005: origin, never text)", async () => {
-    const { program } = await extractProgram(REALM_TSCONFIG, { repoRoot: repositoryRoot() })
-    const extracted = program.modules.flatMap((m) => m.functions).find((f) => f.name === "shadowReflectHas")
-    expect(extracted, "shadowReflectHas must extract (it is user code, not the real Reflect)").toBeDefined()
+  it("does not refuse a user object shadowing the name Reflect with TSL-E310 (ADR-EL-005: origin, never text)", async () => {
+    const { outcomes } = await extractProgram(REALM_TSCONFIG, { repoRoot: repositoryRoot() })
+    // User code, not the real Reflect: no realm refusal. It is refused by R-External instead (T-P3-10,
+    // TSL-E309): `has` is read out of a local record's field, a function value whose body the pass does not
+    // follow, and it is handed the parameter `o`, a record it could write.
+    expect(outcomes.find((o) => o.decl.endsWith("#shadowReflectHas"))).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
   })
 
   it("does not refuse a lib type's own getter used as a field type (Map.prototype.size)", async () => {

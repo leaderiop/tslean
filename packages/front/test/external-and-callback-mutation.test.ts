@@ -23,19 +23,24 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 })
 
-let extraction: Promise<ExtractResult> | undefined
+const extractions = new Map<boolean, Promise<ExtractResult>>()
 /** The fixture in a temporary project with the `tsl-probe` package under `node_modules` (ignored by git).
- * `reportOwnershipOnly`: the ownership findings are computed on the lowered program, not applied. */
-function extracted(): Promise<ExtractResult> {
-  extraction ??= (async () => {
-    const dir = mkdtempSync(join(tmpdir(), "tsl-ext-mutation-"))
-    dirs.push(dir)
-    const pkg = join(dir, "node_modules/tsl-probe")
-    mkdirSync(pkg, { recursive: true })
-    for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(FIXTURE, "pkg-src", name), "utf8"))
-    for (const name of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, name), readFileSync(join(FIXTURE, name), "utf8"))
-    return extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: true, onLoaded: assertTypeValid })
-  })()
+ * `reportOwnershipOnly` (the default here): the ownership findings are computed on the lowered program, not
+ * applied; `applied`: extraction as the pipeline runs it, every finding refusing its declaration. */
+function extracted(applied = false): Promise<ExtractResult> {
+  let extraction = extractions.get(applied)
+  if (extraction === undefined) {
+    extraction = (async () => {
+      const dir = mkdtempSync(join(tmpdir(), "tsl-ext-mutation-"))
+      dirs.push(dir)
+      const pkg = join(dir, "node_modules/tsl-probe")
+      mkdirSync(pkg, { recursive: true })
+      for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(FIXTURE, "pkg-src", name), "utf8"))
+      for (const name of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, name), readFileSync(join(FIXTURE, name), "utf8"))
+      return extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: !applied, onLoaded: assertTypeValid })
+    })()
+    extractions.set(applied, extraction)
+  }
   return extraction
 }
 
@@ -125,6 +130,26 @@ describe("R-External over the fixture (T-P3-10)", () => {
   it.each(Object.entries(NON_ES))("non-ES receiver %s is refused upstream with its registered code", async (name, codes) => {
     const { outcomes } = await extracted()
     expect(outcomes.find((o) => nameOf(o.decl) === name)).toMatchObject({ status: "refused", codes })
+  })
+})
+
+/** The pass wired into extraction (`integrate.ts#ownershipFindings`): each finding refuses its declaration
+ * with `TSL-E309` and a located error, and every safe variant is still extracted. */
+describe("R-External refuses through extraction (T-P3-10)", () => {
+  it.each(Object.entries(EXPECTED))("%s", async (name, fragments) => {
+    const { outcomes, program } = await extracted(true)
+    const outcome = outcomes.find((o) => nameOf(o.decl) === name)
+    const kept = program.modules.some((m) => [...m.functions, ...m.constants].some((d) => nameOf(d.id) === name))
+    if (fragments === null) {
+      expect(outcome, name).toMatchObject({ status: "extracted", codes: [] })
+      expect(kept, name).toBe(true)
+      return
+    }
+    expect(outcome, name).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
+    expect(kept, name).toBe(false)
+    const located = program.diagnostics.find((d) => d.category === "error" && d.code === "TSL-E309" && d.message.includes(name))
+    expect(located?.span.line, name).toBeGreaterThan(1)
+    for (const fragment of fragments) expect(located?.message, name).toContain(fragment)
   })
 })
 

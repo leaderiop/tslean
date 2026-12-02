@@ -44,9 +44,9 @@ import { freshnessWitness, isUniquelyOwned } from "../value-sources.ts"
  * function argument is not a writable operand: a lambda's captures cannot be written by it (R-Capture),
  * and what an external does with the values IT passes to a callback is not observable by the program.
  *
- * Status (T-P3-10): the pass is computed here and tested over extracted programs
- * (`external-and-callback-mutation.test.ts`); refusing the declaration through `integrate.ts` needs the
- * `TSL-E309` row of `CODES` (`diagnostics.ts`), see the T-P3-10 handoff. */
+ * Wiring (T-P3-10): `integrate.ts#ownershipFindings` runs this pass with the other ownership rules, so a
+ * finding refuses its declaration (`TSL-E309`, `CODES` in `diagnostics.ts`) and, transitively, its users
+ * (`TSL-E217`). Tested over extracted programs (`external-and-callback-mutation.test.ts`). */
 
 export interface ExternalHandOffViolation {
   readonly decl: DeclId

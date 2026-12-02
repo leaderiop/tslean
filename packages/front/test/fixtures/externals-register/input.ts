@@ -4,8 +4,10 @@ export function sliceIt(s: string): string {
   return s.slice(1)
 }
 
+// T-P3-10: the callback is a lambda; a function value of unknown body handed
+// to `map` is refused (TSL-E309: `map` hands it the receiver).
 export function mapWithThis(xs: readonly number[], f: (n: number) => number): readonly number[] {
-  return xs.map(f, undefined)
+  return xs.map((n) => f(n), undefined)
 }
 
 export function isInt(n: number): boolean {
@@ -13,5 +15,5 @@ export function isInt(n: number): boolean {
 }
 
 export function mapModelled(xs: readonly number[], f: (n: number) => number): readonly number[] {
-  return xs.map(f)
+  return xs.map((n) => f(n))
 }

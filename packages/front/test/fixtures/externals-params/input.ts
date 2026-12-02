@@ -13,8 +13,10 @@ export function concatMany(s: string, a: string, b: string): string {
   return s.concat(a, b)
 }
 
+// T-P3-10: the callback is a lambda; a function value of unknown body handed
+// to `map` is refused (TSL-E309: `map` hands it the receiver).
 export function mapWithThis(xs: readonly number[], f: (n: number) => number): readonly number[] {
-  return xs.map(f, undefined)
+  return xs.map((n) => f(n), undefined)
 }
 
 export function pin(n: number): void {
