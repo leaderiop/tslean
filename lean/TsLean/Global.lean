@@ -31,8 +31,31 @@ namespace TsLean
 namespace JsNum
 
 /-- `2^1024`: every real at least this large rounds to `+∞` under every rounding
-`RoundMVResult` admits (the least real that rounds to `+∞` is `2^1024 − 2^970`). -/
-def overflowBound : Nat := 2 ^ 1024
+`RoundMVResult` admits (the least real that rounds to `+∞` is `2^1024 − 2^970`).
+
+This bound and the three below are written as numerals, not as `2 ^ k`: Lean's
+elaborator refuses to evaluate a power whose exponent exceeds 256, so a `2 ^ 1024`
+in a definition would block every `rfl` / `decide` that unfolds it (a module
+constant built from `parseInt`, `parseFloat` or `Number(s)` would not elaborate).
+The theorems after `pow2_1076` check each numeral against its power, in the kernel. -/
+def overflowBound : Nat := 179769313486231590772930519078902473361797697894230657273430081157732675805500963132708477322407536021120113879871393357658789768814416622492847430639474124377767893424865485276302219601246094119453082952085005768838150682342462881473913110540827237163350510684586298239947245938479716304835356329624224137216
+
+/-- `2^1025`: the `parseInt` infinity bound (an infinity under every
+approximation §19.2.5 step 16 admits). -/
+def pow2_1025 : Nat := 359538626972463181545861038157804946723595395788461314546860162315465351611001926265416954644815072042240227759742786715317579537628833244985694861278948248755535786849730970552604439202492188238906165904170011537676301364684925762947826221081654474326701021369172596479894491876959432609670712659248448274432
+
+/-- `2^1074`: below `2^−1074` (the least subnormal) a decimal may round to zero. -/
+def pow2_1074 : Nat := 202402253307310618352495346718917307049556649764142118356901358027430339567995346891960383701437124495187077864316811911389808737385793476867013399940738509921517424276566361364466907742093216341239767678472745068562007483424692698618103355649159556340810056512358769552333414615230502532186327508646006263307707741093494784
+
+/-- `2^1076`: at most `2^−1076` a decimal rounds to zero under every rounding. -/
+def pow2_1076 : Nat := 809609013229242473409981386875669228198226599056568473427605432109721358271981387567841534805748497980748311457267247645559234949543173907468053599762954039686069697106265445457867630968372865364959070713890980274248029933698770794472413422596638225363240226049435078209333658460922010128745310034584025053230830964373979136
+
+/-! The numerals are the powers they name (decided by the kernel, which evaluates `Nat.pow`
+with no exponent threshold). -/
+theorem overflowBound_eq : overflowBound = 2 ^ 1024 := by decide +kernel
+theorem pow2_1025_eq : pow2_1025 = 2 ^ 1025 := by decide +kernel
+theorem pow2_1074_eq : pow2_1074 = 2 ^ 1074 := by decide +kernel
+theorem pow2_1076_eq : pow2_1076 = 2 ^ 1076 := by decide +kernel
 
 /-- An exact integer magnitude `n` with its sign, as a modeled number: an
 infinity at or beyond `bound`, the integer when it is safe, and `unsafeNumber`
@@ -61,8 +84,8 @@ def ofDecimal (neg : Bool) (mant : Nat) (exp : Int) : JsResult ε JsNum :=
     let rem := mant % d
     if rem = 0 then ofIntegral neg (mant / d) overflowBound
     else if overflowBound * d ≤ mant then pure inf
-    else if mant * 2 ^ 1076 ≤ d then pure (.int 0)
-    else if mant * 2 ^ 1074 < d then failModel .unsupported
+    else if mant * pow2_1076 ≤ d then pure (.int 0)
+    else if mant * pow2_1074 < d then failModel .unsupported
     else if mant < Nat.min rem (d - rem) * 2 ^ 52 then pure .frac
     else if (MAX_SAFE.toNat) * d < mant then failModel .unsafeNumber
     else failModel .unsupported
@@ -155,7 +178,7 @@ def parseInt (s : JsString) (radix : Option JsNum) : JsResult ε JsNum := do
         | _ => (base, r)
       else (base, r)
     let (value, count, _) := digitsPrefix base digits 0 0
-    if count = 0 then pure .nan else ofIntegral neg value (2 ^ 1025)
+    if count = 0 then pure .nan else ofIntegral neg value pow2_1025
 
 /-- The digits of a `NonDecimalIntegerLiteral` after its prefix, which must be the
 whole rest (ECMA-262 §7.1.4.1). -/

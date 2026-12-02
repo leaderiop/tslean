@@ -35,6 +35,7 @@ touches:
   - "spec/README.md"
   - "packages/front/test/primitive-unions.test.ts"
   - "packages/translate/test/primitive-unions.test.ts"
+  - "packages/translate/src/model-run.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-005, ADR-EL-008, ADR-EL-009]
 evidence: []

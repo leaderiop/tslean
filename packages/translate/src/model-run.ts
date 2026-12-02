@@ -357,6 +357,149 @@ interface Fn {
   readonly scope: Scope | null
   readonly result: TsirType | undefined
 }
+/* `lean/TsLean/Global.lean` (T-P6-18): `parseInt`, `parseFloat` and `Number(s)` (`StringToNumber`) over the exact
+ * decimal, mirrored definition by definition so the verdict is the one Lean's `rfl` reaches. Lean's elaborator does not
+ * compute a power whose exponent exceeds 256 (`exponent … exceeds the threshold 256`): it unfolds `Nat.pow` instead, a
+ * recursion as deep as the exponent (`2 ^ 1024` reaches the maximum recursion depth; `10 ^ 399` at the top level still
+ * finishes). A power `10^k` with `k > 256` that the definition would compute is therefore a verdict `fails` here (a margin:
+ * the constant is refused, located, `TSL-E502`, where Lean might have finished). The four fixed bounds are numerals in
+ * `Global.lean` and need no power. The digit and white-space scans recurse once per code unit (measured: a `parseInt` of
+ * 80 digits, a `Number` of 80 digits and a `parseFloat` of 100 fail at the top level, 60 / 60 / 80 finish), so the call
+ * charges `ELEMENT_COST` per code unit of its argument. */
+
+/** The largest exponent Lean's elaborator evaluates in `b ^ k` (its `exponentiation` threshold). */
+export const LEAN_POW_THRESHOLD = 256n
+const OVERFLOW_BOUND = 2n ** 1024n
+const POW2_1025 = 2n ** 1025n
+const POW2_1074 = 2n ** 1074n
+const POW2_1076 = 2n ** 1076n
+const POW2_52 = 2n ** 52n
+
+/** `10 ^ k` as `Global.lean` computes it, or `fails` where Lean's evaluator would not. */
+function leanPow10(k: bigint, what: string): bigint {
+  if (k > LEAN_POW_THRESHOLD) throw new Fail(`${what} needs the power 10^${k}, past the exponent ${LEAN_POW_THRESHOLD} above which Lean's evaluator stops computing a power and unfolds it (a recursion \`2 ^ 1024\` already exhausts)`)
+  return 10n ** k
+}
+
+/** `JsNum.ofIntegral`. */
+function ofIntegralM(neg: boolean, n: bigint, bound: bigint, what: string): Num {
+  if (bound <= n) return neg ? NINF : PINF
+  if (n <= MAX_SAFE) return int(neg ? -n : n)
+  return fail("unsafeNumber", what)
+}
+
+/** `JsNum.ofDecimal`: `(−1)^neg · mant · 10^exp`. */
+function ofDecimalM(neg: boolean, mant: bigint, exp: bigint, what: string): Num {
+  if (mant === 0n) return int(0n)
+  const magnitude = BigInt(mant.toString().length) + exp
+  if (magnitude <= -330n) return int(0n)
+  if (400n < magnitude) return neg ? NINF : PINF
+  if (exp >= 0n) return ofIntegralM(neg, mant * leanPow10(exp, what), OVERFLOW_BOUND, what)
+  const d = leanPow10(-exp, what)
+  const rem = mant % d
+  if (rem === 0n) return ofIntegralM(neg, mant / d, OVERFLOW_BOUND, what)
+  if (OVERFLOW_BOUND * d <= mant) return neg ? NINF : PINF
+  if (mant * POW2_1076 <= d) return int(0n)
+  if (mant * POW2_1074 < d) return fail("unsupported", what)
+  if (mant < (rem < d - rem ? rem : d - rem) * POW2_52) return FRAC
+  if (MAX_SAFE * d < mant) return fail("unsafeNumber", what)
+  return fail("unsupported", what)
+}
+
+/** `JsNum.digitIn`. */
+function digitIn(radix: number, u: number): number | undefined {
+  const v = u >= 48 && u <= 57 ? u - 48 : u >= 97 && u <= 122 ? u - 87 : u >= 65 && u <= 90 ? u - 55 : undefined
+  return v !== undefined && v < radix ? v : undefined
+}
+
+/** `JsNum.digitsPrefix` from `from`: the value accumulated onto `acc`, the digit count, and where the rest starts. */
+function digitsPrefix(radix: number, units: readonly number[], from: number, acc: bigint): { readonly value: bigint; readonly count: number; readonly rest: number } {
+  let value = acc
+  let i = from
+  for (; i < units.length; i++) {
+    const d = digitIn(radix, units[i]!)
+    if (d === undefined) break
+    value = value * BigInt(radix) + BigInt(d)
+  }
+  return { value, count: i - from, rest: i }
+}
+
+/** `JsNum.splitSign`: whether a leading `-` negates, and where the rest starts. */
+const splitSign = (units: readonly number[], from: number): { readonly neg: boolean; readonly rest: number } =>
+  units[from] === 45 ? { neg: true, rest: from + 1 } : units[from] === 43 ? { neg: false, rest: from + 1 } : { neg: false, rest: from }
+
+const INFINITY_UNITS = [73, 110, 102, 105, 110, 105, 116, 121]
+const infinityAt = (units: readonly number[], from: number): boolean => INFINITY_UNITS.every((u, i) => units[from + i] === u)
+const unitsOf = (s: string): number[] => Array.from({ length: s.length }, (_, i) => s.charCodeAt(i))
+
+/** `JsNum.decimalPrefix` from `from`: the mantissa, the decimal exponent and where the rest starts; `undefined` with no digit. */
+function decimalPrefix(units: readonly number[], from: number): { readonly mant: bigint; readonly exp: bigint; readonly rest: number } | undefined {
+  const ip = digitsPrefix(10, units, from, 0n)
+  const fp = units[ip.rest] === 46 ? digitsPrefix(10, units, ip.rest + 1, ip.value) : { value: ip.value, count: 0, rest: ip.rest }
+  if (ip.count + fp.count === 0) return undefined
+  const exp0 = -BigInt(fp.count)
+  const e = units[fp.rest]
+  if (e !== 101 && e !== 69) return { mant: fp.value, exp: exp0, rest: fp.rest }
+  const sign = splitSign(units, fp.rest + 1)
+  const ev = digitsPrefix(10, units, sign.rest, 0n)
+  if (ev.count === 0) return { mant: fp.value, exp: exp0, rest: fp.rest }
+  return { mant: fp.value, exp: exp0 + (sign.neg ? -ev.value : ev.value), rest: ev.rest }
+}
+
+/** `JsNum.parseFloat`. */
+function parseFloatM(s: string, what: string): Num {
+  const units = unitsOf(s.trimStart())
+  const { neg, rest } = splitSign(units, 0)
+  if (infinityAt(units, rest)) return neg ? NINF : PINF
+  const dec = decimalPrefix(units, rest)
+  return dec === undefined ? NAN : ofDecimalM(neg, dec.mant, dec.exp, what)
+}
+
+/** `JsNum.parseInt`, the radix read by `toInt32`. */
+function parseIntM(s: string, radix: Num | undefined, what: string): Num {
+  const units = unitsOf(s.trimStart())
+  const { neg, rest } = splitSign(units, 0)
+  let r = 0n
+  if (radix !== undefined) {
+    if (radix.k === "frac") return fail("nonIntegral", what)
+    if (radix.k === "int") {
+      const unsigned = ((radix.v % 4294967296n) + 4294967296n) % 4294967296n
+      r = unsigned < 2147483648n ? unsigned : unsigned - 4294967296n
+    }
+  }
+  if (r !== 0n && (r < 2n || r > 36n)) return NAN
+  let base = r === 0n ? 10 : Number(r)
+  let from = rest
+  if ((r === 0n || r === 16n) && units[rest] === 48 && (units[rest + 1] === 120 || units[rest + 1] === 88)) {
+    base = 16
+    from = rest + 2
+  }
+  const { value, count } = digitsPrefix(base, units, from, 0n)
+  return count === 0 ? NAN : ofIntegralM(neg, value, POW2_1025, what)
+}
+
+/** `JsNum.nonDecimalAll`. */
+function nonDecimalAll(radix: number, units: readonly number[], from: number, what: string): Num {
+  const { value, count, rest } = digitsPrefix(radix, units, from, 0n)
+  return count === 0 || rest !== units.length ? NAN : ofIntegralM(false, value, OVERFLOW_BOUND, what)
+}
+
+/** `JsNum.ofJsString` (`Number(s)`, ECMA-262 `StringToNumber`). */
+function stringToNumberM(s: string, what: string): Num {
+  const units = unitsOf(s.trim())
+  if (units.length === 0) return int(0n)
+  const [z, x] = units
+  if (units.length >= 2 && z === 48) {
+    if (x === 120 || x === 88) return nonDecimalAll(16, units, 2, what)
+    if (x === 111 || x === 79) return nonDecimalAll(8, units, 2, what)
+    if (x === 98 || x === 66) return nonDecimalAll(2, units, 2, what)
+  }
+  const { neg, rest } = splitSign(units, 0)
+  if (units.length - rest === INFINITY_UNITS.length && infinityAt(units, rest)) return neg ? NINF : PINF
+  const dec = decimalPrefix(units, rest)
+  return dec !== undefined && dec.rest === units.length ? ofDecimalM(neg, dec.mant, dec.exp, what) : NAN
+}
+
 export type Value = Num | string | boolean | undefined | null | Big | Arr | Rec | SetV | MapV | Fn
 
 const isNum = (v: Value): v is Num => typeof v === "object" && v !== null && (v.k === "int" || v.k === "frac" || v.k === "nan" || v.k === "pinf" || v.k === "ninf")
@@ -1227,6 +1370,60 @@ class Run {
       }
       case "Array.isArray":
         throw new Undecided("`Array.isArray`")
+      // `Number.isInteger` / `isFinite` / `isNaN` (T-P2-26): the total `JsNum` predicates of `Num.lean`.
+      case "Number.isInteger": return this.num1(args, form).k === "int"
+      case "Number.isFinite":
+      case "globalThis.isFinite": {
+        const a = this.num1(args, form)
+        return a.k === "int" || a.k === "frac"
+      }
+      // The global `isNaN` / `isFinite` (T-P6-18): the form accepts a number only, whose ToNumber is itself.
+      case "Number.isNaN":
+      case "globalThis.isNaN": return this.num1(args, form).k === "nan"
+      // `lean/TsLean/Global.lean` (T-P6-18), row by row, including where it fails the model and where Lean's evaluator
+      // cannot finish (`leanPow`).
+      case "globalThis.parseInt": {
+        const s = args[0]
+        if (typeof s !== "string") throw new Undecided("`parseInt` of a value that is not a string")
+        const radix = args[1]
+        if (radix !== undefined && !isNum(radix)) throw new Undecided("a `parseInt` radix that is not a number")
+        this.note(fr.depth + reference.elementCost * s.length)
+        return parseIntM(s, radix, `\`parseInt\` at ${where}`)
+      }
+      case "globalThis.parseFloat": {
+        const s = args[0]
+        if (typeof s !== "string") throw new Undecided("`parseFloat` of a value that is not a string")
+        this.note(fr.depth + reference.elementCost * s.length)
+        return parseFloatM(s, `\`parseFloat\` at ${where}`)
+      }
+      case "globalThis.String": {
+        const a = args[0]
+        if (typeof a === "string") return a
+        if (typeof a === "boolean") return a ? "true" : "false"
+        if (isNum(a)) return toJsString(a, `\`String\` at ${where}`)
+        throw new Undecided("`String` of a value that is not a number, a string or a boolean")
+      }
+      case "globalThis.Number": {
+        const a = args[0]
+        if (typeof a === "string") {
+          this.note(fr.depth + reference.elementCost * a.length)
+          return stringToNumberM(a, `\`Number\` at ${where}`)
+        }
+        if (typeof a === "boolean") return int(a ? 1n : 0n)
+        if (isNum(a)) return a
+        throw new Undecided("`Number` of a value that is not a number, a string or a boolean")
+      }
+      case "globalThis.Boolean": {
+        const a = args[0]
+        if (typeof a === "string") return a.length !== 0
+        if (typeof a === "boolean") return a
+        if (isNum(a)) return a.k === "int" ? a.v !== 0n : a.k !== "nan"
+        throw new Undecided("`Boolean` of a value that is not a number, a string or a boolean")
+      }
+      // A form with no row here is never evaluated as if it completed (T-P6-18 review: a missing row used to fall through to
+      // `undefined`, a `completes` verdict for a constant whose `rfl` Lean could not finish).
+      default:
+        throw new Undecided(`the library call \`${form}\` (no reference row)`)
     }
   }
 
