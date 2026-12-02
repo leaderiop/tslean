@@ -340,7 +340,9 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   dynamicIndex: { row: "2 read t[i]", where: "translator", code: "TSL-E500", message: "a tuple read at a computed index" },
   spreadIntoTuple: { row: "4 spread inside a tuple literal", where: "translator", code: "TSL-E500", message: "a spread inside a tuple literal" },
   homogeneousForOf: { row: "6 for-of over a tuple of one element type (decided: refused)", where: "translator", code: "TSL-E500", message: "`for…of` over a `tuple` value" },
-  heterogeneousForOf: { row: "6 for-of over a tuple of mixed element types", where: "front", code: "TSL-E103" },
+  // T-P6-21: refused by the translator like row 6's homogeneous case; the front's TSL-E103 was the body's `1 | 2`
+  // conditional, which now maps to `number` (its `number | string` element is a T-P6-08 primitive union).
+  heterogeneousForOf: { row: "6 for-of over a tuple of mixed element types", where: "translator", code: "TSL-E500", message: "`for…of` over a `tuple` value" },
   tupleMap: { row: "7 array method (library row) on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
   tupleIncludes: { row: "7 array method (external) on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },
   tupleIsArrayIndexed: { row: "7 .at() on a tuple receiver", where: "translator", code: "TSL-E500", message: "on a tuple receiver" },

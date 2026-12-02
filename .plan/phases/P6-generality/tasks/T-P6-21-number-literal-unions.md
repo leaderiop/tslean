@@ -17,6 +17,8 @@ touches:
   - "packages/front/test/types.test.ts"
   - "packages/front/test/union-capability.test.ts"
   - "packages/front/test/fixtures/adapter-async/input.ts"
+  - "packages/translate/test/tuples.test.ts"
+  - "packages/translate/test/constant-initialiser-17.test.ts"
   - "packages/translate/test/number-literal-unions.test.ts"
   - "packages/translate/test/fixtures/number-literal-unions/**"
   - "fixtures/golden/tsir/**"
