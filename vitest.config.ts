@@ -103,6 +103,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/local-types-scope.test.ts",
   "packages/translate/test/lone-surrogate-literals.test.ts",
   "packages/translate/test/loops.test.ts",
+  "packages/translate/test/loud-emission-failures.test.ts",
   "packages/translate/test/module-statements.test.ts",
   "packages/translate/test/mono-defaults.test.ts",
   "packages/translate/test/name-capture.test.ts",

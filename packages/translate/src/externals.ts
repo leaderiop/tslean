@@ -59,8 +59,12 @@ function generalisedType(type: TsirType, vars: Map<string, string>): string {
       return `(TsLean.JsMap ${generalisedType(type.value, vars)})`
     case "set":
       return "TsLean.JsSet"
-    case "fn":
-      return `(${[...type.params.map((p) => generalisedType(p, vars)), `TsLean.JsResult ε ${generalisedType(type.result, vars)}`].join(" → ")})`
+    case "fn": {
+      // A function of no parameter is a function of `Unit`, as `leanType` types it and as the lambda `fun () => do …`
+      // is emitted (T-P2-38); a bare `JsResult` parameter would reject that lambda (T-P0-36 item 3).
+      const params = type.params.length === 0 ? ["Unit"] : type.params.map((p) => generalisedType(p, vars))
+      return `(${[...params, `TsLean.JsResult ε ${generalisedType(type.result, vars)}`].join(" → ")})`
+    }
     default: {
       const key = JSON.stringify(type)
       let variable = vars.get(key)

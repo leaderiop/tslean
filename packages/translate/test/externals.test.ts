@@ -62,6 +62,18 @@ describe("externalSignature", () => {
     expect(bodyLines.join("\n")).toContain(`TsLeanCorpus.External.${sig.name} (fun (a : TsLean.JsString) => do`)
     expect(bodyLines[bodyLines.length - 1]).toMatch(/^return \w+_1$/)
   })
+
+  it("types a zero-parameter function argument as a function of Unit, the shape of `fun () => do …` (T-P0-36 item 3)", () => {
+    const thunk: TsirType = { k: "fn", params: [], result: NUM, throws: null }
+    const nums: TsirType = { k: "array", elem: NUM, readonly: false }
+    const sig = externalSignature("x:es/Array#prototype.map", [thunk], nums, nums)
+    expect(sig.decl).toBe(`opaque ${sig.name} {ε : Type} (p0 : (List TsLean.JsNum)) (p1 : (Unit → TsLean.JsResult ε TsLean.JsNum)) : TsLean.JsResult ε (List TsLean.JsNum)`)
+    // Nested: a callback that receives a zero-parameter function.
+    const outer: TsirType = { k: "fn", params: [thunk], result: BOOL, throws: null }
+    expect(externalSignature("x:pkg:lib#f", [outer], BOOL).decl).toContain("(p0 : ((Unit → TsLean.JsResult ε TsLean.JsNum) → TsLean.JsResult ε Bool))")
+    // A function of one parameter keeps its parameter (no Unit added).
+    expect(externalSignature("x:pkg:lib#f", [pred(NUM)], BOOL).decl).toContain("(p0 : (TsLean.JsNum → TsLean.JsResult ε Bool))")
+  })
 })
 
 describe("member-call receivers (T-P0-23)", () => {
