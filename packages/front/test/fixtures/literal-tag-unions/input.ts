@@ -148,3 +148,41 @@ export type OptionalConventional = { _tag: "a"; n: number } | { _tag?: "b" }
 export function optionalConventional(o: OptionalConventional): number {
   return o._tag === "a" ? o.n : 0
 }
+
+// An option of a union value: through an optional chain, a property other than the discriminant is still a variant's,
+// read only once the value is narrowed (refused by the translator, TSL-E500).
+export function optionalMode(t: TwoTags | undefined): string | undefined {
+  return t?.mode
+}
+
+// A narrowed boolean-tagged variant converted into a record that holds the tag as a `boolean` slot: the slot is the
+// variant's own tag, known statically.
+export function toFlat(u: SafeParse): number {
+  if (u.success) {
+    const r: { success: boolean; data: number } = u
+    return r.data
+  }
+  return 0
+}
+
+// A record of another declaration, its own `success: true`, widened into a boolean-tagged union: the variant its tag
+// names (`true`, holding `value` only) receives it, so no absent optional field is read. The `false` variant's optional
+// `note` is not a path of this widening.
+export interface SafeTrue {
+  success: true
+  value: number
+}
+export type SafeNoted = { success: true; value: number } | { success: false; error: string; note?: string }
+
+export function injectTrue(r: SafeTrue): SafeNoted {
+  return r
+}
+
+export function notedValue(u: SafeNoted): number {
+  return u.success ? u.value : -1
+}
+
+export function injectRead(r: SafeTrue): number {
+  const u: SafeNoted = r
+  return notedValue(u)
+}

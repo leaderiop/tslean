@@ -80,9 +80,20 @@ describe("a union discriminated by any common literal-typed property maps to a t
 
   it("the functions over them, narrowing included, are extracted", async () => {
     const { status } = await extracted
-    for (const fn of ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "twoTagsN", "byMode", "kindFirst"]) {
+    for (const fn of ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "twoTagsN", "byMode", "kindFirst", "optionalMode", "toFlat", "injectTrue", "notedValue", "injectRead"]) {
       expect(status.get(fn), fn).toBe("extracted")
     }
+  })
+
+  it("a record of another declaration lands in a boolean-tagged union by the variant its own boolean tag names: no absent optional field of another variant is read", async () => {
+    const { status, diagnostics, input } = await extracted
+    // `SafeTrue` declares `success: true` itself (it is no variant record): its own tag picks the `true` variant, which
+    // holds `value` only, so the widening reads nothing `SafeTrue` lacks. Matching every variant instead would read the
+    // `false` variant's optional `note`, an exactness finding (TSL-E305), and refuse both functions.
+    expect(union(input, "SafeTrue")).toMatchObject({ k: "record", fields: [{ name: "success", type: { k: "lit", value: true } }, { name: "value" }] })
+    expect(union(input, "SafeNoted")).toMatchObject({ tagField: "success", variants: [{ tag: true }, { tag: false }] })
+    for (const fn of ["injectTrue", "injectRead"]) expect(status.get(fn), fn).toBe("extracted")
+    expect(diagnostics.filter((d) => d.code === "TSL-E305").map((d) => d.message)).toEqual([])
   })
 
   it("an optional tag, a repeated tag value, mixed string and boolean tags and a number-literal tag refuse TSL-E103, naming the property", async () => {

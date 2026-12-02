@@ -52,6 +52,7 @@ touches:
   - "packages/drt/src/compare.ts"
   - ".reports/tsl/census/qadi.json"
   - "packages/front/test/lower-panic.test.ts"
+  - "spec/components/008-tsl-diagnostics.md"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []

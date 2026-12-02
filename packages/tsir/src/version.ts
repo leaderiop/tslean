@@ -7,12 +7,15 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
-/** The spelling every producer writes. `tsir/0.8` = `tsir/0.7` with boolean variant tags: a `union` declaration's
- * discriminant may be a property every member declares with a boolean literal type (`success: true | false`), and its
- * variants then carry the boolean itself as their `tag` (EL-COMP-005 §3, §8.1, T-P6-14, CCR-EL-277). A consumer of
- * `tsir/0.7` refuses a boolean where it reads a string tag (strict decode), so it never reads `true` as the string
- * `"true"`. */
-export const SCHEMA_VERSION = "tsir/0.8" as const
+/** `tsir/0.8` = `tsir/0.7` with boolean variant tags: a `union` declaration's discriminant may be a property every member
+ * declares with a boolean literal type (`success: true | false`), and its variants then carry the boolean itself as their
+ * `tag` (EL-COMP-005 §3, §8.1, T-P6-14, CCR-EL-277). A consumer of `tsir/0.7` refuses a boolean where it reads a string
+ * tag (strict decode), so it never reads `true` as the string `"true"`. A feature gate names this fixed spelling, never
+ * `SCHEMA_VERSION`, so a later bump keeps accepting a 0.8 document that carries a boolean tag. */
+export const TSIR_0_8 = "tsir/0.8" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_8
 
 /** `tsir/0.7` = `tsir/0.6` with the type declaration kind `typeofUnion`: a union of primitive members with pairwise
  * distinct `typeof` tags (`string | number`), discriminated by `typeof` at run time, not by a tag property (EL-COMP-005

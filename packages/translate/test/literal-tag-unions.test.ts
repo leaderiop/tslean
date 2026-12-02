@@ -17,7 +17,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/literal-tag-unions/tsconfig.json"
 
-type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst"
+type Kind = "num" | "bool" | "str" | "Issue" | "Parse" | "Safe" | "Two" | "KindFirst" | "SafeTrue" | "SafeNoted"
 
 interface Signature {
   readonly params: readonly Kind[]
@@ -41,6 +41,10 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   switchSuccess: { params: ["Safe"], result: "str" },
   twoTagsN: { params: ["Two"], result: "num" },
   kindFirst: { params: ["KindFirst"], result: "num" },
+  toFlat: { params: ["Safe"], result: "num" },
+  injectTrue: { params: ["SafeTrue"], result: "SafeNoted" },
+  notedValue: { params: ["SafeNoted"], result: "num" },
+  injectRead: { params: ["SafeTrue"], result: "num" },
 }
 
 const ISSUES: readonly Record<string, unknown>[] = [
@@ -50,6 +54,7 @@ const ISSUES: readonly Record<string, unknown>[] = [
 ]
 const PARSES: readonly Record<string, unknown>[] = [{ status: "valid", value: 4 }, { status: "dirty", value: 5 }, { status: "aborted" }]
 const SAFES: readonly Record<string, unknown>[] = [{ success: true, data: 9 }, { success: false, error: "bad" }, { success: false, error: "" }]
+const NOTED: readonly Record<string, unknown>[] = [{ success: true, value: 4 }, { success: false, error: "e", note: "n" }, { success: false, error: "e" }]
 
 const ROWS: { readonly fn: string; readonly args: readonly unknown[] }[] = [
   ...ISSUES.flatMap((issue) => ["issueBound", "issueLabel", "issueCode"].map((fn) => ({ fn, args: [issue] }))),
@@ -61,6 +66,11 @@ const ROWS: { readonly fn: string; readonly args: readonly unknown[] }[] = [
   ...["", "e"].map((e) => ({ fn: "failWith", args: [e] })),
   ...[{ mode: "x", level: "one", n: 8 }, { mode: "y", level: "two" }].map((t) => ({ fn: "twoTagsN", args: [t] })),
   ...[{ kind: "a", code: "z", x: 3 }, { kind: "b", code: "y" }].map((k) => ({ fn: "kindFirst", args: [k] })),
+  // A narrowed `true` variant rebuilt into a record whose `success` slot is a `boolean`: the slot is the variant's tag.
+  ...SAFES.map((r) => ({ fn: "toFlat", args: [r] })),
+  // A record of another declaration lands in the boolean-tagged union by the variant its own `success: true` names.
+  ...[{ success: true, value: 7 }, { success: true, value: -2 }].flatMap((r) => ["injectTrue", "injectRead"].map((fn) => ({ fn, args: [r] }))),
+  ...NOTED.map((u) => ({ fn: "notedValue", args: [u] })),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -95,6 +105,11 @@ function term(kind: Kind, v: unknown): string {
       return o["level"] === "one" ? `(Union_TwoTags.one { mode := ${str("x")}, n := ${num(o["n"] as number)} })` : `(Union_TwoTags.two { mode := ${str("y")} })`
     case "KindFirst":
       return o["kind"] === "a" ? `(Union_KindFirst.a { code := ${str("z")}, x := ${num(o["x"] as number)} })` : `(Union_KindFirst.b { code := ${str("y")} })`
+    case "SafeTrue":
+      return `({ success := true, value := ${num(o["value"] as number)} } : Record_SafeTrue)`
+    case "SafeNoted":
+      if (o["success"] === true) return `(Union_SafeNoted.true { value := ${num(o["value"] as number)} })`
+      return `(Union_SafeNoted.false { error := ${str(o["error"] as string)}, note := ${o["note"] === undefined ? "none" : `(some ${str(o["note"] as string)})`} })`
   }
 }
 
@@ -109,6 +124,8 @@ function equals(kind: Kind, actual: string, node: unknown): string {
       return `${enc("Union_ParseResult", actual)} == ${enc("Union_ParseResult", term(kind, node))}`
     case "Safe":
       return `${enc("Union_SafeParse", actual)} == ${enc("Union_SafeParse", term(kind, node))}`
+    case "SafeNoted":
+      return `${enc("Union_SafeNoted", actual)} == ${enc("Union_SafeNoted", term(kind, node))}`
     default:
       return `${actual} == ${term(kind, node)}`
   }
@@ -139,11 +156,16 @@ describe("unions discriminated by any common literal-typed property agree with N
     expect(emitted).toContain(`| .too_small r => TsLean.Oracle.encTagged "code" "too_small"`)
   })
 
-  it("a read of the candidate tag the rule did not choose is refused TSL-E500, naming the discriminant", async () => {
+  it("a read of the candidate tag the rule did not choose is refused TSL-E500, naming the discriminant, on a union value and through an optional chain on an option of one", async () => {
     const translation = translate([await extracted()])
     const refused = [...translation.declarations.values()].flatMap((d) => (d.status === "refused" ? [d] : []))
-    expect(refused.map((d) => [d.id, d.code])).toEqual([[`v:${REL}#byMode`, "TSL-E500"]])
-    expect(refused[0]?.detail).toContain("`.mode` of a value of the union `TwoTags` has no emission: the union is discriminated by `level`")
+    expect(refused.map((d) => [d.id, d.code])).toEqual([
+      [`v:${REL}#byMode`, "TSL-E500"],
+      [`v:${REL}#optionalMode`, "TSL-E500"],
+    ])
+    const detail = "`.mode` of a value of the union `TwoTags` has no emission: the union is discriminated by `level`, and `mode` is read only on a value narrowed to one variant (test `level` first)"
+    // `t.mode` on `TwoTags`, and `t?.mode` on `TwoTags | undefined` (the receiver is an option of the union).
+    for (const d of refused) expect(d.detail, d.id).toBe(detail)
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -453,7 +453,7 @@ function validateUnionTags(modules: ReadonlyArray<TsirModule>, version: Accepted
       if (decl.k !== "union") continue
       const fail = (why: string): never => { throw new Error(`ts-lean/tsir: type ${decl.id} in ${module.path}: ${why}`) }
       const kinds = new Set(decl.variants.map((v) => typeof v.tag))
-      if (kinds.has("boolean") && !versionAtLeast(version, SCHEMA_VERSION)) fail(`a ${version} document does not carry a boolean variant tag (tsir/0.8)`)
+      if (kinds.has("boolean") && !versionAtLeast(version, TSIR_0_8)) fail(`a ${version} document does not carry a boolean variant tag (tsir/0.8)`)
       if (kinds.size > 1) fail("the variant tags of a union are all strings or all booleans")
       if (new Set(decl.variants.map((v) => v.tag)).size !== decl.variants.length) fail("the variant tags of a union are pairwise distinct")
     }

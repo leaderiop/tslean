@@ -23,10 +23,10 @@ const REL = "packages/front/test/fixtures/literal-tag-unions/input.ts"
 const SEED = 0x7e0f0614
 const CASES = 120
 
-/** Every function of the fixture whose declarations map (the refused unions' functions and `byMode`, refused by the
- * translator, are not candidates). */
+/** Every function of the fixture whose declarations map (the refused unions' functions, and `byMode` and `optionalMode`,
+ * refused by the translator, are not candidates). */
 const STRING_TAGGED = ["issueBound", "issueLabel", "issueCode", "tooSmall", "parsedValue", "isAborted", "dirty", "twoTagsN", "kindFirst"]
-const BOOLEAN_TAGGED = ["unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess"]
+const BOOLEAN_TAGGED = ["unwrap", "unwrapFailureFirst", "unwrapNegated", "successOf", "succeed", "failWith", "switchSuccess", "toFlat", "notedValue", "injectRead", "injectTrue"]
 
 let dir = ""
 let module: TsirModule
