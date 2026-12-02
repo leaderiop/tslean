@@ -46,7 +46,8 @@ describe("array callbacks", () => {
     expect(lib("Array.flat", lit(null))).toBe("undecided: the library call `Array.flat` on a value that is not an array")
     expect(outcome(at({ k: "libCall", model: "lib:es/x#y", form: null, receiver: null, args: [] }))).toBe("undecided: the library call `lib:es/x#y` (no facade form)")
     expect(lib("Array.isArray", null, xs)).toBe("undecided: `Array.isArray`")
-    expect(lib("Array.unknownForm", null)).toBe(`${B} undefined`)
+    // T-P6-18 review: a form with no reference row is undecided (it used to fall through to a `completes` of `undefined`)
+    expect(lib("Array.unknownForm", null)).toBe("undecided: the library call `Array.unknownForm` (no reference row)")
   })
 })
 
