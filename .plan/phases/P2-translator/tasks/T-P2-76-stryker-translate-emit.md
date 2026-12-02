@@ -3,7 +3,7 @@ id: T-P2-76
 title: "Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: review
+status: in-progress
 owner: wf35-impl-T-P2-76
 claimed_at: 2026-12-02T12:48:53Z
 size: M
@@ -82,3 +82,34 @@ ccr: null
 - Open: none.
 - Next: the reviewer can sample the survivors with the report. 118 survivors remain, 42 of them in program.ts.
 
+
+### 2026-12-02T20:07Z · wf35-rev-T-P2-76 · review → in-progress (changes requested)
+- §9.1 diff: the task file and seven `packages/translate/test/mutation-emit-*.test.ts` files, all inside `touches`. No `src` change and no fixture directory. Tracker diff is empty. `git diff main...HEAD -- 'stryker.config.*'` prints 0 lines. No `vitest.config.*` change. The new files start no process: grep for spawn, execa, child_process and execFile finds none, and there is no `.only` or `.skip`. The tests assert emitted Lean text and model rules, not mutant text.
+- Deviations judged:
+  1. Spelled-out mutate list: accepted. It is the task's Goal command.
+  2. No full-config measure first: accepted. T-P2-73 set the precedent, and the final run is a full-config run.
+- Report checked (`.reports/tmp/stryker/translate/mutation.json`, pre-rebase tree): Killed 2275, Timeout 31, Survived 118, NoCoverage 2, Ignored 175, 11 files. These match the handoff, and so do the three Timeouts with no reason.
+  - Equivalence claims sampled against the source:
+    - print.ts mutant 962 (`case "match"` emptied into `case "raw"`): equivalent. Match text always contains a space, so the raw arm parenthesises it too.
+    - print.ts mutant 908 (`default:` emptied): equivalent. It returns `undefined`, which is falsy where the result is read.
+- Rebased onto main feecd8a7. The rebase applied cleanly and the branch now carries the rebased commits.
+- Pre-merge gate on the rebased tree:
+  - `npx vitest run packages/translate`: **exit 1**. 125 files, 2393 passed, **1 failed**: `mutation-emit-shapes.test.ts > externalSignature > spells literals by their carrier, and every container`.
+  - `pnpm typecheck:packages`: exit 0.
+  - `node scripts/check-front-hygiene.mjs`: exit 0.
+  - `node scripts/check-plan.mjs`: 620 tasks valid, 1 warning (stale tracker, expected on a branch).
+- Reviewer probes (§9.3): four by-hand mutations, each run against `npx vitest run packages/translate/test/mutation-emit`. All were killed:
+  - print.ts `isWellFormedUtf16`, `u <= 0xdbff` → `<`: 4 tests failed in mutation-emit-print.
+  - program.ts `across.length > 0` → `> 1` (TSL-E511): 4 tests failed in mutation-emit-program.
+  - oracle.ts foreign-import `.sort()` removed: killed by "the foreign imports are sorted…".
+  - externals.ts (main's new T-P0-36 branch), `params.length === 0` → `=== 1`: killed by "the receiver is the first parameter…".
+  - Survivors: none.
+- Findings:
+  - [ ] **1 (rebase break).** On the tree rebased onto main feecd8a7, `mutation-emit-shapes.test.ts` "spells literals by their carrier, and every container" fails. It expects `(p10 : (TsLean.JsResult ε TsLean.JsNum))` for a zero-parameter function argument. Since ca97c208 (T-P0-36, `externals.ts` `generalisedType`), that argument is typed `(Unit → TsLean.JsResult ε TsLean.JsNum)`, a function of `Unit`. Update the expectation to the new spec behaviour, then re-run `npx vitest run packages/translate` (whole suite, green).
+  - [ ] **2 (score measured on stale sources).** Since the measured base c5104ea2, main changed two of the area's files:
+    - `externals.ts`: ca97c208 (T-P0-36).
+    - `unions.ts`: 6888be7d (T-P6-14), plus b0d373f8 and 76285587 (T-P2-79), 56 lines changed.
+
+    The 95.05 figure therefore scores mutants that no longer exist and misses the new ones. Re-run the Goal command on the rebased tree. `TSL_STRYKER_INCREMENTAL=1` may reuse the unchanged files' results. Cite the new score, the Ignored count, the per-file scores for externals.ts and unions.ts, and the report path. List any new survivors in those two files, and either kill them or give a reason each is equivalent. Keep the equivalents at or under 2 %.
+- baseline-only: n/a (no full gate; changes requested).
+- Verdict: changes requested.
