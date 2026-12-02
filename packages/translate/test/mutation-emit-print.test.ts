@@ -301,3 +301,11 @@ describe("raw text delimited by its outer parentheses", () => {
     expect(print(app(id("f"), raw("((a))")))).toBe("f ((a))")
   })
 })
+
+describe("line comments: a high surrogate pairs only with a low one", () => {
+  it("a high surrogate before an ordinary unit, and a lone U+DFFF, are escaped", () => {
+    expect(lineCommentText("\uD800a")).toBe("\\u{D800}a")
+    expect(lineCommentText("\uDFFF")).toBe("\\u{DFFF}")
+    expect(docCommentText("\uD800a")).toBe("\\u{D800}a")
+  })
+})

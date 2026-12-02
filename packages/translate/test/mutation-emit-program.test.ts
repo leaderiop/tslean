@@ -449,9 +449,9 @@ describe("closures that need more than one pass", () => {
   it("emitOrder: a constant reaching a function through a constant declared after it", () => {
     const m = mod("p.ts", {
       constants: [constant("p.ts", "first", v("v:p.ts#second")), constant("p.ts", "second", call("v:p.ts#f"))],
-      functions: [fn("p.ts", "f", [ret(lit(1))])],
+      functions: [fn("p.ts", "f", [ret(lit(1))]), fn("p.ts", "g", [ret(lit(2))])],
     })
-    expect(indexProgram([m]).emitOrder("p.ts").map((g) => g.members)).toEqual([["v:p.ts#f"], ["v:p.ts#second"], ["v:p.ts#first"]])
+    expect(indexProgram([m]).emitOrder("p.ts").map((g) => g.members)).toEqual([["v:p.ts#f"], ["v:p.ts#g"], ["v:p.ts#second"], ["v:p.ts#first"]])
   })
   it("link: a use refused through a declaration visited later", () => {
     const m = mod("p.ts", { functions: [fn("p.ts", "a", [ret(call("v:p.ts#b"))]), fn("p.ts", "b", [ret(call("v:p.ts#c"))]), fn("p.ts", "c", [ret(call("v:p.ts#gone"))])] })
@@ -516,5 +516,27 @@ describe("import cycles", () => {
     const c = mod("c.ts", { types: [rec2("c.ts", "C", ["t:d.ts#D"])] })
     const d = mod("d.ts", { types: [rec2("d.ts", "D", ["t:c.ts#C"])] })
     expect(indexProgram([d, c, b, a]).link(new Map()).typeOnlyCycles).toEqual([["a.ts", "b.ts"], ["c.ts", "d.ts"]])
+  })
+})
+
+describe("uses are closed before the import cycles are found", () => {
+  // a.ts f mentions b.ts (an edge a → b) and a declaration of its own module that is refused only after a pass; b.ts k
+  // mentions a.ts (b → a). Refused first, f makes no edge, so there is no cycle and k stands.
+  const programWith = (gBody: unknown[]) => {
+    const a = mod("a.ts", {
+      functions: [fn("a.ts", "f", [ret(call("v:a.ts#g", [call("v:b.ts#h")]))]), fn("a.ts", "g", gBody as never), fn("a.ts", "h2", [ret(lit(1))]), fn("a.ts", "x", [ret(lit(1))])],
+    })
+    const b = mod("b.ts", { functions: [fn("b.ts", "h", [ret(lit(1))]), fn("b.ts", "k", [ret(call("v:a.ts#x"))])] })
+    return [a, b]
+  }
+  it("through a missing use", () => {
+    const linked = indexProgram(programWith([ret(call("v:a.ts#gone"))])).link(new Map())
+    expect(linked.refusal("v:a.ts#f")).toMatchObject({ code: "TSL-E507", because: "v:a.ts#g" })
+    expect(linked.refusal("v:b.ts#k")).toBeUndefined()
+  })
+  it("through a refused use", () => {
+    const linked = indexProgram(programWith([ret(call("v:a.ts#h2"))])).link(new Map([["v:a.ts#h2", { code: "TSL-E500", detail: "x" }]]))
+    expect(linked.refusal("v:a.ts#f")).toMatchObject({ code: "TSL-E507", because: "v:a.ts#g" })
+    expect(linked.refusal("v:b.ts#k")).toBeUndefined()
   })
 })

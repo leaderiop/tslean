@@ -240,3 +240,13 @@ describe("more outcomes", () => {
     expect(t.projectRefusals.map((r) => [r.code, r.module])).toEqual([["TSL-E510", "a/codec.ts"], ["TSL-E510", "z/9x.ts"]])
   })
 })
+
+describe("a module with a layout problem is no codec holder", () => {
+  it("its codec namespace module is refused for its own layout only", () => {
+    const rec = { k: "record", id: "t:9x.ts#R", name: "R", fields: [{ name: "n", type: NUM, optional: false }], exact: true } as unknown as TsirTypeDecl
+    const clash = functionOf("9x/codec.ts", "enc_Record_R", { result: NUM, body: ret(lit(1)) })
+    const t = translate([moduleOf("9x.ts", { types: [rec] }), moduleOf("9x/codec.ts", { functions: [clash] })])
+    expect(t.projectRefusals.map((r) => [r.code, r.module])).toEqual([["TSL-E510", "9x.ts"], ["TSL-E510", "9x/codec.ts"]])
+    expect(t.projectRefusals.every((r) => !r.message.includes("the namespace of the codecs"))).toBe(true)
+  })
+})
