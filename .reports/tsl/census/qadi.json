@@ -4873,23 +4873,30 @@
     {
       "source": "Wording.ts",
       "declared": 2,
-      "extracted": 2,
+      "extracted": 1,
       "typeOnly": 0,
-      "refused": 0,
+      "refused": 1,
       "advisory": 0,
       "loc": 38,
-      "refusals": []
+      "refusals": [
+        {
+          "decl": "v:packages/core/src/Wording.ts#fieldsClause",
+          "codes": [
+            "TSL-E309"
+          ]
+        }
+      ]
     }
   ],
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 52,
+    "extractedTotal": 51,
     "typeOnlyTotal": 255,
-    "refusedTotal": 679,
+    "refusedTotal": 680,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0527,
+    "extractionRate": 0.0517,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4997,6 +5004,10 @@
       },
       {
         "code": "TSL-E117",
+        "count": 1
+      },
+      {
+        "code": "TSL-E309",
         "count": 1
       },
       {
@@ -5762,8 +5773,10 @@
       {
         "source": "Wording.ts",
         "legacyExtracted": 1,
-        "newExtracted": 2,
-        "newRefusedCodes": []
+        "newExtracted": 1,
+        "newRefusedCodes": [
+          "TSL-E309"
+        ]
       }
     ]
   }
