@@ -358,11 +358,9 @@ const STATUS_RANK: readonly DeclarationOutcome["status"][] = ["refused", "extrac
 
 /** One outcome row per declaration id, in first-occurrence order (T-P6-38). TypeScript merges several statements into
  * one declaration (`var v` twice, interface or enum merging, a function or class with a namespace or an interface of its
- * name), and two module-level statements that are not one declaration may share an id (the module's re-exports,
- * `v:<rel>#reexport`; two statements on one line, `v:<rel>#top-level@<line>`). Their rows become one:
+ * name), and two module-level statements on one line share the id `v:<rel>#top-level@<line>`. Their rows become one:
  * - its status is `refused` when any part is refused, with the refused parts' codes (in order, each once); otherwise the
- *   strongest of `extracted`, `typeOnly`, `reexport`, with every part's codes. A re-export names no declaration, so a
- *   declaration with its id (one named `reexport`) decides the row;
+ *   strongest of `extracted`, `typeOnly`, `reexport`, with every part's codes;
  * - its span runs from the first part's start (its line and column) to the end of the last part, so every diagnostic of
  *   a part lies inside the row (the census attributes a diagnostic to the refused row whose span holds it), and the
  *   module-state pass (`module-init.ts`, which finds a statement's rows by its start) still finds it at the first part.
@@ -836,7 +834,7 @@ function lowerStatement(
     case SyntaxKind.EmptyStatement:
       return []
     case SyntaxKind.ExportDeclaration:
-      return [{ decl: `v:${rel}#reexport`, status: "reexport", codes: [] }]
+      return reexportRow(ctx, statement, rel)
     case SyntaxKind.InterfaceDeclaration:
     case SyntaxKind.TypeAliasDeclaration:
     case SyntaxKind.EnumDeclaration:
@@ -858,7 +856,7 @@ function lowerStatement(
       const expression = (statement as unknown as { readonly expression: Node }).expression
       // `export default name` re-exports a declaration; any other expression is
       // a value the model does not have (and runs when the module loads).
-      if (expression.kind === SyntaxKind.Identifier) return [{ decl: `v:${rel}#reexport`, status: "reexport", codes: [] }]
+      if (expression.kind === SyntaxKind.Identifier) return reexportRow(ctx, statement, rel)
       const form = statement.getText().trimStart().startsWith("export =") ? "`export =`" : "`export default`"
       const diagnostic = refuseStmt(ctx, "TSL-E242", statement, `${form} of an expression evaluates it when the module loads, and the model has no declaration for it`)
       return [{ decl: `v:${rel}#default`, status: "refused", codes: [diagnostic.code as DiagnosticCode] }]
@@ -870,6 +868,15 @@ function lowerStatement(
     default:
       return refuseModuleStatement(ctx, statement, rel)
   }
+}
+
+/** The row of a re-export statement (`export { a }`, `export * from "m"`, `export default name`): it declares nothing, so
+ * it is named by its position, `v:<rel>#reexport@<line>:<column>` (T-P6-38). Every re-export of a module shared the id
+ * `v:<rel>#reexport` until then, which was also the id of a declaration named `reexport`; `@` never occurs in an
+ * identifier, and the position separates two re-exports. */
+function reexportRow(ctx: LowerContext, statement: Node, rel: string): DeclarationOutcome[] {
+  const at = span(ctx, statement)
+  return [{ decl: `v:${rel}#reexport@${at.line}:${at.column}`, status: "reexport", codes: [] }]
 }
 
 /** The refusal of a numeric literal that is not a finite double (`1e999`: JavaScript's `Infinity`): `TSL-E218`, located at the

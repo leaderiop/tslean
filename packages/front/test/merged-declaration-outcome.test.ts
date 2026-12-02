@@ -6,16 +6,17 @@ import { assertUniqueOutcomeIds, type DeclarationOutcome } from "../src/lower/mo
 /** T-P6-38: TypeScript merges several statements into one declaration (`var v` twice, interface and enum merging, a
  * function or class with a namespace or an interface of its name), and the lowering emitted one outcome row per
  * statement, so legal code gave several rows with one id: `v:<rel>#f` was both `extracted` and `refused`, and every pass
- * that finds a row by id acted on whichever came first. Two statements that are not one declaration shared an id too: the
- * re-export rows of a module (`v:<rel>#reexport`), two module-level statements on one line (`v:<rel>#top-level@<line>`),
- * and a declaration named `reexport` beside a re-export.
+ * that finds a row by id acted on whichever came first. Statements that are not one declaration shared an id too: every
+ * re-export of a module was `v:<rel>#reexport` (also the id of a declaration named `reexport`), and two module-level
+ * statements on one line share `v:<rel>#top-level@<line>`.
  *
  * The rule (documented on `oneRowPerDeclaration`): the rows of one id become ONE row. It is `refused` when any part is
  * refused, with the codes of the refused parts in order; otherwise `extracted` when any part is, else `typeOnly`, else
- * `reexport`, with the codes of every part. A re-export row names no declaration, so a declaration with its id decides the
- * row. The span runs from the first part's start (its line and column) to the end of the last part, so every diagnostic of
- * a part lies inside its row. The TSIR follows the row: a refused row's function or constant leaves the program, and its
- * users are refused TSL-E217. Extraction then checks that no two rows of the program share an id (an internal error). */
+ * `reexport`, with the codes of every part. The span runs from the first part's start (its line and column) to the end of
+ * the last part, so every diagnostic of a part lies inside its row. The TSIR follows the row: a refused row's function or
+ * constant leaves the program, and its users are refused TSL-E217. A re-export declares nothing and is named by its
+ * position, `v:<rel>#reexport@<line>:<column>`. Extraction then checks that no two rows of the program share an id (an
+ * internal error). */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -57,11 +58,19 @@ describe("one outcome row per declaration id (T-P6-38)", () => {
     expect(row(outcomes, input("T", "t"))).toEqual(["typeOnly", []])
   })
 
-  it("statements that share an id without being one declaration have one row", async () => {
+  it("two module-level statements on one line have one row", async () => {
     const { outcomes } = await extracted()
-    expect(row(outcomes, input("reexport"))).toEqual(["reexport", []])
     expect(row(outcomes, input("top-level@19"))).toEqual(["refused", ["TSL-E242"]])
-    // A declaration named `reexport` decides the row its re-exports share with it, and stays extracted.
+  })
+
+  it("a re-export is named by its position, and a declaration named `reexport` keeps its own row", async () => {
+    const { outcomes } = await extracted()
+    expect(outcomes.filter((o) => o.status === "reexport").map((o) => o.decl)).toEqual([
+      input("reexport@17:1"),
+      input("reexport@18:1"),
+      reexport("reexport@3:1"),
+      reexport("reexport@4:1"),
+    ])
     expect(row(outcomes, reexport("reexport"))).toEqual(["extracted", []])
     expect(row(outcomes, reexport("readReexport"))).toEqual(["extracted", []])
   })
