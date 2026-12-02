@@ -3,7 +3,7 @@ id: T-P6-21
 title: "A union of number literal types (`0 | 1 | -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 \"non-string literal union has no enum form\""
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf36-impl-T-P6-21
 claimed_at: 2026-12-02T13:28:25Z
 size: S
@@ -32,7 +32,7 @@ ccr: null
 
 # T-P6-21 — A union of number literal types maps to the number model
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from a probe of generality library A: `TSL-E103` *non-string literal union has no enum form in v0*. Not in the census: masked by the first refusal of each comparator of compare-versions (the census counts a declaration's first refusal).
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -74,7 +74,7 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (regenerate per PROTOCOL §8 R1–R3 if a golden changes)
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -177,3 +177,7 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 - baseline-only: n/a (no full run here)
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-02T16:28Z · wf36-train-2 · review → done
+- full gate: train wf36-train-2, pnpm check exit 0 on the stack top 813f831c (main e5725e82 + T-P6-37 + T-P6-21), run-check: all steps passed; vitest 3 failed | 13877 passed, the 3 failures being the baseline KNOWN-FAILURE evaluate-decision.differential tests only (baseline-only: yes); load 1-min 22 to 46 during the run
+- Merged by the train in stack order (2 of 2), rebased onto T-P6-37 (clean; no conflict, `spec/components/008-tsl-diagnostics.md` changed only by T-P6-37). R4 on the stack top: `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` (51, no change), `node --experimental-strip-types scripts/gen-corpus-lean.mjs` (138, no change), `node scripts/tsl-census.mjs --corpus generality` (no change: T-P6-37's TSL-E008 moves no generality declaration); digest not listed. No regeneration commit.
