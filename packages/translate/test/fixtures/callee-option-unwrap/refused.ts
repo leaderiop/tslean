@@ -30,3 +30,14 @@ export const recordFieldValue = (o: { readonly g: Fn }, n: number): number => {
   const g = o.g
   return g(n)
 }
+
+// ---- R-External (T-P3-10, TSL-E309): an optional callee's body is not in the program, so it may write a record it is handed --
+export interface Rec {
+  readonly n: number
+}
+export interface Wide {
+  readonly n: number
+  readonly m: number
+}
+export const viaRecordShared = (g: ((r: Rec) => number) | undefined, w: Wide): number => (g === undefined ? -1 : g(w))
+export const optRecordShared = (g: ((r: Rec) => number) | undefined, w: Wide): number => g?.(w) ?? -1

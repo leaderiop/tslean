@@ -169,12 +169,18 @@ export function optionalSlot(s: string): string {
 
 // --- a function value at a calling type of a differing record type ------------------------------------------
 
+// `g`'s body is not in the program, so each caller below hands it a fresh record: handing it `r` itself is refused by
+// R-External (T-P3-10, TSL-E309), as `applyShared` states.
 function applyOne(g: (r: NotedRule) => string, r: NotedRule): string {
-  return g(r)
+  return g({ condition: r.condition, effect: r.effect })
 }
 
 function applyTwo(g: (r: NotedRule, k: number) => string, r: NotedRule, k: number): string {
-  return g(r, k)
+  return g({ condition: r.condition, effect: r.effect }, k)
+}
+
+export function applyShared(g: (r: NotedRule) => string, r: NotedRule): string {
+  return g(r)
 }
 
 export function etaOne(n: number): string {
@@ -190,7 +196,7 @@ export function etaTwo(n: number): string {
 }
 
 function applyThree(g: (r: NotedRule, k: number, ks: number[]) => string, r: NotedRule): string {
-  return g(r, 1, [2])
+  return g({ condition: r.condition, effect: r.effect }, 1, [2])
 }
 
 /** A 1-parameter callback at a 3-parameter calling type of a same-program function: adapted to the declared

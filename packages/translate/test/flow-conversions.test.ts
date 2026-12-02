@@ -192,6 +192,12 @@ describe("every flow site converts or is refused (T-FLOW-05)", () => {
     }
   })
 
+  it("a record handed to a function value whose body is not in the program is refused by R-External (T-P3-10, TSL-E309)", async () => {
+    const { outcomes } = await extracted()
+    const o = outcomes.find((x) => x.decl === `v:${REL}#applyShared`)
+    expect({ status: o?.status, codes: o?.codes }).toEqual({ status: "refused", codes: ["TSL-E309"] })
+  })
+
   it("every converting probe is extracted and agrees with Node in the real Lean compiler", { timeout: 900000 }, async () => {
     const { mod, outcomes } = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>

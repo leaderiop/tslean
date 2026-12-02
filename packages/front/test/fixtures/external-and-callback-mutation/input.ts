@@ -31,6 +31,11 @@ export function refusedPkgFreshHoldingShared(xs: number[]): number {
   sinkNested([xs])
   return xs.length
 }
+// A fresh copy of numbers holds what `xs` holds, but nothing in it can be written: only the copy itself, which no one else holds.
+export function keptPkgFreshCopy(xs: number[]): number {
+  sinkArr([...xs])
+  return xs.length
+}
 export function keptPkgFresh(): number {
   sink({ v: 1 })
   return 1
@@ -76,6 +81,14 @@ export function refusedFnModuleConstant(xs: number[]): number {
 }
 export function keptFnFresh(f: (xs: number[]) => number): number {
   return f([1, 2])
+}
+// The rest pack of a spread call is a fresh list of the numbers of `ys`.
+export function keptFnFreshSpread(f: (...xs: number[]) => number, ys: number[]): number {
+  return f(...ys) + ys.length
+}
+// A fresh copy whose elements are arrays `xss` also holds: the function value can write them.
+export function refusedFnFreshHoldingArrays(f: (xss: number[][]) => number, xss: number[][]): number {
+  return f([...xss])
 }
 export function keptFnPrimitive(f: (n: number) => number): number {
   return f(1)

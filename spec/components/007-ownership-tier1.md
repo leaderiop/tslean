@@ -568,7 +568,9 @@ in the program is judged by this rule in three shapes:
 A shape-1 or shape-2 call is refused when an operand can hold a writable slot (anything but
 a primitive, an option of one, a function or an enum) and is not uniquely owned (§1 fresh
 storage: a fresh allocation that holds nothing another name reaches, which no one can
-observe the callee writing). A shape-3 call is refused when what the callback receives can
+observe the callee writing). A fresh allocation whose elements, keys or values cannot hold a
+writable slot is accepted too (`[...ys]` over numbers, the rest pack of `f(...ys)`): the callee
+can write only the allocation, which no other name holds. A shape-3 call is refused when what the callback receives can
 hold a writable slot, fresh or not, because the built-in reads the receiver again after each
 callback. `readonly` is not a contract (§2), and neither is a declared parameter list: an
 implementation `(x: unknown, i?: unknown, a?: unknown) => { if (Array.isArray(a)) a.push(1) }`

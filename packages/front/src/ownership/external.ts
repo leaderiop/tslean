@@ -1,6 +1,6 @@
 import { idName, isPrimitiveType, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, type FlowSource } from "@ts-lean/tsir/builtins"
-import { freshnessWitness, isUniquelyOwned } from "../value-sources.ts"
+import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sources.ts"
 
 /** R-External (spec 007 §9, `TSL-E309`; T-P3-10): a value handed to code whose body is not in the program.
  *
@@ -31,7 +31,8 @@ import { freshnessWitness, isUniquelyOwned } from "../value-sources.ts"
  * The refusal: a case-1 or case-2 call is refused when one of its operands can hold a writable value
  * ({@link holdsWritable}: anything but a primitive, an option of one, or a function) and is not uniquely
  * owned (`isUniquelyOwned`, `value-sources.ts`: a fresh allocation holding nothing another name reaches,
- * so no one can observe the callee's write). A case-3 call is refused when what the catalogue row says the
+ * so no one can observe the callee's write), nor a fresh allocation whose contents cannot hold a writable slot
+ * (`[...ys]` over numbers: the callee can write only the allocation). A case-3 call is refused when what the catalogue row says the
  * callback receives (`CallbackFlow.params`: the receiver, its elements, keys or values, an accumulator
  * seeded by an operand) can hold a writable value; the receiver and its contents fresh or not, since the
  * built-in itself reads them again after each callback (`[1, 2].map(f)` with `f` writing `arr[1]` changes
@@ -142,8 +143,13 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
   const scan = (decl: DeclId, name: string, root: readonly TsirStmt[] | TsirExpr, params: ReadonlySet<string>): void => {
     const locals = immutableBindings(root)
     const messages = new Set<string>()
+    // A fresh allocation whose elements, keys or values cannot hold a writable slot (`[...ys]` and the rest pack of `f(...ys)`
+    // over numbers) is safe although it holds what another name reaches: the callee can write only the allocation itself,
+    // which no other name holds. `isUniquelyOwned` follows the values, not their types, so it refuses those.
     const handedOff = (operand: TsirExpr): string | undefined =>
-      holdsWritable(typeOf(operand), view.types) && !isUniquelyOwned(operand) ? (freshnessWitness(operand, params) ?? "a fresh value that holds a value another name reaches") : undefined
+      holdsWritable(typeOf(operand), view.types) && !isUniquelyOwned(operand) && !(isFreshStorage(operand) && !contentsWritable(typeOf(operand), view.types))
+        ? (freshnessWitness(operand, params) ?? "a fresh value that holds a value another name reaches")
+        : undefined
     const visit = (expr: TsirExpr): void => {
       if (expr.k === "extCall" || expr.k === "libCall") {
         const builtin = builtinCallOf(expr)

@@ -211,7 +211,8 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     }
     // A callee that is not a name is refused at the front, never an ill-typed call: a function-typed field (`o.g(n)`,
     // `o.g?.(n)`, `o.a?.b?.(n)`) is TSL-E214 (T-CHK-42), a call result (`m.get(k)?.(n)`) TSL-E213.
-    for (const [name, code] of [["memberCall", "TSL-E214"], ["memberOptCall", "TSL-E214"], ["chainOptCall", "TSL-E214"], ["mapGetCall", "TSL-E213"]] as const) {
+    // A record handed to an optional callee (a function value whose body is not in the program) is R-External's (T-P3-10).
+    for (const [name, code] of [["memberCall", "TSL-E214"], ["memberOptCall", "TSL-E214"], ["chainOptCall", "TSL-E214"], ["mapGetCall", "TSL-E213"], ["viaRecordShared", "TSL-E309"], ["optRecordShared", "TSL-E309"]] as const) {
       const o = outcomes.find((x) => x.decl === id(REFUSED, name))
       expect({ name, status: o?.status, code: (o?.codes ?? [])[0] }).toEqual({ name, status: "refused", code })
     }
@@ -252,7 +253,7 @@ describe("a call whose callee has an Option type unwraps it with the narrowing u
     // The application of an option is gone: no `← g n` with the Option `g` (the head of every application is a `_some` name or a non-option).
     expect(bodyOf(emitted, "viaParameter")).not.toMatch(/← g n/)
     // The unwrapped callee of a record argument takes the widened record (the flow site of the `fn` arm).
-    expect(bodyOf(emitted, "viaRecord")).toMatch(/let g_some_\d+ ← g\.getDM[^\n]*\n\s+let g_\d+ ← g_some_\d+ \(let x := w; \(\{ n := x\.n \} : [\w.]*Record_Rec\)\)/)
+    expect(bodyOf(emitted, "viaRecord")).toMatch(/let g_some_\d+ ← g\.getDM[^\n]*\n\s+let g_\d+ ← g_some_\d+ \(let x := \(\{ n := n, m := m \} : [\w.]*Record_Wide\); \(\{ n := x\.n \} : [\w.]*Record_Rec\)\)/)
   })
 
   it("`g?.(x)` is `g === undefined ? undefined : g(x)`: the arguments are bound inside the present arm only", async () => {

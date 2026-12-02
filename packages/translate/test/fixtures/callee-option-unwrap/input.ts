@@ -122,9 +122,11 @@ export const truthyAbsent = (n: number): number => truthy(undefined, n)
 export const andCall = (g: Fn | undefined, n: number): number | undefined => g && g(n)
 
 // ---- a record argument that needs widening: the unwrapped callee's parameter type is the target ---------------------------
-export const viaRecord = (g: ((r: Rec) => number) | undefined, w: Wide): number => (g === undefined ? -1 : g(w))
-export const recPresent = (n: number, m: number): number => viaRecord(recN, { n, m })
-export const recAbsent = (n: number, m: number): number => viaRecord(undefined, { n, m })
+// The argument is fresh (a `Wide` built at the call): `g`'s body is not in the program, so handing it a record another name
+// holds is refused by R-External (T-P3-10, TSL-E309; `viaRecordShared` in refused.ts).
+export const viaRecord = (g: ((r: Rec) => number) | undefined, n: number, m: number): number => (g === undefined ? -1 : g({ ...{ n, m } }))
+export const recPresent = (n: number, m: number): number => viaRecord(recN, n, m)
+export const recAbsent = (n: number, m: number): number => viaRecord(undefined, n, m)
 
 // ---- a call whose own argument or callee context holds another optional callee ---------------------------------------------
 export const nested = (g: Fn | undefined, h: Fn | undefined, n: number): number => (g === undefined || h === undefined ? -1 : g(h(n)))
@@ -219,10 +221,10 @@ export const optInLoop = (f: Fn | undefined, k: number): number => {
 }
 export const optLoopPresent = (k: number): number => optInLoop(inc, k)
 export const optLoopAbsent = (k: number): number => optInLoop(undefined, k)
-// A record argument widened at an optional call.
-export const optRecord = (g: ((r: Rec) => number) | undefined, w: Wide): number => g?.(w) ?? -1
-export const optRecPresent = (n: number, m: number): number => optRecord(recN, { n, m })
-export const optRecAbsent = (n: number, m: number): number => optRecord(undefined, { n, m })
+// A record argument widened at an optional call (fresh, as `viaRecord`; `optRecordShared` in refused.ts is TSL-E309).
+export const optRecord = (g: ((r: Rec) => number) | undefined, n: number, m: number): number => g?.({ ...{ n, m } }) ?? -1
+export const optRecPresent = (n: number, m: number): number => optRecord(recN, n, m)
+export const optRecAbsent = (n: number, m: number): number => optRecord(undefined, n, m)
 
 // A callback that returns `void`: the optional call's value is always `undefined`, both arms of the conditional are the
 // absent value, and Lean has nothing to infer the payload type of the `Option` from (it is ascribed).
