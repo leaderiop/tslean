@@ -3,7 +3,7 @@ id: T-P3-10
 title: "Mutation the built-in table cannot see: package externals that write their arguments (Ref.set, HashMap in place), non-ES receivers (URLSearchParams, Error.captureStackTrace, structuredClone transfer), and function VALUES that write their arguments"
 phase: P3
 lane: front
-status: review
+status: done
 owner: wf35-impl-T-P3-10
 claimed_at: 2026-12-01T08:24:22Z
 size: M
@@ -83,7 +83,7 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 - [x] each probe is refused with a registered code or carried by a backward function
 - [x] the `pkg:` throws-branch test of `externalMayThrow` kills the three listed mutations (cite them in the handoff)
 - [x] EL-COMP-007 section 13 no longer says "until backward functions are emitted" (`rg "until backward functions are emitted" spec/` → no match) and `spec/README.md` carries the change row
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 (full gate: train wf35-train-1)
 
 ## Pitfalls
 
@@ -262,3 +262,9 @@ T-P0-47's check is exact for the ES built-ins the table names. Three sources of 
 - **R4:** no §8 regenerated artifact in `touches`; TSIR goldens and Lean corpus byte-identical (72, 74), so the digest's inputs do not change; `qadi.json` fresh; nothing regenerated.
 - Not solo: no §7 exception (a)/(b) path in the diff, not an exit task, `priority: normal`. Full gate: left to the merge train (§9.1); "`pnpm check` exits 0" stays unticked until the train's line. baseline-only: n/a (no full gate run by the reviewer).
 - train: ready
+
+### 2026-12-02T08:05Z · wf35-train-1 · review → done
+- **Train (§9.1):** wf35-train-1 carried T-P3-10 alone (boarded at `bfcd4bd7` on `main` 2227a2c8). Stack: detached worktree `../tsl-train-wf35-1` at `main`, the branch applied as a fast-forward (its base was `main`). R4: no §8 regenerated artifact listed by the task (`qadi.json` is not in the D-11 class); nothing regenerated.
+- full gate: train wf35-train-1, `pnpm check` on stack top `bfcd4bd7` (started at load 21.07, peaked above 100) → exit 1, 93 steps, only `vitest` failed: 13134 tests, 5 failed = the 3 known `evaluate-decision.differential` KNOWN-FAILUREs + 2 load-timing failures: `packages/front/test/scale-sweep.test.ts` "10,000 interfaces … within 20 s" (27663 ms ≥ 20000) and `packages/cli/test/analyze.test.ts` "writes the report into a nested --out directory" (30 s timeout). Every other step, check-steps 49 and up included, `ok`. §11 rule 10: each re-run alone on the stack top once → passed (`scale-sweep` -t "10,000 interfaces": 1 passed, 8.6 s; `analyze` -t "nested --out": 1 passed, 5.7 s), load 11.35 / 11.84 / 12.52 (1-min). baseline-only: yes (plus 2 load flakes that pass alone).
+- **Main moved during the gate** (2227a2c8 → 65ba5636, `plan(claim): T-P2-74`, only `.plan/phases/P2-translator/tasks/T-P2-74-…md` and `.plan/TRACKER.md`, no package and no input of this task): §9 step 3 rule applied — branch rebased onto 65ba5636 cleanly (tree differs from the gated stack top only by those two plan files), `node scripts/check-plan.mjs` → exit 0 (605 valid; warnings: stale tracker on the branch by design, append-only overlap with T-P6-14 on `spec/README.md`); no tracker diff on the branch.
+- `pnpm check` exits 0: ticked from this train's full gate (baseline-only). Status → done; merged by `git merge --ff-only` from the primary checkout under the §5 lock, trackers regenerated there.
