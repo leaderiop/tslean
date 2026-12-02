@@ -3,7 +3,7 @@ id: T-P2-70
 title: "The translate mutation gate ignores static mutants (each one runs the whole suite) and reports how many it left out"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf33-impl-T-P2-70
 claimed_at: "2026-12-02T00:37:43Z"
 size: S
@@ -25,7 +25,7 @@ ccr: CCR-EL-275
 
 # T-P2-70 — translate's mutation score is measured without static mutants
 
-> **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision (2026-12-01, orchestrator recommendation under the owner's standing instruction):** option (a) of the T-P2-68 follow-up. Reverse it by owner decision only.
 
 ## Goal
