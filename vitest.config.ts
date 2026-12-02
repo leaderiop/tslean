@@ -36,6 +36,7 @@ export const SPAWNING_TESTS = [
   "packages/cli/test/cross-module-ref.test.ts",
   "packages/cli/test/drt-gate.test.ts",
   "packages/cli/test/drt-post-state.test.ts",
+  "packages/cli/test/drt-primitive-unions.test.ts",
   "packages/cli/test/drt.test.ts",
   "packages/cli/test/extract-crash-freedom.test.ts",
   "packages/cli/test/extract.test.ts",

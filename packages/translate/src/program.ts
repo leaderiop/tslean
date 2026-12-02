@@ -283,7 +283,7 @@ type Declaration = TsirFunction | TsirConst
 const emittedParts = (decl: Declaration): unknown => ("body" in decl ? [decl.params, decl.result, decl.throws, decl.body] : [decl.type, decl.value])
 /** What a type declaration names of the program. */
 // A dispatch on the kind of the declaration being indexed, not an alias resolution: the lens does not apply (T-VAL-08).
-const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : [])
+const typeParts = (decl: TsirTypeDecl): unknown => (decl.k === "record" ? decl.fields : decl.k === "alias" ? decl.target : decl.k === "union" ? decl.variants : decl.k === "typeofUnion" ? decl.members : [])
 
 /** Does `type` mention a function type, through the containers a value keeps its elements in and through aliases? A
  * reference to a record, a union or an enum does not: such a value is a plain `structure` whose own fields are the
