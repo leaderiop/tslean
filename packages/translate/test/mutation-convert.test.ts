@@ -412,7 +412,7 @@ describe("the refusal describes each type kind (describe)", () => {
     ["a map and a set of a literal", map(STR, set(lit(1))), "Map<str, Set<1>>"],
     ["a function of a boolean to a literal", fn([BOOL], lit(true)), "(bool) => true"],
     ["a string literal", lit("q"), '"q"'],
-    ["a library type", { k: "lib", model: "lib:es/Date" } as TsirType, "lib:es/Date"],
+    ["a library type", { k: "lib", model: "lib:es/Date", args: [] } as unknown as TsirType, "lib:es/Date"],
     ["an opaque type", { k: "opaque" } as TsirType, "an opaque type"],
     ["an unknown id", ref("t:nowhere.ts#X"), "t:nowhere.ts#X"],
     ["a declaration", R("Src"), "Src"],
