@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/cli/src/commands/extract.ts"
   - "packages/cli/test/extract-internal-error.test.ts"
+  - "packages/cli/test/pipeline.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -48,3 +49,4 @@ Find the root cause and remove it; no retry, no skip. The likely cause is a modu
 
 ### 2026-12-02T00:45Z · wf33-impl-T-P6-39 · claimed → in-progress
 - Touches amended (§6.3): `packages/cli/src/commands/extract.ts`, for an explicit extractor seam on `runExtract` (the shape of `runVerify(argv, deps)` and `runReport(argv, combine)`), so the test injects the failure instead of relying on `vi.mock` reaching a module cache another file of the same worker may already have filled. No other claimed/in-progress/review task touches that file (checked on main at claim time).
+- Touches amended again (§6.3): `packages/cli/test/pipeline.test.ts`. Its structural test "every command that extracts imports extractTypeValid from pipeline/extract.ts" found users by the literal text `extractTypeValid(`; the seam's default `(deps.extract ?? extractTypeValid)(…)` no longer matched (shuffle seed 1 run: `expected [ 'commands/analyze.ts', …(2) ] to deeply equal [ … (3) ]`). The detector now counts any reference outside import declarations (comments stripped), a strict superset of calls, so the gate is broadened, not weakened; the expected user list is unchanged. No claimed/in-progress/review task touches that file.
