@@ -1,4 +1,5 @@
-import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { variantName } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 import { mangleIdent } from "./names.ts"
 import { docCommentText, jsStringTerm } from "./print.ts"
@@ -16,10 +17,13 @@ import type { TypeDecls } from "./types.ts"
  * Three helpers are emitted next to each inductive so that expression
  * emission never pattern-matches inline:
  *
- *   `Union_X.tsTag  : Union_X → JsString`            the tag (`x._tag`)
+ *   `Union_X.tsTag  : Union_X → JsString`            the tag (`x._tag`); `Bool` for a
+ *                                                    boolean discriminant (`success`, T-P6-14)
  *   `Union_X.tsAs_V : Union_X → Option Record_V`     the narrowing to variant `V`
  *
- * and the constructor `Union_X.V (v : Record_V)` builds a value. */
+ * and the constructor `Union_X.V (v : Record_V)` builds a value. A variant's
+ * constructor is named by its tag (`variantName`: `true`/`false` for a boolean
+ * tag). */
 
 type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
 
@@ -33,7 +37,7 @@ export function unionOf(type: TsirType, decls: TypeDecls | undefined): UnionDecl
 export function variantOf(
   type: TsirType,
   decls: TypeDecls | undefined,
-): { readonly union: UnionDecl; readonly tag: string } | undefined {
+): { readonly union: UnionDecl; readonly tag: TsirTag } | undefined {
   if (type.k !== "ref" || decls === undefined) return undefined
   for (const decl of decls.values()) {
     if (decl.k !== "union") continue
@@ -49,16 +53,22 @@ const unionName = (names: LeanNames, union: UnionDecl): string => names.site(uni
 const unionRef = (names: LeanNames, union: UnionDecl): string => names.ref(union.id, "union")
 
 const tsTagSuffix = "tsTag"
-const asSuffix = (tag: string): string => mangleIdent(`tsAs_${tag}`)
+const asSuffix = (tag: TsirTag): string => mangleIdent(`tsAs_${variantName(tag)}`)
+/** The constructor of variant `tag`, unqualified. */
+const ctorIdent = (tag: TsirTag): string => mangleIdent(variantName(tag))
+
+/** A tag as a Lean term of the union's tag type: a `JsString`, or a `Bool` (`_root_`-qualified: inside the union's own
+ * namespace `true` would also name its constructor). */
+export const tagTerm = (tag: TsirTag): string => (typeof tag === "string" ? jsStringTerm(tag) : `_root_.Bool.${tag}`)
+/** The Lean type of a union's tags (the result of `tsTag`): its tags are all strings or all booleans (EL-COMP-005 §3). */
+const tagType = (union: UnionDecl): string => (typeof union.variants[0]?.tag === "boolean" ? "Bool" : "TsLean.JsString")
 
 /** The constructor of variant `tag`: `<Root>.<M>.Union_X.V` (a reference). */
-export const ctorName = (names: LeanNames, union: UnionDecl, tag: string): string => `${unionRef(names, union)}.${mangleIdent(tag)}`
+export const ctorName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${ctorIdent(tag)}`
 /** The tag function of the union (a reference). */
 export const tagFnName = (names: LeanNames, union: UnionDecl): string => `${unionRef(names, union)}.${tsTagSuffix}`
 /** The narrowing function to variant `tag` (a reference). */
-export const asFnName = (names: LeanNames, union: UnionDecl, tag: string): string => `${unionRef(names, union)}.${asSuffix(tag)}`
-
-const jsString = jsStringTerm
+export const asFnName = (names: LeanNames, union: UnionDecl, tag: TsirTag): string => `${unionRef(names, union)}.${asSuffix(tag)}`
 
 /** The line of {@link unionInductiveLines} that declares the union (after its doc comment). */
 export const UNION_SITE_LINE = 1
@@ -69,7 +79,7 @@ export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent =
   return [
     `${indent}/-- \`${docCommentText(union.name)}\`: tagged union (tag \`${docCommentText(union.tagField)}\`), one constructor per variant (T-P0-29). -/`,
     `${indent}inductive ${unionName(names, union)} where`,
-    ...union.variants.map((v) => `${indent}  | ${mangleIdent(v.tag)} (v : ${names.ref(v.record, "record")})`),
+    ...union.variants.map((v) => `${indent}  | ${ctorIdent(v.tag)} (v : ${names.ref(v.record, "record")})`),
   ]
 }
 
@@ -78,13 +88,13 @@ export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent =
 export function unionHelperLines(names: LeanNames, union: UnionDecl): readonly string[] {
   const name = unionRef(names, union)
   const lines: string[] = [
-    `def ${unionName(names, union)}.${tsTagSuffix} : ${name} → TsLean.JsString`,
-    ...union.variants.map((v) => `  | .${mangleIdent(v.tag)} _ => ${jsString(v.tag)}`),
+    `def ${unionName(names, union)}.${tsTagSuffix} : ${name} → ${tagType(union)}`,
+    ...union.variants.map((v) => `  | .${ctorIdent(v.tag)} _ => ${tagTerm(v.tag)}`),
   ]
   for (const v of union.variants) {
     lines.push(
       `def ${unionName(names, union)}.${asSuffix(v.tag)} : ${name} → Option ${names.ref(v.record, "record")}`,
-      `  | .${mangleIdent(v.tag)} v => some v`,
+      `  | .${ctorIdent(v.tag)} v => some v`,
       ...(union.variants.length > 1 ? ["  | _ => none"] : []),
     )
   }

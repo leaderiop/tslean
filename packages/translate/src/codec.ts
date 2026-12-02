@@ -1,7 +1,7 @@
 import { pushAll } from "@ts-lean/tsir"
 import { declEdges, declarationGroups } from "@ts-lean/tsir"
 import type { KeyForm, TsirModule, TsirTypeDecl, ValueCodec, ValueForm } from "@ts-lean/tsir"
-import { FORM_REFUSALS } from "@ts-lean/tsir"
+import { FORM_REFUSALS, variantName } from "@ts-lean/tsir"
 import type { LayoutProblem, LeanNames } from "./lean-names.ts"
 import { moduleNamespace } from "./lean-names.ts"
 import { mangleIdent } from "./names.ts"
@@ -281,14 +281,17 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
   }
   const shape = codec.unionForm(decl.id)
   if (shape.variants === undefined) throw new CodecRefused((shape as { readonly refused: string }).refused)
+  const tagField = shape.tagField ?? decl.tagField
   const variants = shape.variants.map((v) => {
     const record = view.decls.get(v.record)
     if (record === undefined || record.k !== "record") throw new CodecRefused(FORM_REFUSALS.noDeclaration(v.record))
     const why = view.refused.get(record.id)
     if (why !== undefined) throw new CodecRefused(`variant ${v.tag} of ${decl.name} has no codec: ${why}`)
     return {
-      tag: leanLit(v.tag),
-      ctor: mangleIdent(v.tag),
+      name: leanLit(variantName(v.tag)),
+      // The structural encoding puts the tag field back: a string tag (`encTagged`), or a boolean one (T-P6-14).
+      tagged: typeof v.tag === "string" ? `${O}.encTagged ${leanLit(tagField)} ${leanLit(v.tag)}` : `${O}.encTaggedWith ${leanLit(tagField)} (TsLean.TslValue.bool _root_.Bool.${v.tag})`,
+      ctor: mangleIdent(variantName(v.tag)),
       enc: codecName(record.id, "record", "enc", names),
       encS: codecName(record.id, "record", view.structural.has(record.id) ? "encS" : "enc", names),
       dec: codecName(record.id, "record", "dec", names),
@@ -297,15 +300,15 @@ function declCodec(decl: CodecDecl, view: CodecView, keyword: "def" | "partial d
   return [
     `  /-- \`${docCommentText(decl.name)}\` → \`{variant: [tag, rec]}\` (§4; the tag is the constructor). -/`,
     `  ${keyword} ${enc} : ${lean} → TsLean.TslValue`,
-    ...variants.map((v) => `    | .${v.ctor} r => TsLean.TslValue.variant ${v.tag} (${v.enc} r)`),
+    ...variants.map((v) => `    | .${v.ctor} r => TsLean.TslValue.variant ${v.name} (${v.enc} r)`),
     `  /-- \`{variant}\` → \`${docCommentText(decl.name)}\`: an undeclared tag is malformed. -/`,
     `  ${keyword} ${dec} (v : TsLean.TslValue) : Except ${O}.DecodeError ${lean} :=`,
     `    match v with`,
-    ...variants.map((v) => `    | .variant ${v.tag} r => ${lean}.${v.ctor} <$> ${v.dec} r`),
+    ...variants.map((v) => `    | .variant ${v.name} r => ${lean}.${v.ctor} <$> ${v.dec} r`),
     `    | v => ${O}.malformed ${leanLit(`a variant of ${decl.name}`)} v`,
     `  /-- \`${docCommentText(decl.name)}\` → the structural encoding an unguided capture of the value gives: the variant's record with its tag field, no \`{variant}\` wrapper. -/`,
     `  ${keyword} ${encS} : ${lean} → TsLean.TslValue`,
-    ...variants.map((v) => `    | .${v.ctor} r => ${O}.encTagged ${leanLit(shape.tagField ?? decl.tagField)} ${v.tag} (${v.encS} r)`),
+    ...variants.map((v) => `    | .${v.ctor} r => ${v.tagged} (${v.encS} r)`),
   ]
 }
 

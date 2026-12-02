@@ -1,4 +1,4 @@
-import { fieldValueType, pushAll, recordOf, typeTable } from "@ts-lean/tsir"
+import { fieldValueType, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -9,7 +9,7 @@ import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
-import { asFnName, tagFnName, unionOf, variantOf } from "./unions.ts"
+import { asFnName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
@@ -255,7 +255,7 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   const variant = declared === undefined ? undefined : variantOf(useType, declsOf(ctx))
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
-    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(ctx.lean, declaredUnion, variant.tag)} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variantName(variant.tag)}`, `(${asFnName(ctx.lean, declaredUnion, variant.tag)} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [bound.binding], doc: ident(bound.name) }
   }
   // A union of primitive members read at one of its kinds (`x` inside `if (typeof x === "string")`, T-P6-08): the member
@@ -280,7 +280,7 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   const optionUnion = declared.k === "option" ? unionOf(declared.some, declsOf(ctx)) : undefined
   if (variant !== undefined && optionUnion !== undefined && variant.union.id === optionUnion.id) {
     const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
-    const bound = bindMonadic(`${name}_${variant.tag}`, `(${asFnName(ctx.lean, optionUnion, variant.tag)} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
+    const bound = bindMonadic(`${name}_${variantName(variant.tag)}`, `(${asFnName(ctx.lean, optionUnion, variant.tag)} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
     return { bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }
   }
   const bound = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
@@ -565,7 +565,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, declsOf(ctx))
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
-        return pure(raw(jsStringTerm(narrowedTag.tag)))
+        return pure(raw(tagTerm(narrowedTag.tag)))
+      }
+      // A union value (or an option of one) has one field of its own, the discriminant: any other property, a second
+      // literal-typed candidate the discriminant rule did not choose included (T-P6-14), is a variant's, read only once
+      // the value is narrowed to that variant.
+      const receiverUnion = unionOf(expr.obj.type.k === "option" ? expr.obj.type.some : expr.obj.type, declsOf(ctx))
+      if (receiverUnion !== undefined && expr.name !== receiverUnion.tagField) {
+        return refuse("TSL-E500", `\`.${expr.name}\` of a value of the union \`${receiverUnion.name}\` has no emission: the union is discriminated by \`${receiverUnion.tagField}\`, and \`${expr.name}\` is read only on a value narrowed to one variant (test \`${receiverUnion.tagField}\` first)`)
       }
       const obj = emitExpr(expr.obj, ctx)
       // A tuple is a Lean product, not a list or a record: its `length` is the constant arity (a built-in member row,

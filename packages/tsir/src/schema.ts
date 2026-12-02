@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6 } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -230,8 +230,14 @@ export const TsirStmt: Schema.Codec<TsirStmt> = Schema.suspend((): Schema.Codec<
 
 export interface TsirField { readonly name: string; readonly type: TsirType; readonly optional: boolean }
 const TsirField: Schema.Codec<TsirField> = Schema.Struct({ name: Schema.String, type: TsirType, optional: Schema.Boolean })
-export interface TsirVariant { readonly tag: string; readonly record: TypeId }
-const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.String, record: TypeId })
+/** A variant's tag: the literal every value of the variant holds in the union's `tagField` (T-P6-14). A string, or
+ * (`tsir/0.8`) a boolean; the tags of one union are pairwise distinct and all of one kind ({@link validateUnionTags}). */
+export type TsirTag = string | boolean
+export interface TsirVariant { readonly tag: TsirTag; readonly record: TypeId }
+/** A variant's NAME: its tag as a string (`"true"` for the boolean tag `true`). It names the variant's tsl-value/0
+ * `{variant}` (EL-COMP-009 §1) and its Lean constructor; one union's tags are of one kind, so its names are distinct. */
+export const variantName = (tag: TsirTag): string => String(tag)
+const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.Union([Schema.String, Schema.Boolean]), record: TypeId })
 export type TsirTypeDecl =
   | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean }
   | { readonly k: "union"; readonly id: TypeId; readonly name: string; readonly tagField: string; readonly variants: ReadonlyArray<TsirVariant> }
@@ -282,7 +288,7 @@ const libCallError = (call: LibCallNode, why: string): Error =>
 function validateLibCall(call: LibCallNode, version: AcceptedSchemaVersion, types: () => ReturnType<typeof declResolver>): void {
   const ref = builtinRef(call.model)
   const mutable = call as { form?: FormId | null }
-  if (version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4 || version === TSIR_0_3) {
+  if (versionAtLeast(version, TSIR_0_3)) {
     if (call.form === undefined) throw libCallError(call, `${version} requires \`form\` on every libCall (a FormId for an ES model, null otherwise)`)
     if (ref === undefined) {
       if (call.form !== null) throw libCallError(call, `a non-ES model has no call form, got ${JSON.stringify(call.form)}`)
@@ -323,7 +329,7 @@ function forEachLibCall(module: TsirModule, visit: (call: LibCallNode) => void):
  * recorded a declared exact boundary as a `cast`), so a document declaring `tsir/0.3` or older that has one is
  * refused rather than read with a kind its spelling does not have. */
 function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4) return
+  if (versionAtLeast(version, TSIR_0_4)) return
   for (const module of modules) {
     const bad = module.assumptions.find((a) => a.k === "exact")
     if (bad !== undefined) {
@@ -337,7 +343,7 @@ function validateAssumptions(modules: ReadonlyArray<TsirModule>, version: Accept
  * rather than read with a fact its spelling does not have. The schema admits only `true` (absent = not hoisted), so
  * `hoisted: false` fails the decode in every version. */
 function validateHoisted(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  if (version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5) return
+  if (versionAtLeast(version, TSIR_0_5)) return
   for (const module of modules) {
     const bad = module.functions.find((fn) => fn.hoisted !== undefined)
     if (bad !== undefined) {
@@ -369,7 +375,7 @@ function forEachRestSite(json: unknown, visit: (site: { readonly kind: "fn" | "p
  * parameter is a malformed document in every version, and a `tsir/0.5` or older document that carries the key at all is
  * refused rather than read with a fact its spelling does not have (an absent key means `false`). */
 function validateRest(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
-  const current = version === SCHEMA_VERSION || version === TSIR_0_6
+  const current = versionAtLeast(version, TSIR_0_6)
   for (const module of modules) {
     const fail = (why: string): never => { throw new Error(`ts-lean/tsir: ${module.path}: ${why}`) }
     forEachRestSite(module, ({ kind, node }) => {
@@ -424,7 +430,7 @@ function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: Accep
     for (const decl of module.types) {
       if (decl.k !== "typeofUnion") continue
       const fail = (why: string): never => { throw new Error(`ts-lean/tsir: type ${decl.id} in ${module.path}: ${why}`) }
-      if (version !== SCHEMA_VERSION) fail(`a ${version} document does not carry the declaration kind \`typeofUnion\` (tsir/0.7)`)
+      if (!versionAtLeast(version, TSIR_0_7)) fail(`a ${version} document does not carry the declaration kind \`typeofUnion\` (tsir/0.7)`)
       if (decl.members.length < 2) fail("a typeofUnion has at least two members")
       let last = -1
       for (const member of decl.members) {
@@ -434,6 +440,22 @@ function validateTypeofUnions(modules: ReadonlyArray<TsirModule>, version: Accep
         if (at <= last) fail(`the members' typeof tags must be distinct and in the order ${TYPEOF_TAGS.join(", ")}`)
         last = at
       }
+    }
+  }
+}
+
+/** `tsir/0.8` adds boolean variant tags (T-P6-14, CCR-EL-277): a document declaring `tsir/0.7` or older that has one is
+ * refused, and in every version the tags of a `union` are pairwise distinct and all strings or all booleans (a boolean
+ * discriminant therefore has at most two variants). */
+function validateUnionTags(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  for (const module of modules) {
+    for (const decl of module.types) {
+      if (decl.k !== "union") continue
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: type ${decl.id} in ${module.path}: ${why}`) }
+      const kinds = new Set(decl.variants.map((v) => typeof v.tag))
+      if (kinds.has("boolean") && !versionAtLeast(version, SCHEMA_VERSION)) fail(`a ${version} document does not carry a boolean variant tag (tsir/0.8)`)
+      if (kinds.size > 1) fail("the variant tags of a union are all strings or all booleans")
+      if (new Set(decl.variants.map((v) => v.tag)).size !== decl.variants.length) fail("the variant tags of a union are pairwise distinct")
     }
   }
 }
@@ -472,6 +494,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateHoisted(program.modules, program.schemaVersion)
   validateRest(program.modules, program.schemaVersion)
   validateTypeofUnions(program.modules, program.schemaVersion, { types: [], complete: true })
+  validateUnionTags(program.modules, program.schemaVersion)
   return program
 }
 
@@ -489,6 +512,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateHoisted([module], schemaVersion)
   validateRest([module], schemaVersion)
   validateTypeofUnions([module], schemaVersion, { types: context?.types ?? [], complete: false })
+  validateUnionTags([module], schemaVersion)
   return module
 }
 

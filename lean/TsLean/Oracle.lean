@@ -299,10 +299,15 @@ def optEnc {α : Type} (name : String) (enc : α → TslValue) : Option α → L
 /-- The structural encoding of a union value: the variant's record with the
 tag field in front (the object an unguided capture of the JavaScript value
 gives, `ValueCodec.encodeUntyped`; a Lean variant record does not carry the
-tag). Used for a value thrown under the opaque error carrier. -/
-def encTagged (tagField tag : String) : TslValue → TslValue
-  | .recV fields => .recV ((tagField, encStr (JsString.ofString tag)) :: fields)
+tag). Used for a value thrown under the opaque error carrier. The tag is the
+encoded literal: a string, or a boolean (`success: true`, T-P6-14). -/
+def encTaggedWith (tagField : String) (tag : TslValue) : TslValue → TslValue
+  | .recV fields => .recV ((tagField, tag) :: fields)
   | v => v
+
+/-- `encTaggedWith` for a string tag. -/
+def encTagged (tagField tag : String) : TslValue → TslValue :=
+  encTaggedWith tagField (encStr (JsString.ofString tag))
 
 /-! ## Outcomes -/
 

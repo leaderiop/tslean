@@ -1,7 +1,7 @@
 import { fieldValueType } from "./decls.ts"
 import type { TypeTable } from "./decls.ts"
-import type { TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
-import { typeofTagOfMember } from "./schema.ts"
+import type { TsirTag, TsirType, TsirTypeDecl, TypeId, TypeofTag } from "./schema.js"
+import { typeofTagOfMember, variantName } from "./schema.ts"
 
 /** The format identifier committed in golden files (EL-COMP-009, tsl-value/0). */
 export const TSL_VALUE_FORMAT = "tsl-value/0"
@@ -366,7 +366,7 @@ export interface ValueCodec {
   /** The only place that decides whether `ty` has a tsl-value/0 form (and why not). Memoised. */
   form(ty: TsirType): FormOutcome
   recordForm(id: TypeId): FormOutcome & { readonly fields?: readonly { readonly name: string; readonly optional: boolean; readonly form: ValueForm }[] }
-  unionForm(id: TypeId): FormOutcome & { readonly tagField?: string; readonly variants?: readonly { readonly tag: string; readonly record: TypeId }[] }
+  unionForm(id: TypeId): FormOutcome & { readonly tagField?: string; readonly variants?: readonly { readonly tag: TsirTag; readonly record: TypeId }[] }
   /** Exact on inhabitants; throws `TslValueError(path)` when `x` has no encoding at `ty`. */
   encode(x: unknown, ty: TsirType): TslValue
   /** `encode` that never throws (the probe, DRT capture — D-06). */
@@ -852,11 +852,13 @@ export function valueCodec(types: TypeTable): ValueCodec {
             if ("refused" in info) return fail(FORM_REFUSALS.noCodec(decl.name, info.refused), path)
             if (x === null || typeof x !== "object" || Array.isArray(x)) return fail(`expected a ${decl.name} value, got ${describeJs(x)}`, path)
             const tag = (x as Record<string, unknown>)[decl.tagField]
-            if (typeof tag !== "string") return fail(`union ${decl.name} value is missing its string tag field ${decl.tagField}`, `${path}.${decl.tagField}`)
+            // The tags of one union are all strings or all booleans (EL-COMP-005 §3, T-P6-14).
+            const kind = typeof decl.variants[0]?.tag
+            if (typeof tag !== kind) return fail(`union ${decl.name} value is missing its ${kind} tag field ${decl.tagField}`, `${path}.${decl.tagField}`)
             const variant = decl.variants.find((v) => v.tag === tag)
             const record = variant === undefined ? undefined : variantRecord(variant.record)
             if (variant === undefined || record === undefined) return fail(`unknown tag ${JSON.stringify(tag)} of union ${decl.name}`, `${path}.${decl.tagField}`)
-            return { k: "variant", tag, value: encodeRecordAt(x, record, path) }
+            return { k: "variant", tag: variantName(variant.tag), value: encodeRecordAt(x, record, path) }
           }
         }
       }
@@ -977,7 +979,7 @@ export function valueCodec(types: TypeTable): ValueCodec {
             const info = unionForm(decl.id)
             if ("refused" in info) return mm(path, FORM_REFUSALS.noCodec(decl.name, info.refused))
             if (v.k !== "variant") return mm(path, `expected a variant of ${decl.name}, got ${show(v)}`)
-            const variant = decl.variants.find((c) => c.tag === v.tag)
+            const variant = decl.variants.find((c) => variantName(c.tag) === v.tag)
             const record = variant === undefined ? undefined : variantRecord(variant.record)
             if (record === undefined) return mm(path, `unknown tag ${JSON.stringify(v.tag)} of union ${decl.name}`)
             return checkRecord(v.value, record, path)
@@ -1055,8 +1057,8 @@ export function valueCodec(types: TypeTable): ValueCodec {
           case "typeofUnion": return decodeChecked(v, memberOf(decl, valueTag(v))!)
           case "union": {
             const variant = v as Extract<TslValue, { k: "variant" }>
-            const record = variantRecord(decl.variants.find((c) => c.tag === variant.tag)!.record)!
-            return { ...decodeRecord(variant.value, record), [decl.tagField]: variant.tag }
+            const own = decl.variants.find((c) => variantName(c.tag) === variant.tag)!
+            return { ...decodeRecord(variant.value, variantRecord(own.record)!), [decl.tagField]: own.tag }
           }
         }
       }

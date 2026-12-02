@@ -2,9 +2,9 @@ import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import { spanOf } from "./span.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, declEdges, declarationGroups, typeofTagOfMember, unaliased } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, declEdges, declarationGroups, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
-import type { TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
+import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
   CheckerAdapter,
   IntersectionTypeNode,
@@ -853,7 +853,7 @@ function synthesizedIdentity(
 
 /** True when the union `unionId` is registered with the record `record` as its variant `tag`: the record a re-mapping of
  * that named union may keep (T-P2-51). */
-function isVariantOf(ctx: TypeMapContext, unionId: TypeId, tag: string, record: TypeId): boolean {
+function isVariantOf(ctx: TypeMapContext, unionId: TypeId, tag: TsirTag, record: TypeId): boolean {
   const union = caches(ctx).decls.get(unionId)
   return union?.k === "union" && union.variants.some((v) => v.tag === tag && v.record === record)
 }
@@ -1749,14 +1749,14 @@ function variantRecordIdentity(
   ctx: TypeMapContext,
   nameHint: string | undefined,
   namedId: TypeId | undefined,
-  tagValue: string,
+  tagValue: TsirTag,
   fields: readonly TsirField[],
   at: Node,
 ): { readonly id: TypeId; readonly name: string } | Diagnostic {
-  if (nameHint === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [tagValue], fields, at)
+  if (nameHint === undefined || namedId === undefined) return anonymousRecordIdentity(ctx, "Record", [variantName(tagValue)], fields, at)
   const identity = synthesizedIdentity(
     ctx,
-    `${nameHint}${capitalize(tagValue)}`,
+    `${nameHint}${capitalize(variantName(tagValue))}`,
     canonicalJson({ tag: tagValue, union: nameHint }),
     (existing) => isVariantOf(ctx, namedId, tagValue, existing.id),
     new Set([nameHint, ...caches(ctx).reservedNames]),
@@ -1801,9 +1801,10 @@ function mapDiscriminatedUnion(
   if (members.length === 0) {
     return typeDiagnostic(ctx, "TSL-E103", at, "union without members")
   }
-  for (const tagField of ["_tag", "kind", "type"] as const) {
-    // Pass 1 — tag scan only: every member must carry a unique string
-    // literal tag. Knowing the union is discriminable BEFORE mapping fields
+  const discriminant = discriminantCandidates(ctx, members)
+  for (const tagField of discriminant.candidates) {
+    // Pass 1 — tag scan only: every member must carry a unique literal tag of
+    // one kind (all strings or all booleans, T-P6-14). Knowing the union is discriminable BEFORE mapping fields
     // lets the union's own name pre-register, so a member field that
     // references the union itself (Matcher.matcher, Predicate.predicates)
     // maps to the self ref instead of re-expanding (T-P1-15). The checker
@@ -1811,17 +1812,13 @@ function mapDiscriminatedUnion(
     // (typeToString(matcher) === "Matcher"), which is the discriminator;
     // the equality drives the ref, so nothing type-derived reaches the
     // output.
-    const tagValues: string[] = []
+    const tagValues: TsirTag[] = []
     for (const member of members) {
       const props = certain(() => ctx.adapter.properties(member))
       const tagSymbol = props.find((p) => ctx.adapter.symbolName(p) === tagField)
-      let tagValue: string | undefined
-      if (tagSymbol !== undefined) {
-        const tagType = certain(() => ctx.adapter.typeOfSymbol(tagSymbol))
-        const literal = tagType === undefined ? undefined : literalValue(ctx, tagType)
-        tagValue = typeof literal === "string" ? literal : undefined
-      }
-      if (typeof tagValue !== "string") {
+      let tagValue: TsirTag | undefined
+      if (tagSymbol !== undefined) tagValue = tagOfSymbol(ctx, tagSymbol)
+      if (tagValue === undefined) {
         // Schema-wrapper members hide the tag from the property table: read
         // it from the declaration text (T-P1-17).
         const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
@@ -1829,7 +1826,7 @@ function mapDiscriminatedUnion(
         const shape = memberName === undefined ? undefined : schemaMemberShape(ctx, member, tagField, at, depth + 1, memberName)
         tagValue = shape?.tag
       }
-      if (typeof tagValue !== "string" || tagValues.includes(tagValue)) {
+      if (tagValue === undefined || tagValues.includes(tagValue) || (tagValues.length > 0 && typeof tagValues[0] !== typeof tagValue)) {
         tagValues.length = 0
         break
       }
@@ -1837,7 +1834,7 @@ function mapDiscriminatedUnion(
     }
     if (tagValues.length === 0) continue
 
-    const name = nameHint ?? synthesizedName("Union", tagValues)
+    const name = nameHint ?? synthesizedName("Union", tagValues.map(variantName))
     // A NAMED union (an alias) has its declaration name, hence its id, before
     // its members map (a member field refers back to it). An unnamed union has
     // no self reference: its identity is its tag field and variant records, so
@@ -1854,7 +1851,7 @@ function mapDiscriminatedUnion(
     // checker property table hides its fields (schema wrappers) falls back
     // to its declaration TEXT via schemaMemberShape (T-P1-17).
     const variants: TsirVariant[] = []
-    const tags: string[] = []
+    const tags: TsirTag[] = []
     const memberDecls: TsirTypeDecl[] = []
     let usable = true
     // The first member field that failed to map: the union IS discriminated
@@ -1862,14 +1859,10 @@ function mapDiscriminatedUnion(
     let memberFailure: Diagnostic | undefined
     for (const [memberIndex, member] of members.entries()) {
       let fields: TsirField[] = []
-      let memberTag: string | undefined
+      let memberTag: TsirTag | undefined
       const checkerProps = certain(() => ctx.adapter.properties(member))
       const checkerTagSymbol = checkerProps.find((p) => ctx.adapter.symbolName(p) === tagField)
-      if (checkerTagSymbol !== undefined) {
-        const tagType = certain(() => ctx.adapter.typeOfSymbol(checkerTagSymbol))
-        const tagValue = tagType === undefined ? undefined : literalValue(ctx, tagType)
-        if (typeof tagValue === "string") memberTag = tagValue
-      }
+      if (checkerTagSymbol !== undefined) memberTag = tagOfSymbol(ctx, checkerTagSymbol)
       if (memberTag === undefined) {
         const memberNode: Node | undefined = memberNodes?.[members.indexOf(member)]
         const memberName = memberNode === undefined ? undefined : certain(() => ctx.adapter.nodeText(memberNode)).trim()
@@ -1879,7 +1872,7 @@ function mapDiscriminatedUnion(
           fields = [...schemaShape.fields]
         }
       }
-      if (memberTag === undefined || tags.includes(memberTag)) {
+      if (memberTag === undefined || tags.includes(memberTag) || (tags.length > 0 && typeof tags[0] !== typeof memberTag)) {
         usable = false
         break
       }
@@ -1961,17 +1954,67 @@ function mapDiscriminatedUnion(
     if (memberFailure !== undefined) return memberFailure
   }
   const inexactTag = members.some((m) => certain(() => ctx.adapter.properties(m)).some((p) => {
-    const tagName = ctx.adapter.symbolName(p)
-    if (tagName !== "_tag" && tagName !== "kind" && tagName !== "type") return false
+    if (!discriminant.candidates.includes(ctx.adapter.symbolName(p))) return false
     const t = certain(() => ctx.adapter.typeOfSymbol(p))
     return t !== undefined && inexactStringLiteral(ctx, t)
   }))
+  if (inexactTag) {
+    return typeDiagnostic(ctx, "TSL-E103", at, "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown")
+  }
+  const failing = discriminant.failures.map((f) => `\`${f.name}\` ${f.why}`).join("; ")
   return typeDiagnostic(
     ctx,
     "TSL-E103",
     at,
-    inexactTag ? "a tag property's string literal holds U+FFFD, which the checker also reports for a lone surrogate, and no literal of the source spells it, so its exact UTF-16 code units are unknown" : "no common string-literal tag property (tried _tag, kind, type)",
+    `no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)${failing === "" ? "" : ` — ${failing}`}`,
   )
+}
+
+/** The literal a union member declares for the property `symbol`, when it is a tag: a string literal (exact) or a
+ * boolean literal (T-P6-14). Number literals are no tag: the TSIR union form carries strings and booleans. */
+function tagOfSymbol(ctx: TypeMapContext, symbol: SymbolRef): TsirTag | undefined {
+  if (ctx.adapter.symbolFacts(symbol).has("optional")) return undefined
+  const type = certain(() => ctx.adapter.typeOfSymbol(symbol))
+  const literal = type === undefined ? undefined : literalValue(ctx, type)
+  return typeof literal === "string" || typeof literal === "boolean" ? literal : undefined
+}
+
+/** The discriminant rule of a union of object members (T-P6-14, ADR-EL-001): TypeScript narrows on ANY property that
+ * every member declares with a unit literal type, distinct per member. The candidates are tried in a stable order: the
+ * three conventional names first (`_tag`, `kind`, `type`: a union they already discriminated keeps its form, and a schema
+ * wrapper member, whose property table hides its fields, is read from its declaration text for them), then every other
+ * qualifying property by name (code-unit order). `failures` names each property every member declares, as a literal in
+ * at least one, that is no discriminant, with the reason: the refusal's detail when no candidate maps. */
+function discriminantCandidates(
+  ctx: TypeMapContext,
+  members: readonly CheckerType[],
+): { readonly candidates: readonly string[]; readonly failures: readonly { readonly name: string; readonly why: string }[] } {
+  const conventional = ["_tag", "kind", "type"]
+  const tables = members.map((m) => new Map(certain(() => ctx.adapter.properties(m)).map((p) => [ctx.adapter.symbolName(p), p] as const)))
+  const common = [...(tables[0]?.keys() ?? [])].filter((name) => tables.every((t) => t.has(name))).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  const qualifying: string[] = []
+  const failures: { name: string; why: string }[] = []
+  for (const name of common) {
+    const symbols = tables.map((t) => t.get(name)!)
+    const tags = symbols.map((p) => tagOfSymbol(ctx, p))
+    const literals = symbols.map((p) => {
+      const type = certain(() => ctx.adapter.typeOfSymbol(p))
+      return type === undefined ? undefined : literalValue(ctx, type)
+    })
+    let why: string | undefined
+    if (symbols.some((p) => ctx.adapter.symbolFacts(p).has("optional"))) why = "is optional in a member"
+    else if (tags.some((t) => t === undefined)) {
+      why = literals.every((l) => l !== undefined) ? "is a number literal in a member, and a tag is a string or boolean literal" : "is not a literal type in every member"
+    }
+    else if (new Set(tags.map((t) => typeof t)).size > 1) why = "is a string literal in one member and a boolean literal in another"
+    else {
+      const repeated = tags.find((t, i) => tags.indexOf(t) !== i)
+      if (repeated !== undefined) why = `has the value ${JSON.stringify(repeated)} in two members`
+    }
+    if (why === undefined) qualifying.push(name)
+    else if (literals.some((l) => l !== undefined)) failures.push({ name, why })
+  }
+  return { candidates: [...conventional, ...qualifying.filter((name) => !conventional.includes(name))], failures }
 }
 
 function mapIntersection(
@@ -2296,7 +2339,7 @@ function namedUnionOf(
   memberDecls: readonly TsirTypeDecl[],
 ): TypeId | undefined {
   const matches: TypeId[] = []
-  const wanted = new Map<string, readonly TsirField[]>()
+  const wanted = new Map<TsirTag, readonly TsirField[]>()
   for (const [i, variant] of variants.entries()) {
     const record = memberDecls[i]
     if (record === undefined || record.k !== "record") return undefined
@@ -2342,7 +2385,7 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
 }
 
 /** The variant record of a collected union that these mapped fields denote:
- * a string-literal field named like the union's tag field selects the
+ * a literal field (string or boolean) named like the union's tag field selects the
  * variant, and the remaining fields must be the variant record's own (same
  * names, optionality and types). Undefined when no union claims them. */
 function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
@@ -2354,7 +2397,7 @@ function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): Typ
     const rank = caches(ctx).rankOf(decl.id)
     if (found !== undefined && found.rank < rank) continue
     const tagged = fields.find((f) => f.name === decl.tagField)
-    if (tagged === undefined || tagged.type.k !== "lit" || typeof tagged.type.value !== "string") continue
+    if (tagged === undefined || tagged.type.k !== "lit" || (typeof tagged.type.value !== "string" && typeof tagged.type.value !== "boolean")) continue
     const wantedTag = tagged.type.value
     const variant = decl.variants.find((v) => v.tag === wantedTag)
     const record = variant === undefined ? undefined : caches(ctx).decls.get(variant.record)

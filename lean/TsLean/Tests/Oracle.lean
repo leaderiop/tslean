@@ -190,5 +190,6 @@ def bwEntry : Entry
 
 #guard (TslValue.toJson (encTagged "_tag" "A" (.recV [("n", .int 1)]))).compress == "{\"rec\":[[\"_tag\",\"A\"],[\"n\",{\"int\":\"1\"}]]}"
 #guard (TslValue.toJson (encTagged "kind" "B" (.recV []))).compress == "{\"rec\":[[\"kind\",\"B\"]]}"
+#guard (TslValue.toJson (encTaggedWith "success" (.bool true) (.recV [("n", .int 1)]))).compress == "{\"rec\":[[\"success\",true],[\"n\",{\"int\":\"1\"}]]}"
 
 end TsLean.Tests.Oracle

@@ -1,6 +1,6 @@
 import { pushAll } from "@ts-lean/tsir"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
-import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
+import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
 import { mangleIdent } from "./names.ts"
 import { jsStringTerm, print } from "./print.ts"
@@ -9,7 +9,7 @@ import { shapeOfRecord } from "./shapes.ts"
 import { isNilType, isOptionType, leanType, tupleOfType } from "./types.ts"
 import type { DeclarationScope } from "./scope.ts"
 import type { Emission } from "./expr.ts"
-import { asFnName, ctorName, unionOf, variantOf } from "./unions.ts"
+import { asFnName, ctorName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { memberOfTag, memberTagOf, memberTags, typeofCtorName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
 import type { TypeofUnionDecl } from "./typeof-unions.ts"
 
@@ -175,11 +175,11 @@ export function leanKey(type: TsirType, scope: DeclarationScope, stack: readonly
   }
 }
 
-/** The tag of a record: its own discriminant field when that is a string literal, else the tag it has as the variant
- * record of some union (a variant record does not hold its tag field). The same rule as front `missingOnWidening`. */
-function tagOfRecord(record: RecordDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+/** The tag of a record: its own discriminant field when that is a string or boolean literal, else the tag it has as the
+ * variant record of some union (a variant record does not hold its tag field). The same rule as front `missingOnWidening`. */
+function tagOfRecord(record: RecordDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
   const own = record.fields.find((f) => f.name === tagField)?.type
-  if (own?.k === "lit" && typeof own.value === "string") return own.value
+  if (own?.k === "lit" && (typeof own.value === "string" || typeof own.value === "boolean")) return own.value
   for (const decl of decls.values()) {
     const variant = decl.k === "union" ? decl.variants.find((v) => v.record === record.id) : undefined
     if (variant !== undefined) return variant.tag
@@ -202,8 +202,9 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
       // A variant record holds no tag field (its union's constructor carries it): rebuilt as a record that does, the
       // slot is the variant's own tag, known statically.
       const variant = variantOf({ k: "ref", decl: source.id } as TsirType, scope.program.facts.types)
-      if (variant !== undefined && variant.union.tagField === slot.name && (slot.type.k === "str" || (slot.type.k === "lit" && slot.type.value === variant.tag))) {
-        parts.push(`${projName(slot.name)} := ${jsStringTerm(variant.tag)}`)
+      const kind = typeof variant?.tag === "boolean" ? "bool" : "str"
+      if (variant !== undefined && variant.union.tagField === slot.name && (slot.type.k === kind || (slot.type.k === "lit" && slot.type.value === variant.tag))) {
+        parts.push(`${projName(slot.name)} := ${tagTerm(variant.tag)}`)
         continue
       }
       // A required slot the source lacks cannot be filled; an optional one is `none`.

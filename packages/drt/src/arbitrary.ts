@@ -1,6 +1,6 @@
 import * as fc from "fast-check"
 import { TslValueError, minOf, typeofTagOfMember } from "@ts-lean/tsir"
-import type { KeyForm, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
+import type { KeyForm, TsirTag, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec, ValueForm } from "@ts-lean/tsir"
 
 /** Arbitrary-derivation options. `maxDepth` bounds how deeply `{ref}` types
  * are expanded (P4-03: recursive types via `fc.letrec` with a depth bound);
@@ -395,7 +395,7 @@ function leafArb(ty: TsirType, b: Builder, pool?: LeafPool): fc.Arbitrary<unknow
 }
 
 /** A union's tag field and variants, from its form (`unionForm`). */
-function unionFormOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Builder): { readonly tagField: string; readonly variants: readonly { readonly tag: string; readonly record: TypeId }[] } {
+function unionFormOf(decl: Extract<TsirTypeDecl, { readonly k: "union" }>, b: Builder): { readonly tagField: string; readonly variants: readonly { readonly tag: TsirTag; readonly record: TypeId }[] } {
   const form = b.codec.unionForm(decl.id)
   if (form.tagField === undefined || form.variants === undefined) throw new TslValueError("refused" in form ? form.refused : `type ${decl.name} has no union form`, "$")
   return { tagField: form.tagField, variants: form.variants }

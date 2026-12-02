@@ -1,4 +1,4 @@
-import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -609,11 +609,11 @@ function widenRecord(source: RecordTypeDecl, target: RecordTypeDecl, decls: Read
   return undefined
 }
 
-/** The variant tag of a record: its own discriminant field when that is a string literal, else the tag it has as
- * the variant record of some union (a variant record does not hold its tag field). */
-function tagOfRecord(record: RecordTypeDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): string | undefined {
+/** The variant tag of a record: its own discriminant field when that is a string or boolean literal, else the tag it
+ * has as the variant record of some union (a variant record does not hold its tag field). */
+function tagOfRecord(record: RecordTypeDecl, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
   const own = record.fields.find((f) => f.name === tagField)?.type
-  if (own?.k === "lit" && typeof own.value === "string") return own.value
+  if (own?.k === "lit" && (typeof own.value === "string" || typeof own.value === "boolean")) return own.value
   for (const decl of decls.values()) {
     const variant = decl.k === "union" ? decl.variants.find((v) => v.record === record.id) : undefined
     if (variant !== undefined) return variant.tag
@@ -635,7 +635,7 @@ function widenDeclaration(
   if (target.k !== "union") return undefined
   // The variant injection (`coerceValue`): a record of ANOTHER declaration lands in the union by the variant its
   // discriminant names, which is rebuilt field by field; the variant record of this very union is only wrapped.
-  const sources: { readonly record: RecordTypeDecl; readonly tag: string | undefined }[] = []
+  const sources: { readonly record: RecordTypeDecl; readonly tag: TsirTag | undefined }[] = []
   if (source.k === "record") sources.push({ record: source, tag: tagOfRecord(source, target.tagField, decls) })
   else if (source.k === "union") {
     for (const variant of source.variants) {

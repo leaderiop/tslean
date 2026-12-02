@@ -248,7 +248,7 @@ describe("recursive type accounting (T-P0-29)", () => {
       if (union?.k !== "union") continue
       expect(union.variants.map((v) => v.tag), `${file}#${unionName} variants`).toEqual(Object.keys(variants))
       for (const variant of union.variants) {
-        expect(fieldsOf(variant.record), `${variant.record} fields`).toEqual(variants[variant.tag])
+        expect(fieldsOf(variant.record), `${variant.record} fields`).toEqual(variants[String(variant.tag)])
       }
       expect(fieldsOf(T(file, recordName)), `${recordName} fields`).toEqual(["condition", "effect"])
       expect(refsInside(T(file, recordName)), `${recordName} refers to the union`).toContain(T(file, unionName))
