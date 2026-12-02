@@ -183,6 +183,16 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
     const { outcome } = translateOne({ expr: mixed as never }, { params: { a: { k: "num" }, b: { k: "str" } } })
     expect(outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : "emitted").toMatch(/TSL-E500/)
   })
+
+  it("`n && p` with a non-boolean left operand and an optional result stays refused TSL-E500 (T-FLOW-32 out of scope)", () => {
+    // `0 && p` yields the falsy `0` itself, which is no single constant of the result: its left operand is no flow site.
+    const SPAN = { file: "input.ts", start: 0, end: 0, line: 1, column: 1 }
+    const OPT = { k: "option", some: { k: "num" }, none: "undef" }
+    const v = (ref: string, type: unknown): unknown => ({ k: "var", ref, type, span: SPAN })
+    const and = { k: "logic", op: "and", l: v("l:a", { k: "num" }), r: v("l:b", OPT), type: OPT, span: SPAN }
+    const { outcome } = translateOne({ expr: and as never }, { params: { a: { k: "num" }, b: OPT } })
+    expect(outcome.status === "refused" ? `${outcome.code}: ${outcome.detail}` : "emitted").toBe("TSL-E500: `&&` over a `num` and a `option` value with a `option` result has no single Lean carrier")
+  })
 })
 
 describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (T-BLT-32)", () => {

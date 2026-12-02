@@ -500,14 +500,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       }
       // `a ?? b` and `a || b` over an optional `a` unwrap it themselves: `a` lands at the `Option` of the result.
       const consumesOption = (expr.op === "nullish" || expr.op === "or") && expr.l.type.k === "option" && expr.type.k !== "option"
-      const consumedAt: TsirType | undefined = consumesOption ? { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } : undefined
       // Operands of `||` / `&&` over values that are not booleans must be values of the result's type, or the
       // expression has no single Lean carrier (`0 || ""`): that refusal is `TSL-E500`, not a missing conversion.
       const valueOperands = expr.op !== "nullish" && !(isBoolType(expr.l.type) && isBoolType(expr.r.type))
       let l: Emission
       let r: Emission
       try {
-        l = emitExpr(expr.l, ctx, consumedAt === undefined ? {} : { to: consumedAt })
+        l = emitExpr(expr.l, ctx, consumesOption ? { to: { k: "option", some: expr.type, none: (expr.l.type as Extract<TsirType, { readonly k: "option" }>).none } } : {})
         r = emitExpr(expr.r, ctx)
       } catch (error) {
         if (valueOperands && error instanceof TranslatorRefusal && error.code === "TSL-E512") {
@@ -532,9 +531,10 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           doc: ident(bound.name),
         }
       }
-      // T-FLOW-32: the type the left operand LANDED at: the `Option` it is consumed as, else its flow site's target (the
-      // result's type, `logicLeftFlows`), else its own type (the left operand of a non-boolean `&&` is no flow).
-      const landed = consumedAt ?? (logicLeftFlows(expr) ? expr.type : expr.l.type)
+      // T-FLOW-32: the type the left operand landed at: its flow site's target (the result's type, `logicLeftFlows`), or
+      // its own type (the left operand of a non-boolean `&&` is no flow). An optional left operand of `a || b` with a
+      // non-optional result is consumed as the `Option` of the result instead, and tested at its own type below.
+      const landed = logicLeftFlows(expr) ? expr.type : expr.l.type
       if (!isBoolType(expr.l.type) || !isBoolType(expr.r.type)) return valueLogic(expr, l, r, landed, ctx)
       return boolLogic(expr.op, l, r, ctx)
     }
@@ -1288,7 +1288,7 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
  * of an operand, not a boolean. `a || b` is `a` when `a` is truthy, else `b`;
  * `a && b` is `b` when `a` is truthy, else `a`; `b` is evaluated only on the
  * path that reaches it. The left value is bound once (`let or_l_N := a`) and
- * tested with {@link truthiness} at `landed`, the type it was emitted at.
+ * tested with {@link truthiness} in the shape it landed in (`landed`).
  * Both operands must have the result's Lean type, except `a || b` with an
  * optional `a` whose payload has it (`x || 0` for `x: number | undefined`): a
  * truthy `a` is present, so it is unwrapped (a model failure if not, never a
