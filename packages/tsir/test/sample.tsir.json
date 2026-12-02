@@ -1,5 +1,5 @@
 {
-  "contentHash": "66bad8389c820b942b46b34100bef6e05c295a92c4f269d9ea9bc0e50e5e60fd",
+  "contentHash": "bbf4ebfece9fb65e3bdf7a36a48602d0a80cb084cb12bfad294dcfa9c385ff03",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1679,6 +1679,20 @@
             "blue"
           ],
           "name": "Color"
+        },
+        {
+          "id": "t:src/sample.ts#ColorOrNumber",
+          "k": "typeofUnion",
+          "members": [
+            {
+              "decl": "t:src/sample.ts#Color",
+              "k": "ref"
+            },
+            {
+              "k": "num"
+            }
+          ],
+          "name": "ColorOrNumber"
         },
         {
           "id": "t:src/sample.ts#T0",

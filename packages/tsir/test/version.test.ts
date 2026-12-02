@@ -47,7 +47,8 @@ function stripHoisted<T>(value: T): T {
 }
 
 /** The committed sample (a current-version document) as a document of an older spelling: relabelled (the sample has no
- * rest parameter and no `typeofUnion` declaration, so `tsir/0.7`, `tsir/0.6` and `tsir/0.5` differ by the spelling alone), without
+ * rest parameter, so `tsir/0.6` and `tsir/0.5` differ by the spelling alone), without its `typeofUnion` declaration (before
+ * `tsir/0.7`), without
  * `hoisted` (before `tsir/0.5`), with the kind `exact` written as the `cast` an older producer recorded (before `tsir/0.4`),
  * and (for `tsir/0.2` and older) without the forms a 0.2 document never carried. */
 function sampleAs(version: string): Record<string, unknown> {
@@ -55,6 +56,7 @@ function sampleAs(version: string): Record<string, unknown> {
   const exact = version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 || version === TSIR_0_4
   const modules = (doc.modules as Array<Record<string, unknown>>).map((m) => ({
     ...(version === SCHEMA_VERSION || version === TSIR_0_6 || version === TSIR_0_5 ? m : stripHoisted(m)),
+    types: version === SCHEMA_VERSION ? m.types : (m.types as Array<Record<string, unknown>>).filter((t) => t.k !== "typeofUnion"),
     assumptions: (m.assumptions as Array<Record<string, unknown>>).map((a) => (a.k === "exact" && !exact ? { ...a, k: "cast" } : a)),
   }))
   const relabelled = { ...doc, schemaVersion: version, modules }

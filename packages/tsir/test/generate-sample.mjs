@@ -82,6 +82,7 @@ const unhashed = {
       { k: "record", id: "t:src/sample.ts#Alt", name: "Alt", fields: [{ name: "tag", type: str, optional: false }], exact: true },
       { k: "union", id: "t:src/sample.ts#Choice", name: "Choice", tagField: "tag", variants: [{ tag: "alt", record: "t:src/sample.ts#Alt" }] },
       { k: "enum", id: "t:src/sample.ts#Color", name: "Color", members: ["red", "blue"] },
+      { k: "typeofUnion", id: "t:src/sample.ts#ColorOrNumber", name: "ColorOrNumber", members: [{ k: "ref", decl: "t:src/sample.ts#Color" }, num] },
       ...aliases,
     ],
     functions: [{
