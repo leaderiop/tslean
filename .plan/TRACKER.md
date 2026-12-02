@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 85 |
-| `claimed` | 8 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 265 |
+| `done` | 267 |
 | `dropped` | 4 |
 | **total** | **362** |
 
@@ -87,7 +87,7 @@ Sizes: S = 138, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-33](phases/P0-front-end/tasks/T-P0-33-throws-complete-walk.md) | Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants) | front | M | ★ | T-P0-30 |  | `done` | omp-front-33 |
 | [T-P0-34](phases/P0-front-end/tasks/T-P0-34-capture-read-after-write.md) | R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today) | front | M | ★ | T-P0-30 |  | `done` | omp-front-34 |
 | [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `done` | omp-front-34 |
-| [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `claimed` | wf36-impl-T-P0-36 |
+| [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `done` | wf36-impl-T-P0-36 |
 | [T-P0-37](phases/P0-front-end/tasks/T-P0-37-null-undefined-conflation.md) | `T \| null \| undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning) | front | M | ★ | T-P0-35 |  | `done` | omp-front-37 |
 | [T-P0-38](phases/P0-front-end/tasks/T-P0-38-remaining-walks-total-visitor.md) | Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions | front | M | ★ | T-P0-33 |  | `done` | omp-front-38 |
 | [T-P0-39](phases/P0-front-end/tasks/T-P0-39-ownership-escape-and-throw-path-holes.md) | Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop | front | S | ★ | T-P0-38 |  | `done` | omp-front-39 |
@@ -251,7 +251,7 @@ Sizes: S = 138, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-76](phases/P2-translator/tasks/T-P2-76-stryker-translate-emit.md) | Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic) | translate | M |  | T-P2-70 |  | `claimed` | wf35-impl-T-P2-76 |
 | [T-P2-77](phases/P2-translator/tasks/T-P2-77-alias-pass-variant-order.md) | A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union | front | S |  | T-P2-62 |  | `todo` | — |
 | [T-P2-78](phases/P2-translator/tasks/T-P2-78-literal-named-like-alias.md) | A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value | front | S |  | T-P2-51 |  | `todo` | — |
-| [T-P2-79](phases/P2-translator/tasks/T-P2-79-union-tag-binder.md) | A union variant whose tag is `v` makes the emitted narrowing `\| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace | translate | S |  | — |  | `claimed` | wf36-impl-T-P2-79 |
+| [T-P2-79](phases/P2-translator/tasks/T-P2-79-union-tag-binder.md) | A union variant whose tag is `v` makes the emitted narrowing `\| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace | translate | S |  | — |  | `done` | wf36-impl-T-P2-79 |
 | [T-P2-80](phases/P2-translator/tasks/T-P2-80-union-narrowing-property-path.md) | A union value reached through a property path and narrowed there (`o.inner._tag === "Ok" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-81](phases/P2-translator/tasks/T-P2-81-optional-chain-tag-read.md) | An optional-chain read of a union's tag (`u?._tag === "Ok"`, `u?.success === true` on `U \| undefined`) is emitted as a projection on the `Option` that does not elaborate | translate | S |  | T-P6-14 |  | `todo` | — |
 | [T-P2-82](phases/P2-translator/tasks/T-P2-82-shared-member-variant-identity.md) | Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate | front | S |  | T-P6-14 |  | `todo` | — |

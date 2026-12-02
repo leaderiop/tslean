@@ -27,7 +27,10 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 11 agent-days (S = ½, M 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-FLOW-32](epics/FLOW/tasks/T-FLOW-32-and-left-operand-flow-site.md) | The left operand of `&&` is a flow site when it is a `boolean` and the result is optional, so `c && p` (`p: boolean \| undefined`) lowers; and `n \|\| p` tests a converted left operand at the type it landed at |  | S | translate | — |
+| [T-FLOW-37](epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) |  | S | translate | — |
 
 ## 3. External waits
 
@@ -35,7 +38,6 @@ _None._
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P0-36 | `claimed` | wf36-impl-T-P0-36 | T-FLOW-32, T-FLOW-37, T-BLT-37 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 
 ## 4. Fulfils ledger
