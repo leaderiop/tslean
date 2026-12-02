@@ -47,6 +47,10 @@ touches:
   - "lean/TsLeanCorpus/**"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/front/test/record-field-accounting.test.ts"
+  - "packages/drt/src/compare.ts"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
