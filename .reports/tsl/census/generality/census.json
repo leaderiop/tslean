@@ -138,10 +138,10 @@
       },
       {
         "code": "TSL-E230",
-        "declarations": 42,
+        "declarations": 43,
         "libraries": {
           "std-semver@f834d02": 7,
-          "tempo@e80e7f2": 34,
+          "tempo@e80e7f2": 35,
           "zod@ca42965": 1
         }
       },
@@ -163,9 +163,9 @@
       },
       {
         "code": "TSL-E103",
-        "declarations": 36,
+        "declarations": 35,
         "libraries": {
-          "tempo@e80e7f2": 25,
+          "tempo@e80e7f2": 24,
           "zod@ca42965": 11
         }
       },
@@ -175,6 +175,14 @@
         "libraries": {
           "tempo@e80e7f2": 29,
           "zod@ca42965": 6
+        }
+      },
+      {
+        "code": "TSL-E217",
+        "declarations": 21,
+        "libraries": {
+          "std-semver@f834d02": 20,
+          "tempo@e80e7f2": 1
         }
       },
       {
@@ -193,14 +201,6 @@
           "std-semver@f834d02": 9,
           "tempo@e80e7f2": 4,
           "zod@ca42965": 1
-        }
-      },
-      {
-        "code": "TSL-E217",
-        "declarations": 13,
-        "libraries": {
-          "std-semver@f834d02": 12,
-          "tempo@e80e7f2": 1
         }
       },
       {
@@ -254,13 +254,6 @@
         }
       },
       {
-        "code": "TSL-E303",
-        "declarations": 5,
-        "libraries": {
-          "std-semver@f834d02": 5
-        }
-      },
-      {
         "code": "TSL-E305",
         "declarations": 5,
         "libraries": {
@@ -274,13 +267,6 @@
         "libraries": {
           "tempo@e80e7f2": 2,
           "zod@ca42965": 2
-        }
-      },
-      {
-        "code": "TSL-E212",
-        "declarations": 4,
-        "libraries": {
-          "std-semver@f834d02": 4
         }
       },
       {
@@ -330,6 +316,13 @@
         "declarations": 1,
         "libraries": {
           "zod@ca42965": 1
+        }
+      },
+      {
+        "code": "TSL-E303",
+        "declarations": 1,
+        "libraries": {
+          "std-semver@f834d02": 1
         }
       },
       {
@@ -854,24 +847,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E303",
-      "construct": "identity comparison on non-primitive operand(s)",
-      "class": "construct",
-      "declarations": 5,
-      "diagnostics": 5,
-      "libraries": {
-        "std-semver@f834d02": 5
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/compare.ts#compare",
-          "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
-        }
-      },
-      "rank": 24
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E123",
       "construct": "optional field `<name>` also admits null",
       "class": "construct",
@@ -891,7 +866,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
         }
       },
-      "rank": 25
+      "rank": 24
     },
     {
       "stage": "extract",
@@ -936,7 +911,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: an index read whose use needs the element, with `noUncheckedIndexedAccess` off: the checker types it as the element, but JavaScript reads `undefined` out of range"
         }
       },
-      "rank": 26
+      "rank": 25
     },
     {
       "stage": "extract",
@@ -959,25 +934,7 @@
           "message": "A reflective operation on a value that is not exact: the parameter type `{ [Symbol.match](string: string): RegExpMatchArray | null; }` of es/String#prototype.match (a type an argument the mapper does not map cannot be related to) cannot be related to argument 1: a non-record value could land at a declared record there (spec 007 §6)"
         }
       },
-      "rank": 27
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E212",
-      "construct": "relational comparison on non-numeric operands",
-      "class": "construct",
-      "declarations": 4,
-      "diagnostics": 4,
-      "libraries": {
-        "std-semver@f834d02": 4
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/greater_or_equal.ts#greaterOrEqual",
-          "message": "`+` operand mix has no implicit coercion in v0: relational comparison on non-numeric operands"
-        }
-      },
-      "rank": 28
+      "rank": 26
     },
     {
       "stage": "extract",
@@ -995,7 +952,7 @@
           "message": "union SyncParseReturnType is refused, member valid, field value: This type parameter is not instantiated: unresolved substitution or type parameter"
         }
       },
-      "rank": 29
+      "rank": 27
     },
     {
       "stage": "extract",
@@ -1013,7 +970,7 @@
           "message": "This type reference does not resolve to a declared type: unresolved indexed-access type"
         }
       },
-      "rank": 30
+      "rank": 28
     },
     {
       "stage": "extract",
@@ -1031,7 +988,7 @@
           "message": "Constructor call is outside the registry: new Date: no facade row models this call"
         }
       },
-      "rank": 31
+      "rank": 29
     },
     {
       "stage": "extract",
@@ -1049,7 +1006,7 @@
           "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `+1`, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
         }
       },
-      "rank": 32
+      "rank": 30
     },
     {
       "stage": "extract",
@@ -1067,7 +1024,7 @@
           "message": "Module-level code the model does not run: the namespace errorUtil runs its body when the module loads, and the model does not run it"
         }
       },
-      "rank": 33
+      "rank": 31
     },
     {
       "stage": "extract",
@@ -1085,7 +1042,7 @@
           "message": "Malformed spec annotation: `//@ts-ignore` — the keyword must be `requires`, `ensures` or `exact`, not `ts-ignore`"
         }
       },
-      "rank": 34
+      "rank": 32
     },
     {
       "stage": "extract",
@@ -1103,7 +1060,7 @@
           "message": "Spec annotation is not attached to a function: no declaration follows the `//@` block"
         }
       },
-      "rank": 35
+      "rank": 33
     },
     {
       "stage": "extract",
@@ -1121,7 +1078,7 @@
           "message": "A value typed `any` cannot be verified: `any` from a declaration file"
         }
       },
-      "rank": 36
+      "rank": 34
     },
     {
       "stage": "extract",
@@ -1139,7 +1096,7 @@
           "message": "A value typed `any` cannot be verified: implicit `any` of a variable declared without a type or an initializer"
         }
       },
-      "rank": 37
+      "rank": 35
     },
     {
       "stage": "extract",
@@ -1157,7 +1114,7 @@
           "message": "union ZodStringCheck is refused, member regex, field regex: Index signatures are outside `Record<string, V>`: index signature mixed with properties"
         }
       },
-      "rank": 38
+      "rank": 36
     },
     {
       "stage": "extract",
@@ -1175,7 +1132,7 @@
           "message": "This intersection is not a merge of object types: intersection has no mergeable properties"
         }
       },
-      "rank": 39
+      "rank": 37
     },
     {
       "stage": "extract",
@@ -1193,7 +1150,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with a rest member (member index 1)"
         }
       },
-      "rank": 40
+      "rank": 38
     },
     {
       "stage": "extract",
@@ -1211,7 +1168,7 @@
           "message": "interface ZodInvalidUnionDiscriminatorIssue is refused, field options: A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true"
         }
       },
-      "rank": 41
+      "rank": 39
     },
     {
       "stage": "extract",
@@ -1229,7 +1186,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Number names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 42
+      "rank": 40
     },
     {
       "stage": "extract",
@@ -1247,7 +1204,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee String names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 43
+      "rank": 41
     },
     {
       "stage": "extract",
@@ -1265,7 +1222,7 @@
           "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these"
         }
       },
-      "rank": 44
+      "rank": 42
     },
     {
       "stage": "extract",
@@ -1283,7 +1240,7 @@
           "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
-      "rank": 45
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1301,7 +1258,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 46
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1319,7 +1276,7 @@
           "message": "This statement form is outside the verified subset: destructuring declarations bind several names — declare each binding separately"
         }
       },
-      "rank": 47
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1337,7 +1294,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 48
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1355,25 +1312,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member invalid_literal, field expected: A value typed `unknown` cannot be verified in v0: `unknown`"
         }
       },
-      "rank": 49
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E103",
-      "construct": "non-string literal union has no enum <name> in v0",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "tempo@e80e7f2": 1
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/formatDuration.ts#fromMilliseconds",
-          "message": "The union is not discriminated: non-string literal union has no enum form in v0"
-        }
-      },
-      "rank": 50
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1391,7 +1330,7 @@
           "message": "The union is not discriminated: string | number | symbol"
         }
       },
-      "rank": 51
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1409,7 +1348,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
       },
-      "rank": 52
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1427,7 +1366,7 @@
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
       },
-      "rank": 53
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1445,7 +1384,7 @@
           "message": "Class is outside the v0 record+methods shape: class Class member is neither a readonly field nor a method"
         }
       },
-      "rank": 54
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -1463,7 +1402,7 @@
           "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
         }
       },
-      "rank": 55
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -1481,7 +1420,7 @@
           "message": "Generic declaration is outside the verified subset: class ZodType is generic — monomorphization lands in T-P0-19 (its type parameter defaults Output = any, Def = ZodTypeDef, Input = Output do not make it instantiable)"
         }
       },
-      "rank": 56
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -1499,7 +1438,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true | Primitive[]"
         }
       },
-      "rank": 57
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -1517,7 +1456,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | (value: SyncParseReturnType<T>) => TResult1 | PromiseLike<TResult1>"
         }
       },
-      "rank": 58
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -1535,7 +1474,7 @@
           "message": "Constructor call is outside the registry: new TypeError: no facade row models this call"
         }
       },
-      "rank": 59
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -1553,7 +1492,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 60
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -1571,7 +1510,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee isNaN names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 61
+      "rank": 58
     },
     {
       "stage": "extract",
@@ -1589,7 +1528,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: identifier Boolean names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 62
+      "rank": 59
     },
     {
       "stage": "extract",
@@ -1607,7 +1546,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 63
+      "rank": 60
     },
     {
       "stage": "extract",
@@ -1629,6 +1568,23 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "comparatorIntersects uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/range_intersects.ts#comparatorIntersects",
+          "message": "This declaration depends on a declaration that is not extracted: comparatorIntersects uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "comparatorsSatisfiable uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -1639,7 +1595,41 @@
       "examples": {
         "std-semver@f834d02": {
           "decl": "v:semver/range_intersects.ts#comparatorsSatisfiable",
-          "message": "This declaration depends on a declaration that is not extracted: comparatorsSatisfiable uses v:semver/range_intersects.ts#comparatorIntersects, and it is refused (TSL-E303)"
+          "message": "This declaration depends on a declaration that is not extracted: comparatorsSatisfiable uses v:semver/range_intersects.ts#comparatorIntersects, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "difference uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/difference.ts#difference",
+          "message": "This declaration depends on a declaration that is not extracted: difference uses v:semver/_shared.ts#compareIdentifier, and it is refused (TSL-E230)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "equals uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/equals.ts#equals",
+          "message": "This declaration depends on a declaration that is not extracted: equals uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
         }
       }
     },
@@ -1657,6 +1647,40 @@
         "std-semver@f834d02": {
           "decl": "v:semver/format_range.ts#formatRange",
           "message": "This declaration depends on a declaration that is not extracted: formatRange uses v:semver/format_range.ts#formatComparator, and it is refused (TSL-E230)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "greaterOrEqual uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/greater_or_equal.ts#greaterOrEqual",
+          "message": "This declaration depends on a declaration that is not extracted: greaterOrEqual uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "greaterThan uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/greater_than.ts#greaterThan",
+          "message": "This declaration depends on a declaration that is not extracted: greaterThan uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
         }
       }
     },
@@ -1697,6 +1721,40 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "lessOrEqual uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/less_or_equal.ts#lessOrEqual",
+          "message": "This declaration depends on a declaration that is not extracted: lessOrEqual uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "lessThan uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/less_than.ts#lessThan",
+          "message": "This declaration depends on a declaration that is not extracted: lessThan uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "lessThanComparatorSet uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -1731,6 +1789,23 @@
     {
       "stage": "extract",
       "code": "TSL-E217",
+      "construct": "notEquals uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/not_equals.ts#notEquals",
+          "message": "This declaration depends on a declaration that is not extracted: notEquals uses v:semver/compare.ts#compare, and it is refused (TSL-E303)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
       "construct": "offsetToMins uses <decl>, and it is refused",
       "class": "consequence",
       "declarations": 1,
@@ -1758,7 +1833,7 @@
       "examples": {
         "std-semver@f834d02": {
           "decl": "v:semver/range_intersects.ts#rangeIntersects",
-          "message": "This declaration depends on a declaration that is not extracted: rangeIntersects uses v:semver/range_intersects.ts#comparatorIntersects, and it is refused (TSL-E303)"
+          "message": "This declaration depends on a declaration that is not extracted: rangeIntersects uses v:semver/range_intersects.ts#comparatorIntersects, and it is refused (TSL-E217)"
         }
       }
     },
@@ -1832,6 +1907,24 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E230",
+      "construct": "destructuring for…of bindings are outside the verified subset",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "tempo@e80e7f2": 1
+      },
+      "examples": {
+        "tempo@e80e7f2": {
+          "decl": "v:src/formatDuration.ts#fromMilliseconds",
+          "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
+        }
+      },
+      "rank": 61
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E244",
       "construct": "<name> holds module state that the class <name>, which is not extracted",
       "class": "consequence",
@@ -1880,7 +1973,25 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 64
+      "rank": 62
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E303",
+      "construct": "identity comparison on non-primitive operand(s)",
+      "class": "construct",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/compare.ts#compare",
+          "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
+        }
+      },
+      "rank": 63
     },
     {
       "stage": "extract",
@@ -1898,7 +2009,7 @@
           "message": "A reflective operation on a value that is not exact: spread construction on v:semver/_constants.ts#ANY, whose runtime key set is not provably the static type (spec 007 R-Exact); realm assumption 6 does not admit it: the spread is not in first position (an excess own key of its value would override an earlier explicit field)"
         }
       },
-      "rank": 65
+      "rank": 64
     },
     {
       "stage": "extract",
@@ -1916,7 +2027,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 66
+      "rank": 65
     },
     {
       "stage": "extract",
@@ -1934,7 +2045,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 67
+      "rank": 66
     }
   ],
   "typeInput": [
