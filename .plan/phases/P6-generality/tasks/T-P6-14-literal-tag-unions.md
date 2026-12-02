@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -237,3 +237,41 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - `pnpm check` exits 0: deferred to §9 step 5. §7 exception (a) applies (`packages/tsir/src/schema.ts`): the one implementer run was made in the first round (entry above); this round's schema change is the floor's name only, covered by the tsir suite, so no second run (§7 allows one only to confirm the fix of a failure the first run found).
   - `git diff --stat main...HEAD`: inside touches (with the amendment) plus the membership-only `SPAWNING_TESTS` hunk; no tracker edits.
 - Open: none for this task. T-P2-80, T-P2-81, T-P2-82 filed.
+
+### 2026-12-02T10:40Z · wf33-rev-T-P6-14 · review → in-progress (changes requested, round 2)
+- Rebased onto main deb8bdad (T-P2-71 merged, plan commits for T-P2-75/80/81/82). No conflicts. The tracker diff is empty. Changed files are inside touches, plus the own task file and the membership-only `SPAWNING_TESTS` hunk. Because the diff touches `packages/tsir/src/schema.ts` (§7 exception (a)), the approval would be a solo full gate. It was not run, because the verdict is changes requested.
+- Step 1 (round-2 diff 55d162e2..9d9e64a6 against F1-F5):
+  - F1, F2, F4 and F5 are fixed as described. The EL-COMP-008 1.62 row and the Change History entry cite CCR-EL-277. `TSIR_0_8` is a fixed floor.
+  - F3 is fixed only in the negative direction (see finding G1).
+  - Filing T-P2-80/81/82 on main (d805486b) is accepted. The `SafeNoted` `value`/`data` naming is accepted as a workaround for T-P2-82.
+- Step 2 (rebased tree): the following passed, 136/136, exit 0:
+  - `npx vitest run` over the front, translate, tsir and drt literal-tag-unions tests, `packages/cli/test/drt-literal-tag-unions.test.ts` and `packages/tsir/test/version.test.ts`
+  - `gen-tsir-goldens --check`: 51 byte-identical
+  - `gen-corpus-lean --check`: 138 byte-identical
+  - `tsl-census --corpus generality --check`: exit 0
+- Step 3, reviewer mutations. They are independent of the implementer's list and run against the 5 literal-tag-union/version test files; survivors were run again against the whole package suite.
+  - Killed (4):
+    - P2: `convert.ts` `tagOfRecord` returns undefined for a boolean own tag. Killed by translate (2).
+    - P5: `schema.ts` boolean-tag version gate removed. Killed by tsir `version.test` (4).
+    - P6: `tagType` always `TsLean.JsString`. Killed by translate (2).
+    - P7: `tagTerm` emits an unqualified `true`/`false`. Killed by translate (2).
+  - Survivors (3):
+    - **P1**: `exact.ts` `tagOfRecord` returns `String(own.value)` for a boolean own tag, so the tag `"true"` matches no variant. It survives the front suite, 7486/7486. A throwaway probe shows it is reachable and changes soundness. `interface BT { success: true; value: number }`, `type BU = { success: true; value: number; extra?: string } | { success: false; error: string }`, `injB(r: BT): BU { return r }`:
+      - unmutated: refused TSL-E305 "widening of l:r to BU reads `extra`, which the value's declared type does not have"
+      - mutant: **extracted**, so the R-Exact refusal is silently dropped
+      - the `_tag` control `injS` stays refused under both.
+    - **P3**: `convert.ts` `rebuildRecord` `const kind = "bool"`, the string arm of the new conditional. It survives the translate suite, 1905/1905. A probe shows it is reachable and regresses behaviour main already had. `toFlatS(u: SP)` with `SP = { _tag: "Ok"; data: number } | { _tag: "Err"; error: string }`, `if (u._tag === "Ok") { const r: { _tag: string; data: number } = u; return r.data }`:
+      - unmutated: emitted
+      - mutant: refused TSL-E512 "SPOk → Record_tagData-… has no conversion"
+    - P4: `expr.ts` E500 guard without `expr.name !== receiverUnion.tagField`. It survives. A tag read reaches the guard only through an optional chain or an option receiver (`u?._tag`). Unmutated, that read is emitted as Lean that does not elaborate, the filed pre-existing T-P2-81. The mutant refuses it with TSL-E500 instead, so no silent value either way. This is recorded and not a finding: T-P2-81 owns that path.
+- Step 4 (cheap gates, rebased tree), all exit 0:
+  - `pnpm typecheck:packages`
+  - `check-front-hygiene`: ok
+  - `check-plan`: 608 valid, warnings only for the stale trackers on the branch
+  - `check-registries`: 5 OK
+  - `check-links`: 262 OK
+  - `check-ccr`: 274/274
+- Findings (to fix before the next review):
+  - [ ] G1 (§7, soundness-bearing survivor P1; the positive half of F3): add a test where a record of another declaration with its own boolean tag is widened into a boolean-tagged union whose chosen variant has an optional field the source lacks. The probe shape `BT`/`BU`/`injB` above works. Assert that the function is refused TSL-E305 with the detail naming the field, next to the existing `injectTrue` test, which asserts no E305. P1 (`String(own.value)`) must then fail.
+  - [ ] G2 (§7, survivor P3): add a test for the string arm of the changed `rebuildRecord` slot check: a narrowed string-tagged variant converted into a record with a `<tag>: string` slot. The `toFlatS` probe shape works, for example a `_tag`/`status` union in the fixture. It must be emitted and have Node `#guard` rows in `packages/translate/test/literal-tag-unions.test.ts`, so the mutant's TSL-E512 fails it.
+- baseline-only: n/a (no full run).
