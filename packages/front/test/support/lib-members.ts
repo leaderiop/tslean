@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { GLOBAL_OWNER } from "@ts-lean/tsir/builtins"
 
 /** Test support: the members the pinned TypeScript lib declares, per SPELLED
  * owner (`Array` and `ReadonlyArray`, `Object` and `ObjectConstructor`, … stay
@@ -19,7 +20,7 @@ const libDir = path.dirname(getExePath())
  * (the global namespace-like objects, `lib:es/Math#max`), though the lib spells
  * them as plain interfaces or a `namespace`. Every `*Constructor` interface is
  * static too. */
-const NAMESPACE_OWNERS: ReadonlySet<string> = new Set(["Math", "JSON", "Atomics", "Reflect"])
+const NAMESPACE_OWNERS: ReadonlySet<string> = new Set(["Math", "JSON", "Atomics", "Reflect", GLOBAL_OWNER])
 
 /** One call signature of a lib member (an overload). `positional` counts the parameters before a
  * rest parameter; `rest` is the index of the rest parameter, or `null`; `callbackArity[i]` is the
@@ -117,19 +118,37 @@ function readLib(): Lib {
       for (const member of body.matchAll(/^    function ([A-Za-z_$][\w$]*)/gm)) add("Reflect", member[1]!, body, member.index + member[0].length)
     }
   }
+  // The global object's function bindings (T-P6-18), read from the ES lib files only (a DOM global is no ES built-in):
+  // every `declare function f(…)`, and every `declare var C: T` whose interface `T` has a call signature (a constructor
+  // a program can call without `new`: `String(x)`, `Date()`). A value that is not callable (`NaN`, `Math`) is no member.
+  const callable = new Set<string>()
+  const esFiles = readdirSync(libDir).filter((f) => /^lib\.es[0-9a-z.]*\.d\.ts$/.test(f))
+  for (const file of esFiles) {
+    const text = readFileSync(path.join(libDir, file), "utf8")
+    for (const block of text.matchAll(/^(?:declare )?interface ([A-Za-z0-9_$]+)(?:<[^{]*?>)?(?: extends [^{]*)? \{\n([\s\S]*?)^\}/gm)) {
+      if (/^    (?:<[^>\n]*>)?\(/m.test(block[2]!)) callable.add(block[1]!)
+    }
+  }
+  for (const file of esFiles) {
+    const text = readFileSync(path.join(libDir, file), "utf8")
+    for (const fn of text.matchAll(/^declare function ([A-Za-z_$][\w$]*)/gm)) add(GLOBAL_OWNER, fn[1]!, text, fn.index + fn[0].length)
+    for (const binding of text.matchAll(/^declare var ([A-Za-z_$][\w$]*): ([A-Za-z_$][\w$]*);/gm)) {
+      if (callable.has(binding[2]!)) add(GLOBAL_OWNER, binding[1]!, text, binding.index + binding[0].length)
+    }
+  }
   return { members, signatures }
 }
 
 const LIB = readLib()
 
-/** Every interface (and `namespace Reflect`) the lib files declare. */
+/** Every interface (and `namespace Reflect`) the lib files declare, and the global object (`GLOBAL_OWNER`). */
 export function libOwners(): readonly string[] {
   return [...LIB.members.keys()].sort()
 }
 
 /** The members the lib declares on one spelled owner, split by how a call
  * reaches them: `instance` (`#prototype.m`) or `static` (`Owner#m`: a
- * `*Constructor`, `Math`, `JSON`, `Atomics`, `Reflect`). */
+ * `*Constructor`, `Math`, `JSON`, `Atomics`, `Reflect`, the global object). */
 export function libMembers(spelledOwner: string): { readonly instance: readonly string[]; readonly static: readonly string[] } {
   const members = [...(LIB.members.get(spelledOwner) ?? [])].sort()
   return /Constructor$/.test(spelledOwner) || NAMESPACE_OWNERS.has(spelledOwner) ? { instance: [], static: members } : { instance: members, static: [] }
