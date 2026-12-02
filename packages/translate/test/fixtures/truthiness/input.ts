@@ -76,3 +76,24 @@ export const shortAnd = (c: boolean, x: number): boolean | undefined => c && (x 
 export const numOrOpt = (n: number, p: number | undefined): number | undefined => n || p
 export const strOrOpt = (s: string, p: string | undefined): string | undefined => s || p
 export const zeroOrOpt = (p: 5 | undefined): 5 | undefined => 0 || p
+
+// T-FLOW-32 (review F3/F4): a left operand that lands as a VARIANT of a union result (`.boolean c` of a `Sum`, or
+// `some (.boolean c)` of an `Option Sum`) is tested at the landed union, its own variant's arm at the left operand's OWN
+// type: the checker drops its falsy part from the result (`c && n` is `false | number`, `s || n` for `s: "" | "a"` is
+// `"a" | number`), so the member's type would fold the test. An optional `a` of `a || b` with a union result lands at
+// `Option` of it (`Option.map .number x`) and is tested the same way under `some`.
+export const boolOrNum = (c: boolean, n: number) => c || n
+export const boolOrOptNum = (c: boolean, n: number | undefined) => c || n
+export const boolOrNullNum = (c: boolean, x: number | null) => c || x
+export const boolAndNum = (c: boolean, n: number) => c && n
+export const boolAndStr = (c: boolean, s: string) => c && s
+export const boolAndOptNum = (c: boolean, n: number | undefined) => c && n
+export const boolAndOptNumAnnotated = (c: boolean, n: number | undefined): number | boolean | undefined => c && n
+export const boolAndNumOrBool = (c: boolean, n: number | boolean) => c && n
+export const numOrStr = (n: number, s: string) => n || s
+export const strOrNum = (s: string, n: number) => s || n
+export const strLitOrNum = (s: "" | "a", n: number) => s || n
+export const numOrOptStr = (n: number, s: string | undefined) => n || s
+export const optOrStr = (x: number | undefined, s: string) => x || s
+export const optNumOrBool = (x: number | undefined, b: boolean) => x || b
+export const boolAndOptBoolOr = (c: boolean, p: boolean | undefined, q: number) => (c && p) || q

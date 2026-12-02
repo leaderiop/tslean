@@ -1288,12 +1288,13 @@ function flatChain(expr: Extract<TsirExpr, { readonly k: "logic" }>, ctx: Declar
  * of an operand, not a boolean. `a || b` is `a` when `a` is truthy, else `b`;
  * `a && b` is `b` when `a` is truthy, else `a`; `b` is evaluated only on the
  * path that reaches it. The left value is bound once (`let or_l_N := a`) and
- * tested with {@link truthiness} in the shape it landed in (`landed`).
- * Both operands must have the result's Lean type, except `a || b` with an
- * optional `a` whose payload has it (`x || 0` for `x: number | undefined`): a
+ * tested in the shape it landed in at its flow site ({@link landedTest}).
+ * Both operands have the result's Lean type (converted at their sites), except
+ * `a || b` with an optional `a` and a non-optional result: `a` lands at
+ * `Option` of the result (`x || 0`, or `Option.map .number x` for `x || s`); a
  * truthy `a` is present, so it is unwrapped (a model failure if not, never a
- * wrong value). Any other shape (`0 || ""`, a union result) has no single
- * carrier and is refused. */
+ * wrong value). A shape with no single carrier (`0 || ""`) or no test over the
+ * left operand where it lands is refused. */
 function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emission, r: Emission, landed: TsirType, ctx: DeclarationScope): Emission {
   // Both operands were converted to the result's type at their flow sites (`emitExpr`): a pair with no single
   // carrier never gets here. An optional `a` of `a || b` lands at `Option` of the result and is unwrapped below.
@@ -1304,22 +1305,16 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
   if (expr.op === "and" && tyOf(landed, ctx) !== tyOf(expr.type, ctx)) {
     return refuse("TSL-E500", `\`&&\` over a \`${expr.l.type.k}\` and a \`${expr.r.type.k}\` value with a \`${expr.type.k}\` result has no single Lean carrier`)
   }
-  // The binding is tested in the shape it landed in, not its TSIR type's: `c || p` / `c && p` with a `boolean` `c` and
-  // an optional result bind `some c` (T-BLT-32, T-FLOW-32: `some v => v`, i.e. `c`; a truthy Bool is `true`, a falsy
-  // one `false`, ECMA-262 §13.13), and `n || p` binds `some n` (an `Option JsNum`, never a `JsNum` pattern over it,
-  // C01.26). The payload is still tested at the left operand's OWN type: the checker drops its falsy part from the
-  // result's (`0 || 5` is typed `5`, `0 || p` for `p: 5 | undefined` is `5 | undefined`), so a test at the result's
-  // payload would fold to `true` and take the falsy `0`.
-  const own = tyOf(expr.l.type, ctx)
-  const at = declResolver(declsOf(ctx)).resolve(landed)
-  const wrapped = at.k === "option" && tyOf(at.some, ctx) === own ? at : undefined
-  // Any other landing (a union result: `c && n`, `n || s`, `c || n`) has no test over the left operand's own type: the
-  // binding holds a `Sum` the test cannot read, so the shape is refused, never emitted ill-typed (T-FLOW-32 F1/F2).
-  if (!optionL && wrapped === undefined && tyOf(landed, ctx) !== own) {
-    return refuse("TSL-E500", `the left operand of \`${expr.op === "or" ? "||" : "&&"}\` (\`${own}\`) lands at the result's \`${tyOf(landed, ctx)}\`, neither its own Lean type nor an \`Option\` of it: no single Lean carrier`)
+  // The binding is tested in the shape it landed in, not its TSIR type's (`landedTest`): `c || p` / `c && p` with a
+  // `boolean` `c` and an optional result bind `some c` (T-BLT-32, T-FLOW-32), `n || p` binds `some n` (C01.26), `c || n`
+  // binds `.boolean c` of a `Sum` (T-FLOW-32 F3), and the optional `a` of `a || b` binds `Option` of the result (F4).
+  // Any other landing has no test over the left operand's value, so the shape is refused, never emitted ill-typed.
+  const landedTestOf = landedTest(expr, landed, optionL, ctx)
+  if (landedTestOf === undefined) {
+    return refuse("TSL-E500", `the left operand of \`${expr.op === "or" ? "||" : "&&"}\` (\`${tyOf(expr.l.type, ctx)}\`) lands at the result's \`${optionL ? `(Option ${tyOf(expr.type, ctx)})` : tyOf(landed, ctx)}\`, neither its own Lean type, an \`Option\` of it, nor a variant of a union: no single Lean carrier`)
   }
   const left = ctx.names.fresh(`${expr.op}_l`)
-  const test = truthiness(left, wrapped !== undefined ? { k: "option", some: expr.l.type, none: wrapped.none } : expr.l.type, ctx)
+  const test = landedTestOf(left)
   if (test === undefined) return refuse("TSL-E500", `the truthiness of a \`${expr.l.type.k}\` value is not decided by its static type`)
   const bindings = [...l.bindings, `let ${left} := ${render(l.doc)}`]
   if (!optionL && r.bindings.length === 0) {
@@ -1331,6 +1326,62 @@ function valueLogic(expr: Extract<TsirExpr, { readonly k: "logic" }>, l: Emissio
   const leftLines = optionL ? [`${left}.getDM (${NARROW_FAIL})`] : [`pure ${left}`]
   const [thenLines, elseLines] = expr.op === "or" ? [leftLines, rLines] : [rLines, leftLines]
   return { bindings: [...bindings, ...conditionalBinding(bound, test, thenLines, elseLines)], doc: ident(bound.name) }
+}
+
+/** The truthiness test of the left operand of a value-returning `||` / `&&`, read in the shape the left operand LANDED in
+ * at its flow site (`landed`, T-FLOW-32), as a function of the binding's name; `undefined` when no test over the left
+ * operand's value reads that shape (the caller refuses it TSL-E500). The left value `a` (of TSIR type `L`) is held as:
+ *
+ * - itself, when it landed at its own Lean type (`0 || 5`, `c && d`);
+ * - `some a`, when it landed at an `Option` whose payload has its Lean type (`c || p`, `c && p`, `n || p`);
+ * - `.<tag> a`, when it landed at a `typeofUnion` with a member of its `typeof` tag (`c || n`: `.boolean c`), or
+ *   `some (.<tag> a)` at an `Option` of one (`c || n` with `n: number | undefined`);
+ * - for an optional `a` of `a || b` with a non-optional result (`optionL`), `Option` of the result: its payload either
+ *   has the result's Lean type (`x || 0`) or is the `.<tag>` variant of the result's union (`x || s`).
+ *
+ * The left operand's own value is always tested at its OWN type (`L`, or `L`'s payload), never at the member or the
+ * payload of the result: the checker drops the left operand's falsy part from the result's type (`0 || 5` is typed `5`,
+ * `s || n` for `s: "" | "a"` is `"a" | number`), so a test at the result's would fold to `true` and take the falsy one. The
+ * arms of the other union members are unreachable (the binding is built with the left's own tag) and test each member
+ * by its own `ToBoolean` (ECMA-262 §7.1.2). */
+function landedTest(expr: Extract<TsirExpr, { readonly k: "logic" }>, landed: TsirType, optionL: boolean, ctx: DeclarationScope): ((term: string) => string | undefined) | undefined {
+  const decls = declsOf(ctx)
+  const resolve = (t: TsirType): TsirType => declResolver(decls).resolve(t)
+  // `null` and `undefined` are both `none` (an option of both has no Lean carrier: the front-end refuses it, TSL-E123).
+  const inOption = (inner: (term: string) => string | undefined) => (term: string): string | undefined => {
+    const some = inner("v")
+    return some === undefined ? undefined : `(match ${term} with | some v => ${some} | none => false)`
+  }
+  // The value `own` (of TSIR type `ownType`) held as `carrier`: itself, or the variant of its `typeof` tag of a union.
+  const asHeld = (ownType: TsirType, carrier: TsirType): ((term: string) => string | undefined) | undefined => {
+    if (tyOf(carrier, ctx) === tyOf(ownType, ctx)) return (term) => truthiness(term, ownType, ctx)
+    const union = typeofUnionOf(carrier, decls)
+    const tag = memberTagOf(ownType, decls)
+    // A union without a member of the left operand's tag has no conversion into it (`convert.ts#intoTypeofUnion`).
+    if (union === undefined || tag === undefined) return undefined
+    const tags = memberTags(union, decls)
+    return (term) => {
+      const arms: string[] = []
+      for (const [i, member] of union.members.entries()) {
+        const truth = truthiness("v", tags[i] === tag ? ownType : member, ctx)
+        if (truth === undefined) return undefined
+        arms.push(`| .${tags[i]} ${/(?<![\w'])v(?![\w'])/.test(truth) ? "v" : "_"} => ${truth}`)
+      }
+      return `(match ${term} with ${arms.join(" ")})`
+    }
+  }
+  if (optionL) {
+    // `optionL` holds only for an `option` left operand (the `k` test narrows it for the compiler).
+    if (expr.l.type.k !== "option") return undefined
+    const inner = asHeld(expr.l.type.some, expr.type)
+    return inner === undefined ? undefined : inOption(inner)
+  }
+  const direct = asHeld(expr.l.type, landed)
+  if (direct !== undefined) return direct
+  const at = resolve(landed)
+  if (at.k !== "option") return undefined
+  const inner = asHeld(expr.l.type, at.some)
+  return inner === undefined ? undefined : inOption(inner)
 }
 
 /** A part of a string concatenation as a `JsString` (ECMA-262 §7.1.17

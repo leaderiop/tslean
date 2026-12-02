@@ -22,8 +22,10 @@ import { translateOne } from "./support/translate-one.ts"
 const DIR = "packages/translate/test/fixtures/truthiness"
 const REL = `${DIR}/input.ts`
 
-/** Slots: `n` number, `o` number | undefined, `s` string, `t` string | undefined, `b` boolean, `p` boolean | undefined. */
-type Slot = "n" | "o" | "s" | "t" | "b" | "p"
+/** Slots: `n` number, `o` number | undefined (or null), `s` string, `t` string | undefined, `b` boolean, `p` boolean |
+ * undefined; `u` a `typeofUnion` value (`Sum_…`) and `U` an optional one, built and read by the constructor of the
+ * value's `typeof` tag (`.number`, `.string`, `.boolean`), so no generated declaration name is spelled. */
+type Slot = "n" | "o" | "s" | "t" | "b" | "p" | "u" | "U"
 
 /** The model's image of a JS number (EL-COMP-006: a finite non-integer is the
  * value-erased `frac`, `-0` is `int 0`). */
@@ -38,12 +40,21 @@ function num(v: number): string {
 function term(v: unknown, slot: Slot): string {
   switch (slot) {
     case "n": return num(v as number)
-    case "o": return v === undefined ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
+    case "o": return v === undefined || v === null ? "(none : Option TsLean.JsNum)" : `(some ${num(v as number)})`
     case "s": return `(TsLean.JsString.ofUtf16 ${JSON.stringify(v)})`
     case "t": return v === undefined ? "(none : Option TsLean.JsString)" : `(some (TsLean.JsString.ofUtf16 ${JSON.stringify(v)}))`
     case "b": return v ? "true" : "false"
     case "p": return v === undefined ? "(none : Option Bool)" : `(some ${v ? "true" : "false"})`
+    case "u": return `(.${typeof v} ${term(v, typeof v === "number" ? "n" : typeof v === "string" ? "s" : "b")})`
+    case "U": return v === undefined || v === null ? "none" : `(some ${term(v, "u")})`
   }
+}
+
+/** A Lean `Bool` that holds exactly when `v` (a `typeofUnion` value, or an optional one for `U`) is Node's `node`: matched
+ * by constructor, since a `Sum_…` derives `BEq` but no `DecidableEq`. */
+function unionIs(node: unknown, slot: "u" | "U"): string {
+  if (slot === "U") return node === undefined || node === null ? "(match v with | none => true | _ => false)" : `(match v with | some u => ${unionIs(node, "u").replace("match v with", "match u with")} | _ => false)`
+  return `(match v with | .${typeof node} x => decide (x = ${term(node, typeof node === "number" ? "n" : typeof node === "string" ? "s" : "b")}) | _ => false)`
 }
 
 interface Row {
@@ -85,6 +96,29 @@ const LANDED_OR_ROWS: readonly Row[] = [
   { fn: "zeroOrOpt", args: [undefined], slots: "o", result: "o" }, { fn: "zeroOrOpt", args: [5], slots: "o", result: "o" },
 ]
 
+/** T-FLOW-32 (review F3/F4): a left operand that lands as a variant of a union result (`c || n`, `c && n`, `n || s`, with
+ * the literal-narrowed `s || n` for `s: "" | "a"`), under `some` of an optional union result (`c || n` for
+ * `n: number | undefined`), and the optional `a` of `a || b` with a union result (`x || s`, `(c && p) || q`). */
+const cross = (fn: string, slots: string, result: Slot, ...axes: ReadonlyArray<readonly unknown[]>): readonly Row[] =>
+  axes.reduce<unknown[][]>((acc, axis) => acc.flatMap((xs) => axis.map((x) => [...xs, x])), [[]]).map((args): Row => ({ fn, args, slots, result }))
+const UNION_LANDED_ROWS: readonly Row[] = [
+  ...cross("boolOrNum", "bn", "u", BOOLS, [0, NaN, 3]),
+  ...cross("boolOrOptNum", "bo", "U", BOOLS, [undefined, 0, 3]),
+  ...cross("boolOrNullNum", "bo", "U", BOOLS, [null, 0, 3]),
+  ...cross("boolAndNum", "bn", "u", BOOLS, [0, 3]),
+  ...cross("boolAndStr", "bs", "u", BOOLS, ["", "a"]),
+  ...cross("boolAndOptNum", "bo", "U", BOOLS, [undefined, 0, 3]),
+  ...cross("boolAndOptNumAnnotated", "bo", "U", BOOLS, [undefined, 0, 3]),
+  ...cross("boolAndNumOrBool", "bu", "u", BOOLS, [0, 3, true, false]),
+  ...cross("numOrStr", "ns", "u", [0, NaN, -0, 3], ["", "b"]),
+  ...cross("strOrNum", "sn", "u", ["", "a"], [0, 4]),
+  ...cross("strLitOrNum", "sn", "u", ["", "a"], [0, 4]),
+  ...cross("numOrOptStr", "nt", "U", [0, 3], [undefined, "", "b"]),
+  ...cross("optOrStr", "os", "u", [undefined, 0, NaN, 3], ["", "b"]),
+  ...cross("optNumOrBool", "ob", "u", [undefined, 0, 3], BOOLS),
+  ...cross("boolAndOptBoolOr", "bpn", "u", BOOLS, OPTS, [0, 5]),
+]
+
 const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b], slots: "nn", result: "n" })
 const ROWS: readonly Row[] = [
   n2("orNum", 0, 5), n2("orNum", NaN, 5), n2("orNum", 3, 5), n2("orNum", -0, 5), n2("orNum", 0.5, 5), n2("orNum", Infinity, 5), n2("orNum", 0, 0),
@@ -108,6 +142,7 @@ const ROWS: readonly Row[] = [
   { fn: "whileNum", args: [3], slots: "n", result: "n" }, { fn: "whileNum", args: [0], slots: "n", result: "n" },
   ...OPTION_BOOL_ROWS,
   ...LANDED_OR_ROWS,
+  ...UNION_LANDED_ROWS,
 ]
 
 /** T-BLT-32 controls: the declarations with the option on the LEFT, as `main` @ 47a5e119 emitted them (recorded before
@@ -164,7 +199,7 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
     const guards = ROWS.map((row) => {
       const node = exports[row.fn]!(...row.args)
       const call = `(${row.fn}${generic.has(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, i) => term(a, row.slots[i] as Slot)).join(" ")})`
-      const outcome = row.modelFailure === true ? "| some (.error (.model _)) => true" : row.leanError === true ? "| some (.ok _) => false | some _ => true" : `| some (.ok v) => decide (v = ${term(node, row.result)})`
+      const outcome = row.modelFailure === true ? "| some (.error (.model _)) => true" : row.leanError === true ? "| some (.ok _) => false | some _ => true" : row.result === "u" || row.result === "U" ? `| some (.ok v) => ${unionIs(node, row.result)}` : `| some (.ok v) => decide (v = ${term(node, row.result)})`
       if (row.modelFailure === true) expect(typeof node, `${row.fn}: Node renders ${String(node)}`).toBe("string")
       if (row.leanError === true) expect(node, `${row.fn}: Node returns a value`).not.toBeUndefined()
       return `-- ${row.fn}(${row.args.map((a) => (a === undefined ? "undefined" : Object.is(a, -0) ? "-0" : String(a))).join(", ")}) — Node: ${JSON.stringify(node)}${row.modelFailure === true ? " (the model fails: a fraction or an unsafe integer has no exact digits)" : row.leanError === true ? " (the faulting right operand runs: Lean is not .ok)" : ""}\n#guard (match ${call}.run with ${outcome} | _ => false)`
@@ -196,36 +231,33 @@ describe("ToBoolean and ToString on non-boolean, non-string values (T-P2-41)", (
 })
 
 describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` right operand (T-BLT-32)", () => {
-  it("a left operand that lands at a union result is refused TSL-E500, never emitted ill-typed (T-FLOW-32 review F1/F2)", async () => {
-    // `c && n` (`n: number`, `number | undefined`, ...): `c`'s flow site converts the falsy `false` to the result's `Sum`,
-    // which no test over a `Bool` reads; `n || s` / `c || n` (emitted on main as a `Sum` tested by `JsNum` / `Bool`
-    // patterns) likewise. Only the left operand's own Lean type or an `Option` of it is tested (`c && p`, `n || p`).
+  it("a left operand with no test over its value where it lands is refused TSL-E500, never emitted ill-typed (T-FLOW-32 review F1-F4)", async () => {
+    // `x || s` (both optional) lands `x` at `Option Sum` as an `Option` of an `Option` payload, and a union `x` of `x || b`
+    // is rebuilt into the wider union member by member: neither is its own Lean type, an `Option` of it, or the variant
+    // of its tag. Main emitted `x || s` ill-typed (a `Sum` tested by `JsNum` patterns).
     const rel = `${DIR}/no-carrier.ts`
     const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
     expect(outcomes.filter((o) => o.decl.startsWith(`v:${rel}#`) && o.status !== "extracted")).toEqual([])
     const translation = translate([program.modules.find((m) => m.path === rel) as TsirModule])
     const rows: ReadonlyArray<readonly [string, string, string, string]> = [
-      ["boolAndNum", "&&", "Bool", "Sum_NumberOrBoolean"],
-      ["boolAndStr", "&&", "Bool", "Sum_StringOrBoolean"],
-      ["boolAndOptNum", "&&", "Bool", "(Option "],
-      ["boolAndOptNumAnnotated", "&&", "Bool", "(Option "],
-      ["boolAndNumOrBool", "&&", "Bool", "Sum_NumberOrBoolean"],
-      ["numOrStr", "||", "TsLean.JsNum", "Sum_StringOrNumber"],
-      ["boolOrNum", "||", "Bool", "Sum_NumberOrBoolean"],
+      ["optOrOptStr", "||", "(Option TsLean.JsNum)", "(Option "],
+      ["unionOrBool", "||", "Sum_StringOrNumber", "Sum_StringOrNumberOrBoolean"],
     ]
     for (const [fn, op, own, at] of rows) {
       const o = translation.declarations.get(`v:${rel}#${fn}`)
       const verdict = o?.status === "refused" ? `${o.code} ${o.detail}` : `${o?.status}`
-      expect(verdict.startsWith(`TSL-E500 the left operand of \`${op}\` (\`${own}\`) lands at the result's \``), `${fn}: ${verdict}`).toBe(true)
-      expect(verdict, fn).toContain(at)
-      expect(verdict, fn).toMatch(/neither its own Lean type nor an `Option` of it: no single Lean carrier$/)
+      expect(verdict.startsWith(`TSL-E500 the left operand of \`${op}\` (\``), `${fn}: ${verdict}`).toBe(true)
+      const [left, landed] = verdict.split(" lands at the result's ")
+      expect(left, fn).toContain(own)
+      expect(landed, fn).toContain(at)
+      expect(verdict, fn).toMatch(/neither its own Lean type, an `Option` of it, nor a variant of a union: no single Lean carrier$/)
     }
   })
 
   it("emits every `||` and `&&` shape (T-FLOW-32), and the option-on-the-left controls exactly as on main", async () => {
     const { mod } = await fixture()
     const translation = translate([mod])
-    for (const fn of ["orIf", "orVal", "orCoal", "shortOr", "andIf", "andVal", "andCoal", "shortAnd", "numOrOpt", "strOrOpt", "zeroOrOpt"]) {
+    for (const fn of ["orIf", "orVal", "orCoal", "shortOr", "andIf", "andVal", "andCoal", "shortAnd", "numOrOpt", "strOrOpt", "zeroOrOpt", ...new Set(UNION_LANDED_ROWS.map((row) => row.fn))]) {
       const o = translation.declarations.get(`v:${REL}#${fn}`)
       expect(o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`).toBe(`${fn}: emitted`)
     }
