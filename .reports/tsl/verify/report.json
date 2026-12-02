@@ -18376,8 +18376,8 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.7",
-    "tsirSchemaVersion": "tsir/0.7"
+    "tsirProducedVersion": "tsir/0.8",
+    "tsirSchemaVersion": "tsir/0.8"
   },
   "steps": [
     {
@@ -18387,7 +18387,7 @@
       "step": "extract"
     },
     {
-      "detail": "50 modules (TSIR tsir/0.7, strict decoder), 277 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "50 modules (TSIR tsir/0.8, strict decoder), 277 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
