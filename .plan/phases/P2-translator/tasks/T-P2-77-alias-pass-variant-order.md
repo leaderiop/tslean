@@ -3,7 +3,7 @@ id: T-P2-77
 title: "A union alias collected before the union that has a nested field's record as a member maps that field to an anonymous record; the checker path later gives the variant record, so a function that narrows the alias gets a second same-shape union"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf36-impl-T-P2-77
 claimed_at: "2026-12-02T16:31:15Z"
 size: S
@@ -52,7 +52,7 @@ TSIR: `WUW.inner` refs the anonymous `Record_tagM-5e9246144bf4`; `wuVal`'s narro
 
 - [x] both orders agree with Node in the real Lean compiler, no synthesized second union — `pnpm vitest run packages/translate/test/alias-variant-order.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0 (full gate: train wf36-train-3)
 
 ## Out of scope
 
@@ -164,3 +164,7 @@ TSIR: `WUW.inner` refs the anonymous `Record_tagM-5e9246144bf4`; `wuVal`'s narro
 - baseline-only: n/a (no full run here; the train runs the full gate).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-02T21:40Z · wf36-train-3 · review → done
+- full gate: train wf36-train-3, `pnpm check` on stack top `06675dd3` (= this branch on `main` `feecd8a7`, no rebase needed, no regenerated artifact listed so R4 regenerated nothing) → exit 1, baseline-only: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests, plus 1 load flake: `packages/front/test/scale-sweep.test.ts` > "10,000 interfaces, each with an object literal of its record, are extracted within 20 s" took 20535 ms under load (loadavg 20-25 during the run). Re-run alone (§11 rule 10): passed, 10.6 s (loadavg 22.08 22.75 24.10); two more runs on the branch 10.99 s / 10.48 s, and with `main:packages/front/src/types.ts` 11.11 s / 11.29 s, so the branch does not slow it. Ratchet: 13883 tests, 0 other unexpected failures; vitest was the only failed step.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status done; merged by the train (§9.1).
