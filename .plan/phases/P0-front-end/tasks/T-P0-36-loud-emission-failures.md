@@ -3,9 +3,9 @@ id: T-P0-36
 title: "Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf36-impl-T-P0-36
+claimed_at: 2026-12-02T13:28:30Z
 size: M
 priority: normal
 depends_on: [T-P0-30]
@@ -30,7 +30,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
 evidence: []
-ccr: null
+ccr: CCR-EL-278
 ---
 
 # T-P0-36 — Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try

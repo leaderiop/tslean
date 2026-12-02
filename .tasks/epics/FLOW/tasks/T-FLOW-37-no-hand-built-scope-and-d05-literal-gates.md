@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-P6-08, T-P6-14]
+depends_on: [T-P6-08, T-P6-14, T-P0-36]
 human_gate: null
 touches:
   - "packages/translate/test/convert.test.ts"

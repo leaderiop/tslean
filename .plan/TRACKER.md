@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 77 |
-| `claimed` | 5 |
+| `todo` | 76 |
+| `claimed` | 6 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -87,7 +87,7 @@ Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-33](phases/P0-front-end/tasks/T-P0-33-throws-complete-walk.md) | Thrown-type analysis walks every expression position (if conditions, assignment values, loops, iterables, discriminants) | front | M | ★ | T-P0-30 |  | `done` | omp-front-33 |
 | [T-P0-34](phases/P0-front-end/tasks/T-P0-34-capture-read-after-write.md) | R-Capture read half: a closure over a local the enclosing function reassigns later (silently wrong today) | front | M | ★ | T-P0-30 |  | `done` | omp-front-34 |
 | [T-P0-35](phases/P0-front-end/tasks/T-P0-35-strict-equality-option-operands.md) | Strict equality with an optional operand: NaN (number \| undefined) and the remaining structural-equality audit | front | S | ★ | T-P0-30 |  | `done` | omp-front-34 |
-| [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `todo` | — |
+| [T-P0-36](phases/P0-front-end/tasks/T-P0-36-loud-emission-failures.md) | Extracted constructs whose Lean does not elaborate: parameter assignment, thrown string literal, zero-parameter external callback, return inside try | front | M |  | T-P0-30 |  | `claimed` | wf36-impl-T-P0-36 |
 | [T-P0-37](phases/P0-front-end/tasks/T-P0-37-null-undefined-conflation.md) | `T \| null \| undefined` maps to a single `none`: `null` and `undefined` are conflated (silently wrong meaning) | front | M | ★ | T-P0-35 |  | `done` | omp-front-37 |
 | [T-P0-38](phases/P0-front-end/tasks/T-P0-38-remaining-walks-total-visitor.md) | Move the remaining TSIR walks onto the total visitor (ownership params/exact, module effect summary): they skip `{name,value}` field records and condition positions | front | M | ★ | T-P0-33 |  | `done` | omp-front-38 |
 | [T-P0-39](phases/P0-front-end/tasks/T-P0-39-ownership-escape-and-throw-path-holes.md) | Ownership passes still miss two silent-wrong-meaning shapes: escape into a primitive-typed call (`arr.push(item)`) and a throw before the first mutation inside a loop | front | S | ★ | T-P0-38 |  | `done` | omp-front-39 |
