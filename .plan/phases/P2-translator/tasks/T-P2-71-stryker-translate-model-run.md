@@ -3,7 +3,7 @@ id: T-P2-71
 title: "Translate Stryker raise, area model-run: model-run.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf35-impl-T-P2-71
 claimed_at: 2026-12-02T05:23:11Z
 size: M
