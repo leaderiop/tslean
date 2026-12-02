@@ -3,7 +3,7 @@ id: T-OUT-EXIT
 title: "Close OUT: measure the exit gate, run the deletion check, verify test replacement, record the glossary terms"
 phase: OUT
 lane: process
-status: claimed
+status: in-progress
 owner: wf34-impl-T-OUT-EXIT
 claimed_at: 2026-12-02T01:41:41Z
 size: S
