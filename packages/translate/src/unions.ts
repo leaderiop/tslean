@@ -83,19 +83,41 @@ export function unionInductiveLines(names: LeanNames, union: UnionDecl, indent =
   ]
 }
 
+/** The first component of a Lean name as written (`«…»` quoted or plain), unquoted. */
+const headComponent = (name: string): string => (name.startsWith("«") ? name.slice(1, name.indexOf("»")) : name.split(".")[0]!)
+
+/** How the helpers spell names inside the union's own namespace (T-P2-79). `def Union_X.f` opens the namespace
+ * `Union_X`, where a bare identifier whose first component is one of the union's constructors resolves to that
+ * constructor: a variant tagged `v` turned the binder of `| .v v => some v` into the constructor, and tags `some`,
+ * `none`, `Option`, `TsLean` or the Lean root captured the names the helpers mention. `binder` is the first of `v`,
+ * `v'`, `v''`, … that no constructor spells; `rooted` prefixes `_root_.` exactly when the name's head is shadowed, so a
+ * union whose constructors shadow nothing keeps its text. */
+function helperScope(union: UnionDecl): { readonly binder: string; readonly rooted: (name: string) => string } {
+  const ctors = new Set(union.variants.map((v) => variantName(v.tag)))
+  let binder = "v"
+  while (ctors.has(binder)) binder += "'"
+  return { binder, rooted: (name) => (ctors.has(headComponent(name)) ? `_root_.${name}` : name) }
+}
+
 /** The helper definitions that follow the inductive (or its `mutual` block):
  * declared under the union's own name, every type they mention qualified. */
 export function unionHelperLines(names: LeanNames, union: UnionDecl): readonly string[] {
-  const name = unionRef(names, union)
+  const { binder, rooted } = helperScope(union)
+  const name = rooted(unionRef(names, union))
+  // A string tag's term is `(TsLean.JsString.…)`; a boolean tag's is already `_root_`-qualified.
+  const tsTagTerm = (tag: TsirTag): string => (typeof tag === "string" ? `(${rooted(tagTerm(tag).slice(1))}` : tagTerm(tag))
+  const option = rooted("Option")
+  const some = rooted("some") === "some" ? "some" : "_root_.Option.some"
+  const none = rooted("none") === "none" ? "none" : "_root_.Option.none"
   const lines: string[] = [
-    `def ${unionName(names, union)}.${tsTagSuffix} : ${name} → ${tagType(union)}`,
-    ...union.variants.map((v) => `  | .${ctorIdent(v.tag)} _ => ${tagTerm(v.tag)}`),
+    `def ${unionName(names, union)}.${tsTagSuffix} : ${name} → ${rooted(tagType(union))}`,
+    ...union.variants.map((v) => `  | .${ctorIdent(v.tag)} _ => ${tsTagTerm(v.tag)}`),
   ]
   for (const v of union.variants) {
     lines.push(
-      `def ${unionName(names, union)}.${asSuffix(v.tag)} : ${name} → Option ${names.ref(v.record, "record")}`,
-      `  | .${ctorIdent(v.tag)} v => some v`,
-      ...(union.variants.length > 1 ? ["  | _ => none"] : []),
+      `def ${unionName(names, union)}.${asSuffix(v.tag)} : ${name} → ${option} ${rooted(names.ref(v.record, "record"))}`,
+      `  | .${ctorIdent(v.tag)} ${binder} => ${some} ${binder}`,
+      ...(union.variants.length > 1 ? [`  | _ => ${none}`] : []),
     )
   }
   return lines
