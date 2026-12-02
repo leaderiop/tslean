@@ -3,7 +3,7 @@ id: T-P6-40
 title: "The frozen RETIRED census rows are pinned whole by a test (fields no rendered row shows can change silently today)"
 phase: P6
 lane: process
-status: in-progress
+status: review
 owner: wf33-impl-T-P6-40
 claimed_at: 2026-12-02T00:38:01Z
 size: S
@@ -28,8 +28,8 @@ T-P6-29 froze the last rows of luxon and compare-versions in a `RETIRED` constan
 
 ## Acceptance criteria
 
-- [ ] `npx vitest run tests/census-generality.test.ts` green
-- [ ] mutating any one field of `RETIRED`, including the unrendered ones, fails the test (cite 3 such mutations)
+- [x] `npx vitest run tests/census-generality.test.ts` green
+- [x] mutating any one field of `RETIRED`, including the unrendered ones, fails the test (cite 3 such mutations)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Handoff log
@@ -38,3 +38,19 @@ T-P6-29 froze the last rows of luxon and compare-versions in a `RETIRED` constan
 
 ### 2026-12-02 · orchestrator · created
 - From T-P6-29's review.
+
+### 2026-12-02T00:55Z · wf33-impl-T-P6-40 · in-progress → review
+- Did: `tests/census-generality.test.ts` gains one test, "is the census of 11abcc5b whole: every field of every row, the summary without its ranking, nothing added (T-P6-40)". It reads `census.json` at `11abcc5b` with `git show` (`execFileSync`) and asserts `RETIRED` `toStrictEqual` to `{ commit: "11abcc5b", censusVersion, retiredLibraries, summary, libraries }`. `summary` is the census summary minus `codeRanking`, `libraries` is the census rows whole, and `retiredLibraries` is the census library names that are not in `GENERALITY_GROUPS.scored` (D-13 §7). Because the equality is strict and covers the whole object, a changed, added or removed field at any depth fails.
+- Choice (git show, not a committed snapshot): the commit is the source of truth and cannot change. A snapshot would be a second copy that one edit could change together with `RETIRED`. `git show` reads only the local object store (no network), and this repo is not shallow (`git rev-parse --is-shallow-repository` → false). The commit is spelled in the test, not read from `RETIRED.commit`, so a mutated `commit` cannot move the source. Cost: a shallow clone without `11abcc5b` would fail this test. It is the only test of its kind, and the error names the missing object.
+- Scope note: because the test spawns `git`, rule (d) of `tests/vitest-projects.test.ts` required classifying it: one `SPAWNING_TESTS` entry in `vitest.config.ts`. Before the entry: `npx vitest run tests/vitest-projects.test.ts` → 1 failed, "tests/census-generality.test.ts (reaches a child-process API …): add it to SPAWNING_TESTS". §8 (owner decision 2026-12-01) makes a membership-only `SPAWNING_TESTS` change no touch and keeps it out of §7 exception (b), so `touches` is unchanged.
+- Acceptance:
+  - `npx vitest run tests/census-generality.test.ts` → exit 0, 37 passed (also `--project spawning`: 37 passed)
+  - mutations of `RETIRED` in `scripts/lib/census-generality.mjs`, each applied alone and reverted, every one killed by the new test: luxon `errorDiagnostics` 289→290; zod `unattributedDiagnostics` 0→1; compare-versions `project` `…/tsconfig.ts-lean.json`→`…/tsconfig.json`; luxon `translation.valueRate` 0.8462→0.8461; `summary.reexport` 21→22; `summary.refused` 561→560; `censusVersion` `/0`→`/1`; zod `problem` null→"x"; extra top-level field `extra: 1`; `retiredLibraries` + zod (the byte-for-byte test also fails); `summary.codeRanking: []` added. Control: with main's test file, luxon `errorDiagnostics` 289→290 → 36 passed (the mutation survives on main, as the task's Goal describes).
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): the diff touches no `scripts/**`, and its `vitest.config.ts` change is membership-only).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 603 tasks valid (2 warnings, active-overlap warnings of other tasks); no generator output can change (the diff is test and config only).
+- Pre-review gate: no `packages/<pkg>` in the diff, and no check-step input changes. Membership-only config change: `npx vitest run tests/vitest-projects.test.ts tests/census-generality.test.ts` → 2 files, 44 passed.
+- Implementer mutations (the new guard is the test): every one above, `mutation → killing test` = "is the census of 11abcc5b whole … (T-P6-40)". No survivors.
+- `git diff --stat main...HEAD`: the task file, `tests/census-generality.test.ts` (+30), `vitest.config.ts` (+1, `SPAWNING_TESTS` only). No tracker edits.
+- Load during the runs: `cat /proc/loadavg` 16.41 18.60 25.34.
+- Open: none.
+
