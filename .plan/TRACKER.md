@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 80 |
+| `todo` | 81 |
 | `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 258 |
 | `dropped` | 4 |
-| **total** | **346** |
+| **total** | **347** |
 
-Sizes: S = 133, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 133, M = 166, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -274,6 +274,7 @@ Sizes: S = 133, M = 165, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P3-14](phases/P3-ownership/tasks/T-P3-14-widening-flow-guard.md) | Guard the R-Exact widening check against drift from the translator's record conversions (`coerceValue` call sites) | front | S |  | T-P3-11 |  | `done` | claude-impl-p314 |
 | [T-P3-15](phases/P3-ownership/tasks/T-P3-15-non-record-structural-flow.md) | Refuse the structural flow of a non-record value (array, string, Map, function) into a declared record type | front | S |  | T-P3-11 |  | `done` | claude-impl-p315 |
 | [T-P3-16](phases/P3-ownership/tasks/T-P3-16-param-reassigned-to-allocation.md) | A parameter reassigned to an allocation and then written: refuse it (TSL-E300), never a pending parameter of a backward function | front | S |  | — |  | `done` | wf14-impl-T-P3-16 |
+| [T-P3-17](phases/P3-ownership/tasks/T-P3-17-external-modifies-contract.md) | External contracts: a `modifies`/`captures` clause on the TSIR external record, read by R-External and the backward function | front | M |  | T-P3-10 |  | `todo` | — |
 | [T-P3-EXIT](phases/P3-ownership/tasks/T-P3-EXIT-p3-exit.md) | P3 exit: refusal-precision sample, ADR-EL-012 Accepted | front | S |  | T-P3-07, T-P3-09, T-P2-EXIT, T-FLOW-EXIT, T-P3-16 |  | `todo` | — |
 
 ## P4 — Differential random testing (translation validation)
