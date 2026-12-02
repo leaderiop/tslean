@@ -28,6 +28,12 @@ const writer = ((f: TsirFunction): TsirFunction => ({
   effects: { ...f.effects, mutatesParams: ["l:o"] },
   ownership: { ownedLocals: ["l:o"], escapingLocals: [] },
 }) as unknown as TsirFunction)(functionOf(P, "writer", { params: { o: { k: "ref", decl: BOX } as TsirType }, result: { k: "void" }, body: [] }))
+/** A backward function over an array parameter: its post-state type is more than one token (`List …`). */
+const listWriter = ((f: TsirFunction): TsirFunction => ({
+  ...f,
+  effects: { ...f.effects, mutatesParams: ["l:xs"] },
+  ownership: { ownedLocals: ["l:xs"], escapingLocals: [] },
+}) as unknown as TsirFunction)(functionOf(P, "listWriter", { params: { xs: { k: "array", elem: NUM, readonly: false } as TsirType }, result: { k: "void" }, body: [] }))
 const constant = { id: `v:${P}#K`, name: "K", exported: true, type: NUM, value: { k: "lit", value: 1, type: NUM, span: SPAN }, span: SPAN } as unknown as TsirConst
 
 /** The scope of `decl` in a program of the types and `decl` alone (the speller hands out a declaration's names once,
@@ -67,6 +73,14 @@ describe("declarationScope derives every field from the program and the declarat
     const { s, lean } = scopeOf(writer)
     expect(s.backward).toEqual({ mutated: ["l:o"], errBase: "ε", postType: lean.ref(BOX), returns: true })
     expect(s.errName).toBe(`(ε × ${lean.ref(BOX)})`)
+  })
+
+  it("a backward function whose post-state type has a space: it is parenthesised in the pair", () => {
+    const { s } = scopeOf(listWriter)
+    // `leanType` spells the array `(List TsLean.JsNum)`; a post-state type with a space is parenthesised once more,
+    // exactly as `emitFunction` did before the constructor (byte-identical signatures).
+    expect(s.backward?.postType).toBe("((List TsLean.JsNum))")
+    expect(s.errName).toBe(`(ε × ${s.backward?.postType})`)
   })
 
   it("a module constant: ε, forward, a void result, its own flow sites", () => {
