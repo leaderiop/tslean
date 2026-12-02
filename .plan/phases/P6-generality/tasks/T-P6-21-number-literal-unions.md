@@ -3,7 +3,7 @@ id: T-P6-21
 title: "A union of number literal types (`0 | 1 | -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 \"non-string literal union has no enum form\""
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf36-impl-T-P6-21
 claimed_at: 2026-12-02T13:28:25Z
 size: S
