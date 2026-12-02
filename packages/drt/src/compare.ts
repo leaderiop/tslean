@@ -1,4 +1,4 @@
-import { fromJson, resolveShared } from "@ts-lean/tsir"
+import { fromJson, resolveShared, variantName } from "@ts-lean/tsir"
 import type { TslValue, TsirType, TsirTypeDecl, TypeTable } from "@ts-lean/tsir"
 
 /* T-P4-05 — the DRT comparator and classification (ADR-EL-014,
@@ -275,7 +275,7 @@ function cmp(node: TslValue, lean: TslValue, declared: TsirType | null, g: Guide
     case "variant": {
       const other = lean as typeof node
       if (node.tag !== other.tag) return `${path}: variant tag ${JSON.stringify(node.tag)} vs ${JSON.stringify(other.tag)}`
-      const variant = decl?.k === "union" ? decl.variants.find((v) => v.tag === node.tag) : undefined
+      const variant = decl?.k === "union" ? decl.variants.find((v) => variantName(v.tag) === node.tag) : undefined
       if (decl?.k === "union" && variant === undefined) return `${path}: variant tag ${JSON.stringify(node.tag)} is not declared by ${decl.name}`
       return cmp(node.value, other.value, variant === undefined ? null : { k: "ref", decl: variant.record }, g, `${path}<${node.tag}>`)
     }
@@ -485,7 +485,7 @@ export function undeclaredFields(x: unknown, ty: TsirType | null, types: TypeTab
       allowed = new Set(decl.fields.map((f) => f.name))
     } else if (decl?.k === "union") {
       const tag = o[decl.tagField]
-      const variant = typeof tag === "string" ? decl.variants.find((c) => c.tag === tag) : undefined
+      const variant = typeof tag === "string" || typeof tag === "boolean" ? decl.variants.find((c) => c.tag === tag) : undefined
       const rec = variant === undefined ? undefined : types.decl(variant.record)
       if (rec?.k !== "record") return
       fields = rec.fields
