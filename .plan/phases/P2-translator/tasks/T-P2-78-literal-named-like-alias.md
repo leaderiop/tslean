@@ -3,7 +3,7 @@ id: T-P2-78
 title: "A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf37-impl-T-P2-78
 claimed_at: 2026-12-02T23:05:49Z
 size: S
