@@ -3,7 +3,7 @@ id: T-P6-14
 title: "A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf33-impl-T-P6-14
 claimed_at: 2026-12-02T04:58:31Z
 size: M
@@ -169,3 +169,45 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
   - `tagEq` stays `_tag`-only; every other tag lowers through `eq` on the tag field, which the translator emits as the `tsTag` comparison (same Lean as `tagEq`).
   - A number literal is no tag (the TSIR union form carries strings and booleans): refused TSL-E103 naming it.
   - Touches amended (entry above).
+
+### 2026-12-02T09:30Z · wf33-rev-T-P6-14 · review → in-progress (changes requested)
+- Rebased onto main 5c61a995 (T-P3-10 merged meanwhile). One conflict: `spec/README.md` Change History. Both entries are kept, T-P3-10's CCR-EL-270 as 1.277 and this task's CCR-EL-277 renumbered 1.278, with Revision 1.278. `qadi.json` and `lower-panic.test.ts` merged automatically. R4 on the rebased tree: the TSIR goldens (51), the Lean corpus (138), the digest, the qadi census and the generality census were regenerated, and none of them changed. Digest claims part sha `91201aa9…` on main and on the branch.
+- Step 1 (diff vs deliverables, §7): the discriminant rule, the `tsir/0.8` boolean tags and the translator emission match the Instructions. The tracker diff is empty. Changed files are inside touches, plus the `SPAWNING_TESTS` membership-only hunk. The deviations are accepted: the schema bump (precedent T-P6-08), E500 for a non-chosen candidate, `tagEq` staying `_tag`-only, and number literals refused E103.
+- Step 2 (acceptance, rebased tree): the 5 new test files (front, translate, tsir, drt, cli DRT end to end) pass, 20/20. `gen-tsir-goldens --check`: 51 byte-identical. `gen-corpus-lean --check`: 138 byte-identical. `tsl-census --corpus generality --check`: exit 0.
+- Step 3, throwaway probes at the public interface (extract, translate, real Lean, not committed):
+  - A `success`-tagged union with `u.success === b`, a ternary, `const s: boolean = u.success`, `a.success === b.success` and `!== false`, plus a union whose conventional `type: string` does not qualify, so `ok` is chosen: 15 `#guard`s against hand-computed Node results all pass.
+  - A three-member union where `ok` repeats: `t` is chosen and an unnarrowed `u.ok` is refused E500.
+  - `u?.n` on `Shared | undefined` is refused E500.
+- Step 3, reviewer mutations. Run against the 6 new or affected test files, and survivors again against the whole package suite. Killed (11):
+  - candidate order reversed
+  - a number literal accepted as a tag
+  - the E500 guard removed
+  - `tsTag` always `JsString`
+  - decode puts the name back instead of the boolean
+  - `undeclaredFields` ignores boolean tags
+  - `validateUnionTags` not run on modules
+  - `variantRecordOf` string only
+  - failures dropped from the E103 detail
+  - the encode kind check removed
+  - test mutation: the Safe term swaps its constructor (the control and the rows fail)
+- Survivors (3), each also surviving the whole package suite:
+  - **M3**: `expr.ts`, the E500 guard ignores an option receiver (`unionOf(expr.obj.type, …)`). It is reachable: `u?.n` on `Shared | undefined` is emitted instead of refused, and Lean then fails with "Invalid field `n` … Union_Shared".
+  - **M9**: `convert.ts` `rebuildRecord`, `const kind = "str"` in place of the boolean case. It is reachable: `function toFlat(u: Safe) { if (u.success) { const r: { success: boolean; data: number } = u; return r.data } return 0 }` is emitted unmutated and refused TSL-E512 under the mutant.
+  - **M10**: `exact.ts` `tagOfRecord` string only. No probe showed an observable difference, and there is no test and no equivalence argument.
+- Step 4 (cheap gates, rebased tree), all exit 0:
+  - `pnpm typecheck:packages`
+  - `check-front-hygiene`: ok
+  - `check-plan`: 605 valid, warnings only for the stale trackers on the branch
+  - `check-registries`, `check-links`, `check-ccr`: 274/274
+  - `tests/vitest-projects.test.ts`: 7/7
+- Full gate not run: the verdict is changes requested (§9 step 5 runs only when approving).
+- Findings (to fix before the next review):
+  - [ ] F1 (§7 implementer mutations, survivor M3): add a test for the option-receiver branch of the new TSL-E500 guard in `packages/translate/src/expr.ts`, for example `u?.n` (or a non-chosen candidate through `?.`) on `U | undefined` refused TSL-E500 with the detail.
+  - [ ] F2 (§7, survivor M9): add a test for the boolean-tag case of `rebuildRecord` in `packages/translate/src/convert.ts`: a narrowed boolean-tagged variant converted into a record with a `success: boolean` slot (the `toFlat` shape above) is emitted and agrees with Node (a `#guard` row), so the mutant's TSL-E512 fails it.
+  - [ ] F3 (§7, survivor M10): cover the boolean branch of `tagOfRecord` in `packages/front/src/ownership/exact.ts` (a record of another declaration with `success: true` widened into a boolean-tagged union, where the chosen variant decides the finding), or record why the mutant is equivalent on every reachable input.
+  - [ ] F4 (spec): the new TSL-E500 trigger (a read of a non-discriminant property on an unnarrowed union value, or an option of one) is missing from the TSL-E500 trigger list in `spec/components/008-tsl-diagnostics.md`. Add it with an EL-COMP-008 revision citing CCR-EL-277, the way CCR-EL-243 completed the list, and add 008 to touches (§6.3).
+  - [ ] F5 (nit, optional): `validateUnionTags` gates boolean tags on `versionAtLeast(version, SCHEMA_VERSION)`. The next schema bump would then refuse a `tsir/0.8` document with a boolean tag, the same trap this task fixed for `typeofUnion` with `TSIR_0_7`. A fixed floor is safer.
+- Pre-existing defects, not this task's to fix (they reproduce with `_tag` on this tree through code paths the diff does not change); file them per §6 step 5:
+  - (a) narrowing through a property path, `o.inner._tag === "Ok" ? o.inner.data : o.z`, is emitted as a projection that does not elaborate ("Invalid field `data` … Union_Safe").
+  - (b) an optional-chain tag read, `u?._tag === "Ok"` on `U | undefined`, is emitted and fails with "Invalid field `_tag` … Option". The same holds for `u?.success === true`.
+- baseline-only: n/a (no full run).
