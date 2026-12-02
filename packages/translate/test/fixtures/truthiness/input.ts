@@ -65,7 +65,7 @@ export const shortOr = (c: boolean, x: number): boolean | undefined => c || (x +
 
 // T-FLOW-32: `c && p` is `p` when `c`, else `false` itself, which lands at the optional result (the left operand's flow
 // site); `p` is evaluated only when `c`. And `n || p` with a `number` `n` and a `number | undefined` result: `n` lands
-// at the result as `some n`, so it is tested at that type.
+// at the result as `some n`, so it is tested at that type; its payload at `n`'s own type (`0 || p` is typed `5 | undefined`).
 export function andIf(c: boolean, p: boolean | undefined): number {
   if (c && p) return 1
   return 0
@@ -75,3 +75,4 @@ export const andCoal = (c: boolean, p: boolean | undefined): boolean => (c && p)
 export const shortAnd = (c: boolean, x: number): boolean | undefined => c && (x + 0.5 > 1 ? true : undefined)
 export const numOrOpt = (n: number, p: number | undefined): number | undefined => n || p
 export const strOrOpt = (s: string, p: string | undefined): string | undefined => s || p
+export const zeroOrOpt = (p: 5 | undefined): 5 | undefined => 0 || p

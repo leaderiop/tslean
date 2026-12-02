@@ -81,6 +81,8 @@ const OPTION_BOOL_ROWS: readonly Row[] = [
 const LANDED_OR_ROWS: readonly Row[] = [
   ...[0, NaN, 3, -0, 0.5].flatMap((n) => [undefined, 0, 5].map((p): Row => ({ fn: "numOrOpt", args: [n, p], slots: "no", result: "o" }))),
   ...["", "a"].flatMap((v) => [undefined, "", "b"].map((p): Row => ({ fn: "strOrOpt", args: [v, p], slots: "st", result: "t" }))),
+  // The checker types `0 || p` as `5 | undefined`: the falsy `0` is never the result, whatever the result's payload says.
+  { fn: "zeroOrOpt", args: [undefined], slots: "o", result: "o" }, { fn: "zeroOrOpt", args: [5], slots: "o", result: "o" },
 ]
 
 const n2 = (fn: string, a: number, b: number): Row => ({ fn, args: [a, b], slots: "nn", result: "n" })
@@ -187,7 +189,7 @@ describe("`||` / `&&` with a `boolean` left operand and a `boolean | undefined` 
   it("emits every `||` and `&&` shape (T-FLOW-32), and the option-on-the-left controls exactly as on main", async () => {
     const { mod } = await fixture()
     const translation = translate([mod])
-    for (const fn of ["orIf", "orVal", "orCoal", "shortOr", "andIf", "andVal", "andCoal", "shortAnd", "numOrOpt", "strOrOpt"]) {
+    for (const fn of ["orIf", "orVal", "orCoal", "shortOr", "andIf", "andVal", "andCoal", "shortAnd", "numOrOpt", "strOrOpt", "zeroOrOpt"]) {
       const o = translation.declarations.get(`v:${REL}#${fn}`)
       expect(o?.status === "refused" ? `${fn}: ${o.code} ${o.detail}` : `${fn}: ${o?.status}`).toBe(`${fn}: emitted`)
     }
