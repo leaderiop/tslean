@@ -3,7 +3,7 @@ id: T-P6-08
 title: "Unions of primitive types (`string | number`, `string | boolean`) map to a Lean sum discriminated by `typeof`"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf33-impl-T-P6-08
 claimed_at: 2026-12-02T00:38:00Z
 size: M
@@ -197,3 +197,35 @@ Census rows (first example per library, `census.json` → `gaps[].examples`):
 - Next:
   - Reviewer: the diff touches schema.ts (exception (a)), so the solo full gate applies.
   - On rebase, re-run gen-tsir-goldens → gen-corpus-lean → digest, then both censuses.
+
+### 2026-12-02T02:55Z · wf33-rev-T-P6-08 · review → in-progress (changes requested)
+- Did: §9 steps 1–4 on branch head 1106e329 (base 2e511e64), from the task worktree. Diff read against Deliverables, Pitfalls, Out of scope and §7; tracker diff vs main empty; every changed path is in `touches` (vitest.config.ts: `SPAWNING_TESTS` entries only, §8). The solo full gate (§7 exception (a), schema.ts) was not run: the outcome is not approve.
+- Acceptance re-run (reviewer, clean tree):
+  - `npx vitest run packages/front/test/primitive-unions.test.ts packages/translate/test/primitive-unions.test.ts packages/drt/test/typeof-union-arbitrary.test.ts packages/tsir/test/typeof-union.test.ts` → exit 0, 29 passed.
+  - `npx vitest run packages/cli/test/drt-primitive-unions.test.ts` → exit 0, 2 passed (real oracle).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (TSL-C3 28/636).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `check-plan` exit 0 (5 warnings: stale trackers on the branch, and active overlaps, see F4); spec `check-registries`, `check-links`, `check-ccr` exit 0.
+- Throwaway probes at the public interface (extract → translate → real Lean `#guard`, not committed): cross-union `===` (`string|number` vs `string|boolean`), sub-union narrowing (`typeof x !== "boolean"` passed to a `string|number` parameter), widening into a 3-kind union, `x === 1` on `x?: string|number`, literal unions `"a" | 1`, enum members on both sides, `switch (typeof x)` with fallthrough and default, `typeof x === "object"`, `!x` on `number|boolean` (0, NaN, false), `!==` with NaN, a `for…of` over `(string|number)[]` — 24 guards, all agree with Node. Refused soundly: `y++` on `number|bigint` TSL-E215, `~x` TSL-E214, `Map<string|number,_>` TSL-E113, `Set` TSL-E313, `includes`/`indexOf` TSL-E304, `o[k]` TSL-E106, `==` TSL-E200.
+- Reviewer mutations (independent of the implementer's list), against the four new test files, widened where noted:
+  - R1 `typeofTerm` none tags swapped → killed (translate primitive-unions)
+  - R2 truthiness arms constant `true` → killed (translate)
+  - R3 front `groups.size < 2` → `< 1` → killed (front, 8 failed)
+  - R5 `value.ts` `valueTag` drops number → killed (tsir, drt)
+  - R8 `finiteRanks` typeofUnion → `undefined` → killed (drt)
+  - R15 field narrowing ignores the optional field → killed (translate)
+  - R17 sub-union rebuild uses the first kept constructor → killed (translate)
+  - R24 schema `members.length < 2` check dropped → killed (tsir)
+  - **R16 SURVIVED** (also against the whole translate suite, 1437 tests, plus front primitive-unions and cli drt-primitive-unions): `expr.ts` `typeofUnionEquality` `| none => pure false` → `| none => pure true`.
+  - **R18 SURVIVED**: `expr.ts` `if (lt.k === "option" && rt.k === "option") return refuse("TSL-E500", …)` removed. Probe: `bothOpt(x?: string|number, y?: string|number) { return x === y }` then emits and `bothOpt none none` returns `false` where Node returns `true` — a silent wrong value no test catches.
+  - **R22 SURVIVED**: `expr.ts` `narrow` `optionMember` branch disabled. Probe: `function f(x?: string|number) { if (typeof x === "number") return x; return -1 }` then fails to compile (`x_some : Sum_StringOrNumber` expected `JsNum`); no test reaches the branch.
+  - Equivalent / unreachable (accepted): R21 `intoTypeofUnion` `absent.length > 0` guard (members are primitives: no absent paths), R23 `typeofTerm` `none === "both"` (front refuses null+undefined TSL-E123), R26 `value.ts` encode bigint-form check (the bigint member's own encode refuses with the same reason).
+  - Survivor, quality only: R28 `arbitrary.ts` `slotsOf` typeofUnion visit removed (shrink positions; not soundness).
+  - Result: 15 run, 8 killed, 3 equivalent, 4 survivors (3 blocking).
+- Deviations judged: 1 accepted (forceType's E213 is T-P6-18; its shape is covered by `orderByKind`, reproduced); 2 accepted (bigint has no tsl-value/0 form, pinned); 3 accepted (conservative, reproduced via enums.ts); 4 accepted as behaviour but untested (F1, F2); 5 accepted; 6 and the unflagged overlap: F4; 7 accepted provisionally (claims part: only the report sha and step details; R4 regenerates after rebase).
+- Baseline-only: n/a (full gate not run).
+- Findings (changes requested):
+  - [ ] **F1 (soundness test gap, R18).** Pin the TSL-E500 refusal of `===` / `!==` between two optional values of which one holds a union of primitive members: add e.g. `bothOptional(x?: string | number, y?: string | number) { return x === y }` to the fixture and to `REFUSED` (or an outcome assertion) in `packages/translate/test/primitive-unions.test.ts`, so removing the guard fails a test.
+  - [ ] **F2 (soundness test gap, R16).** The present-vs-optional comparison (deviation 4, "emitted") has no row: add e.g. `optionalIsOne(x?: string | number) { return x === 1 }` (and a `!==` variant) with rows `undefined`, `1`, `"1"`, `NaN` to the Node-vs-Lean rows, and to `UNDER_TEST` of `packages/cli/test/drt-primitive-unions.test.ts`; flipping `| none => pure false` must fail.
+  - [ ] **F3 (test gap, R22).** A row for `typeof` narrowing of an optional LOCAL/parameter (`x?: string | number`, `if (typeof x === "number") return x`), through `narrow`'s `optionMember` branch; disabling it must fail (it currently only breaks Lean compilation of code no test emits).
+  - [ ] **F4 (PROTOCOL §3 rule 4 / §6.3, record only).** The 03:40Z amendment added `packages/front/test/externals-params.test.ts`, which is also in the touches of claimed T-P3-10 (check-plan V9 warning); it is an ordinary test file (neither append-only nor a regenerated artifact) and the amendment does not flag it. Record it next to the qadi.json flag so the orchestrator orders the two merges (the later one rebases and re-applies its hunk). The `qadi.json` overlap (T-P3-10, T-P6-38) is likewise outside the closed D-11 regenerated class; it stays an orchestrator decision.
+- Next: after F1–F3 (and the F4 note), the re-review runs the finding tests and R16/R18/R22 again, then §9 step 5 solo (schema.ts, §7 exception (a)): rebase, R4 (TSIR goldens → Lean corpus → digest, both censuses), full gate once, merge.
