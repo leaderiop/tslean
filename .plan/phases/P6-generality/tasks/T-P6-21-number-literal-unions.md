@@ -3,7 +3,7 @@ id: T-P6-21
 title: "A union of number literal types (`0 | 1 | -1`, the inferred return type of a comparator) maps to the number model instead of TSL-E103 \"non-string literal union has no enum form\""
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf36-impl-T-P6-21
 claimed_at: 2026-12-02T13:28:25Z
 size: S
@@ -32,7 +32,7 @@ ccr: null
 
 # T-P6-21 — A union of number literal types maps to the number model
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from a probe of generality library A: `TSL-E103` *non-string literal union has no enum form in v0*. Not in the census: masked by the first refusal of each comparator of compare-versions (the census counts a declaration's first refusal).
 > **Unblocks:** [T-P6-03a](T-P6-03a-generality-proofs-a.md), [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -70,12 +70,12 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 
 ## Acceptance criteria
 
-- [ ] an unannotated comparator returning `1`/`-1`/`0` extracts and translates; a mixed number/string literal union stays `TSL-E103` — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
-- [ ] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (regenerate per PROTOCOL §8 R1–R3 if a golden changes)
-- [ ] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
+- [x] an unannotated comparator returning `1`/`-1`/`0` extracts and translates; a mixed number/string literal union stays `TSL-E103` — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
+- [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0 (regenerate per PROTOCOL §8 R1–R3 if a golden changes)
+- [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -93,3 +93,40 @@ Evidence (scratch copy of compare-versions under `.tmp/`, `ts-lean extract --jso
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/number-literal-unions.test.ts`, `packages/front/test/fixtures/number-literal-unions/**`, `packages/front/test/types.test.ts`, `packages/front/test/union-capability.test.ts`; `packages/translate/test/**` → `packages/translate/test/number-literal-unions.test.ts`, `packages/translate/test/fixtures/number-literal-unions/**`
+
+### 2026-12-02T15:40Z · wf36-impl-T-P6-21 · in-progress → review
+- Did: `packages/front/src/types.ts` `mapUnion`: after the T-P6-08 `typeofUnion` step, a union whose members are all number literal types that are not TypeScript `enum` members (`numberLiteralMember`) maps to `{ k: "num" }` (a union with `number` in it is already `number` on the checker). `mapTypeofUnion`: a number group of more than one member (`"a" | 1 | 2`, `true | 1 | 2`) returns the existing TSL-E103 "non-string literal union has no enum form in v0" (Instruction 2). That is a behaviour change: before this, the nested `mapUnion` refused the group. Without this guard the group would now map to `number` inside a `typeofUnion`. Bigint literal unions keep the final TSL-E103 `1n | 2n` (literalValue has no bigint). New fixture `packages/front/test/fixtures/number-literal-unions/` (input.ts: comparator `compareNumbers` with no annotation, `compareSegments`, `descending` (unary minus), `isLess`, `signName` (switch with `case 0`/`case -1`), `isOne`, field `Ranked.rank`, array element, optional param, local `v: 2 | 4`, `0 | -0`, plus refused mixedString/mixedBoolean/bigLiterals; enums.ts: a collected numeric enum (TSL-E114) and an ambient `declare enum` (ambient.d.ts) that the refused-enum check does not know). Tests: `packages/front/test/number-literal-unions.test.ts` (5) and `packages/translate/test/number-literal-unions.test.ts` (3: every function translates; 33 Node rows as Lean `#guard`s through the real compiler; a control). The translate test is added to `SPAWNING_TESTS` (only that array changes, §8). No spec change, so no CCR: the spec 008 TSL-E103 row is generic and still accurate.
+- Acceptance:
+  - `npx vitest run packages/front/test/number-literal-unions.test.ts packages/translate/test/number-literal-unions.test.ts tests/vitest-projects.test.ts` → exit 0, 15 passed
+  - `node scripts/tsl-census.mjs --corpus generality` (run twice, byte-identical) then `--check` → exit 0. No declaration moves to extracted. Moves per library, first refusal code before → after:
+    - std-semver: difference, equals, notEquals, comparatorIntersects TSL-E303 → TSL-E217; greaterOrEqual, greaterThan, lessOrEqual, lessThan TSL-E212 → TSL-E217. The comparator callee now gets past its `0 | 1 | -1` result and is refused for another reason, so its callers report the dependency.
+    - tempo: fromMilliseconds TSL-E103 → TSL-E230.
+    - compare-versions (control): compareVersions TSL-E303 → TSL-E313. compareStrings stays TSL-E230 (destructuring). compareSegments stays TSL-E103: that is its `string | string[] | RegExpMatchArray` parameter (T-P6-22), not a number literal union.
+    - zod, luxon: no change.
+    - Census code totals: TSL-E103 36 → 35, TSL-E217 13 → 21, TSL-E303 5 → 1, TSL-E212 4 → 0, TSL-E230 42 → 43.
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` → exit 0, 51 goldens byte-identical (no golden changed)
+  - spec 008 not changed → the spec checks and CCR do not apply
+  - `pnpm check` → deferred to §9 step 5 (no §7 (a)/(b) exception: `vitest.config.ts` changes only by a `SPAWNING_TESTS` entry)
+  - check-step 88 `88-census-generality-fresh` → exit 0
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (only warning: stale tracker, expected on a branch); `npx vitest run tests/vitest-projects.test.ts` 7 passed.
+- Pre-review gate: `npx vitest run packages/front` exit 0, 115 files, 7493 tests; `npx vitest run packages/translate` exit 0, 116 files, 2056 tests. Check-steps, each run alone with the run() import form: 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0 (51 identical), 73-assumptions 0, 74-corpus-lean 0 (138 files identical), 75-lake-corpus 0, 88-census-generality-fresh 0.
+- Tree: 3871088418da46d768750af7c2998e471e60266d at a7f17bc9 + this entry; base main 9cdc93d2 (the claim)
+- Baseline-only: n/a (no implementer full run, §7)
+- Probes (implementer mutations; packages/front/src/types.ts, killing tests in number-literal-unions.test.ts / primitive-unions.test.ts):
+  - M1: remove the `rest.every(numberLiteralMember) → num` branch → killed by 3 front tests (comparator, positions, lowering)
+  - M2: drop the `enum` test in `numberLiteralMember` → killed by "a union of numeric enum members follows the enum's rules" (the ambient `remoteAOrB` extracts)
+  - M3: disable the mixed number-group guard in `mapTypeofUnion` → killed by "number literals mixed with another kind stay TSL-E103"
+  - M4: guard `group.length > 1` → `> 0` → killed by 3 primitive-unions tests
+  - M5: `typeof literalValue === "number"` → `!== undefined` → killed by 3 primitive-unions tests
+  - Survivors: none
+- Regenerated artifacts: `.reports/tsl/census/generality/{census.json,report.md}` changed (codes above). TSIR goldens and the Lean corpus are unchanged, so the corpus digest is unchanged (no R3).
+- Flakes: none. Load stayed at 28–70 throughout because of other wave agents.
+- Deviations:
+  1. Touches amended (§6.3), with no overlap with any active task:
+     - `packages/front/test/fixtures/adapter-async/input.ts`: the lower-panic sweep ("every contained read and certain wrap … reached") lost `async.ts:284` (`awaitedContextualType`) and `async.ts:159#2`. Their only reacher was `fee`'s `return units > 100 ? 5 : 1`, whose `5 | 1` now maps directly. The new `bigFee` (`5n : 1n` under `Promise<bigint>`) reaches them again. adapter-async.test.ts 56 passed.
+     - `packages/translate/test/tuples.test.ts`: `heterogeneousForOf` is now front-extracted. Its TSL-E103 came from the body's `1 | 2` conditional, not from the tuple. The translator refuses it TSL-E500 "`for…of` over a `tuple` value", the same as row 6's homogeneous case, so the row was moved to `where: "translator"`.
+     - `packages/translate/test/constant-initialiser-17.test.ts`: `COND_FRAC = (1 > 0 ? 0.5 : 2) + 1` is now extracted. The model run refuses it (frac), like `NULLISH_FRAC`, so it was added to `REFUSED_BY_RUN`.
+  2. Instruction 2 was followed literally (mixed number/other-kind literal unions stay refused). Mapping the number member of a `typeofUnion` to `number` would also be sound, but it is out of scope here (T-P6-08's surface). The guard keeps that surface unchanged.
+- Open: none filed. The Goal's corpus payoff is blocked elsewhere. compare-versions `compareStrings` is blocked by TSL-E230 (destructuring, T-P6-19) and `compareSegments` by its `string | string[]` parameter (T-P6-22). `0 | -0` is one literal `0` on the checker, so that Pitfall does not arise.
+- Next: reviewer runs §9. Its full gate ticks the `pnpm check` line.
+
