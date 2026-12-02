@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 78 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 264 |
+| `done` | 265 |
 | `dropped` | 4 |
 | **total** | **351** |
 
@@ -374,7 +374,7 @@ Sizes: S = 136, M = 167, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-08](phases/P6-generality/tasks/T-P6-08-primitive-unions.md) | Unions of primitive types (`string \| number`, `string \| boolean`) map to a Lean sum discriminated by `typeof` | front | M |  | T-P6-02 |  | `done` | wf33-impl-T-P6-08 |
 | [T-P6-09](phases/P6-generality/tasks/T-P6-09-class-member-kinds.md) | Class members beyond readonly fields and methods: constructors, accessors and field initialisers lower into the record+methods model | front | L |  | T-P6-02 |  | `todo` | — |
 | [T-P6-13](phases/P6-generality/tasks/T-P6-13-generic-type-declarations.md) | Generic type declarations (interfaces, type aliases) map by named instantiation at each use, instead of refusing the declaration | front | L |  | T-P6-02, T-P0-31 |  | `todo` | — |
-| [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `claimed` | wf33-impl-T-P6-14 |
+| [T-P6-14](phases/P6-generality/tasks/T-P6-14-literal-tag-unions.md) | A union of object types discriminated by any common literal-typed property (not only `_tag`/`kind`/`type`; string or boolean literals) maps to a tagged sum | front | M |  | T-P6-02 |  | `done` | wf36-impl-T-P6-14 |
 | [T-P6-15](phases/P6-generality/tasks/T-P6-15-conditional-types.md) | Conditional types resolve where the checker can resolve them (at concrete instantiations); a deferred conditional is refused, located, with its check type named | front | M |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-16](phases/P6-generality/tasks/T-P6-16-type-parameters-in-bodies.md) | A type parameter inside a type body maps through the instantiation's binding; an unbound one is refused at the use, naming the parameter and its generic | front | S |  | T-P6-02, T-P6-13 |  | `todo` | — |
 | [T-P6-17](phases/P6-generality/tasks/T-P6-17-error-constructors.md) | `new Error(msg)` / `new TypeError(msg)` (the ECMA-262 Error constructors) build a modelled error value, and a function that throws several of them has one thrown type | front | M |  | T-P6-02 |  | `todo` | — |
