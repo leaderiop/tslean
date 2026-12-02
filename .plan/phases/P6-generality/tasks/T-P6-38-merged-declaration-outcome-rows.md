@@ -3,7 +3,7 @@ id: T-P6-38
 title: "Merged and redeclared module declarations give several outcome rows with one id; then assert outcome ids unique program-wide"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf34-impl-T-P6-38
 claimed_at: 2026-12-02T01:41:40Z
 size: M
@@ -109,3 +109,11 @@ The last case is the worst: one id is both `extracted` and `refused`, and `close
 - baseline-only: n/a (no full gate run by the reviewer; the train records it).
 - Note (non-blocking): the stale comment at `scripts/tsl-census-e2e.mjs:103` ("they share the id `v:<m>#reexport`") is now false; worth fixing in the next task that touches that script.
 train: ready
+
+### 2026-12-02T04:20Z · wf34-train-1 · review → in-progress (changes requested, merge train wf34-train-1)
+- Train wf34-train-1 (§9.1) carried T-P6-38, T-P3-10, stacked by cherry-pick on `main` f9c7ed59 (this branch applied cleanly; stack top 25d16321). One full gate: `pnpm check` → exit 1. Failures: the 3 known `evaluate-decision.differential` tests (baseline) and **1 unexpected**: `packages/tsir/test/spread-calls.test.ts > no input-sized array is spread into a call in a package source (T-CHK-16, C09.14) > every call that still spreads an array is listed as bounded, and every listed call still exists` → `unlisted` = `["packages/front/src/lower/module.ts:383: Math.max(...spans.map((s) => s.end))"]`. Every other step of the gate was ok.
+- Bisect (targeted, `npx vitest run packages/tsir/test/spread-calls.test.ts`): `main` f9c7ed59 → 9 passed; prefix main + T-P6-38 (c5817053) → 1 failed / 8 passed (the same assertion). Deterministic, not a load flake; the guard predates this branch's base (T-CHK-16, 49e22c0d). The pre-review and pre-merge gates ran `packages/front` only; this guard lives in `packages/tsir`.
+- **Findings (checklist):**
+  - [ ] `oneRowPerDeclaration` (`packages/front/src/lower/module.ts`, merged span end) spreads an input-sized array into `Math.max`. Use the bounded-stack helper `maxOf` from `@ts-lean/tsir` (`packages/tsir/src/bulk.ts`, same Math.max semantics) or a loop, not a spread and not a new `BOUNDED` entry (the parts of one merged declaration are input-sized). Keep the mutation "M5 span end = first part's" killed.
+  - [ ] Re-run `npx vitest run packages/tsir/test/spread-calls.test.ts` and the pre-review gate (`npx vitest run packages/front`), then hand back for review; the branch then reboards a train.
+- full gate: train wf34-train-1, `pnpm check` exit 1 (1 unexpected failure above + 3 known baseline). baseline-only: no.
