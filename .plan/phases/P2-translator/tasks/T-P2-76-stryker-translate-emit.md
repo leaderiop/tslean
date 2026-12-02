@@ -148,3 +148,32 @@ ccr: null
 - Baseline-only: n/a (no full check by the implementer).
 - Flakes: none in vitest.
 - Open: none.
+
+### 2026-12-02T23:45Z · wf35-rev-T-P2-76 · review (approved (train))
+- Re-review after changes requested (§9 steps 1-4 on the new diff, finding-specific checks, pre-merge gate). Rebased onto main c50f9f72; applied cleanly. Since feecd8a7, main changed `packages/front/src/types.ts` and translate tests (T-P2-77) and plan files only; no file of the area's mutate list changed.
+- §9.1 diff: the task file and the 7 `packages/translate/test/mutation-emit-*.test.ts`, all inside `touches`. Tracker diff: empty. `git diff main...HEAD -- 'stryker.config.*'`: 0 lines. No `vitest.config.*` change. No spawn/execa/child_process/execFile and no `.only`/`.skip` in the new files. Deviations: none new; the two earlier ones stay accepted.
+- Finding 1 (rebase break): fixed. The c0b3ebe5 hunk is the one expectation `(p10 : (Unit → TsLean.JsResult ε TsLean.JsNum))`, which matches `externals.ts` `generalisedType` `fn` arm on main.
+- Finding 2 (stale sources): fixed. Checked the cited report `.reports/tmp/stryker/translate/mutation.json` (worktree, 23:02) myself:
+  - counts: Killed 2305, Timeout 41 (27 `Hit limit reached`, 14 no reason), Survived 109, NoCoverage 2, Ignored 178; per file externals 146 K / 10 S, unions 85 K / 1 T / 2 S / 10 I. Standard score 95.48. These match the implementer's handoff.
+  - every one of the 11 files' `source` in the report is byte-equal to the file on the rebased tree (main c50f9f72).
+  - enumeration complete: a fresh `@stryker-mutator/instrumenter` 10.1.1 pass over each file gives the same mutant count as the report (402, 691, 345, 251, 147, 308, 156, 204, 98, 12, 21 = 2635).
+  - strict full-denominator score (D-15 Decision 8: Ignored, no-reason Timeouts and unregistered equivalents undetected): (2305 + 27) / 2635 = **88.50**, ≥ 80.
+- Acceptance re-run (rebased tree):
+  - the narrowed run exits 0: not re-run (a 2 h+ Stryker run under load 24-35); verified from the report as above (sources byte-equal, enumeration complete, counts and score). Ticked line stands.
+  - `npx vitest run packages/translate`: exit 0, 126 files, 2397 passed (load 28.08 32.30 34.88).
+  - `git diff main...HEAD -- 'stryker.config.*'`: empty.
+  - `pnpm check` exits 0: left to the merge train (§9.1).
+- Reviewer probes (§9.3), by-hand source mutations, each against `npx vitest run packages/translate/test/mutation-emit`:
+  - unions.ts `tagType` `=== "boolean"` → `!==`: killed (mutation-emit-types "the helpers: tsTag over every constructor…").
+  - externals.ts `fn` arm `["Unit"]` → `[]`: killed (mutation-emit-shapes "spells literals by their carrier…").
+  - externals.ts `params.length === 0` → `!== 0`: killed (2 tests in mutation-emit-shapes).
+  - types.ts literal `typeof … === "number"` → `"bigint"`: killed (mutation-emit-types `{"k":"lit","value":1} → TsLean.JsNum`).
+  - library-args.ts `rest === true` → `!== true`: killed (2 tests in mutation-emit-types).
+  - survivor consistency: externals.ts:115 `!found.has(…)` → `true` (a reported Survived mutant): 332 passed, consistent with the report.
+  - not killed by the new files, not blocking: unions.ts `rooted` conditional dropped (Stryker generates no mutant there; the report's only line-97 mutant is killed by union-tag-binder.test.ts) and `tagTerm` `_root_.Bool.` → `Bool.` (not a Stryker mutant; the report's line-62 mutants are killed by literal-tag-unions.test.ts).
+- Cheap gates (rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (636 tasks valid, 1 warning: stale tracker, expected on a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` exit 0, 39 passed.
+- Pre-merge gate: whole `packages/translate` suite green (above). Check-steps: none apply (tests only, no generator input). R4: no regenerated artifact listed; none changed.
+- D-15 note (conflict reported to the orchestrator): D-15 ("Consequences") says the amendment for claimed T-P2-76 is delivered through its next spawned agent and that §9 review checks it is present. No amendment text was delivered to the implementer or to this review, and the task file carries none, so this task merges under its **old** acceptance. Per T-P2-107 instruction 2, T-P2-107 must recompute it: strict score 88.50 from the report above, but the score rests on cross-commit incremental reuse (2268 of 2635 results reused, base c5104ea2 → feecd8a7, with `externals.ts`/`unions.ts` changed), which D-15 Decision 7 does not permit, so T-P2-107's follow-up (cold run) applies.
+- baseline-only: n/a (no full gate here; the train runs it).
+- Verdict: approved (train).
+train: ready
