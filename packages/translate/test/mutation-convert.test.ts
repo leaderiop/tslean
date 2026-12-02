@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { DeclFlows, FlowSite, TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
-import { applyConversion, conversion, declaredIndexKeepsOption, keptIndexConversion, leanKey, restMarks, siteOf } from "../src/convert.ts"
+import { applyConversion, conversion, declaredIndexKeepsOption, keptIndexConversion, leanKey, restMarks, siteOf, spreadReadAt } from "../src/convert.ts"
 import type { Conversion, ConversionSite } from "../src/convert.ts"
 import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
 import { ident } from "../src/leandoc.ts"
@@ -504,5 +504,139 @@ describe("siteOf indexes a declaration's sites once", () => {
     const later: DeclFlows = { sites: [site(value, NUM, "later")], opaque: [], targetOf: () => undefined }
     expect(siteOf(later, value)?.path).toBe("later")
     expect(siteOf(flows, value)).toBe(first)
+  })
+})
+
+describe("the depth bound holds through every step of the catalogue (MAX_DEPTH)", () => {
+  /** `n` array levels around `t`. The record rebuild sits at depth `n`, its fields at `n + 1`: 15 levels plan, 16 do not. */
+  const nest = (n: number, t: TsirType): TsirType => (n === 0 ? t : array(nest(n - 1, t)))
+  const STEPS: readonly (readonly [string, TsirType, TsirType])[] = [
+    ["option → option", option(nest(15, R("Src"))), option(nest(15, R("Dst")))],
+    ["a value → an option", nest(15, R("Src")), option(nest(15, R("Dst")))],
+    ["a function parameter", fn([nest(15, R("Dst"))], NUM), fn([nest(15, R("Src"))], NUM)],
+    ["a function result", fn([], nest(15, R("Src"))), fn([], nest(15, R("Dst")))],
+    ["a rest function's result", fn([array(NUM)], nest(15, R("Src")), true), fn([array(NUM)], nest(15, R("Dst")), true)],
+    ["a rest function's packed argument", fn([array(nest(15, R("Dst")))], NUM, true), fn([nest(15, R("Src"))], NUM)],
+  ]
+  it.each(STEPS)("%s counts one level: one more than 15 array levels is refused", (_step, from, to) => {
+    expect(conversion(from, to, SITE, scope())).toBeInstanceOf(TranslatorRefusal)
+  })
+
+  it("the same steps over 14 array levels convert", () => {
+    const s = scope()
+    expect(conversion(option(nest(14, R("Src"))), option(nest(14, R("Dst"))), SITE, s)).toMatchObject({ k: "term" })
+    expect(conversion(fn([], nest(14, R("Src"))), fn([], nest(14, R("Dst"))), SITE, s)).toMatchObject({ k: "term" })
+    expect(conversion(fn([array(nest(14, R("Dst")))], NUM, true), fn([nest(14, R("Src"))], NUM), SITE, s)).toMatchObject({ k: "term" })
+  })
+
+  it("a member constructor of a union of primitive members is one level: 15 arrays of strings convert, 16 do not", () => {
+    const s = scope()
+    expect(conversion(nest(15, STR), nest(15, R("SN")), SITE, s)).toMatchObject({ k: "term" })
+    expect(conversion(nest(16, STR), nest(16, R("SN")), SITE, s)).toBeInstanceOf(TranslatorRefusal)
+    expect(conversion(nest(15, R("SN")), nest(15, R("SNB")), SITE, s)).toMatchObject({ k: "term" })
+    expect(conversion(nest(16, R("SN")), nest(16, R("SNB")), SITE, s)).toBeInstanceOf(TranslatorRefusal)
+  })
+})
+
+describe("a function value inside a rest conversion lands at the Lean type of its place (calling)", () => {
+  it("a rest function's result that is a shorter function is adapted to the slot's result arity", () => {
+    expect(show(fn([array(NUM)], fn([NUM], NUM), true), fn([array(NUM)], fn([NUM, NUM], NUM), true))).toBe("(fun p_1 => v p_1 >>= fun r_2 => pure (fun p_3 p_4 => r_2 p_3))")
+  })
+
+  it("a function the slot passes to a rest value's fixed parameter is adapted to that parameter's arity", () => {
+    expect(show(fn([fn([NUM, NUM], NUM), array(NUM)], NUM, true), fn([fn([NUM], NUM)], NUM))).toBe("(fun p_1 => v (fun p_2 p_3 => p_1 p_2) [])")
+  })
+})
+
+describe("an inner identity is the identity, where the outer Lean type is unknown (a record with no Lean carrier)", () => {
+  const BOTH_NULL = option(R("Both"), "null")
+  it("option → option, array → array, and a rest function over them", () => {
+    const s = scope()
+    expect(leanKey(BOTH_NULL, s)).toBeUndefined()
+    expect(conversion(BOTH_NULL, option(R("Both")), SITE, s)).toEqual({ k: "identity" })
+    expect(conversion(array(BOTH_NULL), array(option(R("Both"))), SITE, s)).toEqual({ k: "identity" })
+    expect(conversion(fn([NUM, array(BOTH_NULL)], NUM, true), fn([NUM, array(option(R("Both")))], NUM, true), SITE, s)).toEqual({ k: "identity" })
+  })
+
+  it("a rest function over them with a fixed parameter that converts, or an extra fixed slot parameter, is not the identity", () => {
+    const s = scope()
+    expect(show(fn([NUM, R("Dst"), array(BOTH_NULL)], NUM, true), fn([NUM, R("Src"), array(option(R("Both")))], NUM, true), SITE, s)).toBe(
+      `(fun p_1 p_2 p_3 => v p_1 (let x := p_2; ({ a := x.a, note := none } : ${NS}.Record_Dst)) p_3)`,
+    )
+    expect(show(fn([array(BOTH_NULL)], NUM, true), fn([option(R("Both")), array(option(R("Both")))], NUM, true), SITE, scope())).toBe("(fun p_1 p_2 => v (_root_.List.append [p_1] p_2))")
+    expect(show(fn([array(BOTH_NULL)], R("Src"), true), fn([array(option(R("Both")))], R("Dst"), true), SITE, scope())).toBe(
+      `(fun p_1 => v p_1 >>= fun r_2 => pure (let x := r_2; ({ a := x.a, note := none } : ${NS}.Record_Dst)))`,
+    )
+  })
+
+  it("`readonly` is no part of a type's identity, even where the Lean type is unknown", () => {
+    const BOTH = { k: "option", some: NUM, none: "both" } as TsirType
+    expect(conversion({ k: "tuple", elems: [BOTH], readonly: true } as TsirType, tuple(BOTH), SITE, scope())).toEqual({ k: "identity" })
+  })
+})
+
+describe("the tag a record has, for a union target (tagOfRecord)", () => {
+  const types = [
+    ...TYPES,
+    // a record whose FIRST field is a string literal, but not the union's discriminant
+    rec("FirstLit", [["kind", lit("A")]]),
+    // a record whose discriminant is a number literal, and which is the variant record of another union
+    rec("Weird", [["_tag", lit(1)]]),
+    union("NumTagged", [["A", "Weird"]]),
+  ]
+  it("only the discriminant field is read, and only a string literal there is a tag", () => {
+    expect(show(R("FirstLit"), R("Tag"), SITE, scope(types))).toBe(refused("FirstLit", "Tag"))
+    expect(show(R("RNoTag"), R("Tag"), SITE, scope(types))).toBe(refused("RNoTag", "Tag"))
+  })
+
+  it("a record whose discriminant is no string literal takes the tag it has as the variant record of a union", () => {
+    expect(show(R("Weird"), R("Tag"), SITE, scope(types))).toBe(`(${NS}.Union_Tag.A (let x := v; ({ note := none } : ${NS}.Record_VarA)))`)
+  })
+
+  it("a variant record into a declaration that is neither a record nor a union has no conversion", () => {
+    expect(show(R("VarA"), R("Color"))).toBe(refused("VarA", "Color"))
+  })
+})
+
+describe("the projection at a cast reads the arm by the target's own variant first, then by the discriminant it holds", () => {
+  const types = [
+    ...TYPES,
+    // X is the variant `A` of another union, and holds the discriminant `B` of Tag
+    rec("X", [["_tag", lit("B")], ["other", NUM, true]]),
+    union("Other2", [["A", "X"]]),
+    // Z is the variant `C` of Tag3 (its own variant), and holds the discriminant `B`
+    rec("Z", [["_tag", lit("B")]]),
+    union("Tag3", [["C", "Z"], ["B", "VarB"]]),
+  ]
+  it("a record that is another union's variant is projected by the discriminant it holds", () => {
+    const s = scope(types)
+    expect(show(R("Tag"), R("X"), CAST, s)).toBe(`let nonNull_1 ← (${NS}.Union_Tag.tsAs_B v)${GETDM}\n(let x := nonNull_1; ({ _tag := (TsLean.JsString.ofUtf16 "B"), other := x.other } : ${NS}.Record_X))`)
+  })
+
+  it("the union's own arm record is projected by its own variant, whatever discriminant it holds", () => {
+    const s = scope(types)
+    expect(conversion(R("Tag3"), R("Z"), CAST, s)).toEqual({ k: "project", asFn: `${NS}.Union_Tag3.tsAs_C`, then: { k: "identity" }, absent: [] })
+  })
+
+  it("a cast from a value that is no union, or to a declaration that does not exist, is refused, never a crash", () => {
+    expect(show(NUM, R("Src"), CAST)).toBe(refused("num", "Src", "self at body[0].value.arg"))
+    expect(show(R("Tag"), ref("t:nowhere.ts#X"), CAST)).toBe(refused("Tag", "t:nowhere.ts#X", "self at body[0].value.arg"))
+  })
+
+  it("the member projection of `x as string` carries no absent path, as a plain projection and after the unwrap", () => {
+    const s = scope()
+    const asFn = `${NS}.Sum_SNB.tsAs_string`
+    expect(conversion(R("SNB"), STR, CAST, s)).toEqual({ k: "project", asFn, then: { k: "identity" }, absent: [] })
+    expect(conversion(option(R("SNB")), STR, CAST, s)).toEqual({ k: "unwrap", then: { k: "project", asFn, then: { k: "identity" }, absent: [] }, absent: [] })
+  })
+})
+
+describe("a spread field whose rebuild fills several fields with none (spreadReadAt)", () => {
+  it("is refused, naming every absent path, comma-separated", () => {
+    const types = [...TYPES, rec("Wide", [["a", NUM], ["note", STR, true], ["extra", NUM, true]])]
+    const field = (name: string, type: TsirType) => ({ name, type, optional: false })
+    expect(() => spreadReadAt("s.inner", field("inner", R("Src")), field("inner", R("Wide")), scope(types))).toThrow(
+      "slot at sources.spread.inner: the spread's field converts through a position nothing checks for an excess key (note, extra)",
+    )
   })
 })

@@ -364,3 +364,107 @@ describe("a module whose Lean module is another module's codec namespace (codecC
     expect(problemsOf([pCodec, holder, aCodec, other]).map((p) => p.module)).toEqual(["a/codec.ts", "p/codec.ts"])
   })
 })
+
+describe("the block's structure on further shapes (codecBlock)", () => {
+  const encLines = (block: readonly string[]): readonly string[] => block.filter((l) => /^\s*(partial )?def /.test(l)).map((l) => l.trim())
+
+  it("a module that declares no record or union has no block at all", () => {
+    const types = [{ k: "enum", id: id("E"), name: "E", members: ["x"] } as unknown as TsirTypeDecl]
+    const { view, mod } = viewOf(types)
+    expect(codecBlock(mod, view)).toEqual([])
+  })
+
+  it("two records that refer to each other are one mutual block of partial defs, listed in declaration order", () => {
+    for (const types of [
+      [rec("A", [["b", R("B"), true]]), rec("B", [["a", R("A"), true]])],
+      [rec("B", [["a", R("A"), true]]), rec("A", [["b", R("B"), true]])],
+    ]) {
+      const { view, mod } = viewOf(types)
+      const block = codecBlock(mod, view)
+      const first = types[0]!.name
+      const second = types[1]!.name
+      expect(block.filter((l) => l.trim() === "mutual")).toHaveLength(1)
+      expect(block.filter((l) => l.trim() === "end")).toHaveLength(1)
+      expect(encLines(block).map((l) => l.split(" ").slice(0, 3).join(" "))).toEqual([
+        `partial def enc_Record_${first}`,
+        `partial def dec_Record_${first}`,
+        `partial def enc_Record_${second}`,
+        `partial def dec_Record_${second}`,
+      ])
+    }
+  })
+
+  it("a reference to a declaration the program does not have is skipped, and the record that holds it is a note", () => {
+    const types = [rec("Dangling", [["x", R("Missing")]]), rec("Ok", [["n", NUM]])]
+    const { view, mod } = viewOf(types)
+    const block = codecBlock(mod, view)
+    expect(block.filter((l) => l.startsWith("  -- no codec for ")).map((l) => l.split(":")[0])).toEqual(["  -- no codec for Dangling"])
+    expect(encLines(block).map((l) => l.split(" ")[1])).toEqual(["enc_Record_Ok", "dec_Record_Ok"])
+  })
+
+  it("a union whose variant record is structural uses that record's structural encoder in its own", () => {
+    const types = [rec("WA", [["n", NUM]]), union("W", "kind", [["A", "WA"]]), rec("VB", [["w", R("W")]]), union("V", "type", [["B", "VB"]])]
+    const { view, mod } = viewOf(types)
+    const block = codecBlock(mod, view)
+    expect(block).toContain(`    | .B r => ${O}.encTagged "type" "B" (${C}.encS_Record_VB r)`)
+    expect(block).toContain(`    | .B r => TsLean.TslValue.variant "B" (${C}.enc_Record_VB r)`)
+  })
+
+  it("a refused record that holds a union is not structural (it has no encoder at all)", () => {
+    const types = [rec("UA", [["a", NUM]]), union("U", "kind", [["A", "UA"]]), rec("OddU", [["\uD800", NUM], ["u", R("U")]])]
+    const { view } = viewOf(types)
+    expect(view.refused.has(id("OddU"))).toBe(true)
+    expect([...view.structural]).toEqual([id("U")])
+  })
+
+  it("a typeofUnion form whose declaration is unknown is an internal error", () => {
+    const { view } = viewOf()
+    expect(() => leanEncoder({ k: "typeofUnion", decl: id("Nope"), members: [] } as unknown as ValueForm, view)).toThrow(`ts-lean internal error: ${id("Nope")} is not a typeofUnion declaration`)
+  })
+
+  it("the codec names a block defines are its def lines, never a word inside a line (a union tag spelled `q def zz r`)", () => {
+    const holder = moduleOf("p.ts", { types: [rec("UA", [["a", NUM]]), union("U", "kind", [["q def zz r", "UA"]])] })
+    const codecModule = moduleOf("p/codec.ts", { functions: [functionOf("p/codec.ts", "zz", { result: NUM, body: [] })] })
+    const program = indexProgram([holder, codecModule])
+    const view = codecView(program, leanNames(program, DEFAULT_LEAN_ROOT))
+    expect(codecBlock(holder, view).some((l) => l.includes('"q def zz r"'))).toBe(true)
+    expect(codecClashProblems(program, view, new Set())).toEqual([])
+  })
+})
+
+/** The codec the renderer reads is `ValueCodec` (`@ts-lean/tsir`); these cases hand it a codec that answers differently from
+ * the declarations, to pin what the renderer does with each answer rather than what today's codec happens to give. */
+describe("the renderer reads the codec's forms, never re-derives them", () => {
+  function withCodec(types: readonly TsirTypeDecl[], patch: (codec: CodecView["codec"]) => Partial<CodecView["codec"]>): CodecView {
+    const mod = moduleOf("p.ts", { types })
+    const program = indexProgram([mod])
+    const codec = program.facts.codec
+    const patched = Object.assign(Object.create(codec) as object, patch(codec)) as CodecView["codec"]
+    const fake = { ...program, facts: { ...program.facts, codec: patched } } as typeof program
+    return codecView(fake, leanNames(program, DEFAULT_LEAN_ROOT))
+  }
+
+  it("an error that is not a codec refusal is not swallowed into a refusal", () => {
+    const types = [rec("R", [["n", NUM]])]
+    expect(() => withCodec(types, (codec) => ({ recordForm: (decl) => (decl === id("R") ? { form: { k: "record", decl }, fields: [{ name: "n", optional: false, form: { k: "record", decl: "bogus" } as never }] } : codec.recordForm(decl)) }))).toThrow(
+      "ts-lean internal error: bogus is not a declaration id",
+    )
+  })
+
+  it("a union form whose variant names no declaration, or a declaration that is not a record, is refused", () => {
+    const types = [rec("UA", [["a", NUM]]), union("U", "kind", [["A", "UA"]]), { k: "enum", id: id("E"), name: "E", members: ["x"] } as unknown as TsirTypeDecl]
+    for (const record of [id("Missing"), id("E")]) {
+      const view = withCodec(types, (codec) => ({ unionForm: (decl) => (decl === id("U") ? { form: { k: "union", decl }, tagField: "kind", variants: [{ tag: "A", record: record as never }] } : codec.unionForm(decl)) }))
+      expect(view.refused.get(id("U"))).toBe(FORM_REFUSALS.noDeclaration(record))
+    }
+  })
+
+  it("the structural encoder's tag field is the union form's, the declaration's only when the form names none", () => {
+    const types = [rec("UA", [["a", NUM]]), union("U", "kind", [["A", "UA"]])]
+    const mod = moduleOf("p.ts", { types })
+    for (const [tagField, expected] of [["shape", "shape"], [undefined, "kind"]] as const) {
+      const view = withCodec(types, (codec) => ({ unionForm: (decl) => ({ ...codec.unionForm(decl), tagField }) as ReturnType<typeof codec.unionForm> }))
+      expect(codecBlock(mod, view)).toContain(`    | .A r => ${O}.encTagged "${expected}" "A" (${C}.enc_Record_UA r)`)
+    }
+  })
+})
