@@ -3,9 +3,9 @@ id: T-P6-18
 title: "The ES global functions `parseInt`, `parseFloat`, `isNaN`, `isFinite` and the primitive conversion calls `String(x)`, `Number(x)`, `Boolean(x)` get built-in catalogue rows (TSL-E213 \"names an ambient declaration\" today)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf36-impl-T-P6-18
+claimed_at: 2026-12-02T16:31:46Z
 size: M
 priority: normal
 depends_on: [T-P6-02]
