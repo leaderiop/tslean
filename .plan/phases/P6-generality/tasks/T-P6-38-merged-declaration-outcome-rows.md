@@ -3,7 +3,7 @@ id: T-P6-38
 title: "Merged and redeclared module declarations give several outcome rows with one id; then assert outcome ids unique program-wide"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf34-impl-T-P6-38
 claimed_at: 2026-12-02T01:41:40Z
 size: M
@@ -64,7 +64,7 @@ The last case is the worst: one id is both `extracted` and `refused`, and `close
 - [x] `npx vitest run packages/front/test/merged-declaration-outcome.test.ts` → exit 0, and fails on main
 - [x] the uniqueness check is mutation-killed (removing it fails a test)
 - [x] `gen-tsir-goldens.mjs --check`, `gen-corpus-lean.mjs --check`, check-steps 71-census-freshness and 88 → pass
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -138,3 +138,9 @@ train: ready
 - Pre-merge gate (rebased tree, load 17-22 after waiting out a 38 peak): `npx vitest run packages/front` → 0, 111 files, 7372 passed; `npx vitest run packages/tsir` (the guard's package) → 0, 29 files, 1887 passed. Check-steps one at a time (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step …`): 71-census-freshness 0, 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 88-census-generality-fresh 0. R4: the task lists no regenerated artifact; goldens/corpus byte-identical.
 - baseline-only: n/a (no full gate run by the reviewer; the train records it).
 train: ready
+
+### 2026-12-02T05:40Z · wf34-train-2 · review → done (merge train wf34-train-2)
+- Train wf34-train-2 (§9.1) carried T-P6-38 alone; boarded on `main` 37245440 (branch head fbc8c564, `train: ready` verified). Stacked by cherry-pick of f9c7ed59..fbc8c564 onto 37245440: applied cleanly (stack top 6028d7d8). R4: the task lists no regenerated artifact; nothing regenerated.
+- One full gate on 6028d7d8 (detached, load 6-94 during the run): `pnpm check` → exit 0, "run-check: all steps passed"; vitest 3 failed / 13026 passed (380 files), the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE tests. baseline-only: yes.
+- Main moved during the gate: bac36ac8 (plan(claim) T-P6-14; task files and both trackers only, no package or script). Per §9 step 3 the stack was rebased onto bac36ac8 (clean, top 6f17ff88) and the only affected check re-run: `node scripts/check-plan.mjs` → exit 0 (605 tasks valid; warnings: stale tracker on a branch by design, T-P3-10/T-P6-14 spec/README.md overlap, append-only).
+- full gate: train wf34-train-2, `pnpm check` exit 0 (baseline-only: the 3 known evaluate-decision.differential failures). Ticks "`pnpm check` exits 0". Status done.
