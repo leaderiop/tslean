@@ -3,7 +3,7 @@ id: T-P2-79
 title: "A union variant whose tag is `v` makes the emitted narrowing `| .v v => some v` fail to elaborate: the pattern variable `v` resolves to the constructor `v` of the union's own namespace"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf36-impl-T-P2-79
 claimed_at: "2026-12-02T13:28:42Z"
 size: S
@@ -52,8 +52,8 @@ and Lean rejects the module: `Invalid pattern: Not enough arguments to 'v'; expe
 
 ## Acceptance criteria
 
-- [ ] the union with a `v` tag elaborates and agrees with Node — `pnpm vitest run packages/translate/test/union-tag-binder.test.ts`
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, or the regenerated corpus is justified
+- [x] the union with a `v` tag elaborates and agrees with Node — `pnpm vitest run packages/translate/test/union-tag-binder.test.ts`
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → 0, or the regenerated corpus is justified
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -70,3 +70,26 @@ and Lean rejects the module: `Invalid pattern: Not enough arguments to 'v'; expe
 
 ### 2026-12-01 · wf30-impl-T-P2-51 · created
 - Probe: the T-P2-51 fixture `packages/front/test/fixtures/synthesized-names/schema.ts` with the tag `v` (the committed fixture uses `y` instead).
+
+### 2026-12-02T15:05Z · wf36-impl-T-P2-79 · in-progress → review
+- Did: `unionHelperLines` (`packages/translate/src/unions.ts`) spells the one-component names of the helpers past the union's own constructors through `helperScope`: inside `def Union_X.f` Lean opens the namespace `Union_X`, so a bare identifier that IS a constructor resolves to it. The narrowing binder is the first of `v`, `v'`, `v''`, … no constructor spells (was always `v`: the T-P2-51 probe `| .v v => some v`); `Option`, `some`, `none` become `_root_.Option`, `_root_.Option.some`, `_root_.Option.none` exactly when a constructor spells them. A union whose constructors shadow nothing keeps its text: the corpus is byte-identical (no regeneration, no touches amendment).
+- Scope note for the reviewer (local deviation, Goal kept): the Deliverables suggest "a binder no constructor can spell" for every union. No plain Lean identifier is unspellable (`mangleIdent` is injective and any plain identifier is a valid tag), and a global rename would change every emitted union in the corpus (the Pitfall). So the binder is chosen per union, away from that union's constructors: the Goal's "never coincides with a constructor name" holds, and the corpus text does not move. While probing I found that tags `some`/`none`/`Option` break the same helpers by the same mechanism (`Type mismatch` in real Lean on `main`), so those are fixed here too, inside `unions.ts`. Dotted names whose head is a constructor (`TsLean.JsString`, the `TsLeanCorpus.…` references, tags `TsLean`/`TsLeanCorpus`) elaborate unchanged in real Lean, so they are left alone; the `Shadow` rows pin that.
+- Filed: T-P2-93 (plan commit 38710884 on `main`): a tag spelling one of the union's own helper DECLARATIONS (`tsTag`, `tsAs_<other tag>`, Lean-derived inductive names) collides with it (`…Union_Probe.tsTag has already been declared` observed). A different class (declaration collision, not name capture), so it is out of this task.
+- Test: `packages/translate/test/union-tag-binder.test.ts` + fixture `packages/translate/test/fixtures/union-tag-binder/` (unions `Bad` with tags `UP`/`v`, `Hole` with `_`/`x`, `Primes` with `v`/`v'`/`v''` (each fallback binder is a tag), `Opt` with `some`/`none`, `Shadow` with `Option`/`TsLean`/`TsLeanCorpus`). 3 tests: emitted text (fresh binder, rooted names, and an unshadowed union's text unchanged), 17 Node rows as `#guard`s in real Lean, and a control (a wrong guard is rejected). Red on `main`'s `unions.ts` (2 failed: text + rows; Lean `Invalid pattern: Not enough arguments to 'v'` and `Type mismatch` for `Opt`), green on the branch. Classified in `SPAWNING_TESTS` (membership-only, §8; `tests/vitest-projects.test.ts` green). No `fixtures/README.md` row: translate test fixtures carry none (convention of `lean-reserved-names`, `literal-tag-unions`).
+- Acceptance:
+  - `npx vitest run packages/translate/test/union-tag-binder.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: the vitest config change is a `SPAWNING_TESTS` entry only)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 0 (609 tasks valid, warnings only: stale tracker on the branch, an unrelated P6 overlap); `node scripts/check-lean-axioms.mjs TsLeanCorpus` → clean.
+- Pre-review gate: `npx vitest run packages/translate tests/vitest-projects.test.ts` → exit 0, 117 files, 2063 passed (final tree); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → ok; `--step 75-lake-corpus` → ok. Steps 71/72/73/76 not affected (no TSIR, refusal-code, assumption or Lean library change). Load during the runs: 23 to 51 (shared machine).
+- Implementer mutations (each run on the focused test; all killed):
+  - binder loop removed (always `v`) → text test + rows test (Lean `Not enough arguments to 'v'`)
+  - binder `while` → `if` (one prime at most) → text test (`Primes` wants `v'''`) + rows test
+  - `rooted` never roots → text test + rows test (`Opt`, `Shadow` fail in Lean)
+  - `rooted` always roots → text test (an unshadowed union must keep its text; also caught by `gen-corpus-lean --check`). Equivalent in Lean, killed on the text-preservation contract.
+  - `some` never rooted → text + rows; `none` never rooted → text + rows; `Option` never rooted → text + rows
+  - the arm ignores the computed binder (literal `v`) → text + rows
+  - (first iteration, superseded) rooting the dotted names `TsLean.JsString`, the union and record references and the tag terms survived the rows test (real Lean resolves them globally), so that rooting was removed as unneeded rather than kept on a text-only test.
+- Determinism: `gen-corpus-lean --check` byte-identical (generator unchanged in behaviour for the corpus).
+- Diff: `git diff --stat main...HEAD` → the task file, `packages/translate/src/unions.ts`, `packages/translate/test/union-tag-binder.test.ts`, `packages/translate/test/fixtures/union-tag-binder/{input.ts,tsconfig.json}`, and the one `SPAWNING_TESTS` line of `vitest.config.ts` (§8: counts as inside). No tracker edits on the branch.
+- Open: none. Next: T-P2-93.
