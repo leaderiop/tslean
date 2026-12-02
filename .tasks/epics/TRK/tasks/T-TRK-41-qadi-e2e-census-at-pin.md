@@ -3,7 +3,7 @@ id: T-TRK-41
 title: "Regenerate the end-to-end qadi census qadi-e2e.json at the qadi pin (it records qadi dd4d2479; the pin is a3ac039a)"
 phase: TRK
 lane: evidence
-status: in-progress
+status: review
 owner: wf33-impl-T-TRK-41
 claimed_at: 2026-12-02T00:37:40Z
 size: S
@@ -54,8 +54,8 @@ The committed file was last written 2026-10-01 (commit 0548975e) at qadi `dd4d24
 - **Kept unchanged (regression guards):** `tests/tsl-census-e2e.test.ts`, `tests/qadi-snapshot.test.ts`.
 
 ## Acceptance criteria
-- [ ] `node --experimental-strip-types scripts/tsl-census.mjs --translate` run twice → both exit 0, outputs `cmp` identical, equal to the committed file
-- [ ] `test "$(jq -r .qadi.sha .reports/tsl/census/qadi-e2e.json)" = "$(jq -r .sha scripts/qadi-pin.json)"` → exit 0
+- [x] `node --experimental-strip-types scripts/tsl-census.mjs --translate` run twice → both exit 0, outputs `cmp` identical, equal to the committed file
+- [x] `test "$(jq -r .qadi.sha .reports/tsl/census/qadi-e2e.json)" = "$(jq -r .sha scripts/qadi-pin.json)"` → exit 0
 - [ ] `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge
 
 ## Pitfalls
@@ -67,3 +67,24 @@ The committed file was last written 2026-10-01 (commit 0548975e) at qadi `dd4d24
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-02T00:42Z · wf33-impl-T-TRK-41 · in-progress → review
+- Did: regenerated `.reports/tsl/census/qadi-e2e.json` with `node --experimental-strip-types scripts/tsl-census.mjs --translate` at the pin (`scripts/qadi-pin.json` sha a3ac039a, unchanged since T-TRK-29; `../qadi` HEAD is also a3ac039a). No code change. Commit 7d0fd42b.
+- Old → new `summary` (main → branch):
+  - e2e 31 → **51**; declarations 564 → **991**; e2eRate 0.055 → **0.0515**.
+  - extracted 36 → 51; typeOnly 136 → 189; reexport 39 → 59; refused 353 → 692; values translated/leanChecked 31/31 → 51/51 (translationRefused 5 → 0); types translated/leanChecked 41/41 → 54/54; synthesizedTypes 80 → 227; leanModules 42/42 → 73/73 built, 0 failed, 0 blocked.
+  - `qadi.sha` dd4d2479 → a3ac039a. Same top-level keys as before. The rate falls slightly because the denominator grew (qadi drift 42 → 73 modules), as T-TRK-29's run predicted (51/991 there too).
+- Acceptance:
+  - `node --experimental-strip-types scripts/tsl-census.mjs --translate` twice (PATH with elan, TMPDIR=$PWD/.tmp, load 18.14 at start) → exit 0, exit 0 (46.3 s run 1); outputs copied after each run, `cmp .tmp/run1.json .tmp/run2.json` → exit 0; the committed file is run 2's output (`git diff` after the commit empty).
+  - `test "$(jq -r .qadi.sha .reports/tsl/census/qadi-e2e.json)" = "$(jq -r .sha scripts/qadi-pin.json)"` → exit 0 (both a3ac039aae19539c82038714fbed16685dc96f84).
+  - `node scripts/check-plan.mjs --check-trackers` exits 0 on `main` after the merge → the merger's (train) line.
+  - No scratch or absolute path in the output: `grep -c '/home/\|qadi-snapshot-\|\.tmp' .reports/tsl/census/qadi-e2e.json` → 0; `ls .tmp | grep -c qadi-snapshot` → 0 (export removed).
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (603 valid; warnings: the 2 stale trackers (branch, by design) and an unrelated T-P2-70/T-P3-10 overlap on spec/README.md); `npx vitest run tests/tsl-census-e2e.test.ts tests/qadi-snapshot.test.ts` (the kept regression guards) exit 0, 2 files, 20 passed.
+- Pre-review gate: no `packages/` file in the diff; no check-step reads `qadi-e2e.json` (`grep -rl qadi-e2e scripts tests packages` → only `scripts/tsl-census.mjs`, its writer), so no check-step input changes. Not a D-11 regenerated artifact.
+- Implementer mutations: none applicable (no guard, branch, refusal or fallback added; the diff is a regenerated report).
+- `pnpm check` → not run by the implementer (no §7 exception: the diff touches neither scripts/** nor config); deferred to §9 step 5 / the train.
+- `git diff --stat main...HEAD` → `.reports/tsl/census/qadi-e2e.json` (touches) and this task file only; no tracker on the branch.
+- Tree: 7d0fd42b (before this handoff commit); base main 448c8038.
+- Baseline-only: n/a (no full run).
+- Deviations: none. The pin did not move before the claim (Pitfall 1).
+- Open: none. Next: reviewer re-runs the two census runs and the sha test; train-eligible (no §7 exception).
