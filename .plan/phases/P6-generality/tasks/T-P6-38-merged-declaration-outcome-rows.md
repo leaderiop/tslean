@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/lower/module.ts"
   - "packages/front/test/merged-declaration-outcome.test.ts"
   - "packages/front/test/fixtures/merged-declaration-outcome/**"
+  - "fixtures/README.md"
 kpis: [TSL-S2]
 adrs: []
 evidence: []
