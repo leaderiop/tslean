@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 84 |
+| `todo` | 85 |
 | `claimed` | 8 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 265 |
 | `dropped` | 4 |
-| **total** | **361** |
+| **total** | **362** |
 
-Sizes: S = 137, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 138, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -265,6 +265,7 @@ Sizes: S = 137, M = 176, L = 48 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-90](phases/P2-translator/tasks/T-P2-90-stryker-translate-expr-s08.md) | Translate Stryker raise, expr.ts slice s08: `assertNoNestedOption` … before `typeTestDecision` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
 | [T-P2-91](phases/P2-translator/tasks/T-P2-91-stryker-translate-expr-s09.md) | Translate Stryker raise, expr.ts slice s09: `typeTestDecision`, `typeofUnionEquality` … before `emitOptionalChainCall` ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
 | [T-P2-92](phases/P2-translator/tasks/T-P2-92-stryker-translate-expr-s10.md) | Translate Stryker raise, expr.ts slice s10: `emitOptionalChainCall` to the end of the file ≥ 80 (ignoreStatic) | translate | M |  | T-P2-72 |  | `todo` | — |
+| [T-P2-93](phases/P2-translator/tasks/T-P2-93-union-helper-name-collision.md) | A union variant tagged like one of the union's own helper declarations (`tsTag`, `tsAs_<other tag>`, or a name Lean derives for the inductive) collides with that declaration and the module does not elaborate | translate | S |  | T-P2-79 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
