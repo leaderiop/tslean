@@ -143,3 +143,18 @@ train: ready
   - survivor, justified: dropping the printable-ASCII precondition of the local `jsStringTerm` changes nothing on this fixture (every string is ASCII); it is a guard against a future non-ASCII input being escaped differently from the translator's `jsStringTerm`.
 - Acceptance: probes + Lean agreement → 5 passed; goldens/corpus `--check` unchanged from the previous entry (no source change); `pnpm check` exits 0 → deferred to §9 step 5 / merge train.
 - Open: none. / Next: reviewer §9 (train).
+
+### 2026-12-03T05:12Z · wf37-rev-T-P2-78 · review → review (approved (train))
+- Re-review after train wf37-train-4 (§9 step 2, after a change request: steps 1 to 4 on the new diff, finding-specific tests and mutations, pre-merge gate). Rebased onto `main` 8bc33769 (the new commits are T-P2-107 docs and a T-P2-95 claim: no package, census or Lean input).
+- Diff (step 1): since the earlier approval only `packages/front/test/literal-alias-text.test.ts` changed. The `lean-names.ts`/`print.ts` imports are gone. The test imports the translator's entry (`../../translate/src/index.ts`) and `translate/test/support/lean-probe.ts`. The namespace is `translate([module]).modules.get(INPUT)!.lean`. The local `jsStringTerm` matches `print.ts`'s form `(TsLean.JsString.ofUtf16 <escaped>)` for printable ASCII, where JSON and Lean escapes agree, and it throws otherwise. The local `lineCommentText` is only used inside `--` comments. Implementation, fixture, census and `SPAWNING_TESTS` entry are unchanged. Tracker diff vs `main` is empty. Touches respected. No deviation claimed; none found.
+- Train finding 1: fixed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 84-translate-imports` → exit 0; as a module → exit 0 (`check-translate-imports: ok (786 source files outside packages/translate)`). Train finding 2: step 84 is now in both gates.
+- Acceptance (rebased tree): `npx vitest run packages/front/test/literal-alias-text.test.ts tests/vitest-projects.test.ts` → 2 files, 12 passed; `gen-tsir-goldens.mjs --check` → 0, 51 byte-identical; `gen-corpus-lean.mjs --check` → 0, 138 byte-identical; `pnpm check` exits 0 → left to the merge train (§9.1).
+- Reviewer mutations (independent):
+  - test: the local `jsStringTerm` writes `s + "!"` → killed (Lean agreement test)
+  - test: namespace with its last component stripped → killed (Lean agreement test)
+  - implementation: lookup ungated again (`main` behaviour) → killed (4 literal-alias-text tests)
+  - survivors: none
+- Pre-merge gate (rebased tree, load 4.2 to 11.2): `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan.mjs` → 0 (642 valid, 1 warning: stale tracker, by design on a branch). Check-steps one module at a time: 12-fixture-types, 13-idiom-freeze, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 84-translate-imports, 85-extract-callers and 88-census-generality-fresh → each 0. `npx vitest run packages/front` → 119 files, 7584 passed.
+- R4: the task lists no D-11 regenerated artifact. The qadi census was re-checked by 71-census-freshness after the rebase and needed no regeneration.
+- Verdict: approved (train)
+train: ready
