@@ -3,7 +3,7 @@ id: T-P2-102
 title: "Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf38-impl-T-P2-102
 claimed_at: 2026-12-03T01:21:16Z
 size: M
@@ -132,3 +132,58 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
   3. T-P2-106 as written (compiler-host lib cache) does not fit TypeScript 7.0.2; the measured lib cost is in
      `packages/front/src/project.ts:395-401` (`src`, outside its touches). Re-scope before claiming.
   4. Translate without `ignoreStatic` would add about 954 machine-h (8,176 static mutants × all 2,568 tests): input to T-P2-99.
+
+### 2026-12-03T04:10Z · wf38-rev-T-P2-102 · review → in-progress (changes requested)
+- Reviewed `e2c00d9e` (base `acbd5c18`; main at `8bc33769`, not rebased: outcome is not approve).
+- §9.1 diff: 18 files, all under `.reports/tsl/mutation-cost/**` plus this task file; tracker diff empty
+  (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → nothing); no §7 exception.
+- Acceptance re-run:
+  - ranked table present (10 rows) → ok; row totals re-added: translate 304+246+93+30+0.13 = 673 ≈ 672, front
+    5,662+357+8+6.5+0.43 = 6,034 → consistent
+  - the 9 grep commands re-run → 142 / 81 / 79 / 47 / 114 / 118 / 96 / 23, identical; `support/translate-one.ts` does not
+    import front (checked), so the translate split is sound
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test' | wc -c` → 0
+  - `pnpm check` → not run (outcome is not approve)
+- Independent probes:
+  - figures reproduced: `node method/analyse.mjs translate .tmp/prof/translate` and `... front .tmp/prof/front isolate`
+    (the implementer's raw data, read-only) → byte-identical to both committed `figures-*.json`
+  - plan raw data recounted: front 26,937 Run plans = 23,107 `static, tests=null` + 3,830 filtered; translate 15,159 =
+    662 EarlyResult + 7,514 static-with-filter + 6,983 → matches the README
+  - `method/tsgo-bench.mjs` on `lambda` (n=10, load ~10) → 63 lib files, lib fetch 40.3 ms of 123 ms (33 %), matches
+    `raw/tsgo-bench.json` (45.4 / 136.6)
+  - deviation 1 evidence: `fr-failures-oom/log` has Stryker's "Child process … ran out of memory" (RSS 5.6 GB, run then
+    SIGTERMed, exit 143) → supports the claim; deviation 2: `raw/front-dry-run-failures.json` (45) = the skip file used
+    in the plan run; `project.ts:395-401` and T-P2-106's touches checked → Finding 3 holds
+  - reviewer mutations of `analyse.mjs` (copies, compared with the committed figures): setup time dropped → killed
+    (both); per-file extraction fallback → 0 → killed (both); missing-file fixed cost → hooks only → killed (both);
+    quantile floor → ceil → survived on both datasets (equivalent on these data: no reported p50/p90/max changes)
+  - collection probe recount (`raw/front-collection-cpu-summary.json`, `raw/translate-collection-cpu-summary.json`,
+    `perFile[*].tsgoApiMs`): see finding 1
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-extract-callers.mjs`
+  → ok (1281, 8 allowlisted); `node scripts/check-plan.mjs` → 636 valid (stale-tracker warning, by design on a branch);
+  `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 13-idiom-freeze|14-determinism|85-extract-callers` → each passed.
+- baseline-only: n/a (no full gate).
+- Findings (fix, then back to review):
+  - [ ] 1. **The collection-time extraction count is wrong: 27 front files, not 46; 1 translate file, not 6.** The count
+    takes every file whose collection CPU profile has any `tsgo-api` time. 19 of the 46 front files (`adapter-json`,
+    `scale-sweep`, `throws`, `origin`, `front-hygiene`, … ) and 5 of the 6 translate files show `tsgoApiMs: 1`: one
+    sample of loading `typescript/dist/api` at import, not an extraction (`scale-sweep`, `throws`, `adapter-json`
+    extract inside `it`, verifiable in their source). The files that do extract while collected show 108 to 7,956 ms
+    (front: 27, the largest `lower-panic` 7,956, `receiver-mutation` 2,563, `panic-survivors` 1,749; translate:
+    `collection-constructors-annotated` 89 ms). Fix README row 1 ("Cause: 46 of 111 …") and the "Measured counterparts"
+    sentence (line 180) with a stated threshold (e.g. `tsgoApiMs` ≥ 10 ms, or front `src` inclusive time of an
+    extraction), list the files (or commit the list in `raw/`), and note that not all of them use the
+    `describe(…, async)` form (e.g. `lower-panic.test.ts` awaits its `run()` helper outside any test; 30 front files
+    have an async `describe` body). The static count (23,107) is measured from the plan and stays; only the cause
+    count and the remedy's size change. Correct the handoff headline too.
+  - [ ] 2. **Row 1's static figure is for `isolate: true`; say so and do not claim isolation leaves coverage unchanged.**
+    README deviation text and `method/stryker-profile.vitest.mjs:5` assert isolation changes "not which tests cover which
+    mutant". Under `isolate: false` module-level caches (`support/extract-cache.ts`'s `extractCached`, the
+    `cached ??=` memos) persist across files in one worker, so whether lowering code runs at collection (static) or
+    inside an earlier file's test (per-test) can differ: the static count under the committed config is unmeasured and
+    may be lower. State it as an assumption/unmeasured in row 1 and in "Where it is an upper bound or approximate",
+    and in the comment.
+  - [ ] 3. (minor) README "Method" says raw outputs live in a gitignored scratch directory: after the worktree is removed
+    the committed figures cannot be re-derived. Either say where the raw data went (and that it is not kept), or commit
+    the analyse inputs (`time/`, `cpu/summary.json`, `plan/`, `slice/`, `complete/`: about 25 MB, of which `tr-plan/plan.json`
+    13 MB) if the owner wants them; your call, record which.
