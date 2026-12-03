@@ -3,7 +3,7 @@ id: T-P3-17
 title: "External contracts: a `modifies`/`captures` clause on the TSIR external record, read by R-External and the backward function"
 phase: P3
 lane: front
-status: claimed
+status: in-progress
 owner: wf39-impl-T-P3-17
 claimed_at: 2026-12-03T15:09:02Z
 size: M
