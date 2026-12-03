@@ -3,7 +3,7 @@ id: T-P6-33
 title: "H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: wf39-impl-T-P6-33
 claimed_at: 2026-12-03T06:45:08Z
 size: M
@@ -29,7 +29,7 @@ ccr: null
 
 # T-P6-33 — TSL-C3 counting definition (H-15)
 
-> **Status:** `todo` · **Size:** M · **Lane:** evidence · **Priority:** critical-path (the P6 exit gate is measured with it) · Human gate: **H-15** (Resolved 2026-12-01: TSL-C3 ≥ 60 % stays a hard P6 exit gate; this task writes the counting definition the ruling asks for)
+> **Status:** `review` · **Size:** M · **Lane:** evidence · **Priority:** critical-path (the P6 exit gate is measured with it) · Human gate: **H-15** (Resolved 2026-12-01: TSL-C3 ≥ 60 % stays a hard P6 exit gate; this task writes the counting definition the ruling asks for)
 > **Depends on:** [T-P6-29](T-P6-29-census-controls-and-type-input.md) (the scored/controls split and the re-measured D-13 corpus)
 > **Filed by:** wf17-plan-H14 (H-15; H-14 plan change 12).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -63,14 +63,14 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
 
 ## Acceptance criteria
 
-- [ ] the census and `ts-lean verify` report the same TSL-C3 numerator and denominator on each scored generality library — the agreement test → exit 0 (named in the handoff)
-- [ ] re-exports are not in the denominator and type-only outcomes are a separate line — `npx vitest run tests/census-generality.test.ts` → exit 0
-- [ ] KPI-GATES carries the definition and the refusal-transparency row; P6 row 1 still reads "≥ 60 %" and "hard" — `grep -n "TSL-C3" .plan/KPI-GATES.md`
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
-- [ ] if the verify report format changes: the digest is regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` and `packages/cli/test/verify.test.ts` passes (§8 R2/R3); spec 013 is updated with a CCR reserved at claim, and `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
-- [ ] `node scripts/check-plan.mjs` → exit 0
+- [x] the census and `ts-lean verify` report the same TSL-C3 numerator and denominator on each scored generality library — the agreement test → exit 0 (named in the handoff)
+- [x] re-exports are not in the denominator and type-only outcomes are a separate line — `npx vitest run tests/census-generality.test.ts` → exit 0
+- [x] KPI-GATES carries the definition and the refusal-transparency row; P6 row 1 still reads "≥ 60 %" and "hard" — `grep -n "TSL-C3" .plan/KPI-GATES.md`
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration
+- [x] if the verify report format changes: the digest is regenerated with `pnpm ts-lean verify --gate --report .reports/tsl/verify/report.json --digest packages/cli/test/golden/corpus.report.digest.json` and `packages/cli/test/verify.test.ts` passes (§8 R2/R3); spec 013 is updated with a CCR reserved at claim, and `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0
+- [x] `node scripts/check-plan.mjs` → exit 0
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5; the diff touches `scripts/**`, so the implementer runs it once too, §7 exception (a)), and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -91,3 +91,36 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
 ### 2026-12-03T00:00Z · wf39-impl-T-P6-33 · claimed → in-progress (Instruction 1: the definition, before code)
 - The definition is written in `.plan/KPI-GATES.md` § "TSL-C3 counting definition (H-15)". Unit: a front-end declaration outcome of a scored library (`v:` or `t:`; a synthesized structural type is not a declaration). Denominator: every outcome except re-exports (`extracted` + `typeOnly` + `refused`, values and types). Numerator: extracted (or `typeOnly`) **and** translated to a Lean declaration of its own id **and** in the Lean-typechecked build (`ts-lean verify --project`, `build: "built"`). Type-only outcomes reported on their own line (type-only, of which end to end, refused types) beside the value line. Rate over the scored corpus = summed numerators / summed denominators.
 - Reading of item (2) for the reviewer: the Deliverables name the denominator as "all declaration outcomes except re-exports", so only re-exports leave it; type-only outcomes stay in it and can reach the numerator when translated and built, and are broken out on their own line. The alternative (type declarations out of the fraction entirely) would drop zod's 169 refused `t:` outcomes (its classes) from the denominator; it contradicts the Deliverables' wording, so it is not an open judgment under Instruction 3, but it is named here.
+
+### 2026-12-03T08:50Z · wf39-impl-T-P6-33 · in-progress → review
+- Did: `packages/cli/src/tsl-c3.ts` (new, dependency-free): `tslC3` (the one count), `combineTslC3` (summed numerators / summed denominators), `outcomeDeclarations` (the census's way: front-end outcomes + verify row stages), `reportDeclarations` (verify's way: TSIR manifest `refused` + `typeSpans` + extracted `v:` rows; an extracted `t:` row without a type span is a synthesized type and never counts, the cause of compare-versions' 7/21 vs 1/21), `tslC3Line` (the one text line). `ts-lean verify` prints `verify: TSL-C3 (H-15): …` after its summary line (stdout only: the `tsl-report/1` JSON, its validator, spec 013 and the corpus digest are unchanged, so no CCR; `ccr: null`). The census (`scripts/tsl-census-generality.mjs`) runs `ts-lean verify --project <gate tsconfig> --gate` per **scored** library (controls are never counted; the pure half also drops a control's verify data), and `scripts/lib/census-generality.mjs` counts TSL-C3 both ways through `tslC3`; `endToEndOf` records `verifyAgrees`, and `censusViolations` fails the census (check-step 88) when they differ (every count but `reexports`, which verify's TSIR never lists) or when a measured scored library has no verify report. Census version `tsl-census-generality/2`: rows and summary carry `tslC3` (and `endToEndLibraries`) in place of the pre-H-15 `extractionRate`; `retired.md` keeps its frozen pre-H-15 rows byte for byte. KPI-GATES: the definition section and P6 row 5 (refusal transparency, hard); P6 row 1 still "≥ 60 %", "hard".
+- Re-measured TSL-C3 (H-15), in `.reports/tsl/census/generality/report.md`: **corpus 49/524 = 9.35 %** (112 re-exports left out; values 30/295, type-only 19/48 end to end, 181 type declarations refused); std-semver 20/89 = 22.47 %, tempo 11/148 = 7.43 %, zod 18/287 = 6.27 %; verify agrees on all three. (Pre-H-15 on the same corpus: 30 extracted / 636 outcomes = 4.72 %.) P2 row 8 / P4 row 6 thresholds not changed, read under the new definition (noted in KPI-GATES).
+- Cost (Pitfall 2): the census now spawns Lean through `verify --project`, about 10-20 s per scored library idle; `node scripts/tsl-census.mjs --corpus generality` took 45 s at load 7 (was about 30 s without verify) and about 90-150 s at load 30-70. Kept in check-step 88 (it must re-measure to be a freshness gate).
+- Acceptance:
+  - agreement test: `npx vitest run tests/census-generality.test.ts` "the committed census: the census and ts-lean verify agree on each scored generality library (H-15 agreement)" and "fails the census when the census and verify count differently…" → pass; live: check-step 88 prints "verify agrees" for std-semver, tempo, zod and exits 0 (a disagreement is a census violation, exit 1)
+  - `npx vitest run tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → exit 0, 48 passed (re-exports out of the denominator, type-only on its own line: "re-exports are not in the denominator, and type-only outcomes are a line of their own")
+  - `grep -n "TSL-C3" .plan/KPI-GATES.md` → the definition section (line 124), P6 row 1 unchanged "≥ 60 % … | hard |", row 5 refusal transparency hard
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 after regeneration (run twice after writing: byte-identical, determinism)
+  - verify report format: unchanged (stdout line only); corpus digest not regenerated and `packages/cli/test/verify.test.ts` passes against the golden (in the cli suite below); no spec/ change
+  - `node scripts/check-plan.mjs` → exit 0 (642 tasks valid; warnings: stale trackers on a branch, by design, and the T-P2-96 spec/README.md overlap; this branch does not touch spec/)
+  - `pnpm check`: **deferred to §9 step 5** — see Deviation
+  - check-step 88 (`node --input-type=module -e … ./scripts/check-steps/88-census-generality-fresh.mjs`) → exit 0
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok", exit 0; `node scripts/check-plan.mjs` → exit 0; census `--check` → exit 0.
+- Pre-review gate: `npx vitest run packages/cli` → exit 0, 30 files, 860 passed (712 s at load about 75); check-step 88 → exit 0. No other check-step input changes (no refusal code or extraction outcome, TSIR, translator output or Lean change).
+- Implementer mutations (each restored; `git status` clean after):
+  - M1 `isEndToEnd` without `build === "built"` → killed by "counts a declaration only end to end…" (census) and verify "counts the declarations of the manifest…"
+  - M2 without `translation === "translated"` → killed by verify "needs every stage: a built row whose translation is not `translated`…"
+  - M3 re-exports counted in the denominator → killed by "re-exports are not in the denominator…"
+  - M4 duplicate-id guard removed → killed by "refuses to count one declaration twice" / "refuses a declaration counted twice"
+  - M5 `reportDeclarations` counts every extracted row (synthesized types) → killed by "agrees with verify's own count, where a synthesized type is not a declaration…"
+  - M6 `verifyAgrees` always true → killed by "fails the census when the census and verify count differently…"
+  - M7 no violation for an unverified scored library → killed by the same test
+  - M8 controls keep their verify data → killed by "scores only the scored group…" (control `tslC3: null`)
+  - M9 re-exports included in the agreement comparison → killed by "re-exports are not in the denominator…" (verifyAgrees)
+  - M10 corpus rate as the mean of library rates → killed by "sums numerators and denominators…"
+  - M11 types not split from values → killed by "re-exports are not in the denominator…" and verify "counts the declarations…"
+  - M12 translator refusals not counted → killed by verify "counts the declarations…"
+  - M13 verify's `TSL-C3` stdout line removed → killed by verify.test.ts "a well-typed project…" (expects "verify: TSL-C3 (H-15): 2/2 declarations end to end (100.00 %)")
+  - runner: `verifyLibrary` returning no report → the pure half's violation (M7's test; the runner passes `null`); running verify for controls too is equivalent on output (the pure half drops a control's verify data, M8), only slower.
+- Deviation (for the reviewer): §7 exception (a) applies (the diff touches `scripts/**`), but the implementer full `pnpm check` was **not started**: the §14 load guard (1-minute load ≤ 24) held for over 30 min (load 66-93 from 07:57Z to 08:50Z, other waves' full checks). The reviewer's §9 step 5 run is solo for this diff anyway (exception (a)); `baseline-only` is for that run to state.
+- Open: the definition reads item (2) as "type-only outcomes stay in the denominator, broken out on their own line" (see the first entry). A type-only alias that the translator lowers to a structurally named type (compare-versions' `CompareOperator` → `Enum…`) is not translated under its own id and does not count; that is the definition's "a Lean declaration of its own id", noted here as one source of the low type-only end-to-end count.
