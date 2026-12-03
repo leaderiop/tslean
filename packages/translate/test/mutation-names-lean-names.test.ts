@@ -8,10 +8,10 @@ import {
   DEFAULT_LEAN_ROOT,
   EMITTER_VOCABULARY,
   isEmitterVocabulary,
+  leanModuleAndFile,
   leanNames,
   leanRootProblem,
   moduleDeclarationNames,
-  moduleIdentity,
   moduleNamespace,
   namespacePrefix,
   reservedLayer,
@@ -75,8 +75,8 @@ describe("module paths", () => {
 
   it("the prefix and identity of a module under a root", () => {
     expect(namespacePrefix("apps/ledger-service.ts", "Root")).toBe("Root.Apps.LedgerService")
-    expect(moduleIdentity("apps/ledger-service.ts", "Root")).toEqual({ lean: "Root.Apps.LedgerService", file: "Root/Apps/LedgerService.lean" })
-    expect(moduleIdentity("m.ts", R)).toEqual({ lean: "TsLeanCorpus.M", file: "TsLeanCorpus/M.lean" })
+    expect(leanModuleAndFile("apps/ledger-service.ts", "Root")).toEqual({ lean: "Root.Apps.LedgerService", file: "Root/Apps/LedgerService.lean" })
+    expect(leanModuleAndFile("m.ts", R)).toEqual({ lean: "TsLeanCorpus.M", file: "TsLeanCorpus/M.lean" })
   })
 
   it("checkModuleCollision throws for two distinct paths with one namespace, naming both", () => {

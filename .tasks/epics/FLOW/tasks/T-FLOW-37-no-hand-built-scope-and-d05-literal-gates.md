@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -17,6 +17,7 @@ touches:
   - "packages/translate/test/names.test.ts"
   - "packages/translate/test/mutation-convert.test.ts"
   - "packages/translate/test/declaration-scope.test.ts"
+  - "packages/translate/test/mutation-names-lean-names.test.ts"
   - "packages/translate/test/support/**"
   - "packages/translate/src/scope.ts"
   - "packages/translate/src/funs.ts"
@@ -198,3 +199,20 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
   - [ ] **F3 (blocking): rebase break.** In `packages/translate/test/mutation-names-lean-names.test.ts` (from T-P2-75, now on `main`) import and call `leanModuleAndFile` instead of `moduleIdentity` (lines 14, 78, 79), keeping both assertions. That file is outside `touches`: amend `touches` per §6.3 (no active task lists it; checked over every claimed/in-progress/review task in both roots). Then re-run: `pnpm typecheck:packages`, the three acceptance greps (all exit 1), `npx vitest run packages/translate` (whole suite), the `expect(` count vs `main`, `check-plan`, and record them. If T-P2-75 added a mutation-run config naming `moduleIdentity` (check `rg -n moduleIdentity` over the whole repo excluding `node_modules`), rename it there too under the same amendment.
   - [ ] **F4 (watch, not yet blocking):** `tsl/T-P2-74-stryker-translate-stmt` (not on `main` yet) builds a partial `DeclarationScope` by hand; if it lands before this task, the `errName:` grep fails again and its literal must go through `probeScope` (same §6.3 route). Re-run the three greps right before setting `status: review`.
 - No change to the code under review was found wrong; the next review repeats steps 1-4 on the F3 diff and runs the full gate solo (§7 exception (a)).
+
+### 2026-12-03T00:45Z · wf37-impl-T-FLOW-37 · in-progress → review
+- Did: F3: `packages/translate/test/mutation-names-lean-names.test.ts` (from T-P2-75, on `main` since `74545b2b`) imports and calls `leanModuleAndFile` in place of `moduleIdentity` (import line 14, calls lines 78-79); both assertions unchanged. `touches` += that file (§6.3: the rename of this task broke it on rebase; no claimed/in-progress/review task in either root lists it, re-checked on `main` @ `74545b2b`). No mutation-run config names `moduleIdentity`: `rg -n moduleIdentity --glob '!**/node_modules/**' --glob '!.tasks/**' --glob '!.plan/**' .` → exit 1, no match.
+- F4: `tsl/T-P2-74-stryker-translate-stmt` is still not on `main` (`git merge-base --is-ancestor` → not an ancestor), so its hand-built partial scope is not on this tree; the three greps were re-run right before this status change (below). Whoever lands second must route that literal through `probeScope`.
+- Acceptance (branch rebased on `main` @ `74545b2b`):
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1, no match
+  - `rg -n "fresh: \(" packages/translate/test` → exit 1, no match
+  - `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → exit 1, no match
+  - `gen-corpus-lean.mjs --check`: not re-run; F3 changes one test file, no generator input (reviewer's last result on the rebased chain: exit 0, 138 byte-identical)
+  - `expect(` total in `packages/translate/test`: 5141 on the branch vs 5116 on `main` @ `74545b2b` (≥ holds)
+  - `npx vitest run packages/translate` → exit 0, Test Files 134 passed, Tests 2561 passed (295 s, load ~23)
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer, solo, §7 exception (a))
+  - `node scripts/check-plan.mjs` → exit 0, "636 tasks valid" (2 stale-tracker warnings, by design on a branch)
+- Cheap gates: `pnpm typecheck:packages` → exit 0 (was exit 1, TS2305). `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `check-plan` → exit 0. Check-steps: none (a test file is not an input of `74-corpus-lean`/`75-lake-corpus`/`77-regeneration`).
+- Mutations: F3 adds no guard, branch, refusal or fallback. Probe that the renamed calls are live: `leanModuleAndFile` file suffix `.lean` → `.le` (`lean-names.ts:127`) → killed by "the prefix and identity of a module under a root" (the renamed assertions) and "the module, oracle, codec, external and shapes namespaces and files"; source restored.
+- Tracker diff vs `main`: none. Flakes: none. Deviations: touches amended (§6.3, above). Baseline-only: n/a (no full run).
+- Next: reviewer repeats steps 1-4 on the F3 diff and runs the full gate solo (§7 exception (a), `scripts/check-regeneration.mjs`).
