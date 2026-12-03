@@ -43,7 +43,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 ## Acceptance criteria
 
 - [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -125,3 +125,52 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - `git diff --stat main...HEAD` → this task file and `packages/translate/test/mutation-expr-s01.test.ts`, both inside `touches`. The tracker diff is empty.
 - Open: none. Pitfall for the reviewer: other slices (T-P2-85..88) are in flight but touch only their own `mutation-expr-sNN*` files. If a rebase moves `emitExprInner`, re-derive the range.
 
+
+### 2026-12-03T14:20Z · wf39-rev-T-P2-83 · review → approved (train)
+- Verdict: **approved (train)**. Status stays `review`; the merge train (§9.1) runs the full gate and merges.
+- §9.1 (diff, §7, tracker):
+  - `git diff --stat main...HEAD` lists only this task file and `packages/translate/test/mutation-expr-s01.test.ts`. Both are inside `touches`.
+  - `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty.
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src | wc -c` → 0.
+  - The new file runs in-process through `translateOne` and the exported helpers, and spawns nothing, so `SPAWNING_TESTS` does not change. It asserts emitter rules, not mutant text.
+- Deviations:
+  - The §14 Stryker cap: the protocol does require it. Accepted.
+  - Load above 24 during a run: §14 checks the load only at start. The rebased cold run below also started at 23.12 and had 0 time-based timeouts. Accepted.
+  - Untracked `.lake/.lake/`: not committed. Harmless.
+- Implementer's cold run (r2, head f53cc748, before the rebase), checked against the report rather than the log. A reviewer script read `.tmp/r2.json`:
+  - The embedded `expr.ts` source equals the head's, and so does the embedded `mutation-expr-s01.test.ts` source.
+  - Totals: 324 mutants, all ending at or before line 330. 278 Killed, 23 Survived, 2 NoCoverage, 21 Ignored.
+  - Scores: standard 91.75 %, strict 85.80 %.
+- **Rebase moved the anchor** (Pitfall 4). T-P6-41 landed on main d261bafa, which added `variantNarrowing`, `heldTag`, `sameShape` and `narrowedVariant` before `emitExprInner`. `function emitExprInner` is now at **line 384**, so the slice is **`expr.ts:1-383`**. The reviewer re-ran it once, cold, at the rebased head:
+  - Commit: **690f3a7d**.
+  - Command: `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:1-383 npx stryker run stryker.config.mjs`, with `TSL_STRYKER_INCREMENTAL` unset → exit 0.
+  - Run: started 13:06:51Z at load `23.12 22.79 23.56` and took 58 min 35 s.
+  - Report: worktree `.tmp/rv.json`; meta: `.tmp/rv.meta`. The embedded src and test sources equal the head's. The commit after it changes only this task file.
+  - Counts: **391 mutants**, 330 Killed, 38 Survived, 2 NoCoverage, 0 Timeout (0 Hit-limit, 0 time-based), 21 Ignored (static), 0 missing, 0 equivalents.
+  - `fullDenominatorScore` (T-P2-95): **standard 89.19 %** (330/370), **strict 84.40 %** (330/391), ≥ 80.
+  - Of the 15 extra survivors, all but one are in T-P6-41's new helpers at 309-330 (`heldTag`, `sameShape`, `variantNarrowing`). The other is `281:25`, a line T-P6-41 changed. None is needed for the bar, and covering them is not this task's work.
+- §9.3, independent probes. Each mutation was applied alone; only `npx vitest run packages/translate/test/mutation-expr-s01.test.ts` was run; the source was restored afterwards, and `git diff --quiet packages/translate` was clean:
+  - Implementation mutants:
+    - `allNumOpsCovered` every→some → KILLED.
+    - `isMonadic` index read without `|| isNilType` → KILLED.
+    - tuple read without the index operand → KILLED.
+    - empty record `"{ }"`→`"{}"` → KILLED.
+    - `indentBlock` pads empty lines → KILLED.
+    - `holdsFunction` tuple some→every → KILLED.
+    - `holdsFunction` map without key → KILLED.
+  - Test mutants:
+    - flipped the `["pow","add"]` expectation → KILLED.
+    - nil-compare text `(x).isNone`→`x.isNone` → KILLED.
+    - tuple order swapped in the function-tuple case → KILLED.
+  - Survivors: 0 of 10.
+- §9.4 and §9.5, pre-merge gate on the rebased tree (main d261bafa):
+  - `npx vitest run packages/translate` → exit 0, 147 files and 2784 tests passed.
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0: 643 tasks valid, and the only warning is the branch's stale tracker.
+  - `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+  - Check-steps: none apply, because the diff changes no refusal code, TSIR, translator output, Lean or script.
+- R4: the task lists no regenerated artifact. N/A.
+- `pnpm check` exits 0: left to the merge train (§9.1). Not a solo exception: the diff is test-only, the priority is `normal`, and it is not an exit task.
+- baseline-only: n/a (no full run by the reviewer; the train's gate decides).
+- train: ready
