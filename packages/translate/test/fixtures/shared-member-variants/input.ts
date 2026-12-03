@@ -42,3 +42,9 @@ export function mkU(n: number): U { return { success: true, data: n } }
 export function mkQ(n: number): Q { return { tag: "p", n } }
 export function viaQ(u: Q): number { return u.tag === "p" ? qN(u) + u.n : qN(u) }
 export function maybeQ(u: Q | undefined): number { return u === undefined ? -9 : u.tag === "p" ? u.n : 3 }
+// An inline union of one member of `Q` and a fresh member of the other tag:
+// its variants are `P`'s and `Q`'s, and only `Q` has one of its members.
+export function mixQ(u: Extract<Q, { tag: "p" }> | { tag: "q"; s: string }): number { return u.tag === "p" ? u.n : 0 }
+// An inline union of fresh members with exactly `N`'s variants is `N`, and its
+// narrowed member is `N`'s variant (not `S`'s, of the same shape).
+export function inlineN(u: { _tag: "A"; data: number } | { _tag: "B"; error: string; note?: string }): number { return u._tag === "A" ? u.data : 0 }

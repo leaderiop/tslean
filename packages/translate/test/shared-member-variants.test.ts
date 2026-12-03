@@ -78,6 +78,8 @@ const SIGNATURES: Readonly<Record<string, Signature>> = {
   mkQ: { params: ["n"], result: "U:Q" },
   viaQ: { params: ["U:Q"], result: "n" },
   maybeQ: { params: ["O:Q"], result: "n" },
+  mixQ: { params: ["U:Q"], result: "n" },
+  inlineN: { params: ["U:N"], result: "n" },
 }
 
 const VALUES: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
@@ -125,7 +127,8 @@ describe("a narrowed member is the variant record of its own union, not of an ea
   it("each reader's TSIR names only its own union and that union's variant records", async () => {
     const { mod, outcomes } = await extracted()
     for (const fn of Object.keys(SIGNATURES)) expect([fn, outcomes.find((o) => o.decl === `v:${INPUT}#${fn}`)?.status]).toEqual([fn, "extracted"])
-    // One union per alias: `Q | undefined` is an option of `Q`, not a second same-shape union.
+    // One union per alias: `Q | undefined` is an option of `Q`, and the inline union of `mixQ` is `Q`, not a second
+    // same-shape union.
     expect(mod.types.filter((t) => t.k === "union").map((t) => t.id).sort()).toEqual(Object.keys(UNIONS).map(id).sort())
     const own = (fn: string, union: string, tags: readonly string[]): void => {
       const variant = (tag: string): string => id(`${union}${tag === "true" ? "True" : tag === "false" ? "False" : tag.toUpperCase()}`)
@@ -145,6 +148,27 @@ describe("a narrowed member is the variant record of its own union, not of an ea
     own("pN", "P", ["p"])
     own("qN", "Q", ["p"])
     own("qS", "Q", ["q"])
+    own("mixQ", "Q", ["p"])
+    own("inlineN", "N", ["A"])
+  })
+
+  it("Schema structs share one checker symbol: a struct no union of that symbol claims is the variant of the union of its shape, and the module elaborates", { timeout: 600000 }, async () => {
+    const SCHEMA = `${DIR}/schema/input.ts`
+    const { program, outcomes } = await extractTypeValid(`${DIR}/schema/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === SCHEMA) as TsirModule
+    for (const fn of ["ssData", "kOf"]) expect([fn, outcomes.find((o) => o.decl === `v:${SCHEMA}#${fn}`)?.status]).toEqual([fn, "extracted"])
+    const param = (fn: string) => mod.functions.find((f) => f.name === fn)?.params[0]?.type
+    // `SK` is a variant of `K` by its shape (its symbol is also a member of the inline union of `ssData`, which does not claim it).
+    expect(param("kOf")).toEqual({ k: "ref", decl: `t:${SCHEMA}#KK` })
+    // The narrowed member of the inline union is a variant record of that union.
+    const ss = param("ssData")
+    const union = mod.types.find((t) => ss?.k === "ref" && t.id === ss.decl)
+    expect(union?.k).toBe("union")
+    const variantA = union?.k === "union" ? union.variants.find((v) => v.tag === "A")?.record : undefined
+    expect(bodyRefs(mod, "ssData")).toContain(variantA)
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\n`, { name: "SharedMemberVariantsSchema" })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
   })
 
   it("every row agrees with Node in the real Lean compiler", { timeout: 600000 }, async () => {

@@ -2013,6 +2013,9 @@ function mapDiscriminatedUnion(
         const named = namedUnionOf(ctx, tagField, variants, memberDecls, members)
         if (named !== undefined) {
           rollbackTypeMap(ctx, preRegistration)
+          // Its members are that union's members from now on (T-P2-82): a value of the inline union narrowed to one is
+          // the named union's variant, not that of an earlier union of the same member shape.
+          registerMemberUnion(ctx, members, named)
           return { k: "ref", decl: named }
         }
       }
@@ -2422,9 +2425,10 @@ function fieldSignature(fields: readonly TsirField[]): string {
 }
 
 /** The collected NAMED union (a registered alias) whose tag field, tags and
- * variant fields equal these. Of several, the one every member type literal
- * is a member of (`memberUnions`, T-P2-82): `Q | undefined` flattens to `Q`'s
- * own members, so it is `Q` even beside a union `P` of the same variants. */
+ * variant fields equal these. Of several, the one union that has one of these
+ * member type literals as its own member (`memberUnions`, T-P2-82): `Q | undefined`
+ * flattens to `Q`'s own members, so it is `Q` even beside a union `P` of the
+ * same variants. Members of both (or of neither) leave it ambiguous. */
 function namedUnionOf(
   ctx: TypeMapContext,
   tagField: string,
@@ -2456,7 +2460,7 @@ function namedUnionOf(
     if (covered) matches.push(decl.id)
   }
   if (matches.length <= 1) return matches[0]
-  const own = matches.filter((union) => members.every((member) => {
+  const own = matches.filter((union) => members.some((member) => {
     const key = memberKey(ctx, member)
     return key !== undefined && caches(ctx).memberUnions.get(key)?.includes(union) === true
   }))
