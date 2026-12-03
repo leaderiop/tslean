@@ -69,3 +69,16 @@ Reproduced on `main` @ 7dfebe90 (scratch fixture, `extractTypeValid` + `moduleTe
   - `neverNullish`: drop `decl.k === "record"` from the `ref` case → killed by `nested-option.test.ts` "every row agrees with Node…" (the `recNullish` rows).
 - Scope: `git diff --stat main...HEAD` → the task file plus `packages/translate/test/expr.test.ts`, `packages/translate/test/nested-option.test.ts`, `packages/translate/test/fixtures/nested-option/gaps/input.ts`, all inside `touches` (`packages/translate/src/expr.ts` is unchanged). No tracker edits on the branch. No new test file, so no SPAWNING_TESTS classification is needed.
 - Open: none. C03.46 closed (the repro elaborates and agrees with Node; it has been pinned since T-FLOW-25, and now also in this task's own rows).
+
+### 2026-12-03T18:30Z · wf39-impl-T-BLT-37 (continued by wf41-impl-T-BLT-37) · in-progress → review
+- Repair note: the 2026-12-03 ~16:30 reboot killed the agent holding this task. The orchestrator repaired git: the branch tip after 55f06a63 (probably the reviewer's handoff) was lost to a corrupt object, so the branch was reset to 55f06a63 (the implementer's review state), worktree clean. No reviewer findings survived, so this entry is the rebase plus re-verification only; no code or test change. Claim kept as is (owner wf39-impl-T-BLT-37, claimed_at unchanged); no re-claim. `git fsck` in the shared repository still reports missing trees not reachable from this branch (`git rev-list --objects main..HEAD` succeeds); reported to the orchestrator, not touched.
+- Did: `git rebase main` (main @ b1fbafeb) → clean, no conflicts; the diff is still the four files above (`git diff --stat main...HEAD`: task file, `expr.test.ts`, `nested-option.test.ts`, `fixtures/nested-option/gaps/input.ts`), all in `touches`; `packages/translate/src/expr.ts` unchanged.
+- Acceptance (re-run on the rebased tree):
+  - `npx vitest run packages/translate/test/nested-option.test.ts packages/translate/test/expr.test.ts` → exit 0, 40 passed; `-t "T-BLT-34"` → 5 passed (the Node-vs-Lean rows through `lean()`).
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → exit 0 each.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+  - `node scripts/check-plan.mjs` → exit 0.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0; generators' `--check` → exit 0 (above).
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 148 files, 2809 tests passed (load 6.0 at start, 32.7 at end from other agents; no failures). Check-steps: none whose input the diff changes (unchanged reasoning from the previous entry).
+- Mutation re-run on the rebased tree: `neverNullish(expr.l.type, ctx)` early return disabled (`false &&`) → killed by `expr.test.ts` "emits ?? over a never-nullish left … (T-BLT-37)" and `nested-option.test.ts` "every row agrees with Node…" (3 failed); reverted (`git status` clean). The other two mutations of the previous entry were not re-run (no source or test change since).
+- Open: none.
