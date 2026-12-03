@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 96 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 280 |
+| `done` | 281 |
 | `dropped` | 4 |
 | **total** | **384** |
 
@@ -267,7 +267,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-92](phases/P2-translator/tasks/T-P2-92-stryker-translate-expr-s10.md) | Translate Stryker raise, expr.ts slice s10: `emitOptionalChainCall` to the end of the file ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `todo` | — |
 | [T-P2-93](phases/P2-translator/tasks/T-P2-93-union-helper-name-collision.md) | A union variant tagged like one of the union's own helper declarations (`tsTag`, `tsAs_<other tag>`, or a name Lean derives for the inductive) collides with that declaration and the module does not elaborate | translate | S |  | T-P2-79 |  | `done` | wf37-impl-T-P2-93 |
 | [T-P2-94](phases/P2-translator/tasks/T-P2-94-mutation-enumerator.md) | Mutation plan enumerator: committed onMutationTestingPlanReady reporter (mutant keys, static/hybrid counts, hunk overlap query) | process | M |  | — |  | `done` | wf38-impl-T-P2-94 |
-| [T-P2-95](phases/P2-translator/tasks/T-P2-95-mutation-full-denominator-score.md) | Full-denominator mutation scoring in step 65: detected over all enumerated mutants, with the timeout split | process | S |  | — |  | `claimed` | wf38-impl-T-P2-95 |
+| [T-P2-95](phases/P2-translator/tasks/T-P2-95-mutation-full-denominator-score.md) | Full-denominator mutation scoring in step 65: detected over all enumerated mutants, with the timeout split | process | S |  | — |  | `done` | wf38-impl-T-P2-95 |
 | [T-P2-96](phases/P2-translator/tasks/T-P2-96-mutation-ledger-verifier.md) | Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15) | process | L |  | T-P2-94, T-P2-95 |  | `todo` | — |
 | [T-P2-97](phases/P2-translator/tasks/T-P2-97-mutation-incremental-exactness.md) | Incremental exactness wrapper: AST strict-inside-test-body reuse rule, sidecar and seed pruning | process | M |  | T-P2-96 |  | `todo` | — |
 | [T-P2-98](phases/P2-translator/tasks/T-P2-98-mutation-timeout-reconfirm.md) | Timeout re-confirmation inside the attestation: time-based Timeouts re-run through the seeded primitive at load ≤ 24, timeoutFactor ×2 | process | M |  | T-P2-96 |  | `todo` | — |
