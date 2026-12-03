@@ -3,9 +3,9 @@ id: T-P2-104
 title: "Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P2-104
+claimed_at: 2026-12-03T08:55:11Z
 size: S
 priority: normal
 depends_on: [T-P2-102]

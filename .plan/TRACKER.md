@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 83 |
-| `claimed` | 11 |
+| `todo` | 82 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -276,7 +276,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-101](phases/P2-translator/tasks/T-P2-101-mutation-runner.md) | Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch | process | L |  | T-P2-96, T-P2-97, T-P2-98 |  | `todo` | — |
 | [T-P2-102](phases/P2-translator/tasks/T-P2-102-mutation-cost-profile.md) | Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead | process | M |  | — |  | `done` | wf38-impl-T-P2-102 |
 | [T-P2-103](phases/P2-translator/tasks/T-P2-103-vitest-runner-coverage-copy.md) | Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses | process | M |  | T-P2-102 |  | `claimed` | wf39-impl-T-P2-103 |
-| [T-P2-104](phases/P2-translator/tasks/T-P2-104-test-time-budget.md) | Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate | process | S |  | T-P2-102 |  | `todo` | — |
+| [T-P2-104](phases/P2-translator/tasks/T-P2-104-test-time-budget.md) | Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate | process | S |  | T-P2-102 |  | `claimed` | wf39-impl-T-P2-104 |
 | [T-P2-105](phases/P2-translator/tasks/T-P2-105-translate-tsir-json-fixtures.md) | TSIR-JSON test fixtures for translate (CONDITIONAL on T-P2-102 and a D-05 Decision 6 amendment), migrated in groups with identical mutant statuses | translate | L |  | T-P2-102 |  | `todo` | — |
 | [T-P2-106](phases/P2-translator/tasks/T-P2-106-front-lib-sourcefile-cache.md) | Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses | front | M |  | T-P2-102 |  | `claimed` | wf40-impl-T-P2-106 |
 | [T-P2-107](phases/P2-translator/tasks/T-P2-107-mutation-done-area-audit.md) | Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance | process | S |  | — |  | `done` | wf38-impl-T-P2-107 |
