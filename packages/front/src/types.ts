@@ -212,7 +212,7 @@ class JournaledSet<V> extends Set<V> {
   }
 }
 
-/** The mapper's eight caches. One class owns them so that a checkpoint and a
+/** The mapper's caches. One class owns them so that a checkpoint and a
  * rollback cover ALL of them, and a new cache is added in one place. Every
  * cache but `diagnostics` (append-only, rolled back by its length) writes
  * through one undo journal (T-CHK-45). */
@@ -289,6 +289,12 @@ class TypeMapCaches {
    * type claims them, in either declaration order, as the checker path does not once the refusal has removed them. Not
    * journaled: it outlives the rollback of the pass that found them. */
   readonly unclaimableUnions: Set<TypeId> = new Set<TypeId>()
+  /** The unions a member type literal is a variant of (T-P2-82): the checker symbol id of a registered union's member →
+   * the ids of the unions that registered it. A value of `N` narrowed to a member has the type of `N`'s own member (the
+   * same declaration, hence the same symbol), so it is `N`'s variant record even when a union declared earlier has a
+   * member of the same shape. The symbol, not the type object, keys it: the checker may hand out a distinct type object
+   * per acquisition path. */
+  readonly memberUnions: Map<number, readonly TypeId[]> = new JournaledMap<number, readonly TypeId[]>(this.#journal)
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
@@ -868,6 +874,22 @@ function synthesizedIdentity(
     return typeDiagnostic(ctx, "TSL-E108", at, `${name}: two different structural types have the same identity digest`)
   }
   return { id, name }
+}
+
+/** Records `union` as a union every member type literal of `members` is a variant of (`memberUnions`, T-P2-82). */
+function registerMemberUnion(ctx: TypeMapContext, members: readonly CheckerType[], union: TypeId): void {
+  for (const member of members) {
+    const key = memberKey(ctx, member)
+    if (key === undefined) continue
+    const known = caches(ctx).memberUnions.get(key) ?? []
+    if (!known.includes(union)) caches(ctx).memberUnions.set(key, [...known, union])
+  }
+}
+
+/** The key of a type in `memberUnions`: the id of its own checker symbol (a type literal's), when it has one. */
+function memberKey(ctx: TypeMapContext, type: CheckerType): number | undefined {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  return symbol === undefined ? undefined : ctx.adapter.symbolId(symbol)
 }
 
 /** True when the union `unionId` is registered with the record `record` as its variant `tag`: the record a re-mapping of
@@ -1986,7 +2008,7 @@ function mapDiscriminatedUnion(
       // of variants infers their union) is that union: a second same-shape
       // inductive would be a different Lean type.
       if (nameHint === undefined) {
-        const named = namedUnionOf(ctx, tagField, variants, memberDecls)
+        const named = namedUnionOf(ctx, tagField, variants, memberDecls, members)
         if (named !== undefined) {
           rollbackTypeMap(ctx, preRegistration)
           return { k: "ref", decl: named }
@@ -2004,6 +2026,7 @@ function mapDiscriminatedUnion(
       }
       caches(ctx).ids.set(identity.name, identity.id)
       caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
+      registerMemberUnion(ctx, members, identity.id)
       return { k: "ref", decl: identity.id }
     }
     // Not mappable after all: undo the pre-registration and everything
@@ -2339,7 +2362,8 @@ function mapObject(
   } finally {
     expanding.delete(handleId)
   }
-  const record = objectRecordOf(ctx, fields, at)
+  const key = memberKey(ctx, type)
+  const record = objectRecordOf(ctx, fields, at, key === undefined ? undefined : caches(ctx).memberUnions.get(key))
   if (isDiagnostic(record)) return record
   if (dataClass !== undefined) registerDataClassRecord(ctx, record, dataClass)
   return { k: "ref", decl: record }
@@ -2352,7 +2376,7 @@ function mapObject(
  * nested schema record is the same declaration whichever path reaches it and
  * `namedUnionOf` recognizes a text-mapped alias where a function narrows it
  * (T-P2-62). */
-function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node): TypeId | Diagnostic {
+function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: Node, ownUnions?: readonly TypeId[]): TypeId | Diagnostic {
   // An object type whose tag literal names a variant of a collected union
   // and whose other fields are exactly that variant's is the VARIANT (a
   // narrowed `p` in `if (p._tag === "Rules")`, or the literal
@@ -2362,7 +2386,10 @@ function objectRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], at: N
   // A union declared LATER than the alias being mapped is asked too
   // (T-P2-77): the checker path maps the same object after every alias is
   // collected, so the identity must not depend on the declaration order.
-  const variant = variantRecordOf(ctx, fields) ?? pendingVariantRecordOf(ctx, fields)
+  // A member of a collected union (a value of that union narrowed to it) is
+  // asked of its OWN union first (`ownUnions`, T-P2-82): a union declared
+  // earlier with a member of the same shape must not take it.
+  const variant = variantRecordOf(ctx, fields, ownUnions) ?? pendingVariantRecordOf(ctx, fields)
   if (variant !== undefined) return variant
   // An anonymous object type with exactly the fields of ONE collected
   // interface is that interface (`{ condition, effect }` built against
@@ -2393,12 +2420,15 @@ function fieldSignature(fields: readonly TsirField[]): string {
 }
 
 /** The collected NAMED union (a registered alias) whose tag field, tags and
- * variant fields equal these. */
+ * variant fields equal these. Of several, the one every member type literal
+ * is a member of (`memberUnions`, T-P2-82): `Q | undefined` flattens to `Q`'s
+ * own members, so it is `Q` even beside a union `P` of the same variants. */
 function namedUnionOf(
   ctx: TypeMapContext,
   tagField: string,
   variants: readonly TsirVariant[],
   memberDecls: readonly TsirTypeDecl[],
+  members: readonly CheckerType[],
 ): TypeId | undefined {
   const matches: TypeId[] = []
   const wanted = new Map<TsirTag, readonly TsirField[]>()
@@ -2423,7 +2453,12 @@ function namedUnionOf(
     })
     if (covered) matches.push(decl.id)
   }
-  return matches.length === 1 ? matches[0] : undefined
+  if (matches.length <= 1) return matches[0]
+  const own = matches.filter((union) => members.every((member) => {
+    const key = memberKey(ctx, member)
+    return key !== undefined && caches(ctx).memberUnions.get(key)?.includes(union) === true
+  }))
+  return own.length === 1 ? own[0] : undefined
 }
 
 /** The one collected interface whose record has exactly these fields (names,
@@ -2450,11 +2485,22 @@ function namedRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeI
  * a literal field (string or boolean) named like the union's tag field selects the
  * variant, and the remaining fields must be the variant record's own (same
  * names, optionality and types). Undefined when no union claims them. */
-function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[]): TypeId | undefined {
+function variantRecordOf(ctx: TypeMapContext, fields: readonly TsirField[], ownUnions?: readonly TypeId[]): TypeId | undefined {
+  // The fields' own unions first (T-P2-82): the unions whose member type literal they were mapped from. Only when none of
+  // them claims the fields (an instantiation whose fields differ) does every union compete.
+  if (ownUnions !== undefined) {
+    const own = claimantOf(ctx, fields, ownUnions.flatMap((id) => caches(ctx).decls.get(id) ?? []))
+    if (own !== undefined) return own
+  }
+  return claimantOf(ctx, fields, caches(ctx).unions())
+}
+
+/** The variant record of the first union of `unions` that claims these fields (`variantRecordOf`). */
+function claimantOf(ctx: TypeMapContext, fields: readonly TsirField[], unions: Iterable<TsirTypeDecl>): TypeId | undefined {
   // The first union in declaration order that claims the fields: the unions come from an index in no order, so the
   // claimant of the lowest rank wins, as the walk of every declaration in order found it (T-CHK-45).
   let found: { readonly id: TypeId; readonly union: TypeId; readonly rank: number } | undefined
-  for (const decl of caches(ctx).unions()) {
+  for (const decl of unions) {
     if (decl.k !== "union" || caches(ctx).unclaimableUnions.has(decl.id)) continue
     const rank = caches(ctx).rankOf(decl.id)
     if (found !== undefined && found.rank < rank) continue
