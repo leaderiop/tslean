@@ -3,9 +3,9 @@ id: T-P2-102
 title: "Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf38-impl-T-P2-102
+claimed_at: 2026-12-03T01:21:16Z
 size: M
 priority: normal
 depends_on: []
