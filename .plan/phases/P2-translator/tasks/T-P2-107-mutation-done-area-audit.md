@@ -3,7 +3,7 @@ id: T-P2-107
 title: "Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf38-impl-T-P2-107
 claimed_at: "2026-12-03T02:46:08Z"
 size: S
@@ -20,7 +20,7 @@ ccr: null
 
 # T-P2-107 — Audit of done mutation areas
 
-> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) ("Areas": done areas are audited by recomputing the full-denominator score).
 
 ## Goal
@@ -53,7 +53,7 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
 - [x] a recorded table in the handoff (and in `.reports/tsl/mutation-audit/README.md`) covering tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and each of T-P2-72/74/75/76 that merged under its old acceptance (or recorded pending with its follow-up filed)
 - [x] a follow-up task id for every area below 80, unverifiable, or resting on reused incremental results
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -200,3 +200,10 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
 - §9 step 5 pre-merge gate: branch already based on main 029d446c (no rebase needed). R4: no regenerated artifact listed. Pre-review gate: no `packages/<pkg>/` in the diff, no check-step reads `.reports/tsl/mutation-audit/`, so none applies; cheap gates green as above.
 - Full gate: not run by the reviewer (merge train, §9.1); the "`pnpm check` exits 0" line is ticked by the train.
 - train: ready
+
+### 2026-12-03T04:30Z · wf38-train-1 · review → done
+- Merge train wf38-train-1 (§9.1), carrying T-P2-107 alone. Handoff ended with `train: ready` (verified).
+- Stack: detached worktree at main 54b12356; the six branch commits (029d446c..9bf4eb5f) cherry-picked cleanly; stack top 255bb5fe. R4: no regenerated artifact listed, nothing regenerated.
+- full gate: train wf38-train-1, `pnpm check` on 255bb5fe → exit 0, "run-check: all steps passed"; vitest 425 files, 14599 passed, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline-only: yes). Load 5.28 at start, 13.66 peak, 5.48 at end.
+- main did not move during the gate (54b12356 before and after).
+- Acceptance "`pnpm check` exits 0" ticked from that run. Status done; merged `--ff-only` from the primary checkout under the §5 lock, trackers regenerated on main.
