@@ -807,61 +807,75 @@ compareArray.format = function (x) { return String(x) }`,
 export function selfTest() {
   const results = []
   const check = (name, src, want) => {
-    const out = runTest("t.js", src.startsWith("/*---") ? src : `/*---\n---*/\n${src}`, (n) => MINI_HARNESS[n])
-    const got = { pairs: out.pairs.map((p) => `${p.method.split(".").pop()}:${p.via}:${render(p.expected)}`), filtered: out.filtered, error: out.error }
+    let got
+    try {
+      const out = runTest("t.js", src.startsWith("/*---") ? src : `/*---\n---*/\n${src}`, (n) => MINI_HARNESS[n])
+      got = { pairs: out.pairs.map((p) => `${p.method.split(".").pop()}:${p.via}:${p.args.length}:${render(p.expected)}`), filtered: out.filtered, error: out.error }
+    } catch (err) {
+      got = { aborted: String(err.message) }
+    }
     const ok = JSON.stringify(got) === JSON.stringify(want)
     results.push({ name, ok, got, want })
   }
   const P = (...pairs) => ({ pairs, filtered: {}, error: null })
-  check("sameValue links a single call", `assert.sameValue("abc".slice(1), "bc")`, P("slice:assert.sameValue:s:98,99"))
-  check("assert(true) links a boolean call", `assert("abc".includes("b"))`, P("includes:assert:b:true"))
+  check("sameValue links a single call", `assert.sameValue("abc".slice(1), "bc")`, P("slice:assert.sameValue:1:s:98,99"))
+  check("assert(true) links a boolean call", `assert("abc".includes("b"))`, P("includes:assert:1:b:true"))
   check("negation is unchecked", `assert(!"abc".includes("z"))`, { pairs: [], filtered: { unchecked: 1 }, error: null })
   check("two calls in one assertion are unchecked", `assert.sameValue("ab".indexOf("a"), "ab".indexOf("a"))`, { pairs: [], filtered: { unchecked: 2 }, error: null })
-  check("legacy if-!== links", `if ("abc".slice(0, 2) !== "ab") { throw new Test262Error() }`, P("slice:if-!==:s:97,98"))
+  check("legacy if-!== links", `if ("abc".slice(0, 2) !== "ab") { throw new Test262Error() }`, P("slice:if-!==:2:s:97,98"))
   check("legacy if on a property read is unchecked", `if ("a,b".split(",").length !== 2) { throw 1 }`, { pairs: [], filtered: { unchecked: 1 }, error: null })
-  check("compareArray links by identity", `assert.compareArray("a,b".split(","), ["a", "b"])`, P("split:assert.compareArray:a:[s:97;s:98]"))
-  check("assert(compareArray(...)) links", `assert(compareArray([3, 1, 2].sort(), [1, 2, 3]))`, P("sort:compareArray:a:[n:1;n:2;n:3]"))
-  check("RangeError throws links", `assert.throws(RangeError, function () { "a".repeat(-1) })`, P("repeat:assert.throws:throws"))
+  check("compareArray links by identity", `assert.compareArray("a,b".split(","), ["a", "b"])`, P("split:assert.compareArray:1:a:[s:97;s:98]"))
+  check("assert(compareArray(...)) links", `assert(compareArray([3, 1, 2].sort(), [1, 2, 3]))`, P("sort:compareArray:0:a:[n:1;n:2;n:3]"))
+  check("RangeError throws links", `assert.throws(RangeError, function () { "a".repeat(-1) })`, P("repeat:assert.throws:1:throws"))
   check("TypeError this is a receiver filter", `assert.throws(TypeError, function () { String.prototype.trim.call(null) })`, { pairs: [], filtered: { receiver: 1 }, error: null })
   check("boolean argument is coercion", `assert.sameValue("abc".slice(true), "bc")`, { pairs: [], filtered: { coercion: 1 }, error: null })
   check("string index argument is coercion", `assert.sameValue("abc".slice("1"), "bc")`, { pairs: [], filtered: { coercion: 1 }, error: null })
   check("fractional index is a fraction filter", `assert.sameValue("abc".slice(1.5), "bc")`, { pairs: [], filtered: { fraction: 1 }, error: null })
-  check("fractional Number predicate argument is kept", `assert.sameValue(Number.isInteger(0.5), false)`, P("isInteger:assert.sameValue:b:false"))
+  check("fractional Number predicate argument is kept", `assert.sameValue(Number.isInteger(0.5), false)`, P("isInteger:assert.sameValue:1:b:false"))
   check("fromIndex is not modeled", `assert.sameValue([1, 2].includes(2, 1), true)`, { pairs: [], filtered: { "not-modeled": 1 }, error: null })
-  check("trailing undefined is absent", `assert.sameValue("abc".slice(1, undefined), "bc")`, P("slice:assert.sameValue:s:98,99"))
+  check("trailing undefined is absent", `assert.sameValue("abc".slice(1, undefined), "bc")`, P("slice:assert.sameValue:1:s:98,99"))
   check("a huge repeat count is a size filter", `assert.sameValue("".repeat(2147483647), "")`, { pairs: [], filtered: { size: 1 }, error: null })
   check("undefined for a required parameter is coercion", `assert.sameValue("ab".repeat(undefined), "")`, { pairs: [], filtered: { coercion: 1 }, error: null })
   check("string elements have no includes form", `assert.sameValue(["a"].includes("a"), true)`, { pairs: [], filtered: { "element-type": 1 }, error: null })
+  check("an extra own property is a receiver filter", `var a = [1, 2]; a.foo = 1; assert.sameValue(a.at(0), 1)`, { pairs: [], filtered: { receiver: 1 }, error: null })
+  check("legacy if on an arithmetic expression is unchecked", `if ("abc".indexOf("b") * 1 !== 1) { throw 1 }`, { pairs: [], filtered: { unchecked: 1 }, error: null })
+  check("compareArray links only the compared array", `var x = "a".split(","); assert.compareArray(["q"], ["q"])`, { pairs: [], filtered: { unchecked: 1 }, error: null })
+  check("assert links only a call whose result is true", `var n = "ab".indexOf("b"); assert(true)`, { pairs: [], filtered: { unchecked: 1 }, error: null })
   check("holes are a receiver filter", `assert.sameValue([1, , 3].at(0), 1)`, { pairs: [], filtered: { receiver: 1 }, error: null })
   check("mixed elements are an element-type filter", `assert.sameValue([1, "a"].at(0), 1)`, { pairs: [], filtered: { "element-type": 1 }, error: null })
   check("signed zero expected is filtered", `assert.sameValue([-0].at(0), -0)`, { pairs: [], filtered: { "signed-zero": 1 }, error: null })
-  check("String wrapper receiver is unwrapped", `assert.sameValue(new String("ab").slice(1), "b")`, P("slice:assert.sameValue:s:98"))
+  check("String wrapper receiver is unwrapped", `assert.sameValue(new String("ab").slice(1), "b")`, P("slice:assert.sameValue:1:s:98"))
   check("modified String wrapper is a receiver filter", `var o = new String("ab"); o.x = 1; assert.sameValue(o.slice(1), "b")`, { pairs: [], filtered: { receiver: 1 }, error: null })
   check(
     "an element-by-element check links a fresh array",
     `var r = "a,b".split(","); var e = ["a", "b"]; assert.sameValue(r.length, e.length); for (var i = 0; i < e.length; i++) assert.sameValue(r[i], e[i])`,
-    P("split:elements:a:[s:97;s:98]"),
+    P("split:elements:1:a:[s:97;s:98]"),
   )
   check(
     "a legacy element-by-element check links a fresh array",
     `var x = [0, 1, 2]; var arr = x.slice(0, 2);\nif (arr.length !== 2) { throw 1 }\nif (arr[0] !== 0) { throw 1 }\nif (arr[1] !== 1) { throw 1 }`,
-    P("slice:elements:a:[n:0;n:1]"),
+    P("slice:elements:2:a:[n:0;n:1]"),
   )
   check("a partial element check is unchecked", `var r = "a,b".split(","); assert.sameValue(r.length, 2); assert.sameValue(r[0], "a")`, { pairs: [], filtered: { unchecked: 1 }, error: null })
   check("a Proxy over an array is a receiver filter", `assert.sameValue(new Proxy([1, 2], {}).at(0), 1)`, { pairs: [], filtered: { receiver: 1 }, error: null })
   check("tests that need $262 are skipped", `assert.sameValue($262.createRealm().global.String.prototype.slice.call("ab", 1), "b")`, { pairs: [], filtered: { "file-flags": 1 }, error: null })
   check("an unasserted call is unchecked", `var r = "ab".slice(1); assert.sameValue(r.length, 1)`, { pairs: [], filtered: { unchecked: 1 }, error: null })
-  check("loop duplicates are deduplicated", `for (var i = 0; i < 2; i++) assert.sameValue("ab".slice(1), "b")`, P("slice:assert.sameValue:s:98"))
+  check("loop duplicates are deduplicated", `for (var i = 0; i < 2; i++) assert.sameValue("ab".slice(1), "b")`, P("slice:assert.sameValue:1:s:98"))
   check("a failing test is an extraction error", `assert.sameValue("ab".slice(1), "a")`, { pairs: [], filtered: { "file-error": 1 }, error: "Test262Error: " })
   check("module tests are skipped", `/*---\nflags: [module]\n---*/`, { pairs: [], filtered: { "file-flags": 1 }, error: null })
   check(
     "sort snapshots its receiver",
     `var a = [2, 1]; assert.compareArray(a.sort(), [1, 2])`,
-    P("sort:assert.compareArray:a:[n:1;n:2]"),
+    P("sort:assert.compareArray:0:a:[n:1;n:2]"),
   )
   // calls the harness makes are not recorded: a sameValue that itself calls an in-scope method leaves the link intact
   const busyHarness = (n) => (n === "assert.js" ? `${MINI_HARNESS[n]}\nvar plainSame = assert.sameValue; assert.sameValue = function (a, e, m) { "x".trim(); return plainSame(a, e, m) }` : MINI_HARNESS[n])
-  const busy = runTest("t.js", `assert.sameValue("ab".slice(1), "b")`, busyHarness)
+  let busy
+  try {
+    busy = runTest("t.js", `assert.sameValue("ab".slice(1), "b")`, busyHarness)
+  } catch (err) {
+    busy = { aborted: String(err.message), pairs: [] }
+  }
   results.push({ name: "harness calls are not recorded", ok: busy.pairs.length === 1 && JSON.stringify(busy.filtered) === "{}", got: busy, want: "1 pair, nothing filtered" })
   // the engine-agreement guard: a harness whose sameValue checks nothing must not let a wrong expectation through
   const laxHarness = (n) => (n === "assert.js" ? `${MINI_HARNESS[n]}\nassert.sameValue = function () {}` : MINI_HARNESS[n])
@@ -874,7 +888,12 @@ export function selfTest() {
   results.push({ name: "a linked result that disagrees with test262 aborts the extraction", ok: aborted !== null && aborted.includes("disagrees with test262"), got: aborted, want: "… disagrees with test262 …" })
   const undefLine = caseLine(1, { method: "String.prototype.slice", elem: null, receiver: { s: "ab" }, args: [{ u: true }, { n: "1" }] })
   results.push({ name: "an explicit undefined argument is the absent token", ok: undefLine === "1\tString.prototype.slice\tnum\ts97,98\t-\tn1", got: undefLine, want: "1\tString.prototype.slice\tnum\ts97,98\t-\tn1" })
-  const sortPair = runTest("t.js", `var a = [2, 1]; assert.compareArray(a.sort(), [1, 2])`, (n) => MINI_HARNESS[n]).pairs[0]
+  let sortPair
+  try {
+    sortPair = runTest("t.js", `var a = [2, 1]; assert.compareArray(a.sort(), [1, 2])`, (n) => MINI_HARNESS[n]).pairs[0]
+  } catch {
+    sortPair = undefined
+  }
   results.push({ name: "sort receiver is the pre-call array", ok: sortPair !== undefined && render(sortPair.receiver) === "a:[n:2;n:1]", got: sortPair && render(sortPair.receiver), want: "a:[n:2;n:1]" })
   results.push({ name: "render -0 as int 0, fraction as frac", ok: render(encode(-0)) === "n:0" && render(encode(0.5)) === "n:frac" && render(encode(1e21)) === "n:1000000000000000000000", got: [render(encode(-0)), render(encode(0.5)), render(encode(1e21))], want: ["n:0", "n:frac", "n:1000000000000000000000"] })
   const sliceLine = caseLine(0, { method: "Array.prototype.slice", elem: "num", receiver: { a: [{ n: "1" }, { n: "2" }] }, args: [] })
