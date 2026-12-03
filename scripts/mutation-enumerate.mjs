@@ -21,7 +21,8 @@
 // Exports used by later tasks (T-P2-95, T-P2-96, T-P2-66, T-P2-109): mutantKey, enumerate, overlapping, outside,
 // parseHunks, buildPlan, canonicalJson.
 import { spawn } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { PACKAGES } from "../stryker.config.gate.mjs"
@@ -264,8 +265,8 @@ const mutateOf = (base) => base.mutate
 export async function enumerate(pkg, options = {}) {
   if (!PACKAGES.includes(pkg)) throw new Error(`--package must be one of ${PACKAGES.join(", ")}; got "${pkg}"`)
   const root = options.root ?? ROOT
-  mkdirSync(path.join(root, ".reports", "tmp"), { recursive: true })
-  const dir = mkdtempSync(path.join(root, ".reports", "tmp", "enumerate-"))
+  // The worker's hand-over file lives under the OS temp root, never in the repository (the sandbox copies the repository).
+  const dir = mkdtempSync(path.join(tmpdir(), "tsl-enumerate-"))
   const out = path.join(dir, "plan.json")
   try {
     const env = workerEnv(process.env, pkg, options.mutate)

@@ -382,9 +382,15 @@ describe("the CLI", () => {
   })
 })
 
+// Stryker's sandbox walks the whole repository for node_modules folders (Sandbox.symlinkNodeModulesIfNeeded, which
+// does not honour ignorePatterns); under `pnpm check` another test's temporary folder under .reports/tmp can vanish
+// between the listing and the walk (ENOENT, scandir). The retry absorbs that race only; a real failure fails every try.
+const REAL_RUN = { timeout: 300_000, retry: 2 }
+
 describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => {
   it(
     "enumerates packages/tsir/src/ids.ts with the real run's options and runs no mutant",
+    REAL_RUN,
     async () => {
       const plan = await enumerate("tsir", { mutate: "packages/tsir/src/ids.ts", timing: true })
       expect(plan.mutate).toEqual(["packages/tsir/src/ids.ts"])
@@ -401,14 +407,13 @@ describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => 
       expect(plan.netTime).toBeGreaterThan(0)
       expect(plan.files["packages/tsir/src/ids.ts"].netTime).toBe(plan.netTime)
     },
-    300_000,
   )
 
   it(
     "fails, naming the worker's exit, when Stryker fails (a narrowing that matches no file runs no test)",
+    REAL_RUN,
     async () => {
       await expect(enumerate("tsir", { mutate: "packages/tsir/src/no-such-file.ts" })).rejects.toThrow(/^the enumeration worker exited 1: Stryker failed/)
     },
-    300_000,
   )
 })
