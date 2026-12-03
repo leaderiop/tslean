@@ -3,7 +3,7 @@ id: T-P2-72
 title: "Translate Stryker, area expr: land the first in-process test file and the slice plan (re-scoped)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf35-impl-T-P2-72
 claimed_at: 2026-12-02T05:23:22Z
 size: S
@@ -38,7 +38,7 @@ ccr: null
 - [x] both narrowed runs exit 0; cite each range, score, counts and report path. Expected: no survivor of the 7 hand-checked mutants remains.
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf37-train-3, baseline-only
 
 ## Out of scope
 
@@ -175,3 +175,8 @@ ccr: null
   - The file-level claim stays with the T-P2-69 attestation.
 - baseline-only: n/a (no full gate run by the reviewer; the train runs it).
 - train: ready
+
+### 2026-12-03T00:48Z · wf37-train-3 · review → done
+- full gate: train wf37-train-3, `pnpm check` on the stack top 9a2609a5 (main 74545b2b + T-P2-72 + T-P2-80) → exit 1, failures: the 3 KNOWN-FAILURE evaluate-decision.differential tests (baseline) and 1 load flake, `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? (outside) …" (expected pass, got fail; 1-min load 36-44 during the gate), re-run alone per §11 rule 10 → 1 passed (load 10.40); neither task touches packages/cli or the DRT harness. Counts as baseline-only: green.
+- R4: no carried task lists a regenerated artifact; nothing regenerated.
+- Merged by the train (§9.1) in stack order T-P2-72, T-P2-80 with `git merge --ff-only`.
