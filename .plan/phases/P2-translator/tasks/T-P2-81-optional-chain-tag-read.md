@@ -173,3 +173,23 @@ train: ready
 - Diff: `git diff --name-only main...HEAD` → task file, `expr.ts`, the test, the fixture (2 files), the one `SPAWNING_TESTS` line; no tracker edits. Load 3.0-8.7 (`cat /proc/loadavg`), no flakes.
 - baseline-only: n/a (no full run by the implementer).
 - Open: none. / Next: reviewer re-review of the new rows (P1 now killed), then a train that gates this branch as its own prefix.
+
+### 2026-12-03T06:30Z · wf37-rev-T-P2-81 · review (approved (train))
+- Re-review after the train wf37-train-5 reboard (record in T-P2-78 commit cd03b0a4: the red test `tests/stryker-lean-skip.test.ts` is T-P2-78's, and this task's prefix was green). Branch base = `main` 17fc573b, no rebase needed; the 7 commits since 8bc33769 touch only `scripts/**`, `stryker.config.gate.mjs`, `tests/**` and plan files, nothing this task reads.
+- §9.1: `git diff 18eecd7c..HEAD -- packages/translate/src/expr.ts` is empty, so the emission is the approved one. The only new code change is b47d3897 (fixture `mk`/`viaCall`, test loop over `CALL_ARGS` = 0, 1, 2), inside touches. The `SPAWNING_TESTS` line is the §8 membership exemption, not §7 exception (b). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` printed nothing. Deviation (call-receiver rows): accepted, it closes the earlier reviewer's P1 survivor (reproduced below). R4: the task lists no regenerated artifact, and the corpus is byte-identical.
+- §9.2 acceptance (re-run):
+  - `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → for the merge train (§9.1)
+- §9.3 reviewer mutations (each run with the test file, files restored after each, `git diff --stat` empty):
+  - P1 repro: field site `bindings: objTag.bindings` → `[]` → killed by "every row agrees with Node" (the implementer's claim holds)
+  - Q5: `eq` option branch ignores `negate` (always `==`) → killed: structural test, rows
+  - Q8: field site maps a constant tag (`fun _ => tsTag default`) instead of `tsTag` → killed: structural test, rows
+  - Q9: `typeTest` option branch reduced to `.isSome` → killed: structural test, rows
+  - T6 (test): `viaCall` rows' expected value pinned to 0 → killed by rows (Node gives 1 for `n` = 1)
+  - T7 (test): the `viaCall` row loop emptied, together with P1 → still killed by rows: `viaCall` itself fails to elaborate, so P1 is caught by the fixture function, the rows add the value check
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (2 warnings: trackers stale on the branch, by design); `gen-corpus-lean --check` → exit 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/optional-chain-tag.test.ts` → exit 0, 2 files, 10 passed.
+- Pre-merge gate (tree 469caead on `main` 17fc573b): `npx vitest run packages/translate` → exit 0, 143 files, 2746 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0; `--step 75-lake-corpus` → exit 0; `--step 71-census-freshness` → exit 0. Load 5.5–10.2 (`cat /proc/loadavg`); no flakes.
+- Full gate: not run by the reviewer (the merge train, §9.1). This is not a solo exception: no §7 (a)/(b) path, not an exit task, priority normal. baseline-only: n/a.
+- Verdict: approved (train)
+train: ready
