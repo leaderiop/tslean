@@ -147,3 +147,28 @@ ccr: null
 - Regenerated artifacts: none.
 - Scratch: private dir (summariser, mutation script, reports). Nothing scratch is committed.
 
+
+### 2026-12-03 · wf35-rev-T-P2-74 · review → review (approved (train))
+- §9.1 (diff): 7 new test files `packages/translate/test/mutation-stmt-*.test.ts` + this task file; all inside touches; no source, config or fixture change (the handoff says "8 test files": it is 7 test files, 8 files with this one). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The files start no process (no child-process API, no lean-probe import) and run under `stryker.config.vitest.mjs` (178 tests). Not a §7 (a)/(b) diff, priority normal, not an exit task → merge train.
+- Deviations judged:
+  1. Run cost: accepted. I ran the acceptance command fresh (no incremental file), see below.
+  2. Whole-body pins in `mutation-stmt-emission.test.ts`: accepted as a regression pin. The pinned constructs are the ones the spawning Lean/Node tests (`loops.test.ts`, try-state, switch) validate; the pins survived a rebase over main's expr.ts/unions.ts changes unchanged. Cost: any intended change to loop/try/switch emission text must update these pins in the same change. Not a semantic claim; noted, not a bounce.
+  3. Time-based timeout counted as survivor: applied the same rule to my run (below).
+  4. oracle.test.ts flake: reproduced the same class here (below).
+- Acceptance (re-run, branch rebased onto main feecd8a7 at fef7b52e):
+  - [x] `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/stmt.ts,packages/translate/src/funs.ts,packages/translate/src/loops.ts,packages/translate/src/backward-mode.ts npx stryker run stryker.config.mjs` (fresh, NOT incremental) → exit 0, 331 min, load 17–95. Score **89.39 %**: 2178 Killed, 38 Timeout, 204 Survived, 59 NoCoverage, **Ignored 36**, 0 errors, 2479 valid. Per file: backward-mode.ts 95.63, funs.ts 87.21, loops.ts 100.00, stmt.ts 88.32. Report `.reports/tmp/stryker/translate/mutation.json` in the worktree (gitignored). Timeouts: 6 `Hit limit reached`, 32 time-based (load); counting the 32 as survivors per instruction 3: (2178 + 6) / 2479 = **88.10 %** ≥ 80.
+  - [x] `npx vitest run packages/translate` → on fef7b52e: 124/125 files, 1 failed `oracle.test.ts` (spawning; lake build race), re-run alone → 14 passed, load 25.63 (§11.10). On the final rebase (7c47f1a8, main 74545b2b): 140 files, 2733 passed, exit 0.
+  - [x] `git diff main...HEAD -- 'stryker.config.*'` → 0 lines.
+  - [ ] `pnpm check` exits 0 → the merge train (§9.1).
+- Equivalents: 18 claimed (0.73 %, < 2 %); spot-checked backward-mode.ts 146:19, 283:34, 285:18 and the `placePath` index/default NC against the source: reasoning holds.
+- Independent probes (§9.3), each applied alone and reverted, run against the 7 new files (`npx vitest run packages/translate/test/mutation-stmt`):
+  - killed: loops.ts forOf binding not scoped; catch binding not scoped; finalizer not walked. stmt.ts `completesNormally` if `||`→`&&`; `unreachableEnd` option check dropped; `hasSwitchBreak` `label === null`→true; `stripSwitchBreaks` rest not moved into `then`; `runLoop` carried locals not rebound. backward-mode.ts escaping-param refusal disabled; `refuseOverlap` `j = i + 2`; `refuseLateWriteLambdas` `later.size === 0` guard dropped (4 tests). funs.ts `errorTypeOf` ignores `fixed`; `isPureBody` drops `effects.throws`; `LOOP_KINDS` empty.
+  - survived the new files, killed by the in-process suite (`--config stryker.config.vitest.mjs`, baseline 109 files green): stmt.ts `placeholderOf` array → undefined; `written` if-merge → always "written".
+  - survivor: stmt.ts 820 `iterationTag` with the `carriedOuter.some(...)` test dropped (a redundant lift tag); in the stmt.ts survivor set, not claimed equivalent; the threshold holds.
+  - test mutations: emission bodies cut to the first line → 25/35 fail (the other 10 are refusal strings); no `.only`/`.skip`; `not.toThrow` cases are paired with throwing ones.
+- Cheap gates (final tree 7c47f1a8): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0, 636 tasks valid (stale-tracker warning, by design on a branch); `npx vitest run tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 39 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → all steps passed. Check-steps 71–76: no input changed (tests only).
+- Main moved during the Stryker run (feecd8a7 → 74545b2b: translate src expr.ts, facade.ts, codec.ts, unions.ts, model-run.ts; none of the four area files). Re-rebased and re-ran the translate suite (green, above) and the cheap gates. The Stryker run was not repeated: the area's source files and these tests are unchanged.
+- Regenerated artifacts: none listed, none changed (R4: nothing to regenerate).
+- baseline-only: n/a (no full check by the reviewer; the train runs it).
+- Verdict: approved (train)
+train: ready
