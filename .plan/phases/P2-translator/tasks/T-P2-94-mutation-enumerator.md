@@ -3,9 +3,9 @@ id: T-P2-94
 title: "Mutation plan enumerator: committed onMutationTestingPlanReady reporter (mutant keys, static/hybrid counts, hunk overlap query)"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf38-impl-T-P2-94
+claimed_at: "2026-12-03T01:21:23Z"
 size: M
 priority: normal
 depends_on: []
