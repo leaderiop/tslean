@@ -43,6 +43,8 @@ function sharedWorker(
   const metas: Array<Record<string, unknown>> = []
   /** The active mutant at each file's load (its collection) and in each of its tests. */
   const active: Array<[string, unknown]> = []
+  /** Whether the namespace holds a coverage object after each file. */
+  const coverageExists: boolean[] = []
   try {
     for (const file of files) {
       const each: Array<(context: { task: unknown }) => void> = []
@@ -58,33 +60,40 @@ function sharedWorker(
       }
       new Function("hooks", body)(hooks)
       const ns = g[namespace] as { mutantCoverage?: Coverage; currentTestId?: string; activeMutant?: string }
-      // stryCov_9fa48 of @stryker-mutator/instrumenter 10.1.1, created on first use and then cached with its module.
-      cover ??= (() => {
-        const cov = ns.mutantCoverage ?? (ns.mutantCoverage = { static: {}, perTest: {} })
-        return (...ids: string[]) => {
-          let c = cov.static
-          if (ns.currentTestId) c = cov.perTest[ns.currentTestId] = cov.perTest[ns.currentTestId] ?? {}
-          for (const id of ids) c[id] = (c[id] ?? 0) + 1
-        }
-      })()
-      if (file.load.length > 0) cover(...file.load)
+      // stryCov_9fa48 of @stryker-mutator/instrumenter 10.1.1: the coverage object is created when the first
+      // instrumented module runs (never before), then captured and cached with its module. A file that loads no
+      // instrumented module and whose tests hit nothing leaves the namespace without coverage.
+      const hit = (...ids: string[]) => {
+        if (ids.length === 0) return
+        cover ??= (() => {
+          const cov = ns.mutantCoverage ?? (ns.mutantCoverage = { static: {}, perTest: {} })
+          return (...hits: string[]) => {
+            let c = cov.static
+            if (ns.currentTestId) c = cov.perTest[ns.currentTestId] = cov.perTest[ns.currentTestId] ?? {}
+            for (const id of hits) c[id] = (c[id] ?? 0) + 1
+          }
+        })()
+        cover(...ids)
+      }
+      hit(...file.load)
       active.push([`${file.name} load`, ns.activeMutant])
       for (const fn of beforeAll) fn()
       for (const [test, ids] of Object.entries(file.tests)) {
         const task = { name: test, file: { filepath: file.name }, suite: undefined }
         for (const fn of each) fn({ task })
-        if (ids.length > 0) cover(...ids)
+        hit(...ids)
         active.push([`${file.name}#${test}`, ns.activeMutant])
         for (const fn of afterEach) fn()
       }
       const meta: Record<string, unknown> = {}
       for (const fn of afterAll) fn({}, { meta })
       metas.push(structuredClone(meta))
+      coverageExists.push(ns.mutantCoverage !== undefined)
     }
   } finally {
     delete g[namespace]
   }
-  return { coverage: metas.map((meta) => meta.mutantCoverage as Coverage | undefined), active }
+  return { coverage: metas.map((meta) => meta.mutantCoverage as Coverage | undefined), metas, active, coverageExists }
 }
 
 describe("the vitest runner's per-file coverage copy (T-P2-103)", () => {
@@ -124,16 +133,35 @@ describe("the vitest runner's per-file coverage copy (T-P2-103)", () => {
     expect(metas[0]?.static).toEqual({ s1: 2 })
   })
 
-  it("a runtime-activated mutant is active in each file's tests only: the next file loads without it, as with isolation", () => {
+  it("a file that loads no instrumented module and hits nothing, run before any coverage exists, stores no coverage and does not fail", () => {
+    // A worker's first test file may read sources as text only: the namespace then has no coverage object when its
+    // afterAll runs, and taking the coverage must not throw (the file would fail the dry run).
+    const { metas, coverage, coverageExists } = sharedWorker([
+      { name: "/text.test.ts", load: [], tests: { reads: [], parses: [] } },
+      { name: "/a.test.ts", load: ["s1"], tests: { one: ["1"] } },
+      { name: "/b.test.ts", load: ["s2"], tests: { two: ["2"] } },
+    ])
+    expect(coverageExists, "no coverage object exists until the second file loads an instrumented module").toEqual([false, true, true])
+    expect(metas[0]).toHaveProperty("mutantCoverage", undefined)
+    expect(coverage.slice(1)).toEqual([
+      { static: { s1: 1 }, perTest: { "/a.test.ts#one": { 1: 1 } } },
+      { static: { s2: 1 }, perTest: { "/b.test.ts#two": { 2: 1 } } },
+    ])
+  })
+
+  it("a runtime-activated mutant is active in every test of each file: the next file loads without it, as with isolation", () => {
     const files = [
-      { name: "/a.test.ts", load: [], tests: { one: [] } },
-      { name: "/b.test.ts", load: [], tests: { two: [] } },
+      { name: "/a.test.ts", load: [], tests: { one: [], two: [], three: [] } },
+      { name: "/b.test.ts", load: [], tests: { four: [], five: [] } },
     ]
     expect(sharedWorker(files, { mode: "mutant", mutantActivation: "runtime" }).active).toEqual([
       ["/a.test.ts load", undefined],
       ["/a.test.ts#one", "7"],
+      ["/a.test.ts#two", "7"],
+      ["/a.test.ts#three", "7"],
       ["/b.test.ts load", undefined],
-      ["/b.test.ts#two", "7"],
+      ["/b.test.ts#four", "7"],
+      ["/b.test.ts#five", "7"],
     ])
   })
 

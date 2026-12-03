@@ -3,7 +3,7 @@ id: T-P2-103
 title: "Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf39-impl-T-P2-103
 claimed_at: "2026-12-03T06:43:55Z"
 size: M
@@ -168,3 +168,32 @@ D-15 cuts cost at the root only where the profile justifies it (T-P2-102), and e
   - tsir's isolated and shared plans differ for 52 of 8,098 mutants. A static mutant under isolation runs every test, while shared it runs 1 covering test, so kills can only be lost: the score errs low. This bears on T-P2-111's basis. It is not filed.
   - Front's 45 source-text dry-run failures remain unfiled. They are T-P2-102's open item 1.
 - baseline-only: n/a (no full gate run; the review stopped at changes requested).
+
+### 2026-12-03T15:40Z · wf39-impl-T-P2-103 · in-progress → review
+- Did (findings of the 14:45Z review):
+  - [x] **F1:** the runtime-activation test now gives `/a.test.ts` three tests and `/b.test.ts` two. It asserts the mutant is `"7"` in every test and `undefined` at each file's load. The test is renamed "a runtime-activated mutant is active in every test of each file: the next file loads without it, as with isolation".
+  - [x] **F2:** the stand-in instrumenter in `sharedWorker` now creates the coverage object only on the first hit, as `stryCov_9fa48` does when the first instrumented module runs. Before, it created the object on the first file whatever happened. New test "a file that loads no instrumented module and hits nothing, run before any coverage exists, stores no coverage and does not fail":
+    - the first file has no load and two tests with no hits;
+    - the test asserts that no coverage object exists after it (`[false, true, true]`) and that its meta has `mutantCoverage: undefined`;
+    - the next two files each report only their own hits.
+  - [x] **F3:** rebased onto `main` (`git rebase main`, no conflicts; HEAD before this entry is f6e31ace). The commits `main` gained (`stryker.config.gate.mjs` `fullMutateScope`, mutation-ledger fixtures, T-P2-83..88 task files) touch none of this task's paths. `pnpm install --offline --frozen-lockfile` in the worktree → exit 0, and the installed `stryker-setup.js` carries the patch.
+  - Only `tests/stryker-coverage-copy.test.ts` changed. The patch, configs and report are unchanged.
+- Tests:
+  - `npx vitest run tests/stryker-coverage-copy.test.ts tests/stryker-lean-skip.test.ts` → 2 files, 23 passed (6 + 17).
+- Implementer mutations, applied to the installed patched `stryker-setup.js` and then restored byte-identical (`cmp`):
+  - the reviewer's P3, clearing in `afterEach` instead of `afterAll` → killed by "a runtime-activated mutant is active in every test of each file";
+  - the reviewer's P5, deleting the `coverage === undefined` guard → killed by "a file that loads no instrumented module … does not fail" (TypeError);
+  - re-checked: storing `ns.mutantCoverage` itself → killed (3 tests, the new one included);
+  - re-checked: dropping the runtime clear → killed by the runtime-activation test.
+  - No survivors.
+- Cheap gates (rebased tree, load 23 to 49):
+  - `pnpm typecheck:packages` → 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → 643 valid (the stale-tracker warning is expected on a branch).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` → all steps passed.
+  - `--step 10-plan-lint` → all steps passed.
+- Full gate:
+  - §7 exception (a) still applies (`package.json`, `pnpm-lock.yaml`). The implementer's one full run (ec5c5fa8, baseline-only: yes) found no failure, so §7 allows no second run.
+  - This fix round changes one test file. It is not a package or a check-step.
+  - The reviewer's solo full gate on the final rebased tree is still due (§9 step 5).
+- Open (unchanged, for the orchestrator): tsir's 52/8,098 isolated/shared plan difference (pre-existing, bears on T-P2-111) and front's 45 source-text dry-run failures (T-P2-102 open item 1) are still unfiled.
