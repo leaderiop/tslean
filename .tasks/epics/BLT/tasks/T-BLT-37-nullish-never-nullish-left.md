@@ -3,9 +3,9 @@ id: T-BLT-37
 title: "`x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it"
 phase: BLT
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-BLT-37
+claimed_at: 2026-12-03T15:06:11Z
 size: S
 priority: normal
 depends_on: [T-BLT-34, T-BLT-35, T-FLOW-31, T-FLOW-32, T-VAL-08, T-OUT-23, T-P5-10, T-P2-36, T-P6-08, T-P6-14, T-P0-36, T-P2-80, T-P2-81, T-P6-41]
