@@ -224,6 +224,8 @@ describe("the register in the scores (T-P2-109)", () => {
     const stale = step(repo.root, reportWith(60))
     expect(stale.out).toContain("mutation gate: translate score: standard 98.33 % (59/60), strict full-denominator 98.33 % (59/60); denominator: every mutant of the report")
     expect(stale.out).toContain(`mutation gate: translate: register entry ${keyString} is void (the enclosing source of ${FILE} at ${git(repo.root, "rev-parse", "HEAD")} no longer hashes to the pinned value); counted undetected`)
+    // The void entry is reported once, under its own package only.
+    expect(stale.out.filter((line) => line.includes(" is void "))).toHaveLength(1)
     expect(stale.status).toBe(0)
   })
 
@@ -236,6 +238,22 @@ describe("the register in the scores (T-P2-109)", () => {
       "mutation gate: translate has 1 registered equivalent mutant(s) of 10 (10.00 %), above the 2 % limit (D-15 decision 10): STOP and escalate for an owner decision (PROTOCOL §10); do not add entries, and do not cite this score",
     )
     expect(result.status).toBe(1)
+  })
+
+  it("a PR run scores part of a package, so it honours the entry without the per-package 2 % stop", () => {
+    const repo = repository()
+    const c1 = repo.commit({ [FILE]: SOURCE_V1, "stryker.config.skip.json": JSON.stringify({ tsir: [], front: [], translate: [] }) })
+    repo.commit({ [REGISTER_PATH]: canonicalJson({ entries: [entryAt(c1)] }) })
+    git(repo.root, "switch", "-q", "-c", "topic")
+    repo.commit({ [FILE]: SOURCE_V3 })
+    vi.stubEnv("TSL_MUTATION_BASE", "main")
+    const result = step(repo.root, reportWith(10), "pr")
+    expect(result.out).toContain("mutation gate: translate (1 changed source(s)) exit 0")
+    expect(result.out).toContain(
+      "mutation gate: translate score: standard 90.00 % (9/10), strict full-denominator 100.00 % (9/9); denominator: every mutant of the report, 1 registered equivalent (left out)",
+    )
+    expect(result.err).toEqual([])
+    expect(result.status).toBe(0)
   })
 
   it("step 65's consistency mode fails on an invalid register", () => {
@@ -276,8 +294,8 @@ describe("the CLI (T-P2-109)", () => {
 })
 
 /** Step 65 in nightly mode over `root`, with a fake run that writes `report` for translate (and all-Killed elsewhere). */
-function step(root: string, report: unknown) {
-  vi.stubEnv("TSL_MUTATION", "nightly")
+function step(root: string, report: unknown, mode = "nightly") {
+  vi.stubEnv("TSL_MUTATION", mode)
   vi.stubEnv("TSL_MUTATION_PLAN", "")
   const killed = { schemaVersion: "1", thresholds: { high: 80, low: 60 }, files: { "packages/x/src/k.ts": { language: "typescript", source: "", mutants: [{ id: "k", mutatorName: "BooleanLiteral", replacement: "false", location: { start: { line: 1, column: 1 }, end: { line: 1, column: 5 } }, status: "Killed" }] } } }
   const log = vi.spyOn(console, "log").mockImplementation(() => {})
