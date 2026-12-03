@@ -3,7 +3,7 @@ id: T-P2-83
 title: "Translate Stryker raise, expr.ts slice s01: head: imports and helpers before `emitExprInner` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf39-impl-T-P2-83
 claimed_at: 2026-12-03T10:31:03Z
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -174,3 +174,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - `pnpm check` exits 0: left to the merge train (§9.1). Not a solo exception: the diff is test-only, the priority is `normal`, and it is not an exit task.
 - baseline-only: n/a (no full run by the reviewer; the train's gate decides).
 - train: ready
+
+### 2026-12-03T15:20Z · wf39-train-2 · review → done
+- full gate: train wf39-train-2, `pnpm check` exit 0 (run-check: all steps passed, 95 steps; vitest 437/438 files, 14771 passed, 3 failed = the 3 baseline KNOWN-FAILURE `evaluate-decision.differential` tests, baseline-only: yes) on stack top 838682e4 (T-P2-83 then T-P4-15 on main 09dfa5be); load during the gate 5.3-17.1 (1-min peak ~35 in step 68, no failure).
+- Main did not move during the gate (09dfa5be before and after). R4: no D-11 regenerated artifact listed by either carried task; N/A.
