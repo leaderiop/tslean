@@ -225,3 +225,40 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
   `14-determinism`, `65-mutation`, `85-extract-callers`, `90-report-claims` → each "all steps passed". No package suite
   applies (no `packages/` in the diff).
 - Diff: still only `.reports/tsl/mutation-cost/**` and this task file; tracker untouched.
+
+### 2026-12-03T04:30Z · wf38-rev-T-P2-102 · review (approved, train)
+- Re-reviewed `50c24ba7` (the fixes of the 2026-12-03T04:10Z findings), then rebased onto `main` `8bc33769` (clean; head
+  `4cde0979` before this entry). Not a solo exception: the diff is only `.reports/tsl/mutation-cost/**` and this task file
+  (no §7 (a)/(b) path), priority normal, not an exit task.
+- §9.1 diff: `git diff --name-only main...HEAD` → this task file plus `.reports/tsl/mutation-cost/**` (21 files, all inside
+  touches); tracker diff (`-- .plan/TRACKER.md .tasks/TRACKER.md`) → empty. The untracked `.lake/.lake/` is not committed.
+- Findings re-checked:
+  - [x] 1. `node .reports/tsl/mutation-cost/method/collection-extractors.mjs | cmp - raw/collection-extractors.json` →
+    identical (also after the rebase; front/translate tests unchanged `acbd5c18..main`). Recount from the committed
+    collection summaries: front tsgo-api per file is 0 (46 files), 1 (19), then 108..7,956 (27): a clean gap, so the
+    10 ms threshold is not arbitrary; translate 1 ×5 then 89 (1 file). 26 of 27 `asyncDescribe`, the exception
+    `lower-panic.test.ts` (top-level `for … await run(…)` at line 436, verified in source); `git grep -lE
+    'describe(\.\w+)*\(.*async' acbd5c18 -- 'packages/front/test/**.test.ts' | wc -l` → 30. README row 1, Row 1 bullet,
+    Finding 2 and "Measured counterparts" say 27 / 1; no stale "46 of 111" or "6 of 137" left (grep).
+  - [x] 2. Row 1, "Where it is an upper bound or approximate", Row 1 bullet, Finding 2 and the comment in
+    `method/stryker-profile.vitest.mjs` state the static count is for `isolate: true` and unmeasured (may be lower) under
+    `isolate: false`; the "not which tests cover which mutant" claim is gone (grep).
+  - [x] 3. README "Method" states the raw inputs are not kept and the figures can only be re-measured; reason in the
+    implementer handoff. Accepted: the figures were reproduced byte-identical by the first review, and the method is
+    committed.
+- Acceptance re-run: ranked table present; `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test'
+  | wc -c` → 0; grep counts unchanged since the first review (inputs unchanged). `pnpm check` exits 0 → the merge train's
+  full gate (§9.1), not run here.
+- Reviewer mutations of `collection-extractors.mjs` (output compared with the committed JSON): threshold 10 → 50 → killed;
+  10 → 100 → killed; below-threshold `> 0` → `>= 0` → killed; sort order inverted → killed; `>=` → `>` survived
+  (equivalent on these data: no file at exactly 10 ms); async regex without `(\.\w+)*` survived (equivalent on these
+  data: no extracting file uses `describe.each`/`.skip` with an async body).
+- Pre-merge gate (rebased tree, load 8.6): no `packages/<pkg>/` in the diff, so no package suite applies; `TSL_PARTIAL_OK=1
+  node scripts/run-check.mjs --step` `10-plan-lint`, `13-idiom-freeze`, `14-determinism`, `65-mutation`,
+  `85-extract-callers`, `90-report-claims` → each "all steps passed".
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-extract-callers.mjs`
+  → ok (1285, 8 allowlisted); `node scripts/check-plan.mjs` → 642 valid (stale-tracker warning, by design on a branch).
+  Generators: none applies (no regenerated artifact in touches; R4: nothing to regenerate).
+- baseline-only: n/a (full gate is the train's).
+- Verdict: approved (train)
+train: ready
