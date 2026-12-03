@@ -3,7 +3,7 @@ id: T-P6-41
 title: "A narrowed member of a union whose shape equals a variant of an EARLIER union reads as that union's variant: the emitted Lean projects a field of the union itself and does not compile"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf37-impl-T-P6-41
 claimed_at: 2026-12-03T08:56:23Z
 size: M
