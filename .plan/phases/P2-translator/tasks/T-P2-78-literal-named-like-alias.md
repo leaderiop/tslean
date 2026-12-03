@@ -96,3 +96,24 @@ Cause (read, not yet proven by a mutation): `mapType` in `packages/front/src/typ
 - Note: no `fixtures/README.md` provenance row (the recent `packages/front/test/fixtures/*` of T-P2-48/50/51 have none; the file is outside touches).
 - Load: 1-min load 6 to 76 during the work (two contaminated runs discarded: a front-suite run that overlapped my own mutation runner, re-run clean).
 - Open: none. / Next: reviewer §9 (train).
+
+### 2026-12-03T04:35Z · wf37-rev-T-P2-78 · review → review (approved (train))
+- Diff (§9 step 1): `types.ts` gates only the alias lookup by reference-site text behind `namesAType` (a `TypeReference`, or an `Identifier` named by a type alias or interface declaration); the T-P1-17 text reads stay, so the Pitfall (Schema path) holds. Files: `types.ts`, the new test and its fixture, `.reports/tsl/census/qadi.json` (touches amended §6.3), and one `SPAWNING_TESTS` entry in `vitest.config.ts` (§8 membership-only: inside touches, no §7 exception). Tracker diff vs `main` is empty. Out of scope respected.
+- Deviations judged against reproduced evidence: (1) no `VariableDeclaration` naming site: accepted. I extracted 9 Schema / same-name fixtures (front: checker-string-fidelity, record-identity/schema, synthesized-names, union-capability, types, panic-packages; translate: alias-variant-order, schema-nested-record, schema-tagged-struct) with the branch `types.ts` and with `main`'s. The only TSIR difference is alias-variant-order's `_tag: "WR"`, which goes from `ref WR` to `lit "WR"`, the intended fix. (2) qadi census in touches: accepted. 71-census-freshness reproduces it after the rebase (55/986), and the 4 decls that moved are tag-literal arrays plus `isDefaultFieldStrategy` E303→E213, all this bug class. (3) accepted. (4) no `fixtures/README.md` row: accepted as precedent; the 7 rows for `packages/front/test/fixtures` do not cover synthesized-names, checker-string-fidelity, record-identity or es-global-functions either (nit, not a bounce). (5) n/a.
+- Acceptance re-run (clean branch tree, then again after the rebase onto `main` 54b12356):
+  - `pnpm vitest run packages/front/test/literal-alias-text.test.ts` → 5 passed
+  - `gen-tsir-goldens.mjs --check` → exit 0, 51 byte-identical; `gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical
+  - `pnpm check` exits 0 → left to the merge train (§9.1)
+- Independent probes: a throwaway module under `.tmp/rprobe` with `type K`, `interface I`, a record with fields `K`/`I`, `s === "K"`, a `switch` on `"K"`/`"R"` and an array `["K","I","R"]`. On `main`, `"K"` and `"R"` were typed as the records and `cmp` was refused TSL-E303. On the branch every literal is `lit` and all 7 functions extract. Fields named like aliases are unaffected on both.
+- Reviewer mutations (front literal-alias-text, types, lower-panic, checker-string-fidelity, record-identity and synthesized-names tests; 356 tests):
+  - m0 lookup ungated (main behaviour) → killed (4 literal-alias-text tests)
+  - m1 a StringLiteral counted as naming a type → killed (3)
+  - m2 Identifier with any parent → killed (3)
+  - m3 TypeAliasDeclaration removed → killed (types.test.ts, 2)
+  - m4 Parameter added as a naming declaration → killed (Lean agreement test)
+  - test mutations: t1 MK_VARIANT `A`→`a` → killed (Lean); t2 the `#guard` equality negated → killed (Lean), so the guards really run in Lean
+  - survivors: none
+- Pre-merge gate on the rebased tree (load 7.7 to 14.7): `pnpm typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan.mjs` → 0 (642 valid, 1 warning: stale tracker, by design on a branch); `npx vitest run tests/vitest-projects.test.ts packages/front/test/literal-alias-text.test.ts` → 12 passed. Check-steps one module at a time: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean and 88-census-generality-fresh → each 0. `npx vitest run packages/front` → 119 files, 7584 passed. Translate alias-variant-order, schema-nested-record, schema-tagged-struct and synthesized-names tests → 4 files, 7 passed.
+- R4: the task lists no D-11 regenerated artifact. The qadi census was re-checked by 71-census-freshness after the rebase and needed no regeneration.
+- Verdict: approved (train)
+train: ready
