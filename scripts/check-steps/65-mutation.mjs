@@ -21,8 +21,14 @@
 // (strykerEnv), so its exit status reports only a failed run, and the step fails a package whose strict score is
 // below BREAK, or whose report is unreadable. The denominator is the report's mutants, or the package's T-P2-94
 // enumeration when TSL_MUTATION_PLAN names one (comma-separated saved `mutation-enumerate.mjs --json` outputs, each
-// applied to the run of its `package`). No time-based Timeout is confirmed and the equivalence register is empty
-// until T-P2-98 and T-P2-109 supply them.
+// applied to the run of its `package`). No time-based Timeout is confirmed until T-P2-98 supplies them.
+//
+// T-P2-109 (D-15 decision 10): the committed equivalence register `.plan/mutation-equivalents.json`
+// (scripts/mutation-equivalents.mjs) is validated in every mode, the unset one included: schema, duplicate keys,
+// canonical text, and each entry's pin at its own commit. A scored run passes fullDenominatorScore only the entries that
+// apply at HEAD (the enclosing function's source at HEAD hashes to the pinned value); each void entry of the package is
+// printed and counts as undetected. A whole-package run whose registered equivalents exceed 2 % of its mutants fails
+// with the PROTOCOL §10 stop. No other source of equivalents (a handoff, a comment) is read.
 //
 // T-P2-70: the packages of IGNORE_STATIC (translate) run with Stryker's `ignoreStatic`; after each such run this step
 // also prints how many only-static mutants the run left out (reported as Ignored, undetected in the strict score).
@@ -43,6 +49,7 @@ import {
   staticIgnored,
 } from "../../stryker.config.gate.mjs"
 import { FORMAT } from "../mutation-enumerate.mjs"
+import { applicableEntries, gitSource, packageOf, readRegister, registerFailures, shareFailure } from "../mutation-equivalents.mjs"
 
 export const title = "mutation gate (stryker, DoD 45)"
 
@@ -64,6 +71,9 @@ function stryker(pkg, files, root) {
   return result.status ?? 1
 }
 
+/** The commit HEAD names in `root`. */
+const headOf = (root) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim()
+
 /**
  * The step. `root` and `runStryker` are the repository and the Stryker run (`(pkg, files, root) => status`); the
  * check-step runner passes neither, and tests/mutation-gate.test.ts passes a fixture root and a fake run.
@@ -72,6 +82,12 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
   const failures = consistencyFailures(root)
   if (failures.length > 0) {
     for (const failure of failures) console.error(`mutation gate: ${failure}`)
+    return 1
+  }
+  const readSource = gitSource(root)
+  const registerProblems = registerFailures(root, readSource)
+  if (registerProblems.length > 0) {
+    for (const failure of registerProblems) console.error(`mutation gate: equivalence register: ${failure}`)
     return 1
   }
   const mode = process.env.TSL_MUTATION ?? ""
@@ -104,6 +120,9 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
       return 0
     }
   }
+  // Only the entries that apply at the scored commit (HEAD) adjust a score; git is asked only when there are entries.
+  const { register } = readRegister(root)
+  const equivalents = register.entries.length === 0 ? { applicable: [], void: [] } : applicableEntries(register, headOf(root), readSource)
   let status = 0
   for (const [pkg, files] of groups) {
     const report = path.join(root, reportPath(pkg))
@@ -122,13 +141,22 @@ export function run({ root = process.cwd(), runStryker = stryker } = {}) {
     }
     let score
     try {
-      score = fullDenominatorScore(parsed, { enumerated: plans.get(pkg) })
+      score = fullDenominatorScore(parsed, { enumerated: plans.get(pkg), register: equivalents.applicable })
     } catch (error) {
       console.error(`mutation gate: ${pkg} report ${reportPath(pkg)} cannot be scored (${error.message})`)
       status = 1
       continue
     }
     for (const line of scoreLines(pkg, score, plans.has(pkg))) console.log(line)
+    for (const entry of equivalents.void) {
+      if (packageOf(entry.key) === pkg) console.log(`mutation gate: ${pkg}: register entry ${entry.key} is void (${entry.reason}); counted undetected`)
+    }
+    // The 2 % limit is per package, so only a whole-package run measures it; a PR run scores a part of the package.
+    const share = files === undefined ? shareFailure(pkg, score.counts.equivalent, score.counts.total + score.counts.equivalent) : null
+    if (share !== null) {
+      console.error(`mutation gate: ${share}`)
+      status = 1
+    }
     if (IGNORE_STATIC.includes(pkg)) {
       console.log(`mutation gate: ${pkg} left out ${staticIgnored(parsed)} only-static mutant(s) (ignoreStatic, reported as Ignored; undetected in the strict score)`)
     }

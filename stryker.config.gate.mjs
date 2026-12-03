@@ -73,6 +73,14 @@ function enumeratedKeys(enumerated) {
   return seen
 }
 
+/** The mutant key of an equivalence-register entry: a key, `{ key: <key> }`, or a register entry with an object key. */
+function registerKey(entry) {
+  if (typeof entry === "string") return entry
+  if (typeof entry.key === "string") return entry.key
+  const { file, mutator, location, replacement } = entry.key
+  return mutantKey(file, { location, mutatorName: mutator, replacement })
+}
+
 /**
  * The strict full-denominator score of a mutation-testing-report-schema report (D-15 decisions 8, 9 and 10), next to
  * Stryker's standard score.
@@ -86,15 +94,18 @@ function enumeratedKeys(enumerated) {
  *   unconfirmed time-based Timeout, and a mutant enumerated but absent from the report (`missing`).
  * - The denominator is `enumerated` (T-P2-94: a tsl-mutation-plan/1 plan or the keys) when given, otherwise every mutant
  *   of the report. A report mutant outside a given enumeration is counted as `extra` and scores nothing.
- * - An undetected mutant whose key is an entry of `register` (the committed equivalence register, T-P2-109: entries
- *   are keys or `{ key }`; empty until it exists) leaves the denominator (`equivalent`). Nothing else adjusts it.
+ * - An undetected mutant whose key is an entry of `register` leaves the denominator (`equivalent`). Nothing else adjusts
+ *   it. `register` is the entries of the committed equivalence register `.plan/mutation-equivalents.json` that apply
+ *   at the scored commit (T-P2-109: applicableEntries of scripts/mutation-equivalents.mjs, which drops void entries);
+ *   an entry is a register entry (`{ key: { file, mutator, location, replacement }, … }`), `{ key: <mutant key> }` or
+ *   a mutant key. No other source of equivalents (a handoff, a comment) is read.
  *
  * Mutants are keyed with mutantKey (scripts/mutation-enumerate.mjs). Scores are percentages, or null when their
  * denominator is 0; a key listed twice in the report or the enumeration is an error.
  */
 export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [], register = [] } = {}) {
   const confirmed = new Set(confirmedTimeouts)
-  const equivalents = new Set(register.map((entry) => (typeof entry === "string" ? entry : entry.key)))
+  const equivalents = new Set(register.map(registerKey))
   const scope = enumerated === undefined ? undefined : enumeratedKeys(enumerated)
   const counts = { total: 0, detected: 0, killed: 0, survived: 0, noCoverage: 0, timeout: 0, ignored: 0, compileError: 0, runtimeError: 0, other: 0, missing: 0, extra: 0, equivalent: 0 }
   const timeouts = { hitLimit: 0, timeBased: 0, confirmed: 0 }

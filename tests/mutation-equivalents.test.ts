@@ -62,8 +62,8 @@ function repository() {
 const FILE = "packages/translate/src/a.ts"
 // Line 3, `x >= 0` (columns 10-16, 1-based, end exclusive as in Stryker's report) is inside `clamp`.
 const SOURCE_V1 = ["export const K = 1", "export function clamp(x: number): number {", "  return x >= 0 ? x : 0", "}", "export const twice = (n: number) => n * 2", ""].join("\n")
-const CLAMP_V1 = ["function clamp(x: number): number {", "  return x >= 0 ? x : 0", "}"].join("\n")
-// The same function after an edit inside it (the mutant's location is unchanged).
+const CLAMP_V1 = ["export function clamp(x: number): number {", "  return x >= 0 ? x : 0", "}"].join("\n")
+// (The declaration with its modifiers.) The same function after an edit inside it (the mutant's location is unchanged).
 const SOURCE_V2 = SOURCE_V1.replace("? x : 0", "? x : -0")
 // An edit outside `clamp` only.
 const SOURCE_V3 = SOURCE_V1.replace("n * 2", "n * 3")
@@ -223,7 +223,7 @@ describe("the register in the scores (T-P2-109)", () => {
     repo.commit({ [FILE]: SOURCE_V2 })
     const stale = step(repo.root, reportWith(60))
     expect(stale.out).toContain("mutation gate: translate score: standard 98.33 % (59/60), strict full-denominator 98.33 % (59/60); denominator: every mutant of the report")
-    expect(stale.out).toContain(`mutation gate: translate: register entry ${keyString} is void (the enclosing source of ${FILE} at ${git(repo.root, "rev-parse", "HEAD")} no longer hashes to the pinned value)`)
+    expect(stale.out).toContain(`mutation gate: translate: register entry ${keyString} is void (the enclosing source of ${FILE} at ${git(repo.root, "rev-parse", "HEAD")} no longer hashes to the pinned value); counted undetected`)
     expect(stale.status).toBe(0)
   })
 

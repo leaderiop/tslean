@@ -23,7 +23,8 @@ import {
   staticIgnored,
   titleLiterals,
 } from "../stryker.config.gate.mjs"
-import { mutantKey } from "../scripts/mutation-enumerate.mjs"
+import { canonicalJson, mutantKey } from "../scripts/mutation-enumerate.mjs"
+import { REGISTER_PATH } from "../scripts/mutation-equivalents.mjs"
 import { enumerations, run as runStep, scoreLines, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
 
 const roots: string[] = []
@@ -40,7 +41,12 @@ const fixtureRoot = (skip: unknown, tests: Record<string, string> = {}, files: R
   const root = mkdtempSync(path.join(tmpdir(), "mutation-gate-"))
   roots.push(root)
   if (skip !== undefined) writeFileSync(path.join(root, "stryker.config.skip.json"), typeof skip === "string" ? skip : JSON.stringify(skip))
-  const all = { ...Object.fromEntries(Object.entries(tests).map(([pkg, text]) => [`packages/${pkg}/test/nested/a.test.ts`, text])), ...files }
+  // Every fixture root carries the committed, empty equivalence register step 65 validates (T-P2-109).
+  const all = {
+    [REGISTER_PATH]: canonicalJson({ entries: [] }),
+    ...Object.fromEntries(Object.entries(tests).map(([pkg, text]) => [`packages/${pkg}/test/nested/a.test.ts`, text])),
+    ...files,
+  }
   for (const [file, text] of Object.entries(all)) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
     writeFileSync(path.join(root, file), text)
@@ -352,7 +358,7 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
       expect(result.status).toBe(1)
     })
 
-    it("prints the registered equivalents a score left out (the register is empty in the step until T-P2-109)", () => {
+    it("prints the registered equivalents a score left out", () => {
       const register = [{ key: smallKey("3") }]
       expect(scoreLines("translate", fullDenominatorScore(small(), { register }), false)).toEqual([
         "mutation gate: translate score: standard 71.43 % (5/7), strict full-denominator 44.44 % (4/9); denominator: every mutant of the report, 1 registered equivalent (left out)",
