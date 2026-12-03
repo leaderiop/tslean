@@ -143,3 +143,22 @@ If every front test builds a fresh program that re-parses the standard library (
 - For the orchestrator: the proposed replacement ("front `project.ts`: stop fetching default-library SourceFiles over the
   tsgo pipe", gated on identical diagnostics/TSIR and front mutant statuses) needs a D-15 / panel decision before filing.
 train: ready
+
+### 2026-12-03T08:06Z · wf40-impl-T-P2-106 · review → review (train bounce: gate never started; no change)
+- Bounce reason (merge train wf40-train-1): "reboard: the full gate was never started". The §14 load guard held for about
+  40 min (1-minute load 64 to 86). This is not a finding against the diff: the branch applied cleanly onto `main` 1c0f24d8
+  and needs no R4. The train did not flip the status, so the status stays `review`.
+- Fix: none needed. No code, test or touches change. The diff is still this task file only (`git diff --stat main...HEAD`
+  → 1 file; tracker diff empty). Branch head before this entry: e146acf7.
+- Re-checked at 2026-12-03T08:06Z on top of `main` d36b5435 (load 92.7 / 85.6 / 77.1; cheap gates only, no full check):
+  - `git merge-tree --write-tree main HEAD` → clean (applies onto d36b5435 with no conflict)
+  - `node scripts/check-plan.mjs` → exit 0 (642 valid; 2 warnings: stale tracker, by design on a branch; T-P2-96/T-P6-33
+    spec/README.md overlap, pre-existing)
+  - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"
+  - `pnpm typecheck:packages` → exit 0
+  - Pre-review gate: no `packages/<pkg>/` in the diff and no check-step input changed, so there is nothing to run.
+    Implementer mutations: none (nothing implemented).
+- Outcome unchanged: **land as `status: dropped`, not `done`** (task's own conditional clause; see the 05:00Z and 07:40Z
+  entries). `pnpm check` exits 0 → deferred to §9 step 5 / the train's full gate.
+- For the reviewer/train: the 07:40Z approval covered this exact diff. Only this entry has been added since. Re-add
+  `train: ready` once the full gate can run under the §14 load guard.
