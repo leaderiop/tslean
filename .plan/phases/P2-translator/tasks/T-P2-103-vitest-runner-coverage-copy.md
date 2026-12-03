@@ -3,7 +3,7 @@ id: T-P2-103
 title: "Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf39-impl-T-P2-103
 claimed_at: "2026-12-03T06:43:55Z"
 size: M
@@ -27,7 +27,7 @@ ccr: null
 
 # T-P2-103 — vitest-runner coverage-copy fix
 
-> **Status:** `todo` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 13. **§7 exception (a):** the diff touches `package.json`, the lockfile and the stryker configs, so this is a solo merge with the implementer's one full check.
 
 ## Goal
@@ -197,3 +197,48 @@ D-15 cuts cost at the root only where the profile justifies it (T-P2-102), and e
   - This fix round changes one test file. It is not a package or a check-step.
   - The reviewer's solo full gate on the final rebased tree is still due (§9 step 5).
 - Open (unchanged, for the orchestrator): tsir's 52/8,098 isolated/shared plan difference (pre-existing, bears on T-P2-111) and front's 45 source-text dry-run failures (T-P2-102 open item 1) are still unfiled.
+
+### 2026-12-03T16:55Z · wf39-rev-T-P2-103 · review → done (approved, train: solo)
+- Read: the diff vs Deliverables / Out of scope / Pitfalls and §7. The tracker diff is empty. The diff stays inside `touches`. The fix round changes only `tests/stryker-coverage-copy.test.ts` and this file; the patch, the configs and the report are unchanged. §7 exception (a) applies (`package.json`, `pnpm-lock.yaml`), so this is a solo merge: the reviewer's one full gate below, then merge.
+- Rebase: none was needed. The branch (d25dc119) sits on `main` d261bafa, and `main` did not move during the gate. R4: the task lists no regenerated artifact.
+- Patch checked against the installed sources: `stryCov_9fa48` (instrumenter 10.1.1, `syntax-helpers.js`) captures `cov` once and reads `cov.static` / `cov.perTest` on each call, so the in-place reset is right.
+- Previous findings, verified:
+  - [x] F1: `/a.test.ts` now has 3 tests and `/b.test.ts` 2. Clearing in `afterEach` (and in `beforeEach`, R1 below) is killed.
+  - [x] F2: the stand-in creates coverage only on the first hit. Changing the `coverage === undefined` guard's return (R4) is killed. The implementer's guard-deletion kill was not re-run as such; R4 covers the same branch.
+  - [x] F3: rebased; merge-base = `main` d261bafa.
+- Acceptance, re-run independently:
+  - IDENTICAL statuses: I re-compared the worktree's `.tmp/cmp` reports with my own script, keyed by file, location, mutator and replacement, on status (Timeout reason included), static flag, and covering tests by name.
+    - translate base vs amended patch: 279/279 identical (218 K / 50 S / 11 NC).
+    - translate base vs first patch: exactly 1 differs (`type-decls.ts:39:57-39:76 ArrayDeclaration`, Killed → Survived).
+    - tsir: 108/108 identical (4 Timeout, all Hit limit).
+    - front: 16/16 identical.
+    - In all three areas the covering-test sets are identical.
+  - The speed-up is recorded in `.reports/tsl/mutation-cost/coverage-copy-fix.md`. The re-run-on-bump rule is in `patches/README.md` and in the `ISOLATED_PACKAGES` comment.
+  - `pnpm install --offline --frozen-lockfile` on a fresh detached worktree at d25dc119 → exit 0. The installed `stryker-setup.js` carries both patch changes, and `tests/stryker-coverage-copy.test.ts` → 6 passed there. The worktree was removed afterwards.
+  - `npx vitest run tests/stryker-coverage-copy.test.ts tests/stryker-lean-skip.test.ts` → 23 passed.
+  - [x] `pnpm check` exits 0: ticked from the full gate below.
+- Reviewer mutation probes. Each was applied to the installed patched `stryker-setup.js`, then restored byte-identical; each ran `npx vitest run tests/stryker-coverage-copy.test.ts`:
+  - R1: clear the mutant in `afterEach` → killed (1).
+  - R2: do not reset `static` → killed (3).
+  - R3: do not reset `perTest` → killed (3).
+  - R4: the undefined guard returns an empty coverage object → killed (1).
+  - R5: swap `static` and `perTest` in the taken copy → killed (3).
+  - R6: store `ns.mutantCoverage` in the vitest ≥ 4.1 branch → killed (3).
+  - R7: re-inject the mutant instead of clearing it → killed (1).
+  - R8: replace the namespace's coverage object instead of emptying it in place → killed (3).
+  - No survivors. The vitest < 4.1 branch is unreachable with the installed vitest 5.0.1.
+- Cheap gates:
+  - `pnpm typecheck:packages` → 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → 643 valid (the stale-tracker warning is expected on a branch).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation` and `--step 10-plan-lint` → all steps passed.
+- Full gate (reviewer's single run, solo, started at load 20 after the load guard): `pnpm check` on d25dc119 → exit 0.
+  - Test Files: 1 failed, 435 passed (436). Tests: 3 failed, 14,718 passed (14,721).
+  - The 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests.
+  - `run-check: all steps passed`.
+  - baseline-only: yes.
+- Deviations: the implementer's 4 deviations were accepted in the 14:45Z review and are unchanged. The upstream issue link stays an owner action, because filing acts on a public repository; the text is in `patches/README.md`.
+- For the orchestrator, still unfiled:
+  - tsir's isolated and shared plans differ for 52 of 8,098 mutants. This predates the task and bears on T-P2-111.
+  - Front's 45 source-text dry-run failures (T-P2-102 open item 1).
+- full gate: solo, pnpm check exit 0 (baseline-only).
