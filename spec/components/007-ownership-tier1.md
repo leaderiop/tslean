@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.17 |
+> | Revision | 1.18 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.18 (2026-12-03): CCR-EL-285 — T-P3-17 gives R-External (§9) the contract its precondition names: the TSIR external record carries an optional `contract` (`modifies`, `captures`: argument places, `"receiver"` or an argument index; EL-COMP-005 §2, `tsir/0.9`), copied from the external's library registry entry. A contracted external is judged place by place: an operand at a place its contract neither modifies nor captures is accepted whatever it is (`peek(b)` with `peek: { modifies: [], captures: [] }` and `b` a parameter record is extracted, `TSL-E309` uncontracted); a `captures` place is refused unless the operand is uniquely owned, as before; a `modifies` place too, `TSL-E309` naming the declared write, because the translator does not carry an external's write back to the call site (an external is an opaque Lean constant: there is no post-state to settle as a backward callee's, §13). An uncontracted external, a `libCall` of a `pkg:` model and the other two shapes are judged as before. §13's R-External row no longer says that no external carries a contract. Behaviour change: an acceptance widening only where a registry contract exists (none in the corpus). |
 > | Change History | 1.17 (2026-12-03): CCR-EL-284 — T-P4-15 (ADR-EL-014 amended): the introduction no longer names "DRT heap-graph generators, which exercise every refusal" as a consumer. The DRT inputs are trees (EL-COMP-009 §8.7): a declaration these rules admit cannot observe argument aliasing within its contract (no parameter write reaches an extracted declaration, §4a/§8; identity on non-primitives is refused, §5; a backward function's written parameter is uniquely owned, §4), and a refused declaration is never run, so the refusals are enforced at extraction only. No rule changes. |
 > | Change History | 1.16 (2026-12-02): CCR-EL-270 — T-P3-10 (a) enforces §9 R-External: `TSL-E309` is produced by a new §13 pass (`ownership/external.ts`) over an uncontracted external (a package export, a host global outside ECMA-262), a call of a function value whose body is not in the program, and a built-in that calls such a function value with what it hands its callback; §9 states the three shapes, which function values are known, and that no external carries a contract clause yet. (b) Rewrites the last paragraph of §13: its sentence that a function with a non-empty `mutatesParams` stays refused as long as no backward function is emitted for it was superseded by CCR-EL-216 (T-OUT-03, EL-COMP-008 revision 1.36), which emits a function whose written parameters are all proven uniquely owned as a backward function. §13 now states which functions are emitted forward, which backward, and which are refused with `TSL-E500`, `TSL-E501` or `TSL-E505`, as the translator does today. Review round 2 (same revision): a union of primitives (EL-COMP-005's `typeofUnion`, T-P6-08) holds no writable slot, like an enum. |
 > | Change History | 1.15 (2026-10-11): CCR-EL-237 — T-FLOW-22 (C01.16; D-02, D-09) closes the limit §6 *Non-record values* recorded: a parameter whose declared type is a type parameter of the callee's own signature (`<T extends Iterable<Len>>(x: T)`) is related through the base constraint of that type parameter, not through the instantiated type (which is the argument's own: R1 saw nothing to find). The checker adapter gains `declaredSignature`, `baseConstraint` and `declaresConstraint`, all read through `certain`. A declared constraint the checker cannot answer (`T extends U, U extends T`) is a residual (R9b), never the instantiated type; a constraint the relation answers but cannot take apart, an unconstrained and a class's type parameter are related as before. A type parameter nested in a parameter type (`ReadonlyArray<T>`) stays a filed gap (T-FLOW-29). The catalogue DOES have constrained type-parameter parameters (`Object.assign`, `Object.freeze`, `Promise.all`); their constraints hold no declared record, so none is newly refused. |
@@ -550,9 +551,14 @@ may retain beyond the call) clauses in the TSIR external's contract record. A ca
 argument value flows into an external lacking the matching clause is refused with
 `TSL-E309` (the hand-off is an escape of unknown extent, §3 case 4).
 
-*Enforcement (T-P3-10, `packages/front/src/ownership/external.ts`).* The TSIR external
-record has no contract field yet, so every external is uncontracted. Code whose body is not
-in the program is judged by this rule in three shapes:
+*Enforcement (T-P3-10, T-P3-17, `packages/front/src/ownership/external.ts`).* The TSIR external
+record carries the contract as an optional `contract` (EL-COMP-005 §2, `tsir/0.9`): `modifies` and
+`captures` list argument places, `"receiver"` or the index of a positional argument. The front end
+copies it from the external's library registry entry (`LibraryModelEntry.contract`, an `opaque`
+entry that is no ES built-in); an external without one is **uncontracted**, and so is every
+`libCall` of a `pkg:` model, which has no external record. No registry entry carries a contract
+today, so every external of the corpus is uncontracted. Code whose body is not in the program is
+judged by this rule in three shapes:
 
 1. an `extCall`/`libCall` the ES built-in catalogue does not cover (a package export, a host
    global outside ECMA-262): the catalogue's `writes` fact is exact for the ES built-ins (§4a,
@@ -569,7 +575,7 @@ in the program is judged by this rule in three shapes:
    the callback receives: the receiver itself, its elements, keys or values, an accumulator
    seeded by an operand.
 
-A shape-1 or shape-2 call is refused when an operand can hold a writable slot (anything but
+An uncontracted shape-1 call or a shape-2 call is refused when an operand can hold a writable slot (anything but
 a primitive, an option of one, a function, an enum or a union of primitives such as
 `string | number`) and is not uniquely owned (§1 fresh
 storage: a fresh allocation that holds nothing another name reaches, which no one can
@@ -581,6 +587,17 @@ callback. `readonly` is not a contract (§2), and neither is a declared paramete
 implementation `(x: unknown, i?: unknown, a?: unknown) => { if (Array.isArray(a)) a.push(1) }`
 is assignable to `(x: number) => void` without a cast. The finding refuses its declaration
 like every pass of §13.
+
+A **contracted** shape-1 call is judged at each operand's place. An operand at a place the contract
+neither modifies nor captures is only read by the external and is accepted whatever it is. At a
+`captures` place it is refused like an uncontracted operand (the retained value can be written
+after the call, by code the model does not run) unless it is uniquely owned or a fresh allocation
+whose contents hold no writable slot. At a `modifies` place it is refused the same way, with a
+`TSL-E309` message naming the declared write: a declared write is not yet *carried*. Carrying it
+would treat the place like a backward callee's written parameter (§13: the call returns the
+post-state and the caller writes it back), but an external is an opaque Lean constant with no body
+that could return a post-state, so the translator has nothing to settle; a written operand no other
+name reaches needs no write-back and is accepted. A place in both lists is judged as `modifies`.
 
 > Counterexample (an uncontracted external mutates its argument): JS prints `{"v":2}`; a
 > model that assumes the external is pure prints `{"v":1}`.
@@ -687,7 +704,7 @@ assumed by Tier-1 consumers.
 | R-UniqueParam, R-ThrowPath | `packages/front/src/ownership/params.ts` | `TSL-E301`, `TSL-E307` | yes |
 | R-Identity (collections) | `packages/front/src/ownership/integrate.ts` | `TSL-E304` | yes |
 | R-Exact | `packages/front/src/ownership/exact.ts` | `TSL-E305` | yes (T-P3-11); a first-position spread admitted under realm assumption 6 is a reliance, not a finding (§6) |
-| R-External | `packages/front/src/ownership/external.ts` | `TSL-E309` | yes (T-P3-10); no external carries a contract clause yet (§9) |
+| R-External | `packages/front/src/ownership/external.ts` | `TSL-E309` | yes (T-P3-10); a contracted external judged place by place (T-P3-17, §9) |
 | R-Identity (`===`), R-Capture | the lowering (T-P0-30, T-P0-34) | `TSL-E303`, `TSL-E302` | yes (not repeated) |
 
 A finding refuses its declaration: the function or constant leaves its module (with the
