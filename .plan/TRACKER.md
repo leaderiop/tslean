@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 79 |
-| `claimed` | 12 |
+| `todo` | 78 |
+| `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -331,7 +331,7 @@ Sizes: S = 144, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-12](phases/P4-drt/tasks/T-P4-12-sentinel-string-encoding.md) | tsl-value/0: a string spelled "NaN", "+Inf" or "-Inf" encodes as {utf16}, so no decoder reads it as a number | drt | S |  | — |  | `done` | claude-impl-bug03 |
 | [T-P4-13](phases/P4-drt/tasks/T-P4-13-outside-drift-gate.md) | DRT: detect translation defects that only turn answers into model failures (outside-only mutants) | drt | M |  | T-P4-07 |  | `done` | wf9-impl-T-P4-13 |
 | [T-P4-14](phases/P4-drt/tasks/T-P4-14-outside-pin-freshness.md) | DRT: the outside pin stays fresh (a declaration unpinned because its module's TSIR changed fails the gate) | drt | S |  | T-P4-13 |  | `done` | wf10-impl-T-P4-14 |
-| [T-P4-15](phases/P4-drt/tasks/T-P4-15-drt-aliased-and-function-inputs.md) | DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR) | drt | M |  | T-P4-09 |  | `todo` | — |
+| [T-P4-15](phases/P4-drt/tasks/T-P4-15-drt-aliased-and-function-inputs.md) | DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR) | drt | M |  | T-P4-09 |  | `claimed` | wf39-impl-T-P4-15 |
 | [T-P4-EXIT](phases/P4-drt/tasks/T-P4-EXIT-p4-exit.md) | P4 exit: DRT gates, ADR-EL-014 Accepted | drt | S |  | T-P4-06, T-P4-07, T-P4-09, T-P4-15, T-P2-EXIT, T-VAL-EXIT |  | `todo` | — |
 
 ## PS — SMT Analyzer (Z3): counterexamples and bounded checks

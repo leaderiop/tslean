@@ -3,9 +3,9 @@ id: T-P4-15
 title: "DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR)"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P4-15
+claimed_at: 2026-12-03T14:14:30Z
 size: M
 priority: normal
 depends_on: [T-P4-09]
@@ -24,6 +24,7 @@ touches:
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []
+ccr: CCR-EL-284
 ---
 
 # T-P4-15 — DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR)
