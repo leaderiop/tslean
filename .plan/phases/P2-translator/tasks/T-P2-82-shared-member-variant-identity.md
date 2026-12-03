@@ -3,9 +3,9 @@ id: T-P2-82
 title: "Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate"
 phase: P2
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf37-impl-T-P2-82
+claimed_at: 2026-12-03T05:33:52Z
 size: S
 priority: normal
 depends_on: [T-P6-14]
