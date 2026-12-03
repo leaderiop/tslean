@@ -3,9 +3,9 @@ id: T-P6-33
 title: "H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move"
 phase: P6
 lane: evidence
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P6-33
+claimed_at: 2026-12-03T06:45:08Z
 size: M
 priority: critical-path
 depends_on: [T-P6-29]

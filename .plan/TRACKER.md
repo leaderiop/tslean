@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 92 |
-| `claimed` | 3 |
+| `todo` | 91 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -426,7 +426,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-30](phases/P6-generality/tasks/T-P6-30-unary-plus.md) | Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214 | front | S |  | T-P6-18 |  | `todo` | — |
 | [T-P6-31](phases/P6-generality/tasks/T-P6-31-default-parameter-values.md) | Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230 | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-32](phases/P6-generality/tasks/T-P6-32-date-intl-model.md) | A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3 | lean | L |  | T-P6-01b |  | `todo` | — |
-| [T-P6-33](phases/P6-generality/tasks/T-P6-33-tsl-c3-counting-definition.md) | H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move | evidence | M | ★ | T-P6-29 | H-15 | `todo` | — |
+| [T-P6-33](phases/P6-generality/tasks/T-P6-33-tsl-c3-counting-definition.md) | H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move | evidence | M | ★ | T-P6-29 | H-15 | `claimed` | wf39-impl-T-P6-33 |
 | [T-P6-34](phases/P6-generality/tasks/T-P6-34-extract-internal-error-exit.md) | `ts-lean extract` reports an internal error it catches as a project refusal (exit 2) instead of `ts-lean internal error` (exit 1) | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-34 |
 | [T-P6-35](phases/P6-generality/tasks/T-P6-35-instance-id-user-name-collision.md) | A generic instance's declaration id (`v:<rel>#<generic>__<key>`) is never checked against a user declaration that already has that name | front | S |  | T-P6-28 |  | `done` | wf27-impl-T-P6-35 |
 | [T-P6-36](phases/P6-generality/tasks/T-P6-36-anonymous-outcome-id-collision.md) | Two destructuring declarations in one module produce two outcome rows with the same id `v:<rel>#anonymous` | front | S |  | T-P6-35 |  | `done` | wf31-impl-T-P6-36 |
