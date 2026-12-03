@@ -250,6 +250,10 @@ describe("TSL-C3 in verify (H-15): the census's counting definition", () => {
     expect(combineTslC3([])).toMatchObject({ declarations: 0, endToEnd: 0, rate: 0 })
   })
 
+  it("needs every stage: a built row whose translation is not `translated` (a forged report) does not count", () => {
+    expect(tslC3(reportDeclarations({ refused: [], typeSpans: [] }, [row("v:a.ts#f", "extracted", "refused", "built")])).endToEnd).toBe(0)
+  })
+
   it("refuses a declaration counted twice", () => {
     expect(() => tslC3(reportDeclarations({ refused: [{ decl: "v:a.ts#f" }], typeSpans: [] }, [row("v:a.ts#f", "extracted", "translated", "built")]))).toThrow(/v:a.ts#f is counted twice/)
   })
