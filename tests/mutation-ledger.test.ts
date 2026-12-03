@@ -8,9 +8,11 @@
  * that carries a stale result over), about 2 s a run. In SPAWNING_TESTS: it starts git and Stryker workers.
  */
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { gzipSync } from "node:zlib"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import {
   CACHE_DIR,
@@ -20,6 +22,7 @@ import {
   MANIFEST_FORMAT,
   VERIFY_CLAUSES,
   attestationDir,
+  casUpdateRef,
   coldRun,
   executedOf,
   inputHash,
@@ -37,6 +40,7 @@ import {
   testKey,
   verify,
   withoutTargets,
+  workerEnv,
 } from "../scripts/mutation-ledger.mjs"
 import { attestationLine, run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
 import { canonicalJson } from "../scripts/mutation-enumerate.mjs"
@@ -222,6 +226,10 @@ describe("the same-commit seeded re-run primitive (D-15 decision 4)", () => {
     expect(executedOf(plans, ["a", "b"])).toEqual(["a", "c"])
   })
 
+  it("the worker environment drops any mutate narrowing and incremental switch, so the run is full-scope", () => {
+    expect(workerEnv({ A: "1", TSL_STRYKER_MUTATE: "x.ts:1-2", TSL_STRYKER_INCREMENTAL: "1" }, { TSL_STRYKER_PACKAGE: "tsir", TSL_STRYKER_MUTATE: "y" })).toEqual({ A: "1", TSL_STRYKER_PACKAGE: "tsir" })
+  })
+
   it("a narrowed incremental run carries a stale out-of-scope result over at its current location and source", () => {
     expect(staleNarrow.report.config.mutate).toEqual([`${FILE}:8-10`])
     const carried = normalizeReport(staleNarrow.report).mutants.get(staleKey)
@@ -386,6 +394,13 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     expect(failuresOf(evidenceOf(C2, [cold], { equivalents: [other] }))[0]).toMatch(/^equivalents: 1 claimed equivalent\(s\) are not applicable entries/)
   })
 
+  it("equivalents: refuses evidence at a commit whose register is unparsable or invalid", () => {
+    const readSource = gitSource(root)
+    const at = (text: string) => (commit: string, file: string) => (file === REGISTER_PATH ? text : readSource(commit, file))
+    expect(verify(evidenceOf(C2, [cold]), C2, { root, readSource: at("{") }).failures[0]).toMatch(new RegExp(`^equivalents: ${REGISTER_PATH.replace(".", "\\.")} at ${C2} does not parse`))
+    expect(verify(evidenceOf(C2, [cold]), C2, { root, readSource: at('{"entries":[{}]}') }).failures[0]).toMatch(/^equivalents: .* is invalid: entry 0 must have exactly the fields/)
+  })
+
   it("names every clause it checks", () => {
     expect(VERIFY_CLAUSES).toEqual(["format", "source", "scope", "kind", "dry-run", "superset", "enumeration", "profile", "versions", "input-hash", "equivalents"])
   })
@@ -445,6 +460,17 @@ describe("publish and the ledger branch (D-15 decision 6)", () => {
     expect(latestAttestations(repo).get("demo")?.dir).toBe(later.dir)
   }, 60_000)
 
+  it("moves the ledger ref only by compare-and-swap", () => {
+    const repo = repoAtC1()
+    dirs.push(repo)
+    const { ledgerCommit } = publish(evidenceOf(C1, [cold]), { root: repo, date: "2026-12-03" })
+    const parent = git(repo, "rev-parse", `${ledgerCommit}^`)
+    expect(() => casUpdateRef(repo, LEDGER_REF, parent, C1)).toThrow()
+    expect(git(repo, "rev-parse", LEDGER_REF)).toBe(ledgerCommit)
+    expect(() => casUpdateRef(repo, "refs/heads/other", parent, "0".repeat(40))).not.toThrow()
+    expect(() => casUpdateRef(repo, "refs/heads/other", ledgerCommit, "0".repeat(40))).toThrow()
+  }, 60_000)
+
   it("check-step 66 verifies a fixture attestation from the ledger branch, and reports no attestation without one", () => {
     const repo = repoAtC1()
     dirs.push(repo)
@@ -474,12 +500,14 @@ describe("publish and the ledger branch (D-15 decision 6)", () => {
     const { dir } = publish(evidenceOf(C1, [cold]), { root: repo, date: "2026-12-03" })
     // Rewrite the manifest on the ledger with a wrong report hash.
     const manifest = JSON.parse(git(repo, "show", `${LEDGER_BRANCH}:${dir}/manifest.json`))
-    const rewrite = (data: Json) => {
-      const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo, input: canonicalJson(data), encoding: "utf8" }).trim()
+    const rewrite = (data: Json, other: Record<string, Buffer> = {}) => {
       const index = path.join(repo, ".git", "tmp-index")
       const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
       execFileSync("git", ["read-tree", LEDGER_REF], { cwd: repo, env })
-      execFileSync("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/manifest.json`], { cwd: repo, env })
+      for (const [name, content] of Object.entries({ "manifest.json": Buffer.from(canonicalJson(data)), ...other })) {
+        const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo, input: content, encoding: "utf8" }).trim()
+        execFileSync("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/${name}`], { cwd: repo, env })
+      }
       const tree = execFileSync("git", ["write-tree"], { cwd: repo, env, encoding: "utf8" }).trim()
       const commit = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo, env, encoding: "utf8" }).trim()
       git(repo, "update-ref", LEDGER_REF, commit)
@@ -494,6 +522,16 @@ describe("publish and the ledger branch (D-15 decision 6)", () => {
     rewrite({ ...manifest, reportSha256: "0".repeat(64) })
     expect(runStep(io)).toBe(1)
     expect(errors).toEqual([`mutation attestation: demo: the ledger entry is broken: ${dir}/report.json.gz does not hash to the manifest's reportSha256`])
+    rewrite({ ...manifest, evidenceSha256: "0".repeat(64) })
+    expect(readAttestation(repo, dir).integrity).toEqual([`${dir}/evidence.json.gz does not hash to the manifest's evidenceSha256`])
+    rewrite({ ...manifest, inputHash: "1".repeat(64) })
+    expect(readAttestation(repo, dir).integrity).toEqual([`${dir}: the evidence's package, commit or input hash is not the manifest's`])
+    const forged = gzipSync(canonicalJson({ files: {} }))
+    rewrite({ ...manifest, reportSha256: createHash("sha256").update(forged).digest("hex") }, { "report.json.gz": forged })
+    expect(readAttestation(repo, dir).integrity).toEqual([`${dir}/report.json.gz is not the merge of its evidence`])
+    rewrite({ ...manifest, format: "x" })
+    expect(readAttestation(repo, dir).integrity).toEqual([`${dir}/manifest.json is not a ${MANIFEST_FORMAT} manifest`])
+    expect(readAttestation(repo, "attestations/demo/nowhere").integrity[0]).toBe("attestations/demo/nowhere/manifest.json is missing from mutation-ledger")
   }, 60_000)
 
   it("attestationLine reports a refused attestation", () => {

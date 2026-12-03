@@ -626,6 +626,14 @@ const git = (root, args, input, env) =>
 const gitBuffer = (root, args) => execFileSync("git", args, { cwd: root, maxBuffer: 256 * 1024 * 1024 })
 const writeBlob = (root, data) => execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: data, encoding: "utf8" }).trim()
 
+/**
+ * Moves `ref` to `next` only if it still points at `expected` (a full sha, or 40 zeros for "must not exist"): git's
+ * compare-and-swap, so a concurrent ledger writer makes this throw instead of being overwritten.
+ */
+export function casUpdateRef(root, ref, next, expected) {
+  git(root, ["update-ref", ref, next, expected])
+}
+
 /** The ledger branch's head commit, or null when there is no ledger. */
 export function ledgerHead(root) {
   try {
@@ -691,7 +699,7 @@ export function publish(evidence, options = {}) {
     if (parent === null) {
       const empty = git(root, ["mktree"], "")
       const created = git(root, ["commit-tree", empty, "-m", "mutation-ledger: created (D-15 evidence store, T-P2-96)"])
-      git(root, ["update-ref", LEDGER_REF, created, "0".repeat(40)])
+      casUpdateRef(root, LEDGER_REF, created, "0".repeat(40))
       parent = created
     }
     git(root, ["read-tree", parent], undefined, env)
@@ -701,7 +709,7 @@ export function publish(evidence, options = {}) {
     const tree = git(root, ["write-tree"], undefined, env)
     const message = `attest ${evidence.package} at ${evidence.commit.slice(0, 12)}: ${result.verdict}, strict ${formatScore(result.score.strict)} %\n\ninput hash ${evidence.inputHash}`
     const ledgerCommit = git(root, ["commit-tree", tree, "-p", parent, "-m", message])
-    git(root, ["update-ref", LEDGER_REF, ledgerCommit, parent])
+    casUpdateRef(root, LEDGER_REF, ledgerCommit, parent)
     const cache = path.join(root, CACHE_DIR, dir)
     mkdirSync(cache, { recursive: true })
     for (const [name, data] of Object.entries(files)) writeFileSync(path.join(cache, name), data)
