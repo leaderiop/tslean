@@ -3,7 +3,7 @@ id: T-P4-15
 title: "DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR)"
 phase: P4
 lane: drt
-status: review
+status: done
 owner: wf39-impl-T-P4-15
 claimed_at: 2026-12-03T14:14:30Z
 size: M
@@ -73,7 +73,7 @@ Either, per property:
 - [x] each of the two ADR-EL-014 generator properties is either true of the gate (test named) or no longer stated by the ADR (CCR named)
 - [x] BEH-EL-021 states no gap the ADR still promises — `grep -n "heapShapedFor\|function-typed" spec/behaviors/006-p4-drt.md spec/decisions/014-differential-random-testing-gate.md`
 - [x] spec gates exit 0 (`node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`)
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -133,3 +133,7 @@ Either, per property:
 - Open: protocol note: PROTOCOL §14 now says 16 agents (amended 2026-12-03) while the wave prompt says 8; the prompt is stricter, no effect on this review.
 - Next: merge train boards this branch; its full gate ticks the `pnpm check` line.
 train: ready
+
+### 2026-12-03T15:20Z · wf39-train-2 · review → done
+- full gate: train wf39-train-2, `pnpm check` exit 0 (run-check: all steps passed, 95 steps; vitest 437/438 files, 14771 passed, 3 failed = the 3 baseline KNOWN-FAILURE `evaluate-decision.differential` tests, baseline-only: yes) on stack top 838682e4 (T-P2-83 then T-P4-15 on main 09dfa5be); load during the gate 5.3-17.1 (1-min peak ~35 in step 68, no failure).
+- Main did not move during the gate (09dfa5be before and after). R4: no D-11 regenerated artifact listed by either carried task; N/A.
