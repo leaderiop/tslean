@@ -124,3 +124,34 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
   - runner: `verifyLibrary` returning no report → the pure half's violation (M7's test; the runner passes `null`); running verify for controls too is equivalent on output (the pure half drops a control's verify data, M8), only slower.
 - Deviation (for the reviewer): §7 exception (a) applies (the diff touches `scripts/**`), but the implementer full `pnpm check` was **not started**: the §14 load guard (1-minute load ≤ 24) held for over 30 min (load 66-93 from 07:57Z to 08:50Z, other waves' full checks). The reviewer's §9 step 5 run is solo for this diff anyway (exception (a)); `baseline-only` is for that run to state.
 - Open: the definition reads item (2) as "type-only outcomes stay in the denominator, broken out on their own line" (see the first entry). A type-only alias that the translator lowers to a structurally named type (compare-versions' `CompareOperator` → `Enum…`) is not translated under its own id and does not count; that is the definition's "a Lean declaration of its own id", noted here as one source of the low type-only end-to-end count.
+
+### 2026-12-03T08:24Z · wf39-rev-T-P6-33 · review (steps 1-4 pass; §9 step 5 blocked by the §14 load guard)
+- Rebased onto main `d36b5435` (clean; main moved by T-P2-82, which changes `packages/front/src/types.ts`, and a plan-only PROTOCOL commit). Every result below is on the rebased tree.
+- Step 1, the diff: inside `touches` (10 files; no spec/, no digest, `ccr: null` justified because verify's `tsl-report/1` JSON is unchanged and only a stdout line is added). The tracker diff is empty. Deliverables are met: the definition is in KPI-GATES § "TSL-C3 counting definition (H-15)"; P6 row 5 (refusal transparency) is hard; P6 row 1 still reads "≥ 60 %", hard. Deviation 2 (reading of item (2)) is **confirmed**: the Deliverables' parenthetical puts type-only outcomes inside "all declaration outcomes except re-exports". Deviation 3 (census in check-step 88) is accepted: it took 3m10s at load 61, well inside the full check. Deviation 1 (no implementer full check under the load guard) is accepted; this diff is a §7 exception (a) solo case for the reviewer.
+- Step 2, acceptance (re-run, not trusted):
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 on the rebased tree (R4 for `.reports/tsl/census/generality/**`: still fresh after T-P2-82). Live: std-semver 20/89, tempo 11/148, zod 18/287, corpus 49/524 = 9.35 %; "verify agrees" on all three.
+  - `npx vitest run tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → exit 0, 48 passed (this includes the agreement test and the re-exports/type-only test).
+  - `npx vitest run packages/cli/test/verify.test.ts -t "TSL-C3 in verify"` → 4 passed.
+  - `grep -n "TSL-C3" .plan/KPI-GATES.md` → line 116 row 1 "≥ 60 % … | hard |"; definition at line 124.
+  - `node scripts/check-plan.mjs` → exit 0 (642 valid; warnings: stale tracker on the branch, and the T-P2-96 spec/README.md overlap).
+  - Public-interface probe: `ts-lean verify --gate --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json` prints "TSL-C3 (H-15): 2/16". `ts-lean extract --json` on the same project gives 21 outcomes, 5 of them re-exports, so 16: the pre-H-15 split of 7/21 against 1/21 is gone.
+- Step 3, reviewer mutations (scratch script, each one restored, `git status` clean after):
+  - Killed (9):
+    - R1: reportDeclarations keeps extracted `t:` rows.
+    - R2: reportDeclarations drops `manifest.refused`.
+    - R3: isEndToEnd drops typeOnly.
+    - R5: censusViolations no longer skips refused projects.
+    - R6: combineTslC3 drops re-exports.
+    - R7: rate rounded to 2 places.
+    - R8: the corpus sum keeps rows with a problem.
+    - R9: the type column shows declarations instead of typeOnly.
+    - R11: the `t:` split keyed on status instead.
+  - Equivalent on reachable inputs (3):
+    - R10: translatorRefused without the extraction guard. A refused outcome's row is always `not-reached`.
+    - R12: a missing row's build defaults to `built`. Its translation already defaults to `not-reached`.
+    - R13: the violation fires only on `verifyAgrees === false`. `endToEndOf` returns `tslC3` and `verifyAgrees` both null or both set.
+  - **Survivor, non-blocking:**
+    - R4: `endToEndOf` agreement weakened to compare only `declarations` and `endToEnd`. No test has the census and verify agree on the totals but differ in the value/type breakdown.
+    - The acceptance (same numerator and denominator) is still enforced under R4, so this is a test gap, not a defect.
+- Step 4, cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0; census `--check` → exit 0.
+- Step 5, **not run**. This is a solo exception (§7 (a): the diff touches `scripts/**`), so the reviewer's single full `pnpm check` is required. The §14 load guard held from 07:52Z to 08:23Z: 1-minute load 54-108, and `pgrep -fc 'exec stryker run'` gave 7-8, above the 3-run cap of d36b5435. Status stays `review`. The next step-5 attempt needs only: a rebase onto main, the census `--check` (R4), one full `pnpm check` (solo), then merge.
