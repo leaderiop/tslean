@@ -108,3 +108,23 @@ is extracted, and Lean rejects the emission: "Invalid field `_tag`: The environm
 - baseline-only: n/a (no full run by the implementer).
 - Open: none. / Next: reviewer §9 (train).
 
+
+### 2026-12-03T03:10Z · wf37-rev-T-P2-81 · review (approved (train))
+- Rebased onto `main` c5e96a5e (twice: past T-P2-74's merge a91c69c3, which adds translate tests, then past three plan-only claim commits). No conflicts. The diff is inside touches, plus the one `SPAWNING_TESTS` membership line (§8 exemption, not §7 exception (b)). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` printed nothing. R4: the task lists no regenerated artifact, and the corpus is byte-identical.
+- §9.1 diff vs Deliverables, Out of scope and Pitfalls: all three emission sites are reached by the fixture. Out of scope is respected. The narrowing pitfall works through the existing `narrow` (`getDM`, then `tsAs_<tag>`). Deviations: (1) the SPAWNING_TESTS line: rule (d) needs it and the §8 owner rule allows it; accepted. (2) The V10 `depends_on` edge on T-BLT-37 in claim 71cf695e: required by check-plan; accepted. (3) The `typeTest tagEq` and `eq` sites: reproduced. The fixture's string tag test reaches `typeTest`, and the boolean one reaches `eq`. Accepted. (4) `u?._tag` on a union that is never undefined, read as a value: reproduced by a reviewer probe (`function nv(u: R): string { return u?._tag }`). It emits `Option.map (fun o => o._tag) u` and Lean rejects it. The failure is loud, it comes from the same path on `main` (pre-existing), and it is out of scope. Not a bounce; it is worth filing as a follow-up. A test of the same union that is never undefined (`u?._tag === "Ok"`) is already correct, through `tsTag`.
+- §9.2 acceptance (re-run):
+  - `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → for the merge train (§9.1)
+- §9.3 independent probes: a throwaway fixture, deleted afterwards, checked in real Lean with 26 hand-computed `#guard`s, all true. A deliberately false control guard was rejected. The cases: `switch (u?._tag)` with a variant read in a case; `u?._tag === v?._tag` with both optional; `u?._tag === t` with `t: string`; `s?.success === b` with `b: boolean`; `s?.success` as a truth value; `u?._tag ?? "none"`; `return u?._tag`; `R | null`; a call receiver `mk(n)?._tag` (its bindings are kept); and `u?._tag === "Ok"` on a union that is never undefined. A numeric-tag union is not modelled as a tagged union, so it never reaches the new code. Note: `switch` compares `Option JsString` with a bare literal, using Lean's `Option` coercion. Its values are correct; it is pre-existing switch emission.
+- Reviewer mutations (each run with the test file):
+  - R1: the `typeTest` option branch `==` changed to `!=` → killed: all 3 tests fail
+  - R6: the `typeTest` option branch made to accept an absent value (`Option.all`) → killed: structural test, rows and control
+  - R4: `optionTagUnion` made to accept a receiver that is not an option → survives the whole `packages/translate` suite. Judged equivalent: it is reachable only through the out-of-scope deviation (4) path, which Lean already rejects on `main`.
+  - T1: the test's expected Node value shifted on the `undefined` rows → killed: rows test
+  - T2: the test's guard made always true, together with R6 → still killed: structural test and control
+- §9.4 cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 636 tasks valid (2 warnings: trackers stale on the branch, by design); `gen-corpus-lean --check` → exit 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/optional-chain-tag.test.ts` → exit 0, 2 files, 10 passed.
+- Pre-merge gate (rebased tree, after T-P2-74): `npx vitest run packages/translate` → exit 0, 143 files, 2746 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0; `--step 75-lake-corpus` → exit 0; `--step 71-census-freshness` → exit 0. Load was 20–46 (`cat /proc/loadavg`); no flakes.
+- Full gate: not run by the reviewer (the merge train, §9.1). baseline-only: n/a.
+- Verdict: approved (train)
+train: ready
