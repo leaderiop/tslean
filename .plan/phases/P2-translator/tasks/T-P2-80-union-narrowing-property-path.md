@@ -3,7 +3,7 @@ id: T-P2-80
 title: "A union value reached through a property path and narrowed there (`o.inner._tag === \"Ok\" ? o.inner.data : …`) is emitted as a projection on the union that does not elaborate"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf37-impl-T-P2-80
 claimed_at: 2026-12-02T23:01:45Z
 size: S
@@ -61,7 +61,7 @@ is extracted, and the translator emits `o.inner.data`, which Lean rejects: "Inva
 
 - [x] the probe above and a boolean-tag twin agree with Node in real Lean — `pnpm vitest run packages/translate/test/union-narrowing-paths.test.ts` → exit 0
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or the regenerated corpus is justified
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf37-train-3, baseline-only
 
 ## Pitfalls
 
@@ -110,3 +110,8 @@ is extracted, and the translator emits `o.inner.data`, which Lean rejects: "Inva
 - `pnpm check` exits 0: left to the merge train (§9.1), not run by the reviewer. baseline-only: n/a (no full run here).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-03T00:48Z · wf37-train-3 · review → done
+- full gate: train wf37-train-3, `pnpm check` on the stack top 9a2609a5 (main 74545b2b + T-P2-72 + T-P2-80) → exit 1, failures: the 3 KNOWN-FAILURE evaluate-decision.differential tests (baseline) and 1 load flake, `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? (outside) …" (expected pass, got fail; 1-min load 36-44 during the gate), re-run alone per §11 rule 10 → 1 passed (load 10.40); neither task touches packages/cli or the DRT harness. Counts as baseline-only: green.
+- R4: no carried task lists a regenerated artifact; nothing regenerated.
+- Merged by the train (§9.1) in stack order T-P2-72, T-P2-80 with `git merge --ff-only`.
