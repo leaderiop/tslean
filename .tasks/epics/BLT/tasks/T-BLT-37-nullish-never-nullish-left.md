@@ -3,7 +3,7 @@ id: T-BLT-37
 title: "`x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it"
 phase: BLT
 lane: translate
-status: in-progress
+status: review
 owner: wf39-impl-T-BLT-37
 claimed_at: 2026-12-03T15:06:11Z
 size: S
@@ -43,10 +43,29 @@ Reproduced on `main` @ 7dfebe90 (scratch fixture, `extractTypeValid` + `moduleTe
 - `expr.test.ts`'s pin is rewritten to a shape that does reach `Logic.nullish` (an option left operand), and a new row pins `x ?? 5` over a `number` `x` as `x`.
 
 ## Acceptance criteria
-- [ ] a Node-vs-Lean row for `numNullish` (and a `string` / record left operand) passes through `lean()`; an option left operand keeps `Logic.nullish` byte-identical
-- [ ] the five `gen-*.mjs --check` generators exit 0 (byte-identical) or each change is justified
+- [x] a Node-vs-Lean row for `numNullish` (and a `string` / record left operand) passes through `lean()`; an option left operand keeps `Logic.nullish` byte-identical
+- [x] the five `gen-*.mjs --check` generators exit 0 (byte-identical) or each change is justified
 - [ ] `pnpm check` exits 0
-- [ ] `node scripts/check-plan.mjs` exits 0
+- [x] `node scripts/check-plan.mjs` exits 0
 
 ## Handoff log
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-03T15:40Z · wf39-impl-T-BLT-37 · in-progress → review
+- Did: tests only; no source change. The Decision's emission rule was already on `main` when this task was claimed: T-FLOW-25 (merged after this task was filed at 7dfebe90) added `if (neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)` to the `nullish` branch of `packages/translate/src/expr.ts` (`case "logic"`). That is exactly "the T-BLT-34 rule with the option-right condition dropped", and it is covered by `nullish-non-option-left.test.ts` (`pureR` = `n ?? d`). T-FLOW-25 had also already rewritten `expr.test.ts`'s pin to an option left. **Deviation (local, keeps the Goal and D-03):** nothing left to change in `expr.ts`, so the diff only adds the pins the task asks for:
+  - `packages/translate/test/fixtures/nested-option/gaps/input.ts`: `numNullish(x: number, d: number)` (the task's exact repro), `strNullish(s: string, d: string)`, `recNullish(p, d) = (p ?? d).a` over a record `{ readonly a: number }`. The record row reads a field because an emitted structure has no `DecidableEq`, so `decide (v = …)` in the guard cannot synthesize; the `??` left operand is still the record.
+  - `nested-option.test.ts`: 16 Node-vs-Lean rows (numbers `0, -3, 5, NaN, 1.5` × `d ∈ {0, 9}`; strings `"" / "ab"` × `"" / "z"`; records `{a:0}`, `{a:4}`); Node facts (`numNullish(0, 9) === 0`, `strNullish("", "z") === ""`, `recNullish({a:0},{a:7}) === 0`); an exact pin `def numNullish … do\n    return x`; and for all three, `return x|s|p.a` with no `Logic.nullish`.
+  - `expr.test.ts`: a new row pins hand-built `x ?? 5` over a `num` x, and `x ?? "d"` over a `str` x, as exactly `return x`. The option-left row ("emits ?? over an option left via TsLean.Logic.nullish with a thunk") is now an exact byte pin, `return (TsLean.Logic.nullish x (fun () => (TsLean.JsNum.int 5)))`, not only `toContain`.
+- Acceptance:
+  - Node-vs-Lean rows: `npx vitest run packages/translate/test/nested-option.test.ts -t "T-BLT-34"` → exit 0, 5 passed (the "every row agrees with Node" test runs all GAP_ROWS, including the 16 new ones, through `lean()`). The option left keeps `Logic.nullish` byte-identical: `nullishNum` control (`toBe`, unchanged) and the `expr.test.ts` option-left exact pin; `npx vitest run packages/translate/test/expr.test.ts` → 26 passed.
+  - `node --experimental-strip-types scripts/gen-{tsir-goldens,corpus-lean,lean-grids,lean-tokens,loop-examples}.mjs --check` → exit 0 each (51 goldens byte-identical; 138 corpus files byte-identical; grids up to date, 4015 guards; tokens match; loop examples ok).
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception (a)/(b): the diff touches only translate test files and a test fixture).
+  - `node scripts/check-plan.mjs` → exit 0 (644 tasks valid; warnings are the stale trackers expected on a branch).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`, exit 0; `node scripts/check-plan.mjs` → exit 0; the five generators' `--check` → exit 0 (above).
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 148 files, 2809 tests passed (load 6.1 → 9.6). Check-steps: none has an input this diff changes (no `scripts/check-steps/*.mjs`, `scripts/tsl-census.mjs` or generator reads `packages/translate/test/fixtures/nested-option/**`; `gen-loop-examples` reads only `fixtures/loops`), so none was run beyond the generators' `--check`.
+- Implementer mutations (of the existing rule these tests now pin; each mutation reverted):
+  - drop the `neverNullish(expr.l.type, ctx)` early return in the `nullish` branch → killed by `expr.test.ts` "emits ?? over a never-nullish left … (T-BLT-37)" and `nested-option.test.ts` "every row agrees with Node: `??` with an option right operand…" (Lean `synthInstanceFailed`).
+  - `neverNullish`: drop `case "str"` → killed by the same two tests (the string unit row, and the `strNullish` rows).
+  - `neverNullish`: drop `decl.k === "record"` from the `ref` case → killed by `nested-option.test.ts` "every row agrees with Node…" (the `recNullish` rows).
+- Scope: `git diff --stat main...HEAD` → the task file plus `packages/translate/test/expr.test.ts`, `packages/translate/test/nested-option.test.ts`, `packages/translate/test/fixtures/nested-option/gaps/input.ts`, all inside `touches` (`packages/translate/src/expr.ts` is unchanged). No tracker edits on the branch. No new test file, so no SPAWNING_TESTS classification is needed.
+- Open: none. C03.46 closed (the repro elaborates and agrees with Node; it has been pinned since T-FLOW-25, and now also in this task's own rows).
