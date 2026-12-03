@@ -3,7 +3,7 @@ id: T-P2-78
 title: "A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf37-impl-T-P2-78
 claimed_at: 2026-12-02T23:05:49Z
 size: S
@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/literal-alias-text.test.ts"
   - "packages/front/test/fixtures/literal-alias-text/**"
+  - "packages/translate/test/literal-alias-text.test.ts"
   - ".reports/tsl/census/qadi.json"
 kpis: [TSL-S1]
 adrs: []
@@ -164,3 +165,23 @@ train: ready
 - Bisect (targeted reruns, `npx vitest run tests/stryker-lean-skip.test.ts`, load 1.6): prefix T-P2-81 (18eecd7c) → 17 passed; stack top with T-P2-78 → 2 failed, 15 passed. Deterministic, not a load flake.
 - [ ] Finding 1: `tests/stryker-lean-skip.test.ts` > "only the translate run changes: …" and > "the vitest config of a run applies it: translate keeps the probe files with the switch, front is as before" fail. The new `packages/front/test/literal-alias-text.test.ts` imports only `packages/translate/test/support/lean-probe.ts` (plus non-spawning modules), so `stryker.config.vitest.mjs` derives it as Lean-probe-only. Front's mutation run (`mutationRunOf("front")`) then gets `env: { TSL_LEAN_PROBE: "skip" }`, `isolate: true`, and drops the file from `exclude`; the test expects front's run to be exactly `{ exclude: SPAWNING_TESTS, env: {}, isolate: false }`. Fix it inside the task's scope, for example by keeping the front test out of the derived set, or amend touches (§6.3) if the Stryker config or its test must change, with the reason in the handoff.
 - [ ] Finding 2: add `npx vitest run tests/stryker-lean-skip.test.ts` to the pre-review and pre-merge gates of this task: it reads `SPAWNING_TESTS` and every spawning test's imports.
+
+### 2026-12-03T06:05Z · wf37-impl-T-P2-78 · in-progress → review
+- Did (train wf37-train-5 finding 1): split the test so front has no Lean-probe file. `packages/front/test/literal-alias-text.test.ts` keeps the 4 TSIR tests (literal types, identifier expressions, alias references still resolving, every function extracted) and now imports nothing from `packages/translate` and starts no process: removed from `SPAWNING_TESTS`, so the front mutation run is again `{ exclude: SPAWNING_TESTS, env: {}, isolate: false }`. The Lean agreement test (same 34 `#guard` rows, same fixture under `packages/front/test/fixtures/literal-alias-text/`) moves to the new `packages/translate/test/literal-alias-text.test.ts`, classified in `SPAWNING_TESTS` (membership-only hunk, §8). Inside `packages/translate` it uses the translator's own `namespacePrefix`/`DEFAULT_LEAN_ROOT` and `jsStringTerm`/`lineCommentText` again (the local copies of the previous round are gone), and it extracts through `extractTypeValid` (check-step 85). It is Lean-probe-only, so translate's mutation run keeps it with `TSL_LEAN_PROBE=skip`, which is the T-P2-68 design for translate.
+- Scope (§6.3): `packages/translate/test/literal-alias-text.test.ts` added to touches. Reason: the finding needs the Lean-probe file out of `packages/front` without changing `stryker.config.vitest.mjs` or its test, and the translator's tests are where the Lean probe belongs. No active task touches it (checked the touches of every claimed/in-progress/review task).
+- Finding 2: `npx vitest run tests/stryker-lean-skip.test.ts` is now in my gate, and so is check-step 85-extract-callers. Step 85 failed first on the new file (`extractProgram`, the untyped door) → switched to `extractTypeValid` → exit 0.
+- Commands and results (load 5.4 to 8.7):
+  - `npx vitest run tests/stryker-lean-skip.test.ts tests/vitest-projects.test.ts packages/front/test/literal-alias-text.test.ts packages/translate/test/literal-alias-text.test.ts` → 4 files, 29 passed. Verbose: the Lean test ran in the `spawning` project, not skipped.
+  - `LEAN_PROBE_ONLY_TESTS` includes `packages/translate/test/literal-alias-text.test.ts`; `mutationRunOf("front")` → env `{}`, isolate `false`
+  - check-steps one module at a time: 84-translate-imports → 0 (`ok (786 source files outside packages/translate)`); 85-extract-callers → 0 (`ok (1277 source files outside packages/front, 8 allowlisted)`); 12-fixture-types → 0; 13-idiom-freeze → 0. 71/72/73/74/88 not re-run: no source, census, golden or Lean input changed since the last gate (only test files and a `SPAWNING_TESTS` entry).
+  - `npx vitest run packages/front` → 119 files, 7583 passed (one test fewer: it moved to translate)
+  - `npx vitest run packages/translate` → 143 files, 2744 passed
+  - `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → 0 (642 valid, 1 warning: stale tracker, by design on a branch)
+- Mutations:
+  - the front test imports the Lean probe again (not in `SPAWNING_TESTS`) → killed: `tests/vitest-projects.test.ts` rule (d)
+  - the same, and classified in `SPAWNING_TESTS` (the bounced state) → killed: 2 `tests/stryker-lean-skip.test.ts` tests (the train's failures)
+  - translate test: `#guard` equality negated → killed (Lean); namespace `+ "X"` → killed (Lean)
+  - implementation: lookup ungated (`main` behaviour) → killed: 3 front TSIR tests and the translate Lean test
+  - survivors: none
+- Acceptance: probes → front 4 passed and translate Lean 1 passed (the acceptance command now spans both files: `pnpm vitest run packages/front/test/literal-alias-text.test.ts packages/translate/test/literal-alias-text.test.ts`); goldens/corpus `--check` unchanged (no source change); `pnpm check` exits 0 → deferred to §9 step 5 / merge train.
+- Open: none. / Next: reviewer §9 (train).

@@ -1,10 +1,7 @@
-import { join } from "node:path"
-import { pathToFileURL } from "node:url"
+import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
-import { translate } from "../../translate/src/index.ts"
-import { HEADER, REPO, lean, moduleText } from "../../translate/test/support/lean-probe.ts"
 
 /** T-P2-78: `mapType` looked a type alias up by the text of the reference site
  * (`propertyNameOf(at)`), whatever node the site was. A string literal's text is
@@ -14,12 +11,12 @@ import { HEADER, REPO, lean, moduleText } from "../../translate/test/support/lea
  * parameter `T` used in `T + 1` was the record `T` (refused TSL-E212). The
  * lookup now applies only at a type reference or at the name of a type alias or
  * interface declaration; every expression, and every variable's name (a local
- * `const T`), is typed by the checker. The translation of the fixture is
- * compared with Node in the real Lean compiler. Only the translator's entry is
- * imported (check step 84): the namespace is the module's `lean` name in the
- * `Translation`, and the fixture's strings are ASCII, so a JSON string literal
- * is the Lean `String` literal `jsStringTerm` would write. */
+ * `const T`), is typed by the checker. The translation of the same fixture is
+ * compared with Node in the real Lean compiler by
+ * `packages/translate/test/literal-alias-text.test.ts`: this file starts no
+ * process, so the front mutation run keeps it (stryker.config.vitest.mjs). */
 
+const REPO = resolve(import.meta.dirname, "../../..")
 const DIR = "packages/front/test/fixtures/literal-alias-text"
 const INPUT = `${DIR}/input.ts`
 const FUNCTIONS = ["g", "tpl", "ret", "mk", "kindOf", "useT", "pickT", "viaLocal", "localT"] as const
@@ -75,49 +72,4 @@ describe("a literal or expression named like a type alias is typed by itself (T-
     expect(mk?.result).toEqual({ k: "ref", decl: `t:${INPUT}#S` })
     expect(module.functions.find((f) => f.name === "kindOf")?.result).toEqual({ k: "str" })
   })
-
-  it("the translation agrees with Node in the real Lean compiler", { timeout: 600000 }, async () => {
-    const { module } = await fixture()
-    const node = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...args: never[]) => unknown>
-    const ns = translate([module]).modules.get(INPUT)!.lean
-    const jsStringTerm = (s: string): string => {
-      if (!/^[\x20-\x7e]*$/.test(s)) throw new Error(`jsStringTerm: ${JSON.stringify(s)} is not printable ASCII`)
-      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
-    }
-    const lineCommentText = (s: string): string => s.replace(/\n/g, "\\n")
-    const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
-    const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : typeof v === "boolean" ? (v ? "true" : "false") : num(v as number))
-    const guards: string[] = []
-    const guard = (label: string, call: string, value: unknown): void => {
-      guards.push(`-- ${lineCommentText(label)} — Node: ${lineCommentText(JSON.stringify(value))}\n#guard (match ${call}.run with | some (.ok v) => decide (v = ${term(value)}) | _ => false)`)
-    }
-    const call = node as unknown as Record<string, (...args: unknown[]) => unknown>
-    for (const s of ["x", "y", "X", ""]) {
-      guard(`g(${JSON.stringify(s)})`, `(${ns}.g (ε := Empty) ${jsStringTerm(s)})`, call.g!(s))
-      guard(`tpl(${JSON.stringify(s)})`, `(${ns}.tpl (ε := Empty) ${jsStringTerm(s)})`, call.tpl!(s))
-    }
-    for (const n of [-1, 0, 1, 2]) {
-      guard(`ret(${n})`, `(${ns}.ret (ε := Empty) ${num(n)})`, call.ret!(n))
-      guard(`kindOf(${n})`, `(${ns}.kindOf (ε := Empty) ${num(n)})`, call.kindOf!(n))
-      guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${num(n)})`, call.useT!(n))
-      guard(`viaLocal(${n})`, `(${ns}.viaLocal (ε := Empty) ${num(n)})`, call.viaLocal!(n))
-      guard(`localT(${n})`, `(${ns}.localT (ε := Empty) ${num(n)})`, call.localT!(n))
-      guard(`pickT(${n}, "s")`, `(${ns}.pickT (ε := Empty) ${num(n)} ${jsStringTerm("s")})`, call.pickT!(n, "s"))
-    }
-    // `mk` itself: its kind is read back through `kindOf` above, and its result
-    // is the variant whose tag Node reports.
-    for (const n of [0, 1]) {
-      const kind = (call.mk!(n) as { readonly kind: string }).kind
-      guards.push(`-- mk(${n}).kind — Node: ${JSON.stringify(kind)}\n#guard (match (${ns}.mk (ε := Empty) ${num(n)}).run with | some (.ok (.${MK_VARIANT[kind]!} _)) => true | _ => false)`)
-    }
-    expect(guards.length).toBe(4 * 2 + 4 * 6 + 2)
-    const emitted = moduleText(module).join("\n")
-    expect(emitted).not.toMatch(/TSL-E5\d\d/)
-    const result = await lean(`${HEADER([module])}\n${emitted}\n${guards.join("\n")}\n`)
-    expect(result.output).not.toContain("error")
-    expect(result.status).toBe(0)
-  })
 })
-
-/** The constructor of `S`'s variant per tag (the variant names T-P2-51 synthesizes). */
-const MK_VARIANT: Readonly<Record<string, string>> = { a: "a", A: "A" }
