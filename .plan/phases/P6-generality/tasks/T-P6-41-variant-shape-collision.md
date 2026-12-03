@@ -3,7 +3,7 @@ id: T-P6-41
 title: "A narrowed member of a union whose shape equals a variant of an EARLIER union reads as that union's variant: the emitted Lean projects a field of the union itself and does not compile"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf37-impl-T-P6-41
 claimed_at: 2026-12-03T08:56:23Z
 size: M
@@ -66,7 +66,7 @@ of the module is lost with it.
 ## Acceptance criteria
 - [x] The fixture's functions are extracted, emitted, and every Node row holds as a `#guard` in real Lean — `npx vitest run packages/translate/test/variant-shape-collision.test.ts` → exit 0
 - [x] Mutation: reverting the fix makes that test fail (the Lean `Invalid field` error) — recorded in the handoff
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 - Changing the T-CHK-45 rank rule for records that are not union members.
@@ -147,3 +147,11 @@ of the module is lost with it.
 - `pnpm check` exits 0: left to the merge train (§9.1). Baseline-only: n/a (no full run by the reviewer, train).
 - Verdict: approved (train)
 - train: ready
+
+### 2026-12-03T12:55Z · wf37-train-8 · review → done (merge train §9.1)
+- Board: `.git/tsl-train` written under the §5 lock (train wf37-train-8: T-P6-41 at b5fd2edc, `main` 335b95f5); `train: ready` verified in the reviewer handoff.
+- Stack: detached worktree `../tsl-train-wf37-8`; `main` 335b95f5 was already an ancestor of the branch, so the stack top was b5fd2edc. R4: no regenerated artifact listed; nothing regenerated.
+- Full gate on b5fd2edc (`pnpm check`, detached, started at load 20.30): exit 1, 94 steps, only `vitest` failed: 4 failed / 14691 passed. 3 are the known `evaluate-decision.differential` baseline; 1 is `packages/cli/test/drt-gate.test.ts` "a request that never answers is div? (outside) …" (`verdict` fail, a timeout-shaped test), which passed re-run alone (§11.10: `-t` → 1 passed; whole file → 43 passed), load 31.26 / 27.86 / 36.71. Every other check-step passed.
+- `main` moved during the gate to c9100f14 (T-P2-104: check-step 68 per-test time budgets of the tsir/front/translate suites, `tests/test-time-budget.test.ts`, one `vitest.config.ts` line; no `packages/**`). §9.1 step 6: rebased the stack onto c9100f14 (13 commits, clean; `vitest.config.ts` auto-merged) and re-ran what the new commits can affect: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 68-test-time-budget` → all steps passed (11859 tests judged, 0 over budget; load 23.65–25.36); `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `npx vitest run tests/test-time-budget.test.ts tests/vitest-projects.test.ts` + the three T-P6-41 tests + `conversion-point-guard.test.ts` → 6 files, 43 passed.
+- full gate: train wf37-train-8, pnpm check baseline-only (3 known evaluate-decision.differential + 1 drt-gate load timeout passing alone at load 31.26); rebased onto c9100f14 with step 68 and affected tests green
+- Baseline-only: yes.
