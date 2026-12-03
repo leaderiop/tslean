@@ -3,9 +3,9 @@ id: T-P2-107
 title: "Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf38-impl-T-P2-107
+claimed_at: "2026-12-03T02:46:08Z"
 size: S
 priority: normal
 depends_on: []
