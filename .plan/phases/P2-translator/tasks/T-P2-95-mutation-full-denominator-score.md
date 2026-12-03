@@ -3,9 +3,9 @@ id: T-P2-95
 title: "Full-denominator mutation scoring in step 65: detected over all enumerated mutants, with the timeout split"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf38-impl-T-P2-95
+claimed_at: "2026-12-03T03:39:16Z"
 size: S
 priority: normal
 depends_on: []
