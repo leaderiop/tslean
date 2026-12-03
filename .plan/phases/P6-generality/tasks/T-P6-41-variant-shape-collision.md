@@ -3,7 +3,7 @@ id: T-P6-41
 title: "A narrowed member of a union whose shape equals a variant of an EARLIER union reads as that union's variant: the emitted Lean projects a field of the union itself and does not compile"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf37-impl-T-P6-41
 claimed_at: 2026-12-03T08:56:23Z
 size: M
@@ -100,3 +100,20 @@ of the module is lost with it.
 - Baseline-only: n/a (no full run by the implementer, §7).
 - Open (pre-existing, not filed; for the orchestrator): (1) a type predicate narrowing a union to an intersection (`u is Extract<OutAlt, …> & Extra`) emits `u.extra` on the union value (Lean `Invalid field`): the narrowed type is no variant record, so this task's path does not see it. (2) T-P2-82's reviewer's Schema case (one Schema struct in two `Schema.Union`s) and `Extract<P,…> | Extract<Q,…>` were not probed here. (3) The refusals above could become emissions only with a conversion at the narrowing, which D-02 forbids outside `emitExpr`; a front-side identity (typing the narrowed reference at its declared union's variant, in the lowering) would serve them and is outside `touches`.
 - Next: reviewer: §9 (train); expected byte-identical generators; the new tests need the Lean toolchain.
+
+### 2026-12-03T11:20Z · wf37-rev-T-P6-41 · review → in-progress (changes requested)
+- Step 1 (diff): 8 files, all inside `touches` plus the two membership-only `SPAWNING_TESTS` entries (§8); tracker diff vs `main` empty. Deviations 1, 2, 4, 5, 6 accepted. Deviation 3 (TSL-E500 refusals instead of emission) accepted on evidence: a reviewer probe (scratch fixture, deleted) with `byKindSelf`/`byKindPass` (narrowed `ByKind` value returned or passed as `ByKind`) and `wrapSecondSelf`/`wrapSecondPass` gives, on `main`'s `expr.ts`, Lean `Invalid field data … Union_ByKind` / `Invalid field inner … Union_WrapSecond` (status 1), and on the branch 4 TSL-E500 refusals with the rest of the module elaborating (status 0): no function that compiled before is refused now.
+- Step 2 (acceptance): `npx vitest run packages/translate/test/variant-shape-collision.test.ts packages/front/test/variant-shape-collision.test.ts packages/cli/test/drt-variant-shape-collision.test.ts` → exit 0, 3 files, 8 passed. Reverting the fix (`expr.ts` from `main`) → translate test 3 failed (Lean `Invalid field data … Union_SharedSecond` ×3, `Union_BoolSecond`, `Union_ByKind`), DRT test fails (oracle does not build): the mutation acceptance line holds.
+- Step 3 (independent mutations, each against the three new tests + `conversion-point-guard.test.ts`):
+  - tag rule always `heldTag` (never the other union's tag) → killed (3 tests + DRT)
+  - refusal condition `&&` → `||` → killed (4 tests)
+  - option-local unwrap binding dropped → killed (Lean rows + DRT)
+  - variant lookup → `declared.variants[0]` → killed (4 tests)
+  - refusal disabled → killed (3 tests + DRT)
+  - **SURVIVOR: `heldTag` accepts string literals only (`|| typeof held.value === "boolean"` removed)** → 16 passed. Not equivalent: reviewer probe `type Mixed = { _tag: "A"; success: true; data: number }; type ByTagM = Mixed | { _tag: "B"; success: true; code: number }; type BySuccess = Mixed | { _tag: "A"; success: false; note: string }; function bySuccess(u: BySuccess) { return u.success ? u.data + 1 : u.note.length }` → branch: refused TSL-E500 (the new detail), module elaborates; mutant: emitted, Lean `Invalid field data … Union_BySuccess` (status 1), i.e. the crash class this task removes, for a boolean-tagged (zod-style) union sharing a member with a `_tag` union.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/conversion-point-guard.test.ts` → 15 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → all steps passed. Load 15–17.
+- Step 5 not run (not approving).
+- Findings (to fix before the next review):
+  - [ ] Kill the `heldTag` boolean-arm survivor: add to the fixture a shared-by-declaration member whose second union is discriminated by a BOOLEAN field and the first by `_tag` (e.g. the `Mixed`/`ByTagM`/`BySuccess` probe above, with a narrowing read such as `bySuccess`), assert its TSL-E500 refusal and detail in `packages/translate/test/variant-shape-collision.test.ts` (and the updated function counts in the front test and the refusal list), and show that removing `|| typeof held.value === "boolean"` in `heldTag` fails that test.
+  - [ ] File the "Open, not filed" item (1) (a type predicate narrowing a union to an intersection, `u is Extract<…> & Extra`, emits `u.extra` on the union value, Lean `Invalid field`) per PROTOCOL §6 step 5 (a plan commit on `main` under the lock), or name the existing task that covers it; §6.5 says discovered work is filed, not left in the handoff. Items (2) and (3) may stay as notes.
+- Baseline-only: n/a (no full run).
