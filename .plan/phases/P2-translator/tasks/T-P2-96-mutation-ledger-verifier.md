@@ -3,7 +3,7 @@ id: T-P2-96
 title: "Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15)"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf39-impl-T-P2-96
 claimed_at: "2026-12-03T06:44Z"
 size: L
@@ -135,3 +135,19 @@ D-15: a file or package mutation claim comes only from one measurement at one pi
   4. `confirmedTimeouts` is always empty in `verify` (time-based Timeouts count undetected until T-P2-98 supplies confirmations), and the audit profile is approximated as "profile audit and no ignoreStatic run" until T-P2-100.
 - `git diff --stat main...HEAD`: 15 files, all inside touches (+ vitest.config.ts SPAWNING_TESTS membership, §8 rule); no tracker edits.
 - Open: none. Next: T-P2-101 (runner) calls `coldRun`/`seededRerun` and `publish`; T-P2-108 turns step 66's report into enforcement; T-P2-98 feeds confirmed timeouts into `verify`.
+
+### 2026-12-03T09:10Z · wf39-rev-T-P2-96 · review → in-progress (changes requested)
+- Reviewed: `git diff main...0377f892` (15 files, inside touches + the SPAWNING_TESTS membership hunk); PROTOCOL §8 EV row and D-15 header note read on `main` (104ef2ff); tracker diff on the branch: empty.
+- Re-run (reviewer, this worktree): `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (2 warnings: stale trackers on the branch); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (277 registered, 277 cited); `node spec/scripts/check-dod-table.mjs` → 45 rows / 33 step modules agree; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation` → ok ("no attestation"); `node scripts/check-front-hygiene.mjs` → ok.
+- NOT run: `npx vitest run tests/mutation-ledger.test.ts` and the reviewer mutation probes of the implementation (every one starts 7 Stryker worker runs). PROTOCOL §14 forbids starting a Stryker run while 3 or more run or the 1-minute load is above 24. Over about 15 minutes of checks there were 8 to 11 `exec stryker run` processes and the load was 75 to 94. The next review runs them. The full gate was not run either, because the outcome is a change request.
+- Finding (blocking, step 1 vs Deliverables (b) "the input hash matches (… tests, test support, fixtures …)" and D-15 decision 2):
+  - [ ] **`inputHash` leaves out inputs the package's tests read, so an attestation keeps a matching hash after its test outcomes may have changed.** `inputPaths` hashes `packages/<pkg>/src`, the src of `workspace:` dependencies in package.json, `packages/<pkg>/test` and a fixed list of root configs. The tests also read:
+    - (a) `packages/front/src`: 83 files under `packages/translate/test` import `../../front/src/…` (for example `extractTypeValid`), but translate's package.json lists only `@ts-lean/tsir`;
+    - (b) the root `fixtures/golden/tsir/**`, read by tsir tests (`flows.test.ts`, `version.test.ts`, `rest-migration.test.ts`, `builtins-ref.test.ts`, `form-migration.test.ts`), front tests (`externals-*.test.ts`) and translate tests (`translation.test.ts`, `program.test.ts`, `oracle.test.ts`, …);
+    - (c) other repo paths reached by package tests: `fixtures/apps`, `fixtures/type-baseline.json`, `packages/{cli,drt,smt}/src`, `scripts/check-assumptions.mjs`, `scripts/grids`, `spec/components`, `lean/TsLean`.
+  - Reproduction: probe script `inputHash(root, C, "translate", v)` at `4fd0090b~1` and at `4fd0090b`. That commit changes only `packages/front/src/types.ts`, and the hash is **SAME** for translate (and for tsir). With this hash, T-P2-108 and the exit rule "input hash equals the exit commit's" (D-15 decision 12) would accept a stale translate attestation after any front/src or golden-fixture change.
+  - Fix: cover every repo path the package's tests can reach. Over-coverage costs a re-attestation; under-coverage is unsound. One way is the static import and read closure of `packages/<pkg>/test/**` (relative `../../<x>/src` imports, `new URL("../../../fixtures/…")`, `REPO`-joined paths). Another is a conservative superset: every `packages/*/src`, `fixtures/**`, and the root scripts and spec files the tests import. Add tests showing that a change to `packages/front/src` changes translate's hash and a change to `fixtures/golden/tsir` changes tsir's (the fixture repo can gain a second package imported by a relative path, plus a root fixture read by its test).
+- Recommendations (non-blocking, decide in the fix):
+  - [ ] `normalizeReport` maps a `killedBy`/`coveredBy` id that names no test to the string `unknown test id <id>` and `verify` accepts it. A report with `testFiles` removed therefore passes the source clause without comparing any test byte. Consider refusing (`source:` or `format:`) when a run has killed or covered mutants but no `testFiles`, or when a test id does not resolve.
+- Deviations: 1 (no implementer full run under the load guard) is accepted for this round, and the reviewer's solo full run under §7 exception (a) stays required. 2, 3 and 5 checked and accepted (104ef2ff is on `main`; check-dod-table requires step 66 in a row; V10 needs the depends_on edges). 4 is accepted as interim (T-P2-98, T-P2-100).
+- baseline-only: n/a (no full run). Verdict: changes requested.
