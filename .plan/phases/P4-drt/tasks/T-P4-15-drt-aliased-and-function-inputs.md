@@ -3,7 +3,7 @@ id: T-P4-15
 title: "DRT generators: shared-reference inputs and function-typed inputs, as ADR-EL-014 promises (or amend the ADR)"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf39-impl-T-P4-15
 claimed_at: 2026-12-03T14:14:30Z
 size: M
@@ -70,9 +70,9 @@ Either, per property:
 
 ## Acceptance criteria
 
-- [ ] each of the two ADR-EL-014 generator properties is either true of the gate (test named) or no longer stated by the ADR (CCR named)
-- [ ] BEH-EL-021 states no gap the ADR still promises — `grep -n "heapShapedFor\|function-typed" spec/behaviors/006-p4-drt.md spec/decisions/014-differential-random-testing-gate.md`
-- [ ] spec gates exit 0 (`node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`)
+- [x] each of the two ADR-EL-014 generator properties is either true of the gate (test named) or no longer stated by the ADR (CCR named)
+- [x] BEH-EL-021 states no gap the ADR still promises — `grep -n "heapShapedFor\|function-typed" spec/behaviors/006-p4-drt.md spec/decisions/014-differential-random-testing-gate.md`
+- [x] spec gates exit 0 (`node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs`)
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -86,3 +86,30 @@ Either, per property:
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-03T15:30Z · wf39-impl-T-P4-15 · in-progress → review
+- Did: decided both properties by **ADR amendment** (CCR-EL-284, reserved in the claim commit 1514cfe9), with evidence; no generator added.
+  - Evidence (on main 3d34687f): 0 of the 117 functions of the committed corpus TSIR (`fixtures/golden/tsir/*.json`) have a non-empty `effects.mutatesParams` or a parameter whose type contains `{k: "fn"}`; `ts-lean extract --out` on the three scored generality libraries (std-semver, tempo, zod; scratch under `.tmp/gx/`, not committed) extracts 9 functions, 0 with either. EL-COMP-007 §13: the front end refuses every in-place parameter write (TSL-E313/E314, E300/E301/E307), §5 refuses identity on non-primitives (TSL-E303/E304), and a backward function's written parameter is uniquely owned by its caller precondition (R-UniqueParam), so an aliased argument is unobservable for every runnable declaration or outside its contract; the refusals are static (a refused declaration is never run). Function-typed inputs would need a value form, a Lean codec and an out-of-table call semantics across `@ts-lean/tsir`, the translator and `lean/TsLean/Oracle.lean` (far outside touches) for zero declarations.
+  - `spec/decisions/014-differential-random-testing-gate.md`: the two generator sentences replaced (inputs are trees; a function-typed declaration is not run and listed; both are report blind spots), "including aliasing" dropped from Consequences, an Amendment section keeps the former text and the reasons; Change line names CCR-EL-284; status stays Proposed.
+  - `spec/components/009-drt-encoding.md` rev 1.15 (§5 note, §8.6 blind spots, §8.7 "Trees, and no function values" bullet); `spec/behaviors/006-p4-drt.md` rev 1.1 (BEH-EL-021 gap paragraph rewritten to the amended contract; requirement 4 adds "each case SHALL be a tree"); `spec/components/007-ownership-tier1.md` rev 1.17 (the introduction no longer says DRT heap-graph generators exercise every refusal); `spec/README.md` rev 1.283 (CCR-EL-284 entry).
+  - Code: `packages/drt/src/run.ts` `BLIND_SPOTS` gains "argument aliasing: …" and "function-typed parameters: …"; `packages/drt/src/arbitrary.ts` deletes the uncalled `heapShapedFor` and documents the tree invariant on `arbitraryFor`/`argumentsArbitrary`. Tests: `packages/drt/test/arbitrary.test.ts` "inputs are trees (…CCR-EL-284…)" (600 seeded cases over arrays/maps/tuples of records and unions, two recursive types at the depth bound; asserts no object is reachable twice and that ties do produce equal-but-distinct structures) replaces the heap-shaped test; `packages/drt/test/run.test.ts` the existing T-VAL-06 not-run test (fn parameter `quarter` → `no oracle: a function value cannot cross the oracle boundary`) also asserts both blind spots.
+  - `.reports/tsl/drt/pr.json` re-pinned by regeneration (`node --experimental-strip-types packages/cli/src/main.ts drt --profile pr --pin .reports/tsl/drt/pr.json --out .tmp/drtpr`, then copied): differs from main in `blindSpots` only (key-by-key compare); no outside count changes (0 rises); a second run is byte-identical (`cmp` → identical).
+- Acceptance:
+  - property 1 (shared references): no longer stated by the ADR, CCR-EL-284; the amended statement is tested by `npx vitest run packages/drt/test/arbitrary.test.ts -t "inputs are trees"` → exit 0, 1 passed. Property 2 (function-typed): no longer stated, CCR-EL-284; the amended statement is tested by `packages/drt/test/run.test.ts` "a declaration whose parameter has no form is not run … (CCR-EL-284)" → exit 0, 1 passed.
+  - `grep -n "heapShapedFor\|function-typed" spec/behaviors/006-p4-drt.md spec/decisions/014-differential-random-testing-gate.md` → no `heapShapedFor`; `function-typed` only in the amended contract (BEH line 72, ADR lines 15/38) and the two Change History rows; no gap stated.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 261 active links OK; 279 registered, 279 cited). Also check-contracts, check-doc-examples, check-dod-table, check-ir-doc, check-source-maps, check-subset-rules, `node scripts/check-harness.mjs` → exit 0.
+  - `pnpm check` exits 0: deferred to §9 step 5 (§7 amended; no exception (a)/(b): no scripts/**, package.json, lockfile, lakefile, toolchain, schema.ts or vitest.config change).
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (ok); `node scripts/check-plan.mjs` → exit 0 (643 tasks valid; warnings: stale .plan tracker on the branch by design, and the append-only spec/README.md overlaps with T-P0-61/T-P6-33). No generator with a `--check` form changes (no TSIR, Lean corpus, digest or census input touched).
+  - Pre-review gate: `npx vitest run packages/drt` → exit 0, 13 files, 378 passed. Check-step 80-drt-pr via the module one-liner → exit 0 (PASS, 20803 cases, 107 held, 0 rises, 0 stale). Affected outside the package: `npx vitest run packages/front/test/ownership-corpus.test.ts packages/front/test/ownership-realm.test.ts packages/cli/test/drt-post-state.test.ts packages/cli/test/drt-gate.test.ts` → exit 0, 4 files, 190 passed (the two front tests read spec 007).
+- Tree: see `git rev-parse HEAD^{tree}` of the status commit; base main 1514cfe9 (the claim on 3d34687f).
+- Baseline-only: n/a (no full check by the implementer, §7).
+- Probes (implementer mutations, §7): tie copies by reference (`structuredClone(v)` → `v` in `correlate`) → killed by "inputs are trees"; depth-bound empty array shared (`emptyArray` returns one array) → killed by "inputs are trees" (it survived the first version of the test; the recursive `Tree` declaration was added to reach it); drop the "argument aliasing" blind spot → killed by run.test "(CCR-EL-284)"; drop the "function-typed parameters" blind spot → killed by the same. Survivors: none.
+- Regenerated artifacts: none of the D-11 class; `.reports/tsl/drt/pr.json` (outside the class, in touches) re-pinned, blind spots only.
+- Flakes: none (load 10–15 during the runs).
+- Evidence: commits aab12075, 6264d5d5, cc0dd84c, the pr.json re-pin commit; scan script and generality extraction kept in scratch only.
+- Deviations:
+  1. §6.3 scope amendment (6264d5d5): `spec/components/007-ownership-tier1.md` added to touches; its introduction said the DRT heap-graph generators "exercise every refusal", which the amended ADR withdraws. No claimed/in-progress/review task touches it (checked before the edit).
+  2. `heapShapedFor` deleted rather than left unused: the promise it stood for is withdrawn, it had no caller, and its only test is replaced by the tree test.
+  3. `packages/cli/test/drt-gate.test.ts` listed in touches is unchanged (it was for the generator option).
+- Open: the amendment narrows a Proposed ADR through the change-control path the task offers (no human gate); T-P4-EXIT flips the ADR in its amended form and may surface the amendment to the owner if it judges ADR edits need sign-off (cf. ADR-EL-010's CCR-EL-159). A function-value form is left for the first declaration that needs one (stated in EL-COMP-009 §8.7; such a declaration is visible under `notRun`).
+- Next: reviewer: the diff touches `packages/drt/**`, so §9's DRT-mutation sampling exception applies (full `node scripts/drt-mutation.mjs` if the reviewer treats it as an acceptance command; it is not one here, and the generated inputs are unchanged, as the byte-identical pr.json counts show).
