@@ -17,6 +17,7 @@ touches:
   - "packages/front/test/fixtures/variant-shape-collision/**"
   - "packages/front/test/variant-shape-collision.test.ts"
   - "packages/translate/test/variant-shape-collision.test.ts"
+  - "packages/cli/test/drt-variant-shape-collision.test.ts"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
