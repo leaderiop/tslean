@@ -111,6 +111,10 @@ describe("the plan reporter (stops Stryker before any mutant runs)", () => {
       netTime: 0,
     })
     expect(() => capturePlan(planEvent(), into)).toThrow("the mutation plan was announced twice")
+    // A plan made without coverage data carries no `static` flag: the snapshot says false, never undefined.
+    const bare = planEvent()
+    delete bare.mutantPlans[0].mutant.static
+    expect(snapshots(bare)[0]).toHaveProperty("static", false)
   })
 
   it("emptying the announced array stops the run: the installed planner returns the array it announced, and the executor runs only that", () => {
@@ -190,6 +194,14 @@ describe("the enumeration (per file: ordered keys, counts, covering-test time)",
     expect(plan.counts).toEqual({ total: 6, static: 2, hybrid: 1, onlyStatic: 1 })
   })
 
+  it("tells hybrid from only-static by the covering tests (two hybrids, one only-static)", () => {
+    const entry = (line: number, tests: number) => ({
+      fileName: `${ROOT}/a.ts`, mutatorName: "StringLiteral", replacement: '""', location: { start: { line, column: 0 }, end: { line, column: 4 } }, static: true, tests, plan: "Run", netTime: 0,
+    })
+    const plan = buildPlan({ pkg: "translate", mutate: [], ignoreStatic: false, snapshots: [entry(0, 3), entry(1, 1), entry(2, 0)], root: ROOT })
+    expect(plan.counts).toEqual({ total: 3, static: 3, hybrid: 2, onlyStatic: 1 })
+  })
+
   it("orders a file's mutants by location, converts to 1-based positions, and keeps an early result's status (an Ignored only-static mutant still counts)", () => {
     const plan = fixturePlan()
     const mutants = plan.files["src/a.ts"].mutants
@@ -212,7 +224,8 @@ describe("the enumeration (per file: ordered keys, counts, covering-test time)",
     const entry = (end: number, mutatorName: string) => ({
       fileName: `${ROOT}/a.ts`, mutatorName, replacement: "x", location: { start: at(0, 0), end: at(end, 0) }, static: false, tests: 0, plan: "Run", netTime: 0,
     })
-    const plan = buildPlan({ pkg: "tsir", mutate: [], ignoreStatic: false, snapshots: [entry(2, "B"), entry(1, "Z"), entry(2, "A")], root: ROOT })
+    // Ends 1 and 10: their keys ("…-2:1 Z", "…-11:1 A") sort the other way round as strings.
+    const plan = buildPlan({ pkg: "tsir", mutate: [], ignoreStatic: false, snapshots: [entry(10, "B"), entry(1, "Z"), entry(10, "A")], root: ROOT })
     expect(plan.files["a.ts"].mutants.map((m: { mutator: string }) => m.mutator)).toEqual(["Z", "A", "B"])
   })
 
@@ -279,6 +292,8 @@ describe("the outside query (the cut-spanning mutants a set of Stryker line rang
   it("considers only the files the ranges name", () => {
     expect(outside(fixturePlan(), parseHunks("src/nested/b.ts:1-4"))).toEqual([KEY.other])
     expect(outside(fixturePlan(), parseHunks("src/nested/b.ts:5"))).toEqual([])
+    // A range of another file never includes a mutant of this one.
+    expect(outside(fixturePlan(), parseHunks("src/a.ts:1-14,15-30,src/nested/b.ts:1-30"))).toEqual([KEY.body])
   })
 })
 
@@ -371,7 +386,7 @@ describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => 
   it(
     "enumerates packages/tsir/src/ids.ts with the real run's options and runs no mutant",
     async () => {
-      const plan = await enumerate("tsir", { mutate: "packages/tsir/src/ids.ts" })
+      const plan = await enumerate("tsir", { mutate: "packages/tsir/src/ids.ts", timing: true })
       expect(plan.mutate).toEqual(["packages/tsir/src/ids.ts"])
       expect(plan.ignoreStatic).toBe(false)
       expect(Object.keys(plan.files)).toEqual(["packages/tsir/src/ids.ts"])
@@ -382,6 +397,9 @@ describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => 
       expect(mutants.every((m: { plan: string; status?: string }) => m.plan === "Run" && m.status === undefined)).toBe(true)
       expect(mutants.some((m: { tests: number }) => m.tests > 0)).toBe(true)
       expect(canonicalJson(plan)).not.toContain(process.cwd())
+      // --timing carries the dry run's covering-test time through to the enumeration.
+      expect(plan.netTime).toBeGreaterThan(0)
+      expect(plan.files["packages/tsir/src/ids.ts"].netTime).toBe(plan.netTime)
     },
     300_000,
   )
