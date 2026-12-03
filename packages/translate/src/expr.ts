@@ -9,9 +9,9 @@ import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
-import { asFnName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
+import { tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
-import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
+import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt, variantNarrowing } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -252,12 +252,11 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   // "Rules")`): the checker proved the narrowing, Lean's inductive does not
   // know it, so the variant record is extracted like a narrowed option — a
   // wrong narrowing is a model failure, never a wrong value.
-  const variant = declared === undefined ? undefined : variantOf(useType, declsOf(ctx))
+  // The variant may be one of ANOTHER union's records (a member shared by declaration, T-P6-41): the value is still the
+  // declared union's, narrowed through its own variant of that tag (`variantNarrowing`).
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
-  if (variant !== undefined && declaredUnion !== undefined && variant.union.id === declaredUnion.id) {
-    const bound = bindMonadic(`${name}_${variantName(variant.tag)}`, `(${asFnName(ctx.lean, declaredUnion, variant.tag)} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
-    return { bindings: [bound.binding], doc: ident(bound.name) }
-  }
+  const variant = declaredUnion === undefined ? undefined : variantNarrowing(declaredUnion, useType, ctx)
+  if (variant !== undefined) return narrowedVariant(name, ctx.lean.ref(id), variant, [], ctx)
   // A union of primitive members read at one of its kinds (`x` inside `if (typeof x === "string")`, T-P6-08): the member
   // is extracted like a variant, a wrong narrowing a model failure.
   const member = declared === undefined ? undefined : typeofNarrowing(declared, useType, declsOf(ctx), ctx.lean)
@@ -278,13 +277,20 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   // unwrapped, then the union narrowed to the variant, both failing as model failures if the checker's narrowing
   // were wrong. The local holds the union (its `let` was converted to the declared type, T-FLOW-05).
   const optionUnion = declared.k === "option" ? unionOf(declared.some, declsOf(ctx)) : undefined
-  if (variant !== undefined && optionUnion !== undefined && variant.union.id === optionUnion.id) {
+  const optionVariant = optionUnion === undefined ? undefined : variantNarrowing(optionUnion, useType, ctx)
+  if (optionVariant !== undefined) {
     const unwrapped = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
-    const bound = bindMonadic(`${name}_${variantName(variant.tag)}`, `(${asFnName(ctx.lean, optionUnion, variant.tag)} ${unwrapped.name}).getDM (${NARROW_FAIL})`, ctx)
-    return { bindings: [unwrapped.binding, bound.binding], doc: ident(bound.name) }
+    return narrowedVariant(name, unwrapped.name, optionVariant, [unwrapped.binding], ctx)
   }
   const bound = bindMonadic(`${name}_some`, `${optionRef(id, ctx)}.getDM (${NARROW_FAIL})`, ctx)
   return { bindings: [bound.binding], doc: ident(bound.name) }
+}
+
+/** `read` (a value of a union) narrowed to the variant `narrowing` names, after `before`: bound through the union's
+ * `tsAs_<tag>` (a wrong narrowing is a model failure, never a wrong value), then converted to the narrowed type. */
+function narrowedVariant(name: string, read: string, narrowing: NonNullable<ReturnType<typeof variantNarrowing>>, before: readonly string[], ctx: DeclarationScope): Emission {
+  const bound = bindMonadic(`${name}_${variantName(narrowing.tag)}`, `(${narrowing.asFn} ${read}).getDM (${NARROW_FAIL})`, ctx)
+  return applyConversion({ bindings: [...before, bound.binding], doc: ident(bound.name) }, narrowing.then, ctx)
 }
 
 /** `let x ← if <test> then do … else do …` as relative-indented lines. */
@@ -634,15 +640,15 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // narrowed the path, as it narrows a union local (`narrow`), and Lean's inductive does not follow it: the variant
       // record is extracted through the union's `tsAs_<tag>` (through the field's option first when it is optional),
       // a wrong narrowing a model failure, never a wrong value.
-      const pathVariant = stored === undefined ? undefined : variantOf(expr.type, declsOf(ctx))
-      if (stored !== undefined && pathVariant !== undefined) {
+      // The variant may be one of another union's records (a member shared by declaration, T-P6-41), as for a local.
+      if (stored !== undefined) {
         const optional = stored.k === "option"
         const storedUnion = unionOf(optional ? stored.some : stored, declsOf(ctx))
-        if (storedUnion !== undefined && storedUnion.id === pathVariant.union.id) {
+        const pathVariant = storedUnion === undefined ? undefined : variantNarrowing(storedUnion, expr.type, ctx)
+        if (pathVariant !== undefined) {
           const some = optional ? bindMonadic(`${expr.name}_some`, `${arg(proj(obj.doc, expr.name))}.getDM (${NARROW_FAIL})`, ctx) : undefined
           const read = some === undefined ? arg(proj(obj.doc, expr.name)) : some.name
-          const bound = bindMonadic(`${expr.name}_${variantName(pathVariant.tag)}`, `(${asFnName(ctx.lean, storedUnion, pathVariant.tag)} ${read}).getDM (${NARROW_FAIL})`, ctx)
-          return { bindings: [...obj.bindings, ...(some === undefined ? [] : [some.binding]), bound.binding], doc: ident(bound.name) }
+          return narrowedVariant(expr.name, read, pathVariant, [...obj.bindings, ...(some === undefined ? [] : [some.binding])], ctx)
         }
       }
       // A field of a union of primitive members read at one of its kinds (`typeof o.f === "string" ? o.f.length : 0`,

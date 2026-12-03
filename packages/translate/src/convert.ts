@@ -596,6 +596,36 @@ function projection(from: TsirType, to: TsirType, scope: DeclarationScope, calli
   return { k: "project", asFn, then: { k: "term", apply: payload.apply, absent: [] }, absent: [] }
 }
 
+/** The narrowing of a value of the union `declared` to `useType`, the variant record the checker narrowed it to, as the
+ * declared union's `tsAs_<tag>` and the conversion of that variant's record to `useType` (identity when it is the
+ * declared union's own variant record).
+ *
+ * `useType` may be a variant record of ANOTHER union (T-P6-41): a member type literal shared by declaration by two
+ * unions (`type M = { _tag: "A"; … }; type S = M | …; type N = M | …`) is mapped to the variant record of one of them
+ * (the first claimant, front `variantRecordOf`), so a value declared at `N` and narrowed to `M` arrives typed at `S`'s
+ * record. The value is still an `N`: Lean's `N` has no field of the variant, so it is narrowed through `N`'s own variant
+ * of the same tag (the same tag field, the tag the checker proved), whose record then converts to `useType` (identity
+ * for two records of one shape, the record rebuild otherwise). `undefined` when `useType` is no variant record, the
+ * declared union has no such variant, or the rebuild would fill a field with `none` (nothing checks an excess key on a
+ * narrowing). */
+export function variantNarrowing(
+  declared: Extract<TsirTypeDecl, { readonly k: "union" }>,
+  useType: TsirType,
+  scope: DeclarationScope,
+): { readonly tag: TsirTag; readonly asFn: string; readonly then: Conversion } | undefined {
+  const decls = scope.program.facts.types
+  const own = variantOf(useType, decls)
+  if (own === undefined) return undefined
+  if (own.union.id === declared.id) return { tag: own.tag, asFn: asFnName(scope.lean, declared, own.tag), then: { k: "identity" } }
+  if (own.union.tagField !== declared.tagField) return undefined
+  const variant = declared.variants.find((v) => v.tag === own.tag)
+  if (variant === undefined) return undefined
+  const payload = plan({ k: "ref", decl: variant.record } as TsirType, useType, scope, 0, true)
+  if (payload === undefined || (payload !== "identity" && payload.absent.length > 0)) return undefined
+  const asFn = asFnName(scope.lean, declared, variant.tag)
+  return { tag: variant.tag, asFn, then: payload === "identity" ? { k: "identity" } : { k: "term", apply: payload.apply, absent: [] } }
+}
+
 /** Apply a conversion to an emitted value. An unwrap binds the payload through `getDM` (a model failure on `none`). */
 export function applyConversion(e: Emission, c: Conversion, scope: DeclarationScope): Emission {
   switch (c.k) {
