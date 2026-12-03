@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 89 |
-| `claimed` | 6 |
+| `todo` | 88 |
+| `claimed` | 7 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -284,7 +284,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-109](phases/P2-translator/tasks/T-P2-109-mutation-equivalence-register.md) | Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash | process | M |  | T-P2-94 |  | `done` | wf38-impl-T-P2-109 |
 | [T-P2-110](phases/P2-translator/tasks/T-P2-110-module-constant-named-like-alias.md) | A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record | front | S |  | T-P2-78 |  | `todo` | — |
 | [T-P2-111](phases/P2-translator/tasks/T-P2-111-mutation-audit-tsir-cold.md) | Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head | process | S |  | T-P2-63, T-P2-95 |  | `todo` | — |
-| [T-P2-112](phases/P2-translator/tasks/T-P2-112-mutation-audit-type-decls-cold.md) | Cold re-run of the type-decls.ts mutation area (T-P2-65) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-65, T-P2-95 |  | `todo` | — |
+| [T-P2-112](phases/P2-translator/tasks/T-P2-112-mutation-audit-type-decls-cold.md) | Cold re-run of the type-decls.ts mutation area (T-P2-65) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-65, T-P2-95 |  | `claimed` | wf40-impl-T-P2-112 |
 | [T-P2-113](phases/P2-translator/tasks/T-P2-113-mutation-audit-model-run-cold.md) | Cold re-run of the model-run.ts mutation area (T-P2-71) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | S |  | T-P2-71, T-P2-95 |  | `claimed` | wf40-impl-T-P2-113 |
 | [T-P2-114](phases/P2-translator/tasks/T-P2-114-mutation-audit-names-cold.md) | Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-75, T-P2-95, T-P2-100 |  | `todo` | — |
 | [T-P2-115](phases/P2-translator/tasks/T-P2-115-mutation-audit-emit-cold.md) | Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-76, T-P2-95 |  | `todo` | — |
