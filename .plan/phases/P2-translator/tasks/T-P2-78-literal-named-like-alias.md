@@ -3,7 +3,7 @@ id: T-P2-78
 title: "A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf37-impl-T-P2-78
 claimed_at: 2026-12-02T23:05:49Z
 size: S
@@ -56,7 +56,7 @@ Cause (read, not yet proven by a mutation): `mapType` in `packages/front/src/typ
 
 - [x] the probes are typed by their literal and `mk` agrees with Node in real Lean — `pnpm vitest run packages/front/test/literal-alias-text.test.ts`
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `scripts/gen-corpus-lean.mjs --check` → 0
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -202,3 +202,13 @@ train: ready
 - R4: the task lists no D-11 regenerated artifact; the qadi census re-checked fresh by 71-census-freshness after the rebase.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T05:32Z · wf37-train-6 · review → done
+- Train wf37-train-6 (PROTOCOL §9.1): carried T-P2-81 then T-P2-78 (both handoffs ended `train: ready`); cherry-picked
+  cleanly in that order onto `main` 7f481a8c in a detached worktree (only an auto-merge of the two `SPAWNING_TESTS`
+  lines in `vitest.config.ts`); R4: nothing to regenerate (no D-11 regenerated artifact in either task's touches).
+- full gate: train wf37-train-6, `pnpm check` → exit 0 ("run-check: all steps passed") on the stack top c0322dec;
+  vitest 3 failed | 14630 passed (14633), 1 failed | 427 passed files, the 3 failures being the KNOWN-FAILURE
+  `evaluate-decision.differential` tests; baseline-only: yes. Load at start 10.45, at end 3.42. `main` did not move
+  during the gate.
+- Ticks "`pnpm check` exits 0". Status done.
