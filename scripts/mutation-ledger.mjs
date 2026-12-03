@@ -205,53 +205,72 @@ function includeOf(run) {
 // ---------------------------------------------------------------------------------------------------------------
 // Input hash (git).
 
-/** The workspace packages a package depends on (`@ts-lean/<name>` with a `workspace:` range) in its package.json at C. */
-function workspaceDependencies(readSource, commit, pkg) {
-  const text = readSource(commit, `packages/${pkg}/package.json`)
-  if (text === null) return []
-  const manifest = JSON.parse(text)
-  const deps = { ...manifest.dependencies, ...manifest.devDependencies }
-  return sorted(
-    Object.entries(deps)
-      .filter(([name, range]) => /^@ts-lean\/[^/]+$/.test(name) && typeof range === "string" && range.startsWith("workspace:"))
-      .map(([name]) => name.slice("@ts-lean/".length)),
-  )
-}
+/**
+ * The tracked paths that are NOT inputs of any package's mutation run: planning, documentation and CI files that no
+ * package test, package source, or root script a package test runs reads (a test in tests/mutation-ledger.test.ts scans
+ * them for references). Each entry is a top-level file, or a top-level directory written with a trailing slash.
+ * Everything else tracked at C is an input (D-15 decision 2), and so is every source file below these entries
+ * (SOURCE_FILE): the cli tests run scripts/check-lean-seam.mjs over every tracked source file of the repository
+ * (`git ls-files`), the root `tests/` and `.tasks/tracker.mjs` included.
+ */
+export const NON_INPUT_PATHS = Object.freeze([
+  ".agents/",
+  ".github/",
+  ".harness/",
+  ".plan/",
+  ".research/",
+  ".tasks/",
+  "Contracts/",
+  "docs/",
+  "features/",
+  "AI-VISION.md",
+  "LICENSE",
+  "PRD.md",
+  "QA.html",
+  "QA.md",
+  "THIRD_PARTY_NOTICES.md",
+  "VISION.md",
+  "arkit.svg",
+  "goal.txt",
+])
 
-/** The repository paths whose content the input hash of a package covers (D-15 decision 2), as git pathspecs. */
-export function inputPaths(readSource, commit, pkg) {
-  return [
-    `packages/${pkg}/src`,
-    ...workspaceDependencies(readSource, commit, pkg).map((dep) => `packages/${dep}/src`),
-    // tests, test support and fixtures
-    `packages/${pkg}/test`,
-    `packages/${pkg}/package.json`,
-    // vitest config, setupFiles and globalSetup of the mutation run
-    "vitest.config.ts",
-    "stryker.config.vitest.mjs",
-    "stryker.setup.vitest.mjs",
-    // the stryker configs and the skip list
-    "stryker.config.mjs",
-    "stryker.config.gate.mjs",
-    "stryker.config.skip.json",
-    REGISTER_PATH,
-    "pnpm-lock.yaml",
-  ]
+/** Inputs that live under a NON_INPUT_PATHS directory and are hashed all the same: the equivalence register. */
+export const INPUT_EXCEPTIONS = Object.freeze([REGISTER_PATH])
+
+/** The source files the repository-wide scanners read (the union of check-lean-seam's and check-extract-callers' SOURCE). */
+export const SOURCE_FILE = /\.(?:ts|mts|cts|tsx|mjs|js|cjs)$/
+
+/**
+ * Whether a tracked path is covered by the input hash (D-15 decision 2: package `src`, workspace-dependency `src`,
+ * tests, test support, fixtures, vitest and Stryker configs, the skip list, the equivalence register, the lockfile).
+ *
+ * It is a conservative superset by construction: every tracked path except NON_INPUT_PATHS. A closure computed from
+ * the package's own imports is not sound here: package tests reach other packages' `src` by relative imports that
+ * package.json does not declare (translate's tests import `../../front/src/…`), read root fixtures, Lean sources, spec
+ * files and root scripts through computed paths (`join(REPO, REL)`), and run tools that read the Lake and pnpm
+ * configs. Hashing too much costs a re-attestation; hashing too little accepts a stale attestation.
+ */
+export function isInputPath(file) {
+  if (INPUT_EXCEPTIONS.includes(file) || SOURCE_FILE.test(file)) return true
+  return !NON_INPUT_PATHS.some((entry) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry))
 }
 
 /**
- * The input hash of a package at commit C: sha256 of the canonical JSON of every blob under inputPaths at C (path and
- * blob id, from `git ls-tree -r`) and the Stryker and Node versions. Any change to a covered file or a version changes it.
+ * The input hash of a package at commit C: sha256 of the canonical JSON of the package name, the Stryker and Node
+ * versions, and every tracked entry at C that isInputPath covers (path, mode and object id, from `git ls-tree -r`).
+ * Any change to a covered file, its mode, or a version changes it.
  */
-export function inputHash(root, commit, pkg, versions, readSource = gitSource(root)) {
-  const listing = execFileSync("git", ["ls-tree", "-r", "--full-tree", commit, "--", ...inputPaths(readSource, commit, pkg)], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
+export function inputHash(root, commit, pkg, versions) {
+  const listing = execFileSync("git", ["ls-tree", "-r", "-z", "--full-tree", commit], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
   const blobs = listing
-    .split("\n")
+    .split("\0")
     .filter((line) => line !== "")
     .map((line) => {
-      const [meta, file] = line.split("\t")
-      return [file, meta.split(" ")[2]]
+      const tab = line.indexOf("\t")
+      const [mode, , id] = line.slice(0, tab).split(" ")
+      return [line.slice(tab + 1), mode, id]
     })
+    .filter(([file]) => isInputPath(file))
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   return sha256(canonicalJson({ blobs, package: pkg, versions: { node: versions?.node ?? null, stryker: versions?.stryker ?? null } }))
 }
@@ -365,6 +384,20 @@ export function verify(evidence, commit, options = {}) {
       if (atC === null) fail("source", `run ${run.id}: test file ${file} does not exist at ${commit}`)
       else if (slot?.source !== atC) fail("source", `run ${run.id}: test file ${file} differs from git show ${commit}:${file}`)
     }
+    // Every test a result names must be a test of a compared test file, and a run with Killed mutants must carry its
+    // tests: otherwise a report with its testFiles removed would pass this clause without comparing any test byte.
+    const testIds = new Set()
+    for (const slot of Object.values(run.report.testFiles ?? {})) for (const test of slot?.tests ?? []) testIds.add(test?.id)
+    const unresolved = new Set()
+    let killed = 0
+    for (const slot of Object.values(run.report.files)) {
+      for (const mutant of slot?.mutants ?? []) {
+        for (const id of [...(mutant?.killedBy ?? []), ...(mutant?.coveredBy ?? [])]) if (!testIds.has(id)) unresolved.add(String(id))
+        if (mutant?.status === "Killed") killed++
+      }
+    }
+    if (unresolved.size > 0) fail("source", `run ${run.id}: ${unresolved.size} test id(s) in killedBy/coveredBy name no test of the report's testFiles, so those tests cannot be compared with ${commit}: ${few(sorted(unresolved))}`)
+    if (killed > 0 && testIds.size === 0) fail("source", `run ${run.id}: ${killed} mutant(s) are Killed but the report carries no tests, so no test can be compared with ${commit}`)
   }
 
   // scope and kind
@@ -455,7 +488,7 @@ export function verify(evidence, commit, options = {}) {
   if (failures.every((failure) => !failure.startsWith("versions: "))) {
     let expected
     try {
-      expected = inputHash(root, commit, pkg, versions, readSource)
+      expected = inputHash(root, commit, pkg, versions)
     } catch (error) {
       fail("input-hash", `cannot hash the inputs at ${commit} (${error.message.split("\n")[0]})`)
     }

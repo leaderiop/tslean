@@ -20,12 +20,14 @@ import {
   LEDGER_BRANCH,
   LEDGER_REF,
   MANIFEST_FORMAT,
+  NON_INPUT_PATHS,
   VERIFY_CLAUSES,
   attestationDir,
   casUpdateRef,
   coldRun,
   executedOf,
   inputHash,
+  isInputPath,
   latestAttestations,
   main,
   mergeReports,
@@ -75,6 +77,28 @@ const commitAll = (root: string, message: string): string => {
   git(root, "add", "-A")
   git(root, "commit", "-q", "-m", message)
   return git(root, "rev-parse", "HEAD")
+}
+
+/**
+ * A commit on top of `base` that writes `files` (content, or { content, mode }), made with plumbing and a private
+ * index, so the working tree, the index and every ref stay as they are.
+ */
+function commitOnto(root: string, base: string, files: Record<string, string | { content: string; mode: string }>): string {
+  const index = path.join(mkdtempSync(path.join(tmpdir(), "tsl-ledger-index-")), "index")
+  const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
+  const run = (args: string[], input?: string) => execFileSync("git", args, { cwd: root, encoding: "utf8", env, input }).trim()
+  try {
+    run(["read-tree", base])
+    for (const [file, spec] of Object.entries(files)) {
+      const { content, mode } = typeof spec === "string" ? { content: spec, mode: "100644" } : spec
+      const blob = run(["hash-object", "-w", "--stdin"], content)
+      run(["update-index", "--add", "--cacheinfo", `${mode},${blob},${file}`])
+    }
+    const tree = run(["write-tree"])
+    return run(["commit-tree", tree, "-p", base, "-m", "probe"])
+  } finally {
+    rmSync(path.dirname(index), { recursive: true, force: true })
+  }
 }
 
 const enumerationOf = (keys: string[]) => ({ format: "tsl-mutation-plan/1", package: "demo", files: { [FILE]: { mutants: keys.map((key) => ({ key })) } } })
@@ -283,6 +307,32 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     expect(failuresOf(absent)[0]).toMatch(/^source: run cold: packages\/demo\/src\/gone.ts does not exist at/)
   })
 
+  it("source: refuses a test id that names no test of the report, and Killed mutants without any test", () => {
+    // testFiles removed: no test byte would be compared, and every killedBy/coveredBy id dangles.
+    const stripped = evidenceOf(C1, [cold])
+    stripped.runs[0].report.testFiles = {}
+    const failures = failuresOf(stripped)
+    expect(failures.some((failure) => /^source: run cold: \d+ test id\(s\) in killedBy\/coveredBy name no test of the report's testFiles/.test(failure))).toBe(true)
+    expect(failures.some((failure) => /^source: run cold: \d+ mutant\(s\) are Killed but the report carries no tests/.test(failure))).toBe(true)
+    // One dangling id in an otherwise complete report.
+    const dangling = evidenceOf(C1, [cold])
+    const killed = dangling.runs[0].report.files[FILE].mutants.find((mutant: Json) => mutant.status === "Killed")
+    killed.killedBy = [...killed.killedBy, "no-such-test"]
+    expect(failuresOf(dangling)).toEqual([`source: run cold: 1 test id(s) in killedBy/coveredBy name no test of the report's testFiles, so those tests cannot be compared with ${C1}: no-such-test`])
+    const covered = evidenceOf(C1, [cold])
+    const any = covered.runs[0].report.files[FILE].mutants.find((mutant: Json) => Array.isArray(mutant.coveredBy))
+    any.coveredBy = [...any.coveredBy, "ghost"]
+    expect(failuresOf(covered)).toEqual([`source: run cold: 1 test id(s) in killedBy/coveredBy name no test of the report's testFiles, so those tests cannot be compared with ${C1}: ghost`])
+    // Killed mutants whose killedBy is dropped, with the tests removed too.
+    const bare = evidenceOf(C1, [cold])
+    bare.runs[0].report.testFiles = {}
+    for (const mutant of bare.runs[0].report.files[FILE].mutants) {
+      delete mutant.killedBy
+      delete mutant.coveredBy
+    }
+    expect(failuresOf(bare)[0]).toMatch(/^source: run cold: \d+ mutant\(s\) are Killed but the report carries no tests/)
+  })
+
   it("scope: rejects a carried-over stale Killed mutant from a narrowed seeded run", () => {
     const shard810 = { ...shards[1], id: "shard-810", scope: [`${FILE}:5-10`] }
     // Recorded as full scope: the report's own config.mutate says otherwise.
@@ -380,6 +430,70 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     expect(at(C3)).not.toBe(at(C2)) // the tests
     expect(at(C1, { ...versions, node: "v0" })).not.toBe(at(C1))
     expect(at(C1, { ...versions, stryker: "0" })).not.toBe(at(C1))
+  })
+
+  it("input-hash: covers every tracked path a package test can reach, not only the package and its declared dependencies", () => {
+    const at = (commit: string, pkg = "demo") => inputHash(root, commit, pkg, versions)
+    // Another package's src that no package.json declares (translate's tests import ../../front/src/… this way).
+    const lib0 = commitOnto(root, C1, { "packages/lib/src/x.ts": "export const x = 1\n" })
+    const lib1 = commitOnto(root, lib0, { "packages/lib/src/x.ts": "export const x = 2\n" })
+    expect(at(lib1)).not.toBe(at(lib0))
+    // A root fixture (fixtures/golden/tsir is read by the tsir, front and translate tests).
+    const gold0 = commitOnto(root, C1, { "fixtures/golden/tsir/a.tsir.json": "{}\n" })
+    const gold1 = commitOnto(root, gold0, { "fixtures/golden/tsir/a.tsir.json": '{"a":1}\n' })
+    expect(at(gold1)).not.toBe(at(gold0))
+    expect(at(gold0)).not.toBe(at(C1))
+    // Root scripts, spec, Lean sources and toolchain files.
+    for (const file of ["scripts/check-assumptions.mjs", "spec/components/005-tsir-v0.md", "lean/TsLean/Value.lean", "lean-toolchain", "fixtures/type-baseline.json"]) {
+      expect(at(commitOnto(root, C1, { [file]: "x\n" })), file).not.toBe(at(C1))
+    }
+    // A mode change.
+    expect(at(commitOnto(root, C1, { [FILE]: { content: readFileSync(path.join(FIXTURE, FILE), "utf8"), mode: "100755" } }))).not.toBe(at(C1))
+    // Planning and documentation are not inputs; the equivalence register is, although it lives under .plan/.
+    const planned = commitOnto(root, C1, { ".plan/TRACKER.md": "x\n", ".tasks/TRACKER.md": "x\n", "docs/cli.md": "x\n", "PRD.md": "x\n" })
+    expect(at(planned)).toBe(at(C1))
+    // Source files anywhere are inputs: check-lean-seam (run by the cli tests) reads every tracked one, tests/ included.
+    for (const file of ["tests/other.test.ts", ".tasks/tracker.mjs", "docs/x.js"]) expect(at(commitOnto(root, C1, { [file]: "x\n" })), file).not.toBe(at(C1))
+    expect(at(commitOnto(root, C1, { [REGISTER_PATH]: "{}\n" }))).not.toBe(at(C1))
+    expect(isInputPath(REGISTER_PATH)).toBe(true)
+    expect(isInputPath(".plan/PROTOCOL.md")).toBe(false)
+    expect(isInputPath("docs-extra/x.md")).toBe(true)
+    expect(isInputPath("PRD.md.bak")).toBe(true)
+    expect(isInputPath(".tasks/tracker.mjs")).toBe(true)
+    expect(isInputPath(".tasks/TRACKER.md")).toBe(false)
+  })
+
+  it("input-hash: in this repository, a front/src-only commit changes translate's hash and a golden-only commit changes tsir's", () => {
+    const at = (commit: string, pkg: string) => inputHash(REPO, git(REPO, "rev-parse", commit), pkg, versions)
+    // 4fd0090b changes only packages/front/src/types.ts; 125604ba only fixtures/golden/tsir/apps__permission-provenance.tsir.json.
+    expect(git(REPO, "show", "--name-only", "--format=", "4fd0090b")).toBe("packages/front/src/types.ts")
+    expect(at("4fd0090b", "translate")).not.toBe(at("4fd0090b~1", "translate"))
+    expect(git(REPO, "show", "--name-only", "--format=", "125604ba")).toBe("fixtures/golden/tsir/apps__permission-provenance.tsir.json")
+    expect(at("125604ba", "tsir")).not.toBe(at("125604ba~1", "tsir"))
+  })
+
+  it("input-hash: no package test, package source, or root script a package test names reads a NON_INPUT_PATHS entry", () => {
+    const tracked = git(REPO, "ls-files", "packages").split("\n").filter((file) => /^packages\/[^/]+\/(src|test)\/.*\.(ts|tsx|mts|cts|mjs|js|json)$/.test(file))
+    const scripts = new Set<string>()
+    for (const file of tracked.filter((name) => name.includes("/test/"))) {
+      for (const match of readFileSync(path.join(REPO, file), "utf8").matchAll(/\bscripts\/[A-Za-z0-9_./-]+\.(?:mjs|mts|js|ts)\b/g)) {
+        if (existsSync(path.join(REPO, match[0]))) scripts.add(match[0])
+      }
+    }
+    expect(scripts.size).toBeGreaterThan(0)
+    // Comments may cite planning files; code may not read them.
+    const code = (file: string) => readFileSync(path.join(REPO, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1")
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const offenders: string[] = []
+    for (const file of [...tracked, ...scripts]) {
+      const text = code(file)
+      for (const entry of NON_INPUT_PATHS) {
+        const name = escape(entry.replace(/\/$/, ""))
+        // A path use: quoted or after a slash, then a quote, a slash, or a backtick.
+        if (new RegExp(`(?:["'\`]|\\.\\./|\\./)${name}(?:["'\`/])`).test(text)) offenders.push(`${file}: ${entry}`)
+      }
+    }
+    expect(offenders).toEqual([])
   })
 
   it("equivalents: rejects a handoff-only equivalent (not in the committed register)", () => {
