@@ -3,9 +3,9 @@ id: T-P2-109
 title: "Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf38-impl-T-P2-109
+claimed_at: "2026-12-03T04:56:20Z"
 size: M
 priority: normal
 depends_on: [T-P2-94]
