@@ -3,7 +3,7 @@ id: T-P2-78
 title: "A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf37-impl-T-P2-78
 claimed_at: 2026-12-02T23:05:49Z
 size: S
@@ -117,3 +117,13 @@ Cause (read, not yet proven by a mutation): `mapType` in `packages/front/src/typ
 - R4: the task lists no D-11 regenerated artifact. The qadi census was re-checked by 71-census-freshness after the rebase and needed no regeneration.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T04:10Z · wf37-train-4 · review → in-progress (changes requested: merge train red)
+- Merge train wf37-train-4 (§9.1) stacked T-P2-81 then T-P2-78 on `main` e86e523a (cherry-picks applied cleanly; stack top 85d5b38f) and ran one full `pnpm check`: exit 1. The only failing step was `84-translate-imports`; every vitest project and every other check-step passed (no known-baseline failure appeared either).
+- Failure (check-step 84, translator interface: nothing outside `packages/translate` imports `packages/translate/src/*` but its entry):
+  - `packages/front/test/literal-alias-text.test.ts:6: imports "../../translate/src/lean-names.ts", behind the translator's entry; import @ts-lean/translate (packages/translate/src/index.ts) and read a Translation instead`
+  - `packages/front/test/literal-alias-text.test.ts:7: imports "../../translate/src/print.ts", behind the translator's entry; ...`
+- Bisect (targeted reruns, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 84-translate-imports`): the T-P2-81 prefix (dde7daf0) → exit 0; the stack with T-P2-78 (85d5b38f) → exit 1. The failure belongs to this task.
+- Findings:
+  - [ ] `packages/front/test/literal-alias-text.test.ts` must not import `packages/translate/src/lean-names.ts` or `print.ts`. Go through `@ts-lean/translate`'s entry (or move the Lean-agreement part of the test under `packages/translate/test/`), and keep the `#guard` checks that make the Lean test count.
+  - [ ] the pre-review and pre-merge gates should have included `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 84-translate-imports`, since the diff adds an import that crosses the translator boundary. Run it before review.
