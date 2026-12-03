@@ -148,7 +148,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
   - Report: worktree `.tmp/rv.json`; meta: `.tmp/rv.meta`. The embedded src and test sources equal the head's. The commit after it changes only this task file.
   - Counts: **391 mutants**, 330 Killed, 38 Survived, 2 NoCoverage, 0 Timeout (0 Hit-limit, 0 time-based), 21 Ignored (static), 0 missing, 0 equivalents.
   - `fullDenominatorScore` (T-P2-95): **standard 89.19 %** (330/370), **strict 84.40 %** (330/391), ≥ 80.
-  - Of the 15 extra survivors, all but one are in T-P6-41's new helpers at 309-330 (`heldTag`, `sameShape`, `variantNarrowing`). The other is `281:25`, a line T-P6-41 changed. None is needed for the bar, and covering them is not this task's work.
+  - Survivors went from 23 to 38, a net +15. T-P6-41 rewrote `narrow`, which removed four old survivors (`255:19`, `257:63`, `281:32`, `281:61` at the old lines). It added 19 new ones: 18 in its new helpers at 309-330 (`variantNarrowing`, `heldTag`, `sameShape`), and `281:25`, a line it changed. None is needed for the bar, and covering them is not this task's work.
 - §9.3, independent probes. Each mutation was applied alone; only `npx vitest run packages/translate/test/mutation-expr-s01.test.ts` was run; the source was restored afterwards, and `git diff --quiet packages/translate` was clean:
   - Implementation mutants:
     - `allNumOpsCovered` every→some → KILLED.
