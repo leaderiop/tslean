@@ -226,4 +226,6 @@ train: ready
   input in the diff); `node scripts/check-plan.mjs` → exit 0 (644 valid; 4 warnings: stale tracker, by design on a branch;
   T-P0-61/T-P3-17, T-P0-61/T-P6-33, T-P3-17/T-P6-33 overlaps, not this task's); `node scripts/check-front-hygiene.mjs` →
   "front hygiene: ok"; `pnpm typecheck:packages` → exit 0. baseline-only: n/a (no reviewer full run under §9.1).
+- `main` moved to 7c4b6ed4 (plan-only: T-P2-105 claim/dropped + `.plan/TRACKER.md`); rebased clean, re-ran
+  `node scripts/check-plan.mjs` → exit 0 (644 valid); nothing else those commits can affect.
 train: ready
