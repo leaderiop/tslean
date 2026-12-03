@@ -162,3 +162,28 @@ train: ready
   entries). `pnpm check` exits 0 → deferred to §9 step 5 / the train's full gate.
 - For the reviewer/train: the 07:40Z approval covered this exact diff. Only this entry has been added since. Re-add
   `train: ready` once the full gate can run under the §14 load guard.
+
+### 2026-12-03T08:30Z · wf40-rev-T-P2-106 · review → review (verdict: approved (train), land as `dropped`)
+- **Verdict: approved (train), outcome `dropped`.** Re-review after the wf40-train-1 bounce ("full gate never started",
+  §14 load guard at load 64–86): not a finding against the diff, confirmed. The only change since the 07:40Z approval is
+  the implementer's 08:06Z handoff entry (`git diff e146acf7 afcd95b1 --stat` → this task file, 19+).
+- §9 step 1: `git diff --name-only main...HEAD` → this task file only; tracker diff
+  (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md`) → empty. No `packages/`, `scripts/`, spec
+  or check-step input; no §7 exception (a)/(b); R4: nothing listed to regenerate.
+- Start-condition evidence re-checked independently: `.reports/tsl/mutation-cost/README.md` row 2 (about 1,090 h, 18 %,
+  the `getSourceFile` pipe fetch in `packages/front/src/project.ts`) and Finding 3 (no compiler host on TS 7.0.2);
+  `node_modules/typescript/package.json` → 7.0.2, exports `.`/`./package.json`/`./unstable/*` only;
+  `packages/front/test/support/extract-cache.ts` only memoizes `extractProgram`; `new API` only at
+  `packages/front/src/tsapi.ts:841` and `packages/front/test/diagnostics.test.ts:43`. The Deliverables are not buildable;
+  drop-with-reason per the task's own conditional clause stands.
+- §9 step 2/3: acceptance as for a drop (start condition recorded → verified; mutant identity, speed-up,
+  `npx vitest run packages/front` → not applicable, nothing implemented). Mutation probes: none applicable (no code/test).
+- Pre-merge gate on the tree rebased onto `main` d36b5435 (rebase clean, load 85.8 — cheap gates only, no full check):
+  `node scripts/check-plan.mjs` → exit 0 (642 valid; 2 warnings: stale tracker, by design on a branch; T-P2-96/T-P6-33
+  spec/README.md overlap, pre-existing); `node scripts/check-front-hygiene.mjs` → "front hygiene: ok";
+  `pnpm typecheck:packages` → exit 0. Pre-review gate: no package or check-step input in the diff, nothing to run.
+  baseline-only: n/a (no reviewer full run under §9.1).
+- **For the train agent:** §9.1 step 4 says "each task gets `status: done`"; this task must instead land as
+  `status: dropped` (owner/claimed_at may go to null, T-P0-65 / T-P0-60 precedent), with the `full gate: train <id>, …`
+  line recorded as usual. Dependents: none.
+train: ready
