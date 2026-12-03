@@ -24,7 +24,7 @@ import {
   titleLiterals,
 } from "../stryker.config.gate.mjs"
 import { mutantKey } from "../scripts/mutation-enumerate.mjs"
-import { enumerations, run as runStep, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
+import { enumerations, run as runStep, scoreLines, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -350,6 +350,14 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
       ])
       expect(result.err).toEqual([])
       expect(result.status).toBe(1)
+    })
+
+    it("prints the registered equivalents a score left out (the register is empty in the step until T-P2-109)", () => {
+      const register = [{ key: smallKey("3") }]
+      expect(scoreLines("translate", fullDenominatorScore(small(), { register }), false)).toEqual([
+        "mutation gate: translate score: standard 71.43 % (5/7), strict full-denominator 44.44 % (4/9); denominator: every mutant of the report, 1 registered equivalent (left out)",
+        "mutation gate: translate timeouts: 1 hit limit (detected), 1 time-based (0 confirmed, detected; the rest undetected)",
+      ])
     })
 
     it("runs Stryker with its break threshold at 0, so only the step's strict score breaks", () => {
