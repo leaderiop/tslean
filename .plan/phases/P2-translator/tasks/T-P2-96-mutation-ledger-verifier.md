@@ -3,9 +3,9 @@ id: T-P2-96
 title: "Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15)"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P2-96
+claimed_at: "2026-12-03T06:44Z"
 size: L
 priority: normal
 depends_on: [T-P2-94, T-P2-95]
@@ -24,7 +24,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-281
 ---
 
 # T-P2-96 — Mutation ledger, seeded primitive and verifier
