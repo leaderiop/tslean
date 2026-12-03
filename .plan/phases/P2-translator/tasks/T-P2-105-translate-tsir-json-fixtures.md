@@ -3,9 +3,9 @@ id: T-P2-105
 title: "TSIR-JSON test fixtures for translate (CONDITIONAL on T-P2-102 and a D-05 Decision 6 amendment), migrated in groups with identical mutant statuses"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf41-impl-T-P2-105
+claimed_at: 2026-12-03T17:18:36Z
 size: L
 priority: normal
 depends_on: [T-P2-102]
