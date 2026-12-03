@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { types } from "node:util"
 import vm from "node:vm"
 import yaml from "js-yaml"
 
@@ -149,7 +150,8 @@ const MAX_ARR = 1024
 const MAX_REPEAT = 65536
 
 function arrayInfo(xs, pristine) {
-  if (!Array.isArray(xs) || Object.getPrototypeOf(xs) !== pristine.ArrayProto) return { reason: "receiver" }
+  // a Proxy over an array passes Array.isArray and forwards every inspection: never a plain array
+  if (!Array.isArray(xs) || types.isProxy(xs) || Object.getPrototypeOf(xs) !== pristine.ArrayProto) return { reason: "receiver" }
   const keys = Reflect.ownKeys(xs)
   if (keys.length !== xs.length + 1) return { reason: "receiver" } // a hole, or an extra own property
   for (let i = 0; i < xs.length; i++) {
@@ -167,7 +169,7 @@ function arrayInfo(xs, pristine) {
 function stringReceiver(r, pristine) {
   if (typeof r === "string") return { value: r }
   // An unmodified String wrapper: ToString(RequireObjectCoercible(this)) of it is its [[StringData]].
-  if (r !== null && typeof r === "object" && Object.getPrototypeOf(r) === pristine.StringProto && pristine.stringProtoIntact()) {
+  if (r !== null && typeof r === "object" && !types.isProxy(r) && Object.getPrototypeOf(r) === pristine.StringProto && pristine.stringProtoIntact()) {
     let value
     try {
       value = pristine.valueOf.call(r)
@@ -226,7 +228,6 @@ export function qualify(method, thisArg, args, pristine) {
       elem = elem ?? info.elem
       continue
     }
-    if (p.type === "elem" && elem === null && typeof a === "number") continue // a number searched in []
     const bad = argOk(p, a, elem ?? "num")
     if (bad) return { reason: bad }
   }
@@ -265,9 +266,9 @@ const LITERAL = /^(-?\d+(?:\.\d+)?|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|true|
 /** Split a one-line legacy check `if (<lhs> !== <literal>)` into { open, cond, lhs, value }, or null. */
 function legacyCheck(text) {
   if (text === undefined) return null
-  const at = text.indexOf("if")
-  const open = at < 0 ? -1 : text.indexOf("(", at)
-  if (open < 0 || text.slice(at + 2, open).trim() !== "") return null
+  const start = /^\s*if\s*\(/.exec(text)
+  if (start === null) return null
+  const open = start[0].length - 1
   let depth = 0
   let close = -1
   for (let i = open; i < text.length; i++) {
@@ -349,8 +350,9 @@ export function runTest(rel, src, harness) {
   const srcLines = src.split("\n")
 
   for (const method of Object.keys(METHODS)) {
-    const [owner, , name] = method.startsWith("Number.") ? ["Number", null, method.slice(7)] : method.split(".")
-    const holder = method.startsWith("Number.") ? g("Number") : g(`${owner}.prototype`)
+    const parts = method.split(".") // "String.prototype.slice" or "Number.isNaN"
+    const name = parts[parts.length - 1]
+    const holder = g(parts.slice(0, -1).join("."))
     const orig = holder[name]
     holder[name] = new Proxy(orig, {
       apply(target, thisArg, args) {
@@ -415,8 +417,7 @@ export function runTest(rel, src, harness) {
     }
     if (!("threw" in e) && matches(e)) link(e, expectedOf(e), via)
   }
-  const A = g("assert")
-  const origAssert = A
+  const origAssert = g("assert")
   const hookedAssert = function (value, message) {
     if (isTest(callerFrame())) boundary((r) => value === true && r.result === true, () => true, "assert")
     return origAssert(value, message)
@@ -450,7 +451,7 @@ export function runTest(rel, src, harness) {
     const out = origThrows(ctor, fn, message)
     const w = window
     window = []
-    if (ctor === RangeErrorCtor && w.length === 1 && w[0].threw instanceof RangeErrorCtor) link(w[0], { throws: "RangeError" }, "assert.throws")
+    if (w.length === 1 && w[0].threw instanceof RangeErrorCtor) link(w[0], { throws: "RangeError" }, "assert.throws")
     return out
   }
   ctx.assert = hookedAssert
@@ -496,14 +497,14 @@ export function runTest(rel, src, harness) {
       bump("unchecked")
       continue
     }
-    const expected = rec.expected && typeof rec.expected === "object" && "throws" in rec.expected ? rec.expected : encode(rec.expected)
+    const expected = rec.via === "assert.throws" ? rec.expected : encode(rec.expected)
     if (hasSignedZero(expected)) {
       bump("signed-zero")
       continue
     }
     // the engine's result must agree with test262's expectation (the test passed; this guards the linking)
     const engine = "threw" in rec ? { throws: "RangeError" } : encode(rec.raw)
-    if (render(engine) !== render(expected) && !("n" in engine && hasSignedZero(engine))) {
+    if (render(engine) !== render(expected)) {
       throw new Error(`test262-subset: ${rel}:${rec.frame.line}: linked ${rec.method} result ${render(engine)} disagrees with test262 ${render(expected)}`)
     }
     const pair = { method: rec.method, line: rec.frame.line, via: rec.via, elem: rec.q.elem, receiver: rec.q.receiver === undefined ? null : encode(rec.q.receiver), args: rec.q.args.map(encode), expected }
@@ -847,6 +848,8 @@ export function selfTest() {
     P("slice:elements:a:[n:0;n:1]"),
   )
   check("a partial element check is unchecked", `var r = "a,b".split(","); assert.sameValue(r.length, 2); assert.sameValue(r[0], "a")`, { pairs: [], filtered: { unchecked: 1 }, error: null })
+  check("a Proxy over an array is a receiver filter", `assert.sameValue(new Proxy([1, 2], {}).at(0), 1)`, { pairs: [], filtered: { receiver: 1 }, error: null })
+  check("tests that need $262 are skipped", `assert.sameValue($262.createRealm().global.String.prototype.slice.call("ab", 1), "b")`, { pairs: [], filtered: { "file-flags": 1 }, error: null })
   check("an unasserted call is unchecked", `var r = "ab".slice(1); assert.sameValue(r.length, 1)`, { pairs: [], filtered: { unchecked: 1 }, error: null })
   check("loop duplicates are deduplicated", `for (var i = 0; i < 2; i++) assert.sameValue("ab".slice(1), "b")`, P("slice:assert.sameValue:s:98"))
   check("a failing test is an extraction error", `assert.sameValue("ab".slice(1), "a")`, { pairs: [], filtered: { "file-error": 1 }, error: "Test262Error: " })
@@ -856,6 +859,21 @@ export function selfTest() {
     `var a = [2, 1]; assert.compareArray(a.sort(), [1, 2])`,
     P("sort:assert.compareArray:a:[n:1;n:2]"),
   )
+  // calls the harness makes are not recorded: a sameValue that itself calls an in-scope method leaves the link intact
+  const busyHarness = (n) => (n === "assert.js" ? `${MINI_HARNESS[n]}\nvar plainSame = assert.sameValue; assert.sameValue = function (a, e, m) { "x".trim(); return plainSame(a, e, m) }` : MINI_HARNESS[n])
+  const busy = runTest("t.js", `assert.sameValue("ab".slice(1), "b")`, busyHarness)
+  results.push({ name: "harness calls are not recorded", ok: busy.pairs.length === 1 && JSON.stringify(busy.filtered) === "{}", got: busy, want: "1 pair, nothing filtered" })
+  // the engine-agreement guard: a harness whose sameValue checks nothing must not let a wrong expectation through
+  const laxHarness = (n) => (n === "assert.js" ? `${MINI_HARNESS[n]}\nassert.sameValue = function () {}` : MINI_HARNESS[n])
+  let aborted = null
+  try {
+    runTest("t.js", `assert.sameValue("ab".slice(1), "zz")`, laxHarness)
+  } catch (err) {
+    aborted = String(err.message)
+  }
+  results.push({ name: "a linked result that disagrees with test262 aborts the extraction", ok: aborted !== null && aborted.includes("disagrees with test262"), got: aborted, want: "… disagrees with test262 …" })
+  const undefLine = caseLine(1, { method: "String.prototype.slice", elem: null, receiver: { s: "ab" }, args: [{ u: true }, { n: "1" }] })
+  results.push({ name: "an explicit undefined argument is the absent token", ok: undefLine === "1\tString.prototype.slice\tnum\ts97,98\t-\tn1", got: undefLine, want: "1\tString.prototype.slice\tnum\ts97,98\t-\tn1" })
   const sortPair = runTest("t.js", `var a = [2, 1]; assert.compareArray(a.sort(), [1, 2])`, (n) => MINI_HARNESS[n]).pairs[0]
   results.push({ name: "sort receiver is the pre-call array", ok: sortPair !== undefined && render(sortPair.receiver) === "a:[n:2;n:1]", got: sortPair && render(sortPair.receiver), want: "a:[n:2;n:1]" })
   results.push({ name: "render -0 as int 0, fraction as frac", ok: render(encode(-0)) === "n:0" && render(encode(0.5)) === "n:frac" && render(encode(1e21)) === "n:1000000000000000000000", got: [render(encode(-0)), render(encode(0.5)), render(encode(1e21))], want: ["n:0", "n:frac", "n:1000000000000000000000"] })

@@ -25,9 +25,8 @@
   "receiver": 4249,
   "coercion": 375,
   "fraction": 87,
-  "not-modeled": 203,
+  "not-modeled": 206,
   "element-type": 117,
-  "thrown": 1,
   "size": 2,
   "unchecked": 5520
  },
@@ -991,9 +990,6 @@
  ]},
  {"file": "test/built-ins/Array/prototype/slice/S15.4.4.10_A2.2_T4.js", "method": "Array.prototype.slice", "pairs": [
   {"method":"Array.prototype.slice","line":11,"via":"elements","elem":"num","receiver":{"a":[{"n":"0"},{"n":"1"},{"n":"2"},{"n":"3"},{"n":"4"}]},"args":[{"n":"0"},{"n":"-Infinity"}],"expected":{"a":[]}}
- ]},
- {"file": "test/built-ins/Array/prototype/concat/is-concat-spreadable-proxy.js", "method": "Array.prototype.concat", "pairs": [
-  {"method":"Array.prototype.concat","line":43,"via":"elements","elem":null,"receiver":{"a":[]},"args":[{"a":[]}],"expected":{"a":[]}}
  ]},
  {"file": "test/built-ins/Array/prototype/join/S15.4.4.5_A1.1_T1.js", "method": "Array.prototype.join", "pairs": [
   {"method":"Array.prototype.join","line":11,"via":"if-!==","elem":null,"receiver":{"a":[]},"args":[],"expected":{"s":""}}
