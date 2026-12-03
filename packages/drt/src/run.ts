@@ -678,7 +678,8 @@ export interface DrtReport {
 const sortedRecord = (m: ReadonlyMap<string, number>): Record<string, number> => Object.fromEntries([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 
 /** The blind spots every report states (ADR-EL-014: "reports state … known
- * blind spots"). */
+ * blind spots"), among them the two generator properties the ADR does not
+ * promise since CCR-EL-284 (shared references, function-typed inputs). */
 export const BLIND_SPOTS: readonly string[] = [
   "record field order: both encoders emit declaration order (EL-COMP-009 §4), so a JavaScript object whose own-key order differs from the declaration is not detected",
   "post-state is compared only for the parameters the effect summary declares mutated (the oracle answers okPost / throwPost for a backward-mode declaration, EL-COMP-009 §7.2, ADR-EL-012); any other argument mutation is a shape divergence",
@@ -688,6 +689,8 @@ export const BLIND_SPOTS: readonly string[] = [
   "outcomes outside the model (Lean fail/none/timeout/crash, Node call-stack RangeError) are counted, not compared",
   "module-level state: a module's calls share one worker unless its effect summary says a function mutates captured state",
   "only exported declarations run: the rest are reached only through the exported ones",
+  "argument aliasing: inputs are trees, so no case holds two references to one object; under Tier-1 ownership a runnable declaration cannot observe aliasing within its contract (no forward declaration writes a parameter, identity on non-primitives is refused, a backward declaration's written parameter is uniquely owned by its precondition), EL-COMP-009 §8.7, ADR-EL-014",
+  "function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run and is listed under notRun with the form's refusal (EL-COMP-009 §7.3, ADR-EL-014)",
 ]
 
 /* ---------------- the run ---------------- */

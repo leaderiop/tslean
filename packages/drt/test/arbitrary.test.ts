@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { FORM_REFUSALS, TslValueError, decodeTsirModule, fromJson, programTypeTable, toJson, typeTable, valueCodec } from "@ts-lean/tsir"
 import type { TsirModule, TsirType, TsirTypeDecl, TypeId, TypeTable, ValueCodec } from "@ts-lean/tsir"
-import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, heapShapedFor, SPECIAL_NUMBERS } from "../src/index.ts"
+import { NO_KEY_GENERATOR, arbitraryFor, argumentsArbitrary, correlate, SPECIAL_NUMBERS } from "../src/index.ts"
 import { caseArbitrary, functionSeed, literalPools, makeCase } from "../src/run.ts"
 import type { DrtFunction } from "../src/run.ts"
 
@@ -176,19 +176,51 @@ describe("arbitraryFor round-trip oracle", () => {
   }
 })
 
-describe("heap-shaped generation", () => {
-  it("aliases array elements so identity handling is exercised", () => {
-    const elemTy: TsirType = { k: "ref", decl: userDecl.id }
-    const samples = fc.sample(heapShapedFor({ k: "array", elem: elemTy, readonly: false }, codec), {
-      numRuns: 200,
-      seed: SEED,
-    })
-    const arrays = samples.filter((v): v is unknown[] => Array.isArray(v) && v.length >= 2)
-    const aliased = arrays.filter(([first, second]) => Object.is(first, second))
-    expect(aliased.length).toBeGreaterThan(0)
-    for (const [first, second] of aliased) {
-      expect(second).toBe(first)
+/** The objects reachable from `value` more than once (an object met twice, by any path). */
+function sharedObjects(value: unknown): object[] {
+  const seen = new Set<object>()
+  const shared: object[] = []
+  const visit = (x: unknown): void => {
+    if (typeof x !== "object" || x === null) return
+    if (seen.has(x)) {
+      shared.push(x)
+      return
     }
+    seen.add(x)
+    if (x instanceof Map) for (const [k, v] of x) { visit(k); visit(v) }
+    else if (x instanceof Set) for (const v of x) visit(v)
+    else for (const v of Object.values(x)) visit(v)
+  }
+  visit(value)
+  return shared
+}
+
+describe("inputs are trees (ADR-EL-014 as amended by CCR-EL-284, EL-COMP-009 §8.7)", () => {
+  it("no object of a case is reachable twice, across parameters, fields, elements, map values and ties", () => {
+    const user: TsirType = { k: "ref", decl: userDecl.id as TypeId }
+    const shape: TsirType = { k: "ref", decl: shapeDecl.id as TypeId }
+    const list: TsirType = { k: "ref", decl: listDecl.id as TypeId }
+    const params: TsirType[] = [
+      { k: "array", elem: user, readonly: false },
+      user,
+      user,
+      { k: "map", key: strTy, value: shape } as TsirType,
+      { k: "tuple", elems: [shape, shape] } as TsirType,
+      list,
+      list,
+    ]
+    // A record whose required array field is filled with the empty value at the depth bound (T-P4-10).
+    const TREE = "t:demo#Tree" as TypeId
+    const treeCodec = valueCodec(typeTable([listDecl, circleDecl, squareDecl, shapeDecl, userDecl,
+      { k: "record", id: TREE, name: "Tree", exact: true, fields: [{ name: "kids", type: { k: "array", elem: { k: "ref", decl: TREE }, readonly: false }, optional: false }] } as unknown as TsirTypeDecl]))
+    params.push({ k: "ref", decl: TREE }, { k: "ref", decl: TREE })
+    const runs = 600
+    console.log(`[drt] tree inputs seed=${SEED} cases=${runs}`)
+    const cases = fc.sample(argumentsArbitrary(params, treeCodec, { maxDepth: 2 }), { numRuns: runs, seed: SEED })
+    // The ties do run on structures: some case holds two equal, distinct users (a copied structure).
+    const equalDistinct = cases.filter(([, a, b]) => a !== b && JSON.stringify(a) === JSON.stringify(b))
+    expect(equalDistinct.length).toBeGreaterThan(0)
+    for (const args of cases) expect(sharedObjects(args)).toEqual([])
   })
 })
 

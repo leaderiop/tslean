@@ -253,7 +253,7 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     }, 300000)
   })
 
-  it("a declaration whose parameter has no form is not run with the codec's refusal text (`no oracle: ...`); a raw position and a type with no finite value keep `no generator: ...` (T-VAL-06)", async () => {
+  it("a declaration whose parameter has no form is not run with the codec's refusal text (`no oracle: ...`); a raw position and a type with no finite value keep `no generator: ...` (T-VAL-06); the report states the aliasing and function-typed blind spots (CCR-EL-284)", async () => {
     const LOOP = "t:fx#Loop" as TypeId
     const loopCodec = valueCodec(typeTable([...decls, { k: "record", id: LOOP, name: "Loop", exact: true, fields: [{ name: "next", type: { k: "ref", decl: LOOP }, optional: false }] } as unknown as TsirTypeDecl]))
     const report = await runDrt({
@@ -271,6 +271,9 @@ describe("Node-side observations against a fake oracle (T-P4-05)", () => {
     expect(reason("typeError")).toBe("no generator: no generator for a raw position")
     expect(reason("counter")).toMatch(/^no generator: tsl-value: type Loop has no finite value/)
     expect(report.totals.cases).toBe(0)
+    // ADR-EL-014 as amended by CCR-EL-284: the report states both generator properties it does not have.
+    expect(report.blindSpots.filter((b) => b.startsWith("function-typed parameters: a function has no tsl-value/0 form, so a declaration with one is not run"))).toHaveLength(1)
+    expect(report.blindSpots.filter((b) => b.startsWith("argument aliasing: inputs are trees"))).toHaveLength(1)
   }, 120000)
 
   it("the report is tsl-drt-report/1: it records the modules it read, sorted by path, and names no claim level (T-CLAIM-04)", async () => {

@@ -581,8 +581,9 @@ function buildRecordAt(decl: Extract<TsirTypeDecl, { readonly k: "record" }>, le
  * (`RAW_POSITION`, `NO_KEY_GENERATOR`); a type with no finite value (a
  * declaration recursive through required fields only) is refused too. Map
  * and set keys draw only what their key form admits; records and unions
- * have the declared fields and variants only. For identity aliasing use
- * `heapShapedFor`.
+ * have the declared fields and variants only. Every sample is a tree: no
+ * object is reachable twice (ADR-EL-014 as amended by CCR-EL-284, EL-COMP-009
+ * §8.7).
  *
  * Invariant: every value yielded satisfies `codec.encodeAt(x, ty).ok` and
  * `codec.inhabits(codec.encode(x, ty), ty) === null`. */
@@ -783,7 +784,13 @@ export function correlate(args: readonly unknown[], params: readonly TsirType[],
  * `x ± 1`, two equal paths). Independent draws almost never coincide, yet
  * boundary conditions (`<` against `<=`) and equality branches differ only
  * there. Deterministic under a seed, and shrinkable: fast-check shrinks the
- * ties toward none. */
+ * ties toward none.
+ *
+ * Every case is a tree: no object is reachable twice, across parameters
+ * too, because a tie copies a structure (`structuredClone`) and never shares
+ * it. Under Tier-1 ownership a runnable declaration cannot observe argument
+ * aliasing within its contract, so shared references are not drawn
+ * (ADR-EL-014 as amended by CCR-EL-284, EL-COMP-009 §8.7). */
 export function argumentsArbitrary(
   params: readonly TsirType[],
   codec: ValueCodec,
@@ -799,25 +806,6 @@ export function argumentsArbitrary(
     { weight: TIE_WEIGHT, arbitrary: fc.array(tieArb, { minLength: 1, maxLength: MAX_TIES }) },
   )
   return fc.tuple(fc.tuple(...each), ties).map(([args, t]) => correlate(args as unknown[], params, codec, t, base.literals))
-}
-
-/** Heap-shaped generator for array-of-records types: the second element of
- * each generated array is the same object as the first (identity aliasing),
- * which is what exercises P3's escape and identity refusals. */
-export function heapShapedFor(
-  elemTy: TsirType,
-  codec: ValueCodec,
-  options: ArbitraryOptions = {},
-): fc.Arbitrary<unknown> {
-  const inner = arbitraryFor(elemTy, codec, options)
-  return inner.map((value) => {
-    if (Array.isArray(value) && value.length >= 2 && typeof value[0] === "object" && value[0] !== null) {
-      const shared = value[0] as object
-      const aliased = [shared, shared, ...value.slice(2)]
-      return aliased
-    }
-    return value
-  })
 }
 
 /** The `--smt-inputs` integration (T-PS-05): mix SMT-enumerated
