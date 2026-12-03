@@ -3,9 +3,9 @@ id: T-P4-06
 title: "Curated test262 subset for the built-in models"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf38-impl-T-P4-06
+claimed_at: "2026-12-03T01:22:48Z"
 size: M
 priority: normal
 depends_on: [T-P4-05, T-M0-03]
