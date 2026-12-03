@@ -12,7 +12,7 @@ human_gate: null
 
 # D-15 — The ≥ 80 mutation claim is a single-commit attestation, kept on an orphan ledger branch
 
-> Registers the orphan branch `mutation-ledger` as an evidence store, and `.reports/tsl/mutation/` as its regenerable local cache. The PROTOCOL §8 **Evidence** row is amended to name both by [T-P2-96](../../.plan/phases/P2-translator/tasks/T-P2-96-mutation-ledger-verifier.md), in a §5-locked plan commit that runs `npx vitest run tests/check-plan.test.ts` first. Until that commit lands, the §8 row is unchanged and this record is the authority for the ledger's status.
+> Registers the orphan branch `mutation-ledger` as an evidence store, and `.reports/tsl/mutation/` as its regenerable local cache. The PROTOCOL §8 **Evidence** row names both since [T-P2-96](../../.plan/phases/P2-translator/tasks/T-P2-96-mutation-ledger-verifier.md)'s §5-locked plan commit of 2026-12-03 (made after `npx vitest run tests/check-plan.test.ts` passed on the amended text); the §8 row is the register, and this record is its rationale.
 
 ## Question
 
