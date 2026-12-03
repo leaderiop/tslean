@@ -9,7 +9,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-P2-81: the tag of an optional discriminated union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`)
  * is the option of the union's tag (`Option.map tsTag`), never a projection on the `Option`, so `===`/`!==` with a tag
  * literal elaborates and is JavaScript's (`undefined === "Ok"` is false). String and boolean tags, the literal on either
- * side, the tag read as a value (absent with `u`), and the variant read in the branch the test narrows. Each row runs the fixture function in Node (this process
+ * side, the tag read as a value (absent with `u`), and the variant read in the branch the test narrows, and a receiver that is a call (its bindings kept). Each row runs the fixture function in Node (this process
  * imports the fixture) and becomes a `#guard` on the emitted Lean, through the real compiler. */
 
 const DIR = "packages/translate/test/fixtures/optional-chain-tag"
@@ -26,6 +26,9 @@ const ROWS: { readonly fn: string; readonly arg: Record<string, unknown> | undef
   ...RS.flatMap((arg) => R_FNS.map((fn) => ({ fn, arg, union: "R" as const }))),
   ...SS.flatMap((arg) => S_FNS.map((fn) => ({ fn, arg, union: "S" as const }))),
 ]
+
+/** `viaCall(n)`: the receiver is a call (`mk(n)`), bound before the tag read; `n` picks `undefined`, `true`, `false`. */
+const CALL_ARGS = [0, 1, 2] as const
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -76,6 +79,10 @@ describe("the tag of an optional union read through `?.` is the option of the un
     const mod = await extracted()
     const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
     const guards = ROWS.map((row) => guardFor(row, (exports[row.fn] as Fn)(row.arg)))
+    for (const n of CALL_ARGS) {
+      const node = (exports["viaCall"] as Fn)(n)
+      guards.push(`-- viaCall(${n}) — Node: ${node}\n#guard (match (viaCall (ε := Empty) ${num(n)}).run with | some (.ok v) => v == ${num(node)} | _ => false)`)
+    }
     const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL)}\n${guards.join("\n")}\n`, { name: "OptionalChainTagProbe" })
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)

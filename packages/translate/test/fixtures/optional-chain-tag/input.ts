@@ -44,3 +44,15 @@ export function bl(s: S | undefined): number {
 export function absent(u: R | undefined): number {
   return u?._tag === undefined ? 1 : 0
 }
+
+/** A receiver that is a call: `mk(n)` is bound before the tag is read, so the read keeps the receiver's bindings. */
+function mk(n: number): S | undefined {
+  if (n === 1) return { success: true, data: n }
+  if (n === 2) return { success: false, error: "e" }
+  return undefined
+}
+
+/** The boolean tag of a call's result, read through `?.`. */
+export function viaCall(n: number): number {
+  return mk(n)?.success === true ? 1 : 0
+}
