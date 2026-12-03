@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 92 |
+| `todo` | 93 |
 | `claimed` | 5 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 277 |
 | `dropped` | 4 |
-| **total** | **378** |
+| **total** | **379** |
 
-Sizes: S = 140, M = 186, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 141, M = 186, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -282,6 +282,7 @@ Sizes: S = 140, M = 186, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-107](phases/P2-translator/tasks/T-P2-107-mutation-done-area-audit.md) | Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance | process | S |  | — |  | `todo` | — |
 | [T-P2-108](phases/P2-translator/tasks/T-P2-108-mutation-mainline-policy.md) | Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases | process | L |  | T-P2-96, T-P2-99, T-P2-101, T-P2-102 |  | `todo` | — |
 | [T-P2-109](phases/P2-translator/tasks/T-P2-109-mutation-equivalence-register.md) | Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash | process | M |  | T-P2-94 |  | `todo` | — |
+| [T-P2-110](phases/P2-translator/tasks/T-P2-110-module-constant-named-like-alias.md) | A module-level constant named like a type alias (`export type T = { … }` beside `export const T = 3`) is refused TSL-E305: its value flows into the alias's record | front | S |  | T-P2-78 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
