@@ -3,7 +3,7 @@ id: T-P6-33
 title: "H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move"
 phase: P6
 lane: evidence
-status: claimed
+status: in-progress
 owner: wf39-impl-T-P6-33
 claimed_at: 2026-12-03T06:45:08Z
 size: M
@@ -87,3 +87,7 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/cli/test/**` → `packages/cli/test/verify.test.ts`
+
+### 2026-12-03T00:00Z · wf39-impl-T-P6-33 · claimed → in-progress (Instruction 1: the definition, before code)
+- The definition is written in `.plan/KPI-GATES.md` § "TSL-C3 counting definition (H-15)". Unit: a front-end declaration outcome of a scored library (`v:` or `t:`; a synthesized structural type is not a declaration). Denominator: every outcome except re-exports (`extracted` + `typeOnly` + `refused`, values and types). Numerator: extracted (or `typeOnly`) **and** translated to a Lean declaration of its own id **and** in the Lean-typechecked build (`ts-lean verify --project`, `build: "built"`). Type-only outcomes reported on their own line (type-only, of which end to end, refused types) beside the value line. Rate over the scored corpus = summed numerators / summed denominators.
+- Reading of item (2) for the reviewer: the Deliverables name the denominator as "all declaration outcomes except re-exports", so only re-exports leave it; type-only outcomes stay in it and can reach the numerator when translated and built, and are broken out on their own line. The alternative (type declarations out of the fraction entirely) would drop zod's 169 refused `t:` outcomes (its classes) from the denominator; it contradicts the Deliverables' wording, so it is not an open judgment under Instruction 3, but it is named here.
