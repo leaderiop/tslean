@@ -506,3 +506,11 @@ export const forAssignInit = (n: number): number => {
   for (i = 1; i < n; i++) i += 0
   return i
 }
+
+export const chain3 = (n: number): number => {
+  let a = 0
+  let b = 0
+  let c = 0
+  a = b = c = n
+  return a + b + c
+}

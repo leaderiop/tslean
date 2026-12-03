@@ -461,6 +461,19 @@ describe("T-P0-61 updates at a value position", () => {
     })
   })
 
+  it("a longer chain `a = b = c = n` reuses the one temp: every target reads it", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("chain3"))
+      expect(stmts.slice(3, 7)).toMatchObject([
+        { k: "let", id: T, init: { k: "var", ref: "l:n" } },
+        { k: "assign", target: { k: "local", local: "l:c" }, value: tmp },
+        { k: "assign", target: { k: "local", local: "l:b" }, value: tmp },
+        { k: "assign", target: { k: "local", local: "l:a" }, value: tmp },
+      ])
+      expect(stmts.filter((s) => s.k === "let")).toHaveLength(4)
+    })
+  })
+
   it("an expression body that is an assignment returns the assigned value", async () => {
     await stmtFixture(({ lowerBodyOf }) => {
       expect(asStmts(lowerBodyOf("exprBodyAssign"))).toMatchObject([
