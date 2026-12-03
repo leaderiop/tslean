@@ -1,0 +1,33 @@
+{
+  "comment": "T-P2-94: a mutantPlans array in the shape Stryker 10.1.1's MutantTestPlanner announces (0-based locations, absolute fileName with <root> standing for the repository root). Six mutants: a function body spanning lines 10-21, a condition inside it on line 15, a hybrid static string (load time + one test), an only-static string Ignored under ignoreStatic, a comment-disabled mutant, and an uncovered operator in another file.",
+  "mutantPlans": [
+    {
+      "plan": "Run",
+      "netTime": 4,
+      "mutant": { "id": "2", "fileName": "<root>/src/a.ts", "mutatorName": "ConditionalExpression", "replacement": "true", "location": { "start": { "line": 14, "column": 6 }, "end": { "line": 14, "column": 20 } }, "static": false, "coveredBy": ["t1", "t2"] }
+    },
+    {
+      "plan": "Run",
+      "netTime": 12.5,
+      "mutant": { "id": "1", "fileName": "<root>/src/a.ts", "mutatorName": "BlockStatement", "replacement": "{}", "location": { "start": { "line": 9, "column": 40 }, "end": { "line": 20, "column": 1 } }, "static": false, "coveredBy": ["t1", "t2", "t3"] }
+    },
+    {
+      "plan": "Run",
+      "netTime": 7,
+      "mutant": { "id": "3", "fileName": "<root>/src/a.ts", "mutatorName": "StringLiteral", "replacement": "\"\"", "location": { "start": { "line": 2, "column": 14 }, "end": { "line": 2, "column": 19 } }, "static": true, "coveredBy": ["t3"] }
+    },
+    {
+      "plan": "EarlyResult",
+      "mutant": { "id": "4", "fileName": "<root>/src/a.ts", "mutatorName": "StringLiteral", "replacement": "\"\"", "location": { "start": { "line": 3, "column": 14 }, "end": { "line": 3, "column": 22 } }, "static": true, "coveredBy": [], "status": "Ignored", "statusReason": "Static mutant (and \"ignoreStatic\" was enabled)" }
+    },
+    {
+      "plan": "EarlyResult",
+      "mutant": { "id": "5", "fileName": "<root>/src/a.ts", "mutatorName": "EqualityOperator", "replacement": "a !== b", "location": { "start": { "line": 24, "column": 9 }, "end": { "line": 24, "column": 16 } }, "static": false, "status": "Ignored", "statusReason": "Ignored via a Stryker disable comment" }
+    },
+    {
+      "plan": "Run",
+      "netTime": 0,
+      "mutant": { "id": "6", "fileName": "<root>/src/nested/b.ts", "mutatorName": "ArithmeticOperator", "replacement": "x - 1", "location": { "start": { "line": 4, "column": 9 }, "end": { "line": 4, "column": 14 } }, "static": false, "coveredBy": [] }
+    }
+  ]
+}

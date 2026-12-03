@@ -1,0 +1,146 @@
+{
+  "counts": {
+    "hybrid": 1,
+    "onlyStatic": 1,
+    "static": 2,
+    "total": 6
+  },
+  "files": {
+    "src/a.ts": {
+      "counts": {
+        "hybrid": 1,
+        "onlyStatic": 1,
+        "static": 2,
+        "total": 5
+      },
+      "mutants": [
+        {
+          "key": "src/a.ts:3:15-3:20 StringLiteral \"\\\"\\\"\"",
+          "location": {
+            "end": {
+              "column": 20,
+              "line": 3
+            },
+            "start": {
+              "column": 15,
+              "line": 3
+            }
+          },
+          "mutator": "StringLiteral",
+          "plan": "Run",
+          "replacement": "\"\"",
+          "static": true,
+          "tests": 1
+        },
+        {
+          "key": "src/a.ts:4:15-4:23 StringLiteral \"\\\"\\\"\"",
+          "location": {
+            "end": {
+              "column": 23,
+              "line": 4
+            },
+            "start": {
+              "column": 15,
+              "line": 4
+            }
+          },
+          "mutator": "StringLiteral",
+          "plan": "EarlyResult",
+          "replacement": "\"\"",
+          "static": true,
+          "status": "Ignored",
+          "tests": 0
+        },
+        {
+          "key": "src/a.ts:10:41-21:2 BlockStatement \"{}\"",
+          "location": {
+            "end": {
+              "column": 2,
+              "line": 21
+            },
+            "start": {
+              "column": 41,
+              "line": 10
+            }
+          },
+          "mutator": "BlockStatement",
+          "plan": "Run",
+          "replacement": "{}",
+          "static": false,
+          "tests": 3
+        },
+        {
+          "key": "src/a.ts:15:7-15:21 ConditionalExpression \"true\"",
+          "location": {
+            "end": {
+              "column": 21,
+              "line": 15
+            },
+            "start": {
+              "column": 7,
+              "line": 15
+            }
+          },
+          "mutator": "ConditionalExpression",
+          "plan": "Run",
+          "replacement": "true",
+          "static": false,
+          "tests": 2
+        },
+        {
+          "key": "src/a.ts:25:10-25:17 EqualityOperator \"a !== b\"",
+          "location": {
+            "end": {
+              "column": 17,
+              "line": 25
+            },
+            "start": {
+              "column": 10,
+              "line": 25
+            }
+          },
+          "mutator": "EqualityOperator",
+          "plan": "EarlyResult",
+          "replacement": "a !== b",
+          "static": false,
+          "status": "Ignored",
+          "tests": 0
+        }
+      ]
+    },
+    "src/nested/b.ts": {
+      "counts": {
+        "hybrid": 0,
+        "onlyStatic": 0,
+        "static": 0,
+        "total": 1
+      },
+      "mutants": [
+        {
+          "key": "src/nested/b.ts:5:10-5:15 ArithmeticOperator \"x - 1\"",
+          "location": {
+            "end": {
+              "column": 15,
+              "line": 5
+            },
+            "start": {
+              "column": 10,
+              "line": 5
+            }
+          },
+          "mutator": "ArithmeticOperator",
+          "plan": "Run",
+          "replacement": "x - 1",
+          "static": false,
+          "tests": 0
+        }
+      ]
+    }
+  },
+  "format": "tsl-mutation-plan/1",
+  "ignoreStatic": true,
+  "mutate": [
+    "src/**/*.ts"
+  ],
+  "package": "translate"
+}
