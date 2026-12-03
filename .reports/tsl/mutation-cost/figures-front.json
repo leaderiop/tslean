@@ -1,0 +1,464 @@
+{
+  "complete": {
+    "measuredOverModel": 0.9221,
+    "measuredWallMs": 171289,
+    "modelFilesMs": 4332,
+    "modelNetMs": 181430,
+    "mutants": 18,
+    "rows": [
+      {
+        "coveringFiles": 1,
+        "coveringTests": 6,
+        "filesMs": 244,
+        "id": "0",
+        "line": 360,
+        "netMs": 678,
+        "residualMs": 41,
+        "status": "Killed",
+        "testsCompleted": 6,
+        "wallMs": 963
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 6,
+        "filesMs": 244,
+        "id": "1",
+        "line": 360,
+        "netMs": 678,
+        "residualMs": 61,
+        "status": "Killed",
+        "testsCompleted": 6,
+        "wallMs": 983
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 6,
+        "filesMs": 244,
+        "id": "2",
+        "line": 360,
+        "netMs": 678,
+        "residualMs": 88,
+        "status": "Survived",
+        "testsCompleted": 6,
+        "wallMs": 1010
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 6,
+        "filesMs": 244,
+        "id": "3",
+        "line": 360,
+        "netMs": 678,
+        "residualMs": 84,
+        "status": "Survived",
+        "testsCompleted": 6,
+        "wallMs": 1006
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 6,
+        "filesMs": 244,
+        "id": "4",
+        "line": 360,
+        "netMs": 678,
+        "residualMs": 66,
+        "status": "Killed",
+        "testsCompleted": 6,
+        "wallMs": 988
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 3,
+        "filesMs": 244,
+        "id": "5",
+        "line": 360,
+        "netMs": 342,
+        "residualMs": 86,
+        "status": "Survived",
+        "testsCompleted": 3,
+        "wallMs": 672
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 3,
+        "filesMs": 244,
+        "id": "6",
+        "line": 360,
+        "netMs": 342,
+        "residualMs": 82,
+        "status": "Killed",
+        "testsCompleted": 3,
+        "wallMs": 667
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 4,
+        "filesMs": 244,
+        "id": "7",
+        "line": 360,
+        "netMs": 455,
+        "residualMs": 57,
+        "status": "Killed",
+        "testsCompleted": 4,
+        "wallMs": 757
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 3,
+        "filesMs": 244,
+        "id": "8",
+        "line": 360,
+        "netMs": 342,
+        "residualMs": 56,
+        "status": "Killed",
+        "testsCompleted": 3,
+        "wallMs": 641
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 3,
+        "filesMs": 244,
+        "id": "9",
+        "line": 360,
+        "netMs": 342,
+        "residualMs": 19,
+        "status": "Killed",
+        "testsCompleted": 3,
+        "wallMs": 605
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "10",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": -5081,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 17183
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "11",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": -4421,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 17843
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "12",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": -4372,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 17891
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "13",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": -1127,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 21137
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "14",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": -2501,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 19763
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "15",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": 31,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 22295
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "16",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": 1234,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 23497
+      },
+      {
+        "coveringFiles": 1,
+        "coveringTests": 35,
+        "filesMs": 236,
+        "id": "17",
+        "line": 327,
+        "netMs": 22027,
+        "residualMs": 1125,
+        "status": "Survived",
+        "testsCompleted": 35,
+        "wallMs": 23389
+      }
+    ]
+  },
+  "cpuProfile": {
+    "frontSrcInclusiveShare": 0.9518,
+    "gcShare": 0.0213,
+    "totalMs": 848774,
+    "translateSrcInclusiveShare": 0,
+    "tsgoApiByEntryMs": {
+      "api.js:API <- tsapi.ts:withApi": 22316,
+      "api.js:getGlobalDiagnostics <- project.ts:collectProjectDiagnostics": 93708,
+      "api.js:getIndexInfosOfType <- tsapi.ts:": 3668,
+      "api.js:getPropertiesOfType <- tsapi.ts:": 12878,
+      "api.js:getSignaturesOfType <- tsapi.ts:": 8333,
+      "api.js:getSourceFile <- project.ts:": 163705,
+      "api.js:getSourceFileNames <- origin.ts:localModule": 7866,
+      "api.js:getSymbol <- tsapi.ts:": 3483,
+      "api.js:getSymbolAtLocation <- tsapi.ts:": 44928,
+      "api.js:getTypeArguments <- tsapi.ts:": 3040,
+      "api.js:getTypeAtLocation <- tsapi.ts:": 30518,
+      "api.js:getTypeOfSymbol <- tsapi.ts:": 12334,
+      "api.js:isArrayType <- tsapi.ts:": 4794,
+      "api.js:isSourceFileFromExternalLibrary <- project.ts:": 3556,
+      "api.js:isTupleType <- tsapi.ts:": 5646,
+      "api.js:updateSnapshot <- tsapi.ts:openProject": 103501,
+      "node.generated.js:forEachChild <- literal-range.ts:search": 16001,
+      "node.generated.js:forEachChild <- mono.ts:walk": 3967,
+      "node.generated.js:forEachChild <- mono.ts:walkCalls": 7532,
+      "node.generated.js:forEachChild <- trust.ts:scanAnyTypedValues": 68598
+    },
+    "tsgoApiShare": 0.7631,
+    "tsirSrcInclusiveShare": 0.0288,
+    "vitestShare": 0.0829
+  },
+  "dryRun": {
+    "netMs": 882100,
+    "overheadMs": 62644,
+    "staticCoveredMutants": 23107,
+    "tests": 7419,
+    "wallMs": 946008
+  },
+  "heaviestSourceFiles": [
+    {
+      "file": "packages/front/src/types.ts",
+      "ms": 3608392777,
+      "share": 0.1661
+    },
+    {
+      "file": "packages/front/src/lower/expr.ts",
+      "ms": 2567175914,
+      "share": 0.1182
+    },
+    {
+      "file": "packages/front/src/lower/module.ts",
+      "ms": 1736296190,
+      "share": 0.0799
+    },
+    {
+      "file": "packages/front/src/lower/module-init.ts",
+      "ms": 1712450237,
+      "share": 0.0788
+    },
+    {
+      "file": "packages/front/src/adapters/effect.ts",
+      "ms": 1426191773,
+      "share": 0.0657
+    },
+    {
+      "file": "packages/front/src/lower/call-flows.ts",
+      "ms": 1409217539,
+      "share": 0.0649
+    },
+    {
+      "file": "packages/front/src/ownership/local.ts",
+      "ms": 1158935470,
+      "share": 0.0534
+    },
+    {
+      "file": "packages/front/src/ownership/exact.ts",
+      "ms": 1100232067,
+      "share": 0.0507
+    },
+    {
+      "file": "packages/front/src/lower/stmt.ts",
+      "ms": 821693293,
+      "share": 0.0378
+    },
+    {
+      "file": "packages/front/src/mono.ts",
+      "ms": 764765609,
+      "share": 0.0352
+    },
+    {
+      "file": "packages/front/src/tsapi.ts",
+      "ms": 747439244,
+      "share": 0.0344
+    },
+    {
+      "file": "packages/front/src/specs.ts",
+      "ms": 568301498,
+      "share": 0.0262
+    },
+    {
+      "file": "packages/front/src/adapters/async.ts",
+      "ms": 514490514,
+      "share": 0.0237
+    },
+    {
+      "file": "packages/front/src/ownership/params.ts",
+      "ms": 368449135,
+      "share": 0.017
+    },
+    {
+      "file": "packages/front/src/value-sources.ts",
+      "ms": 335224892,
+      "share": 0.0154
+    }
+  ],
+  "heaviestTests": [
+    {
+      "ms": 1275724685,
+      "share": 0.0587,
+      "test": "packages/front/test/scale-sweep.test.ts > 20000 functions, each calling the previous one, are all extracted and walked"
+    },
+    {
+      "ms": 603782852,
+      "share": 0.0278,
+      "test": "packages/front/test/scale-sweep.test.ts > a 50,000-field object literal is extracted and walked (the slot lookup is indexed, not a scan per field)"
+    },
+    {
+      "ms": 486680676,
+      "share": 0.0224,
+      "test": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any declarationsOf read never narrows the refusals and ends no analysis; a defect there is thrown"
+    },
+    {
+      "ms": 468168828,
+      "share": 0.0216,
+      "test": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.symbolAt (49 panic positions)"
+    },
+    {
+      "ms": 464042778,
+      "share": 0.0214,
+      "test": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any canonicalSymbol read never narrows the refusals and ends no analysis; a defect there is thrown"
+    },
+    {
+      "ms": 442381799,
+      "share": 0.0204,
+      "test": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any symbolAt read never narrows the refusals and ends no analysis; a defect there is thrown"
+    },
+    {
+      "ms": 415387392,
+      "share": 0.0191,
+      "test": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any sourceFileOf read never narrows the refusals and ends no analysis; a defect there is thrown"
+    },
+    {
+      "ms": 317565318,
+      "share": 0.0146,
+      "test": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.typeAt (28 panic positions)"
+    },
+    {
+      "ms": 310642143,
+      "share": 0.0143,
+      "test": "packages/front/test/scale-sweep.test.ts > 20,000 interfaces in one module are extracted within 20 s (a checkpoint is a journal position, not a copy)"
+    },
+    {
+      "ms": 281054657,
+      "share": 0.0129,
+      "test": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.properties (24 panic positions)"
+    },
+    {
+      "ms": 270062225,
+      "share": 0.0124,
+      "test": "packages/front/test/scale-sweep.test.ts > 5000 functions, each calling the previous one, are all extracted and walked"
+    },
+    {
+      "ms": 263535574,
+      "share": 0.0121,
+      "test": "packages/front/test/alias-chains.test.ts > lens parity: the front's alias reads agree with the lens"
+    },
+    {
+      "ms": 243329261,
+      "share": 0.0112,
+      "test": "packages/front/test/scale-sweep.test.ts > a call with 50,000 arguments is a located refusal (a library spread form), not a crash"
+    },
+    {
+      "ms": 234280302,
+      "share": 0.0108,
+      "test": "packages/front/test/scale-sweep.test.ts > a 50,000-element array literal is extracted and walked"
+    },
+    {
+      "ms": 231299876,
+      "share": 0.0106,
+      "test": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.typeOfSymbol (21 panic positions)"
+    }
+  ],
+  "isolate": true,
+  "model": {
+    "coveringTestsMs": 20406412767,
+    "ofWhichFrontExtractionMs": 19386945358,
+    "ofWhichHooksFrontExtractionMs": 27495406,
+    "ofWhichHooksMs": 28889553,
+    "ofWhichImportMs": 1285370450,
+    "ofWhichStaticAllTestsMs": 20382687751,
+    "ofWhichTsgoApiMs": 14467125927,
+    "perFileFixedMs": 1314260003,
+    "perRunFixedMedianMs": 57,
+    "perRunFixedMs": 1536860,
+    "runPlans": 26937,
+    "totalMachineHours": 6033.9,
+    "totalMs": 21722209629,
+    "wallHoursAtConcurrency4": 1508.5
+  },
+  "package": "front",
+  "perRunFixedFrom": "the complete (disableBail) slice",
+  "plan": {
+    "coveringFilesPerRun": {
+      "max": 113,
+      "p50": 113,
+      "p90": 113
+    },
+    "coveringTestsPerRun": {
+      "max": 7419,
+      "p50": 7419,
+      "p90": 7419
+    },
+    "kinds": {
+      "run": 3830,
+      "run-static": 23107
+    },
+    "mutants": 26937
+  },
+  "slice": null,
+  "vitestUninstrumented": {
+    "collectMs": 55051,
+    "files": 114,
+    "hookMs": 1249,
+    "setupMs": 523,
+    "testMs": 725510,
+    "tests": 7455
+  }
+}

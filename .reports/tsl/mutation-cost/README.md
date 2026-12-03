@@ -26,7 +26,7 @@ cost, or says that none does.
 | 6 | front | **Per-file module re-import under isolation**: each covering file's module graph loaded again per mutant run (front's measured run isolates; see "Front's dry run"). | 357 | 5.9 % | vitest `collectDuration` + setup (uninstrumented, isolated), summed over covering files | **T-P2-103** (makes `isolate: false` possible) |
 | 7 | translate | **Per-file module re-import under `isolate: true`** (translate's committed config). | 30 | 4.5 % | as row 6 | **T-P2-103** |
 | 8 | front | Per-file hooks (one front file has a `beforeAll`). | 8 | 0.1 % | as row 5 | none needed |
-| 9 | both | **Per-mutant-run constant** (vitest restart, Stryker's IPC and hit counting): 32 ms for a complete run of one test in one file, 97 ms with bail on. | 0.13 + 0 | ≈ 0 % | concurrency-1 slices: time between two `onMutantTested` events, minus the run's tests and files | none needed |
+| 9 | both | **Per-mutant-run constant** (vitest restart, Stryker's IPC and hit counting): median 32 ms (translate) and 57 ms (front) over complete runs of one covering file. | 0.13 + 0.43 | ≈ 0 % | concurrency-1 slices: time between two `onMutantTested` events, minus the run's tests and files | none needed |
 
 Totals (survivor upper bound): translate **672 machine-h** (168 h of wall time at the committed concurrency 4); front
 **6,034 machine-h** (1,508 h at concurrency 4), of which row 1 is 5,662.
@@ -46,7 +46,8 @@ Not in the table, because the committed configs do not pay it today:
   should be measured against these two figures.
 - **T-P2-104 (per-test time budget)**: removes no cost by itself; it stops rows 3 and 4 from regrowing. Budgets should
   come from the per-test figures (`heaviestTests` in each figures file): translate's two `name-capture` corpus tests are
-  48 % of translate on their own; front's heaviest tests are the panic and scale sweeps.
+  48 % of translate on their own; front's heaviest are `scale-sweep.test.ts`'s 20,000-function and 50,000-field cases
+  (5.9 % and 2.8 % of front) and the `panic-survivors`/`lower-panic` sweeps (about 2 % each).
 - **T-P2-105 (TSIR-JSON fixtures for translate)**: rows 4 and 5's extraction part: 306 machine-h, **45.5 % of translate**.
   This is the largest translate saving any of the four tasks offers.
 - **T-P2-106 (front lib SourceFile cache)**: the premise (each program re-parses the standard library in the worker) does
@@ -69,8 +70,8 @@ Not in the table, because the committed configs do not pay it today:
 | summed collect time | 30 s | 55 s |
 | per-file fixed cost (collect + setup + hooks): p50 / p90 / max | 418 / 911 / 13,249 ms | 235 / 477 / 18,657 ms |
 | dry-run tests (instrumented, Stryker) / net | 2,568 / 420 s | 7,419 / 882 s |
-| covering tests per Run plan: p50 / p90 / max | 32 / 628 / 1,545 | all 7,419 for 86 % of plans |
-| covering files per Run plan: p50 / p90 / max | 8 / 106 / 120 | see `figures-front.json` |
+| covering tests per Run plan: p50 / p90 / max | 32 / 628 / 1,545 | 7,419 / 7,419 / 7,419 (the 86 % static plans run every test) |
+| covering files per Run plan: p50 / p90 / max | 8 / 106 / 120 | 113 / 113 / 113 |
 
 Where a test worker's time goes (CPU profile of the package's suite):
 
@@ -97,10 +98,10 @@ Concurrency 1, time between two `onMutantTested` events, against the model's pre
 |---|---|---:|---:|---:|---:|
 | translate `expr.ts:1226-1249`, `:334` | committed (bail on), all 34 Killed | 34 | 799 s (23.5 s each) | 5,376 s | 0.149 |
 | translate `expr.ts:334` | `disableBail` (every covering test runs, as for a survivor) | 9 | 977 s | 1,214 s | 0.805 |
-| front `ownership/exact.ts:327`, `lower/call-flows.ts:360` | `disableBail`, isolated | FRONT_SLICE_N | FRONT_SLICE_WALL | FRONT_SLICE_MODEL | FRONT_SLICE_RATIO |
+| front `ownership/exact.ts:327`, `lower/call-flows.ts:360` | `disableBail`, isolated | 18 | 171 s | 186 s | 0.922 |
 
-The model holds as an upper bound on complete runs (it over-counts hooks: a `describe` whose tests are all filtered out
-runs no hooks). With bail on, a killed mutant costs about 15 % of its survivor cost in this slice, because it stops at its
+The model holds on complete runs, within 8 to 20 % and from above (it over-counts hooks: a `describe` whose tests are all
+filtered out runs no hooks). With bail on, a killed mutant costs about 15 % of its survivor cost in this slice, because it stops at its
 first failing test. T-P2-72's 11.5 to 31 s per mutant at concurrency 4 and load 20 to 82 is consistent with this
 (23.5 s each here at concurrency 1, load 9 to 16).
 
@@ -194,4 +195,4 @@ collection probe, 46 of 111 front files and 6 of 137 translate files call tsgo w
 | front dry run, `disableBail`, 16 GB heap | 13.9 → n/a | about 600 s | stopped at 14.5 GB RSS, growing |
 | front dry run, `disableBail`, isolated | 7.9 → 6.9 | 904 s | 45 failing tests listed |
 | front plan, isolated, the 45 skipped | 7.2 → 5.8 | 952 s | 26,937 mutants |
-| front slice, `disableBail`, isolated, concurrency 1 | FRONT_SLICE_LOAD | FRONT_SLICE_RUNWALL | FRONT_SLICE_RESULT |
+| front slice, `disableBail`, isolated, concurrency 1 | 6.2 → 12.0 | 824 s | 7 Killed, 11 Survived (exit 1: the slice score is under the break threshold) |
