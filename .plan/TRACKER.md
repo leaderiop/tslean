@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 79 |
-| `claimed` | 13 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 290 |
+| `done` | 291 |
 | `dropped` | 4 |
 | **total** | **386** |
 
@@ -256,7 +256,7 @@ Sizes: S = 145, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-81](phases/P2-translator/tasks/T-P2-81-optional-chain-tag-read.md) | An optional-chain read of a union's tag (`u?._tag === "Ok"`, `u?.success === true` on `U \| undefined`) is emitted as a projection on the `Option` that does not elaborate | translate | S |  | T-P6-14 |  | `done` | wf37-impl-T-P2-81 |
 | [T-P2-82](phases/P2-translator/tasks/T-P2-82-shared-member-variant-identity.md) | Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate | front | S |  | T-P6-14 |  | `done` | wf37-impl-T-P2-82 |
 | [T-P2-83](phases/P2-translator/tasks/T-P2-83-stryker-translate-expr-s01.md) | Translate Stryker raise, expr.ts slice s01: head: imports and helpers before `emitExprInner` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf39-impl-T-P2-83 |
-| [T-P2-84](phases/P2-translator/tasks/T-P2-84-stryker-translate-expr-s02.md) | Translate Stryker raise, expr.ts slice s02: `emitExprInner` up to `case "logic"` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf39-impl-T-P2-84 |
+| [T-P2-84](phases/P2-translator/tasks/T-P2-84-stryker-translate-expr-s02.md) | Translate Stryker raise, expr.ts slice s02: `emitExprInner` up to `case "logic"` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `done` | wf39-impl-T-P2-84 |
 | [T-P2-85](phases/P2-translator/tasks/T-P2-85-stryker-translate-expr-s03.md) | Translate Stryker raise, expr.ts slice s03: `emitExprInner` arms `logic` up to `call` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf40-impl-T-P2-85 |
 | [T-P2-86](phases/P2-translator/tasks/T-P2-86-stryker-translate-expr-s04.md) | Translate Stryker raise, expr.ts slice s04: `emitExprInner` arms `call` up to `spreadUpdate` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf40-impl-T-P2-86 |
 | [T-P2-87](phases/P2-translator/tasks/T-P2-87-stryker-translate-expr-s05.md) | Translate Stryker raise, expr.ts slice s05: `emitExprInner` arms from `spreadUpdate` to its end ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf40-impl-T-P2-87 |
