@@ -18,6 +18,7 @@ touches:
   - "packages/translate/test/mutation-convert.test.ts"
   - "packages/translate/test/declaration-scope.test.ts"
   - "packages/translate/test/mutation-names-lean-names.test.ts"
+  - "packages/translate/test/mutation-stmt-backward.test.ts"
   - "packages/translate/test/support/**"
   - "packages/translate/src/scope.ts"
   - "packages/translate/src/funs.ts"

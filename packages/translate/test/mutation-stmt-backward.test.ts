@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { Place, TsirExpr, TsirFunction, TsirStmt, TsirType } from "@ts-lean/tsir"
+import type { Place, TsirExpr, TsirFunction, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import {
   backwardCallee,
   backwardModeOf,
@@ -12,9 +12,12 @@ import {
   writeBacksOf,
   type BackwardState,
 } from "../src/backward-mode.ts"
-import type { ProgramIndex } from "../src/program.ts"
+import { DEFAULT_LEAN_ROOT, leanNames } from "../src/lean-names.ts"
+import { indexProgram, type ProgramIndex } from "../src/program.ts"
 import { TranslatorRefusal } from "../src/refusal.ts"
 import type { DeclarationScope } from "../src/scope.ts"
+import { probeScope } from "./support/probe-scope.ts"
+import { functionOf, moduleOf } from "./support/translate-one.ts"
 
 /** In-process coverage of backward mode (`src/backward-mode.ts`) for the Stryker run (T-P2-74). Each case states a rule
  * of T-OUT-03 / ADR-EL-012 / spec 007:
@@ -115,20 +118,48 @@ describe("backwardModeOf: the one place that decides a function's mode", () => {
 })
 
 describe("the post-state terms", () => {
-  const ctx = (backward: BackwardState | null): DeclarationScope =>
-    ({ lean: { local: (id: string) => id.replace(/^l:/, "") }, backward, errName: "(ε × P)" }) as unknown as DeclarationScope
-  const one: BackwardState = { mutated: ["l:p"], errBase: "ε", postType: "A", returns: true }
-  const two: BackwardState = { mutated: ["l:p", "l:my q"], errBase: "ε", postType: "A × B", returns: true }
+  // Real scopes from the translator's one scope constructor (`probeScope`, D-05 Decision 6, T-FLOW-37): a backward
+  // function over `p` (one mutated parameter), one over `p` and `my q` (a tuple whose second name is mangled), and a
+  // forward function that throws a declared record, whose error type differs from the backward error base `ε`.
+  const M = "m.ts"
+  const BOX = `t:${M}#Box`
+  const ERR = `t:${M}#Err`
+  const TYPES = [
+    { k: "record", id: BOX, name: "Box", fields: [{ name: "v", type: T, optional: false }], exact: false },
+    { k: "record", id: ERR, name: "Err", fields: [{ name: "code", type: T, optional: false }], exact: false },
+  ] as unknown as TsirTypeDecl[]
+  const box = { k: "ref", decl: BOX } as TsirType
+  const writing = (name: string, params: readonly string[]): TsirFunction => {
+    const f = functionOf(M, name, { params: Object.fromEntries(params.map((p) => [p, box])), result: { k: "void" }, body: [] })
+    const ids = params.map((p) => `l:${p}`)
+    return { ...f, effects: { ...f.effects, mutatesParams: ids }, ownership: { ownedLocals: ids, borrowedLocals: [], escapingLocals: [] } } as unknown as TsirFunction
+  }
+  /** The scope of `decl`, the only function of a program of the two records (a declaration's names are handed out once). */
+  const scopeOf = (decl: TsirFunction): DeclarationScope => {
+    const program = indexProgram([moduleOf(M, { types: TYPES, functions: [decl], constants: [] })])
+    return probeScope(program, leanNames(program, DEFAULT_LEAN_ROOT), decl.id as string)
+  }
+  const oneScope = scopeOf(writing("one", ["p"]))
+  const twoScope = scopeOf(writing("two", ["p", "my q"]))
+  const forward = scopeOf(functionOf(M, "fwd", { result: T, body: [], throws: { k: "ref", decl: ERR } as TsirType }))
+  const backwardOf = (s: DeclarationScope): BackwardState => {
+    if (s.backward === null) throw new Error("expected a backward scope")
+    return s.backward
+  }
 
   it("one mutated parameter is its own name; several are a tuple in parameter order, each name mangled", () => {
-    expect(postTerm(one, ctx(one))).toBe("p")
-    expect(postTerm(two, ctx(two))).toBe("(p, «my q»)")
-    expect(withPost("v", two, ctx(two))).toBe("(v, (p, «my q»))")
+    expect(postTerm(backwardOf(oneScope), oneScope)).toBe("p")
+    expect(postTerm(backwardOf(twoScope), twoScope)).toBe("(p, «my q»)")
+    expect(withPost("v", backwardOf(twoScope), twoScope)).toBe("(v, (p, «my q»))")
   })
 
   it("a thrown value is encoded at the backward error base, or the forward error type", () => {
-    expect(thrownErrName(ctx(one))).toBe("ε")
-    expect(thrownErrName(ctx(null))).toBe("(ε × P)")
+    expect(oneScope.errName).toMatch(/^\(ε × /)
+    expect(thrownErrName(oneScope)).toBe("ε")
+    expect(forward.backward).toBeNull()
+    expect(forward.errName).not.toBe("ε")
+    expect(thrownErrName(forward)).toBe(forward.errName)
+    expect(thrownErrName(forward)).toBe(forward.lean.ref(ERR))
   })
 })
 
