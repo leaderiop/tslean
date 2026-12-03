@@ -81,16 +81,25 @@ export function isLeanProbeOnly(file) {
 export const LEAN_PROBE_ONLY_TESTS = SPAWNING_TESTS.filter(isLeanProbeOnly)
 
 /**
+ * The packages whose mutation run isolates test files (one worker per file). Empty since T-P2-103: Stryker's vitest
+ * setup file used to store the worker's whole coverage map in each file's meta, so in one shared worker
+ * (`isolate: false`) the run held a copy per file of a map that grows with every file (translate's dry run ran out of
+ * heap twice, T-P2-68; front's passed 14 GB, T-P2-102). The pnpm patch patches/@stryker-mutator__vitest-runner@10.1.1.patch
+ * (registered in package.json `pnpm.patchedDependencies`) stores only each file's own coverage. Removing isolation was
+ * accepted on identical mutant statuses, compared by mutant key over one complete area per package at one commit
+ * (.reports/tsl/mutation-cost/coverage-copy-fix.md). That comparison is re-run on every Stryker bump, before the patch
+ * moves to the new version (tests/stryker-coverage-copy.test.ts fails while the patch names another version).
+ */
+export const ISOLATED_PACKAGES = []
+
+/**
  * What the mutation run of `name` excludes, which environment it sets and whether it isolates test files: every
- * spawning file but the package's Lean-probe-only ones; when it keeps any, TSL_LEAN_PROBE=skip and `isolate: true`.
- * Isolation: Stryker's vitest setup file stores the worker's whole coverage map in each file's meta, so in one shared
- * worker (`isolate: false`) the run holds a copy per file of a map that grows with every file. With the kept files the
- * translate dry run ran out of heap twice (2026-12-01, T-P2-68); one worker per file holds each file's coverage once.
+ * spawning file but the package's Lean-probe-only ones; when it keeps any, TSL_LEAN_PROBE=skip. Isolation: ISOLATED_PACKAGES.
  */
 export function mutationRunOf(name) {
   const kept = LEAN_PROBE_ONLY_TESTS.filter((file) => file.startsWith(`packages/${name}/`))
   const keeps = kept.length > 0
-  return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: keeps ? { TSL_LEAN_PROBE: "skip" } : {}, isolate: keeps }
+  return { exclude: SPAWNING_TESTS.filter((file) => !kept.includes(file)), env: keeps ? { TSL_LEAN_PROBE: "skip" } : {}, isolate: ISOLATED_PACKAGES.includes(name) }
 }
 
 /**

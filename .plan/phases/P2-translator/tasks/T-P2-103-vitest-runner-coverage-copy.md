@@ -17,6 +17,8 @@ touches:
   - "stryker.config.mjs"
   - "stryker.config.vitest.mjs"
   - ".reports/tsl/mutation-cost/coverage-copy-fix.md"
+  - "tests/stryker-coverage-copy.test.ts"
+  - "tests/stryker-lean-skip.test.ts"
 kpis: []
 adrs: []
 evidence: []

@@ -5,7 +5,7 @@ import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { LEAN_PROBE_ENV, REPO, lean, leanBuild } from "../packages/translate/test/support/lean-probe.ts"
 import { configDefaults } from "vitest/config"
-import { LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
+import { ISOLATED_PACKAGES, LEAN_PROBE, LEAN_PROBE_ONLY_TESTS, SKIP_SETUP, SKIP_TESTS_ENV, SOURCE_TEXT_TESTS, configOf, isLeanProbeOnly, mutationRunOf } from "../stryker.config.vitest.mjs"
 import { SPAWNING_TESTS } from "../vitest.config.ts"
 
 /**
@@ -161,10 +161,11 @@ describe("the derived set of Lean-probe-only test files", () => {
     expect(LEAN_PROBE_ONLY_TESTS.filter((kept) => kept.startsWith("packages/translate/")).length).toBeGreaterThan(50)
   })
 
-  it("only the translate run changes: it keeps those files, sets the switch and isolates files; the other packages' runs are as before", () => {
+  it("only the translate run changes: it keeps those files and sets the switch; no run isolates files (T-P2-103); the other packages' runs are as before", () => {
     const translate = mutationRunOf("translate")
     expect(translate.env).toEqual({ [LEAN_PROBE_ENV]: "skip" })
-    expect(translate.isolate, "one worker per file: a shared worker holds a copy of the growing coverage map per file").toBe(true)
+    expect(ISOLATED_PACKAGES, "the patched runner stores each file's own coverage, so a shared worker no longer holds a copy per file").toEqual([])
+    expect(translate.isolate).toBe(false)
     expect(translate.exclude).toContain("packages/translate/test/oracle.test.ts")
     expect(translate.exclude).not.toContain("packages/translate/test/recursive.test.ts")
     expect(translate.exclude).toEqual(SPAWNING_TESTS.filter((spawning) => !(spawning.startsWith("packages/translate/") && LEAN_PROBE_ONLY_TESTS.includes(spawning))))
@@ -176,7 +177,7 @@ describe("the derived set of Lean-probe-only test files", () => {
     expect(translate?.exclude).toEqual([...configDefaults.exclude, ...mutationRunOf("translate").exclude])
     expect(translate?.exclude).not.toContain("packages/translate/test/recursive.test.ts")
     expect(translate?.env).toEqual({ [LEAN_PROBE_ENV]: "skip", [SKIP_TESTS_ENV]: JSON.stringify(SOURCE_TEXT_TESTS.translate) })
-    expect(translate?.isolate).toBe(true)
+    expect(translate?.isolate).toBe(false)
     const front = configOf("front").test
     expect(front?.exclude).toEqual([...configDefaults.exclude, ...SPAWNING_TESTS])
     expect(front?.env).toEqual({ [SKIP_TESTS_ENV]: JSON.stringify(SOURCE_TEXT_TESTS.front) })
