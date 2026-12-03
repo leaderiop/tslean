@@ -3,7 +3,7 @@ id: T-P2-107
 title: "Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf38-impl-T-P2-107
 claimed_at: "2026-12-03T02:46:08Z"
 size: S
@@ -20,7 +20,7 @@ ccr: null
 
 # T-P2-107 — Audit of done mutation areas
 
-> **Status:** `todo` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) ("Areas": done areas are audited by recomputing the full-denominator score).
 
 ## Goal
