@@ -27,7 +27,9 @@ Sizes: S = 155, M = 80, L = 23 · remaining effort ≈ 10.5 agent-days (S = ½, 
 
 > `todo`, every dependency `done` (either root), human gate null or resolved, no touch overlap with any active task (either root), every `fulfils` target `todo`/`done`, every decision decided. Soundness-bearing (`critical-path`) first.
 
-_None._
+| ID | Task | Pri | Size | Lane | Fulfils |
+|---|---|---|---|---|---|
+| [T-BLT-37](epics/BLT/tasks/T-BLT-37-nullish-never-nullish-left.md) | `x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it |  | S | translate | — |
 
 ## 3. External waits
 
@@ -36,7 +38,6 @@ _None._
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
 | T-P5-03b | `todo` | — | T-BLT-22 |
-| T-P6-41 | `claimed` | wf37-impl-T-P6-41 | T-BLT-37 |
 
 ## 4. Fulfils ledger
 
