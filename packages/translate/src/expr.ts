@@ -474,6 +474,14 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       if (receiverTuple(expr.l.type, ctx) !== undefined || receiverTuple(expr.r.type, ctx) !== undefined) {
         return refuse("TSL-E500", "`===` / `!==` on a tuple compares identity in JavaScript, and a Lean product has none: no emission")
       }
+      // The tag of an option of a union (`s?.success === true`, `true === s?.success`, T-P2-81) is an `Option`: a
+      // present tag on the other side is lifted to it, so an absent `s` (tag `undefined`) is unequal to every tag value,
+      // whichever side the literal is on (Lean's `==` takes its type from the left operand).
+      const liftsTag = (tag: TsirExpr, other: TsirExpr): boolean => optionTagUnion(tag, ctx) !== undefined && other.type.k !== "option"
+      if (liftsTag(expr.l, expr.r) || liftsTag(expr.r, expr.l)) {
+        const lifted = (e: Emission, side: TsirExpr): LeanDoc => (side.type.k === "option" ? e.doc : raw(`(some ${arg(e.doc)})`))
+        return { bindings, doc: binop(expr.negate ? "!=" : "==", lifted(l, expr.l), lifted(r, expr.r)) }
+      }
       return { bindings, doc: binop(expr.negate ? "!=" : "==", l.doc, r.doc) }
     }
     case "not": {
@@ -570,6 +578,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       const narrowedTag = expr.optionalChain ? undefined : variantOf(expr.obj.type, declsOf(ctx))
       if (narrowedTag !== undefined && expr.name === narrowedTag.union.tagField) {
         return pure(raw(tagTerm(narrowedTag.tag)))
+      }
+      // The tag of an option of a union read through `?.` (`u?._tag`, `s?.success` on `U | undefined`) is the option of
+      // the union's tag: absent when `u` is (T-P2-81). A projection on the `Option` itself does not elaborate.
+      const optionTagged = optionTagUnion(expr, ctx)
+      if (optionTagged !== undefined) {
+        const objTag = emitExpr(expr.obj, ctx)
+        return { bindings: objTag.bindings, doc: raw(`(_root_.Option.map ${tagFnName(ctx.lean, optionTagged)} ${arg(objTag.doc)})`) }
       }
       // A union value (or an option of one) has one field of its own, the discriminant: any other property, a second
       // literal-typed candidate the discriminant rule did not choose included (T-P6-14), is a variant's, read only once
@@ -906,6 +921,13 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         if (union !== undefined) {
           const subject = emitExpr(expr.arg, ctx)
           return { bindings: subject.bindings, doc: paren(binop("==", raw(`(${tagFnName(ctx.lean, union)} ${arg(subject.doc)})`), literal)) }
+        }
+        // An option of a union (`u?._tag === "Ok"` on `U | undefined`, T-P2-81): an absent `u` has the tag `undefined`,
+        // never equal to a tag literal (ECMA-262 §7.2.15), so the test holds only on a present value of that variant.
+        const optionUnion = expr.arg.type.k === "option" ? unionOf(expr.arg.type.some, declsOf(ctx)) : undefined
+        if (optionUnion !== undefined) {
+          const subject = emitExpr(expr.arg, ctx)
+          return { bindings: subject.bindings, doc: paren(binop("==", raw(`(_root_.Option.map ${tagFnName(ctx.lean, optionUnion)} ${arg(subject.doc)})`), raw(`(some ${arg(literal)})`))) }
         }
         // Already narrowed to a variant: the answer is static.
         const narrowed = variantOf(expr.arg.type, declsOf(ctx))
@@ -2004,4 +2026,11 @@ function emitArgs(
 export function emitExprDo(expr: TsirExpr, ctx: DeclarationScope): string {
   const { bindings, doc } = emitExpr(expr, ctx)
   return [""].concat(bindings).concat([render(doc)]).join("\n").replace(/^\n/, "")
+}
+
+/** The union whose tag `expr` reads on an option of it (`u?._tag`, `s?.success` on `U | undefined`, T-P2-81). */
+function optionTagUnion(expr: TsirExpr, ctx: DeclarationScope): ReturnType<typeof unionOf> {
+  if (expr.k !== "field" || expr.obj.type.k !== "option") return undefined
+  const union = unionOf(expr.obj.type.some, declsOf(ctx))
+  return union !== undefined && expr.name === union.tagField ? union : undefined
 }
