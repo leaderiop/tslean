@@ -17,7 +17,7 @@ touches:
 kpis: []
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-282
 ---
 
 # T-P2-104 — Per-test time budget guard
