@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: review
+status: in-progress
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -182,3 +182,19 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
 - Tree: see the commit; base `a1bf88e2`. Baseline-only: n/a (no full run in this round).
 - Flakes: none. Deviations: none. Open: the merge-order note of the 21:40Z entry (T-P2-75 `moduleIdentity`, T-P2-74 hand-built partial scope) still stands.
 - Next: reviewer runs the full gate solo (§7 exception (a), `scripts/check-regeneration.mjs`).
+
+### 2026-12-03T02:40Z · wf37-rev-T-FLOW-37 · review → in-progress (changes requested: rebase break from T-P2-75)
+- Second review of `294767c6` (F1/F2 round). Steps 1-4 on the new diff passed; the bounce comes from `main` moving during the solo full gate.
+- Step 1: diff since the first review is `declaration-scope.test.ts` (three object assertions → ten direct field assertions) and the handoff entry; inside `touches`. Tracker diff vs `main`: empty. F1 fixed; F2 recorded in a new entry (append-only rule respected); nit and info answered. Accepted.
+- Step 2 (on `294767c6`, and on every rebase below): `rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1; `rg -n "fresh: \(" packages/translate/test` → exit 1; T-OUT-EXIT pattern → exit 1 (until the last rebase, below); `gen-corpus-lean.mjs --check` → exit 0, 138 byte-identical; `expect(`: 4092 on the branch vs 4067 on `main` @ `a1bf88e2` (later 4175 vs 4150 on `main` @ `448c5ea7`); `check-plan` → exit 0.
+- Step 3, reviewer probes on `scope.ts` against the rewritten `declaration-scope.test.ts` (each restored): P1 constant `errName` → `TsLean.TslValue` → killed ("a module constant…"); P2 forward `errName` ignores `errorType` → killed ("a function that throws a declared record…", "a function with an opaque thrown value…"); P3 `thrownType` `kind.declared` → `null` → killed ("…declared record…"); P4 function `resultType` → void → killed ("a forward function…"); P5 constant `backward` non-null → killed ("a module constant…"). Survivors: none.
+- Step 4: `pnpm typecheck:packages` → exit 0, `check-front-hygiene` → ok, `check-plan` → exit 0 (each re-run after every rebase below until the last).
+- Step 5 (solo, §7 exception (a)): full `pnpm check` exit 0, baseline-only: yes (3 KNOWN-FAILURE `evaluate-decision.differential` tests only), three times, each time `main` moved during the run with commits in `packages/translate` (§9 step 3: re-run the full gate): on `8236b30c` (base `c50f9f72`; T-FLOW-32 landed: `expr.ts`), `7d941cf6` (base `4bf9ce37`; T-P2-93 landed: `unions.ts`, `codec.ts`), `477355a2` (base `448c5ea7`; T-P6-18 landed: translate src, `lean/TsLean`). Last run: Test Files 1 failed | 403 passed, Tests 3 failed | 13925 passed, "run-check: all steps passed".
+- During the third run T-P2-75 and T-P2-76 landed (train wf35-train-4, `main` @ `74545b2b`). Rebased to `c1668ed4`: clean rebase, but **the tree is broken**:
+  - `pnpm typecheck:packages` → exit 1: `packages/translate/test/mutation-names-lean-names.test.ts(14,3): error TS2305: Module '"../src/lean-names.ts"' has no exported member 'moduleIdentity'.`
+  - T-OUT-EXIT pattern → exit 0, 2 matches + import: `mutation-names-lean-names.test.ts:14,78,79` (`moduleIdentity`). Acceptance criterion 3 fails on the rebased tree.
+  - This is the merge-order risk the 21:40Z entry predicted.
+- Findings (fix on the rebased branch `c1668ed4`, then back to review):
+  - [ ] **F3 (blocking): rebase break.** In `packages/translate/test/mutation-names-lean-names.test.ts` (from T-P2-75, now on `main`) import and call `leanModuleAndFile` instead of `moduleIdentity` (lines 14, 78, 79), keeping both assertions. That file is outside `touches`: amend `touches` per §6.3 (no active task lists it; checked over every claimed/in-progress/review task in both roots). Then re-run: `pnpm typecheck:packages`, the three acceptance greps (all exit 1), `npx vitest run packages/translate` (whole suite), the `expect(` count vs `main`, `check-plan`, and record them. If T-P2-75 added a mutation-run config naming `moduleIdentity` (check `rg -n moduleIdentity` over the whole repo excluding `node_modules`), rename it there too under the same amendment.
+  - [ ] **F4 (watch, not yet blocking):** `tsl/T-P2-74-stryker-translate-stmt` (not on `main` yet) builds a partial `DeclarationScope` by hand; if it lands before this task, the `errName:` grep fails again and its literal must go through `probeScope` (same §6.3 route). Re-run the three greps right before setting `status: review`.
+- No change to the code under review was found wrong; the next review repeats steps 1-4 on the F3 diff and runs the full gate solo (§7 exception (a)).
