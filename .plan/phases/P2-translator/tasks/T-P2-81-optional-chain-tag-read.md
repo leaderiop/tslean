@@ -3,7 +3,7 @@ id: T-P2-81
 title: "An optional-chain read of a union's tag (`u?._tag === \"Ok\"`, `u?.success === true` on `U | undefined`) is emitted as a projection on the `Option` that does not elaborate"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf37-impl-T-P2-81
 claimed_at: 2026-12-03T00:49:48Z
 size: S
@@ -58,8 +58,8 @@ is extracted, and Lean rejects the emission: "Invalid field `_tag`: The environm
 
 ## Acceptance criteria
 
-- [ ] `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0 (rows agree with Node in real Lean)
-- [ ] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
+- [x] `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0 (rows agree with Node in real Lean)
+- [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -76,3 +76,35 @@ is extracted, and Lean rejects the emission: "Invalid field `_tag`: The environm
 
 ### 2026-12-02 · wf33-impl-T-P6-14 · created
 - Reported by the T-P6-14 reviewer as pre-existing defect (b); reproduced on a detached worktree of `main` 5c61a995 with the probe above (`lean` exit 1, the error quoted).
+
+### 2026-12-03T02:15Z · wf37-impl-T-P2-81 · in-progress → review
+- Did: `packages/translate/src/expr.ts`, three emission sites, one helper (`optionTagUnion`: the union whose tag a `field` reads on an `option` of it):
+  - `field` case: `u?.<tagField>` on `Option U` is `(_root_.Option.map Union_U.tsTag u)` (before the TSL-E500 refusal of a non-tag member, which is unchanged);
+  - `typeTest tagEq` case: the front lowers `u?._tag === "Ok"` (string tag) to `typeTest tagEq` on the option itself, not to a `field`; on an `Option U` it is now `((_root_.Option.map Union_U.tsTag u) == (some "Ok"))`, so `undefined === "Ok"` is false; `!==` arrives as `not` around it;
+  - `eq` case: a comparison with an optional tag read on either side (`s?.success === true`, `true === s?.success`, the boolean tag goes through `eq`, not `tagEq`) lifts the non-option side with an explicit `(some …)`. Placed after the number-option and tuple paths, so a number tag still goes through `JsNum.strictEq`.
+  - Test `packages/translate/test/optional-chain-tag.test.ts` + fixture `packages/translate/test/fixtures/optional-chain-tag/` (8 functions: `===`/`!==`, literal left and right, string and boolean tags, `u?._tag === undefined`, the variant read in the branch narrowed by `?:` and by `if`). 32 rows (`undefined` and each variant, with two payloads per variant for `R`) run in Node and become `#guard`s through the real Lean compiler; one structural test pins the emission; one control guard (claims `pb(undefined)` = 1) is rejected.
+  - Red on `main` (test-first, fixture + test only): 2 of 3 failed, Lean `Invalid field \`success\` … Union_S` and `u._tag` on the `Option`.
+- Pitfall (narrowing): handled by the existing `narrow` (`u.getDM` then `tsAs_<tag>`); the rows `narrowed`/`narrowedIf`/`bt`/`bf` read the variant after the test and agree with Node.
+- Scope amendment (§8, owner decision 2026-12-01): `vitest.config.ts` SPAWNING_TESTS gains `packages/translate/test/optional-chain-tag.test.ts` (membership only, so not in `touches` and not §7 exception (b)). `npx vitest run tests/vitest-projects.test.ts` → 1 failed (rule (d): "reaches a child-process API via …/lean-probe.ts") before; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/optional-chain-tag.test.ts` → exit 0, 2 files, 10 passed after.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0, 3 passed (32 rows agree with Node in real Lean)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → deferred to §9 step 5 (diff matches neither §7 exception (a) nor (b))
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 636 tasks valid (2 warnings: stale trackers on the branch, by design); `gen-corpus-lean --check` as above (the only generator the diff can change; TSIR untouched).
+- Pre-review gate (final tree 4b9efd62 + the SPAWNING_TESTS line): `npx vitest run packages/translate` → exit 0, 136 files, 2568 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → ok (6.8 s); `--step 71-census-freshness` → ok (65 s). Load avg during the runs 24–34 (`cat /proc/loadavg`), no flakes seen.
+- Implementer mutations (each run of the named file alone, all killed):
+  - M1 field branch removed → optional-chain-tag structural test + "every row agrees with Node" (Lean: projection on the option)
+  - M2 typeTest option-of-union branch removed → structural + rows
+  - M3 typeTest literal not lifted to `some` → structural test (Lean's `==` (`binrel%`) inserts the `Option` coercion itself, so rows still elaborate: the explicit lift is a robustness choice, equivalent in value)
+  - M4 eq lift removed → structural test (same coercion note)
+  - M5 eq: right-side tag read not detected (`true === s?.success`) → structural test (same note)
+  - M6 eq: lift wraps an option side too → structural test
+  - M7 `optionTagUnion` tag-field name check removed → `literal-tag-unions.test.ts` "a read of the candidate tag the rule did not choose is refused TSL-E500 … through an optional chain"
+  - M8 eq `!=`/`==` swapped for negate → structural + rows
+  - M9 field: `Option.map tsTag` replaced by the old projection → structural + rows
+- Diff: `git diff --stat main...HEAD` → task file, `packages/translate/src/expr.ts`, the test, the fixture (2 files), and the one SPAWNING_TESTS line in `vitest.config.ts`: inside touches (+ the §8 membership exemption). No tracker edits on the branch.
+- Claim note: the claim commit 71cf695e also added T-P2-81 to T-BLT-37's `depends_on` (V10: T-BLT-37 touches `packages/translate/src/expr.ts`), as the earlier claims of this file did.
+- Out of scope, observed: `u?._tag` on a NON-optional union (`?.` on a never-nullish value) still skips the `tagged` read (the `expr.optionalChain ? undefined` guards in the `field` case) and is not emitted as a plain tag; not exercised here, not in the corpus.
+- baseline-only: n/a (no full run by the implementer).
+- Open: none. / Next: reviewer §9 (train).
+
