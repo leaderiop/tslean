@@ -35,7 +35,6 @@ _None._
 
 | .plan task | Status | Owner | Waiting |
 |---|---|---|---|
-| T-P2-96 | `claimed` | wf39-impl-T-P2-96 | T-TRK-10, T-TRK-20 |
 | T-P5-03b | `todo` | — | T-BLT-22 |
 | T-P6-41 | `claimed` | wf37-impl-T-P6-41 | T-BLT-37 |
 
