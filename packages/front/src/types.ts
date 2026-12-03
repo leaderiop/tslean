@@ -1238,16 +1238,16 @@ const ALIAS_NAMING_DECLARATIONS: ReadonlySet<SyntaxKind> = new Set([
 ])
 
 /** Whether `at` names a type, so its text may key the alias lookup (T-P2-78):
- * a type reference, or the name of one of the declarations above. A literal's
- * text is its value and an expression's text its own spelling: neither names
- * a type, whatever alias the module declares under that text. */
+ * a type reference, or the name of one of the declarations above (the only
+ * identifier child either has: type parameters, heritage clauses and members
+ * are nodes of their own). A literal's text is its value and an expression's
+ * text its own spelling: neither names a type, whatever alias the module
+ * declares under that text. */
 function namesAType(adapter: CheckerAdapter, at: Node): boolean {
   if (at.kind === SyntaxKind.TypeReference) return true
   if (at.kind !== SyntaxKind.Identifier) return false
   const parent = certain(() => adapter.parentOf(at))
-  if (parent === undefined || !ALIAS_NAMING_DECLARATIONS.has(parent.kind)) return false
-  const name = (parent as { readonly name?: Node }).name
-  return name !== undefined && name.kind === at.kind && name.pos === at.pos && name.end === at.end
+  return parent !== undefined && ALIAS_NAMING_DECLARATIONS.has(parent.kind)
 }
 
 /** Maps a branded (or, at collect time, any) alias reference by decomposing

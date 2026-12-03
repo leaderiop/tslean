@@ -13,14 +13,14 @@ import { HEADER, REPO, lean, moduleText } from "../../translate/test/support/lea
  * `num` where the module declares `type x = number`, the tag `"A"` was typed as
  * the record `A` (and `mk` was refused TSL-E512 by the translator), and a
  * parameter `T` used in `T + 1` was the record `T` (refused TSL-E212). The
- * lookup now applies only at a type reference or at the name of the declaration
- * that names the alias (the T-P1-17 Schema path); every expression is typed by
- * the checker. The translation of the fixture is compared with Node in the real
- * Lean compiler. */
+ * lookup now applies only at a type reference or at the name of a type alias or
+ * interface declaration; every expression, and every variable's name (a local
+ * `const T`), is typed by the checker. The translation of the fixture is
+ * compared with Node in the real Lean compiler. */
 
 const DIR = "packages/front/test/fixtures/literal-alias-text"
 const INPUT = `${DIR}/input.ts`
-const FUNCTIONS = ["g", "tpl", "ret", "mk", "kindOf", "useT", "pickT", "viaLocal"] as const
+const FUNCTIONS = ["g", "tpl", "ret", "mk", "kindOf", "useT", "pickT", "viaLocal", "localT"] as const
 
 async function fixture() {
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -63,6 +63,8 @@ describe("a literal or expression named like a type alias is typed by itself (T-
     expect(sites("pickT").filter((s) => s.includes(`"l:T"`) || s.includes(`"T"`))).toEqual([`17:57 "l:T" {"k":"num"}`, `17:69 "T" {"k":"lit","value":"T"}`])
     // A declarator's initializer is not its name: `const v = T` reads the number.
     expect(sites("viaLocal")).toEqual([`19:13 "l:T" {"k":"num"}`, `20:10 "l:v" {"k":"num"}`, `20:14 1 {"k":"lit","value":1}`])
+    // A local's name names a value: `const T = n * 2` is the number.
+    expect(sites("localT")).toEqual([`23:13 "l:n" {"k":"num"}`, `23:17 2 {"k":"lit","value":2}`, `24:10 "l:T" {"k":"num"}`, `24:14 1 {"k":"lit","value":1}`])
   })
 
   it("the alias references themselves still resolve to the alias", async () => {
@@ -92,6 +94,7 @@ describe("a literal or expression named like a type alias is typed by itself (T-
       guard(`kindOf(${n})`, `(${ns}.kindOf (ε := Empty) ${num(n)})`, call.kindOf!(n))
       guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${num(n)})`, call.useT!(n))
       guard(`viaLocal(${n})`, `(${ns}.viaLocal (ε := Empty) ${num(n)})`, call.viaLocal!(n))
+      guard(`localT(${n})`, `(${ns}.localT (ε := Empty) ${num(n)})`, call.localT!(n))
       guard(`pickT(${n}, "s")`, `(${ns}.pickT (ε := Empty) ${num(n)} ${jsStringTerm("s")})`, call.pickT!(n, "s"))
     }
     // `mk` itself: its kind is read back through `kindOf` above, and its result
@@ -100,7 +103,7 @@ describe("a literal or expression named like a type alias is typed by itself (T-
       const kind = (call.mk!(n) as { readonly kind: string }).kind
       guards.push(`-- mk(${n}).kind — Node: ${JSON.stringify(kind)}\n#guard (match (${ns}.mk (ε := Empty) ${num(n)}).run with | some (.ok (.${MK_VARIANT[kind]!} _)) => true | _ => false)`)
     }
-    expect(guards.length).toBe(4 * 2 + 4 * 5 + 2)
+    expect(guards.length).toBe(4 * 2 + 4 * 6 + 2)
     const emitted = moduleText(module).join("\n")
     expect(emitted).not.toMatch(/TSL-E5\d\d/)
     const result = await lean(`${HEADER([module])}\n${emitted}\n${guards.join("\n")}\n`)
