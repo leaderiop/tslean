@@ -3,7 +3,7 @@ id: T-P2-106
 title: "Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf40-impl-T-P2-106
 claimed_at: 2026-12-03T06:52:49Z
 size: M
@@ -60,3 +60,50 @@ If every front test builds a fresh program that re-parses the standard library (
 
 ### 2026-12-02 · orchestrator · created
 - Filed from the owner-delegated agent panel's decision, 2026-12-02 (wf_50afc3f3-c64), plan change "NEW T-P2-106" (conditional); record D-15.
+
+### 2026-12-03T05:00Z · wf40-impl-T-P2-106 · in-progress → review (outcome: drop; start condition not met)
+- **Outcome proposed: `dropped`, not `done`.** The task's own conditional clause applies: "start only if [T-P2-102's] table
+  ranks TypeScript lib parsing / program creation in front tests among the dominant cost sources; otherwise the claimer
+  records the evidence and sets the task `dropped` with the reason." No code was written; the branch changes only this
+  task file. **Reviewer: on approval, land it as `status: dropped` (owner and claimed_at may stay or go to null, per the
+  T-P0-65 / T-P0-60 precedent), not `done`;** dependents: none (`grep -rn "T-P2-106" .plan/phases .tasks/epics` shows no
+  `depends_on` or `fulfils` naming it; T-P2-104/105 only mention it under Out of scope).
+- **Start condition, with T-P2-102's figures** (`.reports/tsl/mutation-cost/README.md`, measured at `acbd5c18`):
+  - Row 2 (front, 66.6 % of front's modelled cost, overlapping row 1): tsgo API time inside front tests. Its library part
+    is `program.getSourceFile` over every default-library `.d.ts` (63 for a one-file fixture) in
+    `packages/front/src/project.ts:395-401`, which fetches each lib SourceFile over the tsgo pipe and then discards it:
+    about 1,090 front machine-h, 18 % (19.3 % of front's test time). Project open (`updateSnapshot`, tsgo spawn) is 14.8 %.
+  - The README's verdict for this task ("What the table says", Finding 3): the premise "each program re-parses the
+    standard library in the worker" does not hold on TypeScript 7.0.2; the library is parsed inside tsgo, front has no
+    compiler host, and the measurable lib cost is a `src` change outside this task's touches.
+  - So the cost exists, but not in the form the start condition names (worker-side lib *parsing*) and not where the
+    Deliverables can reach (a compiler-host cache in `test/support`).
+- **Independent re-check (this claim, at `ea3d4271`, load 22.5):**
+  - `node .reports/tsl/mutation-cost/method/tsgo-bench.mjs packages/translate/test/fixtures/lambda/tsconfig.json 10` →
+    63 lib files, lib SourceFile fetch median 52.4 ms of 198.5 ms per extraction (26 %); own file 0.1 ms; project open
+    33.7 ms. Consistent with T-P2-102 (45.4 / 136.6 at load 9).
+  - TypeScript 7.0.2's package exports only `./unstable/{sync,async,fs,proto,ast,...}` (`node_modules/typescript/package.json`);
+    there is no `createCompilerHost` / `createProgram` / `createSourceFile`-into-host path. `APIOptions` (`dist/api/options.d.ts`)
+    has `tsserverPath`, `cwd`, `fs` (virtual file-system *read* callbacks; tsgo still parses in its own process per
+    spawn) and timing. The only `new API(...)` is `packages/front/src/tsapi.ts:841` (`withApi`, `new API({ cwd })`),
+    in `src`; `packages/front/test/support/extract-cache.ts` only memoizes `extractProgram(tsconfig, {repoRoot})` and has
+    no host or API to hand a cache to. A per-worker lib SourceFile cache in `test/support` is therefore not buildable,
+    and caching lib *text* through `fs` would add pipe traffic, not remove the parse.
+  - D-15 Decision 13 allows "front harness caching" only; the real lever (skip fetching default-library SourceFiles in
+    `project.ts`, e.g. filter by name before `getSourceFile`) is production code, out of this task's scope ("Out of
+    scope: Production code in `packages/front/src`") and not on D-15's list.
+- Acceptance (as they apply to a drop):
+  - [x] the start condition recorded with T-P2-102's figure → above (row 2, about 1,090 h / 18 %; premise false on TS 7)
+  - identical mutant statuses / speed-up / `npx vitest run packages/front` → not applicable: nothing implemented, no
+    `packages/` file in the diff
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: the diff is this task file only)
+- Cheap gates (load 22.5–23): `node scripts/check-plan.mjs` → 0 (642 valid; stale-tracker warning, by design on a
+  branch); `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `pnpm typecheck:packages` → 0. Generators: none
+  can change. Pre-review gate: no `packages/<pkg>/` in the diff, no check-step input changed. Implementer mutations: none
+  (no guard, branch or fallback added).
+- `git diff --stat main...HEAD`: this task file only; trackers untouched.
+- Open, for the orchestrator (not filed: it needs a D-15 / panel decision, since Decision 13 lists "front harness
+  caching", not a `src` change): a replacement task "front `project.ts`: do not fetch default-library SourceFiles over the
+  tsgo pipe" (touches `packages/front/src/project.ts` + a front test), gated on identical diagnostics/TSIR and identical
+  front mutant statuses; measured ceiling about 18 % of front's and about 8.6 % of translate's modelled mutation cost
+  (T-P2-102 row 2 and "What the table says"). This was already raised as T-P2-102 Finding 3 ("re-scope before claiming").
