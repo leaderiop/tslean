@@ -3,7 +3,7 @@ id: T-P2-76
 title: "Translate Stryker raise, area emit: print.ts, program.ts, facade.ts, translation.ts, types.ts, oracle.ts, externals.ts, shapes.ts, unions.ts, refusal.ts, library-args.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf35-impl-T-P2-76
 claimed_at: 2026-12-02T12:48:53Z
 size: M
@@ -40,7 +40,7 @@ ccr: null
 - [x] the narrowed run exits 0; cite score, Ignored count, and the report path
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -178,3 +178,8 @@ ccr: null
 - Main moved during this review (T-FLOW-32, train wf37-train-1: `packages/translate/src/expr.ts`, `packages/tsir/src/flows.ts`, translate truthiness tests). Rebased again onto main 4bf9ce37 (clean) and re-ran what it can affect: `npx vitest run packages/translate` exit 0, 126 files, 2398 passed (load 43.10 33.04 34.51); `pnpm typecheck:packages` exit 0; the 11 area files are still byte-equal to the report sources (expr.ts is outside the mutate list).
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-03T00:15Z · wf35-train-4 · review → done
+- Merge train wf35-train-4 (§9.1): carried T-P2-75 then T-P2-76. Both stacked cleanly on main ba953b58. T-P6-18 landed during the first gate and touches `packages/translate`, so the stack was rebuilt cleanly on main 448c5ea7 and the full gate re-run (§9.1 step 6). R4: neither task lists a regenerated artifact, so nothing was regenerated.
+- full gate: train wf35-train-4, `pnpm check` exit 0 on stack top fbb8555c (main 448c5ea7 + T-P2-75 + T-P2-76): "run-check: all steps passed"; vitest 415 files, 14375 passed, 3 failed = the 3 known `evaluate-decision.differential` KNOWN-FAILUREs; baseline-only: yes. First gate (main ba953b58, stack top bb77e006): exit 0, 413 files, 14343 passed, same 3 KNOWN-FAILUREs. Load 1-min 17.78 at the start of the second gate, 33.00 at its end.
+- Ticked "`pnpm check` exits 0"; status: done. Merged by `git merge --ff-only` from the primary checkout under the §5 lock.
