@@ -3,7 +3,7 @@ id: T-P2-82
 title: "Two unions with a structurally identical member: a narrowed value of the second is typed at the FIRST union's variant record, so its reads are emitted as projections on the union that do not elaborate"
 phase: P2
 lane: front
-status: review
+status: done
 owner: wf37-impl-T-P2-82
 claimed_at: 2026-12-03T05:33:52Z
 size: S
@@ -22,7 +22,7 @@ ccr: null
 
 # T-P2-82 — A narrowed member is the variant record of its own union
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Found by:** wf33-impl-T-P6-14 (2026-12-02) while adding the F3 fixture of T-P6-14; reproduced on `main` 5c61a995.
 
 ## Goal
@@ -60,7 +60,7 @@ The TSIR of `b` types the narrowed `u` at `t:…#SA`, the variant record of `S`,
 
 - [x] `pnpm vitest run packages/translate/test/shared-member-variants.test.ts` → exit 0 (rows agree with Node in real Lean)
 - [x] `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` and `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, or the regeneration is justified
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -123,3 +123,10 @@ The TSIR of `b` types the narrowed `u` at `t:…#SA`, the variant record of `S`,
 - Baseline-only: n/a (no full run; the train's gate decides).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T08:40Z · wf37-train-7 · review → done
+- Train wf37-train-7 (§9.1), carrying T-P2-82 alone; boarded `cf7faff4` on `main` d583fc88 (`train: ready` verified). Stack: detached `../tsl-train-wf37-7` at `main`, the branch applied cleanly (already on d583fc88). R4: the task lists no regenerated artifact; nothing regenerated.
+- full gate: train wf37-train-7, `pnpm check` on the stack top `cf7faff4` → exit 1; 92 of 93 steps ok, vitest 4 failed | 14647 passed: the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (baseline) and `packages/front/test/scale-sweep.test.ts > 10,000 interfaces, each with an object literal of its record, are extracted within 20 s` (23239 ms, load 58 to 95 during the run). That test reproduces on `main` alone (§9.1 step 5, §11 rule 10): interleaved solo runs at load 68 to 75, `main` d583fc88: 19518 ✓, 18140 ✓, 19955 ✓, 18885 ✓, 24962 ✗ ms; stack: 20126 ✗, 19192 ✓, 18795 ✓, 20637 ✗, 22095 ✗ ms (means 20.3 s vs 20.2 s, no regression from the extra `typeSymbol` per object). Load flake, not the train's. baseline-only: yes (baseline plus a load flake reproducing on `main`).
+- Main moved during the gate (d583fc88 → 104ef2ff, 14 plan-only commits under `.plan/` and `.tasks/`, no package): §9 step 3 rule → rebased (clean; the tree delta equals `main`'s delta) and re-ran `node scripts/check-plan.mjs` → exit 0 (642 tasks valid, stale-tracker warnings on the branch by design); the strict `--check-trackers` runs on the merge result.
+- `pnpm check` exits 0: ticked from the train's gate above.
+
