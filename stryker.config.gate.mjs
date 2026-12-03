@@ -8,6 +8,14 @@ import { mutantKey } from "./scripts/mutation-enumerate.mjs"
 export const PACKAGES = ["tsir", "front", "translate"]
 
 /**
+ * The full-package mutate scope of a package: every TypeScript source of `packages/<pkg>/src`, declaration files
+ * excluded. stryker.config.mjs mutates exactly this unless TSL_STRYKER_MUTATE narrows the run, and the T-P2-96 ledger
+ * verifier (scripts/mutation-ledger.mjs) accepts a run as full-scope only when its report's `config.mutate` equals it
+ * (D-15 decision 3).
+ */
+export const fullMutateScope = (pkg) => [`packages/${pkg}/src/**/*.ts`, `!packages/${pkg}/src/**/*.d.ts`]
+
+/**
  * The DoD 45 threshold. Step 65 fails a run whose strict full-denominator score (fullDenominatorScore) is below it,
  * with Stryker's own `thresholds.break` set to 0 (T-P2-95); a direct `stryker run stryker.config.mjs` still breaks on
  * Stryker's standard score at this threshold.

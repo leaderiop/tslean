@@ -1,0 +1,537 @@
+/**
+ * T-P2-96 (D-15 decisions 2 to 6): the mutation ledger, scripts/mutation-ledger.mjs: merge-by-key, the same-commit
+ * seeded re-run primitive, the verifier (one refusing test per clause), publishing to the orphan branch
+ * `mutation-ledger`, and check-step 66.
+ *
+ * The evidence is real: beforeAll copies tests/fixtures/mutation-ledger/repo (one package, `demo`, of one file) into a
+ * throwaway git repository and runs Stryker on it (cold, seeded, line-range shards, and a narrowed incremental run
+ * that carries a stale result over), about 2 s a run. In SPAWNING_TESTS: it starts git and Stryker workers.
+ */
+import { execFileSync } from "node:child_process"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import {
+  CACHE_DIR,
+  EVIDENCE_FORMAT,
+  LEDGER_BRANCH,
+  LEDGER_REF,
+  MANIFEST_FORMAT,
+  VERIFY_CLAUSES,
+  attestationDir,
+  coldRun,
+  executedOf,
+  inputHash,
+  latestAttestations,
+  main,
+  mergeReports,
+  normalizeReport,
+  parseScope,
+  publish,
+  readAttestation,
+  reportKeys,
+  resultFingerprint,
+  scopeIncludes,
+  seededRerun,
+  testKey,
+  verify,
+  withoutTargets,
+} from "../scripts/mutation-ledger.mjs"
+import { attestationLine, run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
+import { canonicalJson } from "../scripts/mutation-enumerate.mjs"
+import { REGISTER_PATH, gitSource, pin } from "../scripts/mutation-equivalents.mjs"
+import { fullMutateScope } from "../stryker.config.gate.mjs"
+
+const REPO = path.resolve(import.meta.dirname, "..")
+const FIXTURE = path.join(REPO, "tests/fixtures/mutation-ledger/repo")
+const FILE = "packages/demo/src/calc.ts"
+const TEST_FILE = "packages/demo/test/calc.spec.ts"
+const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "advice.detachedHead", GIT_CONFIG_VALUE_0: "false" }
+
+type Json = any
+const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
+const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+
+/** A throwaway git repository holding the fixture, with node_modules linked in (Stryker and vitest resolve from it). */
+function fixtureRepo(): string {
+  const root = mkdtempSync(path.join(tmpdir(), "tsl-ledger-test-"))
+  cpSync(FIXTURE, root, { recursive: true })
+  symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
+  writeFileSync(path.join(root, ".gitignore"), "node_modules\n.reports/\n")
+  git(root, "init", "-q", "-b", "main")
+  git(root, "config", "user.name", "t")
+  git(root, "config", "user.email", "t@t")
+  git(root, "add", "-A")
+  git(root, "commit", "-q", "-m", "fixture")
+  return root
+}
+
+const commitAll = (root: string, message: string): string => {
+  git(root, "add", "-A")
+  git(root, "commit", "-q", "-m", message)
+  return git(root, "rev-parse", "HEAD")
+}
+
+const enumerationOf = (keys: string[]) => ({ format: "tsl-mutation-plan/1", package: "demo", files: { [FILE]: { mutants: keys.map((key) => ({ key })) } } })
+
+let root: string
+let C1: string // the fixture
+let C2: string // + a register entry for one survivor
+let C3: string // tests removed: red
+let cold: Json
+let seeded: Json
+let R: string[]
+let shards: Json[]
+let staleNarrow: Json
+let staleKey: string
+let coldC3: Json
+let keys: string[]
+let survivors: string[]
+let versions: { stryker: string; node: string }
+
+const NARROW = { configFile: "stryker.config.narrow.mjs" }
+
+beforeAll(async () => {
+  root = fixtureRepo()
+  C1 = git(root, "rev-parse", "HEAD")
+  cold = await coldRun({ root, id: "cold" })
+  keys = reportKeys(cold.report).sort()
+  survivors = [...normalizeReport(cold.report).mutants].filter(([, { mutant }]) => mutant.status === "Survived").map(([key]) => key)
+  versions = { stryker: cold.report.framework.version, node: process.version }
+  // R: the clamp body and the first condition.
+  R = keys.filter((key) => key.includes("BlockStatement") || key.includes(":3:7-3:18 ConditionalExpression")).slice(0, 2)
+  seeded = await seededRerun(cold.report, R, { root, id: "seeded", seedFrom: ["cold"] })
+  // Two line-range shards cut at line 4/5: the clamp body (2:73-6:2) lies in neither.
+  shards = [
+    await coldRun({ root, id: "shard-a", ...NARROW, env: { DEMO_MUTATE: `${FILE}:2-4` } }),
+    await coldRun({ root, id: "shard-b", ...NARROW, env: { DEMO_MUTATE: `${FILE}:5-10` } }),
+  ]
+  shards[0].scope = [`${FILE}:2-4`]
+  shards[1].scope = [`${FILE}:5-10`]
+  // A narrowed incremental run seeded with a stale baseline in which a survivor of line 3 was Killed.
+  staleKey = survivors.find((key) => key.startsWith(`${FILE}:3:`)) as string
+  const stale = clone(cold.report)
+  for (const mutant of stale.files[FILE].mutants) {
+    if (mutant.status === "Survived" && mutant.location.start.line === 3) Object.assign(mutant, { status: "Killed", statusReason: "stale", killedBy: [stale.testFiles[TEST_FILE].tests[0].id] })
+  }
+  staleNarrow = await seededRerun(stale, [], { root, id: "narrow", seedFrom: ["shard-810"], ...NARROW, env: { DEMO_MUTATE: `${FILE}:8-10` } })
+
+  // C2: a register entry (pinned at C1) for the survivor of line 3.
+  const [location, mutator] = staleKey.slice(FILE.length + 1).split(" ")
+  const [start, end] = location.split("-").map((pos) => pos.split(":").map(Number))
+  const replacement = JSON.parse(staleKey.slice(staleKey.indexOf(`${mutator} `) + mutator.length + 1))
+  const key = { file: FILE, location: { start: { line: start[0], column: start[1] }, end: { line: end[0], column: end[1] } }, mutator, replacement }
+  const entry = { commit: C1, enclosingSourceSha256: pin(gitSource(root), C1, key), key, reason: "x < low and x <= low agree on every tested input", reviewedBy: "test" }
+  execFileSync("mkdir", ["-p", path.join(root, ".plan")])
+  writeFileSync(path.join(root, REGISTER_PATH), canonicalJson({ entries: [entry] }))
+  C2 = commitAll(root, "register")
+
+  // C3: most tests removed, so most mutants survive.
+  writeFileSync(
+    path.join(root, TEST_FILE),
+    'import { expect, it } from "vitest"\nimport { clamp } from "../src/calc.ts"\n\nit("raises a value below the range", () => expect(clamp(-5, 0, 10)).toBe(0))\n',
+  )
+  C3 = commitAll(root, "fewer tests")
+  coldC3 = await coldRun({ root, id: "cold" })
+  git(root, "checkout", "-q", C1)
+}, 180_000)
+
+afterAll(() => {
+  if (root !== undefined) rmSync(root, { recursive: true, force: true })
+})
+
+/** Evidence of the fixture at `commit` from `runs`. */
+function evidenceOf(commit: string, runs: Json[], extra: Record<string, unknown> = {}): Json {
+  return clone({ format: EVIDENCE_FORMAT, package: "demo", commit, profile: "audit", versions, inputHash: inputHash(root, commit, "demo", versions), enumeration: enumerationOf(keys), runs, ...extra })
+}
+
+const failuresOf = (evidence: Json, commit = evidence.commit) => verify(evidence, commit, { root }).failures
+
+describe("merge by key (D-15 decision 3)", () => {
+  it("keys tests as Stryker's differ does and rewrites killedBy/coveredBy to test keys", () => {
+    expect(testKey("t.ts", { name: "a > b", location: { start: { line: 5, column: 3 } } })).toBe("t.ts@5:3\na > b")
+    expect(testKey("t.ts", { name: "x" })).toBe("t.ts@0:0\nx")
+    const { mutants, tests } = normalizeReport(cold.report)
+    expect(mutants.size).toBe(keys.length)
+    for (const { mutant } of mutants.values()) for (const id of [...(mutant.killedBy ?? []), ...(mutant.coveredBy ?? [])]) expect(tests.has(id)).toBe(true)
+  })
+
+  it("merges by key, a later report winning, into a report with key ids; withoutTargets drops R", () => {
+    const later = clone(cold.report)
+    later.files[FILE].mutants[0].status = "Survived"
+    const merged = mergeReports([cold.report, later])
+    const first = later.files[FILE].mutants[0]
+    const firstKey = reportKeys({ files: { [FILE]: { mutants: [first] } } })[0]
+    const entry = normalizeReport(merged).mutants.get(firstKey)
+    expect(entry?.mutant.status).toBe("Survived")
+    expect(entry?.mutant.id).toBe(firstKey)
+    expect(reportKeys(merged).sort()).toEqual(keys)
+    expect(merged.files[FILE].source).toBe(cold.report.files[FILE].source)
+    expect(reportKeys(withoutTargets(merged, R)).sort()).toEqual(keys.filter((key) => !R.includes(key)))
+    expect(() => normalizeReport({ files: { [FILE]: { mutants: [first, first] } } })).toThrow(/twice/)
+  })
+
+  it("an include drops the mutants outside a recorded shard before the merge", () => {
+    const scope = parseScope([`${FILE}:8-10`])
+    const merged = mergeReports([{ report: cold.report, include: (file: string, mutant: Json) => scopeIncludes(scope, file, mutant) }])
+    expect(reportKeys(merged).length).toBeGreaterThan(0)
+    for (const key of reportKeys(merged)) expect(Number(key.slice(FILE.length + 1).split(":")[0])).toBeGreaterThanOrEqual(8)
+  })
+
+  it("parses only exact shard scopes, with Stryker's whole-node inclusion", () => {
+    expect(parseScope([FILE, `${FILE}:2-4`])).toEqual([
+      { file: FILE, start: 1, end: Number.POSITIVE_INFINITY },
+      { file: FILE, start: 2, end: 4 },
+    ])
+    for (const bad of [["packages/demo/src/**/*.ts"], [`!${FILE}`], [`${FILE}:2:1-4:3`], [`${FILE}:4-2`], [`${FILE}:0-2`], [], "x", [""]]) expect(() => parseScope(bad)).toThrow()
+    const scope = parseScope([`${FILE}:2-4`])
+    expect(scopeIncludes(scope, FILE, { location: { start: { line: 2, column: 1 }, end: { line: 4, column: 9 } } })).toBe(true)
+    expect(scopeIncludes(scope, FILE, { location: { start: { line: 2, column: 73 }, end: { line: 6, column: 2 } } })).toBe(false)
+    expect(scopeIncludes(scope, FILE, { location: { start: { line: 1, column: 1 }, end: { line: 3, column: 2 } } })).toBe(false)
+    expect(scopeIncludes(scope, "other.ts", { location: { start: { line: 3, column: 1 }, end: { line: 3, column: 2 } } })).toBe(false)
+  })
+})
+
+describe("the same-commit seeded re-run primitive (D-15 decision 4)", () => {
+  it("executes all of R, may execute more, and leaves every other result byte-identical to the seed or recorded as executed", () => {
+    expect(seeded.kind).toBe("seeded")
+    expect(seeded.scope).toBe("full")
+    expect(seeded.dryRun).toBe("green")
+    expect(seeded.report.config.incremental).toBe(true)
+    expect(seeded.report.config.mutate).toEqual(fullMutateScope("demo"))
+    expect(R).toHaveLength(2)
+    for (const key of R) expect(seeded.executed).toContain(key)
+    expect(reportKeys(seeded.report).sort()).toEqual(keys)
+    const seed = normalizeReport(withoutTargets(cold.report, R)).mutants
+    const own = normalizeReport(seeded.report).mutants
+    for (const [key, { mutant }] of own) {
+      if (seeded.executed.includes(key)) continue
+      expect(resultFingerprint(mutant)).toBe(resultFingerprint(seed.get(key)?.mutant))
+    }
+    // The superset guarantee, not exactness: the verifier accepts any executed set that contains R.
+    expect(verify(evidenceOf(C1, [cold, seeded]), C1, { root }).verdict).toBe("green")
+  })
+
+  it("counts a planned Run, or an early result the seed did not hold, as executed; a reused early result is not", () => {
+    const plans = [
+      { key: "a", plan: "Run" },
+      { key: "b", plan: "EarlyResult" },
+      { key: "c", plan: "EarlyResult" },
+    ]
+    expect(executedOf(plans, ["a", "b"])).toEqual(["a", "c"])
+  })
+
+  it("a narrowed incremental run carries a stale out-of-scope result over at its current location and source", () => {
+    expect(staleNarrow.report.config.mutate).toEqual([`${FILE}:8-10`])
+    const carried = normalizeReport(staleNarrow.report).mutants.get(staleKey)
+    expect(carried?.mutant.status).toBe("Killed")
+    expect(carried?.mutant.statusReason).toBe("stale")
+    expect(staleNarrow.report.files[FILE].source).toBe(cold.report.files[FILE].source)
+  })
+})
+
+describe("verify(evidence, C) (D-15 decision 5)", () => {
+  it("accepts the cold run at C, and the cold run plus the seeded run, as green; reports the strict score", () => {
+    for (const runs of [[cold], [cold, seeded]]) {
+      const result = verify(evidenceOf(C1, runs), C1, { root })
+      expect(result.failures).toEqual([])
+      expect(result.verdict).toBe("green")
+      expect(result.score.counts.total).toBe(keys.length)
+      expect(result.score.strict).toBeCloseTo(((keys.length - survivors.length) / keys.length) * 100)
+    }
+  })
+
+  it("is red, not refused, below 80", () => {
+    const enumeration = enumerationOf(reportKeys(coldC3.report).sort())
+    const result = verify(evidenceOf(C3, [coldC3], { enumeration }), C3, { root })
+    expect(result.failures).toEqual([])
+    expect(result.verdict).toBe("red")
+    expect(result.score.strict).toBeLessThan(80)
+  })
+
+  it("format: refuses anything but evidence of C", () => {
+    expect(failuresOf({ format: "x" }, C1)).toEqual([`format: the evidence is not ${EVIDENCE_FORMAT}`])
+    expect(failuresOf(evidenceOf(C1, [cold]), C2)[0]).toMatch(/^format: the evidence is of commit/)
+    expect(failuresOf(evidenceOf(C1, [cold]), "HEAD")[0]).toMatch(/^format: the commit to verify at must be a full sha/)
+    expect(failuresOf(evidenceOf(C1, []))[0]).toMatch(/^format: runs must be a non-empty array/)
+    expect(failuresOf(evidenceOf(C1, [cold, cold]))[0]).toMatch(/^format: every run needs a unique/)
+  })
+
+  it("source: refuses a report source or test file that is not byte-equal to git show C:<path>", () => {
+    const edited = evidenceOf(C1, [cold])
+    edited.runs[0].report.files[FILE].source += "\n"
+    expect(failuresOf(edited)).toEqual([`source: run cold: ${FILE} differs from git show ${C1}:${FILE}`])
+    const test = evidenceOf(C1, [cold])
+    test.runs[0].report.testFiles[TEST_FILE].source = "// other\n"
+    expect(failuresOf(test)).toEqual([`source: run cold: test file ${TEST_FILE} differs from git show ${C1}:${TEST_FILE}`])
+    // The tests of C3 against C1.
+    expect(failuresOf(evidenceOf(C1, [coldC3])).some((failure) => failure.startsWith(`source: run cold: test file ${TEST_FILE} differs`))).toBe(true)
+    const anonymous = evidenceOf(C1, [cold])
+    anonymous.runs[0].report.testFiles = { "": anonymous.runs[0].report.testFiles[TEST_FILE] }
+    expect(failuresOf(anonymous)[0]).toMatch(/^source: run cold: the report has tests without a test file/)
+    const absent = evidenceOf(C1, [cold])
+    absent.runs[0].report.files["packages/demo/src/gone.ts"] = { source: "", mutants: [] }
+    expect(failuresOf(absent)[0]).toMatch(/^source: run cold: packages\/demo\/src\/gone.ts does not exist at/)
+  })
+
+  it("scope: rejects a carried-over stale Killed mutant from a narrowed seeded run", () => {
+    const shard810 = { ...shards[1], id: "shard-810", scope: [`${FILE}:5-10`] }
+    // Recorded as full scope: the report's own config.mutate says otherwise.
+    const claimedFull = evidenceOf(C1, [shard810, { ...staleNarrow, scope: "full" }])
+    expect(failuresOf(claimedFull)).toEqual([
+      `scope: run narrow is recorded full-scope but mutated ${JSON.stringify([`${FILE}:8-10`])}, not the full scope ${JSON.stringify(fullMutateScope("demo"))}`,
+    ])
+    // Recorded with its exact shard scope: the stale result outside it is dropped before the merge, so the key set is
+    // incomplete (every mutant not wholly inside lines 5-10, the stale one among them, is missing).
+    const recorded = evidenceOf(C1, [shard810, { ...staleNarrow, scope: [`${FILE}:8-10`] }])
+    const result = verify(recorded, C1, { root })
+    const outside = keys.filter((key) => {
+      const [start, end] = key.slice(FILE.length + 1).split(" ")[0].split("-").map((pos) => Number(pos.split(":")[0]))
+      return start < 5 || end > 10
+    })
+    expect(outside).toContain(staleKey)
+    expect(result.verdict).toBe("refused")
+    expect(result.failures).toHaveLength(1)
+    expect(result.failures[0]).toMatch(new RegExp(`^enumeration: ${outside.length} enumerated mutant\\(s\\) are missing from the merged report`))
+    // A scope that is not exact, or that is not the run's real mutate, is refused.
+    expect(failuresOf(evidenceOf(C1, [{ ...cold, scope: ["packages/demo/src/**/*.ts"] }]))[0]).toMatch(/^scope: run cold: the scope is neither "full" nor a recorded exact shard scope/)
+    expect(failuresOf(evidenceOf(C1, [{ ...cold, scope: [FILE] }]))[0]).toMatch(/^scope: run cold: the recorded shard scope .* is not the run's real mutate/)
+    const noConfig = evidenceOf(C1, [cold])
+    delete noConfig.runs[0].report.config
+    expect(failuresOf(noConfig)[0]).toMatch(/^scope: run cold: the report records no config.mutate/)
+  })
+
+  it("enumeration: rejects a report missing a cut-spanning mutant (key set ≠ enumeration)", () => {
+    const sliced = evidenceOf(C1, shards)
+    const result = verify(sliced, C1, { root })
+    expect(result.verdict).toBe("refused")
+    const body = keys.find((key) => key.startsWith(`${FILE}:2:73-6:2 BlockStatement`)) as string
+    expect(body).toBeDefined()
+    expect(result.failures).toEqual([`enumeration: 1 enumerated mutant(s) are missing from the merged report: ${body}`])
+    // The shards plus a run that holds the cut-spanning mutant complete the key set.
+    expect(verify(evidenceOf(C1, [...shards, cold]), C1, { root }).verdict).toBe("green")
+    const extra = evidenceOf(C1, [cold], { enumeration: enumerationOf(keys.filter((key) => key !== body)) })
+    expect(failuresOf(extra)).toEqual([`enumeration: 1 merged mutant(s) are not in the enumeration at ${C1}: ${body}`])
+    expect(failuresOf(evidenceOf(C1, [cold], { enumeration: { ...enumerationOf(keys), package: "tsir" } }))).toEqual(['enumeration: the enumeration is of package "tsir", not "demo"'])
+    expect(failuresOf(evidenceOf(C1, [cold], { enumeration: { files: {} } }))).toEqual(["enumeration: the enumeration is not a tsl-mutation-plan/1 plan"])
+    expect(failuresOf(evidenceOf(C1, [cold], { enumeration: enumerationOf([...keys, keys[0]]) }))[0]).toMatch(/^enumeration: the enumeration lists mutant .* twice/)
+  })
+
+  it("kind: a cold run is not incremental; a seeded run is incremental and names its seed, R and what it executed", () => {
+    expect(failuresOf(evidenceOf(C1, [cold, { ...seeded, kind: "cold" }]))).toEqual(["kind: run seeded is recorded cold but ran incrementally (config.incremental)"])
+    expect(failuresOf(evidenceOf(C1, [{ ...cold, kind: "seeded", seedFrom: ["x"], targets: [], executed: [] }]))).toEqual([
+      "kind: run cold is recorded seeded but did not run incrementally",
+      "kind: run cold: seedFrom must name earlier runs",
+    ])
+    expect(failuresOf(evidenceOf(C1, [seeded, cold]))).toEqual(["kind: run seeded: seedFrom must name earlier runs"])
+    expect(failuresOf(evidenceOf(C1, [cold, { ...seeded, executed: undefined }]))).toEqual(["kind: run seeded: a seeded run records its targets (R) and the mutants it executed"])
+    expect(failuresOf(evidenceOf(C1, [{ ...cold, kind: "warm" }]))).toEqual(['kind: run cold: kind must be "cold" or "seeded"; got "warm"'])
+  })
+
+  it("dry-run: refuses a run whose dry run is not recorded green", () => {
+    expect(failuresOf(evidenceOf(C1, [{ ...cold, dryRun: "not green (error)" }]))).toEqual(["dry-run: run cold: the dry run is not recorded green"])
+  })
+
+  it("superset: every mutant of R executed; every other mutant byte-identical to the seed or recorded as executed", () => {
+    const missed = evidenceOf(C1, [cold, { ...seeded, executed: seeded.executed.filter((key: string) => key !== R[0]) }])
+    expect(failuresOf(missed)).toEqual([`superset: run seeded: 1 mutant(s) of R were not executed: ${R[0]}`])
+    const drift = evidenceOf(C1, [cold, seeded])
+    const other = drift.runs[1].report.files[FILE].mutants.find((mutant: Json) => !seeded.executed.includes(reportKeys({ files: { [FILE]: { mutants: [mutant] } } })[0]))
+    other.statusReason = "changed"
+    expect(failuresOf(drift)[0]).toMatch(/^superset: run seeded: 1 mutant\(s\) neither executed nor byte-identical to the seed/)
+    // The same drift recorded as executed is accepted.
+    const recorded = clone(drift)
+    recorded.runs[1].executed = keys
+    expect(failuresOf(recorded)).toEqual([])
+    expect(failuresOf(evidenceOf(C1, [cold, { ...seeded, executed: [...seeded.executed, "x"] }]))).toEqual(["superset: run seeded: 1 executed mutant(s) are not in its report: x"])
+    expect(failuresOf(evidenceOf(C1, [cold, { ...seeded, targets: [...R, "y"], executed: [...seeded.executed, "y"] }]))).toContain("superset: run seeded: 1 mutant(s) of R are not in the run's scope or report: y")
+  })
+
+  it("profile: records an iterate profile and refuses to call it an attestation; refuses an ignoreStatic run", () => {
+    expect(failuresOf(evidenceOf(C1, [cold], { profile: "iterate" }))).toEqual(['profile: profile "iterate" is recorded, and only an audit profile is an attestation'])
+    const iterate = evidenceOf(C1, [cold])
+    iterate.runs[0].report.config.ignoreStatic = true
+    expect(failuresOf(iterate)).toEqual(["profile: run cold set ignoreStatic (the iterate profile), which no attestation accepts"])
+  })
+
+  it("versions: the recorded Stryker version is the one every report names; Node is recorded", () => {
+    expect(failuresOf(evidenceOf(C1, [cold], { versions: { ...versions, stryker: "9.0.0" } }))[0]).toBe(`versions: run cold ran Stryker ${versions.stryker}, not the recorded 9.0.0`)
+    expect(failuresOf(evidenceOf(C1, [cold], { versions: { stryker: versions.stryker } }))).toEqual(["versions: versions must record the Stryker and Node versions"])
+  })
+
+  it("input-hash: refuses a hash that is not the one recomputed at C; any covered input or version changes it", () => {
+    expect(failuresOf(evidenceOf(C1, [cold], { inputHash: "0".repeat(64) }))).toEqual([`input-hash: the recorded input hash ${"0".repeat(64)} is not the hash at ${C1} (${inputHash(root, C1, "demo", versions)})`])
+    const at = (commit: string, v = versions) => inputHash(root, commit, "demo", v)
+    expect(at(C1)).toMatch(/^[0-9a-f]{64}$/)
+    expect(at(C1)).toBe(at(C1))
+    expect(at(C2)).not.toBe(at(C1)) // the register
+    expect(at(C3)).not.toBe(at(C2)) // the tests
+    expect(at(C1, { ...versions, node: "v0" })).not.toBe(at(C1))
+    expect(at(C1, { ...versions, stryker: "0" })).not.toBe(at(C1))
+  })
+
+  it("equivalents: rejects a handoff-only equivalent (not in the committed register)", () => {
+    // At C1 there is no register: a claimed equivalent is handoff-only.
+    expect(failuresOf(evidenceOf(C1, [cold], { equivalents: [staleKey] }))).toEqual([
+      `equivalents: 1 claimed equivalent(s) are not applicable entries of the committed register ${REGISTER_PATH} at ${C1}: ${staleKey}`,
+    ])
+    // At C2 the register holds it: accepted, and it leaves the denominator.
+    const registered = verify(evidenceOf(C2, [cold], { equivalents: [staleKey] }), C2, { root })
+    expect(registered.failures).toEqual([])
+    expect(registered.score.counts.equivalent).toBe(1)
+    // Without a claim the register still applies; a survivor not in it is refused.
+    expect(verify(evidenceOf(C2, [cold]), C2, { root }).score.counts.equivalent).toBe(1)
+    const other = survivors.find((key) => key !== staleKey) as string
+    expect(failuresOf(evidenceOf(C2, [cold], { equivalents: [other] }))[0]).toMatch(/^equivalents: 1 claimed equivalent\(s\) are not applicable entries/)
+  })
+
+  it("names every clause it checks", () => {
+    expect(VERIFY_CLAUSES).toEqual(["format", "source", "scope", "kind", "dry-run", "superset", "enumeration", "profile", "versions", "input-hash", "equivalents"])
+  })
+})
+
+describe("publish and the ledger branch (D-15 decision 6)", () => {
+  /** A fresh repository at C1 (each publish test owns its ledger). */
+  function repoAtC1(): string {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-pub-"))
+    execFileSync("git", ["clone", "-q", "--no-local", root, dir], { env: GIT_ENV })
+    git(dir, "config", "user.name", "t")
+    git(dir, "config", "user.email", "t@t")
+    git(dir, "checkout", "-q", "-B", "main", C1)
+    return dir
+  }
+  const dirs: string[] = []
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it("writes only to mutation-ledger: main's ref and tree, HEAD, the index and the working tree are unchanged", () => {
+    const repo = repoAtC1()
+    dirs.push(repo)
+    const state = () => ({ main: git(repo, "rev-parse", "main"), head: git(repo, "rev-parse", "HEAD"), tree: git(repo, "rev-parse", "main^{tree}"), index: git(repo, "write-tree"), status: git(repo, "status", "--porcelain", "--untracked-files=all"), refs: git(repo, "for-each-ref", "--format=%(refname)", "refs/heads") })
+    const before = state()
+    const evidence = evidenceOf(C1, [cold, seeded])
+    const { ledgerCommit, dir, manifest } = publish(evidence, { root: repo, date: "2026-12-03" })
+    const after = state()
+    expect({ ...after, refs: undefined }).toEqual({ ...before, refs: undefined })
+    expect(after.refs.split("\n").sort()).toEqual([...before.refs.split("\n"), LEDGER_REF].sort())
+    expect(git(repo, "rev-parse", LEDGER_REF)).toBe(ledgerCommit)
+    expect(dir).toBe(attestationDir("demo", C1, evidence.inputHash))
+    expect(git(repo, "ls-tree", "-r", "--name-only", LEDGER_BRANCH).split("\n")).toEqual([`${dir}/evidence.json.gz`, `${dir}/manifest.json`, `${dir}/report.json.gz`])
+    // An orphan branch: its root commit has the empty tree, and it shares no commit with main.
+    const rootCommit = git(repo, "rev-list", "--max-parents=0", LEDGER_BRANCH)
+    expect(git(repo, "rev-parse", `${rootCommit}^{tree}`)).toBe("4b825dc642cb6eb9a060e54bf8d69288fbee4904")
+    expect(() => git(repo, "merge-base", LEDGER_BRANCH, "main")).toThrow()
+    expect(manifest).toMatchObject({ format: MANIFEST_FORMAT, package: "demo", commit: C1, date: "2026-12-03", verdict: "green", inputHash: evidence.inputHash, versions })
+    expect(manifest.provenance).toEqual([{ id: "cold", kind: "cold" }, { id: "seeded", kind: "seeded", seedFrom: ["cold"], targets: R.length, executed: seeded.executed.length }])
+    expect(manifest.scopes).toEqual([{ id: "cold", scope: "full" }, { id: "seeded", scope: "full" }])
+    // The local cache is a copy, under the gitignored cache directory.
+    expect(existsSync(path.join(repo, CACHE_DIR, dir, "manifest.json"))).toBe(true)
+    expect(readFileSync(path.join(repo, CACHE_DIR, dir, "manifest.json"), "utf8")).toBe(git(repo, "show", `${LEDGER_BRANCH}:${dir}/manifest.json`) + "\n")
+  }, 60_000)
+
+  it("refuses refused evidence and a second attestation at the same path; appends a later one on top", () => {
+    const repo = repoAtC1()
+    dirs.push(repo)
+    expect(() => publish(evidenceOf(C1, shards), { root: repo })).toThrow(/refused evidence is not published/)
+    expect(git(repo, "for-each-ref", LEDGER_REF)).toBe("")
+    const first = publish(evidenceOf(C1, [cold]), { root: repo, date: "2026-12-03" })
+    expect(() => publish(evidenceOf(C1, [cold]), { root: repo })).toThrow(/already holds an attestation/)
+    git(repo, "checkout", "-q", C3)
+    const later = publish(evidenceOf(C3, [coldC3], { enumeration: enumerationOf(reportKeys(coldC3.report).sort()) }), { root: repo, date: "2026-12-04" })
+    expect(later.manifest.verdict).toBe("red")
+    expect(git(repo, "rev-parse", `${later.ledgerCommit}^`)).toBe(first.ledgerCommit)
+    expect(latestAttestations(repo).get("demo")?.dir).toBe(later.dir)
+  }, 60_000)
+
+  it("check-step 66 verifies a fixture attestation from the ledger branch, and reports no attestation without one", () => {
+    const repo = repoAtC1()
+    dirs.push(repo)
+    const lines: string[] = []
+    const errors: string[] = []
+    const io = { root: repo, log: (line: string) => lines.push(line), error: (line: string) => errors.push(line) }
+    expect(runStep(io)).toBe(0)
+    expect(lines).toEqual(["mutation attestation: no attestation (no mutation-ledger branch, or it holds none); enforcement is T-P2-108"])
+    publish(evidenceOf(C1, [cold, seeded]), { root: repo, date: "2026-12-03" })
+    lines.length = 0
+    // The step reads the ledger by commit, whatever is checked out.
+    git(repo, "checkout", "-q", C3)
+    expect(runStep(io)).toBe(0)
+    expect(errors).toEqual([])
+    expect(lines.filter((line) => line.includes(" demo: "))).toEqual([
+      expect.stringMatching(new RegExp(`^mutation attestation: demo: >= 80 attested at ${C1.slice(0, 12)} \\(2026-12-03\\), strict full-denominator \\d+\\.\\d\\d % \\(\\d+/${keys.length}\\)`)),
+    ])
+    expect(lines).toContain("mutation attestation: tsir: no attestation")
+    const read = readAttestation(repo, latestAttestations(repo).get("demo")?.dir as string)
+    expect(read.integrity).toEqual([])
+    expect(read.result?.verdict).toBe("green")
+  }, 60_000)
+
+  it("check-step 66 fails on a broken ledger entry and re-verifies instead of trusting the manifest", () => {
+    const repo = repoAtC1()
+    dirs.push(repo)
+    const { dir } = publish(evidenceOf(C1, [cold]), { root: repo, date: "2026-12-03" })
+    // Rewrite the manifest on the ledger with a wrong report hash.
+    const manifest = JSON.parse(git(repo, "show", `${LEDGER_BRANCH}:${dir}/manifest.json`))
+    const rewrite = (data: Json) => {
+      const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: repo, input: canonicalJson(data), encoding: "utf8" }).trim()
+      const index = path.join(repo, ".git", "tmp-index")
+      const env = { ...GIT_ENV, GIT_INDEX_FILE: index }
+      execFileSync("git", ["read-tree", LEDGER_REF], { cwd: repo, env })
+      execFileSync("git", ["update-index", "--cacheinfo", `100644,${blob},${dir}/manifest.json`], { cwd: repo, env })
+      const tree = execFileSync("git", ["write-tree"], { cwd: repo, env, encoding: "utf8" }).trim()
+      const commit = execFileSync("git", ["commit-tree", tree, "-p", LEDGER_REF, "-m", "tamper"], { cwd: repo, env, encoding: "utf8" }).trim()
+      git(repo, "update-ref", LEDGER_REF, commit)
+      rmSync(index, { force: true })
+    }
+    rewrite({ ...manifest, verdict: "red" })
+    const lines: string[] = []
+    const errors: string[] = []
+    const io = { root: repo, log: (line: string) => lines.push(line), error: (line: string) => errors.push(line) }
+    expect(runStep(io)).toBe(0)
+    expect(lines.find((line) => line.includes(" demo: "))).toMatch(/>= 80 attested .*; the manifest says red$/)
+    rewrite({ ...manifest, reportSha256: "0".repeat(64) })
+    expect(runStep(io)).toBe(1)
+    expect(errors).toEqual([`mutation attestation: demo: the ledger entry is broken: ${dir}/report.json.gz does not hash to the manifest's reportSha256`])
+  }, 60_000)
+
+  it("attestationLine reports a refused attestation", () => {
+    const line = attestationLine("demo", { manifest: { commit: C1, date: "d", verdict: "green", inputHash: "h" }, result: { verdict: "refused", failures: ["profile: x"] }, integrity: [] })
+    expect(line).toBe(`mutation attestation: demo: refused at ${C1.slice(0, 12)} (d): profile: x`)
+  })
+})
+
+describe("wiring", () => {
+  it("stryker.config.mjs mutates exactly fullMutateScope(pkg) unless TSL_STRYKER_MUTATE narrows it", async () => {
+    vi.stubEnv("TSL_STRYKER_PACKAGE", "tsir")
+    vi.stubEnv("TSL_STRYKER_MUTATE", "")
+    const config = (await import("../stryker.config.mjs")).default
+    vi.unstubAllEnvs()
+    expect(config.mutate).toEqual(fullMutateScope("tsir"))
+  })
+
+  it("the CLI verifies an evidence file and prints usage otherwise", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-cli-"))
+    try {
+      const file = path.join(dir, "evidence.json")
+      writeFileSync(file, JSON.stringify(evidenceOf(C1, [cold])))
+      const out: string[] = []
+      const err: string[] = []
+      const io = { stdout: { write: (s: string) => out.push(s) }, stderr: { write: (s: string) => err.push(s) } }
+      expect(await main(["verify", file, "--root", root], io as never)).toBe(0)
+      expect(out.join("")).toMatch(new RegExp(`^mutation-ledger: demo at ${C1}: green, strict full-denominator`))
+      expect(await main(["verify", file, "--root", root, "--commit", C2], io as never)).toBe(1)
+      expect(await main(["latest", "--root", root], io as never)).toBe(0)
+      expect(out.at(-1)).toBe("mutation-ledger: no attestation\n")
+      expect(await main(["nope"], io as never)).toBe(2)
+      expect(err.at(-1)).toMatch(/^usage:/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("the .gitignore keeps the cache out of git", () => {
+    expect(readFileSync(path.join(REPO, ".gitignore"), "utf8").split("\n")).toContain(`${CACHE_DIR}/`)
+  })
+})

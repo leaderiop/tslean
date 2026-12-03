@@ -2,6 +2,8 @@ node_modules/
 .reports/bdd/out/
 .reports/bdd/gen/
 .reports/tmp/
+# The mutation ledger's local cache (T-P2-96, D-15): regenerable from the orphan branch mutation-ledger, never the authority
+.reports/tsl/mutation/
 el-check-*/
 
 # Lean build output — lake regenerates .lake/build from source on every build (T-M0-18)

@@ -163,6 +163,7 @@ export const SPAWNING_TESTS = [
   "tests/mutation-gate.test.ts",
   "tests/mutation-enumerate.test.ts",
   "tests/mutation-equivalents.test.ts",
+  "tests/mutation-ledger.test.ts",
   "tests/qadi-snapshot.test.ts",
   "tests/run-check-known-failures.test.ts",
   "tests/spec-gate.test.ts",

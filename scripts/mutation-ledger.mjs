@@ -1,0 +1,830 @@
+#!/usr/bin/env node
+// The mutation ledger (T-P2-96, D-15 decisions 2 to 6): merge-by-key of Stryker reports, the same-commit seeded re-run
+// primitive, the attestation verifier, and the store on the orphan branch `mutation-ledger`.
+//
+//   node scripts/mutation-ledger.mjs verify  <evidence.json> [--commit <sha>] [--root <dir>]
+//   node scripts/mutation-ledger.mjs publish <evidence.json> [--root <dir>]
+//   node scripts/mutation-ledger.mjs latest  [--root <dir>]
+//
+// Evidence (`tsl-mutation-evidence/1`) is what an attestation of one package at one commit C is made from:
+//
+//   { format, package, commit, profile, versions: { stryker, node }, inputHash, concurrency, sampledLoad,
+//     enumeration,                    the T-P2-94 plan at C (scripts/mutation-enumerate.mjs --json)
+//     equivalents?,                   mutant keys the producer claims equivalent: each must apply in the committed register
+//     runs: [ { id, kind: "cold" | "seeded", scope: "full" | ["<file>" | "<file>:<l1>-<l2>", …], dryRun: "green",
+//               report,               the run's full mutation-testing-report-schema report (Stryker's `json` reporter)
+//               seedFrom?, targets?, executed? } ] }        seeded runs only, see seededRerun
+//
+// The runs merge in order, by mutant key (mergeReports); a later run's result replaces an earlier one. A run whose
+// scope is a recorded shard contributes only the mutants that scope includes (the rest are dropped before the merge):
+// a narrowed incremental run carries stale out-of-scope results over at current, diff-shifted locations
+// (incremental-differ.js:130-155), which no byte-equality check can see.
+//
+// verify(evidence, C) refuses unless every D-15 clause holds (see VERIFY_CLAUSES); it never trusts a field the report
+// itself can contradict: a run's real mutate scope, incrementality, `ignoreStatic` and Stryker version are read from
+// the report's own `config` and `framework`. publish() writes an accepted (green or red) attestation as one commit on
+// `mutation-ledger` with git plumbing (a private index, `commit-tree`, a compare-and-swap `update-ref`): never `main`,
+// never the working tree, never the index. `.reports/tsl/mutation/` (gitignored) is a regenerable local cache, never
+// the authority. Files under `.reports/tmp/` are never evidence.
+import { execFileSync, spawn } from "node:child_process"
+import { createHash } from "node:crypto"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { loadavg, tmpdir } from "node:os"
+import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { gunzipSync, gzipSync } from "node:zlib"
+import { BREAK, formatScore, fullDenominatorScore, fullMutateScope } from "../stryker.config.gate.mjs"
+import { FORMAT as PLAN_FORMAT, canonicalJson, mutantKey } from "./mutation-enumerate.mjs"
+import { REGISTER_PATH, applicableEntries, entryKey, validateRegister } from "./mutation-equivalents.mjs"
+
+/** The format tags of evidence and of a ledger manifest. */
+export const EVIDENCE_FORMAT = "tsl-mutation-evidence/1"
+export const MANIFEST_FORMAT = "tsl-mutation-attestation/1"
+
+/** The orphan branch that holds attestations, and the local cache (gitignored, never the authority). */
+export const LEDGER_BRANCH = "mutation-ledger"
+export const LEDGER_REF = `refs/heads/${LEDGER_BRANCH}`
+export const CACHE_DIR = ".reports/tsl/mutation"
+
+/** The reporter plugin the seeded primitive's worker adds to Stryker. */
+export const REPORTER = "tsl-mutation-ledger"
+
+/** The clauses of verify, in the order it checks them; each failure starts with `<clause>: `. */
+export const VERIFY_CLAUSES = ["format", "source", "scope", "kind", "dry-run", "superset", "enumeration", "profile", "versions", "input-hash", "equivalents"]
+
+/** The directory of an attestation on the ledger branch and in the cache. */
+export const attestationDir = (pkg, commit, inputHash) => `attestations/${pkg}/${commit}/${inputHash}`
+
+const sha256 = (data) => createHash("sha256").update(data).digest("hex")
+const sorted = (values) => [...values].sort()
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+
+// ---------------------------------------------------------------------------------------------------------------
+// Merge by key (pure).
+
+/**
+ * The identifying key of a test, as Stryker's incremental differ spells it (`<file>@<line>:<column>\n<name>`, with the
+ * report's 1-based start position, or 0:0 when the runner reports none). Test ids are unique only inside one report.
+ */
+export function testKey(file, test) {
+  const start = test.location?.start ?? { line: 0, column: 0 }
+  return `${file}@${start.line}:${start.column}\n${test.name}`
+}
+
+/**
+ * A report's mutants and tests with report-independent identities: `mutants` maps each mutant key (mutantKey) to
+ * `{ file, mutant }` where the mutant's `killedBy` and `coveredBy` hold test keys; `tests` maps each test key to
+ * `{ file, test }`. A key listed twice is an error (D-15 merges evidence by key).
+ */
+export function normalizeReport(report) {
+  const tests = new Map()
+  const idToKey = new Map()
+  for (const [file, slot] of Object.entries(report?.testFiles ?? {})) {
+    for (const test of slot?.tests ?? []) {
+      const key = testKey(file, test)
+      idToKey.set(test.id, key)
+      tests.set(key, { file, test: { ...test, id: key } })
+    }
+  }
+  const toKeys = (ids) => (ids === undefined ? undefined : sorted(ids.map((id) => idToKey.get(id) ?? `unknown test id ${id}`)))
+  const mutants = new Map()
+  for (const [file, slot] of Object.entries(report?.files ?? {})) {
+    for (const mutant of slot?.mutants ?? []) {
+      const key = mutantKey(file, mutant)
+      if (mutants.has(key)) throw new Error(`the report lists mutant ${key} twice`)
+      const copy = { ...mutant, id: key }
+      if (mutant.killedBy !== undefined) copy.killedBy = toKeys(mutant.killedBy)
+      if (mutant.coveredBy !== undefined) copy.coveredBy = toKeys(mutant.coveredBy)
+      mutants.set(key, { file, mutant: copy })
+    }
+  }
+  return { mutants, tests }
+}
+
+/**
+ * The part of a mutant result that a reused (seeded) result copies from its seed: status, statusReason,
+ * testsCompleted and killedBy (as test keys). Two results with equal fingerprints are byte-identical results.
+ */
+export function resultFingerprint(mutant) {
+  return canonicalJson({ killedBy: mutant.killedBy ?? [], status: mutant.status, statusReason: mutant.statusReason ?? null, testsCompleted: mutant.testsCompleted ?? null })
+}
+
+/**
+ * Merges normalized entries into one mutation-testing-report-schema report: each mutant once, by key, the last
+ * entry winning; mutant ids are their keys and test ids their test keys (so the result is also a valid Stryker
+ * incremental file). `sources` maps file to source text (the latest report's), `tests` is the union of test entries.
+ */
+function buildReport({ mutants, sources, tests, testSources, base }) {
+  const files = {}
+  for (const [file, source] of [...sources].sort(([a], [b]) => (a < b ? -1 : 1))) files[file] = { language: "typescript", source, mutants: [] }
+  for (const key of sorted(mutants.keys())) {
+    const { file, mutant } = mutants.get(key)
+    ;(files[file] ??= { language: "typescript", source: sources.get(file) ?? "", mutants: [] }).mutants.push(mutant)
+  }
+  const testFiles = {}
+  for (const [file, source] of [...testSources].sort(([a], [b]) => (a < b ? -1 : 1))) testFiles[file] = { source, tests: [] }
+  for (const key of sorted(tests.keys())) {
+    const { file, test } = tests.get(key)
+    ;(testFiles[file] ??= { tests: [] }).tests.push(test)
+  }
+  return { schemaVersion: base?.schemaVersion ?? "2", thresholds: base?.thresholds ?? { high: 80, low: 60 }, files, testFiles }
+}
+
+/**
+ * Merge-by-key of reports (D-15 decision 3): each item is a report, or `{ report, include }` where `include(file,
+ * mutant)` keeps only the mutants a recorded shard scope includes. Later items win. The result is one report whose
+ * mutant ids are mutant keys and whose test ids are test keys.
+ */
+export function mergeReports(items) {
+  const mutants = new Map()
+  const tests = new Map()
+  const sources = new Map()
+  const testSources = new Map()
+  let base
+  for (const item of items) {
+    const { report, include } = item?.report !== undefined && item?.files === undefined ? item : { report: item, include: undefined }
+    base = report
+    const normal = normalizeReport(report)
+    for (const [file, slot] of Object.entries(report.files ?? {})) if (slot.source !== undefined) sources.set(file, slot.source)
+    for (const [file, slot] of Object.entries(report.testFiles ?? {})) if (slot.source !== undefined) testSources.set(file, slot.source)
+    for (const [key, entry] of normal.tests) tests.set(key, entry)
+    for (const [key, entry] of normal.mutants) if (include === undefined || include(entry.file, entry.mutant)) mutants.set(key, entry)
+  }
+  return buildReport({ mutants, sources, tests, testSources, base })
+}
+
+/** A report without the mutants whose keys are in `targets`: the seed of a seeded re-run of R = `targets`. */
+export function withoutTargets(report, targets) {
+  const drop = new Set(targets)
+  return mergeReports([{ report, include: (file, mutant) => !drop.has(mutant.id) }])
+}
+
+/** The mutant keys of a report. */
+export const reportKeys = (report) => [...normalizeReport(report).mutants.keys()]
+
+// ---------------------------------------------------------------------------------------------------------------
+// Scope (pure).
+
+const GLOB = /[*?[\]{}!]/
+
+/**
+ * Parses a recorded shard scope: each entry is an exact file (`<file>`) or a line range of one (`<file>:<l1>-<l2>`,
+ * 1-based, inclusive, Stryker's mutate-range syntax without columns). A glob, a column range or a malformed range is
+ * not an exact scope and is refused (D-15: exact `line:col` residual ranges are never used).
+ */
+export function parseScope(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) throw new Error("a shard scope is a non-empty array of <file> or <file>:<l1>-<l2>")
+  return entries.map((entry) => {
+    if (typeof entry !== "string" || entry === "") throw new Error(`shard scope entry ${JSON.stringify(entry)} is not a string`)
+    if (GLOB.test(entry)) throw new Error(`shard scope entry "${entry}" is a glob or negation, not an exact scope`)
+    const match = /^(.+?):(\d+)-(\d+)$/.exec(entry)
+    if (match === null) {
+      if (/:\d/.test(entry)) throw new Error(`shard scope entry "${entry}" is not <file> or <file>:<l1>-<l2>`)
+      return { file: entry, start: 1, end: Number.POSITIVE_INFINITY }
+    }
+    const start = Number(match[2])
+    const end = Number(match[3])
+    if (start < 1 || end < start) throw new Error(`shard scope entry "${entry}" is not a range l1-l2 with 1 <= l1 <= l2`)
+    return { file: match[1], start, end }
+  })
+}
+
+/** Whether a parsed scope includes a mutant the way Stryker's `locationIncluded` does: its whole node inside a range. */
+export function scopeIncludes(scope, file, mutant) {
+  const { start, end } = mutant.location
+  return scope.some((range) => range.file === file && start.line >= range.start && end.line <= range.end)
+}
+
+/** The `include` of a run for mergeReports: everything for a full-scope run, the recorded shard for a shard. */
+function includeOf(run) {
+  if (run.scope === "full") return undefined
+  const scope = parseScope(run.scope)
+  return (file, mutant) => scopeIncludes(scope, file, mutant)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Input hash (git).
+
+/** The workspace packages a package depends on (`@ts-lean/<name>` with a `workspace:` range) in its package.json at C. */
+function workspaceDependencies(readSource, commit, pkg) {
+  const text = readSource(commit, `packages/${pkg}/package.json`)
+  if (text === null) return []
+  const manifest = JSON.parse(text)
+  const deps = { ...manifest.dependencies, ...manifest.devDependencies }
+  return sorted(
+    Object.entries(deps)
+      .filter(([name, range]) => /^@ts-lean\/[^/]+$/.test(name) && typeof range === "string" && range.startsWith("workspace:"))
+      .map(([name]) => name.slice("@ts-lean/".length)),
+  )
+}
+
+/** The repository paths whose content the input hash of a package covers (D-15 decision 2), as git pathspecs. */
+export function inputPaths(readSource, commit, pkg) {
+  return [
+    `packages/${pkg}/src`,
+    ...workspaceDependencies(readSource, commit, pkg).map((dep) => `packages/${dep}/src`),
+    // tests, test support and fixtures
+    `packages/${pkg}/test`,
+    `packages/${pkg}/package.json`,
+    // vitest config, setupFiles and globalSetup of the mutation run
+    "vitest.config.ts",
+    "stryker.config.vitest.mjs",
+    "stryker.setup.vitest.mjs",
+    // the stryker configs and the skip list
+    "stryker.config.mjs",
+    "stryker.config.gate.mjs",
+    "stryker.config.skip.json",
+    REGISTER_PATH,
+    "pnpm-lock.yaml",
+  ]
+}
+
+/**
+ * The input hash of a package at commit C: sha256 of the canonical JSON of every blob under inputPaths at C (path and
+ * blob id, from `git ls-tree -r`) and the Stryker and Node versions. Any change to a covered file or a version changes it.
+ */
+export function inputHash(root, commit, pkg, versions, readSource = gitSource(root)) {
+  const listing = execFileSync("git", ["ls-tree", "-r", "--full-tree", commit, "--", ...inputPaths(readSource, commit, pkg)], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
+  const blobs = listing
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [meta, file] = line.split("\t")
+      return [file, meta.split(" ")[2]]
+    })
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return sha256(canonicalJson({ blobs, package: pkg, versions: { node: versions?.node ?? null, stryker: versions?.stryker ?? null } }))
+}
+
+/** `git show <commit>:<file>` in `root`, or null when the commit or the file does not exist there. */
+export const gitSource = (root) => (commit, file) => {
+  try {
+    return execFileSync("git", ["show", `${commit}:${file}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 })
+  } catch {
+    return null
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The verifier.
+
+/** The keys of a T-P2-94 enumeration, or an error message. */
+function enumerationKeys(enumeration, pkg) {
+  if (enumeration?.format !== PLAN_FORMAT) return { error: `the enumeration is not a ${PLAN_FORMAT} plan` }
+  if (enumeration.package !== pkg) return { error: `the enumeration is of package "${enumeration.package}", not "${pkg}"` }
+  const keys = new Set()
+  for (const slot of Object.values(enumeration.files ?? {})) {
+    for (const mutant of slot?.mutants ?? []) {
+      if (keys.has(mutant.key)) return { error: `the enumeration lists mutant ${mutant.key} twice` }
+      keys.add(mutant.key)
+    }
+  }
+  return { keys }
+}
+
+const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, index) => value === b[index])
+
+/** Shows at most a few items of a list in a failure message. */
+const few = (items, limit = 3) => `${items.slice(0, limit).join("; ")}${items.length > limit ? `; … (${items.length} in all)` : ""}`
+
+/** The register entries that apply at C, read from git at C (no register at C: none), or a failure. */
+function registerAt(readSource, commit) {
+  const text = readSource(commit, REGISTER_PATH)
+  if (text === null) return { applicable: [] }
+  let register
+  try {
+    register = JSON.parse(text)
+  } catch (error) {
+    return { failure: `${REGISTER_PATH} at ${commit} does not parse (${error.message})` }
+  }
+  const failures = validateRegister(register)
+  if (failures.length > 0) return { failure: `${REGISTER_PATH} at ${commit} is invalid: ${failures[0]}` }
+  return { applicable: applicableEntries(register, commit, readSource).applicable }
+}
+
+/**
+ * Verifies the evidence of an attestation of `evidence.package` at commit C (D-15 decision 5). Returns
+ * `{ verdict, failures, score, merged }`:
+ * - `refused`: some clause fails (`failures`, each prefixed with its clause, VERIFY_CLAUSES); the evidence is no
+ *   attestation and no score is cited from it;
+ * - `red`: every clause holds and the recomputed strict full-denominator score (T-P2-95) is below BREAK;
+ * - `green`: every clause holds and the score is at least BREAK.
+ *
+ * Clauses: every `report.files` source and `testFiles` entry is byte-equal to `git show C:<path>` (source); every run
+ * had the package's full mutate scope (fullMutateScope), or its recorded shard scope equals the run's real `mutate` and
+ * is exact, and the mutants outside it are dropped before the merge (scope); a cold run is non-incremental, and a
+ * seeded run is incremental and names its seed runs, its target set R and the mutants it executed (kind); every run's
+ * dry run was green (dry-run); every mutant of R was executed, and every other mutant of a seeded run is byte-identical
+ * to its seed (the merge of its `seedFrom` runs minus R) or recorded as executed (superset); the merged key set equals
+ * the T-P2-94 enumeration at C (enumeration); the profile is `audit` and no run set `ignoreStatic` (profile, until
+ * T-P2-100 defines the audit phases); the Stryker version is the one every report names (versions); the input hash is
+ * the one recomputed at C (input-hash); every claimed equivalent applies in the committed register at C, and only
+ * register entries adjust the score (equivalents). No time-based Timeout is confirmed here (T-P2-98).
+ *
+ * `options`: `root` (the repository, default the current directory), `readSource` ((commit, file) => text | null),
+ * `fullScope` (pkg => the full mutate scope; default fullMutateScope).
+ */
+export function verify(evidence, commit, options = {}) {
+  const root = options.root ?? process.cwd()
+  const readSource = options.readSource ?? gitSource(root)
+  const fullScope = options.fullScope ?? fullMutateScope
+  const failures = []
+  const fail = (clause, message) => failures.push(`${clause}: ${message}`)
+  const refused = () => ({ verdict: "refused", failures, score: null, merged: null })
+
+  // format
+  if (!isObject(evidence) || evidence.format !== EVIDENCE_FORMAT) {
+    fail("format", `the evidence is not ${EVIDENCE_FORMAT}`)
+    return refused()
+  }
+  const pkg = evidence.package
+  if (typeof pkg !== "string" || !/^[a-z][a-z0-9-]*$/.test(pkg)) fail("format", "package must be a package name")
+  if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) fail("format", `the commit to verify at must be a full sha; got ${JSON.stringify(commit)}`)
+  else if (evidence.commit !== commit) fail("format", `the evidence is of commit ${evidence.commit}, not ${commit}`)
+  if (!Array.isArray(evidence.runs) || evidence.runs.length === 0) fail("format", "runs must be a non-empty array")
+  else {
+    const ids = evidence.runs.map((run) => run?.id)
+    if (ids.some((id) => typeof id !== "string" || id === "") || new Set(ids).size !== ids.length) fail("format", "every run needs a unique non-empty string id")
+    for (const run of evidence.runs) if (!isObject(run?.report) || !isObject(run.report.files)) fail("format", `run ${run?.id} has no mutation-testing report`)
+  }
+  if (failures.length > 0) return refused()
+
+  // source: byte-equality with C
+  for (const run of evidence.runs) {
+    for (const [file, slot] of Object.entries(run.report.files)) {
+      const atC = readSource(commit, file)
+      if (atC === null) fail("source", `run ${run.id}: ${file} does not exist at ${commit}`)
+      else if (slot?.source !== atC) fail("source", `run ${run.id}: ${file} differs from git show ${commit}:${file}`)
+    }
+    for (const [file, slot] of Object.entries(run.report.testFiles ?? {})) {
+      if (file === "") {
+        fail("source", `run ${run.id}: the report has tests without a test file, which cannot be compared with ${commit}`)
+        continue
+      }
+      const atC = readSource(commit, file)
+      if (atC === null) fail("source", `run ${run.id}: test file ${file} does not exist at ${commit}`)
+      else if (slot?.source !== atC) fail("source", `run ${run.id}: test file ${file} differs from git show ${commit}:${file}`)
+    }
+  }
+
+  // scope and kind
+  const includes = new Map()
+  const full = fullScope(pkg)
+  for (const run of evidence.runs) {
+    const config = run.report.config
+    if (!isObject(config) || !Array.isArray(config.mutate)) {
+      fail("scope", `run ${run.id}: the report records no config.mutate, so its real scope is unknown`)
+      continue
+    }
+    if (run.scope === "full") {
+      if (!sameList(config.mutate, full)) fail("scope", `run ${run.id} is recorded full-scope but mutated ${JSON.stringify(config.mutate)}, not the full scope ${JSON.stringify(full)}`)
+      else includes.set(run.id, undefined)
+    } else {
+      try {
+        parseScope(run.scope)
+      } catch (error) {
+        fail("scope", `run ${run.id}: the scope is neither "full" nor a recorded exact shard scope (${error.message})`)
+        continue
+      }
+      if (!sameList(config.mutate, run.scope)) fail("scope", `run ${run.id}: the recorded shard scope ${JSON.stringify(run.scope)} is not the run's real mutate ${JSON.stringify(config.mutate)}`)
+      else includes.set(run.id, includeOf(run))
+    }
+  }
+  const earlier = new Set()
+  for (const run of evidence.runs) {
+    const incremental = run.report.config?.incremental === true
+    if (run.kind === "cold") {
+      if (incremental) fail("kind", `run ${run.id} is recorded cold but ran incrementally (config.incremental)`)
+    } else if (run.kind === "seeded") {
+      if (!incremental) fail("kind", `run ${run.id} is recorded seeded but did not run incrementally`)
+      if (!Array.isArray(run.seedFrom) || run.seedFrom.length === 0 || run.seedFrom.some((id) => !earlier.has(id))) fail("kind", `run ${run.id}: seedFrom must name earlier runs`)
+      if (!Array.isArray(run.targets) || !Array.isArray(run.executed)) fail("kind", `run ${run.id}: a seeded run records its targets (R) and the mutants it executed`)
+    } else fail("kind", `run ${run.id}: kind must be "cold" or "seeded"; got ${JSON.stringify(run.kind)}`)
+    earlier.add(run.id)
+  }
+
+  // dry run
+  for (const run of evidence.runs) if (run.dryRun !== "green") fail("dry-run", `run ${run.id}: the dry run is not recorded green`)
+  if (failures.length > 0) return refused()
+
+  // superset: the seeded primitive's guarantee
+  const byId = new Map(evidence.runs.map((run) => [run.id, run]))
+  for (const run of evidence.runs.filter((r) => r.kind === "seeded")) {
+    const own = normalizeReport(run.report).mutants
+    const include = includes.get(run.id)
+    const targets = new Set(run.targets)
+    const executed = new Set(run.executed)
+    const seed = normalizeReport(withoutTargets(mergeReports(run.seedFrom.map((id) => ({ report: byId.get(id).report, include: includes.get(id) }))), run.targets)).mutants
+    const notExecuted = [...targets].filter((key) => !executed.has(key))
+    if (notExecuted.length > 0) fail("superset", `run ${run.id}: ${notExecuted.length} mutant(s) of R were not executed: ${few(notExecuted)}`)
+    const outsideR = [...targets].filter((key) => !own.has(key) || (include !== undefined && !include(own.get(key).file, own.get(key).mutant)))
+    if (outsideR.length > 0) fail("superset", `run ${run.id}: ${outsideR.length} mutant(s) of R are not in the run's scope or report: ${few(outsideR)}`)
+    const unknown = [...executed].filter((key) => !own.has(key))
+    if (unknown.length > 0) fail("superset", `run ${run.id}: ${unknown.length} executed mutant(s) are not in its report: ${few(unknown)}`)
+    const drifted = []
+    for (const [key, { file, mutant }] of own) {
+      if (executed.has(key) || targets.has(key) || (include !== undefined && !include(file, mutant))) continue
+      const seeded = seed.get(key)
+      if (seeded === undefined || resultFingerprint(seeded.mutant) !== resultFingerprint(mutant)) drifted.push(key)
+    }
+    if (drifted.length > 0) fail("superset", `run ${run.id}: ${drifted.length} mutant(s) neither executed nor byte-identical to the seed: ${few(drifted)}`)
+  }
+
+  // enumeration: the merged key set equals the enumeration at C
+  const merged = mergeReports(evidence.runs.map((run) => ({ report: run.report, include: includes.get(run.id) })))
+  const mergedKeys = new Set(reportKeys(merged))
+  const enumerated = enumerationKeys(evidence.enumeration, pkg)
+  if (enumerated.error !== undefined) fail("enumeration", enumerated.error)
+  else {
+    const missing = sorted([...enumerated.keys].filter((key) => !mergedKeys.has(key)))
+    const extra = sorted([...mergedKeys].filter((key) => !enumerated.keys.has(key)))
+    if (missing.length > 0) fail("enumeration", `${missing.length} enumerated mutant(s) are missing from the merged report: ${few(missing)}`)
+    if (extra.length > 0) fail("enumeration", `${extra.length} merged mutant(s) are not in the enumeration at ${commit}: ${few(extra)}`)
+  }
+
+  // profile
+  if (evidence.profile !== "audit") fail("profile", `profile ${JSON.stringify(evidence.profile)} is recorded, and only an audit profile is an attestation`)
+  for (const run of evidence.runs) if (run.report.config.ignoreStatic === true) fail("profile", `run ${run.id} set ignoreStatic (the iterate profile), which no attestation accepts`)
+
+  // versions
+  const versions = evidence.versions
+  if (!isObject(versions) || typeof versions.stryker !== "string" || typeof versions.node !== "string" || versions.node === "") fail("versions", "versions must record the Stryker and Node versions")
+  else for (const run of evidence.runs) if (run.report.framework?.version !== versions.stryker) fail("versions", `run ${run.id} ran Stryker ${run.report.framework?.version}, not the recorded ${versions.stryker}`)
+
+  // input hash
+  if (failures.every((failure) => !failure.startsWith("versions: "))) {
+    let expected
+    try {
+      expected = inputHash(root, commit, pkg, versions, readSource)
+    } catch (error) {
+      fail("input-hash", `cannot hash the inputs at ${commit} (${error.message.split("\n")[0]})`)
+    }
+    if (expected !== undefined && evidence.inputHash !== expected) fail("input-hash", `the recorded input hash ${evidence.inputHash} is not the hash at ${commit} (${expected})`)
+  }
+
+  // equivalents: only the committed register
+  const register = registerAt(readSource, commit)
+  if (register.failure !== undefined) fail("equivalents", register.failure)
+  else if (evidence.equivalents !== undefined) {
+    const known = new Set(register.applicable.map(entryKey))
+    const claimed = Array.isArray(evidence.equivalents) ? evidence.equivalents : [evidence.equivalents]
+    const foreign = claimed.filter((key) => !known.has(typeof key === "string" ? key : key?.key))
+    if (foreign.length > 0) fail("equivalents", `${foreign.length} claimed equivalent(s) are not applicable entries of the committed register ${REGISTER_PATH} at ${commit}: ${few(foreign.map(String))}`)
+  }
+  if (failures.length > 0) return refused()
+
+  const score = fullDenominatorScore(merged, { enumerated: enumerated.keys, register: register.applicable })
+  return { verdict: score.strict !== null && score.strict >= BREAK ? "green" : "red", failures, score, merged }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The same-commit seeded re-run primitive (Stryker in a worker process).
+
+/** What the worker's reporter saw. */
+export const recorded = { dryRun: undefined, plans: undefined, report: undefined }
+
+/** Copies the plan: each planned mutant's key (relative to `root`) and its plan kind (Run or EarlyResult). */
+export function recordPlan(event, root, into = recorded) {
+  if (into.plans !== undefined) throw new Error("the mutation plan was announced twice")
+  into.plans = event.mutantPlans.map(({ plan, mutant }) => {
+    const file = path.relative(root, mutant.fileName).split(path.sep).join("/")
+    const location = { start: { line: mutant.location.start.line + 1, column: mutant.location.start.column + 1 }, end: { line: mutant.location.end.line + 1, column: mutant.location.end.column + 1 } }
+    return { key: mutantKey(file, { mutatorName: mutant.mutatorName, replacement: mutant.replacement, location }), plan }
+  })
+}
+
+class LedgerReporter {
+  static inject = []
+  onDryRunCompleted(event) {
+    recorded.dryRun = event.result?.status
+  }
+  onMutationTestingPlanReady(event) {
+    recordPlan(event, process.cwd())
+  }
+  onMutationTestReportReady(report) {
+    recorded.report = JSON.parse(JSON.stringify(report))
+  }
+}
+
+/** The plugin declaration (the shape `declareClassPlugin(PluginKind.Reporter, …)` of @stryker-mutator/api returns). */
+export const strykerPlugins = [{ kind: "Reporter", name: REPORTER, injectableClass: LedgerReporter }]
+
+/**
+ * The mutants a seeded run executed: every mutant planned to Run, and every mutant decided early (NoCoverage, Ignored)
+ * that the seed did not hold, so its result was not reused. A reused result is an early result whose key is in the seed.
+ */
+export function executedOf(plans, seedKeys) {
+  const seed = new Set(seedKeys)
+  return sorted(plans.filter(({ key, plan }) => plan === "Run" || !seed.has(key)).map(({ key }) => key))
+}
+
+/**
+ * The Stryker options of a seeded run over its config file: the seed as the incremental file, incremental on and
+ * `force` off (so Stryker reuses what the seed holds), the ledger reporter alone. `mutate` is never overridden: the
+ * worker's environment drops TSL_STRYKER_MUTATE, so the run has the package's full scope.
+ */
+export function seededOptions(base, configFile, seedFile, pluginPath) {
+  return { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: true, incrementalFile: seedFile, force: false }
+}
+
+/** The worker environment: the caller's, with any mutate narrowing and incremental switch removed. */
+export function workerEnv(base, extra = {}) {
+  const env = { ...base, ...extra }
+  delete env.TSL_STRYKER_MUTATE
+  delete env.TSL_STRYKER_INCREMENTAL
+  return env
+}
+
+const SELF = fileURLToPath(import.meta.url)
+const ROOT = path.resolve(path.dirname(SELF), "..")
+
+/** Runs the worker in `root` and returns what its reporter recorded, plus the load sampled before and after. */
+async function runWorker(mode, root, configFile, seedFile, extraEnv) {
+  const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-"))
+  const out = path.join(dir, "out.json")
+  try {
+    const before = loadavg()[0]
+    const status = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [SELF, "--worker", mode, configFile, seedFile ?? "-", out], { cwd: root, env: workerEnv(process.env, extraEnv), stdio: ["ignore", 2, 2] })
+      child.on("error", reject)
+      child.on("exit", (code, signal) => resolve(signal ? 1 : code))
+    })
+    if (status !== 0) throw new Error(`the ${mode} run's worker exited ${status}: Stryker failed (see its log above; the dry run must be green)`)
+    return { ...JSON.parse(readFileSync(out, "utf8")), sampledLoad: [before, loadavg()[0]] }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const dryRunOf = (status) => (status === "complete" ? "green" : `not green (${status})`)
+
+/**
+ * A cold (non-incremental) full-scope Stryker run at the commit checked out in `root`, as an evidence run
+ * `{ id, kind: "cold", scope: "full", dryRun, report, sampledLoad }`. `options` as for seededRerun.
+ */
+export async function coldRun(options = {}) {
+  const raw = await runWorker("cold", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", undefined, options.env)
+  return { id: options.id ?? "cold", kind: "cold", scope: "full", dryRun: dryRunOf(raw.dryRun), report: raw.report, sampledLoad: raw.sampledLoad }
+}
+
+/**
+ * The same-commit seeded re-run primitive (D-15 decision 4): at the commit checked out in `root`, a full-scope
+ * incremental Stryker run seeded with `seed` (a merged report at that commit) minus the target set R (`targets`).
+ * Returns the evidence run `{ id, kind: "seeded", scope: "full", dryRun, report, seedFrom, targets, executed,
+ * sampledLoad }`. The guarantee is a superset of R: Stryker also re-runs mutants whose per-test coverage changed in
+ * the new dry run, and `executed` records every mutant whose result is fresh. It never claims to re-test exactly R.
+ *
+ * `options`: `root`, `configFile` (default stryker.config.mjs), `env` (extra environment, e.g. TSL_STRYKER_PACKAGE),
+ * `id`, `seedFrom` (the ids of the runs the seed merges).
+ */
+export async function seededRerun(seed, targets, options = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-"))
+  const seedFile = path.join(dir, "seed.json")
+  const seeded = withoutTargets(seed, targets)
+  try {
+    writeFileSync(seedFile, JSON.stringify(seeded))
+    const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env)
+    return {
+      id: options.id ?? "seeded",
+      kind: "seeded",
+      scope: "full",
+      dryRun: dryRunOf(raw.dryRun),
+      report: raw.report,
+      seedFrom: options.seedFrom ?? [],
+      targets: sorted(targets),
+      executed: executedOf(raw.plans, reportKeys(seeded)),
+      sampledLoad: raw.sampledLoad,
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * The Stryker options of a cold run over its config file: incremental off, the ledger reporter alone; `mutate` is
+ * never overridden (full scope).
+ */
+export function coldOptions(base, configFile, pluginPath) {
+  return { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: false }
+}
+
+/** The worker: Stryker in-process over `configFile` with the ledger reporter (and the seed); writes what it recorded. */
+async function worker(mode, configFile, seedFile, out) {
+  const base = (await import(pathToFileURL(path.resolve(configFile)).href)).default
+  const { Stryker } = await import("@stryker-mutator/core")
+  const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF) : coldOptions(base, configFile, SELF)
+  await new Stryker(options).runMutationTest()
+  if (recorded.plans === undefined || recorded.report === undefined) throw new Error("Stryker announced no plan or no report (the ledger reporter did not run)")
+  writeFileSync(out, JSON.stringify(recorded))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The store: the orphan branch `mutation-ledger`.
+
+const git = (root, args, input, env) =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8", input, env: env === undefined ? process.env : { ...process.env, ...env }, maxBuffer: 256 * 1024 * 1024 }).trim()
+const gitBuffer = (root, args) => execFileSync("git", args, { cwd: root, maxBuffer: 256 * 1024 * 1024 })
+const writeBlob = (root, data) => execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: data, encoding: "utf8" }).trim()
+
+/** The ledger branch's head commit, or null when there is no ledger. */
+export function ledgerHead(root) {
+  try {
+    return git(root, ["rev-parse", "--verify", "--quiet", `${LEDGER_REF}^{commit}`])
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The manifest of an accepted attestation (D-15 decision 6): commit, input hash, versions, concurrency, sampled load,
+ * per-run mutate scope, the provenance chain, status counts, the timeout split, both scores and the sha256 of the
+ * gzipped report and evidence.
+ */
+export function manifestOf(evidence, result, blobs, date) {
+  return {
+    format: MANIFEST_FORMAT,
+    package: evidence.package,
+    commit: evidence.commit,
+    date,
+    profile: evidence.profile,
+    inputHash: evidence.inputHash,
+    versions: evidence.versions,
+    concurrency: evidence.runs.map((run) => ({ id: run.id, concurrency: run.report.config?.concurrency ?? null })),
+    sampledLoad: evidence.sampledLoad ?? evidence.runs.map((run) => ({ id: run.id, load: run.sampledLoad ?? null })),
+    scopes: evidence.runs.map((run) => ({ id: run.id, scope: run.scope })),
+    provenance: evidence.runs.map((run) =>
+      run.kind === "seeded" ? { id: run.id, kind: run.kind, seedFrom: run.seedFrom, targets: run.targets.length, executed: run.executed.length } : { id: run.id, kind: run.kind },
+    ),
+    verdict: result.verdict,
+    score: { standard: result.score.standard, strict: result.score.strict, break: BREAK },
+    statusCounts: result.score.counts,
+    timeouts: result.score.timeouts,
+    reportSha256: blobs.reportSha256,
+    evidenceSha256: blobs.evidenceSha256,
+  }
+}
+
+/**
+ * Publishes an attestation: verifies the evidence at its commit (refused evidence is never published), then writes
+ * `attestations/<pkg>/<commit>/<inputHash>/{manifest.json, report.json.gz, evidence.json.gz}` as one commit on the
+ * orphan branch `mutation-ledger`, creating the branch from an empty-tree root commit when it does not exist. Only git
+ * plumbing on a private index: `main`, HEAD, the index and the working tree are untouched. The ref moves with a
+ * compare-and-swap, so a concurrent writer fails instead of being overwritten. An attestation already on the ledger at
+ * the same path is refused (evidence is immutable). Also writes the local cache under CACHE_DIR.
+ * Returns `{ ledgerCommit, dir, manifest }`.
+ */
+export function publish(evidence, options = {}) {
+  const root = options.root ?? ROOT
+  const result = verify(evidence, evidence?.commit, { root, readSource: options.readSource, fullScope: options.fullScope })
+  if (result.verdict === "refused") throw new Error(`refused evidence is not published:\n  ${result.failures.join("\n  ")}`)
+  const report = gzipSync(canonicalJson(result.merged))
+  const evidenceGz = gzipSync(canonicalJson(evidence))
+  const date = options.date ?? new Date().toISOString().slice(0, 10)
+  const manifest = manifestOf(evidence, result, { reportSha256: sha256(report), evidenceSha256: sha256(evidenceGz) }, date)
+  const dir = attestationDir(evidence.package, evidence.commit, evidence.inputHash)
+  const files = { "manifest.json": Buffer.from(canonicalJson(manifest)), "report.json.gz": report, "evidence.json.gz": evidenceGz }
+
+  let parent = ledgerHead(root)
+  const scratch = mkdtempSync(path.join(tmpdir(), "tsl-ledger-index-"))
+  const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
+  try {
+    if (parent === null) {
+      const empty = git(root, ["mktree"], "")
+      const created = git(root, ["commit-tree", empty, "-m", "mutation-ledger: created (D-15 evidence store, T-P2-96)"])
+      git(root, ["update-ref", LEDGER_REF, created, "0".repeat(40)])
+      parent = created
+    }
+    git(root, ["read-tree", parent], undefined, env)
+    const existing = git(root, ["ls-files", "--", `${dir}/manifest.json`], undefined, env)
+    if (existing !== "") throw new Error(`${LEDGER_BRANCH} already holds an attestation at ${dir}`)
+    for (const [name, data] of Object.entries(files)) git(root, ["update-index", "--add", "--cacheinfo", `100644,${writeBlob(root, data)},${dir}/${name}`], undefined, env)
+    const tree = git(root, ["write-tree"], undefined, env)
+    const message = `attest ${evidence.package} at ${evidence.commit.slice(0, 12)}: ${result.verdict}, strict ${formatScore(result.score.strict)} %\n\ninput hash ${evidence.inputHash}`
+    const ledgerCommit = git(root, ["commit-tree", tree, "-p", parent, "-m", message])
+    git(root, ["update-ref", LEDGER_REF, ledgerCommit, parent])
+    const cache = path.join(root, CACHE_DIR, dir)
+    mkdirSync(cache, { recursive: true })
+    for (const [name, data] of Object.entries(files)) writeFileSync(path.join(cache, name), data)
+    return { ledgerCommit, dir, manifest }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+/**
+ * The latest attestation of each package on the ledger: the newest ledger commit that added its manifest. Returns a
+ * Map package => `{ dir, ledgerCommit }`, empty when there is no ledger.
+ */
+export function latestAttestations(root) {
+  const head = ledgerHead(root)
+  const latest = new Map()
+  if (head === null) return latest
+  const log = git(root, ["log", "--format=commit %H", "--name-only", "--diff-filter=A", head, "--", "attestations/"])
+  let ledgerCommit
+  for (const line of log.split("\n")) {
+    if (line.startsWith("commit ")) ledgerCommit = line.slice("commit ".length)
+    const match = /^attestations\/([^/]+)\/([0-9a-f]{40})\/([0-9a-f]{64})\/manifest\.json$/.exec(line)
+    if (match !== null && !latest.has(match[1])) latest.set(match[1], { dir: path.posix.dirname(line), ledgerCommit })
+  }
+  return latest
+}
+
+/**
+ * Reads one attestation from the ledger by its directory and re-verifies it from the evidence (never from the
+ * manifest's verdict). Integrity problems (a missing or unparsable file, a sha256 that is not the manifest's, a merged
+ * report that is not the stored one) are `integrity` failures. Returns `{ manifest, result, integrity }`.
+ */
+export function readAttestation(root, dir, options = {}) {
+  const integrity = []
+  const blob = (name) => {
+    try {
+      return gitBuffer(root, ["show", `${LEDGER_REF}:${dir}/${name}`])
+    } catch {
+      integrity.push(`${dir}/${name} is missing from ${LEDGER_BRANCH}`)
+      return null
+    }
+  }
+  let manifest
+  try {
+    manifest = JSON.parse(blob("manifest.json")?.toString("utf8") ?? "null")
+  } catch (error) {
+    integrity.push(`${dir}/manifest.json does not parse (${error.message})`)
+  }
+  const report = blob("report.json.gz")
+  const evidenceGz = blob("evidence.json.gz")
+  if (manifest?.format !== MANIFEST_FORMAT) integrity.push(`${dir}/manifest.json is not a ${MANIFEST_FORMAT} manifest`)
+  if (integrity.length > 0) return { manifest, result: null, integrity }
+  if (sha256(report) !== manifest.reportSha256) integrity.push(`${dir}/report.json.gz does not hash to the manifest's reportSha256`)
+  if (sha256(evidenceGz) !== manifest.evidenceSha256) integrity.push(`${dir}/evidence.json.gz does not hash to the manifest's evidenceSha256`)
+  if (integrity.length > 0) return { manifest, result: null, integrity }
+  const evidence = JSON.parse(gunzipSync(evidenceGz).toString("utf8"))
+  if (evidence.package !== manifest.package || evidence.commit !== manifest.commit || evidence.inputHash !== manifest.inputHash) {
+    integrity.push(`${dir}: the evidence's package, commit or input hash is not the manifest's`)
+    return { manifest, result: null, integrity }
+  }
+  const result = verify(evidence, manifest.commit, { root, readSource: options.readSource, fullScope: options.fullScope })
+  if (result.merged !== null && canonicalJson(result.merged) !== gunzipSync(report).toString("utf8")) integrity.push(`${dir}/report.json.gz is not the merge of its evidence`)
+  return { manifest, result, integrity }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CLI.
+
+const USAGE = "usage: node scripts/mutation-ledger.mjs verify <evidence.json> [--commit <sha>] [--root <dir>] | publish <evidence.json> [--root <dir>] | latest [--root <dir>]"
+
+/** One line describing a verify result. */
+export function describe(pkg, commit, result) {
+  if (result.verdict === "refused") return `${pkg} at ${commit}: refused (${result.failures.length} failure(s)): ${result.failures.join(" | ")}`
+  const { counts, standard, strict } = result.score
+  return `${pkg} at ${commit}: ${result.verdict}, strict full-denominator ${formatScore(strict)} % (${counts.detected}/${counts.total}), standard ${formatScore(standard)} %`
+}
+
+export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }) {
+  const [command, ...rest] = argv
+  let root = ROOT
+  let commit
+  const positional = []
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--root") root = path.resolve(rest[++i] ?? "")
+    else if (rest[i] === "--commit") commit = rest[++i]
+    else positional.push(rest[i])
+  }
+  try {
+    if ((command === "verify" || command === "publish") && positional.length === 1) {
+      const evidence = JSON.parse(readFileSync(path.resolve(positional[0]), "utf8"))
+      if (command === "verify") {
+        const at = commit ?? evidence.commit
+        const result = verify(evidence, at, { root })
+        io.stdout.write(`mutation-ledger: ${describe(evidence.package, at, result)}\n`)
+        return result.verdict === "green" ? 0 : 1
+      }
+      const { ledgerCommit, dir, manifest } = publish(evidence, { root })
+      io.stdout.write(`mutation-ledger: published ${dir} (${manifest.verdict}) as ${LEDGER_BRANCH} ${ledgerCommit}\n`)
+      return 0
+    }
+    if (command === "latest" && positional.length === 0) {
+      const latest = latestAttestations(root)
+      if (latest.size === 0) io.stdout.write("mutation-ledger: no attestation\n")
+      for (const [pkg, { dir }] of latest) io.stdout.write(`mutation-ledger: ${pkg}: ${dir}\n`)
+      return 0
+    }
+  } catch (error) {
+    io.stderr.write(`mutation-ledger: ${error.message}\n`)
+    return 1
+  }
+  io.stderr.write(`${USAGE}\n`)
+  return 2
+}
+
+const invoked = process.argv[1] !== undefined && path.resolve(process.argv[1]) === SELF
+if (invoked && process.argv[2] === "--worker") {
+  worker(process.argv[3], process.argv[4], process.argv[5], process.argv[6]).then(
+    () => process.exit(0),
+    (error) => {
+      console.error(`mutation-ledger worker: ${error.stack ?? error}`)
+      process.exit(1)
+    },
+  )
+} else if (invoked) {
+  main(process.argv.slice(2)).then((status) => process.exit(status))
+}
