@@ -475,10 +475,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return refuse("TSL-E500", "`===` / `!==` on a tuple compares identity in JavaScript, and a Lean product has none: no emission")
       }
       // The tag of an option of a union (`s?.success === true`, `true === s?.success`, T-P2-81) is an `Option`: a
-      // present tag on the other side is lifted to it, so an absent `s` (tag `undefined`) is unequal to every tag value,
-      // whichever side the literal is on (Lean's `==` takes its type from the left operand).
-      const liftsTag = (tag: TsirExpr, other: TsirExpr): boolean => optionTagUnion(tag, ctx) !== undefined && other.type.k !== "option"
-      if (liftsTag(expr.l, expr.r) || liftsTag(expr.r, expr.l)) {
+      // present (non-option) other side is lifted to it, so an absent `s` (tag `undefined`) is unequal to every tag
+      // value, whichever side the literal is on (Lean's `==` takes its type from the left operand).
+      if (optionTagUnion(expr.l, ctx) !== undefined || optionTagUnion(expr.r, ctx) !== undefined) {
         const lifted = (e: Emission, side: TsirExpr): LeanDoc => (side.type.k === "option" ? e.doc : raw(`(some ${arg(e.doc)})`))
         return { bindings, doc: binop(expr.negate ? "!=" : "==", lifted(l, expr.l), lifted(r, expr.r)) }
       }
