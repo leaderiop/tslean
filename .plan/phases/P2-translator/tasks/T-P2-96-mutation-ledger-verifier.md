@@ -3,7 +3,7 @@ id: T-P2-96
 title: "Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15)"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf39-impl-T-P2-96
 claimed_at: "2026-12-03T06:44Z"
 size: L
@@ -151,3 +151,37 @@ D-15: a file or package mutation claim comes only from one measurement at one pi
   - [ ] `normalizeReport` maps a `killedBy`/`coveredBy` id that names no test to the string `unknown test id <id>` and `verify` accepts it. A report with `testFiles` removed therefore passes the source clause without comparing any test byte. Consider refusing (`source:` or `format:`) when a run has killed or covered mutants but no `testFiles`, or when a test id does not resolve.
 - Deviations: 1 (no implementer full run under the load guard) is accepted for this round, and the reviewer's solo full run under §7 exception (a) stays required. 2, 3 and 5 checked and accepted (104ef2ff is on `main`; check-dod-table requires step 66 in a row; V10 needs the depends_on edges). 4 is accepted as interim (T-P2-98, T-P2-100).
 - baseline-only: n/a (no full run). Verdict: changes requested.
+
+### 2026-12-03T10:50Z · wf39-impl-T-P2-96 · in-progress → review
+- Did (fix commit ddb0fc6f, both review findings):
+  - **Blocking (input hash).** `inputPaths`/`workspaceDependencies` are gone. `inputHash(root, C, pkg, versions)` now hashes every tracked entry at C (path, mode, object id from `git ls-tree -r -z --full-tree C`) that `isInputPath` covers, plus the package name and the Stryker and Node versions. `isInputPath` is a conservative superset: everything except `NON_INPUT_PATHS` (`.agents/ .github/ .harness/ .plan/ .research/ .tasks/ Contracts/ docs/ features/` and the root docs `AI-VISION.md LICENSE PRD.md QA.html QA.md THIRD_PARTY_NOTICES.md VISION.md arkit.svg goal.txt`), with two exceptions that stay inputs: the equivalence register `.plan/mutation-equivalents.json` (`INPUT_EXCEPTIONS`) and every source file (`SOURCE_FILE` = `.ts .mts .cts .tsx .mjs .js .cjs`) anywhere, because `packages/cli/test/lean-toolchain.test.ts` runs `scripts/check-lean-seam.mjs` over every tracked source file (`git ls-files`, root `tests/` and `.tasks/tracker.mjs` included). I chose the superset over an import/read closure because the package tests reach paths through computed joins (`join(REPO, REL)`, `new URL(name, GOLDEN_DIR)`), which a static closure cannot follow soundly. Hashing too much costs a re-attestation, and the plan and tracker files, which change on every plan commit, stay outside the hash. A first draft also excluded root `tests/`. The new guard test caught it (check-lean-seam and check-extract-callers read `tests/`), so `tests/` is an input.
+  - **Recommendation (taken).** `verify`'s `source:` clause now refuses (i) any `killedBy`/`coveredBy` id that names no test of the run's `testFiles`, and (ii) a run that has Killed mutants but carries no tests. A report with `testFiles` removed therefore no longer passes without comparing a test byte.
+- New tests (`tests/mutation-ledger.test.ts`, 32 → 36):
+  - "input-hash: covers every tracked path a package test can reach…": fixture commits made with plumbing and a private index (working tree, index and refs untouched). The checks: an undeclared package `packages/lib/src` change, a `fixtures/golden/tsir` add and change, `scripts/check-assumptions.mjs`, `spec/components/…`, `lean/TsLean/…`, `lean-toolchain`, `fixtures/type-baseline.json`, a mode change, the register under `.plan/`, and `tests/`, `.tasks/tracker.mjs` and `docs/x.js` source files each change the hash. `.plan/TRACKER.md`, `.tasks/TRACKER.md`, `docs/cli.md` and `PRD.md` leave it unchanged.
+  - "input-hash: in this repository…": the reviewer's reproduction as a regression. translate's hash differs between `4fd0090b~1` and `4fd0090b` (front/src/types.ts only), and tsir's differs between `125604ba~1` and `125604ba` (fixtures/golden/tsir only).
+  - "input-hash: no package test, package source, or root script a package test names reads a NON_INPUT_PATHS entry": a scan with comments stripped over all `packages/*/{src,test}` code and the 14 root scripts the package tests name.
+  - "source: refuses a test id that names no test of the report, and Killed mutants without any test".
+- Acceptance: unchanged from the 08:05Z entry and still green. `npx vitest run tests/mutation-ledger.test.ts` → exit 0, 36 passed (09:56Z, started with 1 Stryker run on the machine and load 14.5). It covers every acceptance test named there.
+- Cheap gates: `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (2 warnings: stale trackers on the branch). `node scripts/check-front-hygiene.mjs` → ok. `pnpm typecheck:packages` → exit 0. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation` → ok. No generator output changes. Only `scripts/mutation-ledger.mjs` and its test changed in this round; step 66 is its only other importer.
+- Implementer mutations (this round; each applied alone, `tests/mutation-ledger.test.ts` run, every one started only with < 3 Stryker runs on the machine and load ≤ 24; mutation → killing test):
+  - N1 source files under non-input dirs not hashed → "covers every tracked path"
+  - N2 register exception dropped → "refuses a hash … any covered input" + "covers every tracked path"
+  - N3 directory entry matched without its slash (`docs-extra/`) → "covers every tracked path"
+  - N4 file entry matched as a prefix (`PRD.md.bak`) → "covers every tracked path"
+  - N5 mode not hashed → "covers every tracked path"
+  - N6a other packages' files not hashed → "covers every tracked path" + "in this repository"
+  - N6b root fixtures not hashed → "covers every tracked path" + "in this repository"
+  - N6c root scripts/spec/lean not hashed → "covers every tracked path"
+  - N7 no exclusion at all → "covers every tracked path" (plan/doc files would change the hash)
+  - N8 unresolved test id accepted → "source: refuses a test id…"
+  - N9 Killed without tests accepted → "source: refuses a test id…"
+  - N10 coveredBy ids not resolved → "source: refuses a test id…"
+  - N11 `tests/` declared non-input → "no package test … reads a NON_INPUT_PATHS entry"
+  - 13 of 13 killed. The 43 mutations of the first round still apply. M21 and M43 (input hash and versions) target code that was rewritten, and N1–N7 cover it again.
+- Full gate, §7 exception (a), the implementer's one run: `pnpm check` (started 10:03Z at 1-minute load 20.6, below the guard; the load rose to 40–89 during the run) → exit 1. vitest: 430 files, 14683 tests, 6 failed. 3 are the KNOWN-FAILURE `evaluate-decision.differential` baseline. 3 are timing tests that failed under load:
+  - `packages/front/test/scale-sweep.test.ts`: "20,000 interfaces … within 20 s" took 21076 ms; "10,000 interfaces … within 20 s" took 35405 ms.
+  - `packages/cli/test/analyze-type-valid.test.ts`: "analyzes a project whose tsconfig is not named tsconfig.json" timed out at 30000 ms.
+  - §11.10: re-run alone, all pass. `npx vitest run packages/front/test/scale-sweep.test.ts -t "interfaces"` → 2 passed (load 28.6). `npx vitest run packages/cli/test/analyze-type-valid.test.ts` → 4 passed (load 25.9).
+  - Every check-step module passed. The run-check table ends "ok" for all 94 steps, including 10-plan-lint, 11-dod-table, 65-mutation and 66-mutation-attestation. baseline-only: yes, once the load flakes re-run green alone. The acceptance line stays unticked for the reviewer's run.
+- `git diff --stat main...HEAD`: the same 15 paths as the previous round, all inside touches (plus the SPAWNING_TESTS membership hunk). No tracker edits.
+- Open: none. A note for T-P2-108: the hash now changes on any commit that touches code, fixtures, spec, scripts, lean or config, by design. Only planning and documentation commits leave an attestation current.
