@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: in-progress
+status: review
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -238,3 +238,29 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
   - [ ] **F5 (blocking): hand-built scope from T-P2-74.** Get the scopes of `describe("the post-state terms")` in `packages/translate/test/mutation-stmt-backward.test.ts` from `probeScope` (`test/support/probe-scope.ts`), over a program that declares one backward function (mutated parameters `p` and `my q`, for the mangled tuple row) and one forward function. That means no `DeclarationScope` literal and no `as unknown as DeclarationScope`. Keep the three assertions of "one mutated parameter is its own name…". Keep "a thrown value is encoded at the backward error base, or the forward error type" as two distinguishable checks. The literal's forward case (`backward: null` with `errName: "(ε × P)"`) is a scope `declarationScope` can never produce. Pick a forward function whose `errName` differs from the backward one's `errBase` (for example a declared or opaque thrown type, `TsLean.TslValue`), so an inverted `thrownErrName` branch still fails. Amend `touches` under §6.3 (T-P2-74 is `done`; no other claimed, in-progress or review task lists the file, checked on `c5e96a5e`). Then re-run the three greps (each exit 1), `pnpm typecheck:packages`, `npx vitest run packages/translate` (the whole suite), the `expect(` count vs `main`, and `check-plan`, and record them. Mutate `thrownErrName` (swap its two branches) and `postTerm` (drop the tuple or the mangling) and record what kills each.
   - [ ] Before setting `status: review`, re-run the three greps on a fresh rebase. Other mutation-run tasks are in flight (wf38: T-P2-94, T-P2-102) and can add test files that build scopes.
 - The code under review (`scope.ts`, `funs.ts`, the probe helpers) is still not wrong on any probe. The next review repeats steps 1-4 on the F5 diff and runs the full gate solo (§7 exception (a)).
+
+### 2026-12-03T17:29Z · wf37-impl-T-FLOW-37 · in-progress → review
+- Continuation after the 2026-12-03 reboot (the agent that held this task was killed); same owner and `claimed_at`, no re-claim. Rebased onto `main` @ `b1fbafeb` and then `000069ec` (only plan commits in between); both rebases clean.
+- Did: F5: `describe("the post-state terms")` in `packages/translate/test/mutation-stmt-backward.test.ts` (T-P2-74) gets its scopes from `probeScope` (`test/support/probe-scope.ts`, through `declarationScope`). Each scope comes from its own program with records `Box` and `Err`: a backward function `one(p: Box)`, a backward function `two(p: Box, "my q": Box)` (both parameters written and uniquely owned, so the tuple row still mangles `«my q»`), and a forward function `fwd` that throws the declared record `Err`. The scope literal and the `as unknown as DeclarationScope` cast are gone. The three assertions of "one mutated parameter is its own name…" are kept (`p`, `(p, «my q»)`, `(v, (p, «my q»))`), and the `BackwardState` each one reads is now the real one from the scope. "a thrown value is encoded…" still makes two checks that can be told apart: backward → `ε` (the scope's `errName` is `(ε × …)`, so the two differ), and forward → the scope's `errName`, which is `lean.ref(Err)` and not `ε`. The old forward case (`backward: null` with `errName: "(ε × P)"`) is one `declarationScope` can never produce, so it was dropped. §6.3: `touches` += `packages/translate/test/mutation-stmt-backward.test.ts`. T-P2-74 is `done`, and no claimed, in-progress or review task in either root lists that file (checked on `main` @ `7c4b6ed4`; the active `mutation-*` tasks T-P2-85..88, 112, 113 and 115 list only their own `mutation-<area>*.test.ts` globs).
+- Acceptance (on the final rebase, `main` @ `000069ec`, re-run right before this status change):
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1, no match
+  - `rg -n "fresh: \(" packages/translate/test` → exit 1, no match
+  - `rg -n "moduleFiles|FunsExternal_Template|translateProgram|translateModules|oracleTable|moduleIdentity|withLeanRoot|currentLeanRoot" packages scripts --glob '!**/node_modules/**'` → exit 1, no match
+  - also `rg -n "as unknown as DeclarationScope" packages` → exit 1, no match
+  - `gen-corpus-lean.mjs --check`: not re-run, because F5 changes only a test file, which is not a generator input (last result on the rebased chain: exit 0, 138 byte-identical)
+  - `expect(` lines in `packages/translate/test`: 5646 on the branch vs 5617 on `main` (`rg -c` vs `git grep -c` on `main`; ≥ holds)
+  - `npx vitest run packages/translate` → exit 0, Test Files 149 passed, Tests 2814 passed (340 s, load ~42 at the end, other worktrees running suites)
+  - `pnpm check` exits 0: deferred to §9 step 5 (the reviewer's solo run, §7 exception (a)). The implementer's one exception-(a) run is already recorded (21:40Z entry)
+  - `node scripts/check-plan.mjs` → exit 0, "644 tasks valid". 5 warnings: 2 stale trackers (expected on a branch) and 3 active-touch overlaps among T-P0-61, T-P3-17 and T-P6-33 (`spec/README.md`, the corpus digest), which do not involve this task
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `check-plan` → exit 0. Check-steps: none, because a test file is not an input of `74-corpus-lean`, `75-lake-corpus` or `77-regeneration`.
+- Mutations (`src/backward-mode.ts`, each run against `mutation-stmt-backward.test.ts`, source restored after each, `git diff --stat` empty):
+  - `thrownErrName` branches swapped (backward → `errName`, forward → `errBase`) → "a thrown value is encoded at the backward error base, or the forward error type"
+  - `thrownErrName` always `ctx.errName` → same test
+  - `thrownErrName` forward falls back to `"ε"` → same test (the forward assertion: `lean.ref(Err)` ≠ `ε`)
+  - `postTerm` tuple parentheses dropped → "one mutated parameter is its own name; several are a tuple…"
+  - `postTerm` mangling dropped (`mangleIdent` removed) → same test
+  - `postTerm` single name as a 1-tuple → same test
+  - Survivors: none.
+- Files: `git diff --name-only main...HEAD` → 14 files, all inside `touches` as amended. Tracker diff vs `main`: empty.
+- Flakes: none. Deviations: `touches` amended (§6.3, above). Baseline-only: n/a (no full run in this round).
+- Next: the reviewer repeats steps 1-4 on the F5 diff and runs the full gate solo (§7 exception (a), `scripts/check-regeneration.mjs`). Active mutation tasks (T-P2-85..88, 111-115) may add test files that build scopes; re-run grep 1 on the final rebase.
