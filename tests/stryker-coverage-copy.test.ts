@@ -27,7 +27,10 @@ type Coverage = { static: Record<string, number>; perTest: Record<string, Record
 /** One worker that runs `files` in turn without isolation: one global namespace, the setup file evaluated once per file
  * (vitest re-runs setup files per test file), and the instrumenter's cover helper, which captures the coverage object
  * once per module, so an in-place reset is the only one a cached module sees. */
-function sharedWorker(files: ReadonlyArray<{ readonly name: string; readonly load: string[]; readonly tests: Record<string, string[]> }>) {
+function sharedWorker(
+  files: ReadonlyArray<{ readonly name: string; readonly load: string[]; readonly tests: Record<string, string[]> }>,
+  run: { readonly mode: "dry-run" | "mutant"; readonly mutantActivation: "runtime" | "static" } = { mode: "dry-run", mutantActivation: "runtime" },
+) {
   const source = readFileSync(SETUP, "utf8")
   const importLine = /^import\s*\{[^}]*\}\s*from\s*'vitest';$/m
   expect(source, "the setup file imports its hooks from vitest in one statement").toMatch(importLine)
@@ -35,23 +38,26 @@ function sharedWorker(files: ReadonlyArray<{ readonly name: string; readonly loa
   const namespace = "__stryker_test__"
   const g = globalThis as Record<string, unknown>
   delete g[namespace]
-  const provided: Record<string, unknown> = { globalNamespace: namespace, mode: "dry-run", hitLimit: undefined, mutantActivation: "runtime", isGreaterThanVitest4Point1: true, testNameSeparator: " " }
+  const provided: Record<string, unknown> = { globalNamespace: namespace, ...run, activeMutant: "7", hitLimit: undefined, isGreaterThanVitest4Point1: true, testNameSeparator: " " }
   let cover: ((...ids: string[]) => void) | undefined
   const metas: Array<Record<string, unknown>> = []
+  /** The active mutant at each file's load (its collection) and in each of its tests. */
+  const active: Array<[string, unknown]> = []
   try {
     for (const file of files) {
       const each: Array<(context: { task: unknown }) => void> = []
       const afterEach: Array<() => void> = []
       const afterAll: Hook[] = []
+      const beforeAll: Array<() => void> = []
       const hooks = {
         inject: (key: string) => provided[key],
-        beforeAll: () => {},
+        beforeAll: (fn: () => void) => beforeAll.push(fn),
         beforeEach: (fn: (context: { task: unknown }) => void) => each.push(fn),
         afterEach: (fn: () => void) => afterEach.push(fn),
         afterAll: (fn: Hook) => afterAll.push(fn),
       }
       new Function("hooks", body)(hooks)
-      const ns = g[namespace] as { mutantCoverage?: Coverage; currentTestId?: string }
+      const ns = g[namespace] as { mutantCoverage?: Coverage; currentTestId?: string; activeMutant?: string }
       // stryCov_9fa48 of @stryker-mutator/instrumenter 10.1.1, created on first use and then cached with its module.
       cover ??= (() => {
         const cov = ns.mutantCoverage ?? (ns.mutantCoverage = { static: {}, perTest: {} })
@@ -62,10 +68,13 @@ function sharedWorker(files: ReadonlyArray<{ readonly name: string; readonly loa
         }
       })()
       if (file.load.length > 0) cover(...file.load)
+      active.push([`${file.name} load`, ns.activeMutant])
+      for (const fn of beforeAll) fn()
       for (const [test, ids] of Object.entries(file.tests)) {
         const task = { name: test, file: { filepath: file.name }, suite: undefined }
         for (const fn of each) fn({ task })
         if (ids.length > 0) cover(...ids)
+        active.push([`${file.name}#${test}`, ns.activeMutant])
         for (const fn of afterEach) fn()
       }
       const meta: Record<string, unknown> = {}
@@ -75,7 +84,7 @@ function sharedWorker(files: ReadonlyArray<{ readonly name: string; readonly loa
   } finally {
     delete g[namespace]
   }
-  return metas.map((meta) => meta.mutantCoverage as Coverage | undefined)
+  return { coverage: metas.map((meta) => meta.mutantCoverage as Coverage | undefined), active }
 }
 
 describe("the vitest runner's per-file coverage copy (T-P2-103)", () => {
@@ -94,7 +103,7 @@ describe("the vitest runner's per-file coverage copy (T-P2-103)", () => {
   })
 
   it("in one shared worker each file's meta holds only its own hits (so the runner's per-test merge counts each hit once)", () => {
-    const metas = sharedWorker([
+    const { coverage: metas } = sharedWorker([
       { name: "/a.test.ts", load: ["s1"], tests: { one: ["1", "2"], two: ["2"] } },
       { name: "/b.test.ts", load: ["s2"], tests: { three: ["1"] } },
       { name: "/c.test.ts", load: [], tests: { four: ["3", "3"] } },
@@ -107,11 +116,32 @@ describe("the vitest runner's per-file coverage copy (T-P2-103)", () => {
   })
 
   it("a file whose tests hit nothing still reports its load-time hits, and none of an earlier file's", () => {
-    const metas = sharedWorker([
+    const { coverage: metas } = sharedWorker([
       { name: "/a.test.ts", load: ["s1", "s1"], tests: { one: ["1"] } },
       { name: "/b.test.ts", load: ["s3"], tests: { quiet: [] } },
     ])
     expect(metas[1]).toEqual({ static: { s3: 1 }, perTest: {} })
     expect(metas[0]?.static).toEqual({ s1: 2 })
+  })
+
+  it("a runtime-activated mutant is active in each file's tests only: the next file loads without it, as with isolation", () => {
+    const files = [
+      { name: "/a.test.ts", load: [], tests: { one: [] } },
+      { name: "/b.test.ts", load: [], tests: { two: [] } },
+    ]
+    expect(sharedWorker(files, { mode: "mutant", mutantActivation: "runtime" }).active).toEqual([
+      ["/a.test.ts load", undefined],
+      ["/a.test.ts#one", "7"],
+      ["/b.test.ts load", undefined],
+      ["/b.test.ts#two", "7"],
+    ])
+  })
+
+  it("a statically activated mutant stays active from every file's load on (unchanged by the patch)", () => {
+    const files = [
+      { name: "/a.test.ts", load: [], tests: { one: [] } },
+      { name: "/b.test.ts", load: [], tests: { two: [] } },
+    ]
+    expect(sharedWorker(files, { mode: "mutant", mutantActivation: "static" }).active.map(([, mutant]) => mutant)).toEqual(["7", "7", "7", "7"])
   })
 })

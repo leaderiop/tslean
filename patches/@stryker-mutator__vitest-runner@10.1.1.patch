@@ -1,8 +1,20 @@
 diff --git a/dist/src/stryker-setup.js b/dist/src/stryker-setup.js
-index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..3c3da76465cefbb4b5c49e6be104192e6c2cc01a 100644
+index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..f36c04a46db0fbda76179686fea55c86af5a74ad 100644
 --- a/dist/src/stryker-setup.js
 +++ b/dist/src/stryker-setup.js
-@@ -47,17 +47,34 @@ else {
+@@ -20,6 +20,11 @@ if (mode === 'mutant') {
+         beforeAll(() => {
+             ns.activeMutant = inject('activeMutant');
+         });
++        // Without test isolation the namespace outlives this file: deactivate the mutant again, so that the next
++        // file is collected (and its modules loaded) without it, as it is with isolation.
++        afterAll(() => {
++            ns.activeMutant = undefined;
++        });
+     }
+     if (isGreaterThanVitest4Point1) {
+         // Vitest's hooks API requires this empty destructure to allow access to suite.meta
+@@ -47,17 +52,34 @@ else {
          // Vitest's hooks API requires this empty destructure to allow access to suite.meta
          // eslint-disable-next-line no-empty-pattern
          afterAll(({}, suite) => {
