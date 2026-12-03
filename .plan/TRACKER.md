@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 80 |
-| `claimed` | 12 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 289 |
+| `done` | 290 |
 | `dropped` | 4 |
 | **total** | **385** |
 
@@ -275,7 +275,7 @@ Sizes: S = 144, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-100](phases/P2-translator/tasks/T-P2-100-mutation-audit-profile.md) | Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope) | process | M |  | T-P2-99 |  | `todo` | — |
 | [T-P2-101](phases/P2-translator/tasks/T-P2-101-mutation-runner.md) | Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch | process | L |  | T-P2-96, T-P2-97, T-P2-98 |  | `todo` | — |
 | [T-P2-102](phases/P2-translator/tasks/T-P2-102-mutation-cost-profile.md) | Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead | process | M |  | — |  | `done` | wf38-impl-T-P2-102 |
-| [T-P2-103](phases/P2-translator/tasks/T-P2-103-vitest-runner-coverage-copy.md) | Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses | process | M |  | T-P2-102 |  | `claimed` | wf39-impl-T-P2-103 |
+| [T-P2-103](phases/P2-translator/tasks/T-P2-103-vitest-runner-coverage-copy.md) | Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses | process | M |  | T-P2-102 |  | `done` | wf39-impl-T-P2-103 |
 | [T-P2-104](phases/P2-translator/tasks/T-P2-104-test-time-budget.md) | Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate | process | S |  | T-P2-102 |  | `done` | wf39-impl-T-P2-104 |
 | [T-P2-105](phases/P2-translator/tasks/T-P2-105-translate-tsir-json-fixtures.md) | TSIR-JSON test fixtures for translate (CONDITIONAL on T-P2-102 and a D-05 Decision 6 amendment), migrated in groups with identical mutant statuses | translate | L |  | T-P2-102 |  | `todo` | — |
 | [T-P2-106](phases/P2-translator/tasks/T-P2-106-front-lib-sourcefile-cache.md) | Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses | front | M |  | T-P2-102 |  | `claimed` | wf40-impl-T-P2-106 |
