@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@stryker-mutator/vitest-runner@10.1.1':
+    hash: 0a10b287cc4fe931b6da0d6c4cc7f4d338b791f88e23615ea535c815280c8238
+    path: patches/@stryker-mutator__vitest-runner@10.1.1.patch
+
 importers:
 
   .:
@@ -32,7 +37,7 @@ importers:
         version: 10.1.1(@types/node@26.6.2)
       '@stryker-mutator/vitest-runner':
         specifier: 10.1.1
-        version: 10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.2))(vitest@5.0.1(@types/node@26.6.2)(vite@8.3.0(@types/node@26.6.2)))
+        version: 10.1.1(patch_hash=0a10b287cc4fe931b6da0d6c4cc7f4d338b791f88e23615ea535c815280c8238)(@stryker-mutator/core@10.1.1(@types/node@26.6.2))(vitest@5.0.1(@types/node@26.6.2)(vite@8.3.0(@types/node@26.6.2)))
       js-yaml:
         specifier: ^4.3.2
         version: 4.3.2
@@ -2134,7 +2139,7 @@ snapshots:
 
   '@stryker-mutator/util@10.1.1': {}
 
-  '@stryker-mutator/vitest-runner@10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.2))(vitest@5.0.1(@types/node@26.6.2)(vite@8.3.0(@types/node@26.6.2)))':
+  '@stryker-mutator/vitest-runner@10.1.1(patch_hash=0a10b287cc4fe931b6da0d6c4cc7f4d338b791f88e23615ea535c815280c8238)(@stryker-mutator/core@10.1.1(@types/node@26.6.2))(vitest@5.0.1(@types/node@26.6.2)(vite@8.3.0(@types/node@26.6.2)))':
     dependencies:
       '@stryker-mutator/api': 10.1.1
       '@stryker-mutator/core': 10.1.1(@types/node@26.6.2)

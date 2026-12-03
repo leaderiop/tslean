@@ -1,0 +1,41 @@
+diff --git a/dist/src/stryker-setup.js b/dist/src/stryker-setup.js
+index 7c6eedeb4a8ec308a53a246c73a3e15cca15b949..3c3da76465cefbb4b5c49e6be104192e6c2cc01a 100644
+--- a/dist/src/stryker-setup.js
++++ b/dist/src/stryker-setup.js
+@@ -47,17 +47,34 @@ else {
+         // Vitest's hooks API requires this empty destructure to allow access to suite.meta
+         // eslint-disable-next-line no-empty-pattern
+         afterAll(({}, suite) => {
+-            suite.meta.mutantCoverage = ns.mutantCoverage;
++            suite.meta.mutantCoverage = takeMutantCoverage();
+         });
+     }
+     else {
+         // @ts-expect-error This was changed in Vitest v4.1
+         afterAll(({ meta }) => {
+-            meta.mutantCoverage = ns.mutantCoverage;
++            meta.mutantCoverage = takeMutantCoverage();
+         });
+     }
+ }
+ // Stryker disable all: this file is copied to the sandbox dir
++/**
++ * The coverage collected since the previous test file, emptied in place.
++ * Without test isolation (vitest `isolate: false`) the global namespace outlives a test file, so storing
++ * `ns.mutantCoverage` itself put the whole, still growing map in every file's meta: one copy per file, and
++ * hit counts merged once more per later file. The instrumented modules capture the coverage object itself,
++ * so it is emptied in place, never replaced.
++ */
++function takeMutantCoverage() {
++    const coverage = ns.mutantCoverage;
++    if (coverage === undefined) {
++        return undefined;
++    }
++    const taken = { static: coverage.static, perTest: coverage.perTest };
++    coverage.static = {};
++    coverage.perTest = {};
++    return taken;
++}
+ function collectTestName({ name, suite, }, separator) {
+     const nameParts = [name];
+     let currentSuite = suite;
