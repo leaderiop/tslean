@@ -3,7 +3,7 @@ id: T-P2-115
 title: "Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf40-impl-T-P2-115
 claimed_at: 2026-12-03T06:53:44Z
 size: M
