@@ -3,7 +3,7 @@ id: T-P2-102
 title: "Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf38-impl-T-P2-102
 claimed_at: 2026-12-03T01:21:16Z
 size: M
@@ -50,7 +50,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
 - [x] a ranked table of dominant cost sources at `.reports/tsl/mutation-cost/README.md`
 - [x] grep-verified counts of the test files referencing front or `translate-one`, with the commands
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -262,3 +262,11 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
 - baseline-only: n/a (full gate is the train's).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T04:55Z · wf38-train-2 · review → done
+- Train wf38-train-2 (PROTOCOL §9.1): carried T-P2-102 alone; cherry-picked cleanly onto `main` 17fc573b in a detached
+  worktree; R4: nothing to regenerate (no regenerated artifact in touches).
+- full gate: train wf38-train-2, `pnpm check` → exit 0 ("run-check: all steps passed"); vitest 3 failed | 14622 passed
+  (14625), 1 failed | 424 passed files, the 3 failures being the KNOWN-FAILURE `evaluate-decision.differential` tests;
+  baseline-only: yes. Load at start 2.37, at end 4.81. `main` did not move during the gate.
+- Ticks "`pnpm check` exits 0". Status done.
