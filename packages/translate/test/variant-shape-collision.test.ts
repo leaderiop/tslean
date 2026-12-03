@@ -133,7 +133,7 @@ describe("a narrowed member shared with an earlier union's variant is the varian
   it("every function is emitted, and a narrowed value of the second union is read through the second union's `tsAs_*`", async () => {
     const emitted = moduleText(await extracted()).join("\n")
     for (const fn of Object.keys(SIGNATURES)) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
-    expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toEqual(["-- TSL-E500: function byKindData", "-- TSL-E500: function kindToTag", "-- TSL-E500: function wrapSecondToFirst"])
+    expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toEqual(["-- TSL-E500: function byKindData", "-- TSL-E500: function bySuccess", "-- TSL-E500: function kindToTag", "-- TSL-E500: function wrapSecondToFirst"])
     // The member shared by declaration: the narrowed `u` of `SharedSecond` is `SharedSecond`'s `Ok` variant, and the
     // field of the holder is narrowed on its path, through `SharedSecond`'s own `tsAs_Ok`.
     expect(emitted).toMatch(/def sharedSecondData [^\n]*\n(?:[^\n]*\n)*? *let u_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_SharedSecond\.tsAs_Ok u\)\.getDM/)
@@ -143,17 +143,22 @@ describe("a narrowed member shared with an earlier union's variant is the varian
     expect(emitted).not.toMatch(/\b(?:u|r|h\.inner)\.(?:data|code|error)\b/)
   })
 
-  it("a shared member whose variant records are two Lean types (discriminated by `_tag` and by `kind`; two nominal records) is refused TSL-E500, naming both unions", async () => {
+  it("a shared member whose variant records are two Lean types (discriminated by `_tag` and by `kind` or the boolean `success`; two nominal records) is refused TSL-E500, naming both unions", async () => {
     const translation = translate([await extracted()])
     const refused = [...translation.declarations.values()].flatMap((d) => (d.status === "refused" ? [d] : []))
     expect(refused.map((d) => [d.id, d.code])).toEqual([
       [`v:${REL}#byKindData`, "TSL-E500"],
+      [`v:${REL}#bySuccess`, "TSL-E500"],
       [`v:${REL}#kindToTag`, "TSL-E500"],
       [`v:${REL}#wrapSecondToFirst`, "TSL-E500"],
     ])
+    const detailOf = (fn: string): string | undefined => refused.find((d) => d.id === `v:${REL}#${fn}`)?.detail
     const detail = "a value of the union `ByKind` narrowed to its `x` member has no emission: the member is typed at a variant record of the union `ByTag` (a member shared by both unions), which is not the same Lean type as `ByKind`'s own variant record"
-    for (const d of refused.slice(0, 2)) expect(d.detail, d.id).toBe(detail)
-    expect(refused[2]?.detail).toBe("a value of the union `WrapSecond` narrowed to its `Has` member has no emission: the member is typed at a variant record of the union `WrapFirst` (a member shared by both unions), which is not the same Lean type as `WrapSecond`'s own variant record")
+    for (const fn of ["byKindData", "kindToTag"]) expect(detailOf(fn), fn).toBe(detail)
+    expect(detailOf("wrapSecondToFirst")).toBe("a value of the union `WrapSecond` narrowed to its `Has` member has no emission: the member is typed at a variant record of the union `WrapFirst` (a member shared by both unions), which is not the same Lean type as `WrapSecond`'s own variant record")
+    // Discriminated by the boolean `success` in the second union: the tag is the boolean literal `true` the first union's
+    // record holds (`heldTag`'s boolean arm), so the refusal names the `true` member.
+    expect(detailOf("bySuccess")).toBe("a value of the union `BySuccess` narrowed to its `true` member has no emission: the member is typed at a variant record of the union `ByTagM` (a member shared by both unions), which is not the same Lean type as `BySuccess`'s own variant record")
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

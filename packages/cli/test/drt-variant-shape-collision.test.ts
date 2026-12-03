@@ -15,7 +15,7 @@ import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
  * (`packages/front/test/fixtures/variant-shape-collision`) is extracted, translated and its oracle BUILT by the real Lean
  * toolchain (a module whose narrowed member is projected on the union value does not build); `runDrt` generates values
  * of each union, passes them to the real TypeScript and to the Lean function, and compares the results. `byKindData`,
- * `kindToTag` and `wrapSecondToFirst` are refused by the translator (TSL-E500, a shared member whose variant records are
+ * `kindToTag`, `wrapSecondToFirst` and `bySuccess` are refused by the translator (TSL-E500, a shared member whose variant records are
  * two Lean types) and are not candidates. */
 
 const REPO = resolve(import.meta.dirname, "../../..")

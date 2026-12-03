@@ -149,3 +149,15 @@ export function wrapSecondToFirst(w: WrapSecond): WrapFirst {
   if (w._tag === "Has") return w
   return { _tag: "Empty" }
 }
+
+// The member shared by declaration, discriminated by `_tag` in the first union and by the BOOLEAN field `success` in the
+// second (a zod-style result sharing a member with a `_tag` union): the narrowed record (the first union's, without
+// `_tag`) holds `success: true` as a field, so the second union's tag is the boolean literal the record holds, and the
+// two variant records are two Lean types: `bySuccess` is refused by the translator (TSL-E500), like `byKindData`.
+export type Mixed = { _tag: "A"; success: true; data: number }
+export type ByTagM = Mixed | { _tag: "B"; success: true; code: number }
+export type BySuccess = Mixed | { _tag: "A"; success: false; note: string }
+
+export function bySuccess(u: BySuccess): number {
+  return u.success ? u.data + 1 : u.note.length
+}

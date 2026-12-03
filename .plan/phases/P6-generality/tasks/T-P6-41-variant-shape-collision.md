@@ -3,7 +3,7 @@ id: T-P6-41
 title: "A narrowed member of a union whose shape equals a variant of an EARLIER union reads as that union's variant: the emitted Lean projects a field of the union itself and does not compile"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf37-impl-T-P6-41
 claimed_at: 2026-12-03T08:56:23Z
 size: M
@@ -117,3 +117,16 @@ of the module is lost with it.
   - [ ] Kill the `heldTag` boolean-arm survivor: add to the fixture a shared-by-declaration member whose second union is discriminated by a BOOLEAN field and the first by `_tag` (e.g. the `Mixed`/`ByTagM`/`BySuccess` probe above, with a narrowing read such as `bySuccess`), assert its TSL-E500 refusal and detail in `packages/translate/test/variant-shape-collision.test.ts` (and the updated function counts in the front test and the refusal list), and show that removing `|| typeof held.value === "boolean"` in `heldTag` fails that test.
   - [ ] File the "Open, not filed" item (1) (a type predicate narrowing a union to an intersection, `u is Extract<…> & Extra`, emits `u.extra` on the union value, Lean `Invalid field`) per PROTOCOL §6 step 5 (a plan commit on `main` under the lock), or name the existing task that covers it; §6.5 says discovered work is filed, not left in the handoff. Items (2) and (3) may stay as notes.
 - Baseline-only: n/a (no full run).
+
+### 2026-12-03T10:40Z · wf37-impl-T-P6-41 · in-progress → review
+- Did (reviewer finding 1, the `heldTag` boolean-arm survivor): fixture `packages/front/test/fixtures/variant-shape-collision/input.ts` gains the reviewer's probe: `Mixed = { _tag: "A"; success: true; data: number }` shared by declaration by `ByTagM` (discriminated by `_tag`) and `BySuccess` (discriminated by the boolean `success`), with `bySuccess` (a narrowing read). The narrowed `u` of `BySuccess` is typed at `ByTagMA` (which keeps `success: true`), so the tag is the boolean `true` the record holds (`heldTag`'s boolean arm), and the two variant records are two Lean types: refused TSL-E500. `packages/translate/test/variant-shape-collision.test.ts`: the refusal list (emitted comments and `translate()` outcomes, now in id order) gains `bySuccess`, its detail is asserted (`… union \`BySuccess\` narrowed to its \`true\` member … union \`ByTagM\` …`), and details are looked up by id. `packages/front/test/variant-shape-collision.test.ts`: 24 functions; `bySuccess`'s receiver is `ByTagMA`, a record holding `success: true`. `packages/cli/test/drt-variant-shape-collision.test.ts`: comment names `bySuccess` among the refused (not a DRT candidate; the oracle still builds the module).
+- Did (reviewer finding 2): filed the "Open" item (1) as **T-P6-42** (a type predicate narrowing a union to an intersection emits a projection on the union value), plan commit 3e3ebdb2 on `main` under the lock (`check-plan --write`, both trackers committed by path, `--check-trackers` → exit 0, lock released by trap). No existing task covered it (`grep` of open `.plan`/`.tasks` tasks for predicate/intersection narrowing). Re-probed before filing with a scratch fixture (deleted): on this branch and with `main`'s `expr.ts`, `rich(u) = isRich(u) ? u.extra + u.data : 0` emits `TsLean.JsNum.add u.extra u.data` on `Union_OutAlt`, Lean `Invalid field extra … Union_OutAlt.extra` (status 1). T-P6-42 depends on T-P6-41 (both touch `expr.ts`). Items (2) and (3) stay notes.
+- Mutation (the survivor): `heldTag` accepts string literals only (`|| typeof held.value === "boolean"` removed) → killed: `variant-shape-collision.test.ts` 3 failed (emitted refusal list, refusal list/detail, `every row agrees with Node`: Lean `Invalid field data … Union_BySuccess.data`); `conversion-point-guard.test.ts` green. Restored.
+- Acceptance:
+  - `npx vitest run packages/translate/test/variant-shape-collision.test.ts` → exit 0, 4 passed
+  - Mutation (reverting the fix): unchanged from the previous entry
+  - `pnpm check` exits 0: deferred to §9 step 5 (no §7 exception; this round changes only test and fixture files)
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` → exit 0 (642 tasks valid on the branch, 3 warnings: two stale trackers by design, T-P2-96/T-P6-33 overlap not mine); `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/conversion-point-guard.test.ts` + the three T-P6-41 tests → exit 0, 5 files, 23 passed.
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 146 files, 2755 passed; `npx vitest run packages/front` → exit 0, 120 files, 7586 passed; `npx vitest run packages/cli` → exit 0, 31 files, 857 passed. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus → each exit 0. Load 22–35 during the runs.
+- Regenerated artifacts: unchanged. Baseline-only: n/a (no full run by the implementer, §7).
+- Next: reviewer: §9 (train).

@@ -41,7 +41,7 @@ describe("a narrowed member shared with an earlier union's variant (T-P6-41)", (
   it("every function of the fixture is extracted", async () => {
     const { outcomes } = await extracted
     const functions = outcomes.filter((o) => o.decl.startsWith("v:"))
-    expect(functions.length).toBe(23)
+    expect(functions.length).toBe(24)
     expect(functions.filter((o) => o.status !== "extracted")).toEqual([])
   })
 
@@ -70,5 +70,8 @@ describe("a narrowed member shared with an earlier union's variant (T-P6-41)", (
     // Discriminated by `kind` in the second union: the first union's record (discriminated by `_tag`) keeps `kind: "x"`.
     expect(receiverTypes(input, "byKindData", "data")).toEqual([{ k: "ref", decl: id("ByTagA") }])
     expect(input.types.find((t) => t.id === id("ByTagA"))).toMatchObject({ k: "record", fields: [{ name: "kind", type: { k: "lit", value: "x" } }, { name: "data" }] })
+    // Discriminated by the boolean `success` in the second union: the first union's record keeps `success: true`.
+    expect(receiverTypes(input, "bySuccess", "data")).toEqual([{ k: "ref", decl: id("ByTagMA") }])
+    expect(input.types.find((t) => t.id === id("ByTagMA"))).toMatchObject({ k: "record", fields: [{ name: "success", type: { k: "lit", value: true } }, { name: "data" }] })
   })
 })
