@@ -3,7 +3,7 @@ id: T-P2-107
 title: "Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf38-impl-T-P2-107
 claimed_at: "2026-12-03T02:46:08Z"
 size: S
@@ -20,7 +20,7 @@ ccr: null
 
 # T-P2-107 — Audit of done mutation areas
 
-> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) ("Areas": done areas are audited by recomputing the full-denominator score).
 
 ## Goal
@@ -153,3 +153,19 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
 - Observation: `adapters/json.ts` alone is 75.00 strict (23 of 100 mutants are only-static). Its area is 94.30, so no follow-up; audit Phase B (T-P2-99, T-P2-100) measures those mutants. The hybrid Phase C re-confirmation is not applied to the verified scores (T-P2-100 does not exist yet); see the README notes.
 - `git diff --stat main...HEAD`: this task file and `.reports/tsl/mutation-audit/README.md`, both inside `touches` (plus the task's own file). No tracker change on the branch.
 - Scratch, not committed: the report copies and the `audit-report.mjs` and `enumerate-check.mjs` scripts are in my private scratch directory.
+
+### 2026-12-03T04:05Z · wf38-rev-T-P2-107 · review → in-progress (changes requested)
+- Verdict: **changes requested** (one finding: a wrong follow-up mapping in the table). Everything else reproduced; see below.
+- §9 step 1: `git diff --stat main...HEAD` = this task file + `.reports/tsl/mutation-audit/README.md`, inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No §7 exception (a)/(b).
+- §9 step 2, acceptance re-run independently (my own scripts in my private scratch dir; data copied from the two wf35 reviewer scratch dirs, sha256 e5d99c8a…10cd1f9 and 898b7ced…dd74ddb5, equal to the README):
+  - T-P2-73 report: counts K 1555 / T 22 (Hit-limit 16 · time 6) / S 45 / NC 10 / I 34 / RE 0 = 1666 → standard 96.63, strict 94.30; per file json 75.00, codec 95.08, convert 95.76. Sources 3/3 and test files 101/101 byte-equal to `git show 1098f9d8:<path>`; instrumenter 10.1.1 enumeration at 1098f9d8: 1666 enumerated, 0 missing, 0 extra. Negative control against `main`: 2 sources + 5 test files differ, 1683 enumerated, 1446 missing / 1429 extra.
+  - T-P2-74 report: K 2178 / T 38 (6 · 32) / S 204 / NC 59 / I 36 / RE 0 = 2515 → standard 89.39, strict 86.84; per file matches the README. Sources 4/4, test files 115/115 byte-equal at fef7b52e; enumeration 2515 / 0 missing / 0 extra.
+  - Note: the reports' `statusReason` is `Hit limit reached (N/M)`, so a prefix match is needed (an exact match gives 0 Hit-limit and strict 93.34 / 86.60).
+  - Handoff-sourced rows checked against the source handoffs: tsir 6642/22/673/263/164 = 7764 (T-P2-63 l.132; Ignored 0 is right: `ignoreStatic` arrived with a671a459, not an ancestor of b85bba8a), 85.55–85.83; type-decls 224/275 = 81.45 (T-P2-65 l.98; a671a459 not an ancestor of 5ea44c76/022a1f48); model-run 2396/2677 = 89.50 (T-P2-71 l.88); names 1204..1239/1574 = 76.49–78.72, cap (1574−280)/1574 = 82.21 (T-P2-75 l.90); emit 2332/2635 = 88.50, reuse 2268/2635 (T-P2-76 l.124–160). All correct.
+  - Follow-up files T-P2-111..115 on main (029d446c): status todo, cold D-15 acceptance, depends_on the audited task + T-P2-95 (T-P2-114 also T-P2-100). `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test' | wc -c` → 0.
+- §9 step 3 probes: the wrong-commit negative controls above (verification is not vacuous); the slice-to-follow-up mapping check below.
+- §9 step 4 cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 642 valid, 1 warning (stale tracker on the branch, by design); `npx vitest run tests/test-tree-purity.test.ts tests/check-plan.test.ts` → 221 passed. Load 6.37.
+- Deviations judged: 1 (data files read from finished reviewers' scratch dirs, verified byte for byte) acceptable; 2 (RuntimeError undetected) matches T-P2-95 Instruction 1; 3 accepted in principle but its mapping is incomplete (finding 1); 4 is an orchestrator matter, recorded.
+- Findings:
+  - [ ] **1. T-P2-72's second slice is not fully covered by the cited follow-ups.** T-P2-72's slice `expr.ts:1218-1241` at c8e281b8 contains `writesLocal` (1218-1220) **and** `thunkList` (1227-1234). An instrumenter 10.1.1 enumeration at c8e281b8 restricted to nodes inside 1218-1241 gives 25 mutants: 12 in `writesLocal`, 13 in `thunkList`. `writesLocal` is in s06 (T-P2-88: `type RecordDecl` up to the line before `thunkList`'s doc comment), but `thunkList` is in s07 (T-P2-89: from `thunkList`'s doc comment to the line before `assertNoNestedOption`'s). So 13 of the 25 mutants are covered by neither T-P2-84 nor T-P2-88. Fix: in the README table row and the handoff, name **T-P2-89** (s07 holds `thunkList`, lines 1242-1249 on main) as a third follow-up of T-P2-72 (it already exists, is todo, depends on T-P2-72 and T-P2-95, and is accepted on a cold strict D-15 run, so no filing is needed), and correct "T-P2-88 (s06 holds `writesLocal`)" so that the row says which slice holds which part of 1218-1241. Also fix the "Follow-up ids" list in the handoff (T-P2-72 → T-P2-84, T-P2-88, T-P2-89).
+- Recorded for the orchestrator (not a finding): deviation 4, add T-P2-111..115 to T-P2-69's `depends_on`.
