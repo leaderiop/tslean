@@ -188,3 +188,15 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
 - Pre-review gate: no `packages/<pkg>/` in the diff and no check-step reads `.reports/tsl/mutation-audit/`, so none applies (as in the earlier entry).
 - Implementer mutations: none applicable (no guard or branch added; a document fix).
 - `git diff --stat main...HEAD`: this task file and `.reports/tsl/mutation-audit/README.md`, inside `touches`; no tracker change.
+
+### 2026-12-03T04:05Z · wf38-rev-T-P2-107 · review (approved (train))
+- Verdict: **approved (train)**. Merge train named by this wave (§9 step 5, §9.1); not a solo exception (no §7 (a)/(b) diff, not an exit task, `priority: normal`).
+- Re-review after changes requested (repeats §9 steps 1 to 4 for the new diff a02e4477):
+  - §9 step 1: `git diff --name-only main...HEAD` → this task file and `.reports/tsl/mutation-audit/README.md`, inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations unchanged from the previous review and judged there (1, 2 acceptable; 3 now complete; 4 recorded for the orchestrator).
+  - Finding 1 verified fixed: `git show c8e281b8:packages/translate/src/expr.ts` → `writesLocal` at 1218, `thunkList` at 1227 (slice 1218-1241 holds only these two functions plus their doc comments); on main `writesLocal` at 1233, `thunkList` at 1242. T-P2-89 title "expr.ts slice s07: `thunkList` … `stringPart`", status todo, `depends_on: [T-P2-72, T-P2-95]`, Instruction 3 a cold strict full-denominator run; T-P2-88 s06 "`RecordDecl` … `truthiness`"; T-P2-84 s02. The README row and the handoff (table row, Follow-up ids, deviation 3) now name T-P2-84, T-P2-88 and T-P2-89 with the correct slice parts. No filing needed.
+  - §9 step 2 acceptance: table and follow-up ids as above (the numeric rows were reproduced in the previous review and the fix does not change them); `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test' | wc -c` → 0.
+  - §9 step 3 probes: the slice-to-function check above (both functions of slice 2 mapped to the slice task holding them on main). No code, so no code mutation applies.
+  - §9 step 4 cheap gates (load 11.02): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → 642 tasks valid, 1 warning (stale tracker on the branch, by design); `npx vitest run tests/test-tree-purity.test.ts tests/check-plan.test.ts` → 2 files, 221 passed.
+- §9 step 5 pre-merge gate: branch already based on main 029d446c (no rebase needed). R4: no regenerated artifact listed. Pre-review gate: no `packages/<pkg>/` in the diff, no check-step reads `.reports/tsl/mutation-audit/`, so none applies; cheap gates green as above.
+- Full gate: not run by the reviewer (merge train, §9.1); the "`pnpm check` exits 0" line is ticked by the train.
+- train: ready
