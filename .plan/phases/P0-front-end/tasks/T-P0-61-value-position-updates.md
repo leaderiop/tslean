@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -131,3 +131,18 @@ T-P0-52 lowers an assignment, `+=`/`-=`/`*=`/`/=`/`%=` and `++`/`--` whose value
 - Load: 1-min 1.5–7 for the gates, 34 at the start of the front suite (an external spike; the suite passed).
 - baseline-only: n/a (no implementer full check, §7).
 - Open: none. Next: fresh reviewer §9 (F1 fix of the 16:40Z entry not yet reviewed).
+
+### 2026-12-03T17:40Z · wf41-rev-T-P0-61 · review → in-progress (changes requested)
+- Scope: second review (after F1), on the branch as rebased by the implementer (base b1fbafeb; `main` is now 000069ec, plan commits only). §9 steps 1–3 for the new diff; steps 4/5 not run (bounce).
+- Step 1 (diff): every changed file is inside `touches` (hardening amendment justified, §6.3); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The `spec/README.md` rebase renumbering (CCR-EL-283 at 1.284 above CCR-EL-284 at 1.283) follows the §8 append-only rule. Deviations 1, 3, 4, 5 stand as accepted by the first review. Deviation 2 ("a logical assignment admits exactly what `x op e` admits") still does NOT hold for every admitted place: see F2.
+- Step 2 (acceptance, re-run): `npx vitest run packages/front/test/lower-stmt.test.ts packages/translate/test/loops.test.ts` → exit 0, 57 passed (real Lean; load 27.8).
+- Step 3 (independent probes; throwaway fixture with the loops tsconfig, `extractTypeValid` → real Lean `#guard` vs a fresh Node run, deleted after):
+  - agree with Node: `o.n ||= 5` returned at a value position (present 3, present 0, absent); `a = (o.n ??= 3)` (present, absent); `o.n ||= 4` inside `if (o.n !== undefined)` (0, 2, absent); `k = k++`; `let a = k, b = k++, c = k`; `const y = ((k = k * 2))`; `const y = k++` in `try`/`finally`; explicit controls `o[k] = o[k] ?? 7` (absent 7, present 3).
+  - refused loudly by unrelated pre-existing paths (not this task): `o.p.n ??= 7` and its explicit control `o.p.n = o.p.n ?? 7` (TSL-E314); `xs[i] ??= 9` (TSL-E314); `r["a"] ??= 9` on a `Record` (TSL-E214); `n?: number | null` (TSL-E103); a union of two record types with `n?` (translator refusal, explicit control refused the same way).
+  - DISAGREE: F2.
+- Reviewer mutations (all killed by `packages/front/test/lower-stmt.test.ts`, 1 failed each): `logicalLeft` key not looked through (`keyNode = left`); the `optional` test inverted; the `read.k !== "field"` guard inverted; the `logic` node's left operand back to `target.read`.
+- Findings:
+  - [ ] **F2 — `??=` / `||=` on an optional property reached through a NON-literal element key still fail the model where Node assigns (F1 is closed only for `o.n` and `o["n"]`).** Repro (loops tsconfig, `exactOptionalPropertyTypes`): `interface Opt { n?: number; m: number }`, `const k = "n"; let o: Opt = present ? { n: x, m: 1 } : { m: 1 }; o[k] ??= 7; return o.n ?? -1` with `(3, false)` → Node 7, Lean `some (Except.error (JsFault.model ModelError.unsupported))`; `const y = (o[k] ||= 7); return y` with `(3, false)` → Node 7, Lean the same model failure. The explicit `o[k] = o[k] ?? 7` gives 7 in Lean, so the logical form admits less than `x ?? e` does. Cause: `logicalLeft` (`packages/front/src/lower/stmt.ts`) takes the symbol at the element access's KEY node; for `o["n"]` that is the property symbol, but for an identifier key it is the `const k` symbol, which has no `optional` fact, so the write-typed read-back is kept (the F1 path). Fix: resolve the PROPERTY symbol, not the key's (e.g. look `read.name` up on the base expression's type through the adapter, or take the symbol of the access expression itself), or refuse TSL-E215 a logical assignment to an element access whose key does not resolve to the property symbol; then add Node-vs-Lean rows in `loops.test.ts` for `o[k] ??= e` and `o[k] ||= e` with `const k = "n"` (field absent and present, statement and value position) and a front test pinning the left operand's `option` type for that key form.
+  - [ ] After the fix: re-run the pre-review gate on the rebased tree (`npx vitest run packages/front`, `npx vitest run packages/translate`, check-steps 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus one at a time), the cheap gates, and a mutation of the new key resolution with its killing test.
+- Load: 1-min 24.5–38 during the review (external load; no test failed).
+- baseline-only: n/a (no full check, bounce).
