@@ -120,3 +120,8 @@ export function byTagData(u: ByTag): number {
 export function byKindData(u: ByKind): number {
   return u.kind === "x" ? u.data + 1 : u.note.length
 }
+
+export function kindToTag(u: ByKind): ByTag {
+  if (u.kind === "x") return u
+  return { _tag: "B", kind: "x", code: u.note.length }
+}

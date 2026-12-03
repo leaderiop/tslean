@@ -616,10 +616,10 @@ export function variantNarrowing(
   const decls = scope.program.facts.types
   const own = variantOf(useType, decls)
   if (own === undefined) return undefined
-  if (own.union.id === declared.id) return { tag: own.tag, asFn: asFnName(scope.lean, declared, own.tag), then: { k: "identity" } }
-  // The tag of the declared union's variant: the other union's tag when both are discriminated by the same field; else
-  // the literal the narrowed record holds in the declared union's tag field (a member discriminated by `_tag` in one
-  // union and by `kind` in the other keeps the other's discriminant as a field of its record).
+  // The tag of the declared union's variant: the variant's own tag when both unions are discriminated by the same field
+  // (the declared union's own variant record among them); else the literal the narrowed record holds in the declared
+  // union's tag field (a member discriminated by `_tag` in one union and by `kind` in the other keeps the other's
+  // discriminant as a field of its record).
   const tag = own.union.tagField === declared.tagField ? own.tag : heldTag(useType, declared.tagField, decls)
   const variant = tag === undefined ? undefined : declared.variants.find((v) => v.tag === tag)
   if (variant === undefined) return undefined

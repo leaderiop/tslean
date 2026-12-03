@@ -37,6 +37,7 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   boolSecondToFirst: { param: "BS", result: "BF" },
   byTagData: { param: "ByTag", result: "num" },
   byKindData: { param: "ByKind", result: "num" },
+  kindToTag: { param: "ByKind", result: "ByTag" },
 }
 
 const OUTCOMES = [{ _tag: "Ok", data: 5 }, { _tag: "Ok", data: -3 }, { _tag: "Err", error: "abc" }]
@@ -62,7 +63,7 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...BOOL_FIRSTS.map((arg) => ({ fn: "boolFirstData", arg })),
   ...BOOL_SECONDS.flatMap((arg) => ["boolSecondData", "boolSecondToFirst"].map((fn) => ({ fn, arg }))),
   ...BY_TAGS.map((arg) => ({ fn: "byTagData", arg })),
-  ...BY_KINDS.map((arg) => ({ fn: "byKindData", arg })),
+  ...BY_KINDS.flatMap((arg) => ["byKindData", "kindToTag"].map((fn) => ({ fn, arg }))),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
