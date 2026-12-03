@@ -3,7 +3,7 @@ id: T-FLOW-37
 title: "No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level)"
 phase: FLOW
 lane: translate
-status: review
+status: in-progress
 owner: wf37-impl-T-FLOW-37
 claimed_at: 2026-12-02T20:37:20Z
 size: S
@@ -216,3 +216,24 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
 - Mutations: F3 adds no guard, branch, refusal or fallback. Probe that the renamed calls are live: `leanModuleAndFile` file suffix `.lean` → `.le` (`lean-names.ts:127`) → killed by "the prefix and identity of a module under a root" (the renamed assertions) and "the module, oracle, codec, external and shapes namespaces and files"; source restored.
 - Tracker diff vs `main`: none. Flakes: none. Deviations: touches amended (§6.3, above). Baseline-only: n/a (no full run).
 - Next: reviewer repeats steps 1-4 on the F3 diff and runs the full gate solo (§7 exception (a), `scripts/check-regeneration.mjs`).
+
+### 2026-12-03T01:45Z · wf37-rev-T-FLOW-37 · review → in-progress (changes requested: T-P2-74 landed, F4 is now blocking)
+- Third review of `bbff0079` (the F3 round), rebased twice while the solo full gate ran: onto `main` @ `71cf695e` (→ `91e13a78`; T-P2-72 and T-P2-80 landed: `expr.ts`, same package) and then onto `main` @ `c5e96a5e` (→ `4b26fbef`; T-P2-74 landed, train wf35-train-5).
+- Step 1: the F3 diff is the rename in `mutation-names-lean-names.test.ts` (import line 14, calls 78-79; both assertions unchanged) plus the handoff. Inside `touches` as amended. The §6.3 amendment is accepted: no claimed, in-progress or review task in either root lists that file. Tracker diff vs `main`: empty on every rebase. F3 is fixed.
+- Step 2 on `bbff0079` (base `74545b2b`) and on `91e13a78`: the three acceptance greps each exited 1. `rg -n moduleIdentity` over the repo (excluding node_modules, .tasks and .plan) → exit 1. `gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical". `expect(`: 5141 vs 5116 on `74545b2b`, then 5165 vs 5140 on `71cf695e`. `check-plan` → exit 0, 636 tasks valid (2 stale-tracker warnings, by design on a branch).
+- Step 3, reviewer probes (each one restored; run against declaration-scope, backward-mode, convert, alias-lens, mutation-convert, names, mutation-names-lean-names and throw-values, plus `gen-corpus-lean --check`):
+  - Q1, function `flows` → empty flows: killed (convert "a library callback argument keeps its arity…", throw-values; corpus differs).
+  - Q2, `postType` join `" × "` → `" "`: killed (backward-mode signature rows).
+  - Q3, outer parentheses dropped from the backward `errName`: killed (backward-mode).
+  - Q4, `leanModuleAndFile` file ignores `root`: killed (mutation-names-lean-names "the prefix and identity of a module under a root", which is one of the renamed assertions; names "names the Lean module and its file").
+  - Q5, backward `returns: true` → `false`: killed (backward-mode).
+  - Q6, `postType`'s `leanType` drops `err: errorType ?? "ε"`: **survived**. The line was moved unchanged from `funs.ts` on `main` (old lines 119-122), so this is an existing gap: no test has a mutated parameter whose type holds a function under a non-`ε` error type. Not a finding against this task.
+- Step 4 on `bbff0079` and `91e13a78`: `pnpm typecheck:packages` → exit 0. `check-front-hygiene` → ok. `check-plan` → exit 0.
+- Step 5 (solo, §7 exception (a)): no full gate finished. I stopped the run on `bbff0079` when `main` moved with `expr.ts` (T-P2-72/T-P2-80; §9 step 3 would have required a re-run). I stopped the run on `91e13a78` when T-P2-74 landed, and the next rebase broke an acceptance criterion (below). Baseline-only: n/a.
+- On the rebased branch `4b26fbef` (base `c5e96a5e`):
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → **exit 0, 1 match**: `packages/translate/test/mutation-stmt-backward.test.ts:119` `({ lean: { local: … }, backward, errName: "(ε × P)" }) as unknown as DeclarationScope` (T-P2-74, `describe("the post-state terms")`, lines 117-131). This is the hand-built partial scope that F4 named. Acceptance criterion 1 fails and D-05 Decision 6 is violated again.
+  - `rg -n "fresh: \("` → exit 1. T-OUT-EXIT pattern → exit 1. `pnpm typecheck:packages` → exit 0.
+- Findings (fix on the rebased branch `4b26fbef`, then back to review):
+  - [ ] **F5 (blocking): hand-built scope from T-P2-74.** Get the scopes of `describe("the post-state terms")` in `packages/translate/test/mutation-stmt-backward.test.ts` from `probeScope` (`test/support/probe-scope.ts`), over a program that declares one backward function (mutated parameters `p` and `my q`, for the mangled tuple row) and one forward function. That means no `DeclarationScope` literal and no `as unknown as DeclarationScope`. Keep the three assertions of "one mutated parameter is its own name…". Keep "a thrown value is encoded at the backward error base, or the forward error type" as two distinguishable checks. The literal's forward case (`backward: null` with `errName: "(ε × P)"`) is a scope `declarationScope` can never produce. Pick a forward function whose `errName` differs from the backward one's `errBase` (for example a declared or opaque thrown type, `TsLean.TslValue`), so an inverted `thrownErrName` branch still fails. Amend `touches` under §6.3 (T-P2-74 is `done`; no other claimed, in-progress or review task lists the file, checked on `c5e96a5e`). Then re-run the three greps (each exit 1), `pnpm typecheck:packages`, `npx vitest run packages/translate` (the whole suite), the `expect(` count vs `main`, and `check-plan`, and record them. Mutate `thrownErrName` (swap its two branches) and `postTerm` (drop the tuple or the mangling) and record what kills each.
+  - [ ] Before setting `status: review`, re-run the three greps on a fresh rebase. Other mutation-run tasks are in flight (wf38: T-P2-94, T-P2-102) and can add test files that build scopes.
+- The code under review (`scope.ts`, `funs.ts`, the probe helpers) is still not wrong on any probe. The next review repeats steps 1-4 on the F5 diff and runs the full gate solo (§7 exception (a)).
