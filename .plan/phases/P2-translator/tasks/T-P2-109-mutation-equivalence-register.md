@@ -3,7 +3,7 @@ id: T-P2-109
 title: "Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf38-impl-T-P2-109
 claimed_at: "2026-12-03T04:56:20Z"
 size: M
@@ -26,7 +26,7 @@ ccr: null
 
 # T-P2-109 — Committed equivalence register
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 10. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check.
 
 ## Goal
@@ -59,7 +59,7 @@ Before D-15, up to 2 % equivalents could be recorded only in a handoff and still
 - [x] tests show a stale entry (enclosing source changed) is ignored
 - [x] tests show a handoff-only equivalent does not change the score
 - [x] tests show more than 2 % registered equivalents in a package fails with the §10 stop message
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -100,3 +100,22 @@ Before D-15, up to 2 % equivalents could be recorded only in a handoff and still
   - step 65: register failures ignored → "consistency mode fails on an invalid register"; all entries instead of applicable → "…ignores a stale one"; share check skipped → "step 65 stops…"; share applied in PR mode → "a PR run scores part of a package…"; void line not printed / printed for every package → "…ignores a stale one" (the second survived first; an assertion that the void line appears once was added, then killed).
 - `git diff --stat main...HEAD`: 8 files, all in touches (plus the task file and the SPAWNING_TESTS line); no tracker edits.
 - Open: none. Next: T-P2-96 consumes `readRegister`/`applicableEntries`/`shareFailure` in its verifier; area tasks propose entries with `node scripts/mutation-equivalents.mjs --pin '<key>' --commit <C>`.
+
+### 2026-12-03T07:20Z · wf38-rev-T-P2-109 · review → done
+- Verdict: **approved (solo)**. `train: solo` (§9 step 5: §7 exception (a), the diff touches `scripts/**`), so the reviewer ran the full gate once and merges.
+- Step 1 (diff): 8 files; all in `touches` plus the task file and one `SPAWNING_TESTS` entry (membership-only, §8). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables met: register committed empty and canonical; loader, validator, `applicable(entry, C)`, the 2 % check with the §10 stop; step 65 and `fullDenominatorScore` use only the applicable entries. Deviations judged: (1) `scripts/mutation-ledger.mjs` untouched: accepted. T-P2-96 is `todo` and its Deliverables already say equivalents come only from this register. (2) The 2 % limit applies only to whole-package runs: accepted. A PR run's denominator is a slice of a package, and the nightly run measures the limit. (3) The Stryker config maps object keys itself: accepted. Killed by R2 below. (4) Applicability judged at HEAD: accepted. (5) No new `// Stryker disable` gate: accepted. `grep -rn "Stryker disable" packages/*/src` → none, and Ignored mutants already count as undetected. (6) SPAWNING_TESTS membership: accepted, and `tests/vitest-projects.test.ts` passes.
+- Step 2 (acceptance, clean branch): `npx vitest run tests/mutation-equivalents.test.ts tests/mutation-gate.test.ts tests/mutation-enumerate.test.ts tests/vitest-projects.test.ts` → 4 files, 100 passed. That run covers the honoured, stale, handoff-only and > 2 % criteria. `node scripts/mutation-equivalents.mjs --check` → exit 0, "0 entries, valid".
+- Step 3 (independent probes): enclosingSource probe with non-ASCII and astral text before the function, CRLF line ends, and an arrow inside a getter → the exact unit text every time, so the TS 7 API positions are UTF-16 offsets that match `String.slice`. CLI `--pin` on a real `packages/translate/src` file at HEAD → a 64-hex value, exit 0; a bare `--pin` → usage, exit 2. Mutations run against tests/mutation-equivalents.test.ts and tests/mutation-gate.test.ts:
+  - R1: 2 % population drops the equivalents (`total` only) → killed ("step 65 stops a whole-package run…")
+  - R2: registerKey swaps mutator and replacement → killed ("a register entry is honoured…", 3 tests)
+  - R9: `getStart` replaced by `node.pos` (leading trivia) → killed ("finds the enclosing function…", 3 tests)
+  - R13: void line printed for every package → killed ("…ignores a stale one")
+  - R14: hash comparison ignored → killed (3 tests)
+  - Survivors (nits, not bounced):
+    - R7: `MethodDeclaration` removed from FUNCTION_KINDS → survived.
+    - R7b: `Constructor`, `GetAccessor` and `SetAccessor` removed → survived. No test pins a mutant inside a class member. Dropping a kind only widens the unit (to the next function out, or the file), so a stale entry can never be honoured; the effect is extra voids. Follow-up: add a class-member case to "finds the enclosing function…".
+    - R10: report column to offset shifted by +1 → survived. AST-node mutants cannot start one character before an inner function and end inside it, so the change has no effect on reachable keys.
+    - R11: the `end < start` guard removed → survived. validateRegister already refuses that location; only `--pin` with an unvalidated key reaches it.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 0 (642 tasks valid, 1 warning: stale tracker on the branch, by design). The task lists no generator, so there is no `--check` to run.
+- Step 5: rebased onto main 7f481a8c (a `.plan/DECISIONS-NEEDED.md` line only). R4: the task lists no regenerated artifact, so nothing was regenerated. Full gate `pnpm check` (detached, worktree, load 7.8 at start) → exit 0, "run-check: all steps passed". Vitest: 3 failed | 14636 passed. The 3 failures are the known `evaluate-decision.differential` tests, and `65-mutation` and `10-plan-lint` are ok. baseline-only: yes.
+- full gate: solo, `pnpm check` exit 0 (baseline-only: yes), which ticks the "`pnpm check` exits 0" acceptance line.
