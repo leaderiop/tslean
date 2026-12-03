@@ -308,6 +308,9 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
     const noConfig = evidenceOf(C1, [cold])
     delete noConfig.runs[0].report.config
     expect(failuresOf(noConfig)[0]).toMatch(/^scope: run cold: the report records no config.mutate/)
+    const noMutate = evidenceOf(C1, [cold])
+    delete noMutate.runs[0].report.config.mutate
+    expect(failuresOf(noMutate)[0]).toMatch(/^scope: run cold: the report records no config.mutate/)
   })
 
   it("enumeration: rejects a report missing a cut-spanning mutant (key set ≠ enumeration)", () => {
