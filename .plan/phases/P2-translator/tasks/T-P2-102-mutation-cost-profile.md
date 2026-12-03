@@ -188,7 +188,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
     the analyse inputs (`time/`, `cpu/summary.json`, `plan/`, `slice/`, `complete/`: about 25 MB, of which `tr-plan/plan.json`
     13 MB) if the owner wants them; your call, record which.
 
-### 2026-12-03T05:00Z · wf38-impl-T-P2-102 · in-progress → review
+### 2026-12-03T04:14Z · wf38-impl-T-P2-102 · in-progress → review
 - Did (the three review findings):
   1. **Collection-time extraction count corrected: 27 front files (not 46), 1 translate file (not 6).** New method script
      `method/collection-extractors.mjs` derives the list from the committed collection summaries with a stated threshold
