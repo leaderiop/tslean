@@ -3,7 +3,7 @@ id: T-P2-96
 title: "Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15)"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf39-impl-T-P2-96
 claimed_at: "2026-12-03T06:44Z"
 size: L
@@ -75,7 +75,7 @@ D-15: a file or package mutation claim comes only from one measurement at one pi
 - [x] check-step 66 verifies a fixture attestation from the ledger branch — `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation`
 - [x] PROTOCOL §8 EV row names the ledger and the cache; `npx vitest run tests/check-plan.test.ts` green
 - [x] DoD row 45 reads "attested at `<sha>`" with a CCR; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Pitfalls
 
@@ -185,3 +185,22 @@ D-15: a file or package mutation claim comes only from one measurement at one pi
   - Every check-step module passed. The run-check table ends "ok" for all 94 steps, including 10-plan-lint, 11-dod-table, 65-mutation and 66-mutation-attestation. baseline-only: yes, once the load flakes re-run green alone. The acceptance line stays unticked for the reviewer's run.
 - `git diff --stat main...HEAD`: the same 15 paths as the previous round, all inside touches (plus the SPAWNING_TESTS membership hunk). No tracker edits.
 - Open: none. A note for T-P2-108: the hash now changes on any commit that touches code, fixtures, spec, scripts, lean or config, by design. Only planning and documentation commits leave an attestation current.
+
+### 2026-12-03T11:45Z · wf39-rev-T-P2-96 · review → done (approved, train: solo)
+- Solo exception: the diff touches `scripts/**` (§7 exception (a)), so the merge train does not apply; the reviewer ran the full gate once and merges alone.
+- Reviewed (§9 step 1): `git diff main...HEAD`, 15 paths, all inside touches plus the SPAWNING_TESTS membership hunk; tracker diff on the branch empty. Fix commit ddb0fc6f read against the previous finding: `inputHash` now hashes every tracked entry at C (path, mode, object id) except `NON_INPUT_PATHS` (planning, docs, CI), keeping the register and every source file. Independent check of the exclusion list: grep over `packages/*/{src,test}` for reads of the excluded paths finds only comments (`catalogue.ts`, `oracle-build.ts`, `valita-instance-id` files), and none of the 19 root scripts the package tests name reads one. The previous recommendation (unresolved test ids, Killed without tests) is implemented in the `source:` clause. Deviation "hash changes on every code/fixture/spec/scripts/lean/config commit" accepted: over-coverage only costs a re-attestation (D-15 decision 2).
+- Acceptance re-run (reviewer, this worktree): `npx vitest run tests/mutation-ledger.test.ts` → 36 passed (load 18, 2 Stryker runs on the machine before start); `node scripts/check-plan.mjs` → exit 0, 643 tasks valid (3 warnings: stale trackers on the branch, spec/README.md append-only overlap with T-P6-33); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (277 registered, 277 cited); `node spec/scripts/check-dod-table.mjs` → 45 rows / 33 step modules agree; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint 11-dod-table 65-mutation 66-mutation-attestation` → all ok; `npx vitest run tests/check-plan.test.ts` → 189 passed.
+- Reviewer mutation probes (independent of N1–N13 and M1–M43; each alone, `tests/mutation-ledger.test.ts`, started with < 3 Stryker runs and load ≤ 24):
+  - R1 `spec/` added to NON_INPUT_PATHS → killed ("covers every tracked path", "no package test … reads")
+  - R2 `fixtures/` added to NON_INPUT_PATHS → killed (3 input-hash tests incl. the real-repo regression)
+  - R4 unresolved-id refusal only when the report has tests → killed ("source: refuses a test id…")
+  - R6 Node version not hashed → killed ("input-hash: refuses a hash…")
+  - R8 object id not hashed → killed (3 input-hash tests)
+  - R3 `killed > 0` → `killed > 1` in the "Killed without tests" refusal → SURVIVED (boundary: no test has exactly one Killed mutant with tests and killedBy/coveredBy stripped). Non-blocking: the unresolved-id refusal catches any stripped report that keeps a killedBy/coveredBy id.
+  - R7 `ts` dropped from `SOURCE_FILE` → SURVIVED (the test pins `.mjs`/`.js` under excluded dirs, and `tests/other.test.ts` is an input anyway). Reachable: 17 tracked `.ts` files sit under excluded dirs today. Non-blocking (the regex is visibly the union of check-lean-seam's and check-extract-callers' SOURCE), but a follow-up should add a `.ts` file under an excluded dir to the "covers every tracked path" test.
+  - R5 package name not hashed → SURVIVED, equivalent: verify recomputes the hash for the evidence's own package and the ledger path is keyed by package, and evidence for another package fails the scope/enumeration clauses first.
+- Cheap gates (rebased tree): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0; `node scripts/mutation-equivalents.mjs --check` → 0 entries, valid. Affected vitest: `npx vitest run tests/mutation-ledger.test.ts tests/mutation-gate.test.ts tests/mutation-enumerate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts tests/run-check-known-failures.test.ts tests/check-plan.test.ts` → 8 files, 364 passed.
+- R4 (regenerated artifacts): none listed in touches; nothing to regenerate.
+- Full gate (§9 step 5, solo): rebased onto main (then onto 3e3ebdb2), `pnpm check` started detached at 1-minute load 16.5 → exit 0. vitest 431 files, 14687 tests, 3 failed = the KNOWN-FAILURE `evaluate-decision.differential` baseline; ratchet "0 unexpected failure(s), 3 known failure(s)"; STEP-SUMMARY 94 steps, "run-check: all steps passed". baseline-only: yes.
+- Main moved after the run by 3e3ebdb2 only (a plan filing: `.plan/TRACKER.md` and a new T-P6-42 task file; no input of this diff). Rebased again; re-ran `node scripts/check-plan.mjs` → 643 valid and `npx vitest run tests/check-plan.test.ts` → 189 passed.
+- Verdict: approved; status done; merged by the reviewer from the primary checkout (§9 step 3 snippet).
