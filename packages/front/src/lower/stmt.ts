@@ -5,7 +5,7 @@ import type { BindingKind, Node, VariableDeclaration, VariableDeclarationList } 
 import type { DiagnosticCode } from "../diagnostics.ts"
 import { mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
-import { bindLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
+import { bindLocal, bug, freshSynthesizedLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerExpr, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
 
@@ -123,11 +123,7 @@ export function lowerStmtList(ctx: LowerContext, statements: readonly Node[]): L
 /** Lower a function-like body (a `Block`). T-P0-08's function lowering and
  * block-bodied lambdas consume this. */
 export function lowerFunctionBody(ctx: LowerContext, body: Node): LoweredStatements {
-  if (body.kind !== SyntaxKind.Block) {
-    const value = lowerExpr(ctx, body)
-    if ("code" in value) return value
-    return [ { k: "return", value } ]
-  }
+  if (body.kind !== SyntaxKind.Block) return lowerReturnValue(ctx, body)
   return lowerBlock(ctx, body)
 }
 
@@ -164,9 +160,7 @@ function lowerStatement(ctx: LowerContext, node: Node): LoweredStatements {
     case SyntaxKind.ReturnStatement: {
       const view = node as unknown as { expression?: Node }
       if (view.expression === undefined) return [ { k: "return", value: null } ]
-      const value = lowerExpr(ctx, view.expression)
-      if ("code" in value) return value
-      return [ { k: "return", value } ]
+      return lowerReturnValue(ctx, view.expression)
     }
     case SyntaxKind.ThrowStatement: {
       // Inside an Effect.gen body a JavaScript exception is a DEFECT (a
@@ -252,7 +246,12 @@ function lowerDeclarationList(ctx: LowerContext, list: Node, node: Node): Lowere
     const type = typeAt(ctx, declView.name)
     let init = null
     if (declView.initializer !== undefined) {
-      const lowered = lowerExpr(ctx, declView.initializer)
+      // An update that is the whole initializer runs before the binding
+      // (T-P0-61): its statements come first, the binding reads its value.
+      const hoisted = lowerUpdateValue(ctx, declView.initializer)
+      if (hoisted !== undefined && "code" in hoisted) return hoisted
+      if (hoisted !== undefined) pushAll(out, hoisted.stmts)
+      const lowered = hoisted?.value ?? lowerExpr(ctx, declView.initializer)
       if ("code" in lowered) return lowered
       init = lowered
     }
@@ -321,14 +320,14 @@ function lowerExpressionAsStatement(ctx: LowerContext, expression: Node): Lowere
   return [ { k: "expr", expr: lowered } ]
 }
 
-/** `x++`, `x--`, `++x`, `--x` whose value is discarded: `x = x + 1` /
- * `x = x - 1` over the checked `JsNum` arithmetic (T-P0-52). JavaScript applies
- * ToNumeric to the old value first; on a number that is the value itself, so
- * the update is exactly the addition (a fraction stays a fraction, NaN stays
- * NaN, ±Infinity stays itself). On anything else ToNumeric converts (a
- * bigint increments as a bigint, an object calls `valueOf`), which the model
- * does not have: refused. `undefined` when `expression` is not an update. */
-function lowerUpdate(ctx: LowerContext, expression: Node): LoweredStatements | undefined {
+/** The place, read-back and operation of `x++`, `x--`, `++x`, `--x`, after
+ * its refusals; `undefined` when `expression` is not an update. JavaScript
+ * applies ToNumeric to the old value first; on a number that is the value
+ * itself, so the update is exactly the addition (a fraction stays a fraction,
+ * NaN stays NaN, ±Infinity stays itself). On anything else ToNumeric converts
+ * (a bigint increments as a bigint, an object calls `valueOf`), which the model
+ * does not have: refused. */
+function stepOf(ctx: LowerContext, expression: Node): { place: Place; read: TsirExpr; op: "add" | "sub"; one: TsirExpr } | Diagnostic | undefined {
   if (expression.kind !== SyntaxKind.PostfixUnaryExpression && expression.kind !== SyntaxKind.PrefixUnaryExpression) return undefined
   const view = expression as unknown as { operator: number; operand: Node }
   if (view.operator !== SyntaxKind.PlusPlusToken && view.operator !== SyntaxKind.MinusMinusToken) return undefined
@@ -342,8 +341,136 @@ function lowerUpdate(ctx: LowerContext, expression: Node): LoweredStatements | u
   // Typed as the checker types the source literal `1`: `k++` lowers to what
   // `k += 1` lowers to.
   const one: TsirExpr = { k: "lit", value: 1, type: { k: "lit", value: 1 }, span: span(ctx, expression) }
-  const op = view.operator === SyntaxKind.PlusPlusToken ? "add" : "sub"
-  return [ { k: "assign", target: rooted.place, value: { k: "num", op, args: [rooted.read, one], type: { k: "num" }, span: span(ctx, expression) } } ]
+  return { place: rooted.place, read: rooted.read, op: view.operator === SyntaxKind.PlusPlusToken ? "add" : "sub", one }
+}
+
+/** `x++`, `x--`, `++x`, `--x` whose value is discarded: `x = x + 1` /
+ * `x = x - 1` over the checked `JsNum` arithmetic (T-P0-52; refusals:
+ * `stepOf`). `undefined` when `expression` is not an update. */
+function lowerUpdate(ctx: LowerContext, expression: Node): LoweredStatements | undefined {
+  const step = stepOf(ctx, expression)
+  if (step === undefined || "code" in step) return step
+  return [ { k: "assign", target: step.place, value: { k: "num", op: step.op, args: [step.read, step.one], type: { k: "num" }, span: span(ctx, expression) } } ]
+}
+
+// --- updates at a value position (T-P0-61) -----------------------------------
+
+/** A value-position update lowered for hoisting: the statements that perform
+ * it, to run before the enclosing statement, and the expression that holds its
+ * value (a read of an immutable synthesized temp). */
+interface HoistedUpdate {
+  readonly stmts: readonly TsirStmt[]
+  readonly value: TsirExpr
+}
+
+/** The base of every synthesized temp's id (`l:upd'`, `context.ts`
+ * `freshSynthesizedLocal`). */
+const TEMP_BASE = "upd"
+
+function skipParentheses(node: Node): Node {
+  let inner = node
+  while (inner.kind === SyntaxKind.ParenthesizedExpression) inner = (inner as unknown as { expression: Node }).expression
+  return inner
+}
+
+/** A temp `let` holding `init`, and a maker of reads of it: every use is its
+ * own node, since a TSIR node stands at one flow position only. */
+function bindTemp(ctx: LowerContext, init: TsirExpr): { readonly binding: TsirStmt; readonly read: () => TsirExpr } {
+  const id = freshSynthesizedLocal(ctx, TEMP_BASE)
+  return {
+    binding: { k: "let", id, name: `${TEMP_BASE}'`, type: init.type, mutable: false, init },
+    read: () => ({ k: "var", ref: id, type: init.type, span: init.span }),
+  }
+}
+
+/** Lower `expression` when it is (inside parentheses) an assignment, a compound
+ * or logical assignment, or `++`/`--` at a position where hoisting it into
+ * statements before the enclosing statement keeps JavaScript's evaluation
+ * order exactly: the CALLER guarantees it is the whole initializer of a
+ * declaration, the whole returned value (or expression body), or the whole
+ * right-hand side of a plain assignment statement, so nothing of the enclosing
+ * statement is evaluated before it (the binding, the return, and a target that
+ * `lowerAssignment` checks). The value is held by a synthesized temp: the OLD
+ * value for a postfix `++`/`--` (`let t = x; x = t + 1`), the NEW value for
+ * every other form (`let t = x + 1; x = t`), so the place is read once and
+ * never re-read after it is written. `undefined` when `expression` is not one
+ * of these forms or its target is not a place `placeOf` admits (the
+ * expression lowering then refuses it, TSL-E215). */
+function lowerUpdateValue(ctx: LowerContext, expression: Node): HoistedUpdate | Diagnostic | undefined {
+  const node = skipParentheses(expression)
+  if (node.kind === SyntaxKind.PostfixUnaryExpression) {
+    const step = stepOf(ctx, node)
+    if (step === undefined || "code" in step) return step
+    const old = bindTemp(ctx, { ...step.read, type: { k: "num" } })
+    const next: TsirExpr = { k: "num", op: step.op, args: [old.read(), step.one], type: { k: "num" }, span: span(ctx, node) }
+    return { stmts: [old.binding, { k: "assign", target: step.place, value: next }], value: old.read() }
+  }
+  let lowered: LoweredStatements | undefined
+  if (node.kind === SyntaxKind.PrefixUnaryExpression) lowered = lowerUpdate(ctx, node)
+  else {
+    const target = assignmentTarget(ctx, node)
+    if (target !== undefined) lowered = lowerAssignment(ctx, node, target)
+  }
+  if (lowered === undefined || isDiagnostic(lowered)) return lowered
+  const last = lowered.at(-1)
+  if (last?.k !== "assign") bug(`a hoisted update at SyntaxKind ${node.kind} did not end in an assignment`)
+  // A chain's inner assignment already left its value in a temp (`a = b = e`:
+  // `let t = e; b = t`), and `b = t` yields `t` itself.
+  if (last.value.k === "var" && isSynthesized(last.value.ref)) return { stmts: lowered, value: { ...last.value } }
+  const value = bindTemp(ctx, last.value)
+  return { stmts: [...lowered.slice(0, -1), value.binding, { k: "assign", target: last.target, value: value.read() }], value: value.read() }
+}
+
+/** A local id the lowering synthesized: `'` is in no source binding's id. */
+function isSynthesized(ref: string): boolean {
+  return ref.includes("'")
+}
+
+/** `return e` (or an expression body `=> e`): an update that is the whole
+ * value runs first, and the temp holding its value is returned (T-P0-61). */
+function lowerReturnValue(ctx: LowerContext, expression: Node): LoweredStatements {
+  const hoisted = lowerUpdateValue(ctx, expression)
+  if (hoisted !== undefined && "code" in hoisted) return hoisted
+  if (hoisted !== undefined) return [...hoisted.stmts, { k: "return", value: hoisted.value }]
+  const value = lowerExpr(ctx, expression)
+  if ("code" in value) return value
+  return [ { k: "return", value } ]
+}
+
+/** The place a plain assignment `target = <update>` writes is evaluated by
+ * JavaScript BEFORE its right-hand side; once the update is hoisted, the
+ * target is evaluated after it. That is the same place only when the update
+ * cannot change what the target names: the target has no element index (an
+ * index expression can read what the update writes, `xs[i] = i++`), and the
+ * update writes no strict prefix of the target's path (`x.n = (x = y)` sets
+ * `n` on the OLD object in JavaScript). A diagnostic otherwise. */
+function refuseReorderedTarget(ctx: LowerContext, node: Node, target: Place, hoisted: readonly TsirStmt[]): Diagnostic | undefined {
+  const reason = "the target of this assignment is evaluated before its right-hand side, and hoisting the update on the right would change what the target names"
+  if (hasIndex(target)) return refuseStmt(ctx, "TSL-E215", node, `${reason} (an element index is evaluated first) — write the update as its own statement before the assignment`)
+  for (const stmt of hoisted) {
+    if (stmt.k === "assign" && isStrictPrefix(stmt.target, target)) {
+      return refuseStmt(ctx, "TSL-E215", node, `${reason} (the update replaces an object the target is reached through) — write the update as its own statement`)
+    }
+  }
+  return undefined
+}
+
+function hasIndex(place: Place): boolean {
+  return place.k === "index" || (place.k === "field" && hasIndex(place.base))
+}
+
+/** `prefix` names an object `place` is reached through (`x` of `x.n`, `x.a` of `x.a.n`). */
+function isStrictPrefix(prefix: Place, place: Place): boolean {
+  if (place.k === "local") return false
+  return samePlace(prefix, place.base) || isStrictPrefix(prefix, place.base)
+}
+
+/** Structural identity of two index-free places (the target has no index, so a
+ * place with one never equals a prefix of it). */
+function samePlace(a: Place, b: Place): boolean {
+  if (a.k === "local") return b.k === "local" && a.local === b.local
+  if (a.k === "field") return b.k === "field" && a.name === b.name && samePlace(a.base, b.base)
+  return false
 }
 
 interface AssignmentTarget {
@@ -351,7 +478,7 @@ interface AssignmentTarget {
   /** The read-back of the assigned place — each level typed and spanned
    * from its own source node — for compound assignment's arithmetic. */
   readonly read: TsirExpr
-  /** The `+=`/`-=`/`*=`/`/=`/`%=` token; null for a plain `=`. */
+  /** The `+=`/`-=`/`*=`/`/=`/`%=` or `&&=`/`||=`/`??=` token; null for a plain `=`. */
   readonly compoundToken: Node | null
   readonly valueNode: Node
 }
@@ -366,7 +493,7 @@ function assignmentTarget(ctx: LowerContext, node: Node): AssignmentTarget | und
   const view = node as unknown as { operatorToken: Node; left: Node; right: Node }
   const op = view.operatorToken.kind
   const isPlain = op === SyntaxKind.EqualsToken
-  const isCompound = op === SyntaxKind.PlusEqualsToken || op === SyntaxKind.MinusEqualsToken || op === SyntaxKind.AsteriskEqualsToken || op === SyntaxKind.SlashEqualsToken || op === SyntaxKind.PercentEqualsToken
+  const isCompound = COMPOUND_OPS.has(op) || LOGICAL_OPS.has(op)
   if (!isPlain && !isCompound) return undefined
   const rooted = placeOf(ctx, view.left)
   if (rooted === undefined) return undefined
@@ -423,10 +550,33 @@ function placeOf(ctx: LowerContext, node: Node): { place: Place; read: TsirExpr 
 /** `node` is the assignment expression itself (never a stand-in: its span and
  * its left operand's type are read). */
 function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget): LoweredStatements {
+  if (target.compoundToken === null) {
+    // `a = <update>` (a chain `a = b = e` included): the update is the whole
+    // right-hand side, hoisted before the write when the target cannot change
+    // under it (T-P0-61). The right side of a compound or logical assignment is
+    // evaluated AFTER the place is read, so it is never hoisted.
+    const hoisted = lowerUpdateValue(ctx, target.valueNode)
+    if (hoisted !== undefined && "code" in hoisted) return hoisted
+    if (hoisted !== undefined) {
+      const refusal = refuseReorderedTarget(ctx, node, target.place, hoisted.stmts)
+      if (refusal !== undefined) return refusal
+      return [...hoisted.stmts, { k: "assign", target: target.place, value: hoisted.value }]
+    }
+  }
   const loweredValue = lowerExpr(ctx, target.valueNode)
   if ("code" in loweredValue) return loweredValue
   if (target.compoundToken === null) {
     return [ { k: "assign", target: target.place, value: loweredValue } ]
+  }
+  // `x &&= e`, `x ||= e`, `x ??= e` (T-P0-61) are `x = x && e`, `x = x || e`,
+  // `x = x ?? e`: the `logic` node evaluates `e` only when the left operand
+  // does not decide the value (ECMA-262 §13.15.2), and on a place that keeps
+  // its value the write of that value back is no change (a local, or a field
+  // or element path rooted at one: no setter runs in the model). The model's
+  // truthiness is exactly the one `x || e` has, so these admit what it admits.
+  const logical = LOGICAL_OPS.get(target.compoundToken.kind)
+  if (logical !== undefined) {
+    return [ { k: "assign", target: target.place, value: { k: "logic", op: logical, l: target.read, r: loweredValue, type: typeAt(ctx, node), span: span(ctx, node) } } ]
   }
   // Compound assignment desugars to a read-back of the place plus the
   // operation: `x += e` is `x = x + e`. String `+=` concatenates instead of
@@ -460,6 +610,13 @@ const COMPOUND_OPS: ReadonlyMap<number, "add" | "sub" | "mul" | "div" | "mod"> =
   [SyntaxKind.AsteriskEqualsToken, "mul"],
   [SyntaxKind.SlashEqualsToken, "div"],
   [SyntaxKind.PercentEqualsToken, "mod"],
+])
+
+/** The `logic` operation of each logical assignment (`x op= e` is `x = x op e`). */
+const LOGICAL_OPS: ReadonlyMap<number, "and" | "or" | "nullish"> = new Map([
+  [SyntaxKind.AmpersandAmpersandEqualsToken, "and"],
+  [SyntaxKind.BarBarEqualsToken, "or"],
+  [SyntaxKind.QuestionQuestionEqualsToken, "nullish"],
 ])
 
 /** A `number` or a number literal type (the type of `1`). */
@@ -724,12 +881,16 @@ function lowerForLoop(ctx: LowerContext, node: Node): LoweredStatements {
   // The head's bindings scope over the condition, the update and the body.
   return inLoop(ctx, label, () => withLocalScope(ctx, (): LoweredStatements => {
     const init: TsirStmt[] = []
+    let before: readonly TsirStmt[] = []
     if (view.initializer !== undefined) {
       const loweredInit = view.initializer.kind === SyntaxKind.VariableDeclarationList
         ? lowerDeclarationList(ctx, view.initializer, view.initializer)
         : lowerExpressionAsStatement(ctx, view.initializer)
       if (isDiagnostic(loweredInit)) return loweredInit
-      for (const statement of loweredInit) init.push(statement)
+      const split = splitHoistedInit(ctx, view.initializer, loweredInit)
+      if ("code" in split) return split
+      before = split.before
+      for (const statement of split.init) init.push(statement)
     }
     let cond: TsirExpr | null = null
     if (view.condition !== undefined) {
@@ -745,8 +906,31 @@ function lowerForLoop(ctx: LowerContext, node: Node): LoweredStatements {
     }
     const body = lowerBody(ctx, view.statement)
     if (isDiagnostic(body)) return body
-    return [ { k: "loop", kind: "for", init, cond, update, body, label } ]
+    return [ ...before, { k: "loop", kind: "for", init, cond, update, body, label } ]
   }))
+}
+
+/** A `for` initialiser that hoisted an update (T-P0-61) holds the update's
+ * temps and assignments, among the declarator `let`s of a declaration list. The
+ * translator runs a loop `init`'s assignments before its `let`s (an initialiser
+ * is either declarations or expressions in JavaScript), so a temp would be read
+ * before it is bound. The initialiser runs once, before the first test: the
+ * statements up to the last hoisted assignment run unchanged just before the
+ * loop, and the `let`s after it stay in `init`, scoped by the loop. That moves
+ * no source binding out of the loop only when every binding before that
+ * assignment is a temp: an update in the FIRST declarator (`for (let i = k++,
+ * j = 0; …)`), or in an expression initialiser. A source binding before it
+ * (`for (let j = 0, i = k++; …)`) would leave the loop's scope (and its
+ * per-iteration copies), so that form is refused. An initialiser that hoisted
+ * nothing is unchanged. */
+function splitHoistedInit(ctx: LowerContext, initializer: Node, lowered: readonly TsirStmt[]): { readonly before: readonly TsirStmt[]; readonly init: readonly TsirStmt[] } | Diagnostic {
+  if (!lowered.some((stmt) => stmt.k === "let" && isSynthesized(String(stmt.id)))) return { before: [], init: lowered }
+  const last = lowered.findLastIndex((stmt) => stmt.k !== "let")
+  const before = lowered.slice(0, last + 1)
+  if (before.some((stmt) => stmt.k === "let" && !isSynthesized(String(stmt.id)))) {
+    return refuseStmt(ctx, "TSL-E215", initializer, "an update in a later declarator of a `for` initialiser: only one in the first declarator is hoisted before the loop — write the update before the loop")
+  }
+  return { before, init: lowered.slice(last + 1) }
 }
 
 function lowerWhile(ctx: LowerContext, node: Node): LoweredStatements {

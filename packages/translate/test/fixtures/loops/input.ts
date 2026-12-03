@@ -453,3 +453,141 @@ export const caseThrow = (k: number): number => {
   }
   return r
 }
+
+// --- T-P0-61: updates at a value position -------------------------------------
+
+/** Postfix yields the old value, prefix the new one; each update is the whole
+ * initializer of its declaration. */
+export const postPre = (x: number): number[] => {
+  let k = x
+  const a = k++
+  const b = ++k
+  const c = k--
+  const d = --k
+  return [a, b, c, d, k]
+}
+
+/** `return k++` returns the old value, `return ++k` the new one. */
+export const returnPost = (x: number): number => {
+  let k = x
+  return k++
+}
+
+export const returnPre = (x: number): number => {
+  let k = x
+  return ++k
+}
+
+interface Counter {
+  n: number
+}
+
+/** A field path (of an unaliased `let` record, T-P0-48): the update writes the
+ * field, the declaration gets its value. */
+export const fieldPost = (x: number): number[] => {
+  let o: Counter = { n: x }
+  const a = o.n++
+  const b = (o.n *= 2)
+  return [a, b, o.n]
+}
+
+/** Compound assignments at a value position yield the new value. */
+export const compoundValue = (x: number): number[] => {
+  let k = x
+  const a = (k += 2)
+  const b = (k -= 1)
+  const c = (k *= 3)
+  const d = (k /= 2)
+  const e = (k %= 4)
+  return [a, b, c, d, e, k]
+}
+
+/** A chain `a = b = e`: `b = e` is the whole right-hand side of `a = …`. */
+export const chain = (x: number): number[] => {
+  let a = 0
+  let b = 0
+  let c = 0
+  a = b = c = x + 1
+  return [a, b, c]
+}
+
+/** An expression body that is an assignment returns the assigned value. */
+export const setParam = (x: number): number => (x += 10)
+
+/** A `for` initialiser whose initializer is an update. */
+export const forInitUpdate = (x: number): number => {
+  let k = x
+  let s = 0
+  for (let i = k++; i < x + 3; i++) {
+    s += i
+  }
+  return s + k
+}
+
+function failNum(): number {
+  throw { _tag: "Zero" } as Zero
+}
+
+function failBool(): boolean {
+  throw { _tag: "Zero" } as Zero
+}
+
+/** `??=` assigns only when the place is nullish, and evaluates its right side
+ * only then (`failNum` throws when reached). */
+export const nullishAssign = (x: number): number[] => {
+  // Not named `v`: the `??` emission's match arm binds `v`, which shadows a
+  // mutable local of that name (a translator gap filed by T-P0-61).
+  let got: number | undefined = x > 0 ? x : undefined
+  got ??= failNum()
+  let u: number | undefined = x > 1 ? 1 : undefined
+  const w = (u ??= x * 2)
+  return [got, w, u]
+}
+
+/** `||=` / `&&=` on booleans, as statements and at a value position; the right
+ * side runs only when it decides the value. */
+export const boolAssign = (p: boolean, q: boolean): boolean[] => {
+  let a = p
+  a ||= q
+  let b = p
+  b &&= q
+  let c = p
+  const d = (c ||= !q)
+  let e = q
+  const f = (e &&= p)
+  return [a, b, c, d, e, f]
+}
+
+export const orShort = (p: boolean): boolean => {
+  let a = p
+  a ||= failBool()
+  let b = !p
+  b &&= failBool()
+  return a && !b
+}
+
+/** `||=` on a number: 0 and NaN are falsy. */
+export const numOr = (x: number): number => {
+  let n = x
+  const m = (n ||= 5)
+  return n + m
+}
+
+/** `+=` on a string at a value position concatenates. */
+export const strAppend = (p: boolean): number => {
+  let s = p ? "x" : "y"
+  const t = (s += "ab")
+  return t === "xab" && s === "xab" ? 1 : 0
+}
+
+/** A module function spelled like the temps' base (`upd`): the temp `upd'`
+ * captures no reference to it. */
+function upd(x: number): number {
+  return x * 2
+}
+
+export const tempHygiene = (x: number): number => {
+  let k = x
+  const a = k++
+  return upd(a) + k
+}

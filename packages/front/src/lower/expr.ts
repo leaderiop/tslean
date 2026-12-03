@@ -120,7 +120,7 @@ export function lowerExpr(ctx: LowerContext, node: Node): Lowered {
     case SyntaxKind.PrefixUnaryExpression:
       return lowerPrefixUnary(ctx, node)
     case SyntaxKind.PostfixUnaryExpression:
-      return refuseExpr(ctx, "TSL-E215", node, "postfix update desugars at statement level")
+      return refuseExpr(ctx, "TSL-E215", node, "`++`/`--` whose value is used here: " + VALUE_POSITION)
     case SyntaxKind.ConditionalExpression:
       return lowerConditional(ctx, node)
     case OBJECT_LITERAL_EXPRESSION: // runtime value of SyntaxKind.ObjectLiteralExpression (the unstable declaration disagrees)
@@ -1124,6 +1124,9 @@ function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", 
  * comparisons become `num` relations; strict equality keeps operand types
  * only primitive-typed operands pass (R-Identity, TSL-E303). Loose equality
  * refuses. */
+/** Where an update's value may be used (`stmt.ts` `lowerUpdateValue`). */
+const VALUE_POSITION = "only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
+
 function lowerBinary(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as {
     operatorToken: { kind: SyntaxKind }
@@ -1206,10 +1209,15 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
       operator === SyntaxKind.BarBarToken ? "or" : "nullish"
     return { k: "logic", op, l, r, type, span: ctxSpan(ctx, node) }
   }
+  if (operator === SyntaxKind.AsteriskAsteriskEqualsToken) {
+    return refuseExpr(ctx, "TSL-E215", node, "`**=` needs `**`, which has no operation in the model (T-P0-62) — compute the power with an explicit loop or a helper")
+  }
   if (operator === SyntaxKind.EqualsToken || operator === SyntaxKind.PlusEqualsToken ||
       operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
-      operator === SyntaxKind.SlashEqualsToken || operator === SyntaxKind.PercentEqualsToken) {
-    return refuseExpr(ctx, "TSL-E215", node, "assignment desugars at statement level")
+      operator === SyntaxKind.SlashEqualsToken || operator === SyntaxKind.PercentEqualsToken ||
+      operator === SyntaxKind.AmpersandAmpersandEqualsToken || operator === SyntaxKind.BarBarEqualsToken ||
+      operator === SyntaxKind.QuestionQuestionEqualsToken) {
+    return refuseExpr(ctx, "TSL-E215", node, "an assignment whose target is not a local or a field or element path rooted at one, or whose value is used here: " + VALUE_POSITION)
   }
   return refuseExpr(ctx, "TSL-E214", node, `unsupported binary operator (SyntaxKind ${operator})`)
 }
@@ -1302,7 +1310,7 @@ function lowerPrefixUnary(ctx: LowerContext, node: Node): Lowered {
     return { k: "not", arg: operand, type, span: ctxSpan(ctx, node) }
   }
   if (view.operator === SyntaxKind.PlusPlusToken || view.operator === SyntaxKind.MinusMinusToken) {
-    return refuseExpr(ctx, "TSL-E215", node, "prefix update desugars at statement level")
+    return refuseExpr(ctx, "TSL-E215", node, "`++`/`--` whose value is used here: " + VALUE_POSITION)
   }
   if (view.operator === SyntaxKind.VoidKeyword) {
     return refuseExpr(ctx, "TSL-E203", node, "void operator")

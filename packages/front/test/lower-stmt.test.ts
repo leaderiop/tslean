@@ -399,3 +399,158 @@ describe("T-P0-52 updates, labels and case terminators", () => {
     })
   })
 })
+
+/** T-P0-61: an assignment, compound or logical assignment, or `++`/`--` that is
+ * the WHOLE initializer, returned value (or expression body) or right-hand side
+ * of a plain assignment statement is hoisted before its statement: its value is
+ * held by a synthesized `let` (`l:upd'`, a name no source binding spells), so
+ * JavaScript's evaluation order is kept. Any other value position, `**=`, and a
+ * target the update could change before it is written stay TSL-E215. */
+describe("T-P0-61 updates at a value position", () => {
+  const K = { k: "local", local: "l:k" }
+  const T = "l:upd'"
+  const tmp = { k: "var", ref: T }
+
+  it("postfix: the temp holds the OLD value, the place takes temp + 1, the declaration reads the temp", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("valuePost"))
+      expect(stmts.slice(1, 4)).toMatchObject([
+        { k: "let", id: T, name: "upd'", mutable: false, type: { k: "num" }, init: { k: "var", ref: "l:k" } },
+        { k: "assign", target: K, value: { k: "num", op: "add", args: [tmp, { k: "lit", value: 1 }] } },
+        { k: "let", id: "l:a", name: "a", init: tmp },
+      ])
+      expect(stmts).toHaveLength(5)
+    })
+  })
+
+  it("prefix: the temp holds the NEW value, written to the place and returned", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      expect(asStmts(lowerBodyOf("valuePre")).slice(1)).toMatchObject([
+        { k: "let", id: T, init: { k: "num", op: "add", args: [{ k: "var", ref: "l:k" }, { k: "lit", value: 1 }] } },
+        { k: "assign", target: K, value: tmp },
+        { k: "return", value: tmp },
+      ])
+    })
+  })
+
+  it("a compound assignment on a field path yields its new value", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const field = { k: "field", base: { k: "local", local: "l:o" }, name: "n" }
+      expect(asStmts(lowerBodyOf("valueCompound"))).toMatchObject([
+        { k: "let", id: T, init: { k: "num", op: "mul", args: [{ k: "field", name: "n" }, { k: "lit", value: 2 }] } },
+        { k: "assign", target: field, value: tmp },
+        { k: "let", id: "l:a", init: tmp },
+        { k: "return" },
+      ])
+    })
+  })
+
+  it("a chain `a = b = n` writes the inner target first, both from one temp (locals and field paths)", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      expect(asStmts(lowerBodyOf("chainAssign")).slice(2, 5)).toMatchObject([
+        { k: "let", id: T, init: { k: "var", ref: "l:n" } },
+        { k: "assign", target: { k: "local", local: "l:b" }, value: tmp },
+        { k: "assign", target: { k: "local", local: "l:a" }, value: tmp },
+      ])
+      const o = { k: "local", local: "l:o" }
+      expect(asStmts(lowerBodyOf("fieldChain")).slice(0, 3)).toMatchObject([
+        { k: "let", id: T, init: { k: "var", ref: "l:n" } },
+        { k: "assign", target: { k: "field", base: o, name: "q" }, value: tmp },
+        { k: "assign", target: { k: "field", base: o, name: "p" }, value: tmp },
+      ])
+    })
+  })
+
+  it("an expression body that is an assignment returns the assigned value", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      expect(asStmts(lowerBodyOf("exprBodyAssign"))).toMatchObject([
+        { k: "let", id: T, init: { k: "num", op: "mul" } },
+        { k: "assign", target: { k: "local", local: "l:n" }, value: tmp },
+        { k: "return", value: tmp },
+      ])
+    })
+  })
+
+  it("`??=`, `||=`, `&&=` are `x = x ?? e` / `x || e` / `x && e` (the `logic` node short-circuits), as statements and values", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("logicalStmts"))
+      const A = { k: "local", local: "l:a" }
+      expect(stmts.filter((s) => s.k === "assign").slice(0, 3)).toMatchObject([
+        { target: { k: "local", local: "l:v" }, value: { k: "logic", op: "nullish", l: { k: "var", ref: "l:v" }, r: { k: "lit", value: 3 } } },
+        { target: A, value: { k: "logic", op: "or", l: { k: "var", ref: "l:a" }, r: { k: "var", ref: "l:q" } } },
+        { target: { k: "local", local: "l:b" }, value: { k: "logic", op: "and", l: { k: "var", ref: "l:b" }, r: { k: "var", ref: "l:q" } } },
+      ])
+      const at = stmts.findIndex((s) => s.k === "let" && s.id === T)
+      expect(stmts.slice(at, at + 3)).toMatchObject([
+        { k: "let", init: { k: "logic", op: "or", l: { k: "var", ref: "l:a" }, r: { k: "var", ref: "l:b" } } },
+        { k: "assign", target: A, value: tmp },
+        { k: "let", id: "l:c", init: tmp },
+      ])
+    })
+  })
+
+  it("refuses an update that is an operand, a loop test, the right side of a compound assignment, or under an operator (TSL-E215)", async () => {
+    for (const name of ["operandUpdate", "whileUpdate", "compoundRhsUpdate", "returnUpdateOperand"]) {
+      await refusalFixture((r) => expect(r.code, name).toBe("TSL-E215"), name)
+    }
+  })
+
+  it("refuses a plain assignment whose target JavaScript evaluates before the update could change it: an index, or a path through the written local (TSL-E215)", async () => {
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E215")
+      expect(r.message).toMatch(/evaluat/)
+    }, "indexTargetUpdate")
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E215")
+      expect(r.message).toMatch(/evaluat/)
+    }, "rootOverwrite")
+  })
+
+  it("`**=` stays TSL-E215 (it needs `**`, T-P0-62); ToNumeric of a bigint at a value position stays TSL-E215", async () => {
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E215")
+      expect(r.message).toMatch(/\*\*=/)
+    }, "powerAssign")
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E215")
+      expect(r.message).toMatch(/ToNumeric/)
+    }, "bigintValue")
+  })
+})
+
+describe("T-P0-61 updates in a `for` initialiser", () => {
+  const T = "l:upd'"
+
+  it("an update in the first declarator (or an expression initialiser) runs just before the loop; the declarators stay in `init`", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("forFirstDeclarator"))
+      expect(stmts.slice(2, 5)).toMatchObject([
+        { k: "let", id: T, init: { k: "var", ref: "l:k" } },
+        { k: "assign", target: { k: "local", local: "l:k" } },
+        { k: "loop", kind: "for", init: [{ k: "let", id: "l:i", init: { k: "var", ref: T } }, { k: "let", id: "l:j" }] },
+      ])
+      const expr = asStmts(lowerBodyOf("forExprInit"))
+      expect(expr.slice(2, 6)).toMatchObject([
+        { k: "let", id: T, init: { k: "var", ref: "l:n" } },
+        { k: "assign", target: { k: "local", local: "l:b" } },
+        { k: "assign", target: { k: "local", local: "l:a" } },
+        { k: "loop", kind: "for", init: [] },
+      ])
+    })
+  })
+
+  it("an initialiser that hoists nothing keeps its assignments in `init`", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("forAssignInit"))
+      expect(stmts.map((s) => s.k)).toEqual(["let", "loop", "return"])
+      expect(stmts[1]).toMatchObject({ k: "loop", init: [{ k: "assign", target: { k: "local", local: "l:i" } }] })
+    })
+  })
+
+  it("refuses an update in a later declarator: hoisting it would move the earlier binding out of the loop (TSL-E215)", async () => {
+    await refusalFixture((r) => {
+      expect(r.code).toBe("TSL-E215")
+      expect(r.message).toMatch(/later declarator/)
+    }, "forLaterDeclarator")
+  })
+})

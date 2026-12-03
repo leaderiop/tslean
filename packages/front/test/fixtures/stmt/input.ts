@@ -382,3 +382,127 @@ export const switchBreakNoLoop = (k: number): number => {
   }
   return r
 }
+
+// --- T-P0-61: updates at a value position --------------------------------------
+
+export const valuePost = (n: number): number => {
+  let k = n
+  const a = k++
+  return a + k
+}
+
+export const valuePre = (n: number): number => {
+  let k = n
+  return ++k
+}
+
+export const valueCompound = (o: { n: number }): number => {
+  const a = (o.n *= 2)
+  return a
+}
+
+export const chainAssign = (n: number): number => {
+  let a = 0
+  let b = 0
+  a = b = n
+  return a + b
+}
+
+export const fieldChain = (o: { p: number; q: number }, n: number): number => {
+  o.p = o.q = n
+  return o.p
+}
+
+export const exprBodyAssign = (n: number): number => (n *= 2)
+
+export const logicalStmts = (n: number | undefined, p: boolean, q: boolean): boolean => {
+  let v = n
+  v ??= 3
+  let a = p
+  a ||= q
+  let b = p
+  b &&= q
+  const c = (a ||= b)
+  return c && v > 0
+}
+
+export const operandUpdate = (n: number): number => {
+  let k = n
+  const y = k + k++
+  return y
+}
+
+export const whileUpdate = (n: number): number => {
+  let k = n
+  while ((k -= 1) > 0) {
+    k = k - 0
+  }
+  return k
+}
+
+export const compoundRhsUpdate = (n: number): number => {
+  let y = n
+  let k = n
+  y += k++
+  return y + k
+}
+
+export const powerAssign = (n: number): number => {
+  let k = n
+  k **= 2
+  return k
+}
+
+export const bigintValue = (n: bigint): bigint => {
+  let k = n
+  const y = (k += 1n)
+  return y
+}
+
+export const indexTargetUpdate = (xs: number[], n: number): number => {
+  let i = 0
+  xs[i] = i++
+  return n + i
+}
+
+interface Cell {
+  n: Cell | number
+}
+
+export const rootOverwrite = (a: Cell, b: Cell): Cell => {
+  let x = a
+  x.n = (x = b)
+  return x
+}
+
+export const returnUpdateOperand = (n: number): number => {
+  let k = n
+  return (k++) * 2
+}
+
+export const forFirstDeclarator = (n: number): number => {
+  let k = n
+  let s = 0
+  for (let i = k++, j = 0; i < n + 2; i++) s += i + j
+  return s + k
+}
+
+export const forExprInit = (n: number): number => {
+  let a = 0
+  let b = 0
+  for (a = b = n; a < n + 2; a++) b += a
+  return a + b
+}
+
+export const forLaterDeclarator = (n: number): number => {
+  let k = n
+  let s = 0
+  for (let j = 0, i = k++; i < n + 2; i++) s += i + j
+  return s + k
+}
+
+export const forAssignInit = (n: number): number => {
+  let i = 0
+  for (i = 1; i < n; i++) i += 0
+  return i
+}
