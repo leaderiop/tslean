@@ -3,7 +3,7 @@ id: T-P2-87
 title: "Translate Stryker raise, expr.ts slice s05: `emitExprInner` arms from `spreadUpdate` to its end ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf40-impl-T-P2-87
 claimed_at: "2026-12-03T06:52:04Z"
 size: M
