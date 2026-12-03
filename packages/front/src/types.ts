@@ -1228,12 +1228,13 @@ function propertyNameOf(adapter: CheckerAdapter, name: Node): string {
 }
 
 /** The declarations whose name is a type-naming site of `mapType`'s alias
- * lookup: an alias or an interface names itself, and a Schema constant names
- * the alias of its decoded type (T-P1-17). */
+ * lookup: an alias or an interface names itself. A variable's name names a
+ * value, which is mapped by its checker type: a Schema constant `X` beside
+ * `type X = typeof X.Type` (T-P1-17) as much as a `const T = 3` beside
+ * `type T`. */
 const ALIAS_NAMING_DECLARATIONS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.TypeAliasDeclaration,
   SyntaxKind.InterfaceDeclaration,
-  SyntaxKind.VariableDeclaration,
 ])
 
 /** Whether `at` names a type, so its text may key the alias lookup (T-P2-78):
@@ -1480,21 +1481,19 @@ export function mapType(
   // the alias declaration carries the alias name as plain text, keying the
   // expansion map collectTypeDecls filled in (the branded type handle hides
   // every relation, and node-handle symbols go stale after collection).
-  // Only a site that names a type is read this way (T-P2-78): the text of a
+  let referenceName = propertyNameOf(ctx.adapter, at)
+  if (referenceName === "") {
+    // Some acquisition paths hand back handles whose `text` is not served
+    // (schema-wrapped types): the source text is the stable fallback for
+    // the alias-name lookup only (T-P1-17).
+    referenceName = certain(() => adapter.nodeText(at)).trim()
+  }
+  // Only a site that names a type keys the lookup (T-P2-78): the text of a
   // literal is its value and that of an expression its own spelling, so `"x"`
   // or a parameter `T` read beside `type x`/`type T` took the alias.
-  if (namesAType(adapter, at)) {
-    let referenceName = propertyNameOf(ctx.adapter, at)
-    if (referenceName === "") {
-      // Some acquisition paths hand back handles whose `text` is not served
-      // (schema-wrapped types): the source text is the stable fallback for
-      // the alias-name lookup only (T-P1-17).
-      referenceName = certain(() => adapter.nodeText(at)).trim()
-    }
-    if (referenceName !== "") {
-      const aliased = caches(ctx).aliases.get(referenceName)
-      if (aliased !== undefined) return aliased
-    }
+  if (referenceName !== "" && namesAType(adapter, at)) {
+    const aliased = caches(ctx).aliases.get(referenceName)
+    if (aliased !== undefined) return aliased
   }
 
   // The checker gives an error type the `any` bit too: both refuse as `any` (ADR-EL-006 clause (d)), naming the origin.

@@ -15,3 +15,7 @@ export const kindOf = (n: number): string => mk(n).kind
 export type T = { readonly q: number }
 export const useT = (T: number): number => T + 1
 export const pickT = (T: number, s: string): string => (T > 0 ? s : "T")
+export const viaLocal = (T: number): number => {
+  const v = T
+  return v + 1
+}

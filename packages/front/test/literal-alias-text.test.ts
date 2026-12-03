@@ -20,7 +20,7 @@ import { HEADER, REPO, lean, moduleText } from "../../translate/test/support/lea
 
 const DIR = "packages/front/test/fixtures/literal-alias-text"
 const INPUT = `${DIR}/input.ts`
-const FUNCTIONS = ["g", "tpl", "ret", "mk", "kindOf", "useT", "pickT"] as const
+const FUNCTIONS = ["g", "tpl", "ret", "mk", "kindOf", "useT", "pickT", "viaLocal"] as const
 
 async function fixture() {
   const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: REPO })
@@ -61,6 +61,8 @@ describe("a literal or expression named like a type alias is typed by itself (T-
     const { sites } = await fixture()
     expect(sites("useT")).toEqual([`16:44 "l:T" {"k":"num"}`, `16:48 1 {"k":"lit","value":1}`])
     expect(sites("pickT").filter((s) => s.includes(`"l:T"`) || s.includes(`"T"`))).toEqual([`17:57 "l:T" {"k":"num"}`, `17:69 "T" {"k":"lit","value":"T"}`])
+    // A declarator's initializer is not its name: `const v = T` reads the number.
+    expect(sites("viaLocal")).toEqual([`19:13 "l:T" {"k":"num"}`, `20:10 "l:v" {"k":"num"}`, `20:14 1 {"k":"lit","value":1}`])
   })
 
   it("the alias references themselves still resolve to the alias", async () => {
@@ -89,6 +91,7 @@ describe("a literal or expression named like a type alias is typed by itself (T-
       guard(`ret(${n})`, `(${ns}.ret (ε := Empty) ${num(n)})`, call.ret!(n))
       guard(`kindOf(${n})`, `(${ns}.kindOf (ε := Empty) ${num(n)})`, call.kindOf!(n))
       guard(`useT(${n})`, `(${ns}.useT (ε := Empty) ${num(n)})`, call.useT!(n))
+      guard(`viaLocal(${n})`, `(${ns}.viaLocal (ε := Empty) ${num(n)})`, call.viaLocal!(n))
       guard(`pickT(${n}, "s")`, `(${ns}.pickT (ε := Empty) ${num(n)} ${jsStringTerm("s")})`, call.pickT!(n, "s"))
     }
     // `mk` itself: its kind is read back through `kindOf` above, and its result
@@ -97,6 +100,7 @@ describe("a literal or expression named like a type alias is typed by itself (T-
       const kind = (call.mk!(n) as { readonly kind: string }).kind
       guards.push(`-- mk(${n}).kind — Node: ${JSON.stringify(kind)}\n#guard (match (${ns}.mk (ε := Empty) ${num(n)}).run with | some (.ok (.${MK_VARIANT[kind]!} _)) => true | _ => false)`)
     }
+    expect(guards.length).toBe(4 * 2 + 4 * 5 + 2)
     const emitted = moduleText(module).join("\n")
     expect(emitted).not.toMatch(/TSL-E5\d\d/)
     const result = await lean(`${HEADER([module])}\n${emitted}\n${guards.join("\n")}\n`)
