@@ -3,7 +3,7 @@ id: T-P2-107
 title: "Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf38-impl-T-P2-107
 claimed_at: "2026-12-03T02:46:08Z"
 size: S
@@ -20,7 +20,7 @@ ccr: null
 
 # T-P2-107 — Audit of done mutation areas
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** process · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) ("Areas": done areas are audited by recomputing the full-denominator score).
 
 ## Goal
@@ -92,7 +92,7 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
     - Report: the reviewer's cold runs at c8e281b8. **Unverifiable**: the reports are gone.
     - Counts: 36/36 and 25/25 Killed.
     - Scores: strict **100 / 100**.
-    - Follow-ups: the existing **T-P2-84** (s02 holds the `null` arm) and **T-P2-88** (s06 holds `writesLocal`, line 1233 on main). Both are accepted on a cold D-15 run, so no new task was filed.
+    - Follow-ups: the existing **T-P2-84** (s02 holds slice 1, the `null` arm), **T-P2-88** (s06 holds the `writesLocal` part of slice 2, 1218-1220 at c8e281b8, line 1233 on main) and **T-P2-89** (s07 holds the `thunkList` part of slice 2, 1227-1234 at c8e281b8, lines 1242-1249 on main). All three are accepted on a cold D-15 run, so no new task was filed. (T-P2-89 added after review finding 1, see the entry below.)
   - **convert (T-P2-73).**
     - Report: the reviewer's non-incremental run at **1098f9d8**, copy sha256 e5d99c8a…10cd1f9.
     - **Verified**: 3/3 `src` and 101/101 test files byte-equal to `git show 1098f9d8:<path>`; the mutant keys equal a fresh instrumenter 10.1.1 enumeration (1666 = 1666, 0 missing, 0 extra).
@@ -125,7 +125,7 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
     - tsir → T-P2-111
     - T-P2-65 → T-P2-112
     - T-P2-71 → T-P2-113
-    - T-P2-72 → T-P2-84 and T-P2-88
+    - T-P2-72 → T-P2-84, T-P2-88 and T-P2-89 (T-P2-89 added after review finding 1)
     - T-P2-75 → T-P2-114
     - T-P2-76 → T-P2-115
     - T-P2-73 and T-P2-74 are verified, ≥ 80 and not reuse-based, so they need none.
@@ -148,7 +148,7 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
      - D-15 Decision 6 says local copies are never the authority. Here they serve only as the audit's input, checked byte for byte against the commits.
      - The other cited reports (T-P2-63, 65, 71, 72, 75, 76) exist nowhere on the machine: `find /tmp /home/yopu` found no copy.
   2. RuntimeError mutants (tsir: 164) count in the denominator as undetected. This follows T-P2-95 Instruction 1 ("denominator = every enumerated mutant") literally. If they were left out, tsir would be 87.39–87.68; either way it is ≥ 80, and the follow-up is filed because the report is unverifiable.
-  3. T-P2-72's follow-ups reuse the existing slice tasks (T-P2-84, T-P2-88) instead of duplicating them: they already require a cold strict D-15 run over ranges that contain both of T-P2-72's slices.
+  3. T-P2-72's follow-ups reuse the existing slice tasks (T-P2-84, T-P2-88, and T-P2-89 added after review finding 1) instead of duplicating them: they already require a cold strict D-15 run over ranges that contain both of T-P2-72's slices.
   4. Recommendation, not done (it would edit a todo task outside `touches`): add T-P2-111..115 to T-P2-69's `depends_on`, so that the translate attestation waits on the area re-runs. The package claim does not need them (D-15 Decision 1), so I left this to the orchestrator.
 - Observation: `adapters/json.ts` alone is 75.00 strict (23 of 100 mutants are only-static). Its area is 94.30, so no follow-up; audit Phase B (T-P2-99, T-P2-100) measures those mutants. The hybrid Phase C re-confirmation is not applied to the verified scores (T-P2-100 does not exist yet); see the README notes.
 - `git diff --stat main...HEAD`: this task file and `.reports/tsl/mutation-audit/README.md`, both inside `touches` (plus the task's own file). No tracker change on the branch.
@@ -169,3 +169,22 @@ The areas accepted before D-15 cited Stryker's standard score under `ignoreStati
 - Findings:
   - [ ] **1. T-P2-72's second slice is not fully covered by the cited follow-ups.** T-P2-72's slice `expr.ts:1218-1241` at c8e281b8 contains `writesLocal` (1218-1220) **and** `thunkList` (1227-1234). An instrumenter 10.1.1 enumeration at c8e281b8 restricted to nodes inside 1218-1241 gives 25 mutants: 12 in `writesLocal`, 13 in `thunkList`. `writesLocal` is in s06 (T-P2-88: `type RecordDecl` up to the line before `thunkList`'s doc comment), but `thunkList` is in s07 (T-P2-89: from `thunkList`'s doc comment to the line before `assertNoNestedOption`'s). So 13 of the 25 mutants are covered by neither T-P2-84 nor T-P2-88. Fix: in the README table row and the handoff, name **T-P2-89** (s07 holds `thunkList`, lines 1242-1249 on main) as a third follow-up of T-P2-72 (it already exists, is todo, depends on T-P2-72 and T-P2-95, and is accepted on a cold strict D-15 run, so no filing is needed), and correct "T-P2-88 (s06 holds `writesLocal`)" so that the row says which slice holds which part of 1218-1241. Also fix the "Follow-up ids" list in the handoff (T-P2-72 → T-P2-84, T-P2-88, T-P2-89).
 - Recorded for the orchestrator (not a finding): deviation 4, add T-P2-111..115 to T-P2-69's `depends_on`.
+
+### 2026-12-03T05:00Z · wf38-impl-T-P2-107 · in-progress → review
+- Did: fixed review finding 1 (documentation only; no code, config or test changed).
+  - [x] **1. T-P2-89 named as T-P2-72's third follow-up.** Checked first: `git show c8e281b8:packages/translate/src/expr.ts` has `writesLocal` at 1218 and `thunkList` at 1227, both inside slice 2 (1218-1241); on main `thunkList` is at 1242-1249 (`grep -n 'function thunkList' packages/translate/src/expr.ts` → 1242). T-P2-89's title is "expr.ts slice s07: `thunkList` … `stringPart`", status todo, `depends_on: [T-P2-72, T-P2-95]`, acceptance a cold strict full-denominator run ≥ 80; T-P2-88's title is s06 "`RecordDecl` … `truthiness`". So nothing needs filing.
+    - `.reports/tsl/mutation-audit/README.md`, T-P2-72 row: follow-ups now say T-P2-84 (s02, slice 1, the `null` arm 331-345), T-P2-88 (s06, the `writesLocal` part of slice 2, 1218-1220 at c8e281b8, line 1233 on main, 12 of the 25 mutants) and T-P2-89 (s07, the `thunkList` part, 1227-1234 at c8e281b8, 1242-1249 on main, the other 13). The mutant split 12/13 is the reviewer's instrumenter 10.1.1 enumeration.
+    - This task's handoff (the earlier entry's table row and its "Follow-up ids" list): T-P2-72 → T-P2-84, T-P2-88 and T-P2-89, each marked as added after review finding 1. Deviation 3 of that entry ("reuse the existing slice tasks") now names T-P2-89 too: T-P2-84, T-P2-88 and T-P2-89 together cover both T-P2-72 slices.
+- Acceptance (unchanged apart from the follow-up list):
+  - [x] Table: `.reports/tsl/mutation-audit/README.md` and the earlier entry, T-P2-72 row corrected.
+  - [x] Follow-up ids: tsir → T-P2-111; T-P2-65 → T-P2-112; T-P2-71 → T-P2-113; T-P2-72 → T-P2-84, T-P2-88, T-P2-89; T-P2-75 → T-P2-114; T-P2-76 → T-P2-115; T-P2-73 and T-P2-74 none.
+  - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test' | wc -c` → 0.
+  - [ ] `pnpm check` exits 0: deferred to §9 step 5 (or the merge train). No §7 exception (a)/(b).
+- Cheap gates (branch head, load 10.04):
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok".
+  - `node scripts/check-plan.mjs` → 642 tasks valid, 1 warning (stale tracker on the branch, by design).
+  - `npx vitest run tests/test-tree-purity.test.ts tests/check-plan.test.ts` → 2 files, 221 passed.
+- Pre-review gate: no `packages/<pkg>/` in the diff and no check-step reads `.reports/tsl/mutation-audit/`, so none applies (as in the earlier entry).
+- Implementer mutations: none applicable (no guard or branch added; a document fix).
+- `git diff --stat main...HEAD`: this task file and `.reports/tsl/mutation-audit/README.md`, inside `touches`; no tracker change.
