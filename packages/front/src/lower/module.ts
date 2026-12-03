@@ -24,7 +24,7 @@ import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi
 import { CODES, type DiagnosticCode } from "../diagnostics.ts"
 import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
-import { libraryRegistry, type LibraryRegistry } from "../registry/index.ts"
+import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
 import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
@@ -114,6 +114,9 @@ export interface ExtractOptions {
    * lowering — the census reads checker-level semantic diagnostics
    * (advisory Effect LSP codes, EV-20) from it. */
   readonly onLoaded?: ((project: LoadedProject) => void) | undefined
+  /** The library registry the lowering reads (T-P3-17): the model entries, and the external contracts they carry
+   * (`LibraryModelEntry.contract`). Default: the registry of the discovered area modules (`libraryRegistry`). */
+  readonly registry?: LibraryRegistry | undefined
   /** TEST ONLY (T-P0-47). Keep the declarations TSL-E313/TSL-E314 refuse. Their Lean
    * would drop the mutation (see `receiver-mutation.ts`), so nothing that emits
    * or reports on the program may set this: it exists so the ownership passes
@@ -133,7 +136,7 @@ export async function extractProgram(
   tsconfigPath: string,
   options?: ExtractOptions,
 ): Promise<ExtractResult> {
-  const registry = await libraryRegistry
+  const registry = options?.registry ?? (await libraryRegistry)
   const repoRoot = options?.repoRoot
   if (repoRoot === undefined) throw new Error("extractProgram: options.repoRoot is required")
   try {
@@ -1781,7 +1784,11 @@ function collectExternals(ctx: LowerContext, node: Node, lowered: unknown): Tsir
             const mapped = mapType(ctx.types, returnType, current, 0)
             result = "code" in mapped ? { k: "opaque", origin } : mapped
           }
-          externals.push({ id, origin, params, result, throws: null })
+          // The external contract of an `opaque` registry entry (T-P3-17, spec 007 §9): copied, never inferred (a
+          // `readonly` parameter is no contract, §2); absent, the external is uncontracted.
+          const model = modelIdForOrigin(origin)
+          const contract = model === undefined ? undefined : ctx.registry.get(model)?.contract
+          externals.push({ id, origin, params, result, throws: null, ...(contract === undefined ? {} : { contract }) })
         }
       }
     }
@@ -1831,7 +1838,8 @@ function widenExternals(group: readonly TsirExternal[]): TsirExternal {
   const params: TsirType[] = group.every((entry) => entry.params.length === arity)
     ? first.params.map((_, index) => widen(group.map((entry) => entry.params[index] as TsirType)))
     : [{ k: "array", elem: opaque, readonly: false }]
-  return { id: first.id, origin: first.origin, params, result: widen(group.map((entry) => entry.result)), throws: first.throws }
+  // The contract is the origin's registry entry's, so every entry of an id carries the same one.
+  return { id: first.id, origin: first.origin, params, result: widen(group.map((entry) => entry.result)), throws: first.throws, ...(first.contract === undefined ? {} : { contract: first.contract }) }
 }
 
 /** The checker-resolved parameter types of an external's signature at its call

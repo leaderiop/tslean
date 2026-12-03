@@ -1,4 +1,4 @@
-import { idName, isPrimitiveType, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
+import { idName, isPrimitiveType, pushAll, typeTable, walkExpr, walkStmts, type DeclId, type ExternalContract, type ExternalPlace, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType, type TsirTypeDecl, type TypeTable } from "@ts-lean/tsir"
 import { builtinCallOf, type FlowSource } from "@ts-lean/tsir/builtins"
 import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sources.ts"
 
@@ -10,10 +10,12 @@ import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sour
  * value from before the call (`const box = { v: 1 }; sink(box); return box.v` is 2 in JavaScript when the
  * host's `sink` writes `box.v = 2`, and 1 in the model):
  *
- *  1. an **uncontracted external**: an `extCall` or `libCall` whose id is no ES built-in of the catalogue
+ *  1. an **external**: an `extCall` or `libCall` whose id is no ES built-in of the catalogue
  *     (`builtinCallOf` answers `undefined`): a package export (`x:<pkg>/…`, a `pkg:` model) or a host
- *     global outside ECMA-262 (DOM, Node). The TSIR external record carries no `modifies` / `captures`
- *     clause (EL-COMP-005), so no external is contracted and every one is judged by this rule;
+ *     global outside ECMA-262 (DOM, Node). It is judged by its contract (`TsirExternal.contract`,
+ *     `tsir/0.9`, T-P3-17: copied from its registry entry), place by place ({@link contractedHandOff}); an
+ *     `extCall` whose record carries none, and every `libCall` (a `pkg:` model's TSIR node has no external
+ *     record), is UNCONTRACTED: every place may be written and retained;
  *  2. a **function value whose body is not in the program**: a `call` whose callee is a parameter, a lambda
  *     parameter, a mutable local, a module constant that is not a lambda, or a program function that
  *     writes its own parameters (`mutatesParams`) reached through a value;
@@ -28,7 +30,7 @@ import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sour
  * empty `mutatesParams` (R-UniqueParam, `params.ts`, judges a direct call of one that writes), a module
  * constant or an immutable local bound to a known value.
  *
- * The refusal: a case-1 or case-2 call is refused when one of its operands can hold a writable value
+ * The refusal: an uncontracted case-1 call or a case-2 call is refused when one of its operands can hold a writable value
  * ({@link holdsWritable}: anything but a primitive, an option of one, or a function) and is not uniquely
  * owned (`isUniquelyOwned`, `value-sources.ts`: a fresh allocation holding nothing another name reaches,
  * so no one can observe the callee's write), nor a fresh allocation whose contents cannot hold a writable slot
@@ -38,6 +40,13 @@ import { freshnessWitness, isFreshStorage, isUniquelyOwned } from "../value-sour
  * built-in itself reads them again after each callback (`[1, 2].map(f)` with `f` writing `arr[1]` changes
  * the result). A comparator (`sort`: two elements) over primitives, or a callback of a string method, is
  * handed nothing writable.
+ *
+ * A contracted case-1 call (T-P3-17) is judged at each operand's place (`"receiver"`, or the argument index): a place
+ * its contract neither `modifies` nor `captures` is only read, so its operand is accepted whatever it is; a `captures`
+ * place is refused like an uncontracted one (the retained value can be written after the call, by code the model does
+ * not run), unless the operand is uniquely owned; a `modifies` place too: the write is declared, but the translator
+ * does not carry an external's write back to the call site (an external is an opaque Lean constant with no body to
+ * return its post-state), so a written operand another name reaches is refused, `TSL-E309`, naming the declared place.
  *
  * `readonly` is not a contract (spec 007 §2: readonly is not frozen), and neither is a declared parameter
  * list: an implementation `(x: unknown, i?: unknown, a?: unknown) => { if (Array.isArray(a)) a.push(1) }`
@@ -115,6 +124,8 @@ interface ProgramView {
   readonly functions: ReadonlyMap<string, { readonly mutatesParams: readonly string[] }>
   readonly constants: ReadonlyMap<string, TsirExpr>
   readonly externals: ReadonlyMap<string, string>
+  /** The contract of each contracted external, by id (an id names one origin, so every module's record of it agrees). */
+  readonly contracts: ReadonlyMap<string, ExternalContract>
 }
 
 /** Whether `expr`, a function value, has a body in the program that the other rules judge. */
@@ -135,7 +146,18 @@ function isKnownCallee(ref: string, locals: ReadonlyMap<string, TsirExpr | null>
   return init !== undefined && init !== null && isKnownFunctionValue(init, locals, view, seen)
 }
 
-/** How the callee of an uncontracted external call is named in a message. */
+/** How an argument place is named in a message. */
+const placeLabel = (place: ExternalPlace): string => (place === "receiver" ? "its receiver" : `argument ${place}`)
+
+/** What a contracted external may do with the operand at `place`: `modifies` wins over `captures` (both refuse; the
+ * message names the write), and a place in neither list is only read. */
+function contractedHandOff(contract: ExternalContract, place: ExternalPlace): "modifies" | "captures" | undefined {
+  if (contract.modifies.includes(place)) return "modifies"
+  if (contract.captures.includes(place)) return "captures"
+  return undefined
+}
+
+/** How the callee of an external call is named in a message. */
 function externalLabel(expr: Extract<TsirExpr, { k: "extCall" | "libCall" }>, view: ProgramView): string {
   if (expr.k === "libCall") return String(expr.model)
   return view.externals.get(String(expr.ext)) ?? String(expr.ext).replace(/^x:/, "")
@@ -146,6 +168,7 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
   const functions = new Map<string, { readonly mutatesParams: readonly string[] }>()
   const constants = new Map<string, TsirExpr>()
   const externals = new Map<string, string>()
+  const contracts = new Map<string, ExternalContract>()
   const decls: TsirTypeDecl[] = []
   for (const module of program.modules) {
     pushAll(decls, module.types)
@@ -154,9 +177,10 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
     for (const external of module.externals) {
       const origin = external.origin
       externals.set(external.id, origin.k === "package" ? `${origin.module}#${origin.export}` : origin.k === "lib" ? origin.name : String(external.id))
+      if (external.contract !== undefined) contracts.set(external.id, external.contract)
     }
   }
-  const view: ProgramView = { types: typeTable(decls), functions, constants, externals }
+  const view: ProgramView = { types: typeTable(decls), functions, constants, externals, contracts }
   const out: ExternalHandOffViolation[] = []
 
   const scan = (decl: DeclId, name: string, root: readonly TsirStmt[] | TsirExpr, params: ReadonlySet<string>): void => {
@@ -173,13 +197,26 @@ export function externalHandOffViolations(program: TsirProgram): readonly Extern
       if (expr.k === "extCall" || expr.k === "libCall") {
         const builtin = builtinCallOf(expr)
         if (builtin === undefined) {
-          // Case 1: an uncontracted external.
+          // Case 1: an external, judged by its contract place by place; without one, every place may be written.
+          const contract = expr.k === "extCall" ? view.contracts.get(String(expr.ext)) : undefined
           const receiver = (expr as { readonly receiver?: TsirExpr | null }).receiver
-          for (const operand of [...(receiver === undefined || receiver === null ? [] : [receiver]), ...expr.args]) {
+          const operands: ReadonlyArray<readonly [ExternalPlace, TsirExpr]> = [
+            ...(receiver === undefined || receiver === null ? [] : [["receiver", receiver] as const]),
+            ...expr.args.map((arg, index) => [index, arg] as const),
+          ]
+          for (const [place, operand] of operands) {
+            const clause = contract === undefined ? "uncontracted" : contractedHandOff(contract, place)
+            if (clause === undefined) continue
             const what = handedOff(operand)
-            if (what !== undefined) {
-              messages.add(`${name} hands ${what} to the external \`${externalLabel(expr, view)}\`, whose contract declares no \`modifies\` clause: a write by the external would not reach the model (spec 007 R-External)`)
-            }
+            if (what === undefined) continue
+            const label = externalLabel(expr, view)
+            messages.add(
+              clause === "uncontracted"
+                ? `${name} hands ${what} to the external \`${label}\`, whose contract declares no \`modifies\` clause: a write by the external would not reach the model (spec 007 R-External)`
+                : clause === "modifies"
+                ? `${name} hands ${what} to the external \`${label}\`, whose contract declares that it modifies ${placeLabel(place)}: the model does not carry an external's write back to the call site (spec 007 R-External)`
+                : `${name} hands ${what} to the external \`${label}\`, whose contract declares that it captures ${placeLabel(place)}: a later write to the retained value would not reach the model (spec 007 R-External)`,
+            )
           }
           return
         }

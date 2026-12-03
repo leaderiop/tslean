@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -261,8 +261,20 @@ export interface TsirFunction { readonly id: DeclId; readonly name: string; read
 export const TsirFunction: Schema.Codec<TsirFunction> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, typeParams: Schema.Tuple([]), params: Schema.Array(TsirParam), result: TsirType, throws: Nullable(TsirType), effects: EffectSummary, ownership: Nullable(OwnershipFacts), body: Schema.Array(TsirStmt), span: SourceSpan, specs: Nullable(TsirSpecs), hoisted: Schema.optionalKey(Schema.Literal(true)) })
 export interface TsirConst { readonly id: DeclId; readonly name: string; readonly exported: boolean; readonly type: TsirType; readonly value: TsirExpr; readonly span: SourceSpan }
 export const TsirConst: Schema.Codec<TsirConst> = Schema.Struct({ id: DeclId, name: Schema.String, exported: Schema.Boolean, type: TsirType, value: TsirExprNode, span: SourceSpan })
-export interface TsirExternal { readonly id: ExternalId; readonly origin: Origin; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null }
-export const TsirExternal: Schema.Codec<TsirExternal> = Schema.Struct({ id: ExternalId, origin: Origin, params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType) })
+/** An argument place an external's contract names (`tsir/0.9`, T-P3-17, EL-COMP-007 §9): `"receiver"`, the value a member
+ * call is called on (`extCall.receiver`), or the zero-based index of a positional argument (`extCall.args[i]`; a rest list
+ * is one argument, §2). */
+export type ExternalPlace = "receiver" | number
+const ExternalPlace: Schema.Codec<ExternalPlace> = Schema.Union([Schema.Literal("receiver"), NonNegativeInt])
+/** What an external may do with the values a call hands it (`tsir/0.9`, T-P3-17, EL-COMP-007 §9 R-External): `modifies`,
+ * the places whose value it may write during the call; `captures`, the places whose value it may retain beyond the call.
+ * A place in neither list is only read. Each list is in place order (`"receiver"` first, then ascending indices), without
+ * repeats ({@link externalContractProblem}), so a contract has one spelling. Absent on an external means UNCONTRACTED: every
+ * place may be written and retained. */
+export interface ExternalContract { readonly modifies: ReadonlyArray<ExternalPlace>; readonly captures: ReadonlyArray<ExternalPlace> }
+export const ExternalContract: Schema.Codec<ExternalContract> = Schema.Struct({ modifies: Schema.Array(ExternalPlace), captures: Schema.Array(ExternalPlace) })
+export interface TsirExternal { readonly id: ExternalId; readonly origin: Origin; readonly params: ReadonlyArray<TsirType>; readonly result: TsirType; readonly throws: TsirType | null; readonly contract?: ExternalContract }
+export const TsirExternal: Schema.Codec<TsirExternal> = Schema.Struct({ id: ExternalId, origin: Origin, params: Schema.Array(TsirType), result: TsirType, throws: Nullable(TsirType), contract: Schema.optionalKey(ExternalContract) })
 export interface TsirModule { readonly path: RelPath; readonly types: ReadonlyArray<TsirTypeDecl>; readonly functions: ReadonlyArray<TsirFunction>; readonly constants: ReadonlyArray<TsirConst>; readonly externals: ReadonlyArray<TsirExternal>; readonly assumptions: ReadonlyArray<Assumption> }
 export const TsirModule: Schema.Codec<TsirModule> = Schema.Struct({ path: RelPath, types: Schema.Array(TsirTypeDecl), functions: Schema.Array(TsirFunction), constants: Schema.Array(TsirConst), externals: Schema.Array(TsirExternal), assumptions: Schema.Array(Assumption) })
 export type CompilerOptionValue = string | number | boolean | null
@@ -397,6 +409,34 @@ function validateRest(modules: ReadonlyArray<TsirModule>, version: AcceptedSchem
   }
 }
 
+/** Why a contract is not in its one spelling, or `undefined` when it is: each list in place order (`"receiver"` first,
+ * then ascending argument indices) without repeats. The one rule, shared by the decoder and the front end's library
+ * registry (the entry a contract comes from). */
+export function externalContractProblem(contract: ExternalContract): string | undefined {
+  const rank = (place: ExternalPlace): number => (place === "receiver" ? -1 : place)
+  for (const list of ["modifies", "captures"] as const) {
+    const places = contract[list]
+    for (let i = 1; i < places.length; i++) {
+      if (rank(places[i - 1]!) >= rank(places[i]!)) return `the contract's \`${list}\` places must be distinct and in place order ("receiver" first, then ascending argument indices)`
+    }
+  }
+  return undefined
+}
+
+/** `tsir/0.9` adds the external contract (T-P3-17, CCR-EL-285): a document declaring `tsir/0.8` or older that carries one
+ * is refused, and in every version a contract is in its one spelling ({@link externalContractProblem}). */
+function validateExternalContracts(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  for (const module of modules) {
+    for (const external of module.externals) {
+      if (external.contract === undefined) continue
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: external ${external.id} in ${module.path}: ${why}`) }
+      if (!versionAtLeast(version, TSIR_0_9)) fail(`a ${version} document does not carry an external contract (tsir/0.9)`)
+      const problem = externalContractProblem(external.contract)
+      if (problem !== undefined) fail(problem)
+    }
+  }
+}
+
 /** The `typeof` tag of a member of a `typeofUnion` declaration (`tsir/0.7`), or `undefined` when the type cannot be one: a
  * member is `str`, `num`, `bigint`, `bool`, a literal of one of them, or a `ref` to a string `enum` (a literal subtype of
  * `string`; `enumIds` answers which ids are). The one reading of the member rule, shared by the decoder, the front end
@@ -495,6 +535,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateRest(program.modules, program.schemaVersion)
   validateTypeofUnions(program.modules, program.schemaVersion, { types: [], complete: true })
   validateUnionTags(program.modules, program.schemaVersion)
+  validateExternalContracts(program.modules, program.schemaVersion)
   return program
 }
 
@@ -513,6 +554,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateRest([module], schemaVersion)
   validateTypeofUnions([module], schemaVersion, { types: context?.types ?? [], complete: false })
   validateUnionTags([module], schemaVersion)
+  validateExternalContracts([module], schemaVersion)
   return module
 }
 

@@ -1,8 +1,8 @@
-import { pushAll } from "@ts-lean/tsir"
+import { externalContractProblem, pushAll } from "@ts-lean/tsir"
 import { readdirSync } from "node:fs"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import path from "node:path"
-import type { LibModelId, Origin } from "@ts-lean/tsir"
+import type { ExternalContract, LibModelId, Origin } from "@ts-lean/tsir"
 import { builtinRef, builtinRefOfOrigin, builtinRow, canonicalModelId, catalogueOwners, catalogueRows } from "@ts-lean/tsir/builtins"
 import type { BuiltinError, BuiltinRef } from "@ts-lean/tsir/builtins"
 
@@ -18,6 +18,12 @@ export interface LibraryModelEntry {
   /** The built-in error a `pkg:` entry throws (T-P0-18). An ES built-in's thrown error is its
    * selected form's (the catalogue owns it, T-BLT-02), never recorded here. Absent = never throws. */
   readonly throws?: BuiltinError | undefined
+  /** The external contract of an `opaque` entry that is no ES built-in (T-P3-17, EL-COMP-007 §9 R-External): the argument
+   * places a call may write (`modifies`) and retain (`captures`). The lowering copies it onto the TSIR external record of
+   * every call of the origin (`TsirExternal.contract`, `tsir/0.9`), which R-External reads. Absent = uncontracted: every
+   * place may be written and retained. `readonly` in a declaration file is never a contract (spec 007 §2); only this
+   * clause is. An ES built-in has none: the catalogue's `writes` fact is exact for it (§4a). */
+  readonly contract?: ExternalContract | undefined
 }
 
 /** The contract every registry-area module must satisfy: a sorted `<area>.ts`
@@ -72,6 +78,7 @@ export class LibraryRegistry {
     const indexed = new Map<LibModelId, LibraryModelEntry>()
     for (const entry of adapterEntries) {
       if (indexed.has(entry.id)) throw new Error(`duplicate library model id: ${entry.id}`)
+      if (entry.contract !== undefined) assertContractable(entry, entry.contract)
       indexed.set(entry.id, entry)
     }
     this.#entries = indexed
@@ -98,6 +105,15 @@ export class LibraryRegistry {
   entries(): ReadonlyArray<LibraryModelEntry> {
     return [...this.#entries.values(), ...derivedEntries().filter(({ id }) => !this.#entries.has(id))]
   }
+}
+
+/** A contract belongs only on an entry whose calls lower to an opaque external (`status: "opaque"`) and that is no ES
+ * built-in (the catalogue is exact for those), in its one spelling (`externalContractProblem`). */
+function assertContractable(entry: LibraryModelEntry, contract: ExternalContract): void {
+  if (entry.status !== "opaque") throw new Error(`library model ${entry.id}: a contract belongs only on an opaque entry (its calls are opaque externals), not on a ${entry.status} one`)
+  if (builtinRef(entry.id) !== undefined) throw new Error(`library model ${entry.id}: an ES built-in carries no contract (its catalogue row's writes fact is exact, spec 007 §4a)`)
+  const problem = externalContractProblem(contract)
+  if (problem !== undefined) throw new Error(`library model ${entry.id}: ${problem}`)
 }
 
 const REGISTRY_DIR = fileURLToPath(new URL("./", import.meta.url))

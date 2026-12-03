@@ -1,5 +1,5 @@
 {
-  "contentHash": "b38dba80f6a34d99a59d8fbc07ec9c491c80be7a8dd86555dc5ecec11630372a",
+  "contentHash": "48e4fb28a7f53a7683ee30406a688ca2b40d762520578204f9e97a55c523a674",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -184,6 +184,36 @@
             "pkg": "pkg"
           },
           "params": [],
+          "result": {
+            "k": "num"
+          },
+          "throws": null
+        },
+        {
+          "contract": {
+            "captures": [
+              1
+            ],
+            "modifies": [
+              "receiver",
+              0
+            ]
+          },
+          "id": "x:contracted",
+          "origin": {
+            "export": "contracted",
+            "k": "package",
+            "module": "api",
+            "pkg": "pkg"
+          },
+          "params": [
+            {
+              "k": "num"
+            },
+            {
+              "k": "num"
+            }
+          ],
           "result": {
             "k": "num"
           },
@@ -1924,5 +1954,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.8"
+  "schemaVersion": "tsir/0.9"
 }

@@ -2,10 +2,10 @@
 // declaration hands a value that can hold a writable slot, and that another name can observe, to code
 // whose body is not in the program; each `kept*` declaration is the safe variant. The test lists the
 // expected finding of every declaration.
-import { counter, fmt, make, show, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
-import type { Box, Counter } from "tsl-probe"
+import { copyInto, counter, fill, fmt, keep, make, peek, show, sink, sinkArr, sinkCb, sinkNested, sinkRo } from "tsl-probe"
+import type { Box, Counter, Gauge } from "tsl-probe"
 
-// 1. Package externals (no TSIR external carries a `modifies` clause).
+// 1. Package externals (the default registry gives none of them a contract).
 export function refusedPkgLocal(): number {
   const box = { v: 1 }
   sink(box)
@@ -166,6 +166,50 @@ export function keptCbGroupBy(xs: readonly number[], f: (n: number, i: number) =
 }
 export function refusedCbGroupByRecords(xs: readonly Box[], f: (b: Box, i: number) => string): number {
   return Map.groupBy(xs, f).size
+}
+
+// 4. Contracted package externals (T-P3-17): the test's contracted registry gives `peek`, `fill`, `keep`, `copyInto`,
+// `Gauge#read` and `Gauge#reset` a contract (`CONTRACTS` in the test); the default registry gives them none, so every
+// `contract*` declaration that hands over a value another name reaches is refused there.
+export function contractPeekParam(b: Box): number {
+  return peek(b)
+}
+export function contractPeekLocal(): number {
+  const box = { v: 1 }
+  const n = peek(box)
+  return n + box.v
+}
+export function contractFillParam(b: Box): number {
+  fill(b, 2)
+  return b.v
+}
+export function contractFillFresh(): number {
+  fill({ v: 1 }, 2)
+  return 1
+}
+export function contractKeepParam(b: Box): number {
+  keep(b)
+  return b.v
+}
+export function contractKeepFresh(): number {
+  keep({ v: 1 })
+  return 1
+}
+// `copyInto` modifies its second argument only: its first is read.
+export function contractCopyIntoReadPlace(b: Box): number {
+  copyInto(b, { v: 0 })
+  return b.v
+}
+export function contractCopyIntoWrittenPlace(b: Box): number {
+  copyInto({ v: 0 }, b)
+  return b.v
+}
+export function contractReadReceiver(g: Gauge): number {
+  return g.read()
+}
+export function contractResetReceiver(g: Gauge): number {
+  g.reset()
+  return g.n
 }
 
 // Non-ES receivers the lib reaches through DOM: each is refused upstream with a registered code

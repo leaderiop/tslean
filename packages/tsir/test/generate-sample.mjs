@@ -99,6 +99,8 @@ const unhashed = {
     externals: [
       { id: "x:local", origin: { k: "local", module: "src/other.ts", name: "localFn" }, params: [], result: num, throws: null },
       { id: "x:package", origin: { k: "package", pkg: "pkg", module: "api", export: "fn" }, params: [], result: num, throws: null },
+      // tsir/0.9 (T-P3-17): a contracted external, which may write its receiver and its first argument and retain its second.
+      { id: "x:contracted", origin: { k: "package", pkg: "pkg", module: "api", export: "contracted" }, params: [num, num], result: num, throws: null, contract: { modifies: ["receiver", 0], captures: [1] } },
       { id: "x:external", origin: { k: "lib", name: "Date" }, params: [], result: num, throws: null },
     ],
     assumptions,

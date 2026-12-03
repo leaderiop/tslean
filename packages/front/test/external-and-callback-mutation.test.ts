@@ -2,16 +2,22 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import type { TsirExpr, TsirProgram, TsirStmt, TsirType } from "@ts-lean/tsir"
+import { SCHEMA_VERSION, decodeTsirModule, type TsirExpr, type TsirProgram, type TsirStmt, type TsirType } from "@ts-lean/tsir"
 import { assertTypeValid, extractProgram, type ExtractResult } from "../src/extract.ts"
 import { externalHandOffViolations } from "../src/ownership/external.ts"
+import { LibraryRegistry, discoverAreaEntries, type LibraryModelEntry } from "../src/registry/index.ts"
 import { syntheticProgram } from "../../tsir/test/support/positions.ts"
 
 /** T-P3-10 (spec 007 R-External, `TSL-E309`): mutation the built-in table cannot see. The receiver-mutation
  * check (T-P0-47) is exact for the ES built-ins the catalogue names; a package external, a function value
  * whose body is not in the program, and a built-in that calls such a value can each write what they are
  * handed while the model keeps the value from before the call. `ownership/external.ts` finds every such
- * hand-off; the fixture lists one declaration per shape, refused (`refused*`) or safe (`kept*`). */
+ * hand-off; the fixture lists one declaration per shape, refused (`refused*`) or safe (`kept*`).
+ *
+ * T-P3-17: an external whose registry entry carries a contract (`LibraryModelEntry.contract`, copied onto the TSIR
+ * external record, `tsir/0.9`) is judged place by place. The `contract*` declarations are extracted twice: with the
+ * default registry (every `tsl-probe` export uncontracted, `EXPECTED`) and with one that adds `CONTRACTS`
+ * (`CONTRACTED`). */
 
 function repositoryRoot(): string {
   return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
@@ -23,12 +29,26 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 })
 
-const extractions = new Map<boolean, Promise<ExtractResult>>()
+const PROBE = "pkg:tsl-probe/tsl-probe#"
+/** The contracts the contracted extraction's registry adds (T-P3-17): `Gauge#read` and `Gauge#reset` are package
+ * members, keyed like every package origin by export name. */
+const CONTRACTS: readonly LibraryModelEntry[] = [
+  { id: `${PROBE}peek`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [] } },
+  { id: `${PROBE}fill`, kind: "fn", status: "opaque", contract: { modifies: [0], captures: [] } },
+  { id: `${PROBE}keep`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [0] } },
+  { id: `${PROBE}copyInto`, kind: "fn", status: "opaque", contract: { modifies: [1], captures: [] } },
+  { id: `${PROBE}read`, kind: "method", status: "opaque", contract: { modifies: [], captures: [] } },
+  { id: `${PROBE}reset`, kind: "method", status: "opaque", contract: { modifies: ["receiver"], captures: [] } },
+]
+
+const extractions = new Map<string, Promise<ExtractResult>>()
 /** The fixture in a temporary project with the `tsl-probe` package under `node_modules` (ignored by git).
  * `reportOwnershipOnly` (the default here): the ownership findings are computed on the lowered program, not
- * applied; `applied`: extraction as the pipeline runs it, every finding refusing its declaration. */
-function extracted(applied = false): Promise<ExtractResult> {
-  let extraction = extractions.get(applied)
+ * applied; `applied`: extraction as the pipeline runs it, every finding refusing its declaration. `contracted`
+ * (T-P3-17): the registry also holds `CONTRACTS`. */
+function extracted(applied = false, contracted = false): Promise<ExtractResult> {
+  const key = `${applied}:${contracted}`
+  let extraction = extractions.get(key)
   if (extraction === undefined) {
     extraction = (async () => {
       const dir = mkdtempSync(join(tmpdir(), "tsl-ext-mutation-"))
@@ -37,9 +57,10 @@ function extracted(applied = false): Promise<ExtractResult> {
       mkdirSync(pkg, { recursive: true })
       for (const name of ["package.json", "index.d.ts"]) writeFileSync(join(pkg, name), readFileSync(join(FIXTURE, "pkg-src", name), "utf8"))
       for (const name of ["input.ts", "tsconfig.json"]) writeFileSync(join(dir, name), readFileSync(join(FIXTURE, name), "utf8"))
-      return extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: !applied, onLoaded: assertTypeValid })
+      const registry = contracted ? new LibraryRegistry([...(await discoverAreaEntries()), ...CONTRACTS]) : undefined
+      return extractProgram(join(dir, "tsconfig.json"), { repoRoot: dir, reportOwnershipOnly: !applied, onLoaded: assertTypeValid, ...(registry === undefined ? {} : { registry }) })
     })()
-    extractions.set(applied, extraction)
+    extractions.set(key, extraction)
   }
   return extraction
 }
@@ -95,7 +116,35 @@ const EXPECTED: Readonly<Record<string, readonly string[] | null>> = {
   // `groupBy` hands its callback an element and an index, never the collection itself.
   keptCbGroupBy: null,
   refusedCbGroupByRecords: ["`MapConstructor.groupBy`", "the elements of the parameter `xs`"],
+  // 4. the contracted externals, under the default registry: uncontracted, so judged like section 1
+  contractPeekParam: ["the parameter `b`", "the external `tsl-probe#peek`", "no `modifies` clause"],
+  contractPeekLocal: ["the local `box`", "the external `tsl-probe#peek`", "no `modifies` clause"],
+  contractFillParam: ["the parameter `b`", "the external `tsl-probe#fill`", "no `modifies` clause"],
+  contractFillFresh: null,
+  contractKeepParam: ["the parameter `b`", "the external `tsl-probe#keep`", "no `modifies` clause"],
+  contractKeepFresh: null,
+  contractCopyIntoReadPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "no `modifies` clause"],
+  contractCopyIntoWrittenPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "no `modifies` clause"],
+  contractReadReceiver: ["the parameter `g`", "the external `tsl-probe#read`", "no `modifies` clause"],
+  contractResetReceiver: ["the parameter `g`", "the external `tsl-probe#reset`", "no `modifies` clause"],
 }
+
+/** The `contract*` declarations under the registry that adds `CONTRACTS` (T-P3-17); every other declaration keeps its
+ * `EXPECTED` finding. A place the contract neither modifies nor captures is only read; a `captures` place is refused
+ * unless uniquely owned; a `modifies` place too, since the model does not carry an external's write back. */
+const CONTRACTED: Readonly<Record<string, readonly string[] | null>> = {
+  contractPeekParam: null,
+  contractPeekLocal: null,
+  contractFillParam: ["the parameter `b`", "the external `tsl-probe#fill`", "declares that it modifies argument 0", "does not carry an external's write back to the call site"],
+  contractFillFresh: null,
+  contractKeepParam: ["the parameter `b`", "the external `tsl-probe#keep`", "declares that it captures argument 0", "a later write to the retained value"],
+  contractKeepFresh: null,
+  contractCopyIntoReadPlace: null,
+  contractCopyIntoWrittenPlace: ["the parameter `b`", "the external `tsl-probe#copyInto`", "declares that it modifies argument 1"],
+  contractReadReceiver: null,
+  contractResetReceiver: ["the parameter `g`", "the external `tsl-probe#reset`", "declares that it modifies its receiver"],
+}
+const EXPECTED_CONTRACTED: Readonly<Record<string, readonly string[] | null>> = { ...EXPECTED, ...CONTRACTED }
 
 /** Non-ES receivers the lib reaches through DOM (Goal item 2): refused upstream with registered codes,
  * the decision of T-P3-10 (refuse as unmodelled; no catalogue row). */
@@ -288,5 +337,96 @@ describe("R-External: known function values and writable types (hand-built TSIR)
     expect(withRef("t:input.ts#Name")).toEqual([])
     expect(withRef("t:input.ts#Names")).toHaveLength(1)
     expect(withRef("t:input.ts#Rec")).toHaveLength(1)
+  })
+})
+
+/** T-P3-17: the external contract, from the registry entry to the TSIR external record to R-External. */
+describe("contracted externals (T-P3-17)", () => {
+  it("every `contract*` declaration is listed in both tables", () => {
+    expect(Object.keys(CONTRACTED).every((name) => name in EXPECTED)).toBe(true)
+    expect(Object.keys(EXPECTED).filter((name) => name.startsWith("contract")).sort()).toEqual(Object.keys(CONTRACTED).sort())
+  })
+
+  it("the lowering copies the registry entry's contract onto the external record of its origin, and only there", async () => {
+    const contractOf = (result: ExtractResult) =>
+      new Map(result.program.modules.flatMap((m) => m.externals).map((e) => [e.id as string, e.contract] as const))
+    const plain = contractOf(await extracted())
+    const contracted = contractOf(await extracted(false, true))
+    for (const entry of CONTRACTS) {
+      const id = `x:${entry.id.slice("pkg:".length)}`
+      expect(plain.has(id), id).toBe(true)
+      expect(plain.get(id), id).toBeUndefined()
+      expect(contracted.get(id), id).toEqual(entry.contract)
+    }
+    // An origin without a registry contract stays uncontracted in the contracted extraction.
+    expect(contracted.has("x:tsl-probe/tsl-probe#sink")).toBe(true)
+    expect(contracted.get("x:tsl-probe/tsl-probe#sink")).toBeUndefined()
+  })
+
+  it("the contracted modules are valid tsir/0.9 modules: each decodes under the strict codec to itself", async () => {
+    const { program } = await extracted(true, true)
+    expect(program.schemaVersion).toBe(SCHEMA_VERSION)
+    for (const module of program.modules) expect(decodeTsirModule(SCHEMA_VERSION, JSON.parse(JSON.stringify(module)))).toEqual(module)
+    // `Gauge#reset`'s only caller (`contractResetReceiver`) is refused, so its external leaves the module with it.
+    expect(program.modules.flatMap((m) => m.externals).filter((e) => e.contract !== undefined)).toHaveLength(CONTRACTS.length - 1)
+  })
+
+  it.each(Object.entries(EXPECTED_CONTRACTED))("%s (contracted registry, findings)", async (name, fragments) => {
+    const { program } = await extracted(false, true)
+    const found = externalHandOffViolations(program).filter((v) => nameOf(v.decl) === name)
+    if (fragments === null) {
+      expect(found.map((v) => v.message)).toEqual([])
+      return
+    }
+    expect(found, name).toHaveLength(1)
+    expect(found[0]?.code).toBe("TSL-E309")
+    for (const fragment of fragments) expect(found[0]?.message, name).toContain(fragment)
+  })
+
+  it.each(Object.entries(CONTRACTED))("%s (contracted registry, through extraction)", async (name, fragments) => {
+    const { outcomes, program } = await extracted(true, true)
+    const outcome = outcomes.find((o) => nameOf(o.decl) === name)
+    const kept = program.modules.some((m) => m.functions.some((d) => nameOf(d.id) === name))
+    if (fragments === null) {
+      expect(outcome, name).toMatchObject({ status: "extracted", codes: [] })
+      expect(kept, name).toBe(true)
+      return
+    }
+    expect(outcome, name).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
+    expect(kept, name).toBe(false)
+    const located = program.diagnostics.find((d) => d.category === "error" && d.code === "TSL-E309" && d.message.includes(name))
+    for (const fragment of fragments) expect(located?.message, name).toContain(fragment)
+  })
+
+  it("acceptance: a contracted external with `modifies: []` handed a parameter record is extracted; uncontracted it is TSL-E309", async () => {
+    const outcomeOf = async (contracted: boolean) => (await extracted(true, contracted)).outcomes.find((o) => nameOf(o.decl) === "contractPeekParam")
+    expect(await outcomeOf(true)).toMatchObject({ status: "extracted", codes: [] })
+    expect(await outcomeOf(false)).toMatchObject({ status: "refused", codes: ["TSL-E309"] })
+  })
+})
+
+describe("the registry accepts a contract only where an external can carry it (T-P3-17)", () => {
+  const entry = (fields: Partial<LibraryModelEntry>): LibraryModelEntry => ({ id: `${PROBE}peek`, kind: "fn", status: "opaque", contract: { modifies: [], captures: [] }, ...fields })
+
+  it("an opaque package entry in its one spelling is accepted, and `get` returns its contract", () => {
+    const registry = new LibraryRegistry([entry({ contract: { modifies: ["receiver", 0, 2], captures: [1] } })])
+    expect(registry.get(`${PROBE}peek`)?.contract).toEqual({ modifies: ["receiver", 0, 2], captures: [1] })
+  })
+
+  it.each(["modelled", "block-owner", "adapter"] as const)("a contract on a %s entry is refused (its calls are no opaque external)", (status) => {
+    expect(() => new LibraryRegistry([entry({ status })])).toThrow(new RegExp(`a contract belongs only on an opaque entry .* not on a ${status} one`))
+  })
+
+  it("a contract on an ES built-in is refused (the catalogue's writes fact is exact)", () => {
+    expect(() => new LibraryRegistry([entry({ id: "lib:es/Array#prototype.push" })])).toThrow(/an ES built-in carries no contract/)
+  })
+
+  it("a contract out of its one spelling is refused, naming the list", () => {
+    expect(() => new LibraryRegistry([entry({ contract: { modifies: [1, 0], captures: [] } })])).toThrow(/library model pkg:tsl-probe\/tsl-probe#peek: the contract's `modifies` places must be distinct and in place order/)
+    expect(() => new LibraryRegistry([entry({ contract: { modifies: [], captures: [0, "receiver"] } })])).toThrow(/the contract's `captures` places/)
+  })
+
+  it("an entry without a contract is unchanged", () => {
+    expect(new LibraryRegistry([{ id: `${PROBE}peek`, kind: "fn", status: "modelled" }]).get(`${PROBE}peek`)?.contract).toBeUndefined()
   })
 })

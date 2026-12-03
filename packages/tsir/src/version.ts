@@ -7,15 +7,23 @@
  * producer fails loudly in an older consumer instead of being read with the
  * new parts dropped. */
 
+/** `tsir/0.9` = `tsir/0.8` with the external contract: an optional `contract` on `TsirExternal`, the argument places the
+ * external may write (`modifies`) and retain (`captures`), read by R-External (EL-COMP-005 §2, §8.1; EL-COMP-007 §9;
+ * T-P3-17, CCR-EL-285). A consumer of `tsir/0.8` refuses the new key (strict decode), so it never reads a contracted
+ * external as an uncontracted one or the reverse. A feature gate names this fixed spelling, never `SCHEMA_VERSION`. */
+export const TSIR_0_9 = "tsir/0.9" as const
+
+/** The spelling every producer writes. */
+export const SCHEMA_VERSION = TSIR_0_9
+
 /** `tsir/0.8` = `tsir/0.7` with boolean variant tags: a `union` declaration's discriminant may be a property every member
  * declares with a boolean literal type (`success: true | false`), and its variants then carry the boolean itself as their
  * `tag` (EL-COMP-005 §3, §8.1, T-P6-14, CCR-EL-277). A consumer of `tsir/0.7` refuses a boolean where it reads a string
  * tag (strict decode), so it never reads `true` as the string `"true"`. A feature gate names this fixed spelling, never
- * `SCHEMA_VERSION`, so a later bump keeps accepting a 0.8 document that carries a boolean tag. */
+ * `SCHEMA_VERSION`, so a later bump keeps accepting a 0.8 document that carries a boolean tag. Still accepted: a 0.8 document
+ * reads losslessly under `tsir/0.9` (no external in it carries a contract: the key is refused there, and every external
+ * of a 0.8 document was judged uncontracted). No producer writes it any more. */
 export const TSIR_0_8 = "tsir/0.8" as const
-
-/** The spelling every producer writes. */
-export const SCHEMA_VERSION = TSIR_0_8
 
 /** `tsir/0.7` = `tsir/0.6` with the type declaration kind `typeofUnion`: a union of primitive members with pairwise
  * distinct `typeof` tags (`string | number`), discriminated by `typeof` at run time, not by a tag property (EL-COMP-005
@@ -76,7 +84,7 @@ export const TSIR_0_1 = "tsir/0.1" as const
 export const TSIR_0 = "tsir/0" as const
 
 /** Every version the decoders of this package understand, newest first. */
-export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
+export const ACCEPTED_SCHEMA_VERSIONS = [SCHEMA_VERSION, TSIR_0_8, TSIR_0_7, TSIR_0_6, TSIR_0_5, TSIR_0_4, TSIR_0_3, TSIR_0_2, TSIR_0_1, TSIR_0] as const
 export type AcceptedSchemaVersion = (typeof ACCEPTED_SCHEMA_VERSIONS)[number]
 
 /** Whether `version` is `floor` or a later spelling (the accepted list is newest first): the one reading of "this document's

@@ -77,6 +77,10 @@ export interface FrontExtractOptions {
   /** Census support: observed once the project is open, before lowering
    * (the census reads checker advisories off it). */
   readonly onLoaded?: (project: LoadedProject) => void
+  /** The library registry every pass reads (T-P3-17): the lowering, the thrown types, the ownership passes and the spec
+   * annotations, and through it the external contracts (`LibraryModelEntry.contract`) R-External judges by. Default: the
+   * registry of the discovered area modules (`libraryRegistry`). */
+  readonly registry?: LibraryRegistry
   /** TEST ONLY (T-P0-47): keep the declarations TSL-E313/TSL-E314 refuse, for the
    * ownership-pass tests. See `ExtractOptions.keepReceiverMutation`. */
   readonly keepReceiverMutation?: boolean
@@ -93,7 +97,7 @@ export async function extractProgram(
   options: FrontExtractOptions,
 ): Promise<ExtractResult> {
   const policy = options.numberInputs ?? { mode: "perFunction" as const }
-  const registry = await libraryRegistry
+  const registry = options.registry ?? (await libraryRegistry)
   let exactnessFindings: readonly ExactnessViolation[] = []
   let realmReliances: readonly RealmRelianceRecord[] = []
   const lowered = await extractProgramInternal(tsconfigPath, {
@@ -105,6 +109,7 @@ export async function extractProgram(
     // attribution was wrong; hardening.test.ts pins the forwarding.
     onlyModule: options.onlyModule,
     onLoaded: options.onLoaded,
+    registry,
     keepReceiverMutation: options.keepReceiverMutation === true,
     annotate: (program, project, outcomes) => {
       // Two declarations never share an id (T-P6-35): a reference, an outcome row or a Lean name would resolve to the
