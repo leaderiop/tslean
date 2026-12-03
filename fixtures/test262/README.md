@@ -67,12 +67,13 @@ its reason.
 
 ```sh
 node scripts/test262-subset.mjs --fetch .tmp/test262                      # sparse clone at the pinned commit (network)
-node scripts/test262-subset.mjs --extract --source .tmp/test262           # rewrite pairs.json
+node scripts/test262-subset.mjs --extract --source .tmp/test262 > fixtures/test262/pairs.json   # rewrite the pairs
 node scripts/test262-subset.mjs --extract --check --source .tmp/test262   # verify the committed pairs are current
 node scripts/test262-subset.mjs                                           # run the pairs on the Lean models (offline)
 node scripts/test262-subset.mjs --self-test                               # the extractor's own checks (offline)
 ```
 
-Extraction is deterministic (sorted files, execution order within a file, no clock or randomness) and was run with
+The script never writes inside the repository (extraction prints the document on stdout; the runner works in a
+temporary directory). Extraction is deterministic (sorted files, execution order within a file, no clock or randomness) and was run with
 Node v26.13.0. To move the pin, change `TEST262_SHA` in the script and the notice in `THIRD_PARTY_NOTICES.md`, then
 regenerate.

@@ -5,7 +5,7 @@
   "commit": "380d42b73e4b386bdd4364655ca130b03c3ba735",
   "license": "BSD-3-Clause (fixtures/test262/LICENSE)"
  },
- "generator": "node scripts/test262-subset.mjs --extract --source <test262 checkout at the pinned commit>",
+ "generator": "node scripts/test262-subset.mjs --extract --source <test262 checkout at the pinned commit> > fixtures/test262/pairs.json",
  "filters": {
   "file-flags": "the test is a module, async, raw or negative (parse/early-error) test, or needs the `$262` host object (realms, agents): the sandbox runs plain scripts in one realm",
   "file-error": "the test does not pass in the extraction sandbox (reported, never silently dropped)",

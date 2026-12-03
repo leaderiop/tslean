@@ -19,15 +19,18 @@
 //   node scripts/test262-subset.mjs                        run the committed pairs on the Lean models (offline)
 //   node scripts/test262-subset.mjs --pairs <file>         run another pairs document (e.g. a mutated copy)
 //   node scripts/test262-subset.mjs --fetch <dir>          sparse-clone tc39/test262 at the pinned commit (network)
-//   node scripts/test262-subset.mjs --extract --source <dir>          regenerate fixtures/test262/pairs.json
+//   node scripts/test262-subset.mjs --extract --source <dir> > fixtures/test262/pairs.json   regenerate the pairs
 //   node scripts/test262-subset.mjs --extract --check --source <dir>  verify the committed pairs are current
+//
+// The script never writes inside the repository (the T-TRK-08 tripwire, tests/test-tree-purity.test.ts): extraction
+// prints the pairs document on stdout and the maintainer redirects it; the runner works in a temporary directory.
 //   node scripts/test262-subset.mjs --self-test            offline unit checks of the extractor (no test262, no Lean)
 //
 // Exit codes: 0 pass; 1 below the TSL-S7 target, stale pairs, a failed self-test or a bad invocation; 2 a Lean
 // evaluation error. Output is deterministic (sorted files, execution order within a file, no clock or randomness).
 
 import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -549,7 +552,7 @@ export function extract(source) {
   const doc = {
     schema: "tsl-test262-subset/1",
     source: { repository: TEST262_URL, commit: TEST262_SHA, license: "BSD-3-Clause (fixtures/test262/LICENSE)" },
-    generator: "node scripts/test262-subset.mjs --extract --source <test262 checkout at the pinned commit>",
+    generator: "node scripts/test262-subset.mjs --extract --source <test262 checkout at the pinned commit> > fixtures/test262/pairs.json",
     filters: FILTERS,
     filtered: sortedFiltered,
     errors,
@@ -942,16 +945,15 @@ function main(argv) {
     if (flag("--check")) {
       const committed = existsSync(PAIRS_FILE) ? readFileSync(PAIRS_FILE, "utf8") : ""
       if (committed !== text) {
-        console.error(`test262-subset: ${PAIRS_FILE} is stale; re-run with --extract --source ${source}`)
+        console.error(`test262-subset: ${PAIRS_FILE} is stale; re-run: node scripts/test262-subset.mjs --extract --source ${source} > ${PAIRS_FILE}`)
         return 1
       }
       console.log(`test262-subset: ${PAIRS_FILE} is current`)
       return 0
     }
-    mkdirSync(path.dirname(PAIRS_FILE), { recursive: true })
-    writeFileSync(PAIRS_FILE, text)
+    process.stdout.write(text)
     const doc = JSON.parse(text)
-    console.log(`test262-subset: wrote ${PAIRS_FILE}: ${doc.tests.length} tests, ${doc.tests.reduce((n, t) => n + t.pairs.length, 0)} pairs`)
+    console.error(`test262-subset: extracted ${doc.tests.length} tests, ${doc.tests.reduce((n, t) => n + t.pairs.length, 0)} pairs`)
     return 0
   }
   // `--pairs <file>` runs another pairs document (a reviewer's mutated copy, for instance)
