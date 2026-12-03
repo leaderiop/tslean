@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 85 |
-| `claimed` | 10 |
+| `todo` | 84 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -278,7 +278,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-103](phases/P2-translator/tasks/T-P2-103-vitest-runner-coverage-copy.md) | Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses | process | M |  | T-P2-102 |  | `claimed` | wf39-impl-T-P2-103 |
 | [T-P2-104](phases/P2-translator/tasks/T-P2-104-test-time-budget.md) | Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate | process | S |  | T-P2-102 |  | `todo` | — |
 | [T-P2-105](phases/P2-translator/tasks/T-P2-105-translate-tsir-json-fixtures.md) | TSIR-JSON test fixtures for translate (CONDITIONAL on T-P2-102 and a D-05 Decision 6 amendment), migrated in groups with identical mutant statuses | translate | L |  | T-P2-102 |  | `todo` | — |
-| [T-P2-106](phases/P2-translator/tasks/T-P2-106-front-lib-sourcefile-cache.md) | Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses | front | M |  | T-P2-102 |  | `todo` | — |
+| [T-P2-106](phases/P2-translator/tasks/T-P2-106-front-lib-sourcefile-cache.md) | Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses | front | M |  | T-P2-102 |  | `claimed` | wf40-impl-T-P2-106 |
 | [T-P2-107](phases/P2-translator/tasks/T-P2-107-mutation-done-area-audit.md) | Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance | process | S |  | — |  | `done` | wf38-impl-T-P2-107 |
 | [T-P2-108](phases/P2-translator/tasks/T-P2-108-mutation-mainline-policy.md) | Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases | process | L |  | T-P2-96, T-P2-99, T-P2-101, T-P2-102 |  | `todo` | — |
 | [T-P2-109](phases/P2-translator/tasks/T-P2-109-mutation-equivalence-register.md) | Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash | process | M |  | T-P2-94 |  | `done` | wf38-impl-T-P2-109 |
