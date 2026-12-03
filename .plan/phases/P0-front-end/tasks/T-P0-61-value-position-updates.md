@@ -3,9 +3,9 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P0-61
+claimed_at: 2026-12-03T14:11:27Z
 size: M
 priority: normal
 depends_on: [T-P0-52]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-283
 ---
 
 # T-P0-61 — Updates at a value position

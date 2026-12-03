@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 80 |
-| `claimed` | 11 |
+| `todo` | 79 |
+| `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -112,7 +112,7 @@ Sizes: S = 144, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-58](phases/P0-front-end/tasks/T-P0-58-bare-block-scope.md) | A bare block `{ … }` is spliced into its parent: a `let` that shadows an outer local outlives the block (the TSIR and the emitted Lean return the inner value) | front | S | ★ | — |  | `done` | omp-front-58 |
 | [T-P0-59](phases/P0-front-end/tasks/T-P0-59-tsir-0-1-version.md) | Move TSIR to the tsir/0.1 spelling: additive changes since tsir/0 declared, consumers state their accepted range, unknown keys refused | front | M | ★ | — |  | `done` | omp-tsir-59 |
 | [T-P0-60](phases/P0-front-end/tasks/T-P0-60-exponent-lowered-as-floor-division.md) | `a ** b` is lowered as floor division (`floorDiv`): a miscompilation and a false BOUNDED | front | S | ★ | — |  | `dropped` | — |
-| [T-P0-61](phases/P0-front-end/tasks/T-P0-61-value-position-updates.md) | Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215 | front | M |  | T-P0-52 |  | `todo` | — |
+| [T-P0-61](phases/P0-front-end/tasks/T-P0-61-value-position-updates.md) | Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215 | front | M |  | T-P0-52 |  | `claimed` | wf39-impl-T-P0-61 |
 | [T-P0-62](phases/P0-front-end/tasks/T-P0-62-exponentiation.md) | Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52) | front | M |  | — |  | `todo` | — |
 | [T-P0-63](phases/P0-front-end/tasks/T-P0-63-ownership-escape-precision-2.md) | Ownership escape precision II: branch-aware order, per-element sharing, element writes over local arrays, partial field escapes | front | M |  | T-P0-44 |  | `done` | wf9-impl-T-P0-63 |
 | [T-P0-64](phases/P0-front-end/tasks/T-P0-64-front-census-freshness.md) | The committed front census (qadi.json) is stale: regenerate it, explain the drift, and keep it fresh | front | S |  | — |  | `done` | wf10-impl-T-P0-64 |
