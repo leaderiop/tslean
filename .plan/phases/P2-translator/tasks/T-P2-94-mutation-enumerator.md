@@ -3,7 +3,7 @@ id: T-P2-94
 title: "Mutation plan enumerator: committed onMutationTestingPlanReady reporter (mutant keys, static/hybrid counts, hunk overlap query)"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf38-impl-T-P2-94
 claimed_at: "2026-12-03T01:21:23Z"
 size: M
@@ -63,7 +63,7 @@ D-15 makes every mutation claim rest on an exact mutant set: the merged evidence
 - [x] its tests are mutation-tested: for every guard of the reporter, the key function and the overlap query, the handoff lists `mutation → killing test` (§7 implementer mutations)
 - [x] two runs at the same commit give byte-identical JSON
 - [x] `npx vitest run tests/mutation-enumerate.test.ts tests/mutation-gate.test.ts` green
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Pitfalls
 
@@ -116,3 +116,24 @@ D-15 makes every mutation claim rest on an exact mutant set: the merged evidence
   3. Additions beyond the deliverables, kept small: the `outside` query (what instruction 5 measures, reusable by T-P2-83..92 and T-P2-96), `--plan` (queries on a saved enumeration), and `concurrency: 1` in the overrides (only the dry run's runner works; it does not change the planner's input).
   4. "`ignoreStatic` per profile": the profile table does not exist yet (T-P2-100); the enumerator reads stryker.config.mjs as it is, so it follows whatever `ignoreStatic` the config sets.
 - Open: none. Next: T-P2-95/96/66/109 can import `mutantKey`, `enumerate`, `overlapping`, `outside`; T-P2-83..92 can cite the c6ec02b7 ranges and per-slice counts above.
+
+### 2026-12-03T04:40Z · wf38-rev-T-P2-94 · review → done (approved, solo)
+- Solo: §7 exception (a) (`scripts/mutation-enumerate.mjs`), so §9 step 5 full gate run once by the reviewer and merged alone (train: solo).
+- Step 1 (diff): 6 files, all in touches plus the own task file and one `SPAWNING_TESTS` line in `vitest.config.ts` (membership-only, §8). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deliverables present (reporter plugin + CLI with `--package/--mutate/--json/--overlap`, exports `mutantKey`, `enumerate`, `overlapping`, tests and fixtures); out-of-scope items (scoring, ledger, PR-mode selection) untouched. Planner source read (`mutant-test-planner.js`): `coveredBy` is the per-test coverage in every branch, so hybrid = static ∧ tests > 0 is correct; `toSchemaPosition` (+1 line, +1 column) matches the key's 1-based positions, so report keys line up.
+- Deviations judged: (1) confirmed: T-P2-70's reporter exists only as prose in its handoff (`git log --all -S onMutationTestingPlanReady`: only plan/handoff commits); (2) accepted: netTime is a clock reading and the acceptance demands clock-free byte-identical JSON, `--timing` keeps instruction 2 reachable; (3) accepted, small and tested; (4) accepted: the profile table is T-P2-100's; (5) accepted (§8 SPAWNING_TESTS rule); (6) fine; (7) accepted: `retry: 2` only on the two real-Stryker tests, the reason is Stryker's sandbox walk, a genuine failure fails every try; (8) claim commit 749407e4 on main seen.
+- Step 2 (acceptance, re-run independently in a detached worktree at c6ec02b7, the branch script copied in untracked, worktree removed after):
+  - `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/expr.ts --json` → exit 0, wall 252 s (dry run 4 min 10 s): counts `{total 3054, static 1632, hybrid 1609, onlyStatic 23}`, plans 3031 Run + 23 EarlyResult Ignored, `ignoreStatic: true`, no absolute path.
+  - `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts npx stryker run stryker.config.mjs --dryRunOnly` → exit 0, wall 241 s, "Instrumented 1 source file(s) with 3054 mutant(s)". Equal.
+  - second enumeration run → exit 0, wall 262 s; `cmp` identical; sha256 `9db5755ddbd018b32d6aca6c7656a5f5d6fa676a39a0f1f313e5cbca2c58f39a` for both, equal to the implementer's (a different worktree path, so also no path leak).
+  - `--plan <run A> --outside "packages/translate/src/expr.ts:1-330,331-482,483-638,639-803,804-949,951-1217,1218-1438,1439-1605,1606-1777,1778-1926"` → exactly `packages/translate/src/expr.ts:331:73-949:2 BlockStatement "{}"`. Ranges checked against the anchors at c6ec02b7 (331 `function emitExprInner`, 483 `case "logic"`, 639 `case "call"`, 804 `case "spreadUpdate"`, 949 its closing brace, 951 `type RecordDecl`); own per-slice count 324/280/284/313/259/369/365/320/356/183.
+  - `npx vitest run tests/mutation-enumerate.test.ts tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/test-tree-purity.test.ts` → 4 files, 95 passed (before and after rebase).
+- Step 3 (independent probes, each alone, `npx vitest run tests/mutation-enumerate.test.ts`; 15 implementation + 4 test mutations):
+  - killed: R1 absolute file in keys; R4 plan reassigned (`event.mutantPlans = []`) instead of emptied → real tsir run (worker refuses the tested mutants); R5 timing delete inverted; R6 hunk items untrimmed; R8 overlap end bound uses start line; R9 `TSL_STRYKER_INCREMENTAL` kept; R12 column not shifted; R13 `mutate` echoed from env; R15 base plugins dropped.
+  - equivalent on reachable inputs: R10 `options.root` ignored (no caller passes it); R11 signal → 0 (the missing hand-over file still throws); R14 status kept on Run plans (Stryker sets no status on a Run plan).
+  - survivors, non-blocking (recorded for T-P2-95/96, which read these fields): R2 start column dropped from `compareMutants` (order inside one start line by end/key; output stays deterministic, keys unchanged); R3 the worker's `ignoreStatic` echo forced to `false` (only tsir, where it is false, runs for real; verified `true` for translate by the c6ec02b7 run above); R7 the text summary's file sort removed (`--plan` inputs are already sorted). None affects the mutant set, keys, counts, overlap or the plan capture.
+  - test mutations, all killed: TM1 outside expectation emptied; TM2 hybrid/only-static expectation swapped; TM3 real run expecting a status on Run plans; TM4 failing-worker test expecting success.
+  - interface probe on the real enumeration: `--overlap packages/translate/src/expr.ts:500` → the `emitExprInner` body, the `case "logic"` block and its condition, and the enclosing inner block (enclosing nodes selected); `--package nope` → exit 1; `--overlap x.ts:0` → exit 2 with usage.
+- Step 4 (cheap gates, branch): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0 (stale-tracker warning only, by design). No generator output can change; no regenerated artifact listed, so R4 is a no-op.
+- Step 5: rebased onto main 029d446c (clean); pre-merge vitest set above → 95 passed; `node scripts/check-plan.mjs` → 0 (642 tasks). Full gate once, detached, at 1c886cea: `pnpm check` → exit 0, "run-check: all steps passed" (94 steps ok); vitest 1 failed | 424 passed files, 3 failed | 14,599 passed tests, the 3 failures = the KNOWN-FAILURE `evaluate-decision.differential` baseline; `tests/mutation-enumerate.test.ts` 36 passed, no retry needed. Load 1-min 5-10 during the run.
+- Baseline-only: yes.
+- Evidence (gitignored, worktree, removed with it): `.tmp/rev94/enumA.json`, `enumB.json`, `dry.log`, `full-check.log`.
