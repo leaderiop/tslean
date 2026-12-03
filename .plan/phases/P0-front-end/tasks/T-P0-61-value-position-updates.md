@@ -120,3 +120,14 @@ T-P0-52 lowers an assignment, `+=`/`-=`/`*=`/`/=`/`%=` and `++`/`--` whose value
 - Load: 1-min load 6.6–10 throughout.
 - baseline-only: n/a (no implementer full check, §7).
 - Open: none new. Next: reviewer §9.
+
+### 2026-12-03T18:33Z · wf39-impl-T-P0-61 (continued by wf41-impl-T-P0-61 after the 2026-12-03 reboot) · in-progress → review
+- Did: no implementation change. Deleted the dead review's untracked probe files (`packages/translate/test/probe-rev61.test.ts`, `packages/translate/test/fixtures/probe-rev61/`, never committed) and the stray `.lake/.lake` copy artefact. Rebased onto `main` (b1fbafeb, 26 new commits: T-P4-15, T-P2-83/84, T-P3-17 and T-BLT-37 claims, T-P2-116 filing). One conflict: the `spec/README.md` Change History cell (append-only, §8) against CCR-EL-284 (T-P4-15, revision 1.283); kept both, this task's CCR-EL-283 entry on top renumbered to revision 1.284 and the Revision field bumped to 1.284. No other file conflicted; `main`'s new commits touch no `packages/front` file and only translate test files (`mutation-expr-s01/s02.test.ts`).
+- Commands and results (rebased tree):
+  - acceptance: `npx vitest run packages/front/test/lower-stmt.test.ts packages/translate/test/loops.test.ts` → exit 0, 57 passed (real Lean)
+  - pre-review gate: `npx vitest run packages/translate` → exit 0, 148 files, 2808 passed; `npx vitest run packages/front` → exit 0, 120 files, 7602 passed. Check-steps 71–75 not re-run: no input of theirs changed since the last entry (the rebase brought no front/translate source change); their generators' `--check` forms below are green.
+  - cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (644 valid, 4 warnings: stale tracker on branch, append-only `spec/README.md` overlap with T-P6-33, a T-P3-17/T-P6-33 overlap not involving this task); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `check-registries && check-links && check-ccr` → exit 0
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Load: 1-min 1.5–7 for the gates, 34 at the start of the front suite (an external spike; the suite passed).
+- baseline-only: n/a (no implementer full check, §7).
+- Open: none. Next: fresh reviewer §9 (F1 fix of the 16:40Z entry not yet reviewed).
