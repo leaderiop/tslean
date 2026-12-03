@@ -1,0 +1,38 @@
+{
+  "_provenance": "The status counts of the T-P2-74 area2 Stryker 10.1.1 report of translate (D-15 Findings, T-P2-74 row; T-P2-95 Acceptance 1): 2196 Killed, 36 Ignored (ignoreStatic), 59 NoCoverage, 216 Survived, 8 Timeout of which 7 Hit limit reached and 1 time-based (stmt.ts:596). Counts only, not the report: tests/mutation-gate.test.ts expands them into a mutation-testing-report-schema report, one mutant per line of `file`; the hit counts in statusReason are illustrative.",
+  "file": "packages/translate/src/emit/stmt.ts",
+  "mutants": [
+    {
+      "status": "Killed",
+      "count": 2196
+    },
+    {
+      "status": "Ignored",
+      "statusReason": "Static mutant (and \"ignoreStatic\" was enabled)",
+      "count": 36
+    },
+    {
+      "status": "NoCoverage",
+      "count": 59
+    },
+    {
+      "status": "Survived",
+      "count": 216
+    },
+    {
+      "status": "Timeout",
+      "statusReason": "Hit limit reached (1001/1000)",
+      "count": 7
+    },
+    {
+      "status": "Timeout",
+      "count": 1
+    }
+  ],
+  "expected": {
+    "standard": "88.91",
+    "strict": "87.59",
+    "strictConfirmed": "87.63",
+    "total": 2515
+  }
+}

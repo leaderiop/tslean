@@ -3,24 +3,28 @@
  * scripts/check-steps/65-mutation.mjs run with a fake Stryker run. This file starts no process; it is in
  * SPAWNING_TESTS only because the step it imports can (rule (d) of tests/vitest-projects.test.ts is static).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   BREAK,
+  HIT_LIMIT_REASON,
   IGNORE_STATIC,
   MODES,
   PACKAGES,
   STATIC_REASON,
   consistencyFailures,
+  formatScore,
+  fullDenominatorScore,
   ignoreStaticFailures,
   mutatedByPackage,
   reportPath,
   staticIgnored,
   titleLiterals,
 } from "../stryker.config.gate.mjs"
-import { run as runStep } from "../scripts/check-steps/65-mutation.mjs"
+import { mutantKey } from "../scripts/mutation-enumerate.mjs"
+import { enumerations, run as runStep, strykerEnv } from "../scripts/check-steps/65-mutation.mjs"
 
 const roots: string[] = []
 afterEach(() => {
@@ -221,8 +225,19 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
     expect(readFileSync(planner, "utf8")).toContain(`statusReason: '${STATIC_REASON}'`)
   })
 
-  describe("check-step 65 cites the Ignored count after each translate run", () => {
-    const staticMutant = { id: "1", mutatorName: "m", location: {}, status: "Ignored", statusReason: STATIC_REASON }
+  describe("check-step 65 prints both scores and breaks on the strict one (T-P2-70, T-P2-95)", () => {
+    /** A report mutant on line `line` of `file`, with a status and an optional statusReason. */
+    const at = (line: number, status: string, statusReason?: string) => ({
+      id: String(line),
+      mutatorName: "BooleanLiteral",
+      replacement: "true",
+      location: { start: { line, column: 1 }, end: { line, column: 5 } },
+      status,
+      ...(statusReason === undefined ? {} : { statusReason }),
+    })
+    const reportOf = (...statuses: [string, string?][]): string => JSON.stringify({ files: { "packages/x/src/a.ts": { mutants: statuses.map(([status, reason], i) => at(i + 1, status, reason)) } } })
+    const times = (n: number, status: [string, string?]): [string, string?][] => Array.from({ length: n }, () => status)
+    const allKilled = reportOf(...times(5, ["Killed"]))
     const writeReport = (root: string, pkg: string, text: string): void => {
       mkdirSync(path.dirname(path.join(root, reportPath(pkg))), { recursive: true })
       writeFileSync(path.join(root, reportPath(pkg)), text)
@@ -243,40 +258,315 @@ describe("translate's score leaves static mutants out and counts them (T-P2-70)"
         error.mockRestore()
       }
     }
+    /** A fake run that writes `reports[pkg]` (all Killed by default) and exits with `codes[pkg]` (0 by default). */
+    const writing =
+      (reports: Record<string, string> = {}, codes: Record<string, number> = {}) =>
+      (pkg: string, root: string): number => {
+        writeReport(root, pkg, reports[pkg] ?? allKilled)
+        return codes[pkg] ?? 0
+      }
 
-    it("prints the static mutants a translate run left out, and no count for tsir or front", () => {
-      const result = nightly((pkg, root) => {
-        if (pkg === "translate") writeReport(root, pkg, JSON.stringify({ files: { "a.ts": { mutants: [staticMutant, staticMutant, { ...staticMutant, status: "Killed" }] } } }))
-        return 0
-      })
+    it("prints both scores and the timeout split for every run, and the only-static count for translate", () => {
+      // translate: 8 Killed and 2 static Ignored, so standard 100 and strict exactly the threshold, 80.
+      const result = nightly(writing({ translate: reportOf(...times(8, ["Killed"]), ...times(2, ["Ignored", STATIC_REASON])) }))
       expect(result.calls).toEqual([["tsir", undefined, true], ["front", undefined, true], ["translate", undefined, true]])
+      const report = "denominator: every mutant of the report"
+      const noTimeouts = "0 hit limit (detected), 0 time-based (0 confirmed, detected; the rest undetected)"
       expect(result.out).toEqual([
         "mutation gate: tsir (all sources) exit 0",
+        `mutation gate: tsir score: standard 100.00 % (5/5), strict full-denominator 100.00 % (5/5); ${report}`,
+        `mutation gate: tsir timeouts: ${noTimeouts}`,
         "mutation gate: front (all sources) exit 0",
+        `mutation gate: front score: standard 100.00 % (5/5), strict full-denominator 100.00 % (5/5); ${report}`,
+        `mutation gate: front timeouts: ${noTimeouts}`,
         "mutation gate: translate (all sources) exit 0",
-        "mutation gate: translate score excludes 2 only-static mutant(s) (ignoreStatic, reported as Ignored)",
+        `mutation gate: translate score: standard 100.00 % (8/8), strict full-denominator 80.00 % (8/10); ${report}`,
+        `mutation gate: translate timeouts: ${noTimeouts}`,
+        "mutation gate: translate left out 2 only-static mutant(s) (ignoreStatic, reported as Ignored; undetected in the strict score)",
       ])
       expect(result.err).toEqual([])
       expect(result.status).toBe(0)
     })
 
-    it("fails when a translate run leaves no readable report, and never reads a previous run's report as its own", () => {
-      const stale = (root: string): void => writeReport(root, "translate", JSON.stringify({ files: { "a.ts": { mutants: [staticMutant] } } }))
-      const result = nightly(() => 0, stale)
-      expect(result.out.some((line) => line.includes("score excludes"))).toBe(false)
+    it("cites the T-P2-74 area2 fixture as 88.91 standard and 87.59 strict, with 7 hit-limit and 1 time-based timeout", () => {
+      const result = nightly(writing({ translate: JSON.stringify(area2Report()) }))
+      expect(result.out.filter((line) => line.startsWith("mutation gate: translate "))).toEqual([
+        "mutation gate: translate (all sources) exit 0",
+        "mutation gate: translate score: standard 88.91 % (2204/2479), strict full-denominator 87.59 % (2203/2515); denominator: every mutant of the report",
+        "mutation gate: translate timeouts: 7 hit limit (detected), 1 time-based (0 confirmed, detected; the rest undetected)",
+        "mutation gate: translate left out 36 only-static mutant(s) (ignoreStatic, reported as Ignored; undetected in the strict score)",
+      ])
+      expect(result.status).toBe(0)
+    })
+
+    it("fails a package whose strict score is below the threshold, although Stryker passed on its standard score", () => {
+      const low = reportOf(...times(7, ["Killed"]), ...times(2, ["Ignored", STATIC_REASON]), ["Timeout"])
+      const result = nightly(writing({ front: low }))
+      expect(result.out).toContain("mutation gate: front score: standard 100.00 % (8/8), strict full-denominator 70.00 % (7/10); denominator: every mutant of the report")
+      expect(result.out).toContain("mutation gate: front timeouts: 0 hit limit (detected), 1 time-based (0 confirmed, detected; the rest undetected)")
+      expect(result.err).toEqual(["mutation gate: front strict full-denominator score 70.00 % is below the break threshold 80"])
+      expect(result.status).toBe(1)
+    })
+
+    it("a Hit-limit Timeout is detected in the step's strict score", () => {
+      const result = nightly(writing({ tsir: reportOf(...times(7, ["Killed"]), ["Survived"], ["Timeout", "Hit limit reached (11/10)"], ["Timeout", "Hit limit reached (12/10)"]) }))
+      expect(result.out).toContain("mutation gate: tsir score: standard 90.00 % (9/10), strict full-denominator 90.00 % (9/10); denominator: every mutant of the report")
+      expect(result.out).toContain("mutation gate: tsir timeouts: 2 hit limit (detected), 0 time-based (0 confirmed, detected; the rest undetected)")
+      expect(result.status).toBe(0)
+    })
+
+    it("an empty report scores n/a and does not break", () => {
+      const result = nightly(writing({ tsir: JSON.stringify({ files: {} }) }))
+      expect(result.out).toContain("mutation gate: tsir score: standard n/a % (0/0), strict full-denominator n/a % (0/0); denominator: every mutant of the report")
+      expect(result.status).toBe(0)
+    })
+
+    it("fails when a run leaves no readable report, and never reads a previous run's report as its own", () => {
+      const stale = (root: string): void => writeReport(root, "tsir", allKilled)
+      const result = nightly((pkg, root) => (pkg === "tsir" ? 0 : writing()(pkg, root)), stale)
+      expect(result.out.some((line) => line.startsWith("mutation gate: tsir score"))).toBe(false)
       expect(result.err).toHaveLength(1)
-      expect(result.err[0]).toMatch(/^mutation gate: translate runs with ignoreStatic, but its report \.reports\/tmp\/stryker\/translate\/mutation\.json is unreadable \(/)
+      expect(result.err[0]).toMatch(/^mutation gate: tsir report \.reports\/tmp\/stryker\/tsir\/mutation\.json is unreadable \(/)
       expect(result.status).toBe(1)
 
-      const garbled = nightly((pkg, root) => (pkg === "translate" && writeReport(root, pkg, "{"), 0))
+      const garbled = nightly(writing({ translate: "{" }))
       expect(garbled.err).toHaveLength(1)
       expect(garbled.status).toBe(1)
     })
 
-    it("a failing run still fails the step after its count is printed", () => {
-      const result = nightly((pkg, root) => (pkg === "translate" ? (writeReport(root, pkg, JSON.stringify({ files: {} })), 1) : 0))
-      expect(result.out.slice(-2)).toEqual(["mutation gate: translate (all sources) exit 1", "mutation gate: translate score excludes 0 only-static mutant(s) (ignoreStatic, reported as Ignored)"])
+    it("fails when a report cannot be scored (a mutant key listed twice)", () => {
+      const twice = JSON.stringify({ files: { "packages/x/src/a.ts": { mutants: [at(1, "Killed"), at(1, "Killed")] } } })
+      const result = nightly(writing({ front: twice }))
+      expect(result.err).toHaveLength(1)
+      expect(result.err[0]).toMatch(/^mutation gate: front report .* cannot be scored \(the report lists mutant .* twice\)$/)
       expect(result.status).toBe(1)
     })
+
+    it("a failing run still fails the step after its scores are printed", () => {
+      const result = nightly(writing({}, { translate: 1 }))
+      expect(result.out.slice(-4, -2)).toEqual([
+        "mutation gate: translate (all sources) exit 1",
+        "mutation gate: translate score: standard 100.00 % (5/5), strict full-denominator 100.00 % (5/5); denominator: every mutant of the report",
+      ])
+      expect(result.err).toEqual([])
+      expect(result.status).toBe(1)
+    })
+
+    it("runs Stryker with its break threshold at 0, so only the step's strict score breaks", () => {
+      expect(strykerEnv("front", undefined, { TSL_STRYKER_MUTATE: "stale", KEEP: "1" })).toEqual({ KEEP: "1", TSL_STRYKER_PACKAGE: "front", TSL_STRYKER_BREAK: "0" })
+      expect(strykerEnv("tsir", ["packages/tsir/src/a.ts", "packages/tsir/src/b.ts"], {})).toEqual({
+        TSL_STRYKER_PACKAGE: "tsir",
+        TSL_STRYKER_BREAK: "0",
+        TSL_STRYKER_MUTATE: "packages/tsir/src/a.ts,packages/tsir/src/b.ts",
+      })
+    })
+
+    describe("TSL_MUTATION_PLAN: the T-P2-94 enumeration as the denominator", () => {
+      const planOf = (pkg: string, lines: number[]) => ({
+        format: "tsl-mutation-plan/1",
+        package: pkg,
+        files: { "packages/x/src/a.ts": { mutants: lines.map((line) => ({ key: mutantKey("packages/x/src/a.ts", at(line, "Killed")) })) } },
+      })
+      const withPlans = (plans: Record<string, unknown>, spec: string) => (root: string) => {
+        for (const [file, plan] of Object.entries(plans)) writeFileSync(path.join(root, file), typeof plan === "string" ? plan : JSON.stringify(plan))
+        vi.stubEnv("TSL_MUTATION_PLAN", spec)
+      }
+
+      it("counts a mutant the enumeration lists and the report lacks as missing, and one outside it as extra", () => {
+        // front's report has lines 1-5 Killed; its enumeration has lines 2-5 and 6-7.
+        const result = nightly(writing(), withPlans({ "front.plan.json": planOf("front", [2, 3, 4, 5, 6, 7]) }, " front.plan.json , "))
+        expect(result.out).toContain(
+          "mutation gate: front score: standard 100.00 % (5/5), strict full-denominator 66.67 % (4/6); denominator: the T-P2-94 enumeration, 2 missing (undetected), 1 outside the enumeration (not scored)",
+        )
+        expect(result.out).toContain("mutation gate: tsir score: standard 100.00 % (5/5), strict full-denominator 100.00 % (5/5); denominator: every mutant of the report")
+        expect(result.err).toEqual(["mutation gate: front strict full-denominator score 66.67 % is below the break threshold 80"])
+        expect(result.status).toBe(1)
+      })
+
+      it("rejects an unreadable plan, a plan that is not an enumeration of a measured package, or two plans of one package", () => {
+        const refused = (plans: Record<string, unknown>, spec: string) => {
+          const result = nightly(writing(), withPlans(plans, spec))
+          expect(result.calls).toEqual([])
+          expect(result.status).toBe(2)
+          expect(result.err).toHaveLength(1)
+          return result.err[0]
+        }
+        expect(refused({}, "absent.json")).toMatch(/^mutation gate: TSL_MUTATION_PLAN: absent\.json is unreadable \(/)
+        expect(refused({ "p.json": "{" }, "p.json")).toMatch(/^mutation gate: TSL_MUTATION_PLAN: p\.json is unreadable \(/)
+        expect(refused({ "p.json": { ...planOf("front", [1]), format: "other" } }, "p.json")).toBe(
+          "mutation gate: TSL_MUTATION_PLAN: p.json is not a tsl-mutation-plan/1 enumeration of tsir, front, translate",
+        )
+        expect(refused({ "p.json": planOf("smt", [1]) }, "p.json")).toMatch(/p\.json is not a tsl-mutation-plan\/1 enumeration/)
+        expect(refused({ "a.json": planOf("tsir", [1]), "b.json": planOf("tsir", [2]) }, "a.json,b.json")).toBe("mutation gate: TSL_MUTATION_PLAN names two enumerations of tsir")
+      })
+
+      it("leaves the denominator alone when TSL_MUTATION_PLAN is unset or empty", () => {
+        expect(enumerations("/nonexistent", "")).toEqual(new Map())
+        expect(enumerations("/nonexistent", " , ")).toEqual(new Map())
+      })
+    })
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// T-P2-95 (D-15 decisions 8, 9, 10): the strict full-denominator score.
+
+type FixtureMutant = { id: string; mutatorName: string; replacement?: string; location: { start: { line: number; column: number }; end: { line: number; column: number } }; status: string; statusReason?: string }
+type FixtureReport = { files: Record<string, { mutants: FixtureMutant[] }> }
+
+const fixture = <T,>(name: string): T => JSON.parse(readFileSync(path.join("tests", "fixtures", "mutation-gate", name), "utf8")) as T
+
+/** The T-P2-74 area2 counts (tests/fixtures/mutation-gate/t-p2-74-area2.json) as a report, one mutant per line. */
+const area2 = fixture<{ file: string; mutants: { status: string; statusReason?: string; count: number }[]; expected: Record<string, string | number> }>("t-p2-74-area2.json")
+const area2Report = (): FixtureReport => {
+  const mutants: FixtureMutant[] = []
+  for (const group of area2.mutants) {
+    for (let i = 0; i < group.count; i++) {
+      const line = mutants.length + 1
+      const mutant: FixtureMutant = { id: String(line), mutatorName: "BooleanLiteral", replacement: "true", location: { start: { line, column: 7 }, end: { line, column: 12 } }, status: group.status }
+      if (group.statusReason !== undefined) mutant.statusReason = group.statusReason
+      mutants.push(mutant)
+    }
+  }
+  return { files: { [area2.file]: { mutants } } }
+}
+/** The key of the area2 report's only time-based Timeout. */
+const area2TimeBased = (report: FixtureReport): string => {
+  const [file, { mutants }] = Object.entries(report.files)[0]!
+  const timeBased = mutants.filter((m) => m.status === "Timeout" && m.statusReason === undefined)
+  expect(timeBased).toHaveLength(1)
+  return mutantKey(file, timeBased[0]!)
+}
+
+/** tests/fixtures/mutation-gate/small-report.json: one mutant of every status, in two files. */
+const small = (): FixtureReport => fixture<FixtureReport>("small-report.json")
+const keysOf = (report: FixtureReport): string[] =>
+  Object.entries(report.files).flatMap(([file, { mutants }]) => mutants.map((mutant) => mutantKey(file, mutant)))
+const smallKey = (id: string): string => {
+  for (const [file, { mutants }] of Object.entries(small().files)) for (const m of mutants) if (m.id === id) return mutantKey(file, m)
+  throw new Error(`no mutant ${id}`)
+}
+const MISSING = "packages/translate/src/a.ts:20:7-20:12 BooleanLiteral \"true\""
+
+describe("the strict full-denominator score (T-P2-95, D-15 decisions 8-10)", () => {
+  it("the T-P2-74 area2 counts score 88.91 standard and 87.59 strict (2203/2515)", () => {
+    const score = fullDenominatorScore(area2Report())
+    expect(formatScore(score.standard)).toBe(area2.expected.standard)
+    expect(formatScore(score.strict)).toBe(area2.expected.strict)
+    expect([formatScore(score.standard), formatScore(score.strict)]).toEqual(["88.91", "87.59"])
+    expect(score.counts).toMatchObject({ total: 2515, detected: 2203, killed: 2196, ignored: 36, noCoverage: 59, survived: 216, timeout: 8, missing: 0, extra: 0, equivalent: 0 })
+    expect(score.timeouts).toEqual({ hitLimit: 7, timeBased: 1, confirmed: 0 })
+    expect(score.stryker).toEqual({ detected: 2204, valid: 2479 })
+  })
+
+  it("the same score when the enumeration (T-P2-94) lists exactly the report's mutants", () => {
+    const report = area2Report()
+    const score = fullDenominatorScore(report, { enumerated: keysOf(report) })
+    expect([formatScore(score.strict), score.counts.total, score.counts.detected]).toEqual(["87.59", 2515, 2203])
+  })
+
+  it("confirming the time-based timeout raises the strict score to 87.63 (2204/2515)", () => {
+    const report = area2Report()
+    const score = fullDenominatorScore(report, { confirmedTimeouts: [area2TimeBased(report)] })
+    expect(formatScore(score.strict)).toBe("87.63")
+    expect(formatScore(score.strict)).toBe(area2.expected.strictConfirmed)
+    expect(score.counts.detected).toBe(2204)
+    expect(score.timeouts).toEqual({ hitLimit: 7, timeBased: 1, confirmed: 1 })
+    // Confirming does not move Stryker's standard score, which already counts every Timeout.
+    expect(formatScore(score.standard)).toBe("88.91")
+  })
+
+  it("a confirmation counts only for a time-based Timeout: a Hit-limit, Survived or unknown key changes nothing", () => {
+    const base = fullDenominatorScore(small())
+    const score = fullDenominatorScore(small(), { confirmedTimeouts: [smallKey("5"), smallKey("3"), MISSING] })
+    expect(score.strict).toBe(base.strict)
+    expect(score.timeouts.confirmed).toBe(0)
+  })
+
+  it("splits Timeouts by statusReason: Hit limit reached is detected, a time-based one is not until confirmed", () => {
+    const score = fullDenominatorScore(small())
+    expect(score.timeouts).toEqual({ hitLimit: 1, timeBased: 1, confirmed: 0 })
+    // Killed 1, 2, 10 and the Hit-limit Timeout 5 are detected; everything else is undetected, over all 10.
+    expect(score.counts).toEqual({
+      total: 10,
+      detected: 4,
+      killed: 3,
+      survived: 1,
+      noCoverage: 1,
+      timeout: 2,
+      ignored: 1,
+      compileError: 1,
+      runtimeError: 1,
+      other: 0,
+      missing: 0,
+      extra: 0,
+      equivalent: 0,
+    })
+    expect(score.strict).toBe(40)
+    // Stryker's standard score: (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage) = 5 / 7.
+    expect(score.standard).toBeCloseTo((5 / 7) * 100, 10)
+    expect(fullDenominatorScore(small(), { confirmedTimeouts: [smallKey("6")] }).strict).toBe(50)
+  })
+
+  it("a mutant enumerated but absent from the report counts as undetected", () => {
+    const score = fullDenominatorScore(small(), { enumerated: [...keysOf(small()), MISSING] })
+    expect(score.counts.missing).toBe(1)
+    expect(score.counts.total).toBe(11)
+    expect(score.counts.detected).toBe(4)
+    expect(formatScore(score.strict)).toBe("36.36")
+  })
+
+  it("takes the enumeration as a T-P2-94 plan (tsl-mutation-plan/1) as well as a list of keys", () => {
+    const plan = { format: "tsl-mutation-plan/1", files: { "packages/translate/src/a.ts": { mutants: [...keysOf(small()), MISSING].map((key) => ({ key })) } } }
+    expect(fullDenominatorScore(small(), { enumerated: plan }).counts).toMatchObject({ total: 11, missing: 1, detected: 4 })
+  })
+
+  it("the enumeration is the denominator: a report mutant outside it is counted as extra and scores nothing", () => {
+    const onlyA = keysOf(small()).filter((key) => key.startsWith("packages/translate/src/a.ts:"))
+    const score = fullDenominatorScore(small(), { enumerated: onlyA })
+    expect(score.counts).toMatchObject({ total: 9, detected: 3, killed: 2, extra: 1, missing: 0 })
+    expect(formatScore(score.strict)).toBe("33.33")
+    // Stryker's standard score stays the whole report's.
+    expect([score.stryker, score.standard]).toEqual([{ detected: 5, valid: 7 }, fullDenominatorScore(small()).standard])
+  })
+
+  it("rejects an enumeration or a report that lists a mutant key twice (D-15 merges evidence by key)", () => {
+    expect(() => fullDenominatorScore(small(), { enumerated: [MISSING, MISSING] })).toThrow(/enumeration lists .* twice/)
+    const report = small()
+    report.files["packages/translate/src/a.ts"]!.mutants.push({ ...report.files["packages/translate/src/a.ts"]!.mutants[0]!, id: "99" })
+    expect(() => fullDenominatorScore(report)).toThrow(/report lists .* twice/)
+  })
+
+  it("an equivalent leaves the denominator only as an entry of the register, and only while undetected", () => {
+    expect(fullDenominatorScore(small(), {}).strict).toBe(40)
+    expect(fullDenominatorScore(small(), { register: [] }).strict).toBe(40)
+    const survived = fullDenominatorScore(small(), { register: [{ key: smallKey("3") }] })
+    expect([survived.counts.total, survived.counts.equivalent, formatScore(survived.strict)]).toEqual([9, 1, "44.44"])
+    const missing = fullDenominatorScore(small(), { enumerated: [...keysOf(small()), MISSING], register: [MISSING] })
+    expect([missing.counts.total, missing.counts.missing, missing.counts.equivalent, missing.strict]).toEqual([10, 0, 1, 40])
+    const killed = fullDenominatorScore(small(), { register: [{ key: smallKey("1") }] })
+    expect([killed.counts.total, killed.counts.equivalent, killed.strict]).toEqual([10, 0, 40])
+    // The register does not touch Stryker's standard score.
+    expect(survived.standard).toBe(fullDenominatorScore(small()).standard)
+  })
+
+  it("counts a status it does not know (Pending) as other: undetected, and outside Stryker's denominator", () => {
+    const report = small()
+    report.files["packages/translate/src/b.ts"]!.mutants.push({ ...report.files["packages/translate/src/b.ts"]!.mutants[0]!, id: "11", location: { start: { line: 2, column: 7 }, end: { line: 2, column: 12 } }, status: "Pending" })
+    const score = fullDenominatorScore(report)
+    expect([score.counts.other, score.counts.total, score.counts.detected, score.stryker]).toEqual([1, 11, 4, { detected: 5, valid: 7 }])
+  })
+
+  it("scores an empty report as null, not 0 or NaN, and formats null as n/a", () => {
+    const score = fullDenominatorScore({ files: {} })
+    expect([score.standard, score.strict, score.counts.total]).toEqual([null, null, 0])
+    expect(fullDenominatorScore({}).counts.total).toBe(0)
+    expect(formatScore(null)).toBe("n/a")
+    expect(formatScore(87.594)).toBe("87.59")
+  })
+
+  it("HIT_LIMIT_REASON is the reason prefix the installed Stryker gives (an upgrade that rewords it fails here)", () => {
+    const helpers = path.join(realpathSync(path.join("node_modules", "@stryker-mutator", "core")), "..", "api", "dist", "src", "test-runner", "run-result-helpers.js")
+    expect(readFileSync(helpers, "utf8")).toContain(`reason: \`${HIT_LIMIT_REASON} (`)
   })
 })

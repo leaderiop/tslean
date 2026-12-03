@@ -2,11 +2,16 @@
 // scripts/check-steps/65-mutation.mjs, and tests/mutation-gate.test.ts exercises these rules in-process.
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { mutantKey } from "./scripts/mutation-enumerate.mjs"
 
 /** The packages the gate measures, one Stryker run each (stryker.config.mjs reads TSL_STRYKER_PACKAGE). */
 export const PACKAGES = ["tsir", "front", "translate"]
 
-/** The DoD 45 threshold: a run whose mutation score is below it fails (Stryker's `thresholds.break`). */
+/**
+ * The DoD 45 threshold. Step 65 fails a run whose strict full-denominator score (fullDenominatorScore) is below it,
+ * with Stryker's own `thresholds.break` set to 0 (T-P2-95); a direct `stryker run stryker.config.mjs` still breaks on
+ * Stryker's standard score at this threshold.
+ */
 export const BREAK = 80
 
 /**
@@ -14,9 +19,9 @@ export const BREAK = 80
  * per-test coverage cannot narrow it) otherwise runs every test of the package: in translate, 994 tests at about
  * 5.5 min per mutant (T-P2-68). Under `ignoreStatic`, Stryker leaves a mutant that is only static out of the run and the
  * score and reports it as Ignored, and runs a static mutant that tests also cover against those tests only (translate,
- * T-P2-70: 7,204 static mutants, 573 only static). So a translate score excludes the only-static mutants, and step 65
- * prints how many a run left out (staticIgnored). stryker.config.mjs reads this table; tsir and front measure every
- * mutant.
+ * T-P2-70: 7,204 static mutants, 573 only static). So Stryker's standard translate score excludes the only-static
+ * mutants; the strict full-denominator score counts them undetected (D-15 decision 8), and step 65 prints how many a
+ * run left out (staticIgnored). stryker.config.mjs reads this table; tsir and front measure every mutant.
  */
 export const IGNORE_STATIC = ["translate"]
 
@@ -40,6 +45,109 @@ export function staticIgnored(report) {
   }
   return count
 }
+
+/**
+ * The statusReason prefix of a Timeout Stryker gives when the mutant's hit counter passed its limit (an infinite loop
+ * caught by the instrumenter, `Hit limit reached (<count>/<limit>)`, @stryker-mutator/api run-result-helpers.js). Such
+ * a Timeout is deterministic and counts as detected; any other Timeout is time-based (D-15 decision 9).
+ */
+export const HIT_LIMIT_REASON = "Hit limit reached"
+
+/** The report statuses fullDenominatorScore counts by name; any other status is counted as `other`, undetected. */
+const STATUS_COUNTS = { Killed: "killed", Survived: "survived", NoCoverage: "noCoverage", Timeout: "timeout", Ignored: "ignored", CompileError: "compileError", RuntimeError: "runtimeError" }
+
+/** Stryker's standard score: detected and undetected statuses; every other status is outside its denominator. */
+const STRYKER_DETECTED = ["Killed", "Timeout"]
+const STRYKER_UNDETECTED = ["Survived", "NoCoverage"]
+
+const isHitLimit = (mutant) => typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON)
+
+/** The mutant keys of an enumeration: a T-P2-94 plan (`files.<file>.mutants[].key`) or an iterable of keys. */
+function enumeratedKeys(enumerated) {
+  const keys = enumerated?.files !== undefined ? Object.values(enumerated.files).flatMap((slot) => (slot?.mutants ?? []).map((mutant) => mutant.key)) : [...enumerated]
+  const seen = new Set()
+  for (const key of keys) {
+    if (seen.has(key)) throw new Error(`the enumeration lists mutant ${key} twice`)
+    seen.add(key)
+  }
+  return seen
+}
+
+/**
+ * The strict full-denominator score of a mutation-testing-report-schema report (D-15 decisions 8, 9 and 10), next to
+ * Stryker's standard score.
+ *
+ * - standard: Stryker's score of the whole report, (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage),
+ *   with its parts in `stryker: { detected, valid }`; Ignored, CompileError and RuntimeError mutants are outside its
+ *   denominator, and neither the enumeration nor the register nor a confirmation changes it.
+ * - strict: detected / every enumerated mutant. Detected = Killed, a Timeout whose statusReason is Hit limit reached,
+ *   and a time-based Timeout whose key is in `confirmedTimeouts` (T-P2-98 supplies them; until then none is). Every
+ *   other mutant is undetected: Survived, NoCoverage, Ignored (static or not), CompileError, RuntimeError, an
+ *   unconfirmed time-based Timeout, and a mutant enumerated but absent from the report (`missing`).
+ * - The denominator is `enumerated` (T-P2-94: a tsl-mutation-plan/1 plan or the keys) when given, otherwise every mutant
+ *   of the report. A report mutant outside a given enumeration is counted as `extra` and scores nothing.
+ * - An undetected mutant whose key is an entry of `register` (the committed equivalence register, T-P2-109: entries
+ *   are keys or `{ key }`; empty until it exists) leaves the denominator (`equivalent`). Nothing else adjusts it.
+ *
+ * Mutants are keyed with mutantKey (scripts/mutation-enumerate.mjs). Scores are percentages, or null when their
+ * denominator is 0; a key listed twice in the report or the enumeration is an error.
+ */
+export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [], register = [] } = {}) {
+  const confirmed = new Set(confirmedTimeouts)
+  const equivalents = new Set(register.map((entry) => (typeof entry === "string" ? entry : entry.key)))
+  const scope = enumerated === undefined ? undefined : enumeratedKeys(enumerated)
+  const counts = { total: 0, detected: 0, killed: 0, survived: 0, noCoverage: 0, timeout: 0, ignored: 0, compileError: 0, runtimeError: 0, other: 0, missing: 0, extra: 0, equivalent: 0 }
+  const timeouts = { hitLimit: 0, timeBased: 0, confirmed: 0 }
+  const stryker = { detected: 0, valid: 0 }
+  const reported = new Set()
+  for (const [file, slot] of Object.entries(report?.files ?? {})) {
+    for (const mutant of slot?.mutants ?? []) {
+      const key = mutantKey(file, mutant)
+      if (reported.has(key)) throw new Error(`the report lists mutant ${key} twice`)
+      reported.add(key)
+      if (STRYKER_DETECTED.includes(mutant.status)) stryker.detected++
+      if (STRYKER_DETECTED.includes(mutant.status) || STRYKER_UNDETECTED.includes(mutant.status)) stryker.valid++
+      if (scope !== undefined && !scope.has(key)) {
+        counts.extra++
+        continue
+      }
+      counts[STATUS_COUNTS[mutant.status] ?? "other"]++
+      let detected = mutant.status === "Killed"
+      if (mutant.status === "Timeout") {
+        if (isHitLimit(mutant)) {
+          timeouts.hitLimit++
+          detected = true
+        } else {
+          timeouts.timeBased++
+          if (confirmed.has(key)) {
+            timeouts.confirmed++
+            detected = true
+          }
+        }
+      }
+      if (detected) counts.detected++
+      else if (equivalents.has(key)) {
+        counts.equivalent++
+        continue
+      }
+      counts.total++
+    }
+  }
+  for (const key of scope ?? []) {
+    if (reported.has(key)) continue
+    if (equivalents.has(key)) {
+      counts.equivalent++
+      continue
+    }
+    counts.missing++
+    counts.total++
+  }
+  const percent = (part, whole) => (whole === 0 ? null : (part / whole) * 100)
+  return { standard: percent(stryker.detected, stryker.valid), strict: percent(counts.detected, counts.total), stryker, counts, timeouts }
+}
+
+/** A score as printed and cited: two decimals, or `n/a` for a null score (an empty denominator). */
+export const formatScore = (score) => (score === null ? "n/a" : score.toFixed(2))
 
 /** Every reason an `ignoreStatic` table is inconsistent: each entry is a measured package, listed once. */
 export function ignoreStaticFailures(table) {
