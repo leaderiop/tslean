@@ -268,10 +268,7 @@ export async function enumerate(pkg, options = {}) {
   const dir = mkdtempSync(path.join(root, ".reports", "tmp", "enumerate-"))
   const out = path.join(dir, "plan.json")
   try {
-    const env = { ...process.env, TSL_STRYKER_PACKAGE: pkg }
-    delete env.TSL_STRYKER_MUTATE
-    delete env.TSL_STRYKER_INCREMENTAL
-    if (options.mutate) env.TSL_STRYKER_MUTATE = options.mutate
+    const env = workerEnv(process.env, pkg, options.mutate)
     const status = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [SELF, "--worker", out], { cwd: root, env, stdio: ["ignore", 2, 2] })
       child.on("error", reject)
@@ -285,14 +282,31 @@ export async function enumerate(pkg, options = {}) {
   }
 }
 
+/**
+ * The worker's environment: the caller's, with the package selected and `TSL_STRYKER_MUTATE` set to `mutate` or
+ * removed (an ambient narrowing must not leak into a whole-package enumeration); `TSL_STRYKER_INCREMENTAL` removed.
+ */
+export function workerEnv(base, pkg, mutate) {
+  const env = { ...base, TSL_STRYKER_PACKAGE: pkg }
+  delete env.TSL_STRYKER_MUTATE
+  delete env.TSL_STRYKER_INCREMENTAL
+  if (mutate) env.TSL_STRYKER_MUTATE = mutate
+  return env
+}
+
+/** Throws unless the reporter captured a plan and no mutant ran (the worker's last check). */
+export function assertCaptured(state) {
+  if (state.plans === undefined) throw new Error("Stryker announced no mutation plan (the reporter plugin did not run, or nothing was mutated)")
+  if (state.tested !== 0) throw new Error(`${state.tested} mutant(s) ran: the plan was not emptied`)
+}
+
 /** The worker: Stryker in-process with the plan reporter; writes the snapshot to `out`. */
 async function worker(out) {
   const pkg = process.env.TSL_STRYKER_PACKAGE
   const base = (await import(pathToFileURL(path.resolve("stryker.config.mjs")).href)).default
   const { Stryker } = await import("@stryker-mutator/core")
   await new Stryker(enumerationOptions(base, pkg, SELF)).runMutationTest()
-  if (captured.plans === undefined) throw new Error("Stryker announced no mutation plan (the reporter plugin did not run)")
-  if (captured.tested !== 0) throw new Error(`${captured.tested} mutant(s) ran: the plan was not emptied`)
+  assertCaptured(captured)
   writeFileSync(out, JSON.stringify({ mutate: mutateOf(base), ignoreStatic: base.ignoreStatic === true, snapshots: captured.plans }))
 }
 

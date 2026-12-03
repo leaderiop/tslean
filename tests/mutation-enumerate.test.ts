@@ -19,6 +19,7 @@ import {
   canonicalJson,
   capturePlan,
   enumerate,
+  assertCaptured,
   enumerationOptions,
   main,
   mutantKey,
@@ -29,6 +30,7 @@ import {
   render,
   sandboxOf,
   strykerPlugins,
+  workerEnv,
 } from "../scripts/mutation-enumerate.mjs"
 import { PACKAGES, reportPath } from "../stryker.config.gate.mjs"
 
@@ -129,6 +131,22 @@ describe("the plan reporter (stops Stryker before any mutant runs)", () => {
     expect(plugin).toEqual(api.declareClassPlugin(api.PluginKind.Reporter, REPORTER, plugin.injectableClass))
     expect(plugin.injectableClass.inject).toEqual([])
     expect(enumerationOptions({}, "tsir", "/p.mjs").reporters).toEqual([REPORTER])
+  })
+})
+
+describe("the worker", () => {
+  it("selects the package, sets or removes the narrowing, and drops the incremental switch", () => {
+    const ambient = { PATH: "/bin", TSL_STRYKER_PACKAGE: "front", TSL_STRYKER_MUTATE: "stale.ts", TSL_STRYKER_INCREMENTAL: "1" }
+    expect(workerEnv(ambient, "tsir", undefined)).toEqual({ PATH: "/bin", TSL_STRYKER_PACKAGE: "tsir" })
+    expect(workerEnv(ambient, "tsir", "")).toEqual({ PATH: "/bin", TSL_STRYKER_PACKAGE: "tsir" })
+    expect(workerEnv(ambient, "translate", "a.ts:1-2")).toEqual({ PATH: "/bin", TSL_STRYKER_PACKAGE: "translate", TSL_STRYKER_MUTATE: "a.ts:1-2" })
+    expect(ambient.TSL_STRYKER_MUTATE).toBe("stale.ts")
+  })
+
+  it("fails when no plan was announced, or when a mutant ran anyway", () => {
+    expect(() => assertCaptured({ plans: undefined, tested: 0 })).toThrow("Stryker announced no mutation plan")
+    expect(() => assertCaptured({ plans: [], tested: 2 })).toThrow("2 mutant(s) ran: the plan was not emptied")
+    expect(() => assertCaptured({ plans: [], tested: 0 })).not.toThrow()
   })
 })
 
@@ -364,6 +382,14 @@ describe("the real enumerator (Stryker 10.1.1 in the worker, plan only)", () => 
       expect(mutants.every((m: { plan: string; status?: string }) => m.plan === "Run" && m.status === undefined)).toBe(true)
       expect(mutants.some((m: { tests: number }) => m.tests > 0)).toBe(true)
       expect(canonicalJson(plan)).not.toContain(process.cwd())
+    },
+    300_000,
+  )
+
+  it(
+    "fails, naming the worker's exit, when Stryker fails (a narrowing that matches no file runs no test)",
+    async () => {
+      await expect(enumerate("tsir", { mutate: "packages/tsir/src/no-such-file.ts" })).rejects.toThrow(/^the enumeration worker exited 1: Stryker failed/)
     },
     300_000,
   )
