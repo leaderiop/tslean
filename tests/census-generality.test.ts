@@ -439,6 +439,19 @@ describe("TSL-C3 counting definition (H-15)", () => {
     expect(renderGeneralityReport(unverified)).toContain("**TSL-C3 (H-15): not measured end to end**")
   })
 
+  it("fails the census when the totals agree but the value/type breakdown differs", () => {
+    const v = verifyOf(outcomes, translation)
+    // verify lists the refused type C as a refused value: still 3/6 both ways, but one value too many and one type too few.
+    v.manifest.refused = v.manifest.refused.map((r) => (r.decl === "t:h.ts#C" ? { decl: "v:h.ts#C" } : r))
+    const doc = one(v)
+    expect(doc.libraries[0]).toMatchObject({
+      verifyAgrees: false,
+      tslC3: { declarations: 6, endToEnd: 3, values: { frontRefused: 1 }, types: { refused: 1 } },
+      verifyTslC3: { declarations: 6, endToEnd: 3, values: { frontRefused: 2 }, types: { refused: 0 } },
+    })
+    expect(censusViolations(doc)).toEqual(["h@1: the census counts TSL-C3 3/6 and ts-lean verify 3/6: the one definition must give one number (H-15)"])
+  })
+
   it("sums numerators and denominators over the scored libraries, never averages their rates", () => {
     const big = lib("big@1", { outcomes: [extracted("v:b.ts#a", "b.ts", 0), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => refused(`v:b.ts#r${i}`, "b.ts", 10 * i, 10 * i + 5, ["TSL-E208"]))], diagnostics: [], translation: [{ id: "v:b.ts#a", kind: "function", status: "emitted" }] })
     const small = lib("small@1", { outcomes: [extracted("v:s.ts#a", "s.ts", 0)], diagnostics: [], translation: [{ id: "v:s.ts#a", kind: "function", status: "emitted" }] })

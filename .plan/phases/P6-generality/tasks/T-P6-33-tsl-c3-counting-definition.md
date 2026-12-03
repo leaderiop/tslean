@@ -155,3 +155,14 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
     - The acceptance (same numerator and denominator) is still enforced under R4, so this is a test gap, not a defect.
 - Step 4, cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0; census `--check` → exit 0.
 - Step 5, **not run**. This is a solo exception (§7 (a): the diff touches `scripts/**`), so the reviewer's single full `pnpm check` is required. The §14 load guard held from 07:52Z to 08:23Z: 1-minute load 54-108, and `pgrep -fc 'exec stryker run'` gave 7-8, above the 3-run cap of d36b5435. Status stays `review`. The next step-5 attempt needs only: a rebase onto main, the census `--check` (R4), one full `pnpm check` (solo), then merge.
+
+### 2026-12-03T17:23Z · wf39-impl-T-P6-33 (continued by wf41-impl-T-P6-33 after the 16:30 reboot) · review → in-progress → review
+- Rebased onto main `b1fbafeb` (clean, 5 commits replayed). Owner and `claimed_at` unchanged; no re-claim.
+- R4 (reviewer survivor) killed: new test "fails the census when the totals agree but the value/type breakdown differs" in `tests/census-generality.test.ts` (verify lists the refused type `t:h.ts#C` as `v:h.ts#C`: 3/6 both ways, values.frontRefused 1 vs 2, types.refused 1 vs 0 → `verifyAgrees: false` and a census violation). Mutation R4 (`endToEndOf` compares only `[declarations, endToEnd]`) re-applied: this test fails (1 failed, 44 passed), restored, `git status` clean but the test.
+- Re-run on the rebased tree (load 0.5-1.4):
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (40 s); std-semver 20/89, tempo 11/148, zod 18/287, corpus 49/524 = 9.35 %, "verify agrees" on all three
+  - `npx vitest run tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → exit 0, 49 passed
+  - `npx vitest run packages/cli/test/verify.test.ts` → exit 0, 37 passed (no cli source change this round)
+  - check-step 88 → exit 0
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (644 valid; warnings: stale trackers on a branch, and an active-touch overlap with T-P3-17 on `packages/cli/test/golden/corpus.report.digest.json` and `spec/README.md`, both listed in this task's touches but **not changed** by this branch)
+  - `pnpm check`: deferred to §9 step 5 (solo, §7 exception (a)); not started by the implementer.
