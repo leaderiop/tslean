@@ -3,9 +3,9 @@ id: T-P3-17
 title: "External contracts: a `modifies`/`captures` clause on the TSIR external record, read by R-External and the backward function"
 phase: P3
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P3-17
+claimed_at: 2026-12-03T15:09:02Z
 size: M
 priority: normal
 depends_on: [T-P3-10]
@@ -13,16 +13,25 @@ human_gate: null
 touches:
   - "packages/tsir/src/schema.ts"
   - "packages/tsir/src/version.ts"
-  - "packages/tsir/test/**"
+  - "packages/tsir/test/version.test.ts"
+  - "packages/tsir/test/schema.test.ts"
+  - "packages/tsir/test/sample.tsir.json"
+  - "packages/tsir/test/generate-sample.mjs"
+  - "packages/tsir/test/external-contract.test.ts"
   - "packages/front/src/registry/index.ts"
   - "packages/front/src/ownership/external.ts"
+  - "packages/front/src/lower/module.ts"
+  - "packages/front/src/extract.ts"
   - "packages/front/test/external-and-callback-mutation.test.ts"
   - "packages/front/test/fixtures/external-and-callback-mutation/**"
+  - "fixtures/golden/tsir/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "spec/components/005-tsir-v0.md"
   - "spec/components/007-ownership-tier1.md"
   - "spec/README.md"
 kpis: [TSL-S2]
 adrs: [ADR-EL-012]
+ccr: CCR-EL-285
 evidence: []
 ---
 
