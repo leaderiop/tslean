@@ -930,9 +930,9 @@
     {
       "source": "Errors.ts",
       "declared": 38,
-      "extracted": 2,
+      "extracted": 6,
       "typeOnly": 14,
-      "refused": 22,
+      "refused": 18,
       "advisory": 0,
       "loc": 619,
       "refusals": [
@@ -1042,30 +1042,6 @@
           "decl": "t:packages/core/src/Errors.ts#CoversExactly",
           "codes": [
             "TSL-E122"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Errors.ts#enforcementErrorTags",
-          "codes": [
-            "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Errors.ts#ENFORCEMENT_ERROR_TAGS",
-          "codes": [
-            "TSL-E217"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Errors.ts#enforcementDenialTags",
-          "codes": [
-            "TSL-E108"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Errors.ts#ENFORCEMENT_DENIAL_TAGS",
-          "codes": [
-            "TSL-E217"
           ]
         }
       ]
@@ -1319,7 +1295,7 @@
         {
           "decl": "v:packages/core/src/Explanation.ts#isDefaultFieldStrategy",
           "codes": [
-            "TSL-E303"
+            "TSL-E213"
           ]
         },
         {
@@ -4891,16 +4867,16 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 51,
+    "extractedTotal": 55,
     "typeOnlyTotal": 255,
-    "refusedTotal": 680,
+    "refusedTotal": 676,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0517,
+    "extractionRate": 0.0558,
     "codeRanking": [
       {
         "code": "TSL-E108",
-        "count": 130
+        "count": 128
       },
       {
         "code": "TSL-E101",
@@ -4916,7 +4892,7 @@
       },
       {
         "code": "TSL-E213",
-        "count": 59
+        "count": 60
       },
       {
         "code": "TSL-E106",
@@ -4947,16 +4923,16 @@
         "count": 9
       },
       {
-        "code": "TSL-E217",
-        "count": 8
-      },
-      {
         "code": "TSL-E305",
         "count": 7
       },
       {
         "code": "TSL-E403",
         "count": 7
+      },
+      {
+        "code": "TSL-E217",
+        "count": 6
       },
       {
         "code": "TSL-E313",
@@ -4987,10 +4963,6 @@
         "count": 3
       },
       {
-        "code": "TSL-E303",
-        "count": 3
-      },
-      {
         "code": "TSL-E110",
         "count": 2
       },
@@ -5000,6 +4972,10 @@
       },
       {
         "code": "TSL-E121",
+        "count": 2
+      },
+      {
+        "code": "TSL-E303",
         "count": 2
       },
       {
@@ -5200,13 +5176,12 @@
       {
         "source": "Errors.ts",
         "legacyExtracted": 22,
-        "newExtracted": 2,
+        "newExtracted": 6,
         "newRefusedCodes": [
           "TSL-E101",
           "TSL-E108",
           "TSL-E122",
-          "TSL-E214",
-          "TSL-E217"
+          "TSL-E214"
         ]
       },
       {
@@ -5249,7 +5224,6 @@
           "TSL-E213",
           "TSL-E214",
           "TSL-E230",
-          "TSL-E303",
           "TSL-E401"
         ]
       },

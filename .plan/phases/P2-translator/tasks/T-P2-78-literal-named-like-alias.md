@@ -14,6 +14,7 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/front/test/literal-alias-text.test.ts"
   - "packages/front/test/fixtures/literal-alias-text/**"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-S1]
 adrs: []
 evidence: []
