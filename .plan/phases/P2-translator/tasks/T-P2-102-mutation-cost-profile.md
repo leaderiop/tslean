@@ -3,7 +3,7 @@ id: T-P2-102
 title: "Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf38-impl-T-P2-102
 claimed_at: 2026-12-03T01:21:16Z
 size: M
@@ -187,3 +187,41 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
     the committed figures cannot be re-derived. Either say where the raw data went (and that it is not kept), or commit
     the analyse inputs (`time/`, `cpu/summary.json`, `plan/`, `slice/`, `complete/`: about 25 MB, of which `tr-plan/plan.json`
     13 MB) if the owner wants them; your call, record which.
+
+### 2026-12-03T05:00Z · wf38-impl-T-P2-102 · in-progress → review
+- Did (the three review findings):
+  1. **Collection-time extraction count corrected: 27 front files (not 46), 1 translate file (not 6).** New method script
+     `method/collection-extractors.mjs` derives the list from the committed collection summaries with a stated threshold
+     (≥ 10 ms of `tsgo-api` per file; below it the probe shows only 0 or 1 ms, one sample of loading `typescript/dist/api`
+     at import), committed as `raw/collection-extractors.json`: front 27 of the 92 files the probe attributes (111
+     profiles), 108 to 7,956 ms (`lower-panic` 7,956, `receiver-mutation` 2,563, `panic-survivors` 1,749); 19 front files
+     at 1 ms listed as below threshold; translate 1 of 91 (`collection-constructors-annotated`, 89 ms), 5 at 1 ms. 26 of
+     the 27 front files have a `describe(…, async)` body; `lower-panic.test.ts` extracts in a top-level loop awaiting
+     `run()`; 30 front files have an async `describe` (`git grep -lE 'describe(\.\w+)*\(.*async' acbd5c18 --
+     'packages/front/test/**.test.ts' | wc -l` → 30). Fixed in README row 1, "Measured counterparts", "What the table
+     says" (Row 1 bullet) and Finding 2. The 23,107 static mutants are unchanged (measured from the plan).
+     **Corrected headline:** front 6,034 machine-h: 93.8 % is 23,107 static mutants each running all 7,419 tests (measured
+     with `isolate: true`), caused by extraction at collection time in **27** front test files (addressed by none of
+     T-P2-103..106). The rest of the earlier headline stands.
+  2. **Isolation caveat:** row 1, "Where it is an upper bound or approximate", the Row 1 bullet, Finding 2 and the
+     comment in `method/stryker-profile.vitest.mjs` now say the static count is for `isolate: true` and is unmeasured
+     (may be lower) under the committed `isolate: false`, because module-level caches persist across files in one
+     worker; the claim that isolation leaves coverage unchanged is removed. This also corrects my deviation 1 above
+     ("not coverage" was unsupported).
+  3. **Raw data: not kept** (my call). README "Method" now says the `analyse.mjs` inputs (about 25 MB) live in the
+     measuring worktree's gitignored `.tmp/` and leave with it, so the figures can only be re-measured, not re-derived;
+     the committed evidence is the figures and the `raw/` summaries, and the review reproduced both figures files
+     byte-identical before removal. Reason: 25 MB of machine- and load-specific timings in git history for a one-off
+     profile; the method scripts make the measurement repeatable.
+- Acceptance: unchanged from the previous entry (ranked table present; grep counts unchanged; `git diff main...HEAD --
+  'stryker.config.*' 'packages/*/src' 'packages/*/test' | wc -c` → 0); `pnpm check` exits 0 → deferred to §9 step 5.
+- Determinism: `node .reports/tsl/mutation-cost/method/collection-extractors.mjs | cmp - .reports/tsl/mutation-cost/raw/collection-extractors.json` → identical.
+- Implementer mutations of `collection-extractors.mjs` (each output compared with the committed JSON): N1 threshold 10 → 1
+  → killed; N2 threshold × 100 → killed; N3 async-describe test inverted → killed; N4 below-threshold list keeps zeros →
+  killed; N5 sort by `tsgoApiMs` dropped → killed.
+- Cheap gates (load 10.5): `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-extract-callers.mjs` → ok (1282,
+  8 allowlisted); `node scripts/check-plan.mjs` → 636 valid (stale-tracker warning, by design on a branch);
+  `pnpm typecheck:packages` → 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step` `10-plan-lint`, `13-idiom-freeze`,
+  `14-determinism`, `65-mutation`, `85-extract-callers`, `90-report-claims` → each "all steps passed". No package suite
+  applies (no `packages/` in the diff).
+- Diff: still only `.reports/tsl/mutation-cost/**` and this task file; tracker untouched.

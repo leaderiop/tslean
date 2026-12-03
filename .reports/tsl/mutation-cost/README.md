@@ -5,8 +5,8 @@
 > **Measured at:** `main` `acbd5c18`, 2026-12-03, on the shared 32-core machine (1-minute load 6 to 30 during the runs; each
 > run's load is in "Runs"). Stryker 10.1.1, `@stryker-mutator/vitest-runner` 10.1.1, vitest 5.0.1, TypeScript 7.0.2, Node 26.13.0.
 > **Raw figures:** [`figures-translate.json`](figures-translate.json), [`figures-front.json`](figures-front.json) (canonical
-> JSON from [`method/analyse.mjs`](method/analyse.mjs)); [`raw/`](raw/) holds the CPU-profile summaries and the list of front
-> tests that fail the instrumented dry run. No `src`, test or config file changed; the method scripts are under
+> JSON from [`method/analyse.mjs`](method/analyse.mjs)); [`raw/`](raw/) holds the CPU-profile summaries, the list of test files that
+> extract while collected (`collection-extractors.json`) and the list of front tests that fail the instrumented dry run. No `src`, test or config file changed; the method scripts are under
 > [`method/`](method/) and run against the committed configs.
 
 ## The ranked table
@@ -18,7 +18,7 @@ cost, or says that none does.
 
 | # | Package | Cost source | Machine-h | Share | How it was measured | Addressed by |
 |---|---|---|---:|---:|---|---|
-| 1 | front | **Static mutants run the whole suite.** 23,107 of 26,937 front mutants (86 %) are static, and front runs without `ignoreStatic`, so each one runs all 7,419 tests (882 s net). Cause: 46 of 111 front test files call front's extraction (and tsgo) while vitest *collects* them, in `describe(…, async () => { const … = await extractCached(…) })` bodies. Stryker's per-test coverage counts any code that runs outside a test as static, so every lowering mutant those extractions reach becomes static. | 5,662 | 93.8 % | plan (`onMutationTestingPlanReady`): 23,107 Run plans without a test filter; collection probe: CPU profile of a run that collects every file and runs no test | **none** (T-P2-103..106 cut per-test cost, not the number of tests a static mutant runs) |
+| 1 | front | **Static mutants run the whole suite.** 23,107 of 26,937 front mutants (86 %) are static, and front runs without `ignoreStatic`, so each one runs all 7,419 tests (882 s net). Cause: 27 of the 92 front test files the collection probe attributes extract (call tsgo for 108 to 7,956 ms) while vitest *collects* them, so outside any test; the largest are `lower-panic` (7,956 ms), `receiver-mutation` (2,563 ms) and `panic-survivors` (1,749 ms). 26 of the 27 do it in a `describe(…, async () => { const … = await …extract…(…) })` body; `lower-panic.test.ts` awaits its `run()` helper in a top-level loop outside any test. The list, and the threshold (≥ 10 ms of `tsgo-api` time; below it the probe shows only 0 or 1 ms, one sample of loading `typescript/dist/api` at import), are in [`raw/collection-extractors.json`](raw/collection-extractors.json). Stryker's per-test coverage counts any code that runs outside a test as static, so every lowering mutant those extractions reach becomes static. **Measured with `isolate: true`** (front's committed config is `isolate: false`, which cannot finish a dry run, Finding 1): with module-level caches (`support/extract-cache.ts`'s `extractCached`, the `cached ??=` memos) shared across files in one worker, some lowering may run inside an earlier file's test instead of at collection, so the static count under the committed config is **unmeasured and may be lower**. | 5,662 | 93.8 % | plan (`onMutationTestingPlanReady`, isolated run): 23,107 Run plans without a test filter; collection probe: CPU profile of a run that collects every file and runs no test ([`method/collection-extractors.mjs`](method/collection-extractors.mjs)) | **none** (T-P2-103..106 cut per-test cost, not the number of tests a static mutant runs) |
 | 2 | front | **TypeScript 7 API time inside front's tests** (overlaps 1): the worker blocked on tsgo's pipe. 19.3 % of front's test time is `program.getSourceFile` from `project.ts:395-401`, which fetches every SourceFile, including every default-library `.d.ts` file (63 for a one-file fixture), and only then filters the library files out; project open (`updateSnapshot`, tsgo spawn) 14.8 %; `getGlobalDiagnostics` 11.0 %; checker queries most of the rest. | 4,019 | 66.6 % | CPU profile of front's suite (`tsgo-api` bucket and `tsgoApiByEntry`), weighted by covering-test time | **T-P2-106 in part, not as specified**: its compiler-host lib cache does not exist in TS 7 (see "Findings"); the measured lib cost (about 1,090 h, 18 %) is the pipe fetch in `project.ts`, a `src` change |
 | 3 | translate | **The rest of translate's covering-test time**: the translate and tsir code under test (27 % and 11 % of test-worker time, inclusive), plus test code, vitest and GC. The two `name-capture.test.ts` corpus tests ("over every TSIR golden of the corpus, and adversarially respelled", 146 s; "over every translator fixture", 26 s) cover 6,139 and 9,858 of the 14,497 Run plans and carry **48.0 %** of translate's total by themselves (mostly translate code: that file is 36 % extraction). | 304 | 45.2 % | plan `netTime` minus row 4's extraction share | **none** reduces it; T-P2-104 caps its regrowth |
 | 4 | translate | **Front extraction inside translate's covering tests**: translate tests that build their input by extracting a TypeScript fixture through front (77 of 137 files in the mutation run). Of it, tsgo IPC is 188 h (27.9 %). | 246 | 36.5 % | CPU profile per test file (one process per file under `isolate: true`), front-inclusive share applied to each covering test's `netTime` | **T-P2-105** |
@@ -57,8 +57,9 @@ Not in the table, because the committed configs do not pay it today:
   machine-h, 8.6 %): `project.ts` pulls every default-library SourceFile across the pipe and then discards it. Removing
   that is a `src` change, outside T-P2-106's touches (`packages/front/test/support/**`).
 - **Row 1 (front's static mutants, 94 % of front)** is addressed by **none** of them. Only moving the collection-time
-  extractions into tests (or into a per-test-attributed fixture), or a decision on static mutants for front, changes it.
-  Both are outside D-15 Decision 13's list and need a decision (see "Findings").
+  extractions of 27 test files into tests (or into a per-test-attributed fixture), or a decision on static mutants for
+  front, changes it. Both are outside D-15 Decision 13's list and need a decision (see "Findings"). The 94 % is measured
+  with `isolate: true`; under the committed `isolate: false` it is unmeasured and may be lower (row 1).
 
 ## Per-test and per-file figures
 
@@ -118,8 +119,10 @@ first failing test. T-P2-72's 11.5 to 31 s per mutant at concurrency 4 and load 
    diagnosed in translate. With `isolate: true` the same dry run
    peaks at 2.0 GB and passes. T-P2-103 covers (b); nothing covers (a).
 2. **Row 1 needs a decision.** Front's static mutants (94 % of front's cost) come from extraction during collection, a
-   test-structure property. D-15 Decision 13 lists the allowed cost changes; moving those extractions into the tests
-   keeps every assertion (nothing is sampled, dropped or weakened), but it is not on the list.
+   test-structure property of 27 front test files ([`raw/collection-extractors.json`](raw/collection-extractors.json)).
+   D-15 Decision 13 lists the allowed cost changes; moving those extractions into the tests keeps every assertion
+   (nothing is sampled, dropped or weakened), but it is not on the list. The static count should be re-measured under
+   front's committed `isolate: false` once T-P2-103 lets that config finish a dry run.
 3. **T-P2-106's deliverable does not fit TypeScript 7.0.2.** There is no compiler host and no worker-side lib parse
    (`typescript/unstable/sync` spawns tsgo per `new API()`; `tsapi.ts` `withApi`). The measured library cost is the pipe
    fetch in `packages/front/src/project.ts:395-401`, outside its touches. Re-scope it before it is claimed.
@@ -128,7 +131,11 @@ first failing test. T-P2-72's 11.5 to 31 s per mutant at concurrency 4 and load 
 ## Method
 
 Everything runs from the repository root of a worktree at the measured commit, with `TMPDIR=$PWD/.tmp`, one run at a
-time. Raw outputs go to a gitignored scratch directory; only the analysed figures are committed.
+time. Raw outputs go to a gitignored scratch directory (`.tmp/` of the measuring worktree) and **are not kept**: the
+inputs of `analyse.mjs` (`time/`, `cpu/summary.json`, `plan/`, `slice/`, `complete/`, about 25 MB) left with the worktree,
+so the committed `figures-*.json` cannot be re-derived from the repository; they can only be re-measured with the commands
+below. What is committed is the analysed figures and the small summaries under [`raw/`](raw/). Before the raw data went,
+the review re-ran `analyse.mjs` over it and got both `figures-*.json` byte-identical.
 
 ```sh
 M=.reports/tsl/mutation-cost/method
@@ -144,7 +151,8 @@ TSL_PROFILE_OUT=<raw>/plan TSL_PROFILE_PLAN_ONLY=1 TSL_STRYKER_PACKAGE=<pkg> npx
 TSL_PROFILE_OUT=<raw>/slice TSL_STRYKER_CONCURRENCY=1 TSL_STRYKER_MUTATE=<file:lines,…> TSL_STRYKER_PACKAGE=<pkg> npx stryker run $M/stryker-profile.config.mjs
 # 5. collection probe: every file collected, no test run, one CPU profile per file
 TSL_PROFILE_ISOLATE=1 TSL_PROFILE_CPU=<dir> TSL_PROFILE_OUT=<dir> TSL_STRYKER_PACKAGE=front npx vitest run --config $M/vitest-profile.config.mjs -t zz-no-such-test-zz --passWithNoTests
-# 6. figures
+# 6. figures (step 5's two summaries are committed as raw/<pkg>-collection-cpu-summary.json)
+node $M/collection-extractors.mjs > .reports/tsl/mutation-cost/raw/collection-extractors.json
 node $M/analyse.mjs translate <raw> > figures-translate.json
 node $M/analyse.mjs front <raw> isolate > figures-front.json
 node $M/tsgo-bench.mjs packages/translate/test/fixtures/lambda/tsconfig.json 10
@@ -160,7 +168,9 @@ one test file; the unmapped one falls back to the package share), by the package
 **Where it is an upper bound or approximate.** It sums survivor cost; per-file hooks are counted even when the filter
 leaves a `describe` without tests; the CPU shares come from an uninstrumented run and are applied to instrumented
 `netTime`; front's absolute figures are for `isolate: true`, which front's committed config does not use (it cannot
-finish a dry run, Finding 1); front's 45 failing tests are skipped in its plan (they would fail every run).
+finish a dry run, Finding 1); this includes row 1's static count (23,107): isolation can change which code runs at
+collection and which inside a test (module-level caches persist across files without it), so the static count under
+`isolate: false` is unmeasured and may be lower; front's 45 failing tests are skipped in its plan (they would fail every run).
 
 **Grep-verified counts** (at `acbd5c18`; each count is the command's output):
 
@@ -177,7 +187,12 @@ finish a dry run, Finding 1); front's 45 failing tests are skipped in its plan (
 | 23 | `grep -rlE 'extract-cache' packages/front/test --include='*.test.ts' \| wc -l` (of them, through `support/extract-cache.ts`) |
 
 Measured counterparts: in translate's CPU profile, 74 of 135 test files spend time in tsgo and 75 in front `src`; in the
-collection probe, 46 of 111 front files and 6 of 137 translate files call tsgo while being collected.
+collection probe (`raw/collection-extractors.json`, threshold ≥ 10 ms of `tsgo-api` time per file), 27 of the 92 front files
+it attributes (111 profiles) and 1 of the 91 translate files it attributes (137 profiles; `collection-constructors-annotated`,
+89 ms, in an async `describe`) extract while being collected. Below the threshold the probe shows 0 or 1 ms only (19 front
+and 5 translate files at 1 ms: one sample of loading `typescript/dist/api` at import; `scale-sweep`, `throws` and
+`adapter-json`, for example, extract inside `it`). 30 front files have an async `describe` body; 26 of them are among the
+27, and the 27th, `lower-panic.test.ts`, extracts in a top-level loop instead.
 
 ## Runs
 

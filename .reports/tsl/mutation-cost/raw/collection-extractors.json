@@ -1,0 +1,213 @@
+{
+  "front": {
+    "attributedFiles": 92,
+    "belowThresholdNonZero": [
+      "packages/front/test/adapter-json.test.ts",
+      "packages/front/test/es-global-functions.test.ts",
+      "packages/front/test/external-and-callback-mutation.test.ts",
+      "packages/front/test/externals-params.test.ts",
+      "packages/front/test/for-of-head.test.ts",
+      "packages/front/test/front-hygiene.test.ts",
+      "packages/front/test/gen-type-arguments.test.ts",
+      "packages/front/test/instance-id-user-collision.test.ts",
+      "packages/front/test/internal-error-sweep.test.ts",
+      "packages/front/test/lower-gen.test.ts",
+      "packages/front/test/module-init-names.test.ts",
+      "packages/front/test/optional-chain-forms.test.ts",
+      "packages/front/test/origin.test.ts",
+      "packages/front/test/ownership-integration.test.ts",
+      "packages/front/test/scale-sweep.test.ts",
+      "packages/front/test/spec-libcall-guard.test.ts",
+      "packages/front/test/throws.test.ts",
+      "packages/front/test/type-assertion-lowering.test.ts",
+      "packages/front/test/type-map-checkpoint.test.ts"
+    ],
+    "extracting": [
+      {
+        "asyncDescribe": false,
+        "file": "packages/front/test/lower-panic.test.ts",
+        "frontSrcInclusiveMs": 15047,
+        "tsgoApiMs": 7956
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/receiver-mutation.test.ts",
+        "frontSrcInclusiveMs": 3261,
+        "tsgoApiMs": 2563
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/panic-survivors.test.ts",
+        "frontSrcInclusiveMs": 1973,
+        "tsgoApiMs": 1749
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/rest-function-types.test.ts",
+        "frontSrcInclusiveMs": 1214,
+        "tsgoApiMs": 961
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/spread-merge.test.ts",
+        "frontSrcInclusiveMs": 955,
+        "tsgoApiMs": 775
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/scope.test.ts",
+        "frontSrcInclusiveMs": 499,
+        "tsgoApiMs": 384
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/numeric-literal-range.test.ts",
+        "frontSrcInclusiveMs": 399,
+        "tsgoApiMs": 305
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/switch-clause-exits.test.ts",
+        "frontSrcInclusiveMs": 347,
+        "tsgoApiMs": 243
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/null-undef.test.ts",
+        "frontSrcInclusiveMs": 287,
+        "tsgoApiMs": 207
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/collection-constructors.test.ts",
+        "frontSrcInclusiveMs": 275,
+        "tsgoApiMs": 202
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/rest-params.test.ts",
+        "frontSrcInclusiveMs": 258,
+        "tsgoApiMs": 185
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/field-callee.test.ts",
+        "frontSrcInclusiveMs": 254,
+        "tsgoApiMs": 173
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/identity-wiring.test.ts",
+        "frontSrcInclusiveMs": 208,
+        "tsgoApiMs": 167
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/recursive-types.test.ts",
+        "frontSrcInclusiveMs": 212,
+        "tsgoApiMs": 151
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/switch-default-fallthrough.test.ts",
+        "frontSrcInclusiveMs": 210,
+        "tsgoApiMs": 149
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/switch-negative-label.test.ts",
+        "frontSrcInclusiveMs": 204,
+        "tsgoApiMs": 149
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/collection-constructor-refusals.test.ts",
+        "frontSrcInclusiveMs": 214,
+        "tsgoApiMs": 147
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/this-parameter-generic.test.ts",
+        "frontSrcInclusiveMs": 182,
+        "tsgoApiMs": 137
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/callee-identity.test.ts",
+        "frontSrcInclusiveMs": 202,
+        "tsgoApiMs": 133
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/string-literal-receiver.test.ts",
+        "frontSrcInclusiveMs": 173,
+        "tsgoApiMs": 125
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/externals-from-lowered-calls.test.ts",
+        "frontSrcInclusiveMs": 169,
+        "tsgoApiMs": 120
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/switch-labels.test.ts",
+        "frontSrcInclusiveMs": 139,
+        "tsgoApiMs": 120
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/this-parameter.test.ts",
+        "frontSrcInclusiveMs": 166,
+        "tsgoApiMs": 118
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/overloaded-function-types.test.ts",
+        "frontSrcInclusiveMs": 154,
+        "tsgoApiMs": 116
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/callable-object-types.test.ts",
+        "frontSrcInclusiveMs": 158,
+        "tsgoApiMs": 115
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/this-parameter-declaration.test.ts",
+        "frontSrcInclusiveMs": 142,
+        "tsgoApiMs": 109
+      },
+      {
+        "asyncDescribe": true,
+        "file": "packages/front/test/record-field-accounting.test.ts",
+        "frontSrcInclusiveMs": 142,
+        "tsgoApiMs": 108
+      }
+    ],
+    "extractingCount": 27,
+    "profiles": 111
+  },
+  "thresholdTsgoApiMs": 10,
+  "translate": {
+    "attributedFiles": 91,
+    "belowThresholdNonZero": [
+      "packages/translate/test/constant-names-function.test.ts",
+      "packages/translate/test/flag-dependent-types.test.ts",
+      "packages/translate/test/flow-conversions.test.ts",
+      "packages/translate/test/frac-search.test.ts",
+      "packages/translate/test/module-statements.test.ts"
+    ],
+    "extracting": [
+      {
+        "asyncDescribe": true,
+        "file": "packages/translate/test/collection-constructors-annotated.test.ts",
+        "frontSrcInclusiveMs": 111,
+        "tsgoApiMs": 89
+      }
+    ],
+    "extractingCount": 1,
+    "profiles": 137
+  }
+}
