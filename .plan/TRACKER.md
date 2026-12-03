@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 96 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 281 |
+| `done` | 282 |
 | `dropped` | 4 |
 | **total** | **384** |
 
@@ -274,7 +274,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-99](phases/P2-translator/tasks/T-P2-99-mutation-static-hybrid-pilot.md) | Static and hybrid mutant pilot: Phase B on lean-tokens.ts, Phase C on one hybrid-heavy translate file, and the audit-cycle projection | process | M |  | T-P2-94, T-P2-96 |  | `todo` | — |
 | [T-P2-100](phases/P2-translator/tasks/T-P2-100-mutation-audit-profile.md) | Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope) | process | M |  | T-P2-99 |  | `todo` | — |
 | [T-P2-101](phases/P2-translator/tasks/T-P2-101-mutation-runner.md) | Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch | process | L |  | T-P2-96, T-P2-97, T-P2-98 |  | `todo` | — |
-| [T-P2-102](phases/P2-translator/tasks/T-P2-102-mutation-cost-profile.md) | Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead | process | M |  | — |  | `claimed` | wf38-impl-T-P2-102 |
+| [T-P2-102](phases/P2-translator/tasks/T-P2-102-mutation-cost-profile.md) | Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead | process | M |  | — |  | `done` | wf38-impl-T-P2-102 |
 | [T-P2-103](phases/P2-translator/tasks/T-P2-103-vitest-runner-coverage-copy.md) | Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses | process | M |  | T-P2-102 |  | `todo` | — |
 | [T-P2-104](phases/P2-translator/tasks/T-P2-104-test-time-budget.md) | Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate | process | S |  | T-P2-102 |  | `todo` | — |
 | [T-P2-105](phases/P2-translator/tasks/T-P2-105-translate-tsir-json-fixtures.md) | TSIR-JSON test fixtures for translate (CONDITIONAL on T-P2-102 and a D-05 Decision 6 amendment), migrated in groups with identical mutant statuses | translate | L |  | T-P2-102 |  | `todo` | — |
