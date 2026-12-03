@@ -20,6 +20,7 @@ touches:
   - "spec/decisions/014-differential-random-testing-gate.md"
   - "spec/behaviors/006-p4-drt.md"
   - "spec/README.md"
+  - "spec/components/007-ownership-tier1.md"
   - ".reports/tsl/drt/pr.json"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]

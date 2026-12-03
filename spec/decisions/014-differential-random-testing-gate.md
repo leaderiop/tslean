@@ -2,7 +2,7 @@
 > **Status:** Proposed
 > **Date:** 2026-09-26
 > **Extracted-from:** [research review D-8](../../.research/08-review.md#5-design-decisions-resolving-the-contradictions) and [Aeneas for TypeScript §6](../../.research/07-aeneas-for-typescript.md#6-where-ts-lean-can-beat-aeneas-on-trust-drt-built-in)
-> **Change:** CCR-EL-096
+> **Change:** CCR-EL-096; amended by CCR-EL-284 (T-P4-15, 2026-12-03: the generators draw trees and do not draw function values; the two generator sentences of the Decision rewritten to match, the former text kept in the Amendment section; the status stays Proposed)
 
 ## Context
 
@@ -12,7 +12,7 @@ The front-end, ownership analysis, translator, and builtin models are project-ow
 
 Differential random testing is the translation-validation gate. The harness derives seeded inputs, runs the real TypeScript function and the generated Lean oracle, and compares their results and observable post-state through the canonical tagged `tsl-value/0` encoding.
 
-The encoding preserves `−0`, `NaN`, both infinities, `undefined` versus a missing property, object identity identifiers, thrown values, and post-state of mutated arguments. Heap-graph generators include shared references to exercise ownership refusals, and function-typed inputs use tabulated finite functions. Lean `fail` and divergence are classified as out of model rather than conflated. Reports state case count, seed, generator coverage, and known blind spots.
+The encoding preserves `−0`, `NaN`, both infinities, `undefined` versus a missing property, object identity identifiers, thrown values, and post-state of mutated arguments. Inputs are drawn as trees: no case holds two references to one object, because under Tier-1 ownership (ADR-EL-012) a runnable declaration cannot observe argument aliasing within its contract, and the ownership refusals are enforced by extraction, not by generated inputs. A function value has no `tsl-value/0` form, so a declaration with a function-typed parameter is not run and is listed as not run with that reason. Both are stated as blind spots in every report. Lean `fail` and divergence are classified as out of model rather than conflated. Reports state case count, seed, generator coverage, and known blind spots.
 
 ## Alternatives considered
 
@@ -22,8 +22,17 @@ The encoding preserves `−0`, `NaN`, both infinities, `undefined` versus a miss
 
 ## Consequences
 
-**Positive**: model and translation divergences receive reproducible runtime witnesses, including aliasing and post-state defects.
+**Positive**: model and translation divergences receive reproducible runtime witnesses, including post-state defects.
 
 **Negative**: the harness and encoding add maintenance cost, and finite generators cannot cover every behavior.
 
 **Trade-off accepted**: DRT is mandatory empirical validation and is reported as TESTED, while proof claims remain the Lean kernel's responsibility.
+
+## Amendment (2026-12-03, CCR-EL-284): the generators draw trees and no function values
+
+> Change: CCR-EL-284 (T-P4-15). The status stays **Proposed**; the flip is T-P4-EXIT's. The code already does what the amended text says; the amendment withdraws two sentences the gate never kept.
+
+The Decision read, until this amendment: "Heap-graph generators include shared references to exercise ownership refusals, and function-typed inputs use tabulated finite functions." The Consequences read "including aliasing and post-state defects". Both generator promises are withdrawn, for these reasons (evidence of T-P4-15, on `main` at 3d34687f):
+
+- **Shared references.** A generated input with two references to one object can make the TypeScript and the Lean results differ only if the declaration writes through one reference and reads through the other, or compares references. Neither happens within a runnable declaration's contract under EL-COMP-007: an extracted declaration writes no parameter (the in-place writes are refused, `TSL-E313`, `TSL-E314`, and §4/§8 `TSL-E300`, `TSL-E301`, `TSL-E307`; 0 of the 117 functions of the committed corpus TSIR, and 0 of the 9 extracted from the three scored generality libraries, have a non-empty `mutatesParams`); identity on non-primitive operands is refused (`TSL-E303`, `TSL-E304`); and a backward declaration (TSIR from another producer) may be called only with a uniquely owned argument at a written position (R-UniqueParam), so an aliased argument there is outside its contract and its divergence would not be a defect. The refusals are static: a refused declaration is never run, so generated inputs cannot exercise them. The run-time counterparts the gate keeps are the Node-side observation of an undeclared argument mutation (EL-COMP-009 §8.3) and correlated values, which give two positions equal but distinct values (§8.7), the inputs on which a structural model of reference identity would differ from JavaScript.
+- **Function-typed inputs.** A tabulated finite function needs a `tsl-value/0` form, a Lean codec and a semantics for a call outside the table, across `@ts-lean/tsir`, the translator and `lean/TsLean/Oracle.lean`. No declaration needs it: 0 of the 117 corpus functions and 0 of the 9 extracted generality functions have a function-typed parameter. Such a declaration is reported, never silently skipped: it is listed under `notRun` with the form's refusal text. A form for function values is added with the first declaration that needs one, as a change of EL-COMP-009.

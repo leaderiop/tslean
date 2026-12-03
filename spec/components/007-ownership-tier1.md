@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.16 |
+> | Revision | 1.17 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.17 (2026-12-03): CCR-EL-284 — T-P4-15 (ADR-EL-014 amended): the introduction no longer names "DRT heap-graph generators, which exercise every refusal" as a consumer. The DRT inputs are trees (EL-COMP-009 §8.7): a declaration these rules admit cannot observe argument aliasing within its contract (no parameter write reaches an extracted declaration, §4a/§8; identity on non-primitives is refused, §5; a backward function's written parameter is uniquely owned, §4), and a refused declaration is never run, so the refusals are enforced at extraction only. No rule changes. |
 > | Change History | 1.16 (2026-12-02): CCR-EL-270 — T-P3-10 (a) enforces §9 R-External: `TSL-E309` is produced by a new §13 pass (`ownership/external.ts`) over an uncontracted external (a package export, a host global outside ECMA-262), a call of a function value whose body is not in the program, and a built-in that calls such a function value with what it hands its callback; §9 states the three shapes, which function values are known, and that no external carries a contract clause yet. (b) Rewrites the last paragraph of §13: its sentence that a function with a non-empty `mutatesParams` stays refused as long as no backward function is emitted for it was superseded by CCR-EL-216 (T-OUT-03, EL-COMP-008 revision 1.36), which emits a function whose written parameters are all proven uniquely owned as a backward function. §13 now states which functions are emitted forward, which backward, and which are refused with `TSL-E500`, `TSL-E501` or `TSL-E505`, as the translator does today. Review round 2 (same revision): a union of primitives (EL-COMP-005's `typeofUnion`, T-P6-08) holds no writable slot, like an enum. |
 > | Change History | 1.15 (2026-10-11): CCR-EL-237 — T-FLOW-22 (C01.16; D-02, D-09) closes the limit §6 *Non-record values* recorded: a parameter whose declared type is a type parameter of the callee's own signature (`<T extends Iterable<Len>>(x: T)`) is related through the base constraint of that type parameter, not through the instantiated type (which is the argument's own: R1 saw nothing to find). The checker adapter gains `declaredSignature`, `baseConstraint` and `declaresConstraint`, all read through `certain`. A declared constraint the checker cannot answer (`T extends U, U extends T`) is a residual (R9b), never the instantiated type; a constraint the relation answers but cannot take apart, an unconstrained and a class's type parameter are related as before. A type parameter nested in a parameter type (`ReadonlyArray<T>`) stays a filed gap (T-FLOW-29). The catalogue DOES have constrained type-parameter parameters (`Object.assign`, `Object.freeze`, `Promise.all`); their constraints hold no declared record, so none is newly refused. |
 > | Change History | 1.14 (2026-10-11): CCR-EL-235 — T-P3-13: §6 *Declared exact boundary* records the ASSUMED boundary `a:exact.<fn>.<param>` with the assumption kind `exact` (EL-COMP-005 revision 1.20 §7, `tsir/0.4`) instead of `cast`. The rule itself (which reads it admits, `TSL-E262`, the caller obligation) does not change; the report already lists the boundary as the register kind `exact-boundary` (EL-COMP-013 §4). It is unrelated to the solver-exactness flag `QueryEvidence.exact` (deleted by T-CLAIM-07). |
@@ -32,7 +33,10 @@ translation. It implements [ADR-EL-012](../decisions/012-tier1-ownership.md) aga
 place/allocation vocabulary of [TSIR v0](005-tsir-v0.md) (`Place`, `OwnershipFacts`,
 `EffectSummary`). Its consumers are the ownership analysis (T-P3-02), the identity rule and
 exactness refinements (T-P3-03/T-P3-04), the translator's backward functions (P2), and the
-DRT heap-graph generators, which exercise every refusal ([ADR-EL-014](../decisions/014-differential-random-testing-gate.md)).
+DRT gate, whose inputs are trees because a declaration these rules admit cannot observe argument
+aliasing within its contract ([ADR-EL-014](../decisions/014-differential-random-testing-gate.md),
+amended by CCR-EL-284; EL-COMP-009 §8.7): the refusals are enforced at extraction, not by
+generated inputs.
 
 Tier 1 is deliberately conservative: **anything not clearly safe is refused**, and P8 is
 where precision grows. A rule has three parts everywhere below: the *precondition* the
