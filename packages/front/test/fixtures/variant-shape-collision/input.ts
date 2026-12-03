@@ -106,3 +106,17 @@ export function boolSecondToFirst(r: BoolSecond): BoolFirst {
   if (r.success) return r
   return { success: false, error: "code" }
 }
+
+// The member shared by declaration, discriminated by `_tag` in one union and by `kind` in the other: the narrowed record
+// (the first union's, without `_tag`) holds the second union's discriminant `kind` as a field.
+export type TwoTagMember = { _tag: "A"; kind: "x"; data: number }
+export type ByTag = TwoTagMember | { _tag: "B"; kind: "x"; code: number }
+export type ByKind = TwoTagMember | { _tag: "A"; kind: "y"; note: string }
+
+export function byTagData(u: ByTag): number {
+  return u._tag === "A" ? u.data : u.code
+}
+
+export function byKindData(u: ByKind): number {
+  return u.kind === "x" ? u.data + 1 : u.note.length
+}

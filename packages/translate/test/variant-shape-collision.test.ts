@@ -15,7 +15,7 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 const REL = "packages/front/test/fixtures/variant-shape-collision/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/variant-shape-collision/tsconfig.json"
 
-type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS"
+type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS" | "ByTag" | "ByKind"
 
 const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
   outcomeData: { param: "Outcome", result: "num" },
@@ -35,6 +35,8 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   boolFirstData: { param: "BF", result: "num" },
   boolSecondData: { param: "BS", result: "num" },
   boolSecondToFirst: { param: "BS", result: "BF" },
+  byTagData: { param: "ByTag", result: "num" },
+  byKindData: { param: "ByKind", result: "num" },
 }
 
 const OUTCOMES = [{ _tag: "Ok", data: 5 }, { _tag: "Ok", data: -3 }, { _tag: "Err", error: "abc" }]
@@ -45,6 +47,8 @@ const FIRSTS = [{ _tag: "Ok", data: 11 }, { _tag: "Err", error: "e" }]
 const SECONDS = [{ _tag: "Ok", data: 12 }, { _tag: "Ok", data: 0 }, { _tag: "Bad", code: 13 }]
 const BOOL_FIRSTS = [{ success: true, data: 8 }, { success: false, error: "xy" }]
 const BOOL_SECONDS = [{ success: true, data: 3 }, { success: false, code: 5 }]
+const BY_TAGS = [{ _tag: "A", kind: "x", data: 4 }, { _tag: "B", kind: "x", code: 6 }]
+const BY_KINDS = [{ _tag: "A", kind: "x", data: 4 }, { _tag: "A", kind: "y", note: "abc" }]
 
 const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...OUTCOMES.flatMap((arg) => ["outcomeData", "outcomeToAlt", "viaAlt"].map((fn) => ({ fn, arg }))),
@@ -57,6 +61,8 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...[...SECONDS, undefined].map((arg) => ({ fn: "maybeSecond", arg })),
   ...BOOL_FIRSTS.map((arg) => ({ fn: "boolFirstData", arg })),
   ...BOOL_SECONDS.flatMap((arg) => ["boolSecondData", "boolSecondToFirst"].map((fn) => ({ fn, arg }))),
+  ...BY_TAGS.map((arg) => ({ fn: "byTagData", arg })),
+  ...BY_KINDS.map((arg) => ({ fn: "byKindData", arg })),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -67,6 +73,7 @@ const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ le
 const UNIONS: Readonly<Partial<Record<Kind, string>>> = {
   Outcome: "Union_Outcome", OutAlt: "Union_OutAlt", Safe: "Union_SafeParse", SafeAlt: "Union_SafeAlt",
   SF: "Union_SharedFirst", SS: "Union_SharedSecond", BF: "Union_BoolFirst", BS: "Union_BoolSecond",
+  ByTag: "Union_ByTag", ByKind: "Union_ByKind",
 }
 
 function term(kind: Kind, v: unknown): string {
@@ -82,6 +89,16 @@ function term(kind: Kind, v: unknown): string {
       return `({ inner := ${term("SS", o["inner"])} } : Record_SecondHolder)`
     case "MaybeSS":
       return v === undefined ? "(none : Option Union_SharedSecond)" : `(some ${term("SS", v)})`
+    case "ByKind": {
+      // Discriminated by `kind`: its variant records hold `_tag` (the member's other literal field).
+      const { kind: tag, ...rest } = o
+      return `(Union_ByKind.${String(tag)} { ${Object.entries(rest).map(([k, x]) => `${k} := ${typeof x === "number" ? num(x) : str(x as string)}`).join(", ")} })`
+    }
+    case "ByTag": {
+      // Discriminated by `_tag`: its variant records hold `kind`.
+      const { _tag: tag, ...rest } = o
+      return `(Union_ByTag.${String(tag)} { ${Object.entries(rest).map(([k, x]) => `${k} := ${typeof x === "number" ? num(x) : str(x as string)}`).join(", ")} })`
+    }
     default: {
       const tag = "_tag" in o ? String(o["_tag"]) : String(o["success"])
       return `(${UNIONS[kind] as string}.${tag} ${payload()})`
@@ -119,6 +136,8 @@ describe("a narrowed member shared with an earlier union's variant is the varian
     expect(emitted).toMatch(/def sharedSecondData [^\n]*\n(?:[^\n]*\n)*? *let u_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_SharedSecond\.tsAs_Ok u\)\.getDM/)
     expect(emitted).toMatch(/def holderData [^\n]*\n(?:[^\n]*\n)*? *let inner_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_SharedSecond\.tsAs_Ok h\.inner\)\.getDM/)
     expect(emitted).toMatch(/def boolSecondData [^\n]*\n(?:[^\n]*\n)*? *let r_true_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_BoolSecond\.tsAs_true r\)\.getDM/)
+    // Discriminated by another field than the first union's: the tag is the literal the narrowed record holds in it.
+    expect(emitted).toMatch(/def byKindData [^\n]*\n(?:[^\n]*\n)*? *let u_x_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_ByKind\.tsAs_x u\)\.getDM/)
     // No field of a variant is projected on a union value.
     expect(emitted).not.toMatch(/\b(?:u|r|h\.inner)\.(?:data|code|error)\b/)
   })

@@ -25,7 +25,7 @@ const FUNCTIONS = [
   "outcomeData", "altData", "outcomeToAlt", "altToOutcome", "viaAlt",
   "safeData", "safeAltData", "safeToAlt", "altToSafe",
   "sharedFirstData", "sharedSecondData", "holderData", "maybeSecond", "secondToFirst",
-  "boolFirstData", "boolSecondData", "boolSecondToFirst",
+  "boolFirstData", "boolSecondData", "boolSecondToFirst", "byTagData", "byKindData",
 ]
 
 let dir = ""

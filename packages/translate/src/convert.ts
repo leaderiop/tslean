@@ -604,10 +604,10 @@ function projection(from: TsirType, to: TsirType, scope: DeclarationScope, calli
  * unions (`type M = { _tag: "A"; … }; type S = M | …; type N = M | …`) is mapped to the variant record of one of them
  * (the first claimant, front `variantRecordOf`), so a value declared at `N` and narrowed to `M` arrives typed at `S`'s
  * record. The value is still an `N`: Lean's `N` has no field of the variant, so it is narrowed through `N`'s own variant
- * of the same tag (the same tag field, the tag the checker proved), whose record then converts to `useType` (identity
- * for two records of one shape, the record rebuild otherwise). `undefined` when `useType` is no variant record, the
- * declared union has no such variant, or the rebuild would fill a field with `none` (nothing checks an excess key on a
- * narrowing). */
+ * of the tag the checker proved (the other union's tag when both have the same tag field, else the literal the record
+ * holds in `N`'s tag field), whose record then converts to `useType` (identity for two records of one shape, the record
+ * rebuild otherwise). `undefined` when `useType` is no variant record, the declared union has no such variant, or the
+ * rebuild would fill a field with `none` (nothing checks an excess key on a narrowing). */
 export function variantNarrowing(
   declared: Extract<TsirTypeDecl, { readonly k: "union" }>,
   useType: TsirType,
@@ -617,13 +617,23 @@ export function variantNarrowing(
   const own = variantOf(useType, decls)
   if (own === undefined) return undefined
   if (own.union.id === declared.id) return { tag: own.tag, asFn: asFnName(scope.lean, declared, own.tag), then: { k: "identity" } }
-  if (own.union.tagField !== declared.tagField) return undefined
-  const variant = declared.variants.find((v) => v.tag === own.tag)
+  // The tag of the declared union's variant: the other union's tag when both are discriminated by the same field; else
+  // the literal the narrowed record holds in the declared union's tag field (a member discriminated by `_tag` in one
+  // union and by `kind` in the other keeps the other's discriminant as a field of its record).
+  const tag = own.union.tagField === declared.tagField ? own.tag : heldTag(useType, declared.tagField, decls)
+  const variant = tag === undefined ? undefined : declared.variants.find((v) => v.tag === tag)
   if (variant === undefined) return undefined
   const payload = plan({ k: "ref", decl: variant.record } as TsirType, useType, scope, 0, true)
   if (payload === undefined || (payload !== "identity" && payload.absent.length > 0)) return undefined
   const asFn = asFnName(scope.lean, declared, variant.tag)
   return { tag: variant.tag, asFn, then: payload === "identity" ? { k: "identity" } : { k: "term", apply: payload.apply, absent: [] } }
+}
+
+/** The tag literal (string or boolean) a record type holds in its required field `tagField`, if any. */
+function heldTag(type: TsirType, tagField: string, decls: ReadonlyMap<string, TsirTypeDecl>): TsirTag | undefined {
+  const record = type.k === "ref" ? decls.get(type.decl) : undefined
+  const held = record?.k === "record" ? record.fields.find((f) => f.name === tagField && !f.optional)?.type : undefined
+  return held?.k === "lit" && (typeof held.value === "string" || typeof held.value === "boolean") ? held.value : undefined
 }
 
 /** Apply a conversion to an emitted value. An unwrap binds the payload through `getDM` (a model failure on `none`). */
