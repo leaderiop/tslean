@@ -1,0 +1,184 @@
+{
+  "$comment": [
+    "Per-test time budgets of check-step 68 (scripts/check-steps/68-test-time-budget.mjs, T-P2-104, D-15 decision 13).",
+    "Source: the T-P2-102 mutation cost profile, .reports/tsl/mutation-cost/README.md (measured at main acbd5c18), and its figures files.",
+    "Every budget is derived, never chosen: ms = ceil(machineMs / runPlans). machineMs is the heaviestTests entry that `heaviestTest` names in `figures` (the test's modelled net time summed over its covering Run plans).",
+    "runPlans is the number of Run plans the README gives the test (translate, row 3: 6,139 and 9,858), or the lower bound every front test has (row 1: the 23,107 static front Run plans each run every front test), which makes the quotient an upper bound of the test's net time.",
+    "The step re-derives every budget from the committed figures and fails on a mismatch.",
+    "T-P2-102 measured instrumented (Stryker dry-run) net time; the step measures the same tests uninstrumented, in the committed mutation-run config, so a test well over its budget has grown.",
+    "The lower-panic ids are the uninstrumented spellings of T-P2-102's ids, whose generated titles carry Stryker's `stryMutAct_9fa48.` prefix.",
+    "`default` is the 15th-heaviest front test: every front test without an entry is under it. It applies to every test without an entry in all three packages, because T-P2-102 gives no per-test bound for the other translate tests (their Run-plan counts are not in the profile) and did not profile tsir.",
+    "`margin` 2 covers the measured gap between the profile and the committed suites: on main b70b7071 (load 20 to 35) the largest ratio of a measured duration to its budget was 1.83 (lower-panic symbolAt), then 1.77 (alias-chains lens parity).",
+    "Above `loadReference` (the PROTOCOL section 14 load guard, 24) the allowance grows with the 1-minute load: allowed = ms x margin x max(1, load1 / loadReference)."
+  ],
+  "margin": 2,
+  "loadReference": 24,
+  "packages": [
+    "tsir",
+    "front",
+    "translate"
+  ],
+  "default": {
+    "ms": 10010,
+    "derivation": {
+      "figures": ".reports/tsl/mutation-cost/figures-front.json",
+      "heaviestTest": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.typeOfSymbol (21 panic positions)",
+      "runPlans": 23107
+    }
+  },
+  "tests": [
+    {
+      "id": "packages/translate/test/name-capture.test.ts > validator: invented names never meet source names (T-P2-40) > over every TSIR golden of the corpus, and adversarially respelled",
+      "ms": 146344,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-translate.json",
+        "heaviestTest": "packages/translate/test/name-capture.test.ts > over every TSIR golden of the corpus, and adversarially respelled",
+        "runPlans": 6139
+      }
+    },
+    {
+      "id": "packages/translate/test/name-capture.test.ts > validator: invented names never meet source names (T-P2-40) > over every translator fixture",
+      "ms": 26575,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-translate.json",
+        "heaviestTest": "packages/translate/test/name-capture.test.ts > over every translator fixture",
+        "runPlans": 9858
+      }
+    },
+    {
+      "id": "packages/front/test/scale-sweep.test.ts > size: a wide module is a result (T-CHK-16) > 20000 functions, each calling the previous one, are all extracted and walked",
+      "ms": 55210,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/scale-sweep.test.ts > 20000 functions, each calling the previous one, are all extracted and walked",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/scale-sweep.test.ts > size: a wide module is a result (T-CHK-16) > a 50,000-field object literal is extracted and walked (the slot lookup is indexed, not a scan per field)",
+      "ms": 26130,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/scale-sweep.test.ts > a 50,000-field object literal is extracted and walked (the slot lookup is indexed, not a scan per field)",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/panic-survivors.test.ts > the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13) > all modules: a checker panic at any declarationsOf read never narrows the refusals and ends no analysis; a defect there is thrown",
+      "ms": 21063,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any declarationsOf read never narrows the refusals and ends no analysis; a defect there is thrown",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: symbolAt (49 panic positions)",
+      "ms": 20261,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.symbolAt (49 panic positions)",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/panic-survivors.test.ts > the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13) > all modules: a checker panic at any canonicalSymbol read never narrows the refusals and ends no analysis; a defect there is thrown",
+      "ms": 20083,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any canonicalSymbol read never narrows the refusals and ends no analysis; a defect there is thrown",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/panic-survivors.test.ts > the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13) > all modules: a checker panic at any symbolAt read never narrows the refusals and ends no analysis; a defect there is thrown",
+      "ms": 19145,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any symbolAt read never narrows the refusals and ends no analysis; a defect there is thrown",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/panic-survivors.test.ts > the trust analysis reads a contained panic as the widest answer and throws a defect (T-CHK-13) > all modules: a checker panic at any sourceFileOf read never narrows the refusals and ends no analysis; a defect there is thrown",
+      "ms": 17977,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/panic-survivors.test.ts > all modules: a checker panic at any sourceFileOf read never narrows the refusals and ends no analysis; a defect there is thrown",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: typeAt (28 panic positions)",
+      "ms": 13744,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.typeAt (28 panic positions)",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/scale-sweep.test.ts > size: a wide module is a result (T-CHK-16) > 20,000 interfaces in one module are extracted within 20 s (a checkpoint is a journal position, not a copy)",
+      "ms": 13444,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/scale-sweep.test.ts > 20,000 interfaces in one module are extracted within 20 s (a checkpoint is a journal position, not a copy)",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: properties (24 panic positions)",
+      "ms": 12164,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.properties (24 panic positions)",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/scale-sweep.test.ts > size: a wide module is a result (T-CHK-16) > 5000 functions, each calling the previous one, are all extracted and walked",
+      "ms": 11688,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/scale-sweep.test.ts > 5000 functions, each calling the previous one, are all extracted and walked",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/alias-chains.test.ts > front lowering reads the declaration lens (T-SRC-05) > lens parity: the front's alias reads agree with the lens",
+      "ms": 11406,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/alias-chains.test.ts > lens parity: the front's alias reads agree with the lens",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/scale-sweep.test.ts > size: a wide module is a result (T-CHK-16) > a call with 50,000 arguments is a located refusal (a library spread form), not a crash",
+      "ms": 10531,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/scale-sweep.test.ts > a call with 50,000 arguments is a located refusal (a library spread form), not a crash",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/scale-sweep.test.ts > size: a wide module is a result (T-CHK-16) > a 50,000-element array literal is extracted and walked",
+      "ms": 10139,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/scale-sweep.test.ts > a 50,000-element array literal is extracted and walked",
+        "runPlans": 23107
+      }
+    },
+    {
+      "id": "packages/front/test/lower-panic.test.ts > a contained checker panic never accepts what the lowering refuses (T-CHK-04) > panic: typeOfSymbol (21 panic positions)",
+      "ms": 10010,
+      "derivation": {
+        "figures": ".reports/tsl/mutation-cost/figures-front.json",
+        "heaviestTest": "packages/front/test/lower-panic.test.ts > panic: stryMutAct_9fa48.typeOfSymbol (21 panic positions)",
+        "runPlans": 23107
+      }
+    }
+  ]
+}
