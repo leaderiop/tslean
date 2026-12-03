@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -86,3 +86,14 @@ T-P0-52 lowers an assignment, `+=`/`-=`/`*=`/`/=`/`%=` and `++`/`--` whose value
 - Load: 1-min load 7.5–19 during the gates; one spike to 35 during the Lean mutation runs (waited below 24 before continuing).
 - baseline-only: n/a (no implementer full check, §7).
 - Open: T-P2-116 (filed). Next: T-P0-62 (`**`) would let `**=` lower like the other compound assignments.
+
+### 2026-12-03T15:55Z · wf39-rev-T-P0-61 · review → in-progress (changes requested)
+- Step 1 (diff): diff inside `touches` (context.ts amendment justified, §6.3); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1, 3, 4, 5 accepted (1: operand positions refused, "refuse otherwise" holds; 4: reproduced, `labeled` probe below). Deviation 2 is NOT accepted as stated: see F1.
+- Step 2 (acceptance, re-run): `npx vitest run packages/front/test/lower-stmt.test.ts` → exit 0, 44 passed; `npx vitest run packages/translate/test/loops.test.ts` → exit 0, 12 passed (real Lean).
+- Step 3 (independent probes): throwaway fixture through `extractTypeValid` + real Lean `#guard` vs a fresh Node run (deleted after). Agree with Node: `s ||= "d"` on a string (value position), `n &&= 5` (3, 0, NaN), `return a = b = x + 1`, `try { return k++ } finally { k = 100 }`, a labeled `for (let i = k++; …)` with `continue outer`, `let a = 1, c = (a = x), d = a++`, `k = k++`, `const y = --k` in a `case` block; `o.n = o.n ?? 7` on an optional field. DISAGREE: F1.
+  Reviewer mutations (all killed by `packages/front/test/lower-stmt.test.ts`): index-target refusal disabled (1 failed); strict-prefix test reduced to the recursive arm (1 failed); `splitHoistedInit` `before` off by one (1 failed); `skipParentheses` removed (5 failed); compound right side hoisted like a plain one (1 failed).
+- Steps 4/5: not run (bounce).
+- Findings:
+  - [ ] **F1 — `??=` / `||=` on an optional field fail the model where Node assigns.** With `interface Opt { n?: number }` and `exactOptionalPropertyTypes` (the loops fixture's config): `let o: Opt = {}; o.n ??= 7; return o.n ?? -1` → Node 7, Lean `.error (.model .unsupported)`; same for `o.n ||= 7` (Node 7) and `const w = (o.n ??= 9)`. The explicit `o.n = o.n ?? 7` gives 7 in Lean, so the logical assignment does NOT admit what `x ?? e` admits (deviation 2 / the spec text). Cause: `lowerAssignment` builds the `logic` node's left operand from `target.read`, the read-back `placeOf` types with `typeAt(view.left)`, i.e. the property's WRITE type (`number`, no `undefined`); the emission then unwraps the field with `getDM (failModel unsupported)` and the `nullish` node over a non-option left side never reaches `e`. Fix: give the left operand the READ type (lower `view.left` as an expression, as `x ?? e` does, or retype the read-back with the property's read type), or refuse a logical assignment whose place's read and write types differ; then add Node-vs-Lean rows in `loops.test.ts` for `o.n ??= e` and `o.n ||= e` with the field absent and present (statement and value position), and a front test pinning the left operand's option type.
+  - [ ] After the fix: re-run the pre-review gate (front and translate suites, 71/72/73/74/75 check-steps) and the mutations touching `lowerAssignment`'s logical branch.
+- baseline-only: n/a (no full check, bounce).
