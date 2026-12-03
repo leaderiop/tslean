@@ -219,10 +219,11 @@ function freshLocalId(ctx: LowerContext, name: string): LocalId {
  * declaration and no symbol (T-P0-61: the temp that holds the value of an
  * update hoisted out of a value position). The id is `l:<base>'`, numbered like
  * any binding (`l:<base>'#2`, …): `'` is not a JavaScript identifier
- * character, so no source binding spells it, and no module declaration's Lean
- * name is it (`declLeanName` adds a `'` only to a name of the emitter's own
- * vocabulary, which `base` is not). The temp therefore captures no reference to
- * a module declaration of the base's spelling, as a plain `l:<base>` would. */
+ * character, so no source binding's id contains it, and a `'` in a local id
+ * tells a synthesized local from a source one (`stmt.ts` `isSynthesized`).
+ * Like any binding it is named apart from the visible ones in Lean
+ * (`scoped-names.ts`), and a module declaration is referenced by its qualified
+ * name, so it captures no reference either way. */
 export function freshSynthesizedLocal(ctx: LowerContext, base: string): LocalId {
   return freshLocalId(ctx, `${base}'`)
 }

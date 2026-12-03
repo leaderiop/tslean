@@ -580,8 +580,8 @@ export const strAppend = (p: boolean): number => {
   return t === "xab" && s === "xab" ? 1 : 0
 }
 
-/** A module function spelled like the temps' base (`upd`): the temp `upd'`
- * captures no reference to it. */
+/** A module function spelled like the temps' base (`upd`): the call after the
+ * temp `upd'` still reaches it. */
 function upd(x: number): number {
   return x * 2
 }

@@ -403,7 +403,7 @@ describe("T-P0-52 updates, labels and case terminators", () => {
 /** T-P0-61: an assignment, compound or logical assignment, or `++`/`--` that is
  * the WHOLE initializer, returned value (or expression body) or right-hand side
  * of a plain assignment statement is hoisted before its statement: its value is
- * held by a synthesized `let` (`l:upd'`, a name no source binding spells), so
+ * held by a synthesized `let` (`l:upd'`, an id no source binding has), so
  * JavaScript's evaluation order is kept. Any other value position, `**=`, and a
  * target the update could change before it is written stay TSL-E215. */
 describe("T-P0-61 updates at a value position", () => {
