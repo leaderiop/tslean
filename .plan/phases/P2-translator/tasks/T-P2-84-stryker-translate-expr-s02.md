@@ -3,7 +3,7 @@ id: T-P2-84
 title: "Translate Stryker raise, expr.ts slice s02: `emitExprInner` up to `case \"logic\"` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf39-impl-T-P2-84
 claimed_at: 2026-12-03T11:33:27Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-84 — expr.ts slice s02 reaches a mutation score ≥ 80
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `review` · **Size:** M · **Lane:** translate · **Priority:** normal
 > One of ten slices that replace T-P2-72's whole-file goal (re-plan 2026-12-02, orchestrator, owner standing instruction). Read T-P2-72's handoff (measured cost, the model test file `mutation-expr.test.ts`) and T-P2-65's.
 
 ## Goal
@@ -42,10 +42,10 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
+- [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -70,3 +70,25 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Decision: owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record D-15. Accepted on a COLD non-incremental narrowed run at its own head, strict full-denominator ≥ 80 over the slice's enumerated mutants; the reviewer cites the cold run's commit and both scores.
 - Deleted the claim that ten slices at ≥ 80 give the file ≥ 80 exactly: cut-spanning mutants (at least the `emitExprInner` body `BlockStatement`, 331-949) belong to no slice and are covered only by the T-P2-69 attestation.
 - depends_on += T-P2-95 (the strict scoring function). Title, Goal, Why, Instructions 1, 3, 4, Acceptance, Pitfalls and Out of scope edited.
+
+### 2026-12-03T13:57Z · wf39-impl-T-P2-84 · claimed → in-progress → review
+- Did: new in-process file `packages/translate/test/mutation-expr-s02.test.ts` (24 tests, spawns nothing: `support/translate-one.ts` only, so no `SPAWNING_TESTS` change; no fixtures were needed). Rules covered, each from the emitter's documented behaviour, not a mutant's text: the T-P2-38 thunk `fun () => f` for a module function of no parameter read as a value, and its three non-cases; `num` `ne` as the negation of the bound `strictEq`; `strConcat` of no part equals the literal `""`, a fallible ToString part is bound and lifted with `JsString.ofUtf16`, an `array` part refuses TSL-E500; `eq` with nil constants (ECMA-262 §7.2.14: two nils decide statically, also when the literal is recorded at an option type; `isNone` only against the option's own nil, on either side, negated; a narrowed local is read as the Lean option itself; a nil-typed value (`undef`, `void`, `null`) and a never-nullish value decide statically, the latter keeping its own binding; an opaque value is not decided); two options of different nils (match form, `JsNum.strictEq` for numbers, negation); same-nil options compare with `==`; a `typeofUnion` compares by constructor; a tuple on either side refuses TSL-E500; an option whose none is `both` is an internal error at the two eq guards (reached with a local declared at its payload, since the signature would otherwise refuse it first).
+- Range: anchors `function emitExprInner` to the line before `case "logic": {`. At the claim base c9100f14 that was **331-489** (the task's 331-482 at 29a2620c had moved); after rebasing onto main d261bafa (T-P6-41 edited `expr.ts` above the slice) it is **384-542**, byte-identical to the old range (`diff` of the two slices is empty).
+- Acceptance:
+  - Baseline run (before the tests, base c9100f14, range 331-489, cold, committed config, concurrency 4): `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:331-489 npx stryker run stryker.config.mjs` → exit 1 (below break). 297 mutants: 213 Killed, 74 Survived, 10 NoCoverage, 0 Ignored, 0 Timeout; standard 71.72, strict 71.72. 74 min; load at start 20.26. Report: worktree `.tmp/run1.json`.
+  - **Final cold run** at head **e7686ffb4c1d841693cfda8c30e5f749c1e0d1c9** (base main d261bafa), `TSL_STRYKER_INCREMENTAL` unset, no incremental file present: `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:384-542 npx stryker run stryker.config.mjs` → exit 0. 297 mutants: **292 Killed, 5 Survived, 0 NoCoverage, 0 Ignored (no only-static mutant in the slice), 0 Timeout (0 Hit-limit, 0 time-based)**, 0 missing, 0 equivalents (the register `.plan/mutation-equivalents.json` has no entry). `fullDenominatorScore` (stryker.config.gate.mjs, T-P2-95) → **standard 98.32, strict 98.32** (292/297). 46 min 52 s; load at start 18.47 22.00 23.99. Report: worktree `.tmp/cold.json` (copied from `.reports/tmp/stryker/translate/mutation.json`); its `files["packages/translate/src/expr.ts"].source` is byte-equal to `git show e7686ffb:packages/translate/src/expr.ts` (`cmp` exit 0). The only later branch commit is this handoff (task file only).
+  - The 5 survivors (not registered, counted undetected): 486:35 / 487:35 `"eqx"`/`"eqy"` → `""`, 489:37 `"eq"` → `""`, 430:35 `"str"` → `""` (binder-name hints passed to `names.fresh`; the emitted binders stay distinct and bound, only their spelling changes), and 404:11 `name === ctx.lean.specResult` → `false` (the fall-through `narrow`/`ctx.lean.ref` spells the same identifier for that local). I did not find an observable behaviour that tells them apart and did not register them (D-15: a handoff-only equivalent adjusts nothing).
+  - `npx vitest run packages/translate` → exit 0: 147 files, 2779 tests passed. A first run had 2 failing spawning files (`oracle.test.ts`, `oracle-post-state.test.ts`) with stderr `lean/TsLean/Fixpoint.lean:89:39: warning: if_pos has been deprecated`: my `cp -a .lake ./.lake` had nested the warm build under `.lake/.lake` (`.lake/config` is tracked), so Lake compiled the library cold. After moving the warm build into place, both passed alone and the whole suite passed (load 15.96 18.90 23.21). Environment, not the diff.
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → 0 bytes.
+  - `pnpm check` exits 0 → deferred to §9 step 5 (or the merge train §9.1).
+- Each kill checked by hand: every non-Killed mutant of the baseline report applied alone to `src/expr.ts`, the new file run, the source restored (`.tmp/mutate.mjs`; `git diff --quiet packages/translate/src` exit 0 after): 79 of 84 killed, the 5 above survive (`.tmp/hand2.txt`).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0, 643 tasks valid, 1 warning (the branch's stale tracker, by design); `npx vitest run packages/translate/test/mutation-expr-s02.test.ts` → 24 passed. Check-steps: none apply (a test-only diff: no refusal code, TSIR, translator output or Lean change). No generator output can change.
+- Implementer mutations: the diff adds no guard, branch, refusal or fallback to the implementation; the mutation evidence for the new tests is the two Stryker runs and the hand-applied list above.
+- Tree: 0e8eb403c0bce0049c29fc0a695418e73a6fa868 at e7686ffb; base main d261bafa.
+- Baseline-only: n/a (no full check run by the implementer, §7).
+- Regenerated artifacts: unchanged (none listed).
+- Flakes: the two oracle files above (environment, passed alone; load 15.87 19.22 24.50).
+- `git diff --stat main...HEAD` → this task file and `packages/translate/test/mutation-expr-s02.test.ts`, both inside `touches`. No tracker edits.
+- Deviations: none. (The range in the Goal, 331-482 at 29a2620c, was re-derived from the anchors as the Goal says.)
+- Open: none. Next: if main moves `expr.ts` again before the merge, re-derive the range from the anchors and confirm it byte-identical, or re-run once.
+
