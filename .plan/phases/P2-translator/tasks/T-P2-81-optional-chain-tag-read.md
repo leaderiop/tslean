@@ -141,3 +141,20 @@ train: ready
 - Diff: `git diff --name-only main...HEAD` → task file, `expr.ts`, the test, the fixture (2 files), the one `SPAWNING_TESTS` line; no tracker edits. Load 4.7-9.8 (`cat /proc/loadavg`), no flakes.
 - baseline-only: n/a (no full run by the implementer).
 - Open: none. / Next: reviewer re-approval, then the next merge train boards this branch alone or with a prefix that is gated as its own stack.
+
+### 2026-12-03T05:40Z · wf37-rev-T-P2-81 · review (approved (train))
+- Re-review after the train wf37-train-4 reboard. Branch base = `main` 8bc33769, no rebase needed. The bounce record (T-P2-78 commit 0310523b) shows the train was red only in `84-translate-imports`, and that failure belongs to T-P2-78: its bisect found this task's prefix green. The implementer's account holds.
+- §9.1: the `packages/` diff (main...HEAD) is identical to the earlier approved diff (merge-base(a1f2c580, main)..a1f2c580) once `index` lines are ignored. The only other change is the one `SPAWNING_TESTS` line (§8 exemption). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` printed nothing. Deviations: none new. R4: the task lists no regenerated artifact, and the corpus is byte-identical.
+- §9.2 acceptance (re-run):
+  - `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0, 3 passed
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → for the merge train (§9.1)
+- §9.3 new reviewer mutations (each run with the test file, `expr.ts` restored after each):
+  - P2: `eq` site, right side never lifted → killed by the structural test
+  - P3: `typeTest` option site compares `(Option.map tsTag u).getD lit` with `lit` (absent equals the literal) → killed: structural test, rows, control
+  - P1: field site drops `objTag.bindings` → survives the test file. Judged loud, not silent: the receiver's bindings name fresh identifiers (for example a call receiver, `expr.ts` line 701), so dropping them leaves an unbound name that Lean rejects. The fixture has no binding-producing receiver. A test gap only, not a bounce.
+- §9.4 cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (2 warnings: trackers stale on the branch, by design); `gen-corpus-lean --check` → exit 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/optional-chain-tag.test.ts` → exit 0, 2 files, 10 passed.
+- Pre-merge gate (tree bf5c8be2 on `main` 8bc33769): `npx vitest run packages/translate` → exit 0, 143 files, 2746 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → exit 0; `--step 75-lake-corpus` → exit 0; `--step 71-census-freshness` → exit 0; `--step 84-translate-imports` → exit 0 (the step that turned the last train red). Load was 7.5–11.6 (`cat /proc/loadavg`); no flakes.
+- Full gate: not run by the reviewer (the merge train, §9.1). This is not a solo exception: no §7 (a)/(b) path, not an exit task, priority normal. baseline-only: n/a.
+- Verdict: approved (train)
+train: ready
