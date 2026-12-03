@@ -3,7 +3,7 @@ id: T-P2-95
 title: "Full-denominator mutation scoring in step 65: detected over all enumerated mutants, with the timeout split"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf38-impl-T-P2-95
 claimed_at: "2026-12-03T03:39:16Z"
 size: S
@@ -57,7 +57,7 @@ Stryker's standard score leaves Ignored (static) and other excluded mutants out 
 - [x] confirming the time-based timeout raises the strict score to **87.63** (test)
 - [x] a mutant enumerated but absent from the report counts as undetected (test)
 - [x] step 65 prints both scores and the timeout split (cite the output)
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -123,3 +123,26 @@ Stryker's standard score leaves Ignored (static) and other excluded mutants out 
   - S17 equivalent hidden first survived; I added the `scoreLines` test "prints the registered equivalents …", and it now kills S17.
 - `git diff --stat main...HEAD`: only touched files (`scripts/check-steps/65-mutation.mjs`, `stryker.config.gate.mjs`, `tests/mutation-gate.test.ts`, `tests/fixtures/mutation-gate/{small-report,t-p2-74-area2}.json`) and this task file. No tracker edits.
 - Open: none. Next: T-P2-98 passes `confirmedTimeouts`, T-P2-109 passes `register`, and T-P2-96 and T-P2-66 can call `fullDenominatorScore`.
+
+### 2026-12-03T04:35Z · wf38-rev-T-P2-95 · review → done
+- Verdict: **approved (solo)**. §7 exception (a) (the diff touches `scripts/**`), so §9 step 5 is solo: the reviewer ran the full gate once and merges; the merge train does not apply (`train: solo`).
+- Step 1 (diff): Deliverables met (`fullDenominatorScore` with the required shape plus `stryker`, step 65 prints both scores and the split for every run and breaks on strict, fixtures and tests). Out of scope respected (no enumerator, confirmation or register work; T-P2-94's `mutantKey` reused). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff --stat main...HEAD` → only touches plus this task file. Deviations judged:
+  - (1) Stryker break 0 in step 65: reproduced `TSL_STRYKER_BREAK=0 TSL_STRYKER_PACKAGE=translate` → `thresholds.break: 0`, unset → 80. Not a gate weakening: with an empty register and no confirmations strict ≤ standard on every input (strict's denominator is a superset and its detected set a subset), so breaking on strict is at least as strong; a failed Stryker run still fails the step (killed probe R15). Accepted.
+  - (2) Every package needs a readable report: consistent with scoring every run. Accepted.
+  - (3) `TSL_MUTATION_PLAN`: opt-in, unset by default; a bad plan exits 2 before any run (reproduced: `TSL_MUTATION_PLAN=nope.json` → exit 2, unreadable). Accepted. Nit for T-P2-66: in `pr` mode a full-package plan would count every unchanged file's mutants as missing; PR-mode selection is out of scope here.
+  - (4) Register matched by key, only while undetected: matches D-15 decision 10 wording. Accepted.
+  - (5) Import cycle gate ↔ mutation-enumerate: imported each module first in a fresh node (`stryker.config.gate.mjs` → 14 exports, `scripts/mutation-enumerate.mjs` → 21 exports, `stryker.config.mjs` loads); `PACKAGES` is used in mutation-enumerate only inside a function (line 266). Accepted.
+- Step 2 (acceptance, re-run from the branch):
+  - `npx vitest run tests/mutation-gate.test.ts` → exit 0, 43 passed, including "the T-P2-74 area2 counts score 88.91 standard and 87.59 strict (2203/2515)", "confirming the time-based timeout raises the strict score to 87.63 (2204/2515)", "a mutant enumerated but absent from the report counts as undetected". Arithmetic checked by hand: 2196+36+59+216+8 = 2515; strict (2196+7)/2515 = 87.594; standard 2204/2479 = 88.907; confirmed 2204/2515 = 87.634.
+  - Step 65 output, reproduced independently (reviewer script runs `run()` in nightly mode in the worktree with a fake Stryker run writing the expanded area2 report for each package; status 0):
+    - `mutation gate: translate score: standard 88.91 % (2204/2479), strict full-denominator 87.59 % (2203/2515); denominator: every mutant of the report`
+    - `mutation gate: translate timeouts: 7 hit limit (detected), 1 time-based (0 confirmed, detected; the rest undetected)`
+    - `mutation gate: translate left out 36 only-static mutant(s) (ignoreStatic, reported as Ignored; undetected in the strict score)`
+    - (same two score lines for tsir and front)
+- Step 3 (independent mutations, each applied alone, `npx vitest run tests/mutation-gate.test.ts`): 18 run, 17 killed, 1 survivor.
+  - killed: R1 missing loop counts reported keys; R2 extra mutant enters the denominator; R3 standard drops Survived; R4 step breaks on standard instead of strict; R5 any confirmation confirms every time-based Timeout; R6 Hit-limit test by `endsWith`; R7 `{ key }` register entries ignored; R8 enumeration flag forced false in the printed line; R9 stale `TSL_STRYKER_MUTATE` kept on all-sources runs; R10 no `continue` after an unreadable report; R11 standard counts Ignored as valid; R12 Killed undetected under an enumeration; R13 registered missing mutant counted missing; R14 plan package filter removed; R15 non-zero Stryker exit no longer fails; T1 fixture hit-limit count 7→6; T2 fixture Hit-limit reason reworded.
+  - survivor: T3 break compare `score.strict < BREAK` → `< BREAK - 1`. The tests pin strict = 80 passing and 70 failing, but no score in [79, 80). Not equivalent; recorded as a nit (a boundary test at e.g. 79.x would kill it). Not a bounce: the implementer's `<` → `<=` mutation is killed and the threshold constant is shared with Stryker's config.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (1 warning: stale tracker, expected on a branch); `npx vitest run tests/mutation-enumerate.test.ts tests/mutation-gate.test.ts tests/vitest-projects.test.ts` → 3 files, 86 passed. No generator output can change.
+- Step 5: rebased onto main 8bc33769 (already up to date). R4: no regenerated artifact listed, nothing to regenerate. Pre-review gate: no `packages/<pkg>/` touched; check-step `65-mutation` alone → exit 0 (`consistent for tsir, front, translate`). Full gate once, detached, at 375d8945: `pnpm check` → exit **0**, `run-check: all steps passed`, `ratchet: 14625 tests, 0 unexpected failure(s), 3 known failure(s) still failing`, `65-mutation ok`; the only failures are the 3 known `evaluate-decision.differential` tests. **baseline-only: yes**. Load at start 4.00, at end 5.04.
+- Nits (no action required for this task): T3 boundary survivor above; `pr` mode with a full-package `TSL_MUTATION_PLAN` (for T-P2-66).
+- train: solo
