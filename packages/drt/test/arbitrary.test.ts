@@ -204,8 +204,8 @@ describe("inputs are trees (ADR-EL-014 as amended by CCR-EL-284, EL-COMP-009 §8
       { k: "array", elem: user, readonly: false },
       user,
       user,
-      { k: "map", key: strTy, value: shape } as TsirType,
-      { k: "tuple", elems: [shape, shape] } as TsirType,
+      { k: "map", key: strTy, value: shape },
+      { k: "tuple", elems: [shape, shape], readonly: false },
       list,
       list,
     ]
