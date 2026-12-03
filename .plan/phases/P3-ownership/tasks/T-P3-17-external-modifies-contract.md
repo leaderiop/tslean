@@ -17,7 +17,7 @@ touches:
   - "packages/tsir/test/schema.test.ts"
   - "packages/tsir/test/sample.tsir.json"
   - "packages/tsir/test/generate-sample.mjs"
-  - "packages/tsir/test/external-contract.test.ts"
+  - "packages/tsir/test/form-migration.test.ts"
   - "packages/front/src/registry/index.ts"
   - "packages/front/src/ownership/external.ts"
   - "packages/front/src/lower/module.ts"
