@@ -170,7 +170,7 @@ describe("(c) a tsir/0.3 libCall that breaks the form contract fails to decode, 
   it("a missing form", () => {
     const { doc, call } = withSetHas()
     delete call["form"]
-    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: tsir\/0\.8 requires `form`/)
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: tsir\/0\.9 requires `form`/)
   })
 
   it("a foreign FormId", () => {
