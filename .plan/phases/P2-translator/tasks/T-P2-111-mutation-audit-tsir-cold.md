@@ -3,7 +3,7 @@ id: T-P2-111
 title: "Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf41-impl-T-P2-111
 claimed_at: 2026-12-03T17:19:10Z
 size: S
