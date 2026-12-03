@@ -14,6 +14,8 @@ touches:
   - "scripts/check-steps/68-test-time-budget.mjs"
   - "scripts/test-time-budgets.json"
   - "tests/test-time-budget.test.ts"
+  - "spec/process/definitions-of-done.md"
+  - "spec/README.md"
 kpis: []
 adrs: []
 evidence: []
