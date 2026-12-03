@@ -3,19 +3,22 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractTypeValid } from "../../front/src/extract.ts"
+import { translate } from "../src/translation.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 
 /** T-P6-41: two unions that share a member of the same shape (declared separately, or one type literal that is a member
  * of both). A value of the SECOND union narrowed to that member is read through the second union's `tsAs_*`, never
  * projected on the union value (`Invalid field data … of type Union_…`). Each row runs the fixture function in Node
- * (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through the real compiler. The DRT run
- * over the same fixture is `packages/cli/test/drt-variant-shape-collision.test.ts`. */
+ * (this process imports the fixture) and becomes a `#guard` on the emitted Lean, through the real compiler. A shared
+ * member whose two variant records are not one Lean type (discriminated by `_tag` in one union and by `kind` in the
+ * other) is refused TSL-E500: a narrowing converts nothing (D-02). The DRT run over the same fixture is
+ * `packages/cli/test/drt-variant-shape-collision.test.ts`. */
 
 const REL = "packages/front/test/fixtures/variant-shape-collision/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/variant-shape-collision/tsconfig.json"
 
-type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS" | "ByTag" | "ByKind"
+type Kind = "num" | "Outcome" | "OutAlt" | "Safe" | "SafeAlt" | "SF" | "SS" | "Holder" | "MaybeSS" | "BF" | "BS" | "ByTag"
 
 const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly result: Kind }>> = {
   outcomeData: { param: "Outcome", result: "num" },
@@ -36,8 +39,6 @@ const SIGNATURES: Readonly<Record<string, { readonly param: Kind; readonly resul
   boolSecondData: { param: "BS", result: "num" },
   boolSecondToFirst: { param: "BS", result: "BF" },
   byTagData: { param: "ByTag", result: "num" },
-  byKindData: { param: "ByKind", result: "num" },
-  kindToTag: { param: "ByKind", result: "ByTag" },
 }
 
 const OUTCOMES = [{ _tag: "Ok", data: 5 }, { _tag: "Ok", data: -3 }, { _tag: "Err", error: "abc" }]
@@ -49,7 +50,6 @@ const SECONDS = [{ _tag: "Ok", data: 12 }, { _tag: "Ok", data: 0 }, { _tag: "Bad
 const BOOL_FIRSTS = [{ success: true, data: 8 }, { success: false, error: "xy" }]
 const BOOL_SECONDS = [{ success: true, data: 3 }, { success: false, code: 5 }]
 const BY_TAGS = [{ _tag: "A", kind: "x", data: 4 }, { _tag: "B", kind: "x", code: 6 }]
-const BY_KINDS = [{ _tag: "A", kind: "x", data: 4 }, { _tag: "A", kind: "y", note: "abc" }]
 
 const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...OUTCOMES.flatMap((arg) => ["outcomeData", "outcomeToAlt", "viaAlt"].map((fn) => ({ fn, arg }))),
@@ -63,7 +63,6 @@ const ROWS: readonly { readonly fn: string; readonly arg: unknown }[] = [
   ...BOOL_FIRSTS.map((arg) => ({ fn: "boolFirstData", arg })),
   ...BOOL_SECONDS.flatMap((arg) => ["boolSecondData", "boolSecondToFirst"].map((fn) => ({ fn, arg }))),
   ...BY_TAGS.map((arg) => ({ fn: "byTagData", arg })),
-  ...BY_KINDS.flatMap((arg) => ["byKindData", "kindToTag"].map((fn) => ({ fn, arg }))),
 ]
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -74,7 +73,7 @@ const str = (v: string): string => `(TsLean.JsString.ofUnits #[${Array.from({ le
 const UNIONS: Readonly<Partial<Record<Kind, string>>> = {
   Outcome: "Union_Outcome", OutAlt: "Union_OutAlt", Safe: "Union_SafeParse", SafeAlt: "Union_SafeAlt",
   SF: "Union_SharedFirst", SS: "Union_SharedSecond", BF: "Union_BoolFirst", BS: "Union_BoolSecond",
-  ByTag: "Union_ByTag", ByKind: "Union_ByKind",
+  ByTag: "Union_ByTag",
 }
 
 function term(kind: Kind, v: unknown): string {
@@ -90,11 +89,6 @@ function term(kind: Kind, v: unknown): string {
       return `({ inner := ${term("SS", o["inner"])} } : Record_SecondHolder)`
     case "MaybeSS":
       return v === undefined ? "(none : Option Union_SharedSecond)" : `(some ${term("SS", v)})`
-    case "ByKind": {
-      // Discriminated by `kind`: its variant records hold `_tag` (the member's other literal field).
-      const { kind: tag, ...rest } = o
-      return `(Union_ByKind.${String(tag)} { ${Object.entries(rest).map(([k, x]) => `${k} := ${typeof x === "number" ? num(x) : str(x as string)}`).join(", ")} })`
-    }
     case "ByTag": {
       // Discriminated by `_tag`: its variant records hold `kind`.
       const { _tag: tag, ...rest } = o
@@ -131,16 +125,25 @@ describe("a narrowed member shared with an earlier union's variant is the varian
   it("every function is emitted, and a narrowed value of the second union is read through the second union's `tsAs_*`", async () => {
     const emitted = moduleText(await extracted()).join("\n")
     for (const fn of Object.keys(SIGNATURES)) expect(emitted, fn).toMatch(new RegExp(`^def ${fn} `, "m"))
-    expect(emitted).not.toMatch(/TSL-E\d+: function/)
+    expect(emitted.match(/^-- TSL-E\d+: function \w+/gm)).toEqual(["-- TSL-E500: function byKindData", "-- TSL-E500: function kindToTag"])
     // The member shared by declaration: the narrowed `u` of `SharedSecond` is `SharedSecond`'s `Ok` variant, and the
     // field of the holder is narrowed on its path, through `SharedSecond`'s own `tsAs_Ok`.
     expect(emitted).toMatch(/def sharedSecondData [^\n]*\n(?:[^\n]*\n)*? *let u_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_SharedSecond\.tsAs_Ok u\)\.getDM/)
     expect(emitted).toMatch(/def holderData [^\n]*\n(?:[^\n]*\n)*? *let inner_Ok_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_SharedSecond\.tsAs_Ok h\.inner\)\.getDM/)
     expect(emitted).toMatch(/def boolSecondData [^\n]*\n(?:[^\n]*\n)*? *let r_true_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_BoolSecond\.tsAs_true r\)\.getDM/)
-    // Discriminated by another field than the first union's: the tag is the literal the narrowed record holds in it.
-    expect(emitted).toMatch(/def byKindData [^\n]*\n(?:[^\n]*\n)*? *let u_x_\d+ ← \(TsLeanCorpus\.[\w.]*\.Union_ByKind\.tsAs_x u\)\.getDM/)
     // No field of a variant is projected on a union value.
     expect(emitted).not.toMatch(/\b(?:u|r|h\.inner)\.(?:data|code|error)\b/)
+  })
+
+  it("a shared member whose variant records are two Lean types (discriminated by `_tag` and by `kind`) is refused TSL-E500, naming both unions", async () => {
+    const translation = translate([await extracted()])
+    const refused = [...translation.declarations.values()].flatMap((d) => (d.status === "refused" ? [d] : []))
+    expect(refused.map((d) => [d.id, d.code])).toEqual([
+      [`v:${REL}#byKindData`, "TSL-E500"],
+      [`v:${REL}#kindToTag`, "TSL-E500"],
+    ])
+    const detail = "a value of the union `ByKind` narrowed to its `x` member has no emission: the member is typed at a variant record of the union `ByTag` (a member shared by both unions), which is not the same Lean type as `ByKind`'s own variant record"
+    for (const d of refused) expect(d.detail, d.id).toBe(detail)
   })
 
   it("every row agrees with Node", { timeout: 600000 }, async () => {

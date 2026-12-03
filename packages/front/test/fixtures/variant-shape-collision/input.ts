@@ -108,7 +108,9 @@ export function boolSecondToFirst(r: BoolSecond): BoolFirst {
 }
 
 // The member shared by declaration, discriminated by `_tag` in one union and by `kind` in the other: the narrowed record
-// (the first union's, without `_tag`) holds the second union's discriminant `kind` as a field.
+// (the first union's, without `_tag`) holds the second union's discriminant `kind` as a field, so the two variant records
+// are two Lean types and a narrowing (which converts nothing) cannot pass from one to the other: `byKindData` and
+// `kindToTag` are refused by the translator (TSL-E500), never emitted as a projection Lean rejects.
 export type TwoTagMember = { _tag: "A"; kind: "x"; data: number }
 export type ByTag = TwoTagMember | { _tag: "B"; kind: "x"; code: number }
 export type ByKind = TwoTagMember | { _tag: "A"; kind: "y"; note: string }

@@ -9,9 +9,10 @@ import { isNilType, isOptionType, leanType, tupleOfType, tupleReadNarrows } from
 import type { DeclarationScope } from "./scope.ts"
 import { mangleIdent } from "./names.ts"
 import type { TypeDecls } from "./types.ts"
-import { tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
+import { asFnName, tagFnName, tagTerm, unionOf, variantOf } from "./unions.ts"
+import { shapeOfRecord } from "./shapes.ts"
 import { memberTagOf, memberTags, typeofCtorName, typeofFnName, typeofNarrowing, typeofUnionOf } from "./typeof-unions.ts"
-import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt, variantNarrowing } from "./convert.ts"
+import { applyConversion, conversion, NARROW_FAIL, siteOf, spreadReadAt } from "./convert.ts"
 import type { ConversionSite } from "./convert.ts"
 import { assertNever, refuse, TranslatorRefusal } from "./refusal.ts"
 import { assignedOuterLocals } from "./loops.ts"
@@ -19,7 +20,7 @@ import { backwardCallee, postTerm, thrownErrName, writeBacksOf } from "./backwar
 import { FACADE, facadeMonadic, setKey } from "./facade.ts"
 import type { FacadeEmission } from "./facade.ts"
 import { builtinConstant, builtinRef, declResolver, memberResultOf } from "@ts-lean/tsir/builtins"
-import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import type { ObjectSource, Place, TsirExpr, TsirStmt, TsirTag, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { TypeResolver } from "@ts-lean/tsir/builtins"
 
 /** Expression emission: TsirExpr → Lean terms in the `JsResult` carrier via
@@ -286,11 +287,57 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   return { bindings: [bound.binding], doc: ident(bound.name) }
 }
 
+type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
+
+/** The variant of the union `declared` that a value of it narrowed to `useType` (the variant record the checker narrowed
+ * it to) is, with the union's `tsAs_<tag>`; `undefined` when `useType` is no variant record of a tag `declared` has.
+ *
+ * `useType` may be a variant record of ANOTHER union (T-P6-41): a member type literal shared by declaration by two unions
+ * (`type M = { _tag: "A"; … }; type S = M | …; type N = M | …`) is mapped to the variant record of one of them (the
+ * first claimant, front `variantRecordOf`), so a value declared at `N` and narrowed to `M` arrives typed at `S`'s record.
+ * The value is still an `N`, and Lean's `N` has no field of the variant: it is narrowed through `N`'s own variant of the
+ * tag the checker proved (the other union's tag when both are discriminated by the same field, else the literal the
+ * record holds in `N`'s tag field). That variant's record must be the same Lean type as `useType` (the same record, or
+ * the same canonical shape): a narrowing converts nothing (the one conversion point is `emitExpr`, D-02), so a variant
+ * record of another Lean type (a member discriminated by `_tag` in one union and by `kind` in the other: each record
+ * keeps the other's discriminant) is refused (TSL-E500), never emitted as a projection Lean rejects. */
+function variantNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): { readonly tag: TsirTag; readonly asFn: string } | undefined {
+  const decls = declsOf(ctx)
+  const own = variantOf(useType, decls)
+  if (own === undefined) return undefined
+  const tag = own.union.tagField === declared.tagField ? own.tag : heldTag(useType, declared.tagField, decls)
+  const variant = tag === undefined ? undefined : declared.variants.find((v) => v.tag === tag)
+  if (variant === undefined) return undefined
+  const narrowed = useType.k === "ref" ? useType.decl : undefined
+  if (variant.record !== narrowed && !sameShape(variant.record, narrowed, ctx)) {
+    refuse("TSL-E500", `a value of the union \`${declared.name}\` narrowed to its \`${String(variant.tag)}\` member has no emission: the member is typed at a variant record of the union \`${own.union.name}\` (a member shared by both unions), which is not the same Lean type as \`${declared.name}\`'s own variant record`)
+  }
+  return { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag) }
+}
+
+/** The tag literal (string or boolean) the record type `type` holds in its required field `tagField`, if any. */
+function heldTag(type: TsirType, tagField: string, decls: TypeDecls): TsirTag | undefined {
+  const record = type.k === "ref" ? decls.get(type.decl) : undefined
+  const held = record?.k === "record" ? record.fields.find((f) => f.name === tagField && !f.optional)?.type : undefined
+  return held?.k === "lit" && (typeof held.value === "string" || typeof held.value === "boolean") ? held.value : undefined
+}
+
+/** Whether two record declarations are one Lean type: both have a canonical shape, the same one. */
+function sameShape(a: string, b: string | undefined, ctx: DeclarationScope): boolean {
+  const decls = declsOf(ctx)
+  const shape = (id: string | undefined): string | undefined => {
+    const decl = id === undefined ? undefined : decls.get(id)
+    return decl?.k === "record" ? shapeOfRecord(decl, decls, ctx.lean)?.qualified : undefined
+  }
+  const left = shape(a)
+  return left !== undefined && left === shape(b)
+}
+
 /** `read` (a value of a union) narrowed to the variant `narrowing` names, after `before`: bound through the union's
- * `tsAs_<tag>` (a wrong narrowing is a model failure, never a wrong value), then converted to the narrowed type. */
-function narrowedVariant(name: string, read: string, narrowing: NonNullable<ReturnType<typeof variantNarrowing>>, before: readonly string[], ctx: DeclarationScope): Emission {
+ * `tsAs_<tag>`, a wrong narrowing a model failure, never a wrong value. */
+function narrowedVariant(name: string, read: string, narrowing: { readonly tag: TsirTag; readonly asFn: string }, before: readonly string[], ctx: DeclarationScope): Emission {
   const bound = bindMonadic(`${name}_${variantName(narrowing.tag)}`, `(${narrowing.asFn} ${read}).getDM (${NARROW_FAIL})`, ctx)
-  return applyConversion({ bindings: [...before, bound.binding], doc: ident(bound.name) }, narrowing.then, ctx)
+  return { bindings: [...before, bound.binding], doc: ident(bound.name) }
 }
 
 /** `let x ← if <test> then do … else do …` as relative-indented lines. */
