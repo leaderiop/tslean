@@ -3,7 +3,7 @@ id: T-P2-81
 title: "An optional-chain read of a union's tag (`u?._tag === \"Ok\"`, `u?.success === true` on `U | undefined`) is emitted as a projection on the `Option` that does not elaborate"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf37-impl-T-P2-81
 claimed_at: 2026-12-03T00:49:48Z
 size: S
