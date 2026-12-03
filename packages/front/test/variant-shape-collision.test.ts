@@ -41,7 +41,7 @@ describe("a narrowed member shared with an earlier union's variant (T-P6-41)", (
   it("every function of the fixture is extracted", async () => {
     const { outcomes } = await extracted
     const functions = outcomes.filter((o) => o.decl.startsWith("v:"))
-    expect(functions.length).toBe(20)
+    expect(functions.length).toBe(23)
     expect(functions.filter((o) => o.status !== "extracted")).toEqual([])
   })
 

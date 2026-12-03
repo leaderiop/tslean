@@ -14,9 +14,9 @@ import { buildProgramOracle } from "../src/pipeline/oracle-build.ts"
  * or one type literal that is a member of both), with string and boolean tags. The front end's fixture
  * (`packages/front/test/fixtures/variant-shape-collision`) is extracted, translated and its oracle BUILT by the real Lean
  * toolchain (a module whose narrowed member is projected on the union value does not build); `runDrt` generates values
- * of each union, passes them to the real TypeScript and to the Lean function, and compares the results. `byKindData` and
- * `kindToTag` are refused by the translator (TSL-E500, a shared member whose variant records are two Lean types) and are
- * not candidates. */
+ * of each union, passes them to the real TypeScript and to the Lean function, and compares the results. `byKindData`,
+ * `kindToTag` and `wrapSecondToFirst` are refused by the translator (TSL-E500, a shared member whose variant records are
+ * two Lean types) and are not candidates. */
 
 const REPO = resolve(import.meta.dirname, "../../..")
 const REL = "packages/front/test/fixtures/variant-shape-collision/input.ts"
@@ -27,7 +27,7 @@ const FUNCTIONS = [
   "outcomeData", "altData", "outcomeToAlt", "altToOutcome", "viaAlt",
   "safeData", "safeAltData", "safeToAlt", "altToSafe",
   "sharedFirstData", "sharedSecondData", "holderData", "maybeSecond", "secondToFirst",
-  "boolFirstData", "boolSecondData", "boolSecondToFirst", "byTagData",
+  "boolFirstData", "boolSecondData", "boolSecondToFirst", "byTagData", "wrapData", "wrapFirstData",
 ]
 
 let dir = ""
