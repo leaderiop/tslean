@@ -3,7 +3,7 @@ id: T-P2-102
 title: "Mutation cost profile for translate and front: per-test duration, per-file setup cost, per-mutant worker overhead"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf38-impl-T-P2-102
 claimed_at: 2026-12-03T01:21:16Z
 size: M
@@ -47,9 +47,9 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
 
 ## Acceptance criteria
 
-- [ ] a ranked table of dominant cost sources at `.reports/tsl/mutation-cost/README.md`
-- [ ] grep-verified counts of the test files referencing front or `translate-one`, with the commands
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test'` is empty
+- [x] a ranked table of dominant cost sources at `.reports/tsl/mutation-cost/README.md`
+- [x] grep-verified counts of the test files referencing front or `translate-one`, with the commands
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
@@ -62,3 +62,73 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4. D-15 cuts cost only a
 
 ### 2026-12-02 · orchestrator · created
 - Filed from the owner-delegated agent panel's decision, 2026-12-02 (wf_50afc3f3-c64), plan change "NEW T-P2-102"; record D-15.
+
+### 2026-12-03T04:05Z · wf38-impl-T-P2-102 · in-progress → review
+- Did: measured the mutation cost of translate and front at `acbd5c18` and wrote `.reports/tsl/mutation-cost/README.md`
+  (the ranked table: cost source, machine-hours, measured share, method, which of T-P2-103..106 addresses it), the canonical
+  figures `figures-translate.json` / `figures-front.json`, the evidence under `raw/`, and the measurement scripts under
+  `method/` (a Stryker reporter plugin on `onDryRunCompleted` / `onMutationTestingPlanReady` / `onMutantTested`, wrapper
+  configs that import the committed `stryker.config.mjs` / `stryker.config.vitest.mjs` unchanged, a vitest timing reporter,
+  a V8 CPU-profile summariser, a tsgo micro-benchmark, and the analysis). Runs: vitest timing and CPU profiles of each
+  package's mutation suite; a full-package plan per package; concurrency-1 slices (translate bail-on 34 mutants,
+  translate `disableBail` 9, front `disableBail` 18); a collection probe per package. Loads, walls and results are in the
+  README's "Runs".
+- Headline (survivor upper bound): translate 672 machine-h: front extraction inside covering tests and hooks 306 h
+  (45.5 %, T-P2-105), translate/tsir code 304 h (45 %; two `name-capture` corpus tests alone 48 %), isolation re-import
+  30 h (4.5 %, T-P2-103), per-run constant about 0. Front 6,034 machine-h: 93.8 % is 23,107 static mutants each running
+  all 7,419 tests, caused by extraction at collection time in 46 of 111 test files (addressed by none of T-P2-103..106);
+  tsgo IPC is 66.6 % of front's covering-test time, and 18 % is `project.ts` fetching default-library SourceFiles over the
+  pipe only to discard them. The model matches complete runs within 8 to 20 % (from above).
+- Acceptance:
+  - ranked table: `.reports/tsl/mutation-cost/README.md` "The ranked table" (10 rows, two packages) → present
+  - grep-verified counts: README "Grep-verified counts", 9 commands with outputs (translate: 142 test files, 81 reference
+    front, 79 import `front/src/extract.ts`, 47 reference `translate-one`, 114 either, 77 / 46 of the 137 mutation-run files;
+    front: 118 test files, 96 call the extraction, 23 through `extract-cache.ts`) → re-run, same counts
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' 'packages/*/test' | wc -c` → 0
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: the diff touches only `.reports/tsl/mutation-cost/**`
+    and this task file)
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok");
+  `node scripts/check-extract-callers.mjs` → 0 (1281 files, 8 allowlisted; `method/tsgo-bench.mjs` imports only the typed
+  door `extractTypeValid`); `node scripts/check-plan.mjs` → 0 (636 valid; stale-tracker warning, by design on a branch).
+  Generators: none can change (no TSIR, corpus, digest or census input in the diff). Affected vitest files: none.
+- Pre-review gate: no `packages/<pkg>/` in the diff, so no package suite applies; check-steps run one module each with
+  `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`: `10-plan-lint`, `13-idiom-freeze`, `65-mutation`,
+  `85-extract-callers` → each "all steps passed". 71–76 do not apply (no refusal, TSIR, translator or Lean input).
+- Determinism: `analyse.mjs` and `cpuprofile-summary.mjs` re-run over the same raw data → byte-identical to the committed
+  `figures-*.json` and `raw/*-cpu-summary.json` (analyse's output is already canonical).
+- Implementer mutations (the method scripts are not tested code; each mutant re-run over the raw data and compared with
+  the committed file):
+  - M1 isolation default inverted → killed (translate figures)
+  - M2 per-run constant over all complete rows instead of the one-file rows → killed (translate); front equivalent (every
+    front complete row has one covering file)
+  - M3 per-file extraction share ignored → killed (translate)
+  - M4 hook time not clamped at 0 → survived, equivalent on both datasets: no module's duration is below its tests' sum
+  - M5 an unfiltered (static) plan runs no test instead of all → killed (front)
+  - M6 isolated collect not charged per file → killed (translate)
+  - M7 tsgo-api bucket removed → killed (front CPU summary)
+  - M8 per-file attribution also for profiles naming several test files → survived, equivalent: the one unmapped
+    translate profile names no test file
+  - M9 inclusive front flag dropped → killed (front CPU summary)
+  - Not mutated: the reporter plugin (needs a Stryker run per mutant); its output is checked by consistency instead
+    (front: 23,107 unfiltered plans = the static count; translate: 14,497 Run + 662 Ignored = 15,159 instrumented mutants).
+- `git diff --stat main...HEAD`: 18 files, all under `.reports/tsl/mutation-cost/**` plus this task file; tracker diff
+  empty.
+- Deviations (each keeps the Goal and D-15; for the reviewer):
+  1. **Front was measured with `isolate: true`**, through a method-only vitest config (`method/stryker-profile.vitest.mjs`,
+     selected by `TSL_PROFILE_ISOLATE=1`), not front's committed `isolate: false`. The committed front run cannot finish a
+     dry run on `main` (README Finding 1): the worker died at 5.6 GB at the default heap, and at a 16 GB heap it reached
+     14.5 GB in 10 min and was still growing (I stopped it). Isolation changes how often module graphs load (row 6, which
+     is labelled), not coverage or per-test times.
+  2. **45 front tests skipped in front's plan** through the config's own `TSL_STRYKER_SKIP_FILE`: they fail the
+     instrumented dry run on `main` (list in `raw/front-dry-run-failures.json`, collected in one `disableBail` dry run).
+  3. **Measurement scripts committed under `.reports/tsl/mutation-cost/method/`** (inside touches), so the figures can be
+     reproduced; they are not gates and nothing in `pnpm check` reads them. `TSL_PROFILE_DRYRUN_MINUTES` (dry-run timeout)
+     and `TSL_PROFILE_DISABLE_BAIL` exist only in the measurement wrapper; the committed configs are untouched.
+- Open, for the orchestrator (not filed: 2 and 3 need a D-15 / panel decision, 1 is a defect for a new task):
+  1. Front's committed mutation run is broken on `main`: 45 tests fail in the instrumented sandbox (`stryker.config.skip.json`
+     lists 2 front names), and with them past the failure the shared worker runs out of heap (T-P2-103's mechanism).
+  2. Front's row 1 (94 % of front): collection-time extraction makes 86 % of front mutants static; moving it into tests
+     keeps every assertion but is not on D-15 Decision 13's list.
+  3. T-P2-106 as written (compiler-host lib cache) does not fit TypeScript 7.0.2; the measured lib cost is in
+     `packages/front/src/project.ts:395-401` (`src`, outside its touches). Re-scope before claiming.
+  4. Translate without `ignoreStatic` would add about 954 machine-h (8,176 static mutants × all 2,568 tests): input to T-P2-99.
