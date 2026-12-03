@@ -497,6 +497,10 @@ const GAP_ROWS: Row[] = [
   ...GAP_XS.flatMap((xs) => GAP_INDEXES.flatMap((i) => [u, 7].map((d) => ({ fn: "nullishNarrowRead", args: [xs, i, d] })))),
   // a type-predicate `filter` under an optional chain (F4)
   ...[u, { ys: [] }, { ys: [u] }, { ys: [1, u, 2] }, { ys: [u, u] }, { ys: [3, 1] }].map((o) => ({ fn: "chainFilter", args: [o] })),
+  // a never-nullish left with a pure right operand at the left's type is the left (T-BLT-37): `0`, `""`, `NaN` are kept
+  ...[0, -3, 5, Number.NaN, 1.5].flatMap((x) => [0, 9].map((d) => ({ fn: "numNullish", args: [x, d] }))),
+  ...["", "ab"].flatMap((s) => ["", "z"].map((d) => ({ fn: "strNullish", args: [s, d] }))),
+  ...[{ a: 0 }, { a: 4 }].flatMap((p) => [{ a: 7 }].map((d) => ({ fn: "recNullish", args: [p, d] }))),
 ]
 
 /** The text of one emitted `def`, its fresh-name counters erased (they move with every other function of the module). */
@@ -517,6 +521,9 @@ describe("the option shapes Lean rejected translate with the JavaScript semantic
     expect(exports.filterDefined!([1, u, 2])).toEqual([1, 2])
     expect(exports.filterLie!([u])).toEqual([u])
     expect(exports.nullishLazy!([], 0, 1)).toBe(1)
+    expect(exports.numNullish!(0, 9)).toBe(0)
+    expect(exports.strNullish!("", "z")).toBe("")
+    expect(exports.recNullish!({ a: 0 }, { a: 7 })).toBe(0)
   })
 
   it("every row agrees with Node: `??` with an option right operand, `reduce` over an option accumulator, `filter` by a type predicate", { timeout: 1800000 }, async () => {
@@ -546,6 +553,12 @@ describe("the option shapes Lean rejected translate with the JavaScript semantic
     // the `reduce` callback `x ?? a` over number elements is `x` (the right operand is unreachable), lifted to the accumulator
     expect(defOf(emitted, "reduceOpt")).toMatch(/TsLean\.Array\.reduceM \(fun p_N p_N => \(fun \(a : \(Option TsLean\.JsNum\)\) \(x : TsLean\.JsNum\) => do\n\s+pure x\) p_N p_N >>= fun r_N => pure \(some r_N\)\) none xs/)
     // the type-predicate filter keeps the present payloads of `filterM`, in order
+    // a never-nullish left with a pure right operand at the left's type is the left alone: no `Logic.nullish`, no `d` (T-BLT-37)
+    expect(defOf(emitted, "numNullish")).toBe("def numNullish {ε : Type} (x : TsLean.JsNum) (d : TsLean.JsNum) : TsLean.JsResult ε TsLean.JsNum :=\n  do\n    return x\n")
+    for (const fn of ["numNullish", "strNullish", "recNullish"]) {
+      expect(defOf(emitted, fn), fn).toMatch(/\n {4}return (x|s|p|p\.a)\n$/)
+      expect(defOf(emitted, fn), fn).not.toContain("Logic.nullish")
+    }
     expect(defOf(emitted, "filterDefined")).toMatch(/let filterM_N ← TsLean\.Array\.filterM [^]*?let present_N ← TsLean\.Array\.mapM \(fun kept_N => kept_N\.getDM \(TsLean\.failModel TsLean\.ModelError\.unsupported\)\) filterM_N\n\s+return present_N/)
   })
 

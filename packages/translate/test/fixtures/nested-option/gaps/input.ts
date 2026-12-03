@@ -83,3 +83,15 @@ export function nullishNarrowRead(xs: number[], i: number, d: number | undefined
 export function chainFilter(o: { readonly ys: (number | undefined)[] } | undefined): number[] | undefined {
   return o?.ys.filter((x) => x !== undefined)
 }
+// T-BLT-37: a never-nullish left with a pure right operand at the left's type (`number`, `string`, a record) is `x`, the
+// right operand unreachable (ECMA-262 §13.13.2); `Logic.nullish x (fun () => d)` has no `Nullish JsNum` instance
+export function numNullish(x: number, d: number): number {
+  return x ?? d
+}
+export function strNullish(s: string, d: string): string {
+  return s ?? d
+}
+// a record left: the guard reads a field of the result (an emitted structure has no `DecidableEq`)
+export function recNullish(p: { readonly a: number }, d: { readonly a: number }): number {
+  return (p ?? d).a
+}

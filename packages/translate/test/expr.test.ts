@@ -110,6 +110,16 @@ describe("evaluation order (ANF)", () => {
     const t = text(e)
     expect(t).toContain("Logic.nullish")
     expect(t).toContain("fun () =>")
+    // byte-identical to `main` (T-BLT-37 changes only the never-nullish left)
+    expect(t).toBe("return (TsLean.Logic.nullish x (fun () => (TsLean.JsNum.int 5)))")
+  })
+
+  it("emits ?? over a never-nullish left (a `number` or `string` x) as the left operand alone (T-BLT-37)", () => {
+    // `Logic.nullish x (fun () => 5)` has no `Nullish JsNum` instance; `5` is unreachable (ECMA-262 §13.13.2).
+    expect(text(expr({ k: "logic", op: "nullish", l: X, r: lit(5) }))).toBe("return x")
+    const s: TsirType = { k: "str" }
+    const xs = expr({ k: "var", ref: "l:x" }, s)
+    expect(text(expr({ k: "logic", op: "nullish", l: xs, r: lit("d") }, s), { params: { x: s } })).toBe("return x")
   })
 })
 
