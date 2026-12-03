@@ -42,7 +42,7 @@ When `@stryker-mutator/*` is bumped:
 owner. The issue text below is ready to file at <https://github.com/stryker-mutator/stryker-js/issues>. Add its link
 here when it is filed.
 
-> **vitest-runner: per-file `mutantCoverage` copy grows quadratically without `isolate: false`**
+> **vitest-runner: per-file `mutantCoverage` copy grows quadratically with `isolate: false`**
 >
 > `stryker-setup.js` sets `suite.meta.mutantCoverage = ns.mutantCoverage` in a file-level `afterAll`. With vitest
 > `isolate: false`, `globalThis.__stryker__` survives across the test files of a worker. Every file's meta then holds
