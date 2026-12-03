@@ -3,9 +3,9 @@ id: T-P2-88
 title: "Translate Stryker raise, expr.ts slice s06: record and spread helpers (`RecordDecl` … `truthiness`) ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf40-impl-T-P2-88
+claimed_at: 2026-12-03T06:52:06Z
 size: M
 priority: normal
 depends_on: [T-P2-72, T-P2-95]
