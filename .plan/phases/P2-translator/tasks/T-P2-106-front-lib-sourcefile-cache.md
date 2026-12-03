@@ -107,3 +107,39 @@ If every front test builds a fresh program that re-parses the standard library (
   tsgo pipe" (touches `packages/front/src/project.ts` + a front test), gated on identical diagnostics/TSIR and identical
   front mutant statuses; measured ceiling about 18 % of front's and about 8.6 % of translate's modelled mutation cost
   (T-P2-102 row 2 and "What the table says"). This was already raised as T-P2-102 Finding 3 ("re-scope before claiming").
+
+### 2026-12-03T07:40Z · wf40-rev-T-P2-106 · review → review (verdict: approved (train), land as `dropped`)
+- **Verdict: approved (train), outcome `dropped`.** The train must land this task as `status: dropped` (owner and
+  claimed_at may go to null, T-P0-65 / T-P0-60 precedent), **not `done`**: nothing was implemented; the drop is the task's
+  own conditional clause. Dependents: none (`grep -rn T-P2-106 .plan/phases .tasks/epics` → only Out-of-scope mentions in
+  T-P2-104/105 and Finding 3 in T-P2-102).
+- §9.1 diff: `git diff --stat main...HEAD` → this task file only (48+/1-); tracker diff
+  (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md`) → empty. No `packages/`, `scripts/` or spec
+  file; no §7 exception (a)/(b); no regenerated artifact listed (R4: nothing to regenerate).
+- Start-condition evidence, re-checked independently (not from the implementer's log):
+  - T-P2-102 is `done`; `.reports/tsl/mutation-cost/README.md` row 2 and Findings §3 state T-P2-106's compiler-host lib
+    cache does not exist on TypeScript 7.0.2 and the measured lib cost (about 1,090 h, 18 %) is the `getSourceFile` pipe
+    fetch in `packages/front/src/project.ts:395-401` (read: maps every name through `getSourceFile`, then filters
+    default-library files).
+  - `node_modules/typescript/package.json` → version 7.0.2, exports only `./unstable/*`; `dist/api/options.d.ts`
+    `APIOptions` = `tsserverPath`, `cwd`, `fs`, `collectTiming` (no compiler host / SourceFile injection).
+  - `packages/front/test/support/extract-cache.ts` only memoizes `extractProgram`; `new API` appears in
+    `packages/front/src/tsapi.ts:841` and one test (`diagnostics.test.ts:43`), neither offers a host to cache into.
+  - `node .reports/tsl/mutation-cost/method/tsgo-bench.mjs packages/translate/test/fixtures/lambda/tsconfig.json 10`
+    (load 16.8) → libFiles 63, libSourceFileFetchMedianMs 66.9 of extractTypeValidMedianMs 184.1, own file 0.2 ms;
+    consistent with T-P2-102 and the implementer.
+  - D-15 clause 13 lists "front harness caching" only; the real lever is `src` (Out of scope here).
+  - Critical note: "program creation" (project open 14.8 %) is a large cost, so the condition could be read as met
+    literally; but the Deliverables (a compiler-host lib SourceFile cache in `test/support`) are not buildable on TS 7,
+    so drop-with-reason (the task's own clause) is the right landing rather than §10 `blocked`; the replacement work
+    belongs to a new, decided task.
+- Acceptance: start condition recorded with T-P2-102's figure → verified above. Mutant-status identity, speed-up,
+  `npx vitest run packages/front` → not applicable (nothing implemented). `pnpm check` exits 0 → the train's full gate.
+- Mutation probes (§9 step 3): none applicable (no guard, branch, test or code in the diff).
+- Pre-merge gate on the rebased tree (onto `0a38f5ab`): no package touched, no check-step input changed;
+  `node scripts/check-plan.mjs` → exit 0 (642 valid; stale-tracker and T-P2-96/T-P6-33 overlap warnings, pre-existing /
+  by design on a branch); `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `pnpm typecheck:packages` → exit 0
+  (load 20.9). baseline-only: n/a (no full run by the reviewer under §9.1).
+- For the orchestrator: the proposed replacement ("front `project.ts`: stop fetching default-library SourceFiles over the
+  tsgo pipe", gated on identical diagnostics/TSIR and front mutant statuses) needs a D-15 / panel decision before filing.
+train: ready
