@@ -338,3 +338,24 @@ describe("o.f on a value", () => {
     expect(body(field(v("r", ref("R")), "osn", opt(STR)))).toBe("return r.osn")
   })
 })
+
+describe("refusals and rows chosen by name", () => {
+  it("name && in the TSL-E500 of a value && whose right operand has no conversion to the result", () => {
+    expect(body(logic("and", v("s", STR), v("n", NUM), STR))).toBe("refused TSL-E500: `&&` over a `str` and a `num` value with a `str` result has no single Lean carrier")
+  })
+
+  it("pass a boolean operand's own conversion refusal through, as no value-operator refusal", () => {
+    expect(body(logic("or", v("a", BOOL), logic("nullish", v("q", opt(BOOL)), v("s", STR), BOOL), BOOL))).toBe(
+      "refused TSL-E512: self at body[0].value.r.r: str → bool has no conversion",
+    )
+  })
+
+  it("read only length through the built-in length row of a string; any other member is a projection", () => {
+    expect(body(field(v("os", opt(STR)), "foo", opt(NUM), true))).toBe("return (_root_.Option.map (fun o => o.foo) os)")
+    expect(body(field(v("s", STR), "foo", NUM))).toBe("return s.foo")
+  })
+
+  it("unwrap an index read at its element type, a missing element a model failure", () => {
+    expect(body(e({ k: "index", arr: v("xs", arr(NUM)), index: v("n", NUM) }, NUM))).toBe(`let idx_some_1 ← (TsLean.Array.getIndex xs n).getDM ${FAIL}\nreturn idx_some_1`)
+  })
+})
