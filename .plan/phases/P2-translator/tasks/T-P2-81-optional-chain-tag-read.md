@@ -128,3 +128,16 @@ is extracted, and Lean rejects the emission: "Invalid field `_tag`: The environm
 - Full gate: not run by the reviewer (the merge train, §9.1). baseline-only: n/a.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T05:00Z · wf37-impl-T-P2-81 · in-progress → review
+- Finding (merge train wf37-train-4): "reboard: its prefix passed the targeted step-84 rerun, but the one full gate ran on the whole stack, not on this prefix alone, so it is not merged". This is a train-procedure bounce (§9.1 step 5: a green prefix boards the next train), not a defect in the diff: no code, test or fixture change was needed or made.
+  - [x] reboard: rebased onto `main` 8bc33769 (28 commits past c5e96a5e; the only change among them under `packages/` or `vitest.config.ts` is another task's `SPAWNING_TESTS` line), no conflicts; branch head before the rebase a1f2c580. `packages/translate/src/expr.ts`, the test and the fixture are byte-identical to the approved diff, so the earlier implementer mutations M1-M9 and reviewer mutations stand unchanged.
+- Re-run on the rebased tree:
+  - `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` (inside the suite below and with `tests/vitest-projects.test.ts`) → exit 0
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train (§9.1)
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 143 files, 2746 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → all steps passed; `--step 71-census-freshness` → all steps passed.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (2 warnings: trackers stale on the branch, by design); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/optional-chain-tag.test.ts` → exit 0, 2 files, 10 passed.
+- Diff: `git diff --name-only main...HEAD` → task file, `expr.ts`, the test, the fixture (2 files), the one `SPAWNING_TESTS` line; no tracker edits. Load 4.7-9.8 (`cat /proc/loadavg`), no flakes.
+- baseline-only: n/a (no full run by the implementer).
+- Open: none. / Next: reviewer re-approval, then the next merge train boards this branch alone or with a prefix that is gated as its own stack.
