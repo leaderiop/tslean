@@ -1,0 +1,140 @@
+/**
+ * TSL-C3, the generality rate, counted ONE way (T-P6-33, owner ruling H-15;
+ * the written definition is `.plan/KPI-GATES.md` § "TSL-C3 counting
+ * definition (H-15)"). Both `node scripts/tsl-census.mjs --corpus generality`
+ * and `ts-lean verify` count through {@link tslC3}, so they report the same
+ * numerator and denominator on the same library.
+ *
+ *   - Unit: a declaration outcome of the front end (`v:` value or `t:` type,
+ *     status `extracted` / `typeOnly` / `reexport` / `refused`). A type the
+ *     front end synthesizes has no outcome and is never a declaration.
+ *   - Denominator: every outcome except re-exports.
+ *   - Numerator: extracted (or type-only), translated to a Lean declaration
+ *     of its own id, and in the Lean-typechecked build (`build: "built"`).
+ *   - Type-only outcomes are reported on their own line ({@link TslC3.types}).
+ *
+ * Pure and dependency-free: `scripts/lib/census-generality.mjs` imports it
+ * from plain Node (type stripping), the CLI from TypeScript.
+ */
+
+export const TSL_C3_DEFINITION = "H-15"
+
+/** A front-end outcome status (`ts-lean extract --json`). */
+export type C3Extraction = "extracted" | "typeOnly" | "reexport" | "refused"
+
+/** One declaration as TSL-C3 counts it: its outcome and how far it went (the `tsl-report/1` row stages). */
+export interface C3Declaration {
+  readonly id: string
+  readonly extraction: C3Extraction
+  readonly translation: string
+  readonly build: string
+}
+
+export interface TslC3 {
+  readonly definition: string
+  /** The denominator: every outcome but re-exports. */
+  readonly declarations: number
+  /** The numerator: extracted (or type-only), translated and built. */
+  readonly endToEnd: number
+  readonly rate: number
+  /** Re-exports seen (never in the denominator). */
+  readonly reexports: number
+  /** `v:` declarations: extracted, of which translated and end to end; refused by the front end or by the translator. */
+  readonly values: { readonly declarations: number; readonly extracted: number; readonly translated: number; readonly endToEnd: number; readonly frontRefused: number; readonly translatorRefused: number }
+  /** `t:` declarations, on their own line: type-only, of which translated and end to end; refused by the front end. */
+  readonly types: { readonly declarations: number; readonly typeOnly: number; readonly translated: number; readonly endToEnd: number; readonly refused: number }
+}
+
+const rate = (n: number, d: number): number => (d === 0 ? 0 : Number((n / d).toFixed(4)))
+
+/** Whether one declaration counts in the numerator. */
+export function isEndToEnd(d: C3Declaration): boolean {
+  return (d.extraction === "extracted" || d.extraction === "typeOnly") && d.translation === "translated" && d.build === "built"
+}
+
+/** TSL-C3 of one library's declarations (pure). Each id counts once: a repeated id is an error, never a double count. */
+export function tslC3(rows: readonly C3Declaration[]): TslC3 {
+  const seen = new Set<string>()
+  const values = { declarations: 0, extracted: 0, translated: 0, endToEnd: 0, frontRefused: 0, translatorRefused: 0 }
+  const types = { declarations: 0, typeOnly: 0, translated: 0, endToEnd: 0, refused: 0 }
+  let reexports = 0
+  for (const d of rows) {
+    if (seen.has(d.id)) throw new Error(`tslC3: declaration ${d.id} is counted twice`)
+    seen.add(d.id)
+    if (d.extraction === "reexport") {
+      reexports += 1
+      continue
+    }
+    const ok = isEndToEnd(d)
+    const translated = d.extraction !== "refused" && d.translation === "translated"
+    if (d.id.startsWith("t:")) {
+      types.declarations += 1
+      if (d.extraction === "refused") types.refused += 1
+      else types.typeOnly += 1
+      if (translated) types.translated += 1
+      if (ok) types.endToEnd += 1
+    } else {
+      values.declarations += 1
+      if (d.extraction === "refused") values.frontRefused += 1
+      else values.extracted += 1
+      if (translated) values.translated += 1
+      if (d.extraction !== "refused" && d.translation === "refused") values.translatorRefused += 1
+      if (ok) values.endToEnd += 1
+    }
+  }
+  const declarations = values.declarations + types.declarations
+  const endToEnd = values.endToEnd + types.endToEnd
+  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports, values, types }
+}
+
+/** TSL-C3 over several libraries: summed numerators over summed denominators (pure). */
+export function combineTslC3(parts: readonly TslC3[]): TslC3 {
+  const sum = <K extends string>(pick: (c: TslC3) => Readonly<Record<K, number>>, keys: readonly K[]): Record<K, number> =>
+    Object.fromEntries(keys.map((k) => [k, parts.reduce((n, c) => n + pick(c)[k], 0)])) as Record<K, number>
+  const values = sum((c) => c.values, ["declarations", "extracted", "translated", "endToEnd", "frontRefused", "translatorRefused"] as const)
+  const types = sum((c) => c.types, ["declarations", "typeOnly", "translated", "endToEnd", "refused"] as const)
+  const declarations = values.declarations + types.declarations
+  const endToEnd = values.endToEnd + types.endToEnd
+  return { definition: TSL_C3_DEFINITION, declarations, endToEnd, rate: rate(endToEnd, declarations), reexports: parts.reduce((n, c) => n + c.reexports, 0), values, types }
+}
+
+/** The declarations of a census measurement: the front-end outcomes, each with the stages its `tsl-report/1` row records (none: not reached). */
+export function outcomeDeclarations(
+  outcomes: readonly { readonly decl: string; readonly status: string }[],
+  rows: readonly { readonly id: string; readonly translation: { readonly status: string }; readonly build: string }[],
+): C3Declaration[] {
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return outcomes.map((o) => {
+    const row = byId.get(o.decl)
+    return { id: o.decl, extraction: o.status as C3Extraction, translation: row?.translation.status ?? "not-reached", build: row?.build ?? "not-reached" }
+  })
+}
+
+/**
+ * The declarations `ts-lean verify` counts, from its TSIR manifest and its
+ * `tsl-report/1` rows: every front-end refusal (`manifest.refused`), every
+ * extracted value (a `v:` row), and every type-only declaration
+ * (`manifest.typeSpans`: a type with a source statement). An extracted `t:`
+ * row with no type span is a synthesized type, not a declaration; a type-only
+ * declaration with no row was not translated under its own id.
+ */
+export function reportDeclarations(
+  manifest: { readonly refused: readonly { readonly decl: string }[]; readonly typeSpans: readonly { readonly decl: string }[] },
+  rows: readonly { readonly id: string; readonly extraction: { readonly status: string }; readonly translation: { readonly status: string }; readonly build: string }[],
+): C3Declaration[] {
+  const outcomes: { decl: string; status: C3Extraction }[] = [
+    ...manifest.refused.map((r) => ({ decl: r.decl, status: "refused" as const })),
+    ...rows.filter((r) => r.extraction.status === "extracted" && r.id.startsWith("v:")).map((r) => ({ decl: r.id, status: "extracted" as const })),
+    ...manifest.typeSpans.map((t) => ({ decl: t.decl, status: "typeOnly" as const })),
+  ]
+  return outcomeDeclarations(outcomes, rows)
+}
+
+const pct = (r: number): string => `${(r * 100).toFixed(2)} %`
+
+/** The one text line of a TSL-C3 count (the census's report and `verify`'s summary print it). */
+export function tslC3Line(c: TslC3): string {
+  const v = c.values
+  const t = c.types
+  return `TSL-C3 (${c.definition}): ${c.endToEnd}/${c.declarations} declarations end to end (${pct(c.rate)}): extracted, translated and Lean-typechecked, re-exports out of the denominator; values ${v.endToEnd}/${v.declarations} (${v.extracted} extracted, ${v.translated} translated; ${v.frontRefused} refused by the front end, ${v.translatorRefused} by the translator); type-only ${t.endToEnd}/${t.typeOnly} end to end (${t.translated} translated), ${t.refused} type declarations refused`
+}

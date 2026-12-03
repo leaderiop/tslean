@@ -1,10 +1,10 @@
 {
-  "censusVersion": "tsl-census-generality/1",
+  "censusVersion": "tsl-census-generality/2",
   "corpus": "generality",
   "corpusDir": "fixtures/generality",
   "tsconfig": "tsconfig.ts-lean.json",
   "leanRoot": "TsLeanGenerality",
-  "extraction": "each library is one project through the CLI (ts-lean extract --json), as a user runs it; its TSIR is translated as one program (no Lean build)",
+  "extraction": "each library is one project through the CLI (ts-lean extract --json), as a user runs it; its TSIR is translated as one program for the translation counts and the gaps; a scored library is also run through ts-lean verify --project (extract, translate, lake build), whose report rows give TSL-C3 its end-to-end stages (H-15)",
   "groups": {
     "scored": [
       "std-semver@f834d02",
@@ -29,7 +29,29 @@
       "typeOnly": 8,
       "reexport": 25,
       "refused": 64,
-      "extractionRate": 0.1491,
+      "tslC3": {
+        "definition": "H-15",
+        "declarations": 89,
+        "endToEnd": 20,
+        "rate": 0.2247,
+        "reexports": 25,
+        "values": {
+          "declarations": 81,
+          "extracted": 17,
+          "translated": 17,
+          "endToEnd": 17,
+          "frontRefused": 64,
+          "translatorRefused": 0
+        },
+        "types": {
+          "declarations": 8,
+          "typeOnly": 8,
+          "translated": 3,
+          "endToEnd": 3,
+          "refused": 0
+        }
+      },
+      "verifyAgrees": true,
       "errorDiagnostics": 64,
       "unattributedDiagnostics": 0,
       "translation": {
@@ -55,7 +77,29 @@
       "typeOnly": 13,
       "reexport": 72,
       "refused": 127,
-      "extractionRate": 0.0364,
+      "tslC3": {
+        "definition": "H-15",
+        "declarations": 148,
+        "endToEnd": 11,
+        "rate": 0.0743,
+        "reexports": 72,
+        "values": {
+          "declarations": 123,
+          "extracted": 8,
+          "translated": 8,
+          "endToEnd": 8,
+          "frontRefused": 115,
+          "translatorRefused": 0
+        },
+        "types": {
+          "declarations": 25,
+          "typeOnly": 13,
+          "translated": 3,
+          "endToEnd": 3,
+          "refused": 12
+        }
+      },
+      "verifyAgrees": true,
       "errorDiagnostics": 131,
       "unattributedDiagnostics": 6,
       "translation": {
@@ -81,7 +125,29 @@
       "typeOnly": 27,
       "reexport": 15,
       "refused": 255,
-      "extractionRate": 0.0166,
+      "tslC3": {
+        "definition": "H-15",
+        "declarations": 287,
+        "endToEnd": 18,
+        "rate": 0.0627,
+        "reexports": 15,
+        "values": {
+          "declarations": 91,
+          "extracted": 5,
+          "translated": 5,
+          "endToEnd": 5,
+          "frontRefused": 86,
+          "translatorRefused": 0
+        },
+        "types": {
+          "declarations": 196,
+          "typeOnly": 27,
+          "translated": 13,
+          "endToEnd": 13,
+          "refused": 169
+        }
+      },
+      "verifyAgrees": true,
       "errorDiagnostics": 349,
       "unattributedDiagnostics": 0,
       "translation": {
@@ -117,7 +183,29 @@
       "emitted": 19,
       "refused": 0
     },
-    "extractionRate": 0.0472,
+    "tslC3": {
+      "definition": "H-15",
+      "declarations": 524,
+      "endToEnd": 49,
+      "rate": 0.0935,
+      "reexports": 112,
+      "values": {
+        "declarations": 295,
+        "extracted": 30,
+        "translated": 30,
+        "endToEnd": 30,
+        "frontRefused": 265,
+        "translatorRefused": 0
+      },
+      "types": {
+        "declarations": 229,
+        "typeOnly": 48,
+        "translated": 19,
+        "endToEnd": 19,
+        "refused": 181
+      }
+    },
+    "endToEndLibraries": 3,
     "valueTranslationRate": 1,
     "codeRanking": [
       {
@@ -2129,7 +2217,8 @@
         "typeOnly": 1,
         "reexport": 5,
         "refused": 13,
-        "extractionRate": 0.0952,
+        "tslC3": null,
+        "verifyAgrees": null,
         "errorDiagnostics": 13,
         "unattributedDiagnostics": 0,
         "translation": {

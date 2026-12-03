@@ -16,7 +16,14 @@
  *      end-to-end census's (`--translate`, qadi).
  *   3. its type input (T-P6-29): the raw `compilerOptions` of the gate config
  *      and the `tsc --noEmit` error count under it (the repository's `tsc`,
- *      one process per library).
+ *      one process per library);
+ *   4. a scored library only (T-P6-33, H-15): `ts-lean verify --project
+ *      <tsconfig> --gate` in its own process, the end-to-end stages TSL-C3
+ *      counts (extract → translate → `lake build` of a generated workspace).
+ *      Its `tsl-report/1` rows and TSIR manifest go to the pure half, which
+ *      counts TSL-C3 through the one `tslC3` both ways (the census's outcomes,
+ *      verify's manifest) and fails when they differ. About 10-20 s per
+ *      library on an idle machine (the Lean build of its generated workspace).
  * The measurements go to the pure `scripts/lib/census-generality.mjs`, which
  * splits them by `GENERALITY_GROUPS` (scored vs controls, D-13 §7) and
  * writes `.reports/tsl/census/generality/census.json` (canonical, no clock and
@@ -38,6 +45,38 @@ const OUT_DIR = ".reports/tsl/census/generality"
 const GATE_TSCONFIG = "tsconfig.ts-lean.json"
 const LEAN_ROOT = "TsLeanGenerality"
 const EXTRACT_TIMEOUT_MS = 600_000
+const VERIFY_TIMEOUT_MS = 1_200_000
+
+/**
+ * `ts-lean verify --project` on one library (I/O; T-P6-33): its report rows and
+ * TSIR manifest, or `null` when it wrote no report (exit 2: the project is
+ * refused, or no Lean toolchain). Exit 1 (a step failed) still has a report:
+ * its rows say how far each declaration went.
+ */
+function verifyLibrary(repoRoot, name, project, scratch) {
+  const dir = path.join(scratch, `${name}.verify`)
+  const report = path.join(dir, "report.json")
+  const cli = path.join(repoRoot, "packages/cli/src/main.ts")
+  const run = spawnSync(process.execPath, ["--experimental-strip-types", cli, "verify", "--gate", "--root", repoRoot, "--project", project, "--workspace", path.join(dir, "workspace"), "--report", report], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    timeout: VERIFY_TIMEOUT_MS,
+  })
+  const line = (run.stdout ?? "").split("\n").find((l) => l.startsWith("verify: TSL-C3"))
+  if ((run.status !== 0 && run.status !== 1) || !fs.existsSync(report)) {
+    const detail = `${run.error ?? ""}${run.stderr ?? ""}`.split("\n").find((l) => l.trim() !== "") ?? ""
+    console.log(`  ${name}: verify exited ${run.status ?? run.signal}, no report${detail === "" ? "" : `: ${detail.slice(0, 200)}`}`)
+    return null
+  }
+  if (line !== undefined) console.log(`  ${name}: ${line}`)
+  const { declarations } = JSON.parse(fs.readFileSync(report, "utf8"))
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, "workspace", "tsir", "manifest.json"), "utf8"))
+  return {
+    manifest: { refused: manifest.refused.map((r) => ({ decl: r.decl })), typeSpans: manifest.typeSpans.map((t) => ({ decl: t.decl })) },
+    declarations: declarations.map((d) => ({ id: d.id, extraction: { status: d.extraction.status }, translation: { status: d.translation.status }, build: d.build })),
+  }
+}
 
 /** The type input of one library (I/O): the raw gate `compilerOptions` and the `tsc --noEmit` error count under them. */
 function typeInputOf(repoRoot, project) {
@@ -79,6 +118,8 @@ async function measureLibrary(repoRoot, name, scratch) {
     return { name, project, problem: run.status === 2 ? "project refused by extract (exit 2)" : "extraction failed", outcomes: [], diagnostics: [], translation: null, typeInput, projectErrors }
   }
   const { outcomes, diagnostics } = JSON.parse(stdout.slice(0, jsonEnd))
+  // T-P6-33: the end-to-end stages, for a scored library only (controls are never counted).
+  const verify = GENERALITY_GROUPS.scored.includes(name) ? verifyLibrary(repoRoot, name, project, scratch) : null
   console.log(`  ${name}: ${stdout.slice(jsonEnd + 1).trim()}`)
   const { readTsirGoldens, leanCorpusTranslation } = await import(`file://${path.join(repoRoot, "packages/cli/src/corpus.ts")}`)
   let translation = null
@@ -103,6 +144,7 @@ async function measureLibrary(repoRoot, name, scratch) {
     outcomes: outcomes.map((o) => ({ decl: o.decl, status: o.status, codes: o.codes, span: o.span })),
     diagnostics: diagnostics.map((d) => ({ code: d.code, category: d.category, message: d.message, span: d.span })),
     translation,
+    verify,
     typeInput,
     projectErrors: [],
   }
@@ -126,7 +168,7 @@ export async function generalityCensusFiles(repoRoot) {
         corpusDir: CORPUS_DIR,
         tsconfig: GATE_TSCONFIG,
         leanRoot: LEAN_ROOT,
-        extraction: "each library is one project through the CLI (ts-lean extract --json), as a user runs it; its TSIR is translated as one program (no Lean build)",
+        extraction: "each library is one project through the CLI (ts-lean extract --json), as a user runs it; its TSIR is translated as one program for the translation counts and the gaps; a scored library is also run through ts-lean verify --project (extract, translate, lake build), whose report rows give TSL-C3 its end-to-end stages (H-15)",
       },
     })
     return {
@@ -151,8 +193,9 @@ export async function runGeneralityCensus({ repoRoot, check }) {
   }
   const { census, files } = result
   const s = census.summary
-  console.log(`tsl-census --corpus generality: TSL-C3 ${s.extracted}/${s.declarations} declarations extract (${(s.extractionRate * 100).toFixed(2)} %) across ${s.measured}/${s.libraries} scored libraries (was ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
-  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.extracted}/${l.declarations} extracted (${(l.extractionRate * 100).toFixed(2)} %), ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
+  const c3 = s.tslC3
+  console.log(`tsl-census --corpus generality: ${c3 === null ? "TSL-C3 (H-15) not measured end to end" : `TSL-C3 (H-15) ${c3.endToEnd}/${c3.declarations} declarations end to end (${(c3.rate * 100).toFixed(2)} %)`} across ${s.endToEndLibraries}/${s.libraries} scored libraries (pre-H-15 definition: ${(census.retired.extractionRate * 100).toFixed(2)} % at ${census.retired.commit}, retired.md)`)
+  const line = (l) => (l.problem !== null ? `  ${l.name}: ${l.problem}` : `  ${l.name}: ${l.tslC3 === null ? "not measured end to end" : `${l.tslC3.endToEnd}/${l.tslC3.declarations} end to end (${(l.tslC3.rate * 100).toFixed(2)} %)${l.verifyAgrees ? ", verify agrees" : ", VERIFY DISAGREES"}`}; ${l.extracted} extracted, ${l.typeOnly} type-only, ${l.reexport} re-exports, ${l.refused} refused; values translated ${l.translation?.values.emitted ?? 0}/${l.translation?.values.extracted ?? 0}`)
   for (const l of census.libraries) console.log(line(l))
   console.log(`controls (not scored): ${census.controls.uncheckedExtracted} declarations extracted from unchecked input (expected 0)`)
   for (const l of census.controls.libraries) console.log(line(l))

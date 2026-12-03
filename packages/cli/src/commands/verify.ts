@@ -22,6 +22,8 @@ import { installInterruptCleanup } from "../pipeline/oracle-build.ts"
 import type { InterruptGuard } from "../pipeline/oracle-build.ts"
 import { lakeCallProblem, runVerifyPipeline } from "../pipeline/verify.ts"
 import type { VerifyEvidence } from "../pipeline/verify.ts"
+import { reportDeclarations, tslC3, tslC3Line } from "../tsl-c3.ts"
+import type { TslC3 } from "../tsl-c3.ts"
 
 /** `ts-lean verify` (T-P2-10): extract → translate → `lake build` → the
  * axiom audit → theorem status, written as a `tsl-report/1` document
@@ -645,7 +647,7 @@ export function validateReport(report: unknown): string[] {
   return problems
 }
 
-function textSummary(report: Record<string, unknown>, gate: boolean): string {
+function textSummary(report: Record<string, unknown>, gate: boolean, c3: TslC3): string {
   const lines: string[] = []
   const steps = report.steps as readonly ReportStep[]
   for (const s of steps) {
@@ -668,6 +670,8 @@ function textSummary(report: Record<string, unknown>, gate: boolean): string {
   }
   const s = report.summary as Record<string, number>
   lines.push(`verify: ${s.declarations} declarations: ${s.extracted} extracted, ${s.extractionRefused} refused by the front end; ${s.translated} translated, ${s.translationRefused} refused by the translator; ${s.built} built; ${s.theorems} theorems: ${s.proven} PROVEN, ${s.unproven} UNPROVEN (${s.theoremsWithExternalHypotheses} under external hypotheses, ${s.theoremsAboutNoDeclaration} lemmas about no declaration); ${s.declarationsWithProvenTheorems} declarations have PROVEN theorems`)
+  // TSL-C3 counted the one way the generality census counts it (T-P6-33, H-15).
+  lines.push(`verify: ${tslC3Line(c3)}`)
   lines.push(`verify: verdict ${String(report.verdict)}`)
   return lines.join("\n")
 }
@@ -727,7 +731,7 @@ function finish(args: VerifyArgs, root: string, target: VerifyTarget, evidence: 
   }
   const text = writeReport(resolve(args.report), report)
   if (args.digest !== undefined) writeReport(resolve(args.digest), reportDigest(text))
-  console.log(textSummary(report, args.gate))
+  console.log(textSummary(report, args.gate, tslC3(reportDeclarations(evidence.manifest, report.declarations as readonly DeclRow[]))))
   console.log(`verify: report ${args.report}${args.digest === undefined ? "" : `, digest ${args.digest}`}`)
   return { code: report.verdict === "pass" ? 0 : 1, report }
 }

@@ -10,6 +10,7 @@ import { CLAIM_LEVEL_DEFINITIONS } from "../src/claims.ts"
 import { assembleReport, fixtureDeviations, reportDigest, runVerify, validateReport } from "../src/commands/verify.ts"
 import type { ReportStep } from "../src/commands/verify.ts"
 import { checkToolchainVersion, processToolchain, resolveLake, toolchainVersion } from "../src/lean/index.ts"
+import { combineTslC3, outcomeDeclarations, reportDeclarations, tslC3, tslC3Line } from "../src/tsl-c3.ts"
 import type { LeanProgram, LeanRun, LeanToolchain } from "../src/lean/index.ts"
 
 /* T-P2-10: `ts-lean translate` / `ts-lean verify` and tsl-report/1.
@@ -191,6 +192,69 @@ function tsProject(files: Readonly<Record<string, string>>): string {
 
 const DOUBLE = "export function double(n: number): number {\n  return n * 2\n}\n"
 
+/** T-P6-33 (H-15): the TSL-C3 line of `verify`, through the one counting definition the generality census uses. */
+describe("TSL-C3 in verify (H-15): the census's counting definition", () => {
+  const row = (id: string, extraction: string, translation: string, build: string) => ({ id, extraction: { status: extraction }, translation: { status: translation }, build })
+  const manifest = { refused: [{ decl: "v:a.ts#bad" }, { decl: "t:a.ts#C" }], typeSpans: [{ decl: "t:a.ts#T" }, { decl: "t:a.ts#Alias" }] }
+  const rows = [
+    row("t:a.ts#C", "refused", "not-reached", "not-reached"),
+    row("t:a.ts#Enum!=<<==>>=", "extracted", "translated", "built"),
+    row("t:a.ts#T", "extracted", "translated", "built"),
+    row("v:a.ts#bad", "refused", "not-reached", "not-reached"),
+    row("v:a.ts#f", "extracted", "translated", "built"),
+    row("v:a.ts#g", "extracted", "refused", "not-reached"),
+    row("v:a.ts#h", "extracted", "translated", "missing"),
+  ]
+
+  it("counts the declarations of the manifest and the value rows, never a synthesized type; end to end only when translated and built", () => {
+    const decls = reportDeclarations(manifest, rows)
+    // The synthesized `Enum…` type has no type span: not a declaration (it made verify report 7/21 on compare-versions).
+    expect(decls.map((d) => [d.id, d.extraction]).sort()).toEqual([
+      ["t:a.ts#Alias", "typeOnly"],
+      ["t:a.ts#C", "refused"],
+      ["t:a.ts#T", "typeOnly"],
+      ["v:a.ts#bad", "refused"],
+      ["v:a.ts#f", "extracted"],
+      ["v:a.ts#g", "extracted"],
+      ["v:a.ts#h", "extracted"],
+    ])
+    const c = tslC3(decls)
+    expect(c).toEqual({
+      definition: "H-15",
+      declarations: 7,
+      endToEnd: 2,
+      rate: 0.2857,
+      reexports: 0,
+      values: { declarations: 4, extracted: 3, translated: 2, endToEnd: 1, frontRefused: 1, translatorRefused: 1 },
+      types: { declarations: 3, typeOnly: 2, translated: 1, endToEnd: 1, refused: 1 },
+    })
+    expect(tslC3Line(c)).toBe("TSL-C3 (H-15): 2/7 declarations end to end (28.57 %): extracted, translated and Lean-typechecked, re-exports out of the denominator; values 1/4 (3 extracted, 2 translated; 1 refused by the front end, 1 by the translator); type-only 1/2 end to end (1 translated), 1 type declarations refused")
+  })
+
+  it("is the census's count of the same outcomes: re-exports seen but never in the denominator", () => {
+    const outcomes = [
+      { decl: "v:a.ts#bad", status: "refused" },
+      { decl: "t:a.ts#C", status: "refused" },
+      { decl: "t:a.ts#T", status: "typeOnly" },
+      { decl: "t:a.ts#Alias", status: "typeOnly" },
+      { decl: "v:a.ts#f", status: "extracted" },
+      { decl: "v:a.ts#g", status: "extracted" },
+      { decl: "v:a.ts#h", status: "extracted" },
+      { decl: "v:index.ts#reexport@1:1", status: "reexport" },
+    ]
+    const census = tslC3(outcomeDeclarations(outcomes, rows))
+    const verify = tslC3(reportDeclarations(manifest, rows))
+    expect({ ...census, reexports: 0 }).toEqual(verify)
+    expect(census.reexports).toBe(1)
+    expect(combineTslC3([census, verify])).toMatchObject({ declarations: 14, endToEnd: 4, rate: 0.2857, reexports: 1 })
+    expect(combineTslC3([])).toMatchObject({ declarations: 0, endToEnd: 0, rate: 0 })
+  })
+
+  it("refuses a declaration counted twice", () => {
+    expect(() => tslC3(reportDeclarations({ refused: [{ decl: "v:a.ts#f" }], typeSpans: [] }, [row("v:a.ts#f", "extracted", "translated", "built")]))).toThrow(/v:a.ts#f is counted twice/)
+  })
+})
+
 describe("ts-lean verify --project: any project, in a generated Lake workspace (T-P2-43)", () => {
   it("a well-typed project: every step passes (exit 0), nothing claimed without a proof library; byte-deterministic (Lean's audit and introspection answers replayed on the rerun)", async () => {
     const project = tsProject({ "index.ts": DOUBLE, "lib/is-pos.ts": "export function isPos(n: number): boolean {\n  return n > 0\n}\n" })
@@ -205,6 +269,8 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     for (const s of ["extract", "translate", "build", "audit", "theorems"]) expect(r.stdout).toMatch(new RegExp(`verify: ${s}: pass`))
     expect(r.stdout).toContain("lake build TsLeanProject: ok")
     expect(r.stdout).toContain("check-lean-axioms TsLeanProject: clean")
+    // T-P6-33 (H-15): verify prints TSL-C3 counted the census's way, end to end.
+    expect(r.stdout).toContain("verify: TSL-C3 (H-15): 2/2 declarations end to end (100.00 %)")
     const text = readFileSync(join(out, "a.json"), "utf8")
     const report = JSON.parse(text) as Report & { project: Record<string, unknown> }
     expect(validateReport(report)).toEqual([])

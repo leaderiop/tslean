@@ -15,8 +15,13 @@
  *
  * What it computes, per library and over the scored corpus:
  *   - the front-end outcomes (extracted / type-only / re-export / refused) and
- *     the TSL-C3 rate: extracted declarations over declaration outcomes, the
- *     qadi census's `extractionRate` definition (.plan/KPI-GATES.md TSL-C3);
+ *     TSL-C3 under its one counting definition (T-P6-33, H-15;
+ *     `packages/cli/src/tsl-c3.ts`, shared with `ts-lean verify`): declarations
+ *     extracted, translated and Lean-typechecked over every outcome but
+ *     re-exports, type-only outcomes on their own line. The stages come from
+ *     `ts-lean verify --project` on the library (its `tsl-report/1` rows and
+ *     TSIR manifest); the census also counts verify's own way from them and
+ *     fails when the two differ ({@link censusViolations});
  *   - the translation of what was extracted: emitted / refused by the
  *     translator, for values (functions and constants) and types;
  *   - the refusal-code ranking (declarations refused per code);
@@ -44,7 +49,9 @@
  * Determinism: no clock, no absolute path, every list sorted by a total order.
  */
 
-export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/1"
+import { combineTslC3, outcomeDeclarations, reportDeclarations, tslC3, tslC3Line } from "../../packages/cli/src/tsl-c3.ts"
+
+export const GENERALITY_CENSUS_VERSION = "tsl-census-generality/2"
 
 /**
  * The census groups, as DATA (T-P6-29, D-13 §7): never inferred from a
@@ -273,6 +280,24 @@ function ownerOf(diagnostic, refusedByFile) {
 const rate = (n, d) => (d === 0 ? 0 : Number((n / d).toFixed(4)))
 
 /**
+ * TSL-C3 of one measured library (pure; T-P6-33, H-15): counted from the
+ * census's front-end outcomes with the stages of verify's report rows, and
+ * again verify's own way (`reportDeclarations`: its manifest and rows). Both
+ * go through the one `tslC3`; `verifyAgrees` is false when the two differ,
+ * and the census then fails (every count but `reexports`, which verify's
+ * TSIR never lists). `tslC3: null` when verify was not run.
+ */
+export function endToEndOf(lib) {
+  if (lib.verify === undefined || lib.verify === null) return { tslC3: null, verifyAgrees: null }
+  const census = tslC3(outcomeDeclarations(lib.outcomes, lib.verify.declarations))
+  const verify = tslC3(reportDeclarations(lib.verify.manifest, lib.verify.declarations))
+  // Re-exports are outside the denominator and verify's TSIR never lists them: every other count must match.
+  const counted = ({ reexports: _reexports, ...rest }) => JSON.stringify(rest)
+  const agrees = counted(census) === counted(verify)
+  return { tslC3: census, verifyAgrees: agrees, ...(agrees ? {} : { verifyTslC3: verify }) }
+}
+
+/**
  * The rows, totals and gap ranking of one group of measured libraries (pure).
  *
  * @param {readonly {
@@ -282,6 +307,8 @@ const rate = (n, d) => (d === 0 ? 0 : Number((n / d).toFixed(4)))
  *   outcomes: readonly {decl: string, status: string, codes: readonly string[], span: {file: string, start: number, end: number}}[],
  *   diagnostics: readonly {code: string, category: string, message: string, span: {file: string, start: number}}[],
  *   translation: readonly {id: string, kind: string, status: "emitted" | "refused", code?: string, detail?: string}[] | null,
+ *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[]} | null,
+ *                                       // `ts-lean verify --project` on the library: its TSIR manifest and report rows (null: not run)
  * }[]} libraries
  */
 function measureLibraries(libraries) {
@@ -362,7 +389,7 @@ function measureLibraries(libraries) {
       typeOnly: count("typeOnly"),
       reexport: count("reexport"),
       refused: refusedRows.length,
-      extractionRate: rate(count("extracted"), lib.outcomes.length),
+      ...endToEndOf(lib),
       errorDiagnostics: lib.diagnostics.filter((d) => d.category === "error").length,
       unattributedDiagnostics: unattributed,
       translation: lib.translation === null ? null : { values, types, valueRate: rate(values.emitted, values.extracted) },
@@ -380,6 +407,7 @@ function measureLibraries(libraries) {
     totals.types.emitted += types.emitted
     totals.types.refused += types.refused
   }
+  const measuredC3 = libraryRows.filter((l) => l.problem === null && l.tslC3 !== null).map((l) => l.tslC3)
 
   const codeRanking = [...codeRows.entries()]
     .map(([code, m]) => ({ code, declarations: [...m.values()].reduce((a, b) => a + b, 0), libraries: Object.fromEntries([...m.entries()].sort((a, b) => byString(a[0], b[0]))) }))
@@ -419,7 +447,8 @@ function measureLibraries(libraries) {
       libraries: libraryRows.length,
       measured: libraryRows.filter((l) => l.problem === null).length,
       ...totals,
-      extractionRate: rate(totals.extracted, totals.declarations),
+      tslC3: measuredC3.length === 0 ? null : combineTslC3(measuredC3),
+      endToEndLibraries: measuredC3.length,
       valueTranslationRate: rate(totals.values.emitted, totals.values.extracted),
       codeRanking,
     },
@@ -524,7 +553,8 @@ export function generalityCensus({ libraries, groups, header }) {
   const measured = new Set(libraries.map((l) => l.name))
   const scored = measureLibraries(libraries.filter((l) => groupOf(l.name) === "scored"))
   const controlLibs = libraries.filter((l) => groupOf(l.name) === "controls")
-  const controls = measureLibraries(controlLibs)
+  // Controls are never counted (H-15 unit: a declaration of a scored library), whatever their measurement holds.
+  const controls = measureLibraries(controlLibs.map((l) => ({ ...l, verify: null })))
   const typeInput = libraries
     .filter((l) => groupOf(l.name) !== null)
     .map((l) => typeInputOf(l, groupOf(l.name)))
@@ -558,6 +588,12 @@ export function censusViolations(census) {
   if (!census.controls.holds) out.push(`controls: ${census.controls.uncheckedExtracted} declaration(s) extracted from unchecked input (expected 0, D-13 §7)`)
   for (const n of census.unlisted) out.push(`${n} is vendored but in neither the scored nor the controls group (GENERALITY_GROUPS)`)
   for (const n of census.missing) out.push(`${n} is listed in GENERALITY_GROUPS but not vendored with a gate tsconfig`)
+  // T-P6-33 (H-15): every measured scored library is counted end to end, and the census and `ts-lean verify` agree on it.
+  for (const l of census.libraries) {
+    if (l.problem !== null) continue
+    if (l.tslC3 === null) out.push(`${l.name}: TSL-C3 not measured end to end (ts-lean verify --project produced no report)`)
+    else if (l.verifyAgrees !== true) out.push(`${l.name}: the census counts TSL-C3 ${l.tslC3.endToEnd}/${l.tslC3.declarations} and ts-lean verify ${l.verifyTslC3?.endToEnd}/${l.verifyTslC3?.declarations}: the one definition must give one number (H-15)`)
+  }
   return out
 }
 
@@ -581,18 +617,36 @@ export function censusCheck(files, readFile) {
 const pct = (r) => `${(r * 100).toFixed(2)} %`
 const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ")
 
-/** The TSL-C3 summary sentence of a summary object (shared by report.md and retired.md). */
+/** The TSL-C3 summary sentence of a pre-H-15 summary object (retired.md: the frozen rows' own definition). */
 function summaryLine(s, of = "libraries") {
   return `**TSL-C3 extraction rate: ${pct(s.extractionRate)}** (${s.extracted} extracted / ${s.declarations} declaration outcomes across ${s.measured} of ${s.libraries} ${of}). Translation of extracted values: ${s.values.emitted}/${s.values.extracted} emitted (${pct(s.valueTranslationRate)}), ${s.values.refused} refused by the translator; types: ${s.types.emitted}/${s.types.typeOnly} emitted.`
 }
 
 const LIBRARY_HEADER = ["| Library | Declarations | Extracted | Type-only | Re-export | Refused | TSL-C3 | Values translated | Types translated |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
 
-/** One per-library table row (shared by report.md and retired.md). */
+/** One pre-H-15 per-library table row (retired.md). */
 function libraryLine(l) {
   if (l.problem !== null) return `| ${cell(l.name)} | project refused: ${cell(l.problem)} | | | | | | | |`
   const t = l.translation
   return `| ${cell(l.name)} | ${l.declarations} | ${l.extracted} | ${l.typeOnly} | ${l.reexport} | ${l.refused} | ${pct(l.extractionRate)} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`
+}
+
+const C3_HEADER = ["| Library | Declarations | Re-export | Extracted | Type-only | Refused | Values end to end | Type-only end to end | TSL-C3 (H-15) | Values translated | Types translated |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+
+/** One per-library row of report.md (T-P6-33): the outcomes, the H-15 end-to-end counts and the translation of what was extracted. */
+function c3LibraryLine(l) {
+  if (l.problem !== null) return `| ${cell(l.name)} | project refused: ${cell(l.problem)} | | | | | | | | | |`
+  const t = l.translation
+  const c = l.tslC3
+  const e2e = c === null ? ["—", "—", "not measured end to end"] : [`${c.values.endToEnd}/${c.values.declarations}`, `${c.types.endToEnd}/${c.types.typeOnly}`, `${c.endToEnd}/${c.declarations} = ${pct(c.rate)}`]
+  return `| ${cell(l.name)} | ${l.declarations} | ${l.reexport} | ${l.extracted} | ${l.typeOnly} | ${l.refused} | ${e2e.join(" | ")} | ${t === null ? "—" : `${t.values.emitted}/${t.values.extracted} (${t.values.refused} refused)`} | ${t === null ? "—" : `${t.types.emitted}/${t.types.typeOnly}`} |`
+}
+
+/** The TSL-C3 sentence of report.md (T-P6-33): the corpus count under the H-15 definition, and how it was measured. */
+function c3SummaryLine(s) {
+  if (s.tslC3 === null) return `**TSL-C3 (H-15): not measured end to end** (no scored library has a verify report); ${s.measured} of ${s.libraries} scored libraries extracted.`
+  const c = s.tslC3
+  return `**TSL-C3 (H-15): ${pct(c.rate)}** across ${s.endToEndLibraries} of ${s.libraries} scored libraries (${c.reexports} re-exports left out): ${tslC3Line(c).replace(/^TSL-C3 \(H-15\): /, "")}. End to end = extracted, translated to a Lean declaration of its own id, and in the Lean build of \`ts-lean verify --project\` (the definition: \`.plan/KPI-GATES.md\` § "TSL-C3 counting definition (H-15)"); the census and \`ts-lean verify\` count it through the one \`tslC3\` (\`packages/cli/src/tsl-c3.ts\`) and the census fails when they differ. P6 exit: ≥ 60 %, hard.`
 }
 
 const counts = (m) => {
@@ -615,7 +669,7 @@ export function renderGeneralityReport(census) {
   out.push("")
   out.push(`> Generated by \`node scripts/tsl-census.mjs --corpus generality\` (${census.censusVersion}); do not edit. Data: [census.json](census.json). Checked by \`--check\`.`)
   out.push("")
-  out.push(summaryLine(s, "scored libraries"))
+  out.push(c3SummaryLine(s))
   out.push("")
   out.push(`Scored: ${census.groups.scored.map((n) => `\`${n}\``).join(", ")} (the D-13 corpus). Controls, measured and never scored: ${census.groups.controls.map((n) => `\`${n}\``).join(", ")}. The groups are data (\`GENERALITY_GROUPS\` in \`scripts/lib/census-generality.mjs\`); a vendored tree in neither group fails the census.`)
   out.push("")
@@ -630,8 +684,8 @@ export function renderGeneralityReport(census) {
   }
   out.push("## Per library (scored)")
   out.push("")
-  out.push(...LIBRARY_HEADER)
-  for (const l of census.libraries) out.push(libraryLine(l))
+  out.push(...C3_HEADER)
+  for (const l of census.libraries) out.push(c3LibraryLine(l))
   out.push("")
   out.push("## Type input (per library)")
   out.push("")
@@ -645,8 +699,8 @@ export function renderGeneralityReport(census) {
   out.push("")
   out.push(`Controls line: **${census.controls.uncheckedExtracted} declarations extracted from unchecked input** (expected ${census.controls.expectation}): ${census.controls.holds ? "holds" : "FAILS"}.`)
   out.push("")
-  out.push(...LIBRARY_HEADER)
-  for (const l of census.controls.libraries) out.push(libraryLine(l))
+  out.push(...C3_HEADER)
+  for (const l of census.controls.libraries) out.push(c3LibraryLine(l))
   out.push("")
   out.push("## Refusal codes (scored; declarations refused per code)")
   out.push("")

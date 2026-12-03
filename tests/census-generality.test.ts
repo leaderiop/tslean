@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import {
   GENERALITY_GROUPS,
@@ -7,6 +8,7 @@ import {
   censusCheck,
   censusViolations,
   constructOf,
+  endToEndOf,
   gateConfigOf,
   generalityCensus,
   isConsequence,
@@ -30,8 +32,37 @@ const diag = (code: string, message: string, file: string, start: number, catego
 /** The T-P6-02 tests measure one group: every library scored (the group split has its own tests below). */
 const gc = ({ libraries, header }: { libraries: { name: string }[]; header: object }) => generalityCensus({ libraries, header, groups: { scored: libraries.map((l) => l.name), controls: [] } })
 
+type Outcome = { decl: string; status: string }
+type Translated = { id: string; status: string }
+
+/**
+ * What `ts-lean verify --project` reports for a library whose build passes
+ * (T-P6-33): a row per refused outcome and per extracted value, a row per
+ * type-only declaration the translator saw, each translated declaration built.
+ * `extraRows` adds rows of verify's own (a synthesized type).
+ */
+function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated[], extraRows: object[] = []) {
+  const tr = new Map(translation.map((t) => [t.id, t.status]))
+  const row = (id: string, extraction: string, status: string | undefined) => ({
+    id,
+    extraction: { status: extraction },
+    translation: { status: status === "emitted" ? "translated" : status === "refused" ? "refused" : extraction === "refused" ? "not-reached" : "missing" },
+    build: status === "emitted" ? "built" : "not-reached",
+  })
+  return {
+    manifest: { refused: outcomes.filter((o) => o.status === "refused").map((o) => ({ decl: o.decl })), typeSpans: outcomes.filter((o) => o.status === "typeOnly").map((o) => ({ decl: o.decl })) },
+    declarations: [
+      ...outcomes.filter((o) => o.status === "refused").map((o) => row(o.decl, "refused", undefined)),
+      ...outcomes.filter((o) => o.status === "extracted").map((o) => row(o.decl, "extracted", tr.get(o.decl))),
+      ...outcomes.filter((o) => o.status === "typeOnly" && tr.has(o.decl)).map((o) => row(o.decl, "extracted", tr.get(o.decl))),
+      ...extraRows,
+    ],
+  }
+}
+
 function lib(name: string, rows: { outcomes: object[]; diagnostics: object[]; translation?: object[] | null }) {
-  return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation: rows.translation ?? [] }
+  const translation = rows.translation ?? []
+  return { name, project: `fixtures/generality/${name}/tsconfig.ts-lean.json`, problem: null, outcomes: rows.outcomes, diagnostics: rows.diagnostics, translation, verify: verifyOf(rows.outcomes as Outcome[], (translation ?? []) as Translated[]) }
 }
 
 const REGEX = "Regular expressions are outside the verified subset: regular expression literal"
@@ -174,13 +205,16 @@ describe("isConsequence", () => {
 describe("generalityCensus", () => {
   const census = gc({ libraries: corpus(), header: { corpusDir: "fixtures/generality" } })
 
-  it("reports per-library extraction and translation rates, libraries sorted by name", () => {
+  it("reports per-library TSL-C3 end to end and translation rates, libraries sorted by name", () => {
     expect(census.libraries.map((l: { name: string }) => l.name)).toEqual(["a@1", "b@2"])
     const [a, b] = census.libraries
-    expect(a).toMatchObject({ declarations: 5, extracted: 2, refused: 3, extractionRate: 0.4 })
+    // a@1: f is extracted, translated and built; g is extracted but refused by the translator, so it does not count (H-15 item 3).
+    expect(a).toMatchObject({ declarations: 5, extracted: 2, refused: 3, tslC3: { endToEnd: 1, declarations: 5, rate: 0.2 }, verifyAgrees: true })
+    expect(a.tslC3.values).toEqual({ declarations: 5, extracted: 2, translated: 1, endToEnd: 1, frontRefused: 3, translatorRefused: 1 })
     expect(a.translation).toMatchObject({ values: { extracted: 2, emitted: 1, refused: 1 }, valueRate: 0.5 })
-    expect(b).toMatchObject({ declarations: 3, extracted: 1, extractionRate: 0.3333 })
-    expect(census.summary).toMatchObject({ declarations: 8, extracted: 3, extractionRate: 0.375, valueTranslationRate: 0.6667 })
+    expect(b).toMatchObject({ declarations: 3, extracted: 1, tslC3: { endToEnd: 1, declarations: 3, rate: 0.3333 } })
+    expect(census.summary).toMatchObject({ declarations: 8, extracted: 3, tslC3: { endToEnd: 2, declarations: 8, rate: 0.25 }, endToEndLibraries: 2, valueTranslationRate: 0.6667 })
+    expect(census.summary).not.toHaveProperty("extractionRate")
   })
 
   it("ranks refusal codes by declarations refused", () => {
@@ -273,7 +307,18 @@ describe("generalityCensus", () => {
       refused: 1,
       values: { extracted: 2, emitted: 1, refused: 1 },
       types: { typeOnly: 3, emitted: 1, refused: 1 },
-      extractionRate: 0.2857,
+      // H-15: the re-export leaves the denominator (7 - 1 = 6); s.ts#f and type s.ts#T are end to end; t.ts#g and U are
+      // refused by the translator and V never reached it, so they count in the denominator only.
+      tslC3: {
+        definition: "H-15",
+        declarations: 6,
+        endToEnd: 2,
+        rate: 0.3333,
+        reexports: 1,
+        values: { declarations: 3, extracted: 2, translated: 1, endToEnd: 1, frontRefused: 1, translatorRefused: 1 },
+        types: { declarations: 3, typeOnly: 3, translated: 1, endToEnd: 1, refused: 0 },
+      },
+      endToEndLibraries: 2,
       valueTranslationRate: 0.5,
     })
   })
@@ -311,8 +356,116 @@ describe("generalityCensus", () => {
   it("records a refused project without measuring it", () => {
     const doc = gc({ libraries: [{ name: "c@3", project: "p", problem: "project refused by extract (exit 2)", outcomes: [], diagnostics: [], translation: null }], header: {} })
     expect(doc.libraries).toEqual([{ name: "c@3", project: "p", problem: "project refused by extract (exit 2)" }])
-    expect(doc.summary).toMatchObject({ libraries: 1, measured: 0, declarations: 0, extractionRate: 0 })
+    expect(doc.summary).toMatchObject({ libraries: 1, measured: 0, declarations: 0, tslC3: null, endToEndLibraries: 0 })
+    expect(censusViolations(doc)).toEqual([])
     expect(renderGeneralityReport(doc)).toContain("project refused: project refused by extract (exit 2)")
+  })
+})
+
+/** T-P6-33 (H-15): the one TSL-C3 counting definition, shared with `ts-lean verify` through `packages/cli/src/tsl-c3.ts`. */
+describe("TSL-C3 counting definition (H-15)", () => {
+  const typeOnlyOutcome = (decl: string, file: string, start: number) => ({ decl, status: "typeOnly", codes: [], span: span(file, start, start + 5) })
+  const reexport = (decl: string, file: string, start: number) => ({ decl, status: "reexport", codes: [], span: span(file, start, start + 5) })
+  const outcomes = [
+    extracted("v:h.ts#f", "h.ts", 0),
+    extracted("v:h.ts#g", "h.ts", 20),
+    typeOnlyOutcome("t:h.ts#T", "h.ts", 40),
+    typeOnlyOutcome("t:h.ts#U", "h.ts", 50),
+    reexport("v:index.ts#reexport@1:1", "index.ts", 0),
+    reexport("v:index.ts#reexport@2:1", "index.ts", 10),
+    refused("v:h.ts#x", "h.ts", 60, 70, ["TSL-E208"]),
+    refused("t:h.ts#C", "h.ts", 80, 90, ["TSL-E121"]),
+  ]
+  const translation = [
+    { id: "v:h.ts#f", kind: "function", status: "emitted" },
+    { id: "v:h.ts#g", kind: "function", status: "emitted" },
+    { id: "t:h.ts#T", kind: "type", status: "emitted" },
+  ]
+  const one = (verify: object | null) => generalityCensus({ libraries: [{ ...lib("h@1", { outcomes, diagnostics: [], translation }), verify }], groups: { scored: ["h@1"], controls: [] }, header: {} })
+
+  it("re-exports are not in the denominator, and type-only outcomes are a line of their own", () => {
+    const doc = one(verifyOf(outcomes, translation))
+    const [row] = doc.libraries
+    // 8 outcomes, 2 re-exports: the denominator is 6 (values f, g, x; types T, U, C), never 8.
+    expect(row).toMatchObject({ declarations: 8, reexport: 2, verifyAgrees: true })
+    expect(row.tslC3).toEqual({
+      definition: "H-15",
+      declarations: 6,
+      endToEnd: 3,
+      rate: 0.5,
+      reexports: 2,
+      values: { declarations: 3, extracted: 2, translated: 2, endToEnd: 2, frontRefused: 1, translatorRefused: 0 },
+      types: { declarations: 3, typeOnly: 2, translated: 1, endToEnd: 1, refused: 1 },
+    })
+    const report = renderGeneralityReport(doc)
+    expect(report).toContain("**TSL-C3 (H-15): 50.00 %** across 1 of 1 scored libraries (2 re-exports left out): 3/6 declarations end to end (50.00 %)")
+    expect(report).toContain("; type-only 1/2 end to end (1 translated), 1 type declarations refused")
+    expect(report).toContain("| h@1 | 8 | 2 | 2 | 2 | 2 | 2/3 | 1/2 | 3/6 = 50.00 % | 2/2 (0 refused) | 1/2 |")
+  })
+
+  it("counts a declaration only end to end: extracted, translated and in the Lean build", () => {
+    const v = verifyOf(outcomes, translation)
+    const at = (id: string) => v.declarations.find((d) => d.id === id)!
+    // f is translated but missing from the build; T's translation is refused: neither counts, both stay in the denominator.
+    at("v:h.ts#f").build = "missing"
+    at("t:h.ts#T").translation.status = "refused"
+    at("t:h.ts#T").build = "not-reached"
+    expect(one(v).libraries[0].tslC3).toMatchObject({ declarations: 6, endToEnd: 1, values: { endToEnd: 1, translated: 2 }, types: { endToEnd: 0, translated: 0 } })
+    // A failed build determines nothing: no declaration of the library counts.
+    const failed = verifyOf(outcomes, translation)
+    for (const d of failed.declarations) if (d.build === "built") d.build = "not-determined"
+    expect(one(failed).libraries[0].tslC3).toMatchObject({ declarations: 6, endToEnd: 0, rate: 0 })
+  })
+
+  it("agrees with verify's own count, where a synthesized type is not a declaration (the compare-versions 1/21 vs 7/21 split)", () => {
+    const synthesized = { id: "t:h.ts#Enum!=<<==>>=", extraction: { status: "extracted" }, translation: { status: "translated" }, build: "built" }
+    const doc = one(verifyOf(outcomes, translation, [synthesized]))
+    expect(doc.libraries[0]).toMatchObject({ verifyAgrees: true, tslC3: { declarations: 6, endToEnd: 3 } })
+    expect(doc.libraries[0]).not.toHaveProperty("verifyTslC3")
+    expect(censusViolations(doc)).toEqual([])
+  })
+
+  it("fails the census when the census and verify count differently, or when a scored library was not verified", () => {
+    const v = verifyOf(outcomes, translation)
+    // verify's manifest refuses a declaration the census never saw: one definition, two numbers.
+    v.manifest.refused.push({ decl: "v:h.ts#ghost" })
+    const doc = one(v)
+    expect(doc.libraries[0]).toMatchObject({ verifyAgrees: false, tslC3: { declarations: 6 }, verifyTslC3: { declarations: 7 } })
+    expect(censusViolations(doc)).toEqual(["h@1: the census counts TSL-C3 3/6 and ts-lean verify 3/7: the one definition must give one number (H-15)"])
+    const unverified = one(null)
+    expect(unverified.libraries[0]).toMatchObject({ tslC3: null, verifyAgrees: null })
+    expect(unverified.summary).toMatchObject({ tslC3: null, endToEndLibraries: 0 })
+    expect(censusViolations(unverified)).toEqual(["h@1: TSL-C3 not measured end to end (ts-lean verify --project produced no report)"])
+    expect(renderGeneralityReport(unverified)).toContain("**TSL-C3 (H-15): not measured end to end**")
+  })
+
+  it("sums numerators and denominators over the scored libraries, never averages their rates", () => {
+    const big = lib("big@1", { outcomes: [extracted("v:b.ts#a", "b.ts", 0), ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => refused(`v:b.ts#r${i}`, "b.ts", 10 * i, 10 * i + 5, ["TSL-E208"]))], diagnostics: [], translation: [{ id: "v:b.ts#a", kind: "function", status: "emitted" }] })
+    const small = lib("small@1", { outcomes: [extracted("v:s.ts#a", "s.ts", 0)], diagnostics: [], translation: [{ id: "v:s.ts#a", kind: "function", status: "emitted" }] })
+    const doc = generalityCensus({ libraries: [big, small], groups: { scored: ["big@1", "small@1"], controls: [] }, header: {} })
+    // 2/11 = 18.18 %, not the mean of 10 % and 100 %.
+    expect(doc.summary.tslC3).toMatchObject({ endToEnd: 2, declarations: 11, rate: 0.1818 })
+  })
+
+  it("refuses to count one declaration twice", () => {
+    const v = verifyOf(outcomes, translation)
+    v.manifest.typeSpans.push({ decl: "t:h.ts#T" })
+    expect(() => endToEndOf({ outcomes, verify: v })).toThrow(/t:h.ts#T is counted twice/)
+  })
+
+  it("the committed census: the census and ts-lean verify agree on each scored generality library (H-15 agreement)", () => {
+    const committed = JSON.parse(readFileSync(".reports/tsl/census/generality/census.json", "utf8"))
+    expect(committed.libraries.map((l: { name: string }) => l.name)).toEqual([...GENERALITY_GROUPS.scored])
+    for (const l of committed.libraries) {
+      expect(l.problem, l.name).toBeNull()
+      expect(l.verifyAgrees, l.name).toBe(true)
+      expect(l.tslC3.definition, l.name).toBe("H-15")
+      expect(l.tslC3.declarations, l.name).toBe(l.declarations - l.reexport)
+    }
+    expect(committed.summary.endToEndLibraries).toBe(GENERALITY_GROUPS.scored.length)
+    expect(committed.summary.tslC3.declarations).toBe(committed.libraries.reduce((n: number, l: { tslC3: { declarations: number } }) => n + l.tslC3.declarations, 0))
+    expect(committed.summary.tslC3.endToEnd).toBe(committed.libraries.reduce((n: number, l: { tslC3: { endToEnd: number } }) => n + l.tslC3.endToEnd, 0))
+    expect(censusViolations(committed)).toEqual([])
   })
 })
 
@@ -329,7 +482,9 @@ describe("groups: scored vs controls (membership is data)", () => {
   it("scores only the scored group: TSL-C3, the code ranking and the gaps never read a control", () => {
     expect(doc.groups).toEqual({ scored: ["s@1"], controls: ["c@1"] })
     expect(doc.libraries.map((l: { name: string }) => l.name)).toEqual(["s@1"])
-    expect(doc.summary).toMatchObject({ libraries: 1, declarations: 2, extracted: 1, extractionRate: 0.5 })
+    expect(doc.summary).toMatchObject({ libraries: 1, declarations: 2, extracted: 1, tslC3: { endToEnd: 1, declarations: 2 }, endToEndLibraries: 1 })
+    // A control is never counted end to end (controls are not scored), and has no verify report to agree with.
+    expect(doc.controls.libraries[0]).toMatchObject({ tslC3: null, verifyAgrees: null })
     expect(doc.summary.codeRanking.map((c: { code: string }) => c.code)).toEqual(["TSL-E208"])
     expect(doc.gaps.map((g: { code: string }) => g.code)).toEqual(["TSL-E208"])
     expect(doc.controls.libraries.map((l: { name: string }) => l.name)).toEqual(["c@1"])
