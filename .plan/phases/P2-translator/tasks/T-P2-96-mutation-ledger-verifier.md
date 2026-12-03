@@ -3,7 +3,7 @@ id: T-P2-96
 title: "Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15)"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf39-impl-T-P2-96
 claimed_at: "2026-12-03T06:44Z"
 size: L
@@ -67,14 +67,14 @@ D-15: a file or package mutation claim comes only from one measurement at one pi
 
 ## Acceptance criteria
 
-- [ ] the verifier rejects a carried-over stale Killed mutant from a narrowed seeded run (scope check) — test
-- [ ] the verifier rejects a report missing a cut-spanning mutant (key set ≠ enumeration) — test
-- [ ] the verifier rejects a handoff-only equivalent (not in the committed register) — test
-- [ ] a test shows the seeded primitive executes all of R, may execute more, and leaves every other result byte-identical or recorded as re-executed
-- [ ] `publish` writes only to `mutation-ledger` (test: `main`'s ref and tree are unchanged)
-- [ ] check-step 66 verifies a fixture attestation from the ledger branch — `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation`
-- [ ] PROTOCOL §8 EV row names the ledger and the cache; `npx vitest run tests/check-plan.test.ts` green
-- [ ] DoD row 45 reads "attested at `<sha>`" with a CCR; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
+- [x] the verifier rejects a carried-over stale Killed mutant from a narrowed seeded run (scope check) — test
+- [x] the verifier rejects a report missing a cut-spanning mutant (key set ≠ enumeration) — test
+- [x] the verifier rejects a handoff-only equivalent (not in the committed register) — test
+- [x] a test shows the seeded primitive executes all of R, may execute more, and leaves every other result byte-identical or recorded as re-executed
+- [x] `publish` writes only to `mutation-ledger` (test: `main`'s ref and tree are unchanged)
+- [x] check-step 66 verifies a fixture attestation from the ledger branch — `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation`
+- [x] PROTOCOL §8 EV row names the ledger and the cache; `npx vitest run tests/check-plan.test.ts` green
+- [x] DoD row 45 reads "attested at `<sha>`" with a CCR; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0
 - [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Pitfalls
@@ -93,3 +93,45 @@ D-15: a file or package mutation claim comes only from one measurement at one pi
 
 ### 2026-12-02 · orchestrator · created
 - Filed from the owner-delegated agent panel's decision, 2026-12-02 (wf_50afc3f3-c64), plan change "NEW T-P2-96"; record D-15 was written in the filing commit, and the §8 EV row amendment is assigned here, not done there.
+
+### 2026-12-03T08:05Z · wf39-impl-T-P2-96 · in-progress → review
+- Claim: plan commit 8142c892 (reserves CCR-EL-281; T-TRK-10 and T-TRK-20, which touch `.plan/PROTOCOL.md`, got `depends_on: T-P2-96` in the same commit, as check-plan V10 demanded, precedent 71cf695e).
+- Did:
+  - `scripts/mutation-ledger.mjs`: merge-by-key (`mergeReports`, test ids rewritten to Stryker's test keys so reports of different runs merge; ids = keys, so the result is also a valid incremental file), `withoutTargets`; the same-commit seeded re-run primitive `seededRerun(seed, R)` (Stryker in a worker, full scope: the worker env drops `TSL_STRYKER_MUTATE`, incremental on, seed = merged report minus R; a reporter plugin records the dry-run status, the plan and the report; `executed` = planned `Run` plus early results the seed did not hold) and `coldRun`; `verify(evidence, C)` with 11 clauses (`VERIFY_CLAUSES`: format, source, scope, kind, dry-run, superset, enumeration, profile, versions, input-hash, equivalents) returning refused / red / green with the recomputed strict full-denominator score (T-P2-95) and the committed register (T-P2-109) read from git at C; `inputHash` (git ls-tree blob ids of package src, workspace-dependency src, package test dir = tests/support/fixtures, package.json, vitest config + stryker vitest config + setup file, stryker configs, skip list, register, lockfile, plus Stryker and Node versions); `publish` (verifies first, refuses refused evidence and an existing path; writes `attestations/<pkg>/<commit>/<inputHash>/{manifest.json,report.json.gz,evidence.json.gz}` with a private GIT_INDEX_FILE, `commit-tree` and a compare-and-swap `update-ref`; the ledger is created from an empty-tree root commit; cache under `.reports/tsl/mutation/`); `latestAttestations`, `readAttestation` (integrity + re-verify from evidence, never the manifest's verdict); CLI `verify|publish|latest`.
+  - The verifier never trusts what the report can contradict: real scope = `report.config.mutate`, incrementality = `report.config.incremental`, `ignoreStatic` = `report.config.ignoreStatic`, Stryker version = `report.framework.version`.
+  - `scripts/check-steps/66-mutation-attestation.mjs`: latest attestation per package from the ledger, re-verified; "no attestation" passes without a ledger; refused/red reported, not failed (T-P2-108); fails only on a broken ledger entry (missing/unparsable file, sha256 mismatch, evidence identity ≠ manifest, stored report ≠ merge of its evidence).
+  - `stryker.config.gate.mjs`: `fullMutateScope(pkg)` (the verifier's definition of full scope; a test pins `stryker.config.mjs` to it).
+  - `.gitignore`: `.reports/tsl/mutation/`. `vitest.config.ts`: SPAWNING_TESTS membership only (`tests/mutation-ledger.test.ts`, §8 SPAWNING_TESTS rule).
+  - Tests: `tests/mutation-ledger.test.ts` (32 tests) on real Stryker evidence: `tests/fixtures/mutation-ledger/repo` (package `demo`, one file, `*.spec.ts` so the repo's vitest does not collect them) is copied into a throwaway git repo; beforeAll runs cold, seeded, two line-range shards cut at line 4/5, a narrowed incremental run seeded with a stale baseline, and C3 with fewer tests (≈2 s per run).
+  - PROTOCOL §8 Evidence row + D-15 header note: §5-locked plan commit on `main` 104ef2ff (as the task says), after `npx vitest run tests/check-plan.test.ts` → 189 passed on the amended text (run in this worktree with main's PROTOCOL + the amendment copied in, then restored). These two files are therefore not in the branch diff.
+  - CCR-EL-281: DoD row 45 claim form "≥ 80 attested at `<sha>` (`<date>`); PRs since gated diff-scoped (early warning)" + check-step 66 named in row 45 (check-dod-table requires every step module in a row) + planned-gates row; EL-PROC-02 rev 1.114; spec/README.md rev 1.281 Change History.
+- Acceptance:
+  - stale carried-over Killed from a narrowed seeded run → test "scope: rejects a carried-over stale Killed mutant from a narrowed seeded run" (real narrowed incremental run carries the stale result at current location/source; recorded "full" → `scope:` refusal; recorded exact shard → dropped → `enumeration:` missing) → pass
+  - report missing a cut-spanning mutant → test "enumeration: rejects a report missing a cut-spanning mutant" (two real shards 2-4/5-10 miss `calc.ts:2:73-6:2 BlockStatement`) → pass
+  - handoff-only equivalent → test "equivalents: rejects a handoff-only equivalent" → pass
+  - seeded primitive superset → test "executes all of R, may execute more, and leaves every other result byte-identical to the seed or recorded as executed" → pass
+  - publish writes only to mutation-ledger → test "writes only to mutation-ledger: main's ref and tree, HEAD, the index and the working tree are unchanged" → pass
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation` → exit 0, "mutation attestation: no attestation (no mutation-ledger branch, or it holds none)"; fixture attestation verified from the ledger branch by test "check-step 66 verifies a fixture attestation from the ledger branch" → pass
+  - PROTOCOL §8: plan commit 104ef2ff; `npx vitest run tests/check-plan.test.ts` → 189 passed
+  - DoD row 45: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 262 links OK; 277 registered, 277 cited)
+  - `pnpm check` exits 0 → NOT RUN by the implementer, see Deviation 1; left unticked for the reviewer's solo run.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 642 tasks valid (2 warnings: stale tracker on branch, append-only spec/README.md overlap with T-P6-33); `node spec/scripts/check-dod-table.mjs` → 45 rows / 33 step modules agree; `node scripts/mutation-equivalents.mjs --check` → 0 entries, valid; no generator output changes.
+- Pre-review gate: no `packages/**` touched. Check-steps with changed input: `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 65-mutation 66-mutation-attestation` → both ok. Affected vitest: `npx vitest run tests/mutation-ledger.test.ts tests/mutation-gate.test.ts tests/mutation-enumerate.test.ts tests/mutation-equivalents.test.ts tests/vitest-projects.test.ts tests/check-dod-table.test.ts tests/run-check-known-failures.test.ts tests/check-plan.test.ts` → all passed after the DoD row (check-dod-table first failed with "check-step 66-mutation-attestation.mjs has no DoD merge-gate row", fixed by naming step 66 in row 45).
+- Implementer mutations (43, each applied alone, `tests/mutation-ledger.test.ts` run; mutation → killing test):
+  - M1 report-file byte-equality removed → source test; M2 test-file byte-equality removed → source test; M3 anonymous test file accepted → source test
+  - M4 full-scope claim unchecked → scope test; M5 shard mutants not dropped → scope test; M6 shard scope ≠ real mutate accepted → scope test; M7 globs accepted as exact → parseScope test; M8 config without mutate accepted → SURVIVED first, test added (4a1cb2d8) → scope test
+  - M9 incremental cold accepted → kind test; M10 seedFrom not required earlier → kind test; M11 dry run unchecked → dry-run test
+  - M12 R not required executed, M13 drift accepted, M14 unknown executed accepted, M15 R outside scope accepted → superset test
+  - M16 enumeration missing accepted → scope test; M17 extra accepted → enumeration test
+  - M18 iterate profile accepted, M19 ignoreStatic run accepted → profile test; M20 framework version unchecked → versions test; M21 input hash unchecked, M43 versions not hashed → input-hash test
+  - M22 handoff-only equivalent accepted → equivalents test; M23 invalid register accepted → register test; M24 threshold ignored → "is red, not refused, below 80"; M25 commit mismatch accepted → format test
+  - M26 executedOf drops fresh early results → executedOf test; M27 duplicate key accepted, M28 earlier report wins → merge test; M29 workerEnv keeps TSL_STRYKER_MUTATE → worker env test; M42 seeded run not incremental → seeded primitive test
+  - M30 refused evidence published, M31 existing attestation overwritten, M41 oldest attestation wins → publish refusal test; M32 CAS expected value dropped → CAS test
+  - M33..M37 integrity checks removed (report sha, evidence sha, identity, stored report ≠ merge, manifest format), M38 broken ledger passes, M39 manifest disagreement hidden → broken-ledger test; M40 no ledger fails → step-66 fixture test
+- Deviations:
+  1. §7 exception (a) applies (scripts/**), but the implementer full `pnpm check` was NOT run: the §14 load guard held the whole time. 1-minute load sampled every minute 07:34–08:04Z: 79, 78, 74, 70, 72, 71, 72, 77, 70, 63, 59, 61, 62, 67, 66, 61, 58, 53, 54, 55, 70, 78, 95, 102, 83, 82, 75, then 87 at 08:04 (30 min cap reached, never ≤ 24). The reviewer's solo full run (§9 step 5, exception (a)) is the full gate; the diff touches no package, and every check-step its input reaches (65, 66, 10, 11) and every affected vitest file was run green above.
+  2. The PROTOCOL §8 and D-15 header edits landed on `main` (104ef2ff) as the task's Deliverables say, so they are outside `git diff main...HEAD`; the reviewer reads them there.
+  3. Check-step 66 also had to appear in a DoD row (check-dod-table direction B); it is named in row 45 under CCR-EL-281 rather than in a new row, since it is gate 45's attestation reader.
+  4. `confirmedTimeouts` is always empty in `verify` (time-based Timeouts count undetected until T-P2-98 supplies confirmations), and the audit profile is approximated as "profile audit and no ignoreStatic run" until T-P2-100.
+- `git diff --stat main...HEAD`: 15 files, all inside touches (+ vitest.config.ts SPAWNING_TESTS membership, §8 rule); no tracker edits.
+- Open: none. Next: T-P2-101 (runner) calls `coldRun`/`seededRerun` and `publish`; T-P2-108 turns step 66's report into enforcement; T-P2-98 feeds confirmed timeouts into `verify`.
