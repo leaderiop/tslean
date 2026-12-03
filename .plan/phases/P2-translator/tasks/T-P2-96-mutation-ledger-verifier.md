@@ -3,7 +3,7 @@ id: T-P2-96
 title: "Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15)"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf39-impl-T-P2-96
 claimed_at: "2026-12-03T06:44Z"
 size: L
