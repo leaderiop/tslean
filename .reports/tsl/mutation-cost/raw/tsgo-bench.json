@@ -1,0 +1,11 @@
+{
+  "extractTypeValidMedianMs": 136.6,
+  "libFiles": 63,
+  "libSourceFileFetchMedianMs": 45.4,
+  "n": 10,
+  "openProjectMedianMs": 30.3,
+  "ownFiles": 1,
+  "ownSourceFileFetchMedianMs": 0.1,
+  "spawnOpenCloseMedianMs": 79.6,
+  "tsconfig": "packages/translate/test/fixtures/lambda/tsconfig.json"
+}

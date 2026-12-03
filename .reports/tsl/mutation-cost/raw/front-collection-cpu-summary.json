@@ -1,0 +1,506 @@
+{
+  "exclusiveMs": {
+    "front/src": 3127,
+    "front/test": 1728,
+    "gc": 2769,
+    "idle": 4158,
+    "node": 21183,
+    "node_modules": 1961,
+    "program": 65,
+    "tsgo-api": 18439,
+    "tsir/src": 1401,
+    "tsir/test": 8,
+    "vitest": 9102
+  },
+  "inclusiveMs": {
+    "front/src": 28846,
+    "translate/src": 1,
+    "tsir/src": 1696
+  },
+  "perFile": {
+    "packages/front/test/adapter-async.test.ts": {
+      "frontSrcInclusiveMs": 8,
+      "totalMs": 290,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/adapter-json.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 309,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/alias-chains.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 356,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/anonymous-outcome-id.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 290,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/await-using-refusal.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 294,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/builtins-lib.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 168,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/call-flows.test.ts": {
+      "frontSrcInclusiveMs": 9,
+      "totalMs": 330,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/callable-object-types.test.ts": {
+      "frontSrcInclusiveMs": 158,
+      "totalMs": 461,
+      "tsgoApiMs": 115
+    },
+    "packages/front/test/callee-identity.test.ts": {
+      "frontSrcInclusiveMs": 202,
+      "totalMs": 474,
+      "tsgoApiMs": 133
+    },
+    "packages/front/test/catch-panic-not-defect.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 281,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/choice-width.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 301,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/class-partial-method-refusal.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 288,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/collection-constructor-refusals.test.ts": {
+      "frontSrcInclusiveMs": 214,
+      "totalMs": 501,
+      "tsgoApiMs": 147
+    },
+    "packages/front/test/collection-constructors.test.ts": {
+      "frontSrcInclusiveMs": 275,
+      "totalMs": 567,
+      "tsgoApiMs": 202
+    },
+    "packages/front/test/construct-coverage.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 117,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/diagnostics.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 103,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/effect-adapter-golden.test.ts": {
+      "frontSrcInclusiveMs": 3,
+      "totalMs": 263,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/effects-trust.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 298,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/es-global-functions.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 294,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/external-and-callback-mutation.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 309,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/externals-from-lowered-calls.test.ts": {
+      "frontSrcInclusiveMs": 169,
+      "totalMs": 466,
+      "tsgoApiMs": 120
+    },
+    "packages/front/test/externals-params.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 288,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/extract-type-valid.test.ts": {
+      "frontSrcInclusiveMs": 3,
+      "totalMs": 294,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/field-callee.test.ts": {
+      "frontSrcInclusiveMs": 254,
+      "totalMs": 539,
+      "tsgoApiMs": 173
+    },
+    "packages/front/test/flag-dependent-types.test.ts": {
+      "frontSrcInclusiveMs": 8,
+      "totalMs": 301,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/for-of-head.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 287,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/front-hygiene.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 306,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/function-expando-properties.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 300,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/gen-type-arguments.test.ts": {
+      "frontSrcInclusiveMs": 7,
+      "totalMs": 283,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/hardening.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 292,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/identity-wiring.test.ts": {
+      "frontSrcInclusiveMs": 208,
+      "totalMs": 512,
+      "tsgoApiMs": 167
+    },
+    "packages/front/test/instance-id-user-collision.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 288,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/internal-error-sweep.test.ts": {
+      "frontSrcInclusiveMs": 3,
+      "totalMs": 716,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/lib-anonymous-param.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 298,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/library-callback-facts.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 293,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/loud-emission-failures.test.ts": {
+      "frontSrcInclusiveMs": 7,
+      "totalMs": 294,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/lower-containment.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 91,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/lower-expr.test.ts": {
+      "frontSrcInclusiveMs": 2,
+      "totalMs": 304,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/lower-gen.test.ts": {
+      "frontSrcInclusiveMs": 1,
+      "totalMs": 261,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/lower-module.test.ts": {
+      "frontSrcInclusiveMs": 8,
+      "totalMs": 288,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/lower-panic.test.ts": {
+      "frontSrcInclusiveMs": 15047,
+      "totalMs": 17334,
+      "tsgoApiMs": 7956
+    },
+    "packages/front/test/lower-stmt.test.ts": {
+      "frontSrcInclusiveMs": 1,
+      "totalMs": 270,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/lowering-catalogue-mutants.test.ts": {
+      "frontSrcInclusiveMs": 2,
+      "totalMs": 288,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/merged-declaration-outcome.test.ts": {
+      "frontSrcInclusiveMs": 7,
+      "totalMs": 308,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/module-init-names.test.ts": {
+      "frontSrcInclusiveMs": 3,
+      "totalMs": 253,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/null-undef.test.ts": {
+      "frontSrcInclusiveMs": 287,
+      "totalMs": 603,
+      "tsgoApiMs": 207
+    },
+    "packages/front/test/numeric-literal-range.test.ts": {
+      "frontSrcInclusiveMs": 399,
+      "totalMs": 679,
+      "tsgoApiMs": 305
+    },
+    "packages/front/test/opaque-call-guard.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 284,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/optional-call-lowering.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 287,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/optional-chain-forms.test.ts": {
+      "frontSrcInclusiveMs": 8,
+      "totalMs": 305,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/origin.test.ts": {
+      "frontSrcInclusiveMs": 2,
+      "totalMs": 249,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/overloaded-function-types.test.ts": {
+      "frontSrcInclusiveMs": 154,
+      "totalMs": 431,
+      "tsgoApiMs": 116
+    },
+    "packages/front/test/ownership-corpus.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 322,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/ownership-exact.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 365,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/ownership-identity.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 80,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/ownership-integration.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 298,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/ownership-local.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 397,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/ownership-params.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 384,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/panic-survivors.test.ts": {
+      "frontSrcInclusiveMs": 1973,
+      "totalMs": 2715,
+      "tsgoApiMs": 1749
+    },
+    "packages/front/test/project-outside-root.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 293,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/project.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 246,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/receiver-mutation.test.ts": {
+      "frontSrcInclusiveMs": 3261,
+      "totalMs": 3599,
+      "tsgoApiMs": 2563
+    },
+    "packages/front/test/record-field-accounting.test.ts": {
+      "frontSrcInclusiveMs": 142,
+      "totalMs": 448,
+      "tsgoApiMs": 108
+    },
+    "packages/front/test/recursive-types.test.ts": {
+      "frontSrcInclusiveMs": 212,
+      "totalMs": 512,
+      "tsgoApiMs": 151
+    },
+    "packages/front/test/reflective-reads.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 302,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/rest-function-types.test.ts": {
+      "frontSrcInclusiveMs": 1214,
+      "totalMs": 1543,
+      "tsgoApiMs": 961
+    },
+    "packages/front/test/rest-params.test.ts": {
+      "frontSrcInclusiveMs": 258,
+      "totalMs": 537,
+      "tsgoApiMs": 185
+    },
+    "packages/front/test/scale-sweep.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 710,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/scope.test.ts": {
+      "frontSrcInclusiveMs": 499,
+      "totalMs": 803,
+      "tsgoApiMs": 384
+    },
+    "packages/front/test/services-record-identity.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 296,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/sibling-declarators.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 303,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/spec-libcall-guard.test.ts": {
+      "frontSrcInclusiveMs": 1,
+      "totalMs": 288,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/specs.test.ts": {
+      "frontSrcInclusiveMs": 1,
+      "totalMs": 275,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/spread-merge.test.ts": {
+      "frontSrcInclusiveMs": 955,
+      "totalMs": 1282,
+      "tsgoApiMs": 775
+    },
+    "packages/front/test/string-literal-receiver.test.ts": {
+      "frontSrcInclusiveMs": 173,
+      "totalMs": 509,
+      "tsgoApiMs": 125
+    },
+    "packages/front/test/switch-clause-exits.test.ts": {
+      "frontSrcInclusiveMs": 347,
+      "totalMs": 669,
+      "tsgoApiMs": 243
+    },
+    "packages/front/test/switch-default-fallthrough.test.ts": {
+      "frontSrcInclusiveMs": 210,
+      "totalMs": 530,
+      "tsgoApiMs": 149
+    },
+    "packages/front/test/switch-labels.test.ts": {
+      "frontSrcInclusiveMs": 139,
+      "totalMs": 486,
+      "tsgoApiMs": 120
+    },
+    "packages/front/test/switch-negative-label.test.ts": {
+      "frontSrcInclusiveMs": 204,
+      "totalMs": 503,
+      "tsgoApiMs": 149
+    },
+    "packages/front/test/this-parameter-declaration.test.ts": {
+      "frontSrcInclusiveMs": 142,
+      "totalMs": 403,
+      "tsgoApiMs": 109
+    },
+    "packages/front/test/this-parameter-generic.test.ts": {
+      "frontSrcInclusiveMs": 182,
+      "totalMs": 470,
+      "tsgoApiMs": 137
+    },
+    "packages/front/test/this-parameter.test.ts": {
+      "frontSrcInclusiveMs": 166,
+      "totalMs": 464,
+      "tsgoApiMs": 118
+    },
+    "packages/front/test/throws.test.ts": {
+      "frontSrcInclusiveMs": 6,
+      "totalMs": 321,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/ts-nocheck.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 305,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/tsapi.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 256,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/tsir-walk.test.ts": {
+      "frontSrcInclusiveMs": 4,
+      "totalMs": 263,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/tuple-types.test.ts": {
+      "frontSrcInclusiveMs": 1,
+      "totalMs": 272,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/type-assertion-lowering.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 299,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/type-map-checkpoint.test.ts": {
+      "frontSrcInclusiveMs": 1,
+      "totalMs": 256,
+      "tsgoApiMs": 1
+    },
+    "packages/front/test/types-detached.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 266,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/types.test.ts": {
+      "frontSrcInclusiveMs": 3,
+      "totalMs": 291,
+      "tsgoApiMs": 0
+    },
+    "packages/front/test/value-sources.test.ts": {
+      "frontSrcInclusiveMs": 5,
+      "totalMs": 298,
+      "tsgoApiMs": 0
+    }
+  },
+  "profiles": 111,
+  "totalMs": 63943,
+  "tsgoApiByEntry": {
+    "api.js:API <- tsapi.ts:withApi": 317,
+    "api.js:getGlobalDiagnostics <- project.ts:collectProjectDiagnostics": 974,
+    "api.js:getIndexInfosOfType <- tsapi.ts:": 99,
+    "api.js:getPropertiesOfType <- tsapi.ts:": 369,
+    "api.js:getSignaturesOfType <- tsapi.ts:": 292,
+    "api.js:getSourceFile <- project.ts:": 4406,
+    "api.js:getSourceFileNames <- origin.ts:localModule": 184,
+    "api.js:getSymbol <- tsapi.ts:": 138,
+    "api.js:getSymbolAtLocation <- tsapi.ts:": 813,
+    "api.js:getTypeArguments <- tsapi.ts:": 118,
+    "api.js:getTypeAtLocation <- tsapi.ts:": 809,
+    "api.js:getTypeOfSymbol <- tsapi.ts:": 454,
+    "api.js:isArrayType <- tsapi.ts:": 167,
+    "api.js:isSourceFileFromExternalLibrary <- project.ts:": 136,
+    "api.js:isTupleType <- tsapi.ts:": 170,
+    "api.js:updateSnapshot <- tsapi.ts:openProject": 2286,
+    "node.generated.js:forEachChild <- literal-range.ts:search": 2583,
+    "node.generated.js:forEachChild <- mono.ts:walk": 213,
+    "node.generated.js:forEachChild <- mono.ts:walkCalls": 682,
+    "node.generated.js:forEachChild <- trust.ts:scanAnyTypedValues": 2179
+  }
+}

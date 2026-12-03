@@ -1,0 +1,724 @@
+{
+  "exclusiveMs": {
+    "cli/src": 12,
+    "front/src": 11284,
+    "front/test": 17,
+    "gc": 6917,
+    "idle": 5244,
+    "node": 25641,
+    "node_modules": 2413,
+    "program": 143,
+    "smt/src": 1,
+    "translate/src": 49599,
+    "translate/test": 2122,
+    "tsgo-api": 81458,
+    "tsir/src": 20785,
+    "vitest": 6915
+  },
+  "inclusiveMs": {
+    "front/src": 107688,
+    "translate/src": 57941,
+    "tsir/src": 23111
+  },
+  "perFile": {
+    "packages/translate/test/adapter-json.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 262,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/alias-groups.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 245,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/alias-lens.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 232,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/alias-variant-order.test.ts": {
+      "frontSrcInclusiveMs": 729,
+      "totalMs": 1091,
+      "tsgoApiMs": 574
+    },
+    "packages/translate/test/array-index-callbacks.test.ts": {
+      "frontSrcInclusiveMs": 552,
+      "totalMs": 933,
+      "tsgoApiMs": 427
+    },
+    "packages/translate/test/array-sort.test.ts": {
+      "frontSrcInclusiveMs": 497,
+      "totalMs": 832,
+      "tsgoApiMs": 385
+    },
+    "packages/translate/test/at-call.test.ts": {
+      "frontSrcInclusiveMs": 905,
+      "totalMs": 1317,
+      "tsgoApiMs": 775
+    },
+    "packages/translate/test/backward-mode.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 465,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/block-lambda.test.ts": {
+      "frontSrcInclusiveMs": 372,
+      "totalMs": 719,
+      "tsgoApiMs": 255
+    },
+    "packages/translate/test/call-callee-guard.test.ts": {
+      "frontSrcInclusiveMs": 608,
+      "totalMs": 1072,
+      "tsgoApiMs": 400
+    },
+    "packages/translate/test/callback-recursion.test.ts": {
+      "frontSrcInclusiveMs": 420,
+      "totalMs": 744,
+      "tsgoApiMs": 323
+    },
+    "packages/translate/test/callee-option-unwrap.test.ts": {
+      "frontSrcInclusiveMs": 2464,
+      "totalMs": 3089,
+      "tsgoApiMs": 1753
+    },
+    "packages/translate/test/capture-read.test.ts": {
+      "frontSrcInclusiveMs": 301,
+      "totalMs": 623,
+      "tsgoApiMs": 217
+    },
+    "packages/translate/test/cast-option-unwrap.test.ts": {
+      "frontSrcInclusiveMs": 957,
+      "totalMs": 1394,
+      "tsgoApiMs": 752
+    },
+    "packages/translate/test/checker-string-fidelity.test.ts": {
+      "frontSrcInclusiveMs": 402,
+      "totalMs": 779,
+      "tsgoApiMs": 315
+    },
+    "packages/translate/test/codec-block.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 255,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/collection-constructors-annotated.test.ts": {
+      "frontSrcInclusiveMs": 556,
+      "totalMs": 871,
+      "tsgoApiMs": 491
+    },
+    "packages/translate/test/collection-constructors.test.ts": {
+      "frontSrcInclusiveMs": 1054,
+      "totalMs": 1409,
+      "tsgoApiMs": 890
+    },
+    "packages/translate/test/constant-initialiser-17.test.ts": {
+      "frontSrcInclusiveMs": 4424,
+      "totalMs": 6706,
+      "tsgoApiMs": 3623
+    },
+    "packages/translate/test/constant-line-sites.test.ts": {
+      "frontSrcInclusiveMs": 443,
+      "totalMs": 770,
+      "tsgoApiMs": 365
+    },
+    "packages/translate/test/constant-names-function.test.ts": {
+      "frontSrcInclusiveMs": 1496,
+      "totalMs": 1940,
+      "tsgoApiMs": 1295
+    },
+    "packages/translate/test/constant-record-lambda-field.test.ts": {
+      "frontSrcInclusiveMs": 946,
+      "totalMs": 1359,
+      "tsgoApiMs": 695
+    },
+    "packages/translate/test/conversion-point-guard.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 163,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/convert.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 357,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/cross-module-ref.test.ts": {
+      "frontSrcInclusiveMs": 1167,
+      "totalMs": 1597,
+      "tsgoApiMs": 1026
+    },
+    "packages/translate/test/discarded-expression-statement.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 254,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/elaboration-depth-spec.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 329,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/emission-throw-sweep.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 245,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/empty-array-local.test.ts": {
+      "frontSrcInclusiveMs": 1535,
+      "totalMs": 1963,
+      "tsgoApiMs": 1311
+    },
+    "packages/translate/test/eq-audit.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 94,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/es-global-functions.test.ts": {
+      "frontSrcInclusiveMs": 415,
+      "totalMs": 765,
+      "tsgoApiMs": 338
+    },
+    "packages/translate/test/expr.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 314,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/externals.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 257,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/facade.test.ts": {
+      "frontSrcInclusiveMs": 191,
+      "totalMs": 530,
+      "tsgoApiMs": 168
+    },
+    "packages/translate/test/flag-dependent-types.test.ts": {
+      "frontSrcInclusiveMs": 416,
+      "totalMs": 754,
+      "tsgoApiMs": 321
+    },
+    "packages/translate/test/flatmap-result.test.ts": {
+      "frontSrcInclusiveMs": 821,
+      "totalMs": 1207,
+      "tsgoApiMs": 663
+    },
+    "packages/translate/test/flow-conversions.test.ts": {
+      "frontSrcInclusiveMs": 4107,
+      "totalMs": 4829,
+      "tsgoApiMs": 3457
+    },
+    "packages/translate/test/frac-search.test.ts": {
+      "frontSrcInclusiveMs": 271,
+      "totalMs": 596,
+      "tsgoApiMs": 215
+    },
+    "packages/translate/test/fresh-shapes.test.ts": {
+      "frontSrcInclusiveMs": 618,
+      "totalMs": 994,
+      "tsgoApiMs": 453
+    },
+    "packages/translate/test/function-expando-properties.test.ts": {
+      "frontSrcInclusiveMs": 237,
+      "totalMs": 546,
+      "tsgoApiMs": 191
+    },
+    "packages/translate/test/funs.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 290,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/gen-type-arguments.test.ts": {
+      "frontSrcInclusiveMs": 1231,
+      "totalMs": 1568,
+      "tsgoApiMs": 1156
+    },
+    "packages/translate/test/index-eval-order.test.ts": {
+      "frontSrcInclusiveMs": 329,
+      "totalMs": 716,
+      "tsgoApiMs": 244
+    },
+    "packages/translate/test/index-semantics.test.ts": {
+      "frontSrcInclusiveMs": 375,
+      "totalMs": 707,
+      "tsgoApiMs": 317
+    },
+    "packages/translate/test/lambda-result-exactness.test.ts": {
+      "frontSrcInclusiveMs": 1268,
+      "totalMs": 1691,
+      "tsgoApiMs": 1088
+    },
+    "packages/translate/test/layout-problems.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 271,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/lean-names.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 341,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/libconst-rows.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 245,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/library-callback-flows.test.ts": {
+      "frontSrcInclusiveMs": 890,
+      "totalMs": 1267,
+      "tsgoApiMs": 685
+    },
+    "packages/translate/test/literal-node-text.test.ts": {
+      "frontSrcInclusiveMs": 1101,
+      "totalMs": 1480,
+      "tsgoApiMs": 912
+    },
+    "packages/translate/test/literal-tag-unions.test.ts": {
+      "frontSrcInclusiveMs": 773,
+      "totalMs": 1204,
+      "tsgoApiMs": 580
+    },
+    "packages/translate/test/local-callee.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 248,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/local-types-scope.test.ts": {
+      "frontSrcInclusiveMs": 148,
+      "totalMs": 443,
+      "tsgoApiMs": 105
+    },
+    "packages/translate/test/lone-surrogate-literals.test.ts": {
+      "frontSrcInclusiveMs": 179,
+      "totalMs": 493,
+      "tsgoApiMs": 121
+    },
+    "packages/translate/test/long-function-body.test.ts": {
+      "frontSrcInclusiveMs": 20429,
+      "totalMs": 27317,
+      "tsgoApiMs": 12208
+    },
+    "packages/translate/test/loops.test.ts": {
+      "frontSrcInclusiveMs": 1693,
+      "totalMs": 2270,
+      "tsgoApiMs": 1322
+    },
+    "packages/translate/test/loud-emission-failures.test.ts": {
+      "frontSrcInclusiveMs": 255,
+      "totalMs": 598,
+      "tsgoApiMs": 194
+    },
+    "packages/translate/test/model-run.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 333,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/module-statements.test.ts": {
+      "frontSrcInclusiveMs": 1636,
+      "totalMs": 2061,
+      "tsgoApiMs": 1366
+    },
+    "packages/translate/test/mono-defaults.test.ts": {
+      "frontSrcInclusiveMs": 452,
+      "totalMs": 821,
+      "tsgoApiMs": 368
+    },
+    "packages/translate/test/mutation-convert-codec.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 289,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-convert-json.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 109,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-convert.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 328,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-facade.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 119,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-oracle.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 364,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-print.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 98,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-program.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 253,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-shapes.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 257,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-translation.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 349,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-emit-types.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 250,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-expr.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 245,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-model-run-exprs.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 263,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-model-run-library.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 324,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-model-run-numbers.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 277,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-model-run-stmts.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 528,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-names-idents.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 85,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-names-lean-names.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 231,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-names-leandoc.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 74,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-names-scoped.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 255,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-names-sourcemap.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 220,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-backward-emit.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 317,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-backward.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 238,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-constants.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 291,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-emission.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 275,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-funs.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 258,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-loops.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 217,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-stmt-pure.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 248,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/mutation-type-decls.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 251,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/name-capture.test.ts": {
+      "frontSrcInclusiveMs": 23225,
+      "totalMs": 64343,
+      "tsgoApiMs": 18717
+    },
+    "packages/translate/test/name-collision.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 263,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/names.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 233,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/narrow-translator-refusals.test.ts": {
+      "frontSrcInclusiveMs": 401,
+      "totalMs": 747,
+      "tsgoApiMs": 320
+    },
+    "packages/translate/test/nested-option.test.ts": {
+      "frontSrcInclusiveMs": 1956,
+      "totalMs": 2520,
+      "tsgoApiMs": 1615
+    },
+    "packages/translate/test/nonnull-in-chain.test.ts": {
+      "frontSrcInclusiveMs": 353,
+      "totalMs": 706,
+      "tsgoApiMs": 296
+    },
+    "packages/translate/test/null-undef.test.ts": {
+      "frontSrcInclusiveMs": 547,
+      "totalMs": 913,
+      "tsgoApiMs": 434
+    },
+    "packages/translate/test/nullish-non-option-left.test.ts": {
+      "frontSrcInclusiveMs": 557,
+      "totalMs": 919,
+      "tsgoApiMs": 491
+    },
+    "packages/translate/test/number-literal-unions.test.ts": {
+      "frontSrcInclusiveMs": 388,
+      "totalMs": 731,
+      "tsgoApiMs": 315
+    },
+    "packages/translate/test/number-predicates-interpreted.test.ts": {
+      "frontSrcInclusiveMs": 232,
+      "totalMs": 559,
+      "tsgoApiMs": 189
+    },
+    "packages/translate/test/omitted-optional-argument.test.ts": {
+      "frontSrcInclusiveMs": 716,
+      "totalMs": 1096,
+      "tsgoApiMs": 588
+    },
+    "packages/translate/test/opaque-entries.test.ts": {
+      "frontSrcInclusiveMs": 16,
+      "totalMs": 306,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/option-eq.test.ts": {
+      "frontSrcInclusiveMs": 359,
+      "totalMs": 677,
+      "tsgoApiMs": 297
+    },
+    "packages/translate/test/optional-chain-calls.test.ts": {
+      "frontSrcInclusiveMs": 1740,
+      "totalMs": 2250,
+      "tsgoApiMs": 1260
+    },
+    "packages/translate/test/optional-length.test.ts": {
+      "frontSrcInclusiveMs": 384,
+      "totalMs": 740,
+      "tsgoApiMs": 311
+    },
+    "packages/translate/test/primitive-unions.test.ts": {
+      "frontSrcInclusiveMs": 443,
+      "totalMs": 801,
+      "tsgoApiMs": 339
+    },
+    "packages/translate/test/print.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 88,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/program.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 426,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/record-fn-field-error-type.test.ts": {
+      "frontSrcInclusiveMs": 1788,
+      "totalMs": 2376,
+      "tsgoApiMs": 1270
+    },
+    "packages/translate/test/record-identity.test.ts": {
+      "frontSrcInclusiveMs": 245,
+      "totalMs": 580,
+      "tsgoApiMs": 191
+    },
+    "packages/translate/test/recursive.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 343,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/rest-params.test.ts": {
+      "frontSrcInclusiveMs": 687,
+      "totalMs": 1056,
+      "tsgoApiMs": 557
+    },
+    "packages/translate/test/scale-translate.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 7391,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/schema-nested-record.test.ts": {
+      "frontSrcInclusiveMs": 347,
+      "totalMs": 701,
+      "tsgoApiMs": 271
+    },
+    "packages/translate/test/schema-tagged-struct.test.ts": {
+      "frontSrcInclusiveMs": 312,
+      "totalMs": 651,
+      "tsgoApiMs": 250
+    },
+    "packages/translate/test/set-has.test.ts": {
+      "frontSrcInclusiveMs": 489,
+      "totalMs": 841,
+      "tsgoApiMs": 401
+    },
+    "packages/translate/test/shadowing.test.ts": {
+      "frontSrcInclusiveMs": 370,
+      "totalMs": 743,
+      "tsgoApiMs": 266
+    },
+    "packages/translate/test/shapes.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 305,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/smoke.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 214,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/sourcemap.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 529,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/spread-merge-optional.test.ts": {
+      "frontSrcInclusiveMs": 259,
+      "totalMs": 596,
+      "tsgoApiMs": 204
+    },
+    "packages/translate/test/spread-merge.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 292,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/stmt.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 337,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/switch-default-only.test.ts": {
+      "frontSrcInclusiveMs": 7503,
+      "totalMs": 10768,
+      "tsgoApiMs": 5336
+    },
+    "packages/translate/test/switch-scrutinee-once.test.ts": {
+      "frontSrcInclusiveMs": 180,
+      "totalMs": 523,
+      "tsgoApiMs": 123
+    },
+    "packages/translate/test/synthesized-names.test.ts": {
+      "frontSrcInclusiveMs": 479,
+      "totalMs": 873,
+      "tsgoApiMs": 351
+    },
+    "packages/translate/test/throw-values.test.ts": {
+      "frontSrcInclusiveMs": 702,
+      "totalMs": 1165,
+      "tsgoApiMs": 563
+    },
+    "packages/translate/test/translation.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 548,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/truthiness.test.ts": {
+      "frontSrcInclusiveMs": 651,
+      "totalMs": 1106,
+      "tsgoApiMs": 513
+    },
+    "packages/translate/test/tuples.test.ts": {
+      "frontSrcInclusiveMs": 1985,
+      "totalMs": 2629,
+      "tsgoApiMs": 1460
+    },
+    "packages/translate/test/union-helper-names.test.ts": {
+      "frontSrcInclusiveMs": 392,
+      "totalMs": 754,
+      "tsgoApiMs": 304
+    },
+    "packages/translate/test/union-narrowing-paths.test.ts": {
+      "frontSrcInclusiveMs": 568,
+      "totalMs": 926,
+      "tsgoApiMs": 454
+    },
+    "packages/translate/test/union-tag-binder.test.ts": {
+      "frontSrcInclusiveMs": 391,
+      "totalMs": 733,
+      "tsgoApiMs": 321
+    },
+    "packages/translate/test/variant-cast.test.ts": {
+      "frontSrcInclusiveMs": 527,
+      "totalMs": 863,
+      "tsgoApiMs": 455
+    },
+    "packages/translate/test/void-discards-option-void.test.ts": {
+      "frontSrcInclusiveMs": 673,
+      "totalMs": 1123,
+      "tsgoApiMs": 541
+    },
+    "packages/translate/test/wellformed.test.ts": {
+      "frontSrcInclusiveMs": 0,
+      "totalMs": 275,
+      "tsgoApiMs": 0
+    },
+    "packages/translate/test/zero-arg-call.test.ts": {
+      "frontSrcInclusiveMs": 162,
+      "totalMs": 460,
+      "tsgoApiMs": 111
+    }
+  },
+  "profiles": 136,
+  "totalMs": 212551,
+  "tsgoApiByEntry": {
+    "api.js:API <- tsapi.ts:withApi": 1754,
+    "api.js:getGlobalDiagnostics <- project.ts:collectProjectDiagnostics": 1468,
+    "api.js:getPropertiesOfType <- tsapi.ts:": 778,
+    "api.js:getResolvedSignature <- tsapi.ts:": 401,
+    "api.js:getSignaturesOfType <- tsapi.ts:": 600,
+    "api.js:getSourceFile <- project.ts:": 20412,
+    "api.js:getSourceFileNames <- origin.ts:localModule": 680,
+    "api.js:getSymbol <- tsapi.ts:": 478,
+    "api.js:getSymbolAtLocation <- tsapi.ts:": 6036,
+    "api.js:getTypeAtLocation <- tsapi.ts:": 12924,
+    "api.js:getTypeOfSymbol <- tsapi.ts:": 877,
+    "api.js:getTypes <- tsapi.ts:": 1106,
+    "api.js:isArrayType <- tsapi.ts:": 444,
+    "api.js:isSourceFileFromExternalLibrary <- project.ts:": 500,
+    "api.js:isTupleType <- tsapi.ts:": 526,
+    "api.js:updateSnapshot <- tsapi.ts:openProject": 12735,
+    "node.generated.js:forEachChild <- mono.ts:walk": 616,
+    "node.generated.js:forEachChild <- mono.ts:walkCalls": 980,
+    "node.generated.js:forEachChild <- trust.ts:scanAnyTypedValues": 13713,
+    "node.generated.js:forEachChild <- trust.ts:walk": 546
+  }
+}

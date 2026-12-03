@@ -1,0 +1,773 @@
+{
+  "complete": {
+    "measuredOverModel": 0.8046,
+    "measuredWallMs": 976859,
+    "modelFilesMs": 338438,
+    "modelNetMs": 875645,
+    "mutants": 9,
+    "rows": [
+      {
+        "coveringFiles": 1,
+        "coveringTests": 1,
+        "filesMs": 153,
+        "id": "7",
+        "line": 334,
+        "netMs": 8,
+        "residualMs": 32,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 193
+      },
+      {
+        "coveringFiles": 99,
+        "coveringTests": 523,
+        "filesMs": 97767,
+        "id": "0",
+        "line": 334,
+        "netMs": 191892,
+        "residualMs": -54609,
+        "status": "Killed",
+        "testsCompleted": 364,
+        "wallMs": 235050
+      },
+      {
+        "coveringFiles": 99,
+        "coveringTests": 523,
+        "filesMs": 97767,
+        "id": "1",
+        "line": 334,
+        "netMs": 191892,
+        "residualMs": -106954,
+        "status": "Killed",
+        "testsCompleted": 361,
+        "wallMs": 182705
+      },
+      {
+        "coveringFiles": 99,
+        "coveringTests": 523,
+        "filesMs": 97767,
+        "id": "2",
+        "line": 334,
+        "netMs": 191892,
+        "residualMs": -100692,
+        "status": "Killed",
+        "testsCompleted": 378,
+        "wallMs": 188967
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "3",
+        "line": 334,
+        "netMs": 59994,
+        "residualMs": 9723,
+        "status": "Killed",
+        "testsCompleted": 23,
+        "wallMs": 78713
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "4",
+        "line": 334,
+        "netMs": 59994,
+        "residualMs": 16028,
+        "status": "Killed",
+        "testsCompleted": 23,
+        "wallMs": 85019
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "5",
+        "line": 334,
+        "netMs": 59994,
+        "residualMs": 4445,
+        "status": "Killed",
+        "testsCompleted": 23,
+        "wallMs": 73435
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "6",
+        "line": 334,
+        "netMs": 59994,
+        "residualMs": -3388,
+        "status": "Killed",
+        "testsCompleted": 23,
+        "wallMs": 65603
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 34,
+        "filesMs": 8997,
+        "id": "8",
+        "line": 334,
+        "netMs": 59986,
+        "residualMs": -1809,
+        "status": "Killed",
+        "testsCompleted": 22,
+        "wallMs": 67173
+      }
+    ]
+  },
+  "cpuProfile": {
+    "frontSrcInclusiveShare": 0.5066,
+    "gcShare": 0.0325,
+    "totalMs": 212551,
+    "translateSrcInclusiveShare": 0.2726,
+    "tsgoApiByEntryMs": {
+      "api.js:API <- tsapi.ts:withApi": 1754,
+      "api.js:getGlobalDiagnostics <- project.ts:collectProjectDiagnostics": 1468,
+      "api.js:getPropertiesOfType <- tsapi.ts:": 778,
+      "api.js:getResolvedSignature <- tsapi.ts:": 401,
+      "api.js:getSignaturesOfType <- tsapi.ts:": 600,
+      "api.js:getSourceFile <- project.ts:": 20412,
+      "api.js:getSourceFileNames <- origin.ts:localModule": 680,
+      "api.js:getSymbol <- tsapi.ts:": 478,
+      "api.js:getSymbolAtLocation <- tsapi.ts:": 6036,
+      "api.js:getTypeAtLocation <- tsapi.ts:": 12924,
+      "api.js:getTypeOfSymbol <- tsapi.ts:": 877,
+      "api.js:getTypes <- tsapi.ts:": 1106,
+      "api.js:isArrayType <- tsapi.ts:": 444,
+      "api.js:isSourceFileFromExternalLibrary <- project.ts:": 500,
+      "api.js:isTupleType <- tsapi.ts:": 526,
+      "api.js:updateSnapshot <- tsapi.ts:openProject": 12735,
+      "node.generated.js:forEachChild <- mono.ts:walk": 616,
+      "node.generated.js:forEachChild <- mono.ts:walkCalls": 980,
+      "node.generated.js:forEachChild <- trust.ts:scanAnyTypedValues": 13713,
+      "node.generated.js:forEachChild <- trust.ts:walk": 546
+    },
+    "tsgoApiShare": 0.3832,
+    "tsirSrcInclusiveShare": 0.1087,
+    "vitestShare": 0.0325
+  },
+  "dryRun": {
+    "netMs": 420243,
+    "overheadMs": 38817,
+    "staticCoveredMutants": 8176,
+    "tests": 2568,
+    "wallMs": 460225
+  },
+  "heaviestSourceFiles": [
+    {
+      "file": "packages/translate/src/expr.ts",
+      "ms": 501524850,
+      "share": 0.2073
+    },
+    {
+      "file": "packages/translate/src/stmt.ts",
+      "ms": 279753308,
+      "share": 0.1156
+    },
+    {
+      "file": "packages/translate/src/program.ts",
+      "ms": 240231643,
+      "share": 0.0993
+    },
+    {
+      "file": "packages/translate/src/funs.ts",
+      "ms": 148039863,
+      "share": 0.0612
+    },
+    {
+      "file": "packages/translate/src/lean-names.ts",
+      "ms": 141975629,
+      "share": 0.0587
+    },
+    {
+      "file": "packages/translate/src/convert.ts",
+      "ms": 136155345,
+      "share": 0.0563
+    },
+    {
+      "file": "packages/translate/src/print.ts",
+      "ms": 125936058,
+      "share": 0.052
+    },
+    {
+      "file": "packages/translate/src/codec.ts",
+      "ms": 124184806,
+      "share": 0.0513
+    },
+    {
+      "file": "packages/translate/src/oracle.ts",
+      "ms": 116886651,
+      "share": 0.0483
+    },
+    {
+      "file": "packages/translate/src/scoped-names.ts",
+      "ms": 93120343,
+      "share": 0.0385
+    },
+    {
+      "file": "packages/translate/src/translation.ts",
+      "ms": 83396234,
+      "share": 0.0345
+    },
+    {
+      "file": "packages/translate/src/names.ts",
+      "ms": 78871277,
+      "share": 0.0326
+    },
+    {
+      "file": "packages/translate/src/shapes.ts",
+      "ms": 60515207,
+      "share": 0.025
+    },
+    {
+      "file": "packages/translate/src/type-decls.ts",
+      "ms": 43285613,
+      "share": 0.0179
+    },
+    {
+      "file": "packages/translate/src/model-run.ts",
+      "ms": 39988481,
+      "share": 0.0165
+    }
+  ],
+  "heaviestTests": [
+    {
+      "ms": 898402675,
+      "share": 0.3713,
+      "test": "packages/translate/test/name-capture.test.ts > over every TSIR golden of the corpus, and adversarially respelled"
+    },
+    {
+      "ms": 261967538,
+      "share": 0.1083,
+      "test": "packages/translate/test/name-capture.test.ts > over every translator fixture"
+    },
+    {
+      "ms": 57706609,
+      "share": 0.0238,
+      "test": "packages/translate/test/switch-default-only.test.ts > every extracted clause the translator emits agrees with Node in the real Lean compiler: all eight flag combinations of the clause's entry, and the two other entries of the switch"
+    },
+    {
+      "ms": 56236325,
+      "share": 0.0232,
+      "test": "packages/translate/test/long-function-body.test.ts > the checked module elaborates whole with Node's values; the unchecked emission fails at exactly the refused functions"
+    },
+    {
+      "ms": 47478234,
+      "share": 0.0196,
+      "test": "packages/translate/test/long-function-body.test.ts > a ladder is flat within the compile budget and nested over it (T-OUT-26)"
+    },
+    {
+      "ms": 34635566,
+      "share": 0.0143,
+      "test": "packages/translate/test/long-function-body.test.ts > each row is emitted or refused TSL-E500 at the function, as the budget says; a caller of a refused one is TSL-E507"
+    },
+    {
+      "ms": 27476342,
+      "share": 0.0114,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > the checked module elaborates whole and agrees with Node on every branch; the nested control fails on depth"
+    },
+    {
+      "ms": 26477823,
+      "share": 0.0109,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > under the bound, and with the flat form off, the emission is the nested one"
+    },
+    {
+      "ms": 24547600,
+      "share": 0.0101,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > each row is emitted flat, nested or refused as the row says"
+    },
+    {
+      "ms": 24330520,
+      "share": 0.0101,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > a chain whose operands are too deep is refused TSL-E500 at its function, and Lean rejects its unchecked emission"
+    },
+    {
+      "ms": 24016317,
+      "share": 0.0099,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > a switch of fewer than 8 cases is the nested chain, byte for byte as before (up to the fresh names' numbers)"
+    },
+    {
+      "ms": 23876704,
+      "share": 0.0099,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > a fallible chain is one binding over thunks (`anyM` / `allM` / `findSomeM?`); a pure one is a term over a list"
+    },
+    {
+      "ms": 23825756,
+      "share": 0.0098,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > the cases are the rungs, in order (test k selects k), and the default is the last arm"
+    },
+    {
+      "ms": 23721365,
+      "share": 0.0098,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > a test that binds (an optional number) is bound in its own thunk, so it runs only when every earlier case was false"
+    },
+    {
+      "ms": 23647924,
+      "share": 0.0098,
+      "test": "packages/translate/test/expression-chain-depth.test.ts > a ladder's tests and blocks are emitted in the nested emission's order (test 0, block 0, test 1, …)"
+    }
+  ],
+  "isolate": true,
+  "model": {
+    "coveringTestsMs": 1976772978,
+    "ofWhichFrontExtractionMs": 883832679,
+    "ofWhichHooksFrontExtractionMs": 217338959,
+    "ofWhichHooksMs": 333908302,
+    "ofWhichImportMs": 108575070,
+    "ofWhichStaticAllTestsMs": 0,
+    "ofWhichTsgoApiMs": 675939769,
+    "perFileFixedMs": 442483372,
+    "perRunFixedMedianMs": 32,
+    "perRunFixedMs": 463316,
+    "runPlans": 14497,
+    "totalMachineHours": 672.1,
+    "totalMs": 2419719665,
+    "wallHoursAtConcurrency4": 168
+  },
+  "package": "translate",
+  "perRunFixedFrom": "the complete (disableBail) slice",
+  "plan": {
+    "coveringFilesPerRun": {
+      "max": 120,
+      "p50": 8,
+      "p90": 106
+    },
+    "coveringTestsPerRun": {
+      "max": 1545,
+      "p50": 32,
+      "p90": 628
+    },
+    "kinds": {
+      "early-Ignored": 662,
+      "run": 6983,
+      "run-static": 7514
+    },
+    "mutants": 15159
+  },
+  "slice": {
+    "measuredOverModel": 0.1487,
+    "measuredWallMs": 799452,
+    "modelFilesMs": 1091616,
+    "modelNetMs": 4284434,
+    "mutants": 34,
+    "rows": [
+      {
+        "coveringFiles": 1,
+        "coveringTests": 1,
+        "filesMs": 153,
+        "id": "7",
+        "line": 333,
+        "netMs": 11,
+        "residualMs": 97,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 260
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "14",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -54568,
+        "status": "Killed",
+        "testsCompleted": 13,
+        "wallMs": 81683
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "15",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -82782,
+        "status": "Killed",
+        "testsCompleted": 10,
+        "wallMs": 53469
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "16",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -81318,
+        "status": "Killed",
+        "testsCompleted": 10,
+        "wallMs": 54933
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "17",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -81456,
+        "status": "Killed",
+        "testsCompleted": 10,
+        "wallMs": 54795
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "18",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -80477,
+        "status": "Killed",
+        "testsCompleted": 10,
+        "wallMs": 55774
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "19",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -78725,
+        "status": "Killed",
+        "testsCompleted": 10,
+        "wallMs": 57526
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "20",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -12391,
+        "status": "Killed",
+        "testsCompleted": 14,
+        "wallMs": 123860
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "21",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -136030,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 221
+      },
+      {
+        "coveringFiles": 5,
+        "coveringTests": 20,
+        "filesMs": 28872,
+        "id": "22",
+        "line": 1233,
+        "netMs": 107379,
+        "residualMs": -136032,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 219
+      },
+      {
+        "coveringFiles": 99,
+        "coveringTests": 523,
+        "filesMs": 97767,
+        "id": "0",
+        "line": 333,
+        "netMs": 214349,
+        "residualMs": -286937,
+        "status": "Killed",
+        "testsCompleted": 8,
+        "wallMs": 25179
+      },
+      {
+        "coveringFiles": 99,
+        "coveringTests": 523,
+        "filesMs": 97767,
+        "id": "1",
+        "line": 333,
+        "netMs": 214349,
+        "residualMs": -211709,
+        "status": "Killed",
+        "testsCompleted": 13,
+        "wallMs": 100407
+      },
+      {
+        "coveringFiles": 99,
+        "coveringTests": 523,
+        "filesMs": 97767,
+        "id": "2",
+        "line": 333,
+        "netMs": 214349,
+        "residualMs": -310904,
+        "status": "Killed",
+        "testsCompleted": 3,
+        "wallMs": 1212
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "3",
+        "line": 333,
+        "netMs": 66915,
+        "residualMs": -6411,
+        "status": "Killed",
+        "testsCompleted": 21,
+        "wallMs": 69501
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "4",
+        "line": 333,
+        "netMs": 66915,
+        "residualMs": -75704,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 208
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "5",
+        "line": 333,
+        "netMs": 66915,
+        "residualMs": -75702,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 210
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 35,
+        "filesMs": 8997,
+        "id": "6",
+        "line": 333,
+        "netMs": 66915,
+        "residualMs": -75685,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 227
+      },
+      {
+        "coveringFiles": 12,
+        "coveringTests": 34,
+        "filesMs": 8997,
+        "id": "8",
+        "line": 333,
+        "netMs": 66904,
+        "residualMs": -75690,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 211
+      },
+      {
+        "coveringFiles": 11,
+        "coveringTests": 30,
+        "filesMs": 30958,
+        "id": "11",
+        "line": 1232,
+        "netMs": 146302,
+        "residualMs": -177057,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 202
+      },
+      {
+        "coveringFiles": 11,
+        "coveringTests": 30,
+        "filesMs": 30958,
+        "id": "12",
+        "line": 1233,
+        "netMs": 146302,
+        "residualMs": -177060,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 199
+      },
+      {
+        "coveringFiles": 11,
+        "coveringTests": 30,
+        "filesMs": 30958,
+        "id": "13",
+        "line": 1233,
+        "netMs": 146302,
+        "residualMs": -177049,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 210
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "23",
+        "line": 1241,
+        "netMs": 146269,
+        "residualMs": -171357,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 5716
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "24",
+        "line": 1242,
+        "netMs": 146269,
+        "residualMs": -171358,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 5716
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "25",
+        "line": 1242,
+        "netMs": 146269,
+        "residualMs": -171190,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 5883
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "27",
+        "line": 1243,
+        "netMs": 146269,
+        "residualMs": -171058,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 6015
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "29",
+        "line": 1244,
+        "netMs": 146269,
+        "residualMs": -165853,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11221
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "31",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -171191,
+        "status": "Killed",
+        "testsCompleted": 1,
+        "wallMs": 5883
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "32",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -165941,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11132
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "33",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -166218,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 10856
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "34",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -165898,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11175
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "35",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -165995,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11079
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "36",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -165589,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11484
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "37",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -165373,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11700
+      },
+      {
+        "coveringFiles": 10,
+        "coveringTests": 26,
+        "filesMs": 30805,
+        "id": "38",
+        "line": 1245,
+        "netMs": 146269,
+        "residualMs": -165985,
+        "status": "Killed",
+        "testsCompleted": 2,
+        "wallMs": 11088
+      }
+    ]
+  },
+  "vitestUninstrumented": {
+    "collectMs": 30050,
+    "files": 137,
+    "hookMs": 73988,
+    "setupMs": 631,
+    "testMs": 181160,
+    "tests": 2627
+  }
+}

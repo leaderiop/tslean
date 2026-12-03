@@ -1,0 +1,197 @@
+# Mutation cost profile: translate and front (T-P2-102)
+
+> **Evidence for:** D-15 Decision 13 ("profile first"), and the cost fixes it gates (T-P2-103..106), the audit-cycle
+> projection (T-P2-99) and the staleness bound (T-P2-108).
+> **Measured at:** `main` `acbd5c18`, 2026-12-03, on the shared 32-core machine (1-minute load 6 to 30 during the runs; each
+> run's load is in "Runs"). Stryker 10.1.1, `@stryker-mutator/vitest-runner` 10.1.1, vitest 5.0.1, TypeScript 7.0.2, Node 26.13.0.
+> **Raw figures:** [`figures-translate.json`](figures-translate.json), [`figures-front.json`](figures-front.json) (canonical
+> JSON from [`method/analyse.mjs`](method/analyse.mjs)); [`raw/`](raw/) holds the CPU-profile summaries and the list of front
+> tests that fail the instrumented dry run. No `src`, test or config file changed; the method scripts are under
+> [`method/`](method/) and run against the committed configs.
+
+## The ranked table
+
+Machine-hours are summed worker time over every mutant with a Run plan, if every mutant survived (a survivor runs all
+its covering tests; the model is described in "Method"). The real cost is lower: a killed mutant stops at its first failing
+test. Shares are of the package's modelled total. "Addressed by" names the task of T-P2-103..106 whose change removes that
+cost, or says that none does.
+
+| # | Package | Cost source | Machine-h | Share | How it was measured | Addressed by |
+|---|---|---|---:|---:|---|---|
+| 1 | front | **Static mutants run the whole suite.** 23,107 of 26,937 front mutants (86 %) are static, and front runs without `ignoreStatic`, so each one runs all 7,419 tests (882 s net). Cause: 46 of 111 front test files call front's extraction (and tsgo) while vitest *collects* them, in `describe(…, async () => { const … = await extractCached(…) })` bodies. Stryker's per-test coverage counts any code that runs outside a test as static, so every lowering mutant those extractions reach becomes static. | 5,662 | 93.8 % | plan (`onMutationTestingPlanReady`): 23,107 Run plans without a test filter; collection probe: CPU profile of a run that collects every file and runs no test | **none** (T-P2-103..106 cut per-test cost, not the number of tests a static mutant runs) |
+| 2 | front | **TypeScript 7 API time inside front's tests** (overlaps 1): the worker blocked on tsgo's pipe. 19.3 % of front's test time is `program.getSourceFile` from `project.ts:395-401`, which fetches every SourceFile, including the 63-odd default-library `.d.ts` files, and only then filters the library files out; project open (`updateSnapshot`, tsgo spawn) 14.8 %; `getGlobalDiagnostics` 11.0 %; checker queries most of the rest. | 4,019 | 66.6 % | CPU profile of front's suite (`tsgo-api` bucket and `tsgoApiByEntry`), weighted by covering-test time | **T-P2-106 in part, not as specified**: its compiler-host lib cache does not exist in TS 7 (see "Findings"); the measured lib cost (about 1,090 h, 18 %) is the pipe fetch in `project.ts`, a `src` change |
+| 3 | translate | **Translate and tsir code run by covering tests**: the code under test. The two `name-capture.test.ts` corpus tests ("over every TSIR golden of the corpus, and adversarially respelled", 146 s; "over every translator fixture", 26 s) cover 6,139 and 9,858 of the 14,497 Run plans and carry **48.0 %** of translate's total by themselves (mostly translate code: that file is 36 % extraction). | 304 | 45.2 % | plan `netTime` minus row 4's extraction share | **none** reduces it; T-P2-104 caps its regrowth |
+| 4 | translate | **Front extraction inside translate's covering tests**: translate tests that build their input by extracting a TypeScript fixture through front (77 of 137 files in the mutation run). Of it, tsgo IPC is 188 h (27.9 %). | 246 | 36.5 % | CPU profile per test file (one process per file under `isolate: true`), front-inclusive share applied to each covering test's `netTime` | **T-P2-105** |
+| 5 | translate | **Per-file hooks re-run on every mutant run**: each covering file's `beforeAll`/`afterAll` work, mostly extractions (60 h of it). | 93 | 13.8 % | vitest module duration minus test durations (uninstrumented run), summed over each Run plan's covering files | **T-P2-105** for the 60 h of extraction; none for the remaining 32 h |
+| 6 | front | **Per-file module re-import under isolation**: each covering file's module graph loaded again per mutant run (front's measured run isolates; see "Front's dry run"). | 357 | 5.9 % | vitest `collectDuration` + setup (uninstrumented, isolated), summed over covering files | **T-P2-103** (makes `isolate: false` possible) |
+| 7 | translate | **Per-file module re-import under `isolate: true`** (translate's committed config). | 30 | 4.5 % | as row 6 | **T-P2-103** |
+| 8 | front | Per-file hooks (one front file has a `beforeAll`). | 8 | 0.1 % | as row 5 | none needed |
+| 9 | both | **Per-mutant-run constant** (vitest restart, Stryker's IPC and hit counting): 32 ms for a complete run of one test in one file, 97 ms with bail on. | 0.13 + 0 | ≈ 0 % | concurrency-1 slices: time between two `onMutantTested` events, minus the run's tests and files | none needed |
+
+Totals (survivor upper bound): translate **672 machine-h** (168 h of wall time at the committed concurrency 4); front
+**6,034 machine-h** (1,508 h at concurrency 4), of which row 1 is 5,662.
+
+Not in the table, because the committed configs do not pay it today:
+
+- **Translate without `ignoreStatic`.** D-15 rejects `ignoreStatic` as a score definition. Without it, translate's 8,176
+  static mutants (7,514 hybrid, 662 only-static) would each run all 2,568 tests (420 s net): about **+954 machine-h**,
+  more than the whole table above. That is T-P2-99's question.
+- **The dry run.** Paid once per run: translate 7 min 39 s (2,568 tests, net 420 s, overhead 39 s); front 15 min 44 s
+  (7,419 tests, net 882 s, overhead 63 s), measured with isolation.
+
+## What the table says for T-P2-103..106
+
+- **T-P2-103 (vitest-runner coverage copy → `isolate: false`)**: rows 6 and 7, 5.9 % of front and 4.5 % of translate, and
+  it is also what front's **committed** config needs to complete a dry run at all (see "Front's dry run"). Its speed-up
+  should be measured against these two figures.
+- **T-P2-104 (per-test time budget)**: removes no cost by itself; it stops rows 3 and 4 from regrowing. Budgets should
+  come from the per-test figures (`heaviestTests` in each figures file): translate's two `name-capture` corpus tests are
+  48 % of translate on their own; front's heaviest tests are the panic and scale sweeps.
+- **T-P2-105 (TSIR-JSON fixtures for translate)**: rows 4 and 5's extraction part: 306 machine-h, **45.5 % of translate**.
+  This is the largest translate saving any of the four tasks offers.
+- **T-P2-106 (front lib SourceFile cache)**: the premise (each program re-parses the standard library in the worker) does
+  not hold on TypeScript 7: the library is parsed inside tsgo, and front has no compiler host to cache it in. The
+  measurable library cost is row 2's `getSourceFile` share (about 1,090 front machine-h, 18 %; about 58 translate
+  machine-h, 8.6 %): `project.ts` pulls every default-library SourceFile across the pipe and then discards it. Removing
+  that is a `src` change, outside T-P2-106's touches (`packages/front/test/support/**`).
+- **Row 1 (front's static mutants, 94 % of front)** is addressed by **none** of them. Only moving the collection-time
+  extractions into tests (or into a per-test-attributed fixture), or a decision on static mutants for front, changes it.
+  Both are outside D-15 Decision 13's list and need a decision (see "Findings").
+
+## Per-test and per-file figures
+
+| | translate | front (isolated) |
+|---|---:|---:|
+| test files in the mutation run | 137 | 114 |
+| tests (uninstrumented run) | 2,627 | 7,455 |
+| summed test time, uninstrumented | 181 s | 726 s |
+| summed hook time | 74 s | 1.2 s |
+| summed collect time | 30 s | 55 s |
+| per-file fixed cost (collect + setup + hooks): p50 / p90 / max | 418 / 911 / 13,249 ms | 235 / 477 / 18,657 ms |
+| dry-run tests (instrumented, Stryker) / net | 2,568 / 420 s | 7,419 / 882 s |
+| covering tests per Run plan: p50 / p90 / max | 32 / 628 / 1,545 | all 7,419 for 86 % of plans |
+| covering files per Run plan: p50 / p90 / max | 8 / 106 / 120 | see `figures-front.json` |
+
+Where a test worker's time goes (CPU profile of the package's suite):
+
+| share of test-worker time | translate | front |
+|---|---:|---:|
+| tsgo API (spawn, pipe waits, project load, queries) | 38.3 % | 76.3 % |
+| front `src`, inclusive (extraction, including tsgo) | 50.7 % | 95.2 % |
+| translate `src`, inclusive | 27.3 % | 0 % |
+| tsir `src`, inclusive | 10.9 % | 2.9 % |
+| vitest | 3.3 % | 8.3 % |
+| GC | 3.3 % | 2.1 % |
+
+One extraction of a one-file fixture (`packages/translate/test/fixtures/lambda`), median of 10 in one process
+(`method/tsgo-bench.mjs`, [`raw/tsgo-bench.json`](raw/tsgo-bench.json)): 137 ms in all; project open 30 ms; fetching the
+63 default-library SourceFiles 45.4 ms (33 %), all of it discarded; fetching the project's one file 0.1 ms. (An earlier
+run, load 9: 121 ms, 27 ms, 43.6 ms.)
+
+## Per-mutant worker cost, measured
+
+Concurrency 1, time between two `onMutantTested` events, against the model's prediction for the same mutant
+(`slice` and `complete` in the figures files):
+
+| slice | config | mutants | measured | model (tests + files) | measured / model |
+|---|---|---:|---:|---:|---:|
+| translate `expr.ts:1226-1249`, `:334` | committed (bail on), all 34 Killed | 34 | 799 s (23.5 s each) | 5,376 s | 0.149 |
+| translate `expr.ts:334` | `disableBail` (every covering test runs, as for a survivor) | 9 | 977 s | 1,214 s | 0.805 |
+| front `ownership/exact.ts:327`, `lower/call-flows.ts:360` | `disableBail`, isolated | FRONT_SLICE_N | FRONT_SLICE_WALL | FRONT_SLICE_MODEL | FRONT_SLICE_RATIO |
+
+The model holds as an upper bound on complete runs (it over-counts hooks: a `describe` whose tests are all filtered out
+runs no hooks). With bail on, a killed mutant costs about 15 % of its survivor cost in this slice, because it stops at its
+first failing test. T-P2-72's 11.5 to 31 s per mutant at concurrency 4 and load 20 to 82 is consistent with this
+(23.5 s each here at concurrency 1, load 9 to 16).
+
+## Findings for the orchestrator (not fixed here)
+
+1. **Front's committed mutation run cannot complete a dry run on `main`.** (a) With bail on it stops in 5 minutes: 45
+   front tests fail in the instrumented sandbox, most of them reading front's own source text (`lower-panic.test.ts`'s
+   T-CHK-13/14/40/47 named kills and census tests, the `tsapi.ts` export scans, front hygiene's self-test), and
+   `stryker.config.skip.json` lists only 2 front names. The 45 names are in [`raw/front-dry-run-failures.json`](raw/front-dry-run-failures.json).
+   (b) With them running past the failure (`disableBail`), the single `isolate: false` Stryker worker grows past 14 GB
+   and runs out of heap: at the default heap the worker died at 5.6 GB RSS; at `--max-old-space-size=16384` it was at
+   14.5 GB after 10 minutes and still growing when the run was stopped. That is the per-file coverage-copy growth T-P2-68
+   diagnosed in translate. With `isolate: true` the same dry run
+   peaks at 2.0 GB and passes. T-P2-103 covers (b); nothing covers (a).
+2. **Row 1 needs a decision.** Front's static mutants (94 % of front's cost) come from extraction during collection, a
+   test-structure property. D-15 Decision 13 lists the allowed cost changes; moving those extractions into the tests
+   keeps every assertion (nothing is sampled, dropped or weakened), but it is not on the list.
+3. **T-P2-106's deliverable does not fit TypeScript 7.0.2.** There is no compiler host and no worker-side lib parse
+   (`typescript/unstable/sync` spawns tsgo per `new API()`; `tsapi.ts` `withApi`). The measured library cost is the pipe
+   fetch in `packages/front/src/project.ts:395-401`, outside its touches. Re-scope it before it is claimed.
+4. **Translate's growth.** The plan grew from 13,383 Run plans (T-P2-70) to 14,497, and the dry run from 994 tests to 2,568.
+
+## Method
+
+Everything runs from the repository root of a worktree at the measured commit, with `TMPDIR=$PWD/.tmp`, one run at a
+time. Raw outputs go to a gitignored scratch directory; only the analysed figures are committed.
+
+```sh
+M=.reports/tsl/mutation-cost/method
+# 1. per-test and per-file timings of the mutation run's vitest config, uninstrumented (front also with isolation)
+TSL_PROFILE_OUT=<raw>/time TSL_STRYKER_PACKAGE=<pkg> [TSL_PROFILE_ISOLATE=1] npx vitest run --config $M/vitest-profile.config.mjs --maxWorkers=4
+# 2. the same with one V8 CPU profile per worker, summarised by stack
+TSL_PROFILE_CPU=<raw>/cpu/prof TSL_PROFILE_OUT=<raw>/cpu TSL_STRYKER_PACKAGE=<pkg> npx vitest run --config $M/vitest-profile.config.mjs --maxWorkers=4
+node $M/cpuprofile-summary.mjs <raw>/cpu/prof > <raw>/cpu/summary.json
+# 3. the full-package mutant plan and dry-run timings (stops after the plan)
+TSL_PROFILE_OUT=<raw>/plan TSL_PROFILE_PLAN_ONLY=1 TSL_STRYKER_PACKAGE=<pkg> npx stryker run $M/stryker-profile.config.mjs
+#    front also: TSL_PROFILE_ISOLATE=1 TSL_PROFILE_DRYRUN_MINUTES=150 TSL_STRYKER_SKIP_FILE=<raw/front-dry-run-failures.json>
+# 4. slices at concurrency 1, run to the end (complete: add TSL_PROFILE_DISABLE_BAIL=1)
+TSL_PROFILE_OUT=<raw>/slice TSL_STRYKER_CONCURRENCY=1 TSL_STRYKER_MUTATE=<file:lines,…> TSL_STRYKER_PACKAGE=<pkg> npx stryker run $M/stryker-profile.config.mjs
+# 5. collection probe: every file collected, no test run, one CPU profile per file
+TSL_PROFILE_ISOLATE=1 TSL_PROFILE_CPU=<dir> TSL_PROFILE_OUT=<dir> TSL_STRYKER_PACKAGE=front npx vitest run --config $M/vitest-profile.config.mjs -t zz-no-such-test-zz --passWithNoTests
+# 6. figures
+node $M/analyse.mjs translate <raw> > figures-translate.json
+node $M/analyse.mjs front <raw> isolate > figures-front.json
+node $M/tsgo-bench.mjs packages/translate/test/fixtures/lambda/tsconfig.json 10
+```
+
+**The model** (`method/analyse.mjs`). A mutant with a Run plan costs, in one worker: its covering tests' net time
+(Stryker's own `netTime`, from the instrumented dry run); for each covering file, the file's fixed cost, paid again per
+run: hooks (module duration minus test durations), and under isolation the collect time (the file's module graph), or
+without it only the test file's own import; and a per-run constant (the median residual of complete one-file runs).
+Covering-test time is split by the CPU profile: per test file when the run isolates (translate: 135 of 136 profiles name
+one test file; the unmapped one falls back to the package share), by the package share otherwise (front).
+
+**Where it is an upper bound or approximate.** It sums survivor cost; per-file hooks are counted even when the filter
+leaves a `describe` without tests; the CPU shares come from an uninstrumented run and are applied to instrumented
+`netTime`; front's absolute figures are for `isolate: true`, which front's committed config does not use (it cannot
+finish a dry run, Finding 1); front's 45 failing tests are skipped in its plan (they would fail every run).
+
+**Grep-verified counts** (at `acbd5c18`; each count is the command's output):
+
+| count | command |
+|---:|---|
+| 142 | `find packages/translate/test -name '*.test.ts' \| wc -l` |
+| 81 | `grep -rlE 'from "(\.\./)+front/src/\|from "@ts-lean/front' packages/translate/test --include='*.test.ts' \| wc -l` (translate tests referencing front) |
+| 79 | `grep -rlE 'from "(\.\./)+front/src/extract\.ts"' packages/translate/test --include='*.test.ts' \| wc -l` (of them, importing the extraction entry point) |
+| 47 | `grep -rlE 'support/translate-one(\.ts)?"' packages/translate/test --include='*.test.ts' \| wc -l` (referencing `translate-one`) |
+| 114 | `grep -rlE 'from "(\.\./)+front/src/\|from "@ts-lean/front\|support/translate-one(\.ts)?"' packages/translate/test --include='*.test.ts' \| wc -l` (either; 14 reference both) |
+| 77 / 46 | the same front / `translate-one` lists intersected with `TSL_STRYKER_PACKAGE=translate npx vitest list --config stryker.config.vitest.mjs --filesOnly` (137 files: the mutation run) |
+| 118 | `find packages/front/test -name '*.test.ts' \| wc -l` |
+| 96 | `grep -rlE '\bextract(Program\|TypeValid)\b\|extractCached' packages/front/test --include='*.test.ts' \| wc -l` (front tests calling the extraction) |
+| 23 | `grep -rlE 'extract-cache' packages/front/test --include='*.test.ts' \| wc -l` (of them, through `support/extract-cache.ts`) |
+
+Measured counterparts: in translate's CPU profile, 74 of 135 test files spend time in tsgo and 75 in front `src`; in the
+collection probe, 46 of 111 front files and 6 of 137 translate files call tsgo while being collected.
+
+## Runs
+
+| run | 1-min load start → end | wall | result |
+|---|---|---:|---|
+| translate vitest timing (threads, 4 workers) | 19.5 → 12.9 | 81 s | 2,416 passed, 211 skipped |
+| translate CPU profile (forks, 4) | 11.8 → 12.5 | 72 s | passed |
+| translate plan (Stryker, plan only) | 13.9 → 14.5 | 463 s | 15,159 mutants |
+| translate slice, bail on, concurrency 1 | 11.1 → 8.8 | 1,068 s | 34 Killed |
+| translate slice, `disableBail`, concurrency 1 | 8.5 → 10.3 | 1,213 s | 9 Killed |
+| front vitest timing (threads, 4) | 11.0 → 26.1 | 540 s | 7,453 passed, 2 skipped |
+| front CPU profile (forks, 4) | 25.5 → 15.3 | 291 s | passed |
+| front vitest timing, isolated (threads, 4) | 7.2 → 6.0 | 288 s | passed |
+| front plan, committed config | 10.3 → 14.6 | 320 s | dry run failed (Finding 1a) |
+| front dry run, `disableBail`, committed config | 11.1 → 14.6 | 641 s | worker out of heap at 5.6 GB (Finding 1b); stopped |
+| front dry run, `disableBail`, 16 GB heap | 13.9 → n/a | about 600 s | stopped at 14.5 GB RSS, growing |
+| front dry run, `disableBail`, isolated | 7.9 → 6.9 | 904 s | 45 failing tests listed |
+| front plan, isolated, the 45 skipped | 7.2 → 5.8 | 952 s | 26,937 mutants |
+| front slice, `disableBail`, isolated, concurrency 1 | FRONT_SLICE_LOAD | FRONT_SLICE_RUNWALL | FRONT_SLICE_RESULT |

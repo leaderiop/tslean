@@ -1,0 +1,52 @@
+{
+  "exclusiveMs": {
+    "front/src": 47081,
+    "front/test": 18618,
+    "gc": 18114,
+    "idle": 9528,
+    "node": 14677,
+    "node_modules": 908,
+    "program": 275,
+    "translate/src": 23,
+    "tsgo-api": 647736,
+    "tsir/src": 21436,
+    "tsir/test": 29,
+    "vitest": 70349
+  },
+  "inclusiveMs": {
+    "front/src": 807901,
+    "translate/src": 26,
+    "tsir/src": 24425
+  },
+  "perFile": {
+    "packages/front/test/lower-panic.test.ts": {
+      "frontSrcInclusiveMs": 272268,
+      "totalMs": 287794,
+      "tsgoApiMs": 169513
+    }
+  },
+  "profiles": 4,
+  "totalMs": 848774,
+  "tsgoApiByEntry": {
+    "api.js:API <- tsapi.ts:withApi": 22316,
+    "api.js:getGlobalDiagnostics <- project.ts:collectProjectDiagnostics": 93708,
+    "api.js:getIndexInfosOfType <- tsapi.ts:": 3668,
+    "api.js:getPropertiesOfType <- tsapi.ts:": 12878,
+    "api.js:getSignaturesOfType <- tsapi.ts:": 8333,
+    "api.js:getSourceFile <- project.ts:": 163705,
+    "api.js:getSourceFileNames <- origin.ts:localModule": 7866,
+    "api.js:getSymbol <- tsapi.ts:": 3483,
+    "api.js:getSymbolAtLocation <- tsapi.ts:": 44928,
+    "api.js:getTypeArguments <- tsapi.ts:": 3040,
+    "api.js:getTypeAtLocation <- tsapi.ts:": 30518,
+    "api.js:getTypeOfSymbol <- tsapi.ts:": 12334,
+    "api.js:isArrayType <- tsapi.ts:": 4794,
+    "api.js:isSourceFileFromExternalLibrary <- project.ts:": 3556,
+    "api.js:isTupleType <- tsapi.ts:": 5646,
+    "api.js:updateSnapshot <- tsapi.ts:openProject": 103501,
+    "node.generated.js:forEachChild <- literal-range.ts:search": 16001,
+    "node.generated.js:forEachChild <- mono.ts:walk": 3967,
+    "node.generated.js:forEachChild <- mono.ts:walkCalls": 7532,
+    "node.generated.js:forEachChild <- trust.ts:scanAnyTypedValues": 68598
+  }
+}
