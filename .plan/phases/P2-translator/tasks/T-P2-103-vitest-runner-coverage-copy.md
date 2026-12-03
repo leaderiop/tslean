@@ -3,7 +3,7 @@ id: T-P2-103
 title: "Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf39-impl-T-P2-103
 claimed_at: "2026-12-03T06:43:55Z"
 size: M
@@ -128,3 +128,43 @@ D-15 cuts cost at the root only where the profile justifies it (T-P2-102), and e
   - tsir's isolated and shared plans differ for 52 of 8,098 mutants (45 static flags; module-level values built once per worker). This predates this task: tsir was `isolate: false` on `main`, and the patch moves no coverage. A whole-tsir status comparison was stopped at 4,124/8,098 to save time, so whether any status changes is unmeasured. It bears on T-P2-111's tsir basis and is for the orchestrator.
   - Front's 45 source-text dry-run failures (T-P2-102, Finding 1(a)) remain uncovered by any task.
 
+
+### 2026-12-03T14:45Z · wf39-rev-T-P2-103 · review → in-progress (changes requested)
+- Read: the diff against Deliverables / Out of scope / Pitfalls and §7. Tracker diff empty. The diff stays inside `touches`. §7 exception (a) applies (`package.json`, `pnpm-lock.yaml`), so the next approval is a solo merge with the reviewer's one full gate.
+- Patch logic checked against the installed sources:
+  - `readMutantCoverage` (vitest-test-runner.js) takes the union over files of `static` and `perTest`, so per-file coverage gives the same key sets.
+  - The instrumenter's `stryCov_9fa48` captures `cov` once and reads `cov.static` / `cov.perTest` on each call, so the in-place reset is right.
+  - With `sequence.hooks` at its default (`stack`), the setup file's `afterAll` runs after the test file's own `afterAll`, so the runtime clear does not cut a test file's teardown short.
+- Acceptance, re-run or re-derived independently:
+  - Mutant reports re-compared with my own script, keyed by file, location, mutator and replacement; status, static flag and covering-test names by test name:
+    - translate `type-decls.ts`: base vs amended patch → 279/279 identical (218 K / 50 S / 11 NC, 186 static). Base vs first patch → exactly 1 differs (`type-decls.ts:39:57-39:76 ArrayDeclaration`, Killed/Survived), as the handoff says.
+    - tsir `groups.ts`: 108/108 identical (4 Timeout, all Hit limit).
+    - front `write.ts`: 16/16 identical.
+  - `pnpm install --offline --frozen-lockfile` on a fresh detached worktree at acd582d4 (sibling directory, removed afterwards) → exit 0. The installed `stryker-setup.js` carries both patch changes.
+  - `npx vitest run tests/stryker-coverage-copy.test.ts tests/stryker-lean-skip.test.ts` → 22 passed.
+- Cheap gates:
+  - `pnpm typecheck:packages` → 0.
+  - `check-front-hygiene` → ok.
+  - `check-plan` → 642 valid (the stale-tracker warning is expected on a branch).
+  - `run-check --step 65-mutation` and `--step 10-plan-lint` → all steps passed.
+  - Load 42 to 50.
+- Reviewer mutation probes (applied to the installed patched `stryker-setup.js`, then restored; `npx vitest run tests/stryker-coverage-copy.test.ts`):
+  - P4: return a deep copy and do not empty → killed (2 tests).
+  - P6: store `coverage` itself → killed (2 tests).
+  - P7: rebuild `perTest` from its old entries instead of emptying it → killed (2 tests).
+  - **P3: clear the runtime mutant in `afterEach` instead of `afterAll` → SURVIVED** (5 passed).
+  - **P5: delete the `coverage === undefined` guard → SURVIVED** (5 passed).
+- Deviations judged:
+  1. Adding the two test files to touches: accepted. `stryker-lean-skip.test.ts` encoded the lifted restriction, and no package test changed.
+  2. The second patch change: accepted. The base-vs-first-patch difference is reproduced above.
+  3. No upstream link: accepted as an owner action. Filing acts on a public repository. The text is ready in `patches/README.md`.
+  4. Single-file areas: accepted for front (more than 5 h per side) and translate (`type-decls.ts` is the T-P2-65 area). tsir's D-15 area is the whole package (T-P2-111). tsir's committed config does not change here, so the open 52-mutant isolated/shared plan difference is pre-existing and goes to the orchestrator (see below), not to this task.
+  5. Stopped whole-tsir run: noted. It is not evidence.
+- Findings (fix them, then return to review):
+  - [ ] **F1 (P3 survivor).** "a runtime-activated mutant is active in each file's tests only" gives each file one test, so clearing in `afterEach` passes. That bug would run every test after a file's first one unmutated (false Survived). Give at least one file two or more tests, and assert that the mutant is active in each of them and undefined at the next file's load.
+  - [ ] **F2 (P5 survivor).** No test reaches `takeMutantCoverage` while `ns.mutantCoverage` is undefined. This happens when a worker's first test file loads no instrumented module, for example a test that reads sources as text. Without the guard, `afterAll` throws a TypeError and the file fails the dry run. `sharedWorker` creates the coverage object on the first file whatever happens. Let a file with no load and no test hits run before any coverage exists, and assert that its meta has no `mutantCoverage` (`undefined`) and that the next files still report only their own hits.
+  - [ ] **F3 (housekeeping).** `main` moved after the branch point (`stryker.config.gate.mjs` and the mutation-ledger fixtures changed, among others). Rebase onto `main` before you return the task to review, and re-run the two stryker test files plus check-steps 65 and 10.
+- Not findings (for the orchestrator, outside this task's change):
+  - tsir's isolated and shared plans differ for 52 of 8,098 mutants. A static mutant under isolation runs every test, while shared it runs 1 covering test, so kills can only be lost: the score errs low. This bears on T-P2-111's basis. It is not filed.
+  - Front's 45 source-text dry-run failures remain unfiled. They are T-P2-102's open item 1.
+- baseline-only: n/a (no full gate run; the review stopped at changes requested).
