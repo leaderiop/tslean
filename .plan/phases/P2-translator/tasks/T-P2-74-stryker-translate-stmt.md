@@ -3,7 +3,7 @@ id: T-P2-74
 title: "Translate Stryker raise, area stmt: stmt.ts, funs.ts, loops.ts, backward-mode.ts ≥ 80 (ignoreStatic)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf35-impl-T-P2-74
 claimed_at: 2026-12-02T06:16:20Z
 size: M
@@ -40,7 +40,7 @@ ccr: null
 - [x] the narrowed run exits 0; cite score, Ignored count, and the report path
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1): train wf35-train-5, baseline-only
 
 ## Out of scope
 
@@ -172,3 +172,10 @@ ccr: null
 - baseline-only: n/a (no full check by the reviewer; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T01:20Z · wf35-train-5 · review → done
+- full gate: train wf35-train-5, `pnpm check` on the stack top f2c68b9b (main 49628c93 + T-P2-74) → exit 0, `run-check: all steps passed`; vitest 14563 passed, 3 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests (baseline), no other failure. baseline-only: yes. 1-min load 8.7 at start, up to 43 during the gate.
+- R4: no carried task lists a regenerated artifact; nothing regenerated.
+- Main moved during the gate (49628c93 → 71cf695e: plan(claim) of T-P2-81, task files and both trackers only, no package): re-stacked onto 71cf695e and re-ran what it can affect, `node scripts/check-plan.mjs` (below).
+- Merged by the train (§9.1) with `git merge --ff-only`.
+- `node scripts/check-plan.mjs` on the re-stacked tree → exit 0, 636 tasks valid (stale-tracker warning, by design off main).
