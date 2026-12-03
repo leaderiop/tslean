@@ -163,7 +163,7 @@ function vitestJson(pkg, root, filters) {
 }
 
 /** The suite of a package: a saved report named by TSL_TEST_TIME_REPORTS, or a vitest run of its mutation-run suite. */
-function defaultRunSuite(pkg, root) {
+function suiteOf(pkg, root, vitest) {
   const saved = (process.env.TSL_TEST_TIME_REPORTS ?? "")
     .split(",")
     .map((pair) => pair.split("="))
@@ -175,24 +175,24 @@ function defaultRunSuite(pkg, root) {
       return null
     }
   }
-  return vitestJson(pkg, root, [])
+  return vitest(pkg, root, [])
 }
-
-const defaultRunAlone = (pkg, file, pattern, root) => vitestJson(pkg, root, [file, "-t", pattern])
 
 const fmtLoad = (load) => (Math.round(load * 100) / 100).toString()
 
 /**
  * The step. Every option is for tests/test-time-budget.test.ts; the check-step runner passes none.
  *   budgets   the parsed budget file (default: read BUDGETS_FILE under `root`)
- *   runSuite  (pkg, root) => vitest JSON report | null        runAlone (pkg, file, pattern, root) => report | null
+ *   vitest    (pkg, root, filters) => vitest JSON report | null: one run of the mutation-run config of `pkg`
+ *   runSuite  (pkg, root) => report | null                    runAlone (pkg, file, pattern, root) => report | null
  *   loadavg   () => the 1-minute load                         log      (line) => void
  */
 export async function run({
   root = process.cwd(),
   budgets = undefined,
-  runSuite = defaultRunSuite,
-  runAlone = defaultRunAlone,
+  vitest = vitestJson,
+  runSuite = (pkg, at) => suiteOf(pkg, at, vitest),
+  runAlone = (pkg, file, pattern, at) => vitest(pkg, at, [file, "-t", pattern]),
   loadavg = () => os.loadavg()[0],
   log = (line) => console.log(line),
 } = {}) {

@@ -4,11 +4,13 @@
  * functions, plus the committed budget file re-derived from the T-P2-102 figures. This file starts no process; it is
  * in SPAWNING_TESTS only because the step it imports can (rule (d) of tests/vitest-projects.test.ts is static).
  */
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
   BUDGETS_FILE,
+  MAX_RERUNS,
   allowedMs,
   budgetProblems,
   durationsOf,
@@ -161,6 +163,56 @@ describe("check-step 68 judges a fixture duration report", () => {
     const result = await runWith({ reports: { front: fine, translate: null } })
     expect(result.status).toBe(1)
     expect(result.text).toContain("translate: no readable vitest JSON report")
+  })
+
+  it(`re-runs at most ${MAX_RERUNS} excesses alone and counts the rest as over budget`, async () => {
+    const many = Array.from({ length: MAX_RERUNS + 2 }, (_, k): [string[], string, number] => [[], `slow ${k}`, DEFAULT_MS * 3])
+    const alone = Object.fromEntries(many.map(([, name]) => [`${OTHER} > ${name}`, 1]))
+    const result = await runWith({ reports: { front: report({ [SWEEP]: [[["size"], "20000 functions", 1]], [OTHER]: many }), translate: translateFine }, alone })
+    expect(result.reruns).toHaveLength(MAX_RERUNS)
+    expect(result.status).toBe(1)
+    expect(result.text).toContain(`2 over budget: FAILED`)
+    expect(result.text).toContain(`not re-run: more than ${MAX_RERUNS} excesses`)
+  })
+
+  it("judges saved reports named by TSL_TEST_TIME_REPORTS instead of running the suites", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-time-budget-test-"))
+    try {
+      writeFileSync(path.join(dir, "front.json"), JSON.stringify(fine))
+      writeFileSync(path.join(dir, "translate.json"), JSON.stringify(translateFine))
+      vi.stubEnv("TSL_TEST_TIME_REPORTS", `front=${path.join(dir, "front.json")},translate=${path.join(dir, "translate.json")}`)
+      const lines: string[] = []
+      const runs: unknown[] = []
+      const vitest = (...args: unknown[]) => (runs.push(args), null)
+      const status = await runStep({ root: ROOT, budgets: budgets(), vitest, loadavg: () => 1, log: (line: string) => lines.push(line) })
+      expect(status).toBe(0)
+      expect(runs).toEqual([]) // no suite ran
+      expect(lines.join("\n")).toContain("3 tests judged, 0 over budget: OK")
+      vi.stubEnv("TSL_TEST_TIME_REPORTS", `front=${path.join(dir, "front.json")},translate=${path.join(dir, "missing.json")}`)
+      const missing = await runStep({ root: ROOT, budgets: budgets(), vitest, loadavg: () => 1, log: () => {} })
+      expect(missing).toBe(1)
+      expect(runs).toEqual([])
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("runs each package's whole mutation-run suite, then the excess alone by file and anchored -t pattern", async () => {
+    const runs: [string, string, string[]][] = []
+    const over = report({ [SWEEP]: [[["size"], "20000 functions", 1]], [OTHER]: [[["d (x)"], "slow", DEFAULT_MS * 3]] })
+    const vitest = (pkg: string, root: string, filters: string[]) => {
+      runs.push([pkg, root, filters])
+      if (filters.length > 0) return report({ [OTHER]: [[["d (x)"], "slow", 5]] })
+      return pkg === "front" ? over : translateFine
+    }
+    const status = await runStep({ root: ROOT, budgets: budgets(), vitest, loadavg: () => 1, log: () => {} })
+    expect(status).toBe(0)
+    expect(runs).toEqual([
+      ["front", ROOT, []],
+      ["translate", ROOT, []],
+      ["front", ROOT, [OTHER, "-t", "^d \\(x\\) > slow$"]],
+    ])
   })
 
   it("fails on an invalid budget file before running any suite", async () => {
