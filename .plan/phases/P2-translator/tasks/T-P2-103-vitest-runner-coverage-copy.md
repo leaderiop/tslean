@@ -3,9 +3,9 @@ id: T-P2-103
 title: "Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf39-impl-T-P2-103
+claimed_at: "2026-12-03T06:43:55Z"
 size: M
 priority: normal
 depends_on: [T-P2-102]
