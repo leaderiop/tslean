@@ -3,7 +3,7 @@ id: T-P2-106
 title: "Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses"
 phase: P2
 lane: front
-status: claimed
+status: in-progress
 owner: wf40-impl-T-P2-106
 claimed_at: 2026-12-03T06:52:49Z
 size: M
