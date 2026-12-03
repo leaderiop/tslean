@@ -158,3 +158,18 @@ train: ready
 - Full gate: not run by the reviewer (the merge train, §9.1). This is not a solo exception: no §7 (a)/(b) path, not an exit task, priority normal. baseline-only: n/a.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T05:50Z · wf37-impl-T-P2-81 · in-progress → review
+- Finding (merge train wf37-train-5, record in T-P2-78 commit cd03b0a4): "reboard: its prefix is green on the failing test (17/17 passed), but the one full gate ran on the whole stack, not on exactly this prefix". Train-procedure bounce (§9.1 step 5), not a defect in the diff; the red was T-P2-78's (`tests/stryker-lean-skip.test.ts`, prefix T-P2-81 18eecd7c → 17 passed).
+  - [x] reboard: rebased onto `main` 17fc573b (7 commits past 8bc33769: T-P2-78's bounce record and T-P2-95, which touches `scripts/**` and its tests, nothing under `packages/translate` or `vitest.config.ts`), no conflicts; branch head before the rebase 18eecd7c. `expr.ts` is byte-identical to the approved diff, so M1-M9 and the reviewers' mutations stand.
+  - [x] closed the test gap the last reviewer recorded (P1, field site drops `objTag.bindings`, survived): fixture function `viaCall(n)` reads `mk(n)?.success === true` (a call receiver, bound before the tag read), 3 new Node-vs-Lean rows (`n` = 0, 1, 2: `undefined`, `true`, `false`). Commit b47d3897, inside touches (test + fixture).
+- Implementer mutation (new): P1 field site `bindings: objTag.bindings` → `bindings: []` → killed by "every row agrees with Node" (Lean: `viaCall` "uses 'sorry' and/or contains errors"); `expr.ts` restored, `git diff --stat` empty.
+- Acceptance:
+  - `pnpm vitest run packages/translate/test/optional-chain-tag.test.ts` → exit 0, 3 passed (37 rows agree with Node in real Lean)
+  - `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check` → exit 0, "138 corpus files byte-identical"
+  - `pnpm check` exits 0 → deferred to §9 step 5 / the merge train (§9.1)
+- Pre-review gate (tree b47d3897 on `main` 17fc573b): `npx vitest run packages/translate` → exit 0, 143 files, 2746 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 74-corpus-lean` → all steps passed; `--step 75-lake-corpus` → all steps passed; `--step 71-census-freshness` → all steps passed.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0, 642 tasks valid (2 warnings: trackers stale on the branch, by design); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/optional-chain-tag.test.ts` → exit 0, 2 files, 10 passed.
+- Diff: `git diff --name-only main...HEAD` → task file, `expr.ts`, the test, the fixture (2 files), the one `SPAWNING_TESTS` line; no tracker edits. Load 3.0-8.7 (`cat /proc/loadavg`), no flakes.
+- baseline-only: n/a (no full run by the implementer).
+- Open: none. / Next: reviewer re-review of the new rows (P1 now killed), then a train that gates this branch as its own prefix.
