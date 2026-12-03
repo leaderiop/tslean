@@ -888,8 +888,10 @@ function registerMemberUnion(ctx: TypeMapContext, members: readonly CheckerType[
 
 /** The key of a type in `memberUnions`: the id of its own checker symbol (a type literal's), when it has one. */
 function memberKey(ctx: TypeMapContext, type: CheckerType): number | undefined {
-  const symbol = certain(() => ctx.adapter.typeSymbol(type))
-  return symbol === undefined ? undefined : ctx.adapter.symbolId(symbol)
+  // A panic refuses (`certain`), never a fall back to the shape rule. The name keeps the line's text unique (the panic sweep
+  // keys a wrap by its text, lower-panic.test.ts).
+  const literalSymbol = certain(() => ctx.adapter.typeSymbol(type))
+  return literalSymbol === undefined ? undefined : ctx.adapter.symbolId(literalSymbol)
 }
 
 /** True when the union `unionId` is registered with the record `record` as its variant `tag`: the record a re-mapping of
