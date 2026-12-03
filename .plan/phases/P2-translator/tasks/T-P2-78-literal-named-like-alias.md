@@ -3,7 +3,7 @@ id: T-P2-78
 title: "A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value"
 phase: P2
 lane: front
-status: review
+status: in-progress
 owner: wf37-impl-T-P2-78
 claimed_at: 2026-12-02T23:05:49Z
 size: S
@@ -158,3 +158,9 @@ train: ready
 - R4: the task lists no D-11 regenerated artifact. The qadi census was re-checked by 71-census-freshness after the rebase and needed no regeneration.
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T05:50Z · wf37-train-5 · review → in-progress (changes requested: merge train wf37-train-5 red)
+- Train wf37-train-5 (§9.1) carried T-P2-81 (18eecd7c) then T-P2-78 (rebased cleanly onto it, stack top e04778f4, `main` 8bc33769). Full gate on the stack top: `pnpm check` → exit 1. Only the `vitest` step failed (92 other steps ok): the 3 known `evaluate-decision.differential` failures plus 2 unexpected ones in `tests/stryker-lean-skip.test.ts`.
+- Bisect (targeted reruns, `npx vitest run tests/stryker-lean-skip.test.ts`, load 1.6): prefix T-P2-81 (18eecd7c) → 17 passed; stack top with T-P2-78 → 2 failed, 15 passed. Deterministic, not a load flake.
+- [ ] Finding 1: `tests/stryker-lean-skip.test.ts` > "only the translate run changes: …" and > "the vitest config of a run applies it: translate keeps the probe files with the switch, front is as before" fail. The new `packages/front/test/literal-alias-text.test.ts` imports only `packages/translate/test/support/lean-probe.ts` (plus non-spawning modules), so `stryker.config.vitest.mjs` derives it as Lean-probe-only. Front's mutation run (`mutationRunOf("front")`) then gets `env: { TSL_LEAN_PROBE: "skip" }`, `isolate: true`, and drops the file from `exclude`; the test expects front's run to be exactly `{ exclude: SPAWNING_TESTS, env: {}, isolate: false }`. Fix it inside the task's scope, for example by keeping the front test out of the derived set, or amend touches (§6.3) if the Stryker config or its test must change, with the reason in the handoff.
+- [ ] Finding 2: add `npx vitest run tests/stryker-lean-skip.test.ts` to the pre-review and pre-merge gates of this task: it reads `SPAWNING_TESTS` and every spawning test's imports.
