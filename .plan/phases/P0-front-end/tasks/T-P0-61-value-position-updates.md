@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -13,6 +13,7 @@ human_gate: null
 touches:
   - "packages/front/src/lower/stmt.ts"
   - "packages/front/src/lower/expr.ts"
+  - "packages/front/src/lower/context.ts"
   - "packages/front/test/lower-stmt.test.ts"
   - "packages/front/test/fixtures/stmt/**"
   - "packages/translate/test/fixtures/loops/input.ts"
