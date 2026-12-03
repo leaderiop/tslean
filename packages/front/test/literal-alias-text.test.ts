@@ -3,8 +3,7 @@ import { pathToFileURL } from "node:url"
 import { describe, expect, it } from "vitest"
 import type { TsirModule, TsirType } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
-import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../../translate/src/lean-names.ts"
-import { jsStringTerm, lineCommentText } from "../../translate/src/print.ts"
+import { translate } from "../../translate/src/index.ts"
 import { HEADER, REPO, lean, moduleText } from "../../translate/test/support/lean-probe.ts"
 
 /** T-P2-78: `mapType` looked a type alias up by the text of the reference site
@@ -16,7 +15,10 @@ import { HEADER, REPO, lean, moduleText } from "../../translate/test/support/lea
  * lookup now applies only at a type reference or at the name of a type alias or
  * interface declaration; every expression, and every variable's name (a local
  * `const T`), is typed by the checker. The translation of the fixture is
- * compared with Node in the real Lean compiler. */
+ * compared with Node in the real Lean compiler. Only the translator's entry is
+ * imported (check step 84): the namespace is the module's `lean` name in the
+ * `Translation`, and the fixture's strings are ASCII, so a JSON string literal
+ * is the Lean `String` literal `jsStringTerm` would write. */
 
 const DIR = "packages/front/test/fixtures/literal-alias-text"
 const INPUT = `${DIR}/input.ts`
@@ -77,7 +79,12 @@ describe("a literal or expression named like a type alias is typed by itself (T-
   it("the translation agrees with Node in the real Lean compiler", { timeout: 600000 }, async () => {
     const { module } = await fixture()
     const node = (await import(pathToFileURL(join(REPO, INPUT)).href)) as Record<string, (...args: never[]) => unknown>
-    const ns = namespacePrefix(INPUT, DEFAULT_LEAN_ROOT)
+    const ns = translate([module]).modules.get(INPUT)!.lean
+    const jsStringTerm = (s: string): string => {
+      if (!/^[\x20-\x7e]*$/.test(s)) throw new Error(`jsStringTerm: ${JSON.stringify(s)} is not printable ASCII`)
+      return `(TsLean.JsString.ofUtf16 ${JSON.stringify(s)})`
+    }
+    const lineCommentText = (s: string): string => s.replace(/\n/g, "\\n")
     const num = (v: number): string => `(TsLean.JsNum.int ${v < 0 ? `(${v})` : v})`
     const term = (v: unknown): string => (typeof v === "string" ? jsStringTerm(v) : typeof v === "boolean" ? (v ? "true" : "false") : num(v as number))
     const guards: string[] = []

@@ -3,7 +3,7 @@ id: T-P2-78
 title: "A string literal whose text equals a type alias name is typed as that alias: `mapType` looks the alias up by the reference-site text (`propertyNameOf(at)`), and a literal node's text is its value"
 phase: P2
 lane: front
-status: in-progress
+status: review
 owner: wf37-impl-T-P2-78
 claimed_at: 2026-12-02T23:05:49Z
 size: S
@@ -127,3 +127,19 @@ train: ready
 - Findings:
   - [ ] `packages/front/test/literal-alias-text.test.ts` must not import `packages/translate/src/lean-names.ts` or `print.ts`. Go through `@ts-lean/translate`'s entry (or move the Lean-agreement part of the test under `packages/translate/test/`), and keep the `#guard` checks that make the Lean test count.
   - [ ] the pre-review and pre-merge gates should have included `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 84-translate-imports`, since the diff adds an import that crosses the translator boundary. Run it before review.
+
+### 2026-12-03T05:05Z · wf37-impl-T-P2-78 · in-progress → review
+- Did (train finding 1): `packages/front/test/literal-alias-text.test.ts` no longer imports `packages/translate/src/lean-names.ts` or `print.ts`. It imports only the translator's entry (`../../translate/src/index.ts`, as `field-callee.test.ts` does) plus `translate/test/support/lean-probe.ts` (a file inside `packages/translate`, so its own `src/` imports are allowed). The namespace is now `translate([module]).modules.get(INPUT)!.lean` (the `ModuleOutcome.lean` of the public `Translation`); `jsStringTerm` is a local helper that writes `(TsLean.JsString.ofUtf16 <JSON string>)` and throws on anything but printable ASCII (the fixture's strings are `"x"`, `"y"`, `"X"`, `""`, `"s"`, where JSON and Lean string escapes agree); `lineCommentText` is a local newline escape (the labels are single-line JSON). The test is otherwise unchanged: same 5 tests, same 34 `#guard` rows in the real Lean compiler. Fix kept inside touches (no other file changed; no move to `packages/translate/test`, so the `SPAWNING_TESTS` entry stays right).
+- Train finding 2: check-step 84 is now part of my gate (below).
+- Commands and results (load 7.7 to 11.9):
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 84-translate-imports` → exit 0 (`check-translate-imports: ok (786 source files outside packages/translate)`); the same step as a module (`node --input-type=module -e '…' ./scripts/check-steps/84-translate-imports.mjs`) → exit 0
+  - `npx vitest run packages/front/test/literal-alias-text.test.ts tests/vitest-projects.test.ts` → 2 files, 12 passed
+  - `npx vitest run packages/front` → 119 files, 7584 passed
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`
+  - The other check-steps of the earlier gate (71, 72, 73, 74, 88) are unaffected: only a test file changed, no source, census, golden or Lean input.
+- Mutations of the new test code (each killed in the Lean agreement test, so the Lean run really judges the namespace and the guards):
+  - namespace `+ "X"` → killed (1 failed: unknown identifiers in Lean)
+  - `#guard` equality negated (`decide (v ≠ …)`) → killed (1 failed)
+  - survivor, justified: dropping the printable-ASCII precondition of the local `jsStringTerm` changes nothing on this fixture (every string is ASCII); it is a guard against a future non-ASCII input being escaped differently from the translator's `jsStringTerm`.
+- Acceptance: probes + Lean agreement → 5 passed; goldens/corpus `--check` unchanged from the previous entry (no source change); `pnpm check` exits 0 → deferred to §9 step 5 / merge train.
+- Open: none. / Next: reviewer §9 (train).
