@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -16,6 +16,8 @@ touches:
   - "packages/front/src/lower/context.ts"
   - "packages/front/test/lower-stmt.test.ts"
   - "packages/front/test/fixtures/stmt/**"
+  - "packages/front/test/fixtures/hardening/input.ts"
+  - "packages/front/test/hardening.test.ts"
   - "packages/translate/test/fixtures/loops/input.ts"
   - "packages/translate/test/loops.test.ts"
   - "spec/components/008-tsl-diagnostics.md"
@@ -97,3 +99,24 @@ T-P0-52 lowers an assignment, `+=`/`-=`/`*=`/`/=`/`%=` and `++`/`--` whose value
   - [ ] **F1 — `??=` / `||=` on an optional field fail the model where Node assigns.** With `interface Opt { n?: number }` and `exactOptionalPropertyTypes` (the loops fixture's config): `let o: Opt = {}; o.n ??= 7; return o.n ?? -1` → Node 7, Lean `.error (.model .unsupported)`; same for `o.n ||= 7` (Node 7) and `const w = (o.n ??= 9)`. The explicit `o.n = o.n ?? 7` gives 7 in Lean, so the logical assignment does NOT admit what `x ?? e` admits (deviation 2 / the spec text). Cause: `lowerAssignment` builds the `logic` node's left operand from `target.read`, the read-back `placeOf` types with `typeAt(view.left)`, i.e. the property's WRITE type (`number`, no `undefined`); the emission then unwraps the field with `getDM (failModel unsupported)` and the `nullish` node over a non-option left side never reaches `e`. Fix: give the left operand the READ type (lower `view.left` as an expression, as `x ?? e` does, or retype the read-back with the property's read type), or refuse a logical assignment whose place's read and write types differ; then add Node-vs-Lean rows in `loops.test.ts` for `o.n ??= e` and `o.n ||= e` with the field absent and present (statement and value position), and a front test pinning the left operand's option type.
   - [ ] After the fix: re-run the pre-review gate (front and translate suites, 71/72/73/74/75 check-steps) and the mutations touching `lowerAssignment`'s logical branch.
 - baseline-only: n/a (no full check, bounce).
+
+### 2026-12-03T16:40Z · wf39-impl-T-P0-61 · in-progress → review
+- Did (F1): `lowerAssignment`'s logical branch takes its left operand from the new `logicalLeft` (`packages/front/src/lower/stmt.ts`): a field read whose property symbol is `optional` (a property access, or `o["n"]` through its key's symbol) is retyped with the property's declared (read) type, `typeOfSymbol` through `mapType` (`number | undefined` → `option num undef`), exactly as the plain read in `o.n = o.n ?? 7` is typed; every other read-back is unchanged; an unmappable declared type refuses `TSL-E215`. Probe before the fix reproduced F1 (`o.n ??= 7`, `o.n ||= 7`, `const w = (o.n ??= 9)` → `.error (.model .unsupported)`); after it, real Lean vs Node agree on absent/present for all three and `o["n"] ??= 7`; `o.b &&= false` on an optional boolean now gets the translator's loud TSL-E500 (`&&` over an option and a literal), where it was a wrong model failure — the same as what `o.b = o.b && false` admits, so deviation 2 now holds. Spec: the EL-COMP-008 1.65 entry (same CCR-EL-283) states the left operand's read type.
+- Touches amended (§6.3): `packages/front/test/fixtures/hardening/input.ts` (+`fillOptional`) and `packages/front/test/hardening.test.ts` (its pinned function list). Reason: `lower-panic.test.ts` (T-CHK-04 rule 3) requires every new `certain` read to be reached by a swept fixture; `hardening` is swept and has `exactOptionalPropertyTypes`. No claimed/in-progress/review task touches either (grep of active task files).
+- Tests: `packages/front/test/lower-stmt.test.ts` "a logical assignment to an optional property reads it with its READ type…" (fixture `optionalLogical`: `??=`, `o["n"] ||=`, required `o.m ||=` kept `num`, value position temp); `packages/translate/test/loops.test.ts` rows `optNullishAssign` / `optOrAssign` (field present/absent, statement and value position, 0, NaN, ±Infinity).
+- Commands and results:
+  - `npx vitest run packages/front/test/lower-stmt.test.ts packages/translate/test/loops.test.ts` → exit 0, 57 passed (real Lean)
+  - `npx vitest run packages/front/test/lower-panic.test.ts packages/front/test/hardening.test.ts` → lower-panic green (the 2 new `certain` sites reached); hardening green after the pin update (in the front suite below)
+  - Pre-review gate: `npx vitest run packages/front` → exit 0, 120 files, 7602 passed; `npx vitest run packages/translate` → exit 0, 146 files, 2755 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → exit 0 for each of 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus (one command per step)
+  - Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (643 valid, 2 warnings: stale tracker on branch, spec/README.md append-only overlap with T-P6-33); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `check-registries && check-links && check-ccr` → exit 0
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Implementer mutations on the logical branch (`packages/front/test/lower-stmt.test.ts` + `packages/translate/test/loops.test.ts`):
+  - M18 `logicalLeft` returns the write-typed read-back → "…READ type…" (front) + "every loop shape agrees with Node" (Lean: optNullishAssign/optOrAssign)
+  - M19 the element-access key not looked through (`o["n"]`) → "…READ type…"
+  - M8 logical tokens not assignment targets → 5 failed ("`??=`, `||=`, `&&=` are …", "…READ type…", 3 loops tests)
+  - M9 `&&=`/`||=` swapped → 3 failed (same + loops rows)
+  - M15 logical assignment writes `e` unconditionally → 3 failed
+  - Survivors, equivalent on every reachable input: M20 (the `optional` guard removed: a required property's declared type is the type the checker gives the target — read and write types coincide and the checker does not narrow a compound target, observed: `u: number | string` after `o.u = 2` read back as the union; the `m` assertion pins it unchanged), M21 (the field-only guard removed: only an optional PARAMETER is an `optional` local symbol, and its read-back is already its declared `option` type — probed `(n?: number) => { n ??= 3 }`), M22 (the unmappable-declared-type refusal kept as `read`: reachable only if the mapper maps the write type `T` but refuses `T | undefined`; no such `T` is known — defensive refusal, not a tested path).
+- Load: 1-min load 6.6–10 throughout.
+- baseline-only: n/a (no implementer full check, §7).
+- Open: none new. Next: reviewer §9.

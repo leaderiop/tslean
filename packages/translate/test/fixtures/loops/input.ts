@@ -573,6 +573,35 @@ export const numOr = (x: number): number => {
   return n + m
 }
 
+/** `??=` / `||=` on an optional property (`exactOptionalPropertyTypes`): the
+ * left operand reads the property's read type, so an absent field takes the
+ * right side instead of failing (T-P0-61 review F1). As a statement and at a
+ * value position; `present` decides whether the field is set first. */
+interface OptN {
+  n?: number
+}
+
+export const optNullishAssign = (x: number, present: boolean): number[] => {
+  let o: OptN = {}
+  if (present) o.n = x
+  o.n ??= 7
+  let p: OptN = {}
+  if (present) p.n = x
+  const w = (p.n ??= 9)
+  return [o.n ?? -1, w, p.n ?? -1]
+}
+
+/** `||=` on an optional number: absent, 0 and NaN take the right side. */
+export const optOrAssign = (x: number, present: boolean): number[] => {
+  let o: OptN = {}
+  if (present) o.n = x
+  o.n ||= 7
+  let p: OptN = {}
+  if (present) p.n = x
+  const w = (p.n ||= 5)
+  return [o.n ?? -1, w, p.n ?? -1]
+}
+
 /** `+=` on a string at a value position concatenates. */
 export const strAppend = (p: boolean): number => {
   let s = p ? "x" : "y"

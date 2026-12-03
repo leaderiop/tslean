@@ -426,6 +426,19 @@ export const logicalStmts = (n: number | undefined, p: boolean, q: boolean): boo
   return c && v > 0
 }
 
+/** A logical assignment to an optional property reads the property's READ
+ * type (`number | undefined`), not the write type the checker gives the
+ * target under `exactOptionalPropertyTypes` (T-P0-61 review F1). */
+interface OptField { n?: number; m: number }
+export const optionalLogical = (x: number): number => {
+  let o: OptField = { m: 1 }
+  o.n ??= x
+  o["n"] ||= x
+  o.m ||= x
+  const w = (o.n ??= 9)
+  return w + o.m
+}
+
 export const operandUpdate = (n: number): number => {
   let k = n
   const y = k + k++

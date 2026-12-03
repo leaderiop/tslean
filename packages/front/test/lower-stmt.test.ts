@@ -502,6 +502,24 @@ describe("T-P0-61 updates at a value position", () => {
     })
   })
 
+  it("a logical assignment to an optional property reads it with its READ type (an option), not the target's write type (review F1)", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("optionalLogical"))
+      const o = { k: "local", local: "l:o" }
+      const optNum = { k: "option", some: { k: "num" }, none: "undef" }
+      const readN = { k: "field", name: "n", optionalChain: false, type: optNum }
+      expect(stmts.slice(1, 4)).toMatchObject([
+        { k: "assign", target: { k: "field", base: o, name: "n" }, value: { k: "logic", op: "nullish", l: readN } },
+        // `o["n"]`: the key names the optional property.
+        { k: "assign", target: { k: "field", base: o, name: "n" }, value: { k: "logic", op: "or", l: readN } },
+        // A required property reads and writes as the same type: kept.
+        { k: "assign", target: { k: "field", base: o, name: "m" }, value: { k: "logic", op: "or", l: { k: "field", name: "m", type: { k: "num" } } } },
+      ])
+      // At a value position the hoisted temp's `logic` reads the option too.
+      expect(stmts[4]).toMatchObject({ k: "let", id: T, init: { k: "logic", op: "nullish", l: readN } })
+    })
+  })
+
   it("refuses an update that is an operand, a loop test, the right side of a compound assignment, or under an operator (TSL-E215)", async () => {
     for (const name of ["operandUpdate", "whileUpdate", "compoundRhsUpdate", "returnUpdateOperand"]) {
       await refusalFixture((r) => expect(r.code, name).toBe("TSL-E215"), name)

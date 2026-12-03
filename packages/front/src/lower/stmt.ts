@@ -573,10 +573,13 @@ function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget
   // does not decide the value (ECMA-262 §13.15.2), and on a place that keeps
   // its value the write of that value back is no change (a local, or a field
   // or element path rooted at one: no setter runs in the model). The model's
-  // truthiness is exactly the one `x || e` has, so these admit what it admits.
+  // truthiness is exactly the one `x || e` has, so these admit what it admits,
+  // provided the left operand carries the place's READ type ({@link logicalLeft}).
   const logical = LOGICAL_OPS.get(target.compoundToken.kind)
   if (logical !== undefined) {
-    return [ { k: "assign", target: target.place, value: { k: "logic", op: logical, l: target.read, r: loweredValue, type: typeAt(ctx, node), span: span(ctx, node) } } ]
+    const left = logicalLeft(ctx, (node as unknown as { left: Node }).left, target.read)
+    if ("code" in left) return left
+    return [ { k: "assign", target: target.place, value: { k: "logic", op: logical, l: left, r: loweredValue, type: typeAt(ctx, node), span: span(ctx, node) } } ]
   }
   // Compound assignment desugars to a read-back of the place plus the
   // operation: `x += e` is `x = x + e`. String `+=` concatenates instead of
@@ -599,6 +602,31 @@ function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget
   // The result is a `number` (the place's type), never the right operand's
   // literal type (`x += 1` typed its sum `1`).
   return [ { k: "assign", target: target.place, value: { k: "num", op, args: [target.read, loweredValue], type: { k: "num" }, span: span(ctx, node) } } ]
+}
+
+/** The left operand of a logical assignment `p op= e`: the read of the place
+ * BEFORE any write, so it has the place's READ type. The checker types an
+ * assignment target with its WRITE type, which for an optional property under
+ * `exactOptionalPropertyTypes` omits `undefined` (`o.n ??= 7` with
+ * `n?: number` types `o.n` as `number`); a field read typed so is unwrapped by
+ * the emission, which fails the model on an absent field before `e` is reached
+ * (T-P0-61 review F1). A field read of an optional property therefore takes the
+ * property's declared (read) type, `number | undefined`, exactly as the plain
+ * read in `o.n = o.n ?? 7` is typed; any other read-back is kept (a local, and a
+ * required property, read and write as the same type). `left` is the target
+ * node: a property access, or an element access `o["n"]` whose key names the
+ * property (its symbol is the key's). */
+function logicalLeft(ctx: LowerContext, left: Node, read: TsirExpr): TsirExpr | Diagnostic {
+  if (read.k !== "field") return read
+  const keyNode = left.kind === SyntaxKind.ElementAccessExpression ? (left as unknown as { argumentExpression: Node }).argumentExpression : left
+  const symbol = certain(() => ctx.adapter.symbolAt(keyNode))
+  if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("optional")) return read
+  const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
+  const mapped = declared === undefined ? undefined : mapType(ctx.types, declared, left, 0)
+  if (mapped === undefined || "code" in mapped) {
+    return refuseStmt(ctx, "TSL-E215", left, "a logical assignment to an optional property whose declared type has no model type: its left operand reads that type")
+  }
+  return { ...read, type: mapped as TsirType }
 }
 
 /** The operation of each admitted compound assignment (`x op= e` is

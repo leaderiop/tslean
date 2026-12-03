@@ -209,6 +209,18 @@ const ROWS: readonly Row[] = [
   { fn: "numOr", args: [NaN], node: 10 },
   { fn: "numOr", args: [Infinity], node: Infinity },
   { fn: "numOr", args: [-Infinity], node: -Infinity },
+  // `??=` / `||=` on an optional property (review F1): absent takes the right side, present keeps its value
+  // (`||=`: unless falsy, 0 and NaN), as a statement and at a value position.
+  { fn: "optNullishAssign", args: [3, true], node: [3, 3, 3] },
+  { fn: "optNullishAssign", args: [3, false], node: [7, 9, 9] },
+  { fn: "optNullishAssign", args: [0, true], node: [0, 0, 0] },
+  { fn: "optNullishAssign", args: [NaN, true], node: [NaN, NaN, NaN] },
+  { fn: "optNullishAssign", args: [-Infinity, true], node: [-Infinity, -Infinity, -Infinity] },
+  { fn: "optOrAssign", args: [3, true], node: [3, 3, 3] },
+  { fn: "optOrAssign", args: [3, false], node: [7, 5, 5] },
+  { fn: "optOrAssign", args: [0, true], node: [7, 5, 5] },
+  { fn: "optOrAssign", args: [NaN, true], node: [7, 5, 5] },
+  { fn: "optOrAssign", args: [Infinity, true], node: [Infinity, Infinity, Infinity] },
   { fn: "strAppend", args: [true], node: 1 },
   { fn: "strAppend", args: [false], node: 0 },
   { fn: "tempHygiene", args: [3], node: 10 },

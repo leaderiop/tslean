@@ -33,7 +33,9 @@ describe("native-checker hardening (T-P1-14)", () => {
     // T-P0-29: `usePlan` (its parameter is the recursive `Plan`, a collected
     // declaration met as a `ref`) and the `pickStep` instance at `Plan` are
     // extracted too; before the collect-first ordering both refused.
+    // T-P0-61: `fillOptional` feeds the panic sweep a logical assignment to an optional property.
     expect((module?.functions ?? []).map((f) => f.name)).toEqual([
+      "fillOptional",
       "pickStep__ref(t:packages/front/test/fixtures/hardening/input.ts%23Plan)",
       "useFoo",
       "usePlan",
