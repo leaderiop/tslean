@@ -3,7 +3,7 @@ id: T-P2-84
 title: "Translate Stryker raise, expr.ts slice s02: `emitExprInner` up to `case \"logic\"` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf39-impl-T-P2-84
 claimed_at: 2026-12-03T11:33:27Z
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -103,3 +103,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - baseline-only: n/a (no full check by the reviewer; train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-03T15:30Z · wf39-train-1 · review → done
+- full gate: train wf39-train-1, `pnpm check` exit 0 (run-check: all steps passed; vitest 14736 passed, 3 failed = the 3 baseline KNOWN-FAILURE `evaluate-decision.differential` tests, baseline-only) on stack top 3cdc7776 (tree equal to f4222ea2, base main d261bafa); load during the gate 7.67-16.33.
+- Main moved during the gate (d261bafa → e60fee8b: T-P2-103 solo merge, touching the stryker vitest-runner patch, `package.json`, `pnpm-lock.yaml`, `stryker.config.vitest.mjs`, `tests/stryker-*.test.ts`; plus plan commits). No package the train touches (`git diff --stat d261bafa e60fee8b -- packages` empty; `expr.ts` unchanged, slice range 384-542 still valid). §9 step 3 rule: rebased onto e60fee8b, `pnpm install --offline --frozen-lockfile`, `pnpm typecheck:packages` → exit 0; `npx vitest run tests/stryker-coverage-copy.test.ts tests/stryker-lean-skip.test.ts tests/vitest-projects.test.ts packages/translate/test/mutation-expr-s02.test.ts` → 4 files, 54 passed; `node scripts/check-plan.mjs` → exit 0 (644 tasks valid). R4: no regenerated artifact listed.
