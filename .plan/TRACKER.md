@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 81 |
+| `todo` | 82 |
 | `claimed` | 13 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 286 |
 | `dropped` | 4 |
-| **total** | **384** |
+| **total** | **385** |
 
-Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 144, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -435,6 +435,7 @@ Sizes: S = 144, M = 188, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-39](phases/P6-generality/tasks/T-P6-39-extract-internal-error-mock-order.md) | extract-internal-error.test.ts fails in the full run (vi.mock not applied): make it independent of file order under isolate:false | process | S |  | — |  | `done` | wf33-impl-T-P6-39 |
 | [T-P6-40](phases/P6-generality/tasks/T-P6-40-census-retired-literal-pinned.md) | The frozen RETIRED census rows are pinned whole by a test (fields no rendered row shows can change silently today) | process | S |  | T-P6-29 |  | `done` | wf33-impl-T-P6-40 |
 | [T-P6-41](phases/P6-generality/tasks/T-P6-41-variant-shape-collision.md) | A narrowed member of a union whose shape equals a variant of an EARLIER union reads as that union's variant: the emitted Lean projects a field of the union itself and does not compile | front | M |  | T-P6-14 |  | `claimed` | wf37-impl-T-P6-41 |
+| [T-P6-42](phases/P6-generality/tasks/T-P6-42-predicate-intersection-narrowing.md) | A type predicate that narrows a union to an intersection (`u is Extract<U, …> & Extra`) emits a field projection on the union value, which Lean rejects: refuse it, or emit a sound read | translate | M |  | T-P6-41 |  | `todo` | — |
 | [T-P6-EXIT](phases/P6-generality/tasks/T-P6-EXIT-p6-exit.md) | P6 exit: generality gates | process | S | ★ | T-P6-03a, T-P6-03b, T-P6-03c, T-P6-04, T-P6-05, T-P6-06, T-P6-07, T-P6-08, T-P6-09, T-P6-13, T-P6-14, T-P6-15, T-P6-16, T-P6-17, T-P6-18, T-P6-19, T-P6-20, T-P6-21, T-P6-22, T-P6-23, T-P6-24, T-P6-01b, T-P6-25, T-P6-26, T-P6-27, T-P6-28, T-P6-29, T-P6-30, T-P6-31, T-P6-32, T-P6-33, T-P6-37 |  | `todo` | — |
 
 ## P7 — Cutover, legacy deletion, rename
