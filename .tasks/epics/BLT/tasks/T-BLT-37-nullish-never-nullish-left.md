@@ -82,3 +82,10 @@ Reproduced on `main` @ 7dfebe90 (scratch fixture, `extractTypeValid` + `moduleTe
 - Pre-review gate: `npx vitest run packages/translate` → exit 0, 148 files, 2809 tests passed (load 6.0 at start, 32.7 at end from other agents; no failures). Check-steps: none whose input the diff changes (unchanged reasoning from the previous entry).
 - Mutation re-run on the rebased tree: `neverNullish(expr.l.type, ctx)` early return disabled (`false &&`) → killed by `expr.test.ts` "emits ?? over a never-nullish left … (T-BLT-37)" and `nested-option.test.ts` "every row agrees with Node…" (3 failed); reverted (`git status` clean). The other two mutations of the previous entry were not re-run (no source or test change since).
 - Open: none.
+
+### 2026-12-10T20:16Z · wf39-impl-T-BLT-37 (continued by wf43-impl-T-BLT-37) · review → review
+- Continuation only (no reviewer findings to fix; the previous orchestrator session ended 2026-12-03 ~18:40). Claim kept (owner wf39-impl-T-BLT-37, claimed_at unchanged); no re-claim.
+- Rebase: not needed. `main` is still 000069ec and `git merge-base HEAD main` = 000069ec (the branch already sits on it). No code, test or fixture change; diff still the four in-`touches` files listed above.
+- Cheap gates re-run for a fresh review (load 0.64): `npx vitest run packages/translate/test/nested-option.test.ts packages/translate/test/expr.test.ts` → exit 0, 40 passed; `node scripts/check-plan.mjs` → exit 0; `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+- `pnpm check` exits 0: deferred to §9 step 5.
+- Open: none; ready for a fresh review.
