@@ -3,7 +3,7 @@ id: T-P2-112
 title: "Cold re-run of the type-decls.ts mutation area (T-P2-65) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf40-impl-T-P2-112
 claimed_at: 2026-12-03T06:52:02Z
 size: S
@@ -53,11 +53,11 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -76,3 +76,23 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ### 2026-12-03 · wf38-impl-T-P2-107 · created
 - Filed by T-P2-107 instruction 3 (PROTOCOL §6 step 5): T-P2-65's area is unverifiable (see Why and `.reports/tsl/mutation-audit/README.md`).
+
+### 2026-12-10T21:20Z · wf40-impl-T-P2-112 (continued by wf44-impl-T-P2-112) · in-progress → review
+- Continuation of the wf40 claim (owner and claimed_at unchanged). Rebased onto `main` 000069ec (two branch commits replayed cleanly). The branch adds one in-process test file, `packages/translate/test/mutation-type-decls-audit.test.ts` (18 tests, spawns no process), stating the emitter's rules through `translate()`; no `src`, config or fixture change.
+- Why the tests were needed: the first cold run at b48da412 (the claim head, before the new file; `.tmp/mutation-b48da412.json`, 87 min under load) scored standard 80.65, **strict 75.27** (Killed 210, Timeout 15 all time-based and unconfirmed, Survived 43, NoCoverage 11; 279 mutants) — below 80.
+- Kill check (instruction 4, by the previous session): 69 survivor/no-coverage/timeout mutants applied one at a time to `src/type-decls.ts` with the new file, source restored after each: 51 killed, 18 not (`.tmp/own-mutations-both.txt`).
+- **Cold acceptance run** at head `7a2b3da0ef71755b48f743c844fab8f7968d877e`: `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/type-decls.ts npx stryker run stryker.config.mjs`, `TSL_STRYKER_INCREMENTAL` unset, no `incremental.json`, detached; 17 min 56 s, exit 0, started at load 4.3 with 2 other Stryker runs on the machine (§14 cap respected). Report `.tmp/type-decls-mutation-7a2b3da0ef71755b48f743c844fab8f7968d877e.json` (worktree), sha256 `3127c6140ccf335b4af9cd2795e6f829ec7e74451fe6367f7afa9444746a0329`.
+  - standard **93.55**, strict full-denominator **93.55** (`fullDenominatorScore(report, { enumerated: plan })`: detected 261 / 279).
+  - Killed 261, Survived 15, NoCoverage 3, Ignored 0 (`ignoreStatic` is on; the file has no only-static mutant), RuntimeError 0, CompileError 0, Timeout 0 (Hit-limit 0, time-based 0), missing 0, extra 0, equivalent 0 (no register entry used).
+  - Remaining undetected (not needed for ≥ 80): NoCoverage 63:44, 107:45, 162:30; Survived 63:9, 107:21, 107:97, 146:15, 153:36, 155:57, 160:80, 161:18, 168:11, 197:5, 213:10, 217:5, 217:10, 217:24, 217:55.
+- Byte-equality: every `report.files` source (1) and `testFiles` entry (128) equals `git show 7a2b3da0ef71755b48f743c844fab8f7968d877e:<path>`: 129 equal, 0 mismatches.
+- Enumeration: `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/type-decls.ts --json` at `7a2b3da0ef71755b48f743c844fab8f7968d877e` (T-P2-94, dry run green, 2231 tests) → `.tmp/enum-7a2b3da0ef71755b48f743c844fab8f7968d877e.json` (sha256 `cc7141a5056805af57973f190f7db9309dfb71b516c4716bf655898aee8cb2ac`): 279 keys; report keys 279; only in enumeration 0, only in report 0 (sets equal).
+- Pre-review gate and cheap gates (at `7a2b3da0ef71755b48f743c844fab8f7968d877e`):
+  - `npx vitest run packages/translate` → exit 0, 149 files, 2826 tests passed (a run of the previous session at 18:34 failed in `tuples.test.ts`/`oracle.test.ts` with `no such file .../Fixpoint.olean`: a broken `.lake` copy; re-copied from the primary checkout, then green).
+  - `npx vitest run packages/translate/test/mutation-type-decls-audit.test.ts` → 18 passed.
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (`front hygiene: ok`); `node scripts/check-plan.mjs` → exit 0 (644 tasks valid; warnings only: stale trackers on a branch by design, V9 overlaps of other tasks).
+  - Check-steps: none applies (test-only diff: no refusal code, TSIR, translator output or Lean change). No generator output can change.
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty; `git diff --stat main...HEAD` → the task file and the new test file only (inside `touches`).
+- Implementer mutations: the diff adds no guard, branch, refusal or fallback (tests only); the kill check above is the mutation evidence.
+- `pnpm check` exits 0: deferred to §9 step 5 (or the merge train §9.1).
+- Open: the reviewer cites the cold run's commit and both scores (acceptance 3).
