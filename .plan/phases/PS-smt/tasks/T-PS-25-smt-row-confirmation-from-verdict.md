@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M
@@ -62,10 +62,10 @@ One of, decided and justified in the handoff:
 
 ## Acceptance criteria
 
-- [ ] the probe above: under option 1, `claimInvariants` on the forged document reports a violation naming the row; under option 2, INV-EL-011 states the limit and a CCR row records it
-- [ ] `npx vitest run packages/cli` → exit 0; a test in `claims.test.ts` pins the chosen behavior for a relabelled row
-- [ ] `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0
-- [ ] spec gates (`check-registries`, `check-links`, `check-ccr`) exit 0 if `spec/` changed
+- [x] the probe above: under option 1, `claimInvariants` on the forged document reports a violation naming the row; under option 2, INV-EL-011 states the limit and a CCR row records it
+- [x] `npx vitest run packages/cli` → exit 0; a test in `claims.test.ts` pins the chosen behavior for a relabelled row
+- [x] `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0
+- [x] spec gates (`check-registries`, `check-links`, `check-ccr`) exit 0 if `spec/` changed
 - [ ] `pnpm check` exits 0 (reviewer, §9 step 5)
 
 ## Out of scope
@@ -75,3 +75,22 @@ One of, decided and justified in the handoff:
 ## Handoff log
 
 <!-- Append-only. Use .plan/templates/HANDOFF-ENTRY.md. Newest entry last. -->
+
+### 2026-12-10T22:15Z · wf43-impl-T-PS-25 · in-progress → review
+- Did: **decision: option 2 (the limit stated)**, with the one place the limit lives made explicit in code. Justification: (a) option 1 cannot be checked: a returned `spec` replay is confirmed against the function's ensures clauses, which no `smt-analyze/4` (or `tsl-claims/0`) document carries; a recorded "violated clause" fact would be one more producer label the judge could not verify, so it would move the label, not remove it (the forger adds the fact with the word). (b) A row-format change is `smt-analyze/5`, which D-10 §8 excludes (its one further format change after `/3` is spent on `/4`; EL-COMP-010 rev 1.10, EL-COMP-013 rev 1.12 "D-08 does not allow [a format change] after the one smt-analyze/4 bump") and which would spread into `packages/smt/src/reify.ts`, `report.ts`, the BDD steps, `docs/cli.md` and spec 010, all outside touches. (c) The defence exists: check-step 90 with no argument re-runs verify/analyze/drt and never trusts a given document. Files: `packages/cli/src/claims.ts`: new `recordedConfirmation(row)` (the verdict word read as the replay's confirmation) with the limit in its doc comment, used by `analyzeViolations`, `rowEvidence` and `oracleReplay` in place of three inline `row.verdict === "REFUTED"`; no behaviour change. `spec/invariants.md` (EL-INV 1.14): INV-EL-011's "no level from a producer's own label" narrowed to that one exception, the limit stated in the statement (judges re-derive from recorded facts and cannot authenticate them; the relabel passes; what is still bound; the defence is step 90), Implication narrowed. `spec/components/013-tsl-report.md` (1.15): §7 "What a document alone CANNOT bind" gains (3). `spec/README.md` (1.284): CCR-EL-286 entry. Tests: `claims.test.ts` "a row relabelled unconfirmed -> REFUTED (T-PS-25)" (3 tests: the probe rows pass once re-summed; caught with the summary as recorded, with replayStatus failed, without result; combineClaims headlines REFUTED and fails); `report.test.ts` "T-PS-25: a relabelled smt row in ts-lean report" (real `runReport`: honest exit 0 / unconfirmed, relabelled exit 1 / REFUTED with the row's input and result, no `smt input:` reason; spec 013 §7 and INV-EL-011 name `recordedConfirmation` and the relabel, and the helper's source is pinned). `analyze.ts` not changed (in touches, not needed).
+- Acceptance:
+  - probe (task Why, in the worktree): `analyze --project fixtures/analyze-claims/tsconfig.json --lean-replay off` then the forge, `claimInvariants` → honest `[]`, forged `[]` (unchanged, as option 2 states); INV-EL-011 states the limit; CCR-EL-286 records it → ticked under option 2
+  - `npx vitest run packages/cli` → exit 0, 31 files, 867 passed (run before the type-only commit bea940bc; after it `claims.test.ts` 155 passed and `report.test.ts -t T-PS-25` 2 passed)
+  - `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, 6 passed
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 261 links OK; 280 registered, 280 cited)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 (a)/(b) path touched)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` exit 0 (645 valid; warnings: stale tracker on the branch by design, the spec/README.md append-only overlap); no generator's input changed (no TSIR, Lean, digest or census input), so no `--check` run; check-steps 71-76 not affected (no refusal code, TSIR, translator or Lean change).
+- Tree: a0ec9d0643a7570b28c4d9a33b0474a08b802544; base cc686189 (claim commit on main)
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Probes (implementer mutations): `recordedConfirmation` → `false` → killed (20 tests, e.g. claims.test "accepts a consistent document", report.test T-CLAIM-10 end to end); `rowEvidence` `confirmed: recordedConfirmation(row)` → `false` → killed (17, incl. claims.test "is headlined REFUTED by the combined report, whose verdict then fails"); `recordedConfirmation` → `row.verdict !== "unconfirmed"` → killed only by report.test "is the limit the spec states, naming the helper" (source pin); equivalent on every reachable input of `rowEvidence`/`analyzeViolations` (only REFUTED/unconfirmed rows reach them).
+- Regenerated artifacts: unchanged (none listed, none touched)
+- Flakes: none
+- Evidence: commits dffa43f2, 7af1efac, 062c89d2, bea940bc on tsl/T-PS-25-row-confirmation
+- Deviations: none from the task (option 2 is one of its two deliverables). `packages/cli/src/commands/analyze.ts` unchanged.
+- Open: none filed. If a later format change is ever allowed (a decision superseding D-10 §8), recording the violated clause would still need the judge to re-evaluate it against the TSIR spec to be more than a label.
+- Next: reviewer: §9 step 5 full gate; the ADR-EL-015 flip stays T-PS-EXIT's.
