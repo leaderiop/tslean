@@ -264,3 +264,15 @@ Route B (only for a hit where route A would add a seam D-05 forbids, with the ev
 - Files: `git diff --name-only main...HEAD` → 14 files, all inside `touches` as amended. Tracker diff vs `main`: empty.
 - Flakes: none. Deviations: `touches` amended (§6.3, above). Baseline-only: n/a (no full run in this round).
 - Next: the reviewer repeats steps 1-4 on the F5 diff and runs the full gate solo (§7 exception (a), `scripts/check-regeneration.mjs`). Active mutation tasks (T-P2-85..88, 111-115) may add test files that build scopes; re-run grep 1 on the final rebase.
+
+### 2026-12-10T20:15Z · wf37-impl-T-FLOW-37 · review (re-confirmed, continuation)
+- Continuation by wf43-impl-T-FLOW-37, acting as owner wf37-impl-T-FLOW-37 (no re-claim; owner and `claimed_at` unchanged). The previous orchestrator session ended 2026-12-03 ~18:40 with the branch at `review` (17:29Z entry). No new findings since then.
+- Rebase: `main` is still `000069ec` (`git merge-base --is-ancestor main HEAD` → true), so no rebase was needed. No code change in this entry.
+- Acceptance greps re-run on branch head `3412de77` (base `000069ec`):
+  - `rg -n "errName:|flows: \{ sites:" packages/translate/test` → exit 1, no match
+  - `rg -n "fresh: \(" packages/translate/test` → exit 1, no match
+  - T-OUT-EXIT pattern over `packages scripts` → exit 1, no match
+  - `rg -n "as unknown as DeclarationScope" packages` → exit 1, no match
+- Cheap gates: `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → "front hygiene: ok". `node scripts/check-plan.mjs` → exit 0, "644 tasks valid" (5 warnings, the same as the 17:29Z entry). `npx vitest run packages/translate/test/mutation-stmt-backward.test.ts packages/translate/test/declaration-scope.test.ts` → 2 files, 37 tests passed. The whole-suite run from the 17:29Z entry still holds because the tree has not changed.
+- `git diff --name-only main...HEAD` → 14 files, all inside `touches`. Tracker diff vs `main`: empty. `pnpm check`: deferred to §9 step 5 (the reviewer's solo run, §7 exception (a)).
+- Next: a fresh solo review runs steps 1-4 on the F5 diff and the full gate.
