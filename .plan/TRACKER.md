@@ -7,13 +7,13 @@
 | Status | Count |
 |---|---|
 | `todo` | 77 |
-| `claimed` | 12 |
+| `claimed` | 11 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
 | `done` | 293 |
-| `dropped` | 5 |
+| `dropped` | 6 |
 | **total** | **387** |
 
 Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
@@ -278,7 +278,7 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-103](phases/P2-translator/tasks/T-P2-103-vitest-runner-coverage-copy.md) | Stryker vitest-runner per-file coverage-copy fix (upstream or pnpm patch) so that isolate:false is possible, with identical mutant statuses | process | M |  | T-P2-102 |  | `done` | wf39-impl-T-P2-103 |
 | [T-P2-104](phases/P2-translator/tasks/T-P2-104-test-time-budget.md) | Per-test time budget guard in pnpm check for the in-process tests of tsir, front and translate | process | S |  | T-P2-102 |  | `done` | wf39-impl-T-P2-104 |
 | [T-P2-105](phases/P2-translator/tasks/T-P2-105-translate-tsir-json-fixtures.md) | TSIR-JSON test fixtures for translate (CONDITIONAL on T-P2-102 and a D-05 Decision 6 amendment), migrated in groups with identical mutant statuses | translate | L |  | T-P2-102 |  | `dropped` | wf41-impl-T-P2-105 |
-| [T-P2-106](phases/P2-translator/tasks/T-P2-106-front-lib-sourcefile-cache.md) | Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses | front | M |  | T-P2-102 |  | `claimed` | wf40-impl-T-P2-106 |
+| [T-P2-106](phases/P2-translator/tasks/T-P2-106-front-lib-sourcefile-cache.md) | Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses | front | M |  | T-P2-102 |  | `dropped` | wf40-impl-T-P2-106 |
 | [T-P2-107](phases/P2-translator/tasks/T-P2-107-mutation-done-area-audit.md) | Audit of done mutation areas: recompute the strict full-denominator score of tsir (T-P2-63), T-P2-65, T-P2-71, T-P2-73, and of T-P2-72/74/75/76 if they merge under their old acceptance | process | S |  | — |  | `done` | wf38-impl-T-P2-107 |
 | [T-P2-108](phases/P2-translator/tasks/T-P2-108-mutation-mainline-policy.md) | Main-line mutation enforcement over the ledger: red-package admission rule, staleness bound, attested phase exits and releases | process | L |  | T-P2-96, T-P2-99, T-P2-101, T-P2-102 |  | `todo` | — |
 | [T-P2-109](phases/P2-translator/tasks/T-P2-109-mutation-equivalence-register.md) | Committed equivalence register .plan/mutation-equivalents.json, keyed by mutant key, commit and enclosing-function source hash | process | M |  | T-P2-94 |  | `done` | wf38-impl-T-P2-109 |
@@ -467,4 +467,3 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | ID | Task | Status | Owner | Touches |
 |---|---|---|---|---|
 | [T-FLOW-37](../.tasks/epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) | `claimed` | wf37-impl-T-FLOW-37 | `packages/translate/test/convert.test.ts`, `packages/translate/test/alias-lens.test.ts`, `packages/translate/test/adapter-json.test.ts`, `packages/translate/test/names.test.ts`, `packages/translate/test/support/**`, `packages/translate/src/scope.ts`, `packages/translate/src/funs.ts`, `packages/translate/src/lean-names.ts`, `scripts/check-regeneration.mjs` |
-| [T-BLT-37](../.tasks/epics/BLT/tasks/T-BLT-37-nullish-never-nullish-left.md) | `x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it | `claimed` | wf39-impl-T-BLT-37 | `packages/translate/src/expr.ts`, `packages/translate/test/expr.test.ts`, `packages/translate/test/nested-option.test.ts`, `packages/translate/test/fixtures/nested-option/gaps/**` |
