@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -46,7 +46,7 @@ T-P0-52 lowers an assignment, `+=`/`-=`/`*=`/`/=`/`%=` and `++`/`--` whose value
 ## Acceptance criteria
 
 - [x] every admitted form has a real-Lean `#guard` row against a fresh Node run; every refused form a negative test
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -232,3 +232,8 @@ train: ready
 - baseline-only: n/a (no full check here; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T00:50Z · wf43-train-3 · review → done
+- Merge train §9.1 wf43-train-3 (carried T-P2-111, T-P0-61 in that order; stacked by cherry-pick on main 0f368d9b; R4: no carried task lists a D-11 regenerated artifact, nothing regenerated).
+- full gate: train wf43-train-3, `pnpm check` on the stack top 8dc6f6c7 → exit 0, "run-check: all steps passed"; vitest 440 files passed, 14984 tests passed, 3 failed = the 3 known-baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); load at start 4.27, peak 1-min about 32 during the run. `main` did not move during the gate.
+- The `pnpm check` exits 0 acceptance line is ticked from that run. Status done; merged --ff-only by the train.
