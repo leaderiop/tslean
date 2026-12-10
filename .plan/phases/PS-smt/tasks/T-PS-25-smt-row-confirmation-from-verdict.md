@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: review
+status: in-progress
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M
@@ -136,3 +136,18 @@ One of, decided and justified in the handoff:
 - Deviations: none; all files within touches; `analyze.ts` unchanged.
 - Open: the `--bench` entries (`benchViolations`) still count a REFUTED `spec` entry without re-deriving `thrown`/`no-fail` confirmation; the bench is outside `tsl-claims/0` (EL-COMP-013 §7, CCR-EL-238) and not named by the findings, so not changed here.
 - Next: reviewer: §9 step 5 full gate.
+
+### 2026-12-11T00:10Z · wf43-rev-T-PS-25 · review → in-progress
+- Verdict: **changes requested** (second review, at c804dd19, base cc686189).
+- Re-ran: `npx vitest run packages/cli` → exit 0 (31 files, 876 passed); `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0 (6 passed); spec gates → exit 0 (280 registered, 280 cited); `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `check-plan.mjs` exit 0; tracker diff on the branch empty. Load 7.7.
+- Finding (reviewer probe, end to end): the re-derivation treats `-0` as "not a safe integer", but `reify.ts` (l. 832) uses `Number.isSafeInteger(result)`, which is `true` for `-0`, so a `no-fail` replay returning `-0` is honestly **unconfirmed** and recorded as `result.actual: {"negZero": true}`. `isSafeIntegerValue` returns `false` for `{negZero}`, so `claimInvariants` now refuses the honest document. Reproduction (throwaway, `.tmp/nz/nz.ts` with the analyze-claims tsconfig):
+  ```ts
+  //@ ensures true
+  export const negDiff = (x: number): number => (x === x && x - x === 0 && x < 2 && x > -2) ? -((x * x) - (x * x)) : 0
+  ```
+  `analyze --project .tmp/nz/tsconfig.json --lean-replay off` on the branch → exit 1, `ts-lean internal error: invalid smt-analyze/4: functions[1]: unconfirmed but its replay facts re-derive a confirmation (a no-fail replay returned {"negZero":true}, not a safe integer); summary.refuted: recorded 0, re-judged 1; …` (twice, deterministic). The same run with main's `claims.ts` → exit 0, row `unconfirmed`, reason "the real result 0 is a safe integer", `result.actual: {"negZero": true}`. So the change makes `ts-lean analyze` crash on an honest run. The error is in my first review's F1 text (it listed `{negZero}` among the unsafe values); the implementer followed it, and the test pins the wrong side.
+- [ ] F4: `isSafeIntegerValue` (`packages/cli/src/claims.ts`) must accept `{negZero: true}` (exactly that single key and payload) as a safe integer, mirroring `Number.isSafeInteger(-0) === true` in `reify.ts`. Move `{ negZero: true }` from `UNSAFE` to the safe list in `claims.test.ts` ("a safe integer: unconfirmed passes, REFUTED is named"), keep `{int:"1", negZero:true}` unsafe, and add a regression test with the honest row shape above (`query: "no-fail"`, `replayStatus: "ok"`, `result.actual: {negZero: true}`, `unconfirmed`, reason "… the real result 0 is a safe integer …") → `claimInvariants` gives `[]`. Better still, pin the agreement with the producer: a test that runs reify's decision (or `Number.isSafeInteger`) on the decoded value for each listed value (e.g. via `@ts-lean/tsir` `fromJson`/decode) so the two predicates cannot drift again.
+- [ ] F5: fix the parenthetical "(`result.actual` is not an `{int}` within ±(2^53 − 1))" in INV-EL-011 (`spec/invariants.md` ~l. 187), EL-COMP-013 §7 (3) (~l. 547), the CCR-EL-286 entry (`spec/README.md`, "an `{int}` within ±(2^53 − 1)") and the helper's doc comment to include `{negZero}` (negative zero is a safe integer); add one line to the CCR-EL-286 entry recording this correction; update the `report.test.ts` text pin if it quotes the phrase.
+- [ ] F6 (after F4/F5): pre-review gate again (`npx vitest run packages/cli`, the features steps test, spec gates, cheap gates), and the implementer mutation for the new branch (`{negZero}` accepted → removed → killing test). Re-run the reproduction above and record exit 0.
+- Not a finding: F1-F3 otherwise address the first review: probes A and B are named, the thrown case, the int bound, `result.actual` presence and the fallback are pinned; the `--bench` open item is outside `tsl-claims/0` and outside the findings, acceptable as noted. The task probe still gives `[]` for the `spec` relabel (the stated limit).
+- Baseline-only: n/a (no full check; the review stopped before §9 step 5).
