@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -20,6 +20,7 @@ touches:
   - "packages/front/test/hardening.test.ts"
   - "packages/translate/test/fixtures/loops/input.ts"
   - "packages/translate/test/loops.test.ts"
+  - "lean/TsLean/Examples/EmittedLoops.lean"
   - "spec/components/008-tsl-diagnostics.md"
   - "spec/README.md"
 kpis: [TSL-C1]
@@ -200,3 +201,20 @@ train: ready
   - [ ] Add `53-loop-examples` (and 52 if the Lean file changes) to the pre-review gate list in the handoff; it is a check-step whose input this diff changes.
 - Steps after 53 were not reached (the gate aborts on the first failed step). Load at bisect: 5.59 8.76 11.38.
 - No main-side failure: the prefix without this task passes step 53.
+
+### 2026-12-10T22:45Z · wf39-impl-T-P0-61 (continued by wf43-impl-T-P0-61) · in-progress → review
+- Did (merge-train bounce, check-step 53): rebased onto `main` 7993f0ba (one conflict, `spec/README.md` append-only Change History: T-P3-17's CCR-EL-285 took revision 1.284, so this task's CCR-EL-283 entry is now revision 1.285 on top; no other conflict). Regenerated `lean/TsLean/Examples/EmittedLoops.lean` with `node --experimental-strip-types scripts/gen-loop-examples.mjs` (the first option of the train's finding: the new loops-fixture rows are this task's Node-vs-Lean acceptance and the generator exists to keep the emitted examples in step with that fixture).
+- Touches amended (§6.3): `lean/TsLean/Examples/EmittedLoops.lean` (generated from `packages/translate/test/fixtures/loops/input.ts`, which this task changes; not in the D-11 class, so not caught by R1). No claimed/in-progress/review task touches it (grep of both roots at amendment); `node scripts/check-plan.mjs` → 645 valid, no new warning.
+- Regeneration content: 23 new `def`s (the new fixture rows), none removed; all 470 deleted lines are fresh-name counter renumbering only (`git diff` of the file with `_[0-9]+` normalised: 0 removed lines without an identical added line). `lean/TsLean/Examples/EmittedLoopProofs.lean` is unchanged and still builds. Two new `unusedVariables` linter warnings (the `k` local of `optKeyNullishAssign`/`optKeyOrAssign`, emitted as written in the fixture) are warnings, not errors.
+- Acceptance:
+  - `npx vitest run packages/front` → exit 0, 120 files, 7700 passed
+  - `npx vitest run packages/translate` → exit 0, 150 files, 2855 passed (includes `loops.test.ts`, real Lean vs fresh Node, and `discarded-expression-statement.test.ts`, which reads the generator)
+  - `pnpm check` exits 0 → deferred to §9 step 5
+- Pre-review gate (one command per step, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`): exit 0 for each of 52-lake-tslean-examples (builds `TsLean.Examples` incl. `EmittedLoopProofs`, axiom audit clean), 53-loop-examples (byte-identical regeneration + the Node checks of every proved statement), 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus. Before the regeneration, 53 failed on the rebased tree exactly as the train reported.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (645 valid, 2 warnings: stale tracker on the branch, append-only `spec/README.md` overlap with T-PS-25); `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 138 byte-identical; `gen-loop-examples.mjs --check` → exit 0; `node scripts/check-lean-axioms.mjs TsLean.Examples` → clean; spec `check-registries && check-links && check-ccr` → exit 0.
+- Determinism: `gen-loop-examples.mjs` run twice → byte-identical (`cmp`).
+- Implementer mutations: no guard, branch, refusal or fallback added or changed in this round (a regenerated file and a touches line); the step-53 staleness check itself is the guard, and it failed before the regeneration (shown above).
+- Note for the reviewer: an existing file under `lean/TsLean/**` now changes; §9's DRT-mutation exception does not apply (this task's acceptance has no `drt-mutation.mjs` run).
+- Load: 1-min 7–11 throughout.
+- baseline-only: n/a (no implementer full check, §7).
+- Open: none. Next: reviewer §9 / merge train (add 52 and 53 to the gate list).
