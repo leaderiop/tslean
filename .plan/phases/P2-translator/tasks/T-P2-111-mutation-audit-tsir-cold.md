@@ -135,3 +135,20 @@ train: ready
 - Regenerated artifacts: none listed, none changed.
 - Flakes: none.
 - Next: reviewer: repeat §9 steps 1 to 4 on the rebased head (diff is this file only), pre-merge gate, then `train: ready` for the next train.
+
+### 2026-12-10T22:33Z · wf43-rev-T-P2-111 · review → review (approved (train))
+- Verdict: **approved (train)** for the rebased head d882a423 on main 1a0e995f (re-review after train wf43-train-2's reboard bounce). Independent of the implementer's log; every check below re-run by the reviewer.
+- Finding check: [x] reboard. `git merge-base HEAD main` = `git rev-parse main` = 1a0e995f, so the branch sits at main's tip; no code or test change was needed, and none was made.
+- §9 step 1: `git diff --name-only main...HEAD` → only this task file (inside touches); tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations: none claimed; the "no new Stryker run" choice is accepted because the run's inputs are unchanged (below).
+- Acceptance (re-run on d882a423):
+  - run inputs: `git diff --stat c0e7fe51 HEAD -- packages/tsir 'stryker.config*' pnpm-lock.yaml package.json vitest.config.ts .plan/mutation-equivalents.json scripts/mutation-enumerate.mjs` → empty. Cold-run log `.tmp/stryker2.log`: 0 "incremental" matches, `Done in 51 minutes and 34 seconds`, `.tmp/stryker2.exit` = 0. Report `.tmp/tsir-cold-c0e7fe51.json` sha256 dc5f50f7e2e37b05ca953f62f8f15df40c3af315b2e22173084bc78c829bdcb1.
+  - cold run commit c0e7fe51 and both scores, recomputed by the reviewer's script (`fullDenominatorScore`, reviewer enumeration of 8,098 keys, register from `git show HEAD:.plan/mutation-equivalents.json` = []): standard **87.05** (6,902/7,929), strict **85.18** (6,898/8,098) ≥ 80; Killed 6,876, Survived 711, NoCoverage 316, Ignored 0, CompileError 0, RuntimeError 169, Timeout 26 = 22 Hit-limit + 4 time-based (flows.ts 689:9, flows.ts 697:7, groups.ts 66:5, decls.ts 44:9); missing 0, extra 0, equivalent 0.
+  - byte-equality against `git show HEAD:<path>` (d882a423): `files` 28/28 and `testFiles` 30/30 equal, 0 mismatches.
+  - `npx vitest run packages/tsir` → 31 files, 1,919 passed (load 6.09).
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' | wc -c` → 0.
+- §9 step 3 probes: no implementation or test changed, so nothing to mutate. The independent probes are the re-score and the byte-equality check above.
+- Cheap gates / pre-merge gate (rebased tree): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` exit 0 (645 tasks valid, 4 warnings: a stale tracker on a branch, by design, and spec/README.md overlaps among T-P0-61, T-P3-17 and T-PS-25, which are not this task). No package source or check-step input touched.
+- Regenerated artifacts (R4): none listed, none changed.
+- Full gate: left to the next train (§9.1). Not a §7 (a)/(b) diff, not an exit task, priority normal. The `pnpm check` line stays unticked for the train.
+- Baseline-only: n/a (no full check run here).
+train: ready
