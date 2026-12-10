@@ -55,7 +55,7 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 - [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
 - [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -98,3 +98,22 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - Head note: the run is at 2f551e13; the commit adding this entry changes only this task file, so every report source and test file is also byte-equal at the branch head.
 - `pnpm check` exits 0: deferred to §9 step 5 (or the §9.1 train).
 - Open: none. Reviewer: cite the cold run's commit and both scores (re-run or confirm sources equal the head).
+
+### 2026-12-10T22:45Z · wf44-rev-T-P2-113 · review → review (approved (train))
+- §9 step 1: `git diff --stat main...HEAD` → only this task file; tracker diff (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md`) empty; `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` empty. No src change, no regenerated artifact, no new test file (instruction 4 not triggered). Deviation "survivors not killed" accepted: the task's Deliverables and Instruction 4 scope new kill tests to a strict score below 80, and the independently recomputed strict score is 89.51. Not a §7 (a)/(b) diff, not an exit task: merge train applies.
+- §9 step 2 (acceptance, not trusting the implementer's log; reviewer scripts in the private scratch dir):
+  - Cold run cited: commit `2f551e134cb3dc8c53088b1aed82d446168e3001` (pre-rebase head; the rebase onto main @ 1497fc68 changed only plan files), report `.tmp/mutation-run3.json` sha256 `aa1d9c3fa5c1ed065fde653883e7013f043e23dc4b92acd7593525648964a817` (re-hashed). Log `.tmp/stryker-run3.log`: "Found 1 of 3614 file(s) to be mutated", 3,108 mutants instrumented, dry run green, no incremental line, exit file 0; `stryker.config.mjs` sets `incremental` only when `TSL_STRYKER_INCREMENTAL=1`. Not re-run: the sources were confirmed equal to the head instead (allowed by the acceptance line).
+  - Re-scored with `fullDenominatorScore(report, { enumerated, register: .plan/mutation-equivalents.json entries (empty) })` from `stryker.config.gate.mjs`: **standard 90.65** (2,782/3,069), **strict 89.51** (2,782/3,108); Killed 2,780 · Survived 259 · NoCoverage 28 · Ignored 39 (all `Static mutant (and "ignoreStatic" was enabled)`) · RuntimeError 0 · CompileError 0 · Timeout 2 (Hit limit 2: `(901/900)`, `(11001/11000)`; time-based 0); missing 0, extra 0, equivalent 0. ≥ 80: yes.
+  - Source equality: 1 `files` + 128 `testFiles` sources vs `git show <rev>:<path>` at 2f551e13, at the pre-rebase head c3c01d7f and at the rebased head 35f59eee → 129 equal, 0 differ, 0 missing each time.
+  - Enumeration re-run independently at the rebased head: `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/model-run.ts node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/model-run.ts --json > .tmp/rev-enum.json` → exit 0 (dry run green, 2,240 tests), sha256 `5d6481c6ab74a6985c9a36b86b8f8bffb40f7cc03e3f3aac77d9d3dc7c58838b`, byte-identical to the implementer's `.tmp/enum-run3.json`; 3,108 keys, equal to the report's `mutantKey` set.
+  - `npx vitest run packages/translate` (rebased tree) → exit 0, 148 files, 2,808 tests passed.
+- §9 step 3 (independent probes; no new implementation or tests to mutate, so the probes check that the report matches the code): mutants chosen by sha256("T-P2-113"+id), applied alone to `model-run.ts` and restored with `git checkout`:
+  - #1460 (Killed) StringLiteral `"loop"` → `""` at 607:12 → `mutation-model-run-stmts.test.ts` fails 1 ("a labelled for…of left by a jump of a nested loop is a Loop.run…"), as the report's killedBy says.
+  - #1959 (Killed) `case "eq": return strictEq(a, b)` → `case "eq":` at 931 → `mutation-model-run-numbers.test.ts` 12 failed.
+  - #251 (Survived) `a.k === "frac"` → `true` at 180:8 → its 3 covering files (constant-initialiser-17, model-run, mutation-model-run-numbers) 243 passed: survives, agreeing with the report.
+  - Worktree clean after the probes.
+- §9 step 4 cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 645 tasks valid (4 warnings: stale tracker on a branch by design, pre-existing active-touch overlaps T-P0-61/T-P3-17/T-P6-33). No generator output and no check-step input can change (no src, TSIR, corpus or Lean diff), so no check-step module and no `--check` generator applies.
+- §9 step 5 (train): rebased onto main @ 1497fc68 (head 35f59eee before this entry); R4: the task lists no regenerated artifact, nothing to regenerate; pre-merge gate = the translate suite + cheap gates above, all green. Load at entry: 35.85 30.81 29.66.
+- `pnpm check` exits 0: left to the §9.1 merge train.
+- Verdict: approved (train). baseline-only: n/a (no full run by the reviewer).
+- train: ready
