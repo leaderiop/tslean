@@ -285,7 +285,9 @@ const rate = (n, d) => (d === 0 ? 0 : Number((n / d).toFixed(4)))
  * again verify's own way (`reportDeclarations`: its manifest and rows). Both
  * go through the one `tslC3`; `verifyAgrees` is false when the two differ,
  * and the census then fails (every count but `reexports`, which verify's
- * TSIR never lists). `tslC3: null` when verify was not run.
+ * TSIR never lists). The `verify: TSL-C3` line the tool printed must also be
+ * the census's count, word for word (`verifyPrinted` holds it when it is not).
+ * `tslC3: null` when verify was not run.
  */
 export function endToEndOf(lib) {
   if (lib.verify === undefined || lib.verify === null) return { tslC3: null, verifyAgrees: null }
@@ -293,8 +295,13 @@ export function endToEndOf(lib) {
   const verify = tslC3(reportDeclarations(lib.verify.manifest, lib.verify.declarations))
   // Re-exports are outside the denominator and verify's TSIR never lists them: every other count must match.
   const counted = ({ reexports: _reexports, ...rest }) => JSON.stringify(rest)
-  const agrees = counted(census) === counted(verify)
-  return { tslC3: census, verifyAgrees: agrees, ...(agrees ? {} : { verifyTslC3: verify }) }
+  const countsAgree = counted(census) === counted(verify)
+  // The number the tool itself prints (its `verify: TSL-C3` stdout line) must be the census's count too:
+  // recounting verify's way from its files on disk alone never sees what `ts-lean verify` reports.
+  const printed = typeof lib.verify.printed === "string" ? lib.verify.printed : null
+  const printedAgrees = printed === `verify: ${tslC3Line(census)}`
+  const agrees = countsAgree && printedAgrees
+  return { tslC3: census, verifyAgrees: agrees, ...(countsAgree ? {} : { verifyTslC3: verify }), ...(printedAgrees ? {} : { verifyPrinted: printed }) }
 }
 
 /**
@@ -307,8 +314,9 @@ export function endToEndOf(lib) {
  *   outcomes: readonly {decl: string, status: string, codes: readonly string[], span: {file: string, start: number, end: number}}[],
  *   diagnostics: readonly {code: string, category: string, message: string, span: {file: string, start: number}}[],
  *   translation: readonly {id: string, kind: string, status: "emitted" | "refused", code?: string, detail?: string}[] | null,
- *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[]} | null,
- *                                       // `ts-lean verify --project` on the library: its TSIR manifest and report rows (null: not run)
+ *   verify?: {manifest: {refused: {decl: string}[], typeSpans: {decl: string}[]}, declarations: {id: string, extraction: {status: string}, translation: {status: string}, build: string}[], printed: string | null} | null,
+ *                                       // `ts-lean verify --project` on the library: its TSIR manifest, report rows and the
+ *                                       // `verify: TSL-C3` line it printed (null: none) (verify null: not run)
  * }[]} libraries
  */
 function measureLibraries(libraries) {
@@ -592,7 +600,10 @@ export function censusViolations(census) {
   for (const l of census.libraries) {
     if (l.problem !== null) continue
     if (l.tslC3 === null) out.push(`${l.name}: TSL-C3 not measured end to end (ts-lean verify --project produced no report)`)
-    else if (l.verifyAgrees !== true) out.push(`${l.name}: the census counts TSL-C3 ${l.tslC3.endToEnd}/${l.tslC3.declarations} and ts-lean verify ${l.verifyTslC3?.endToEnd}/${l.verifyTslC3?.declarations}: the one definition must give one number (H-15)`)
+    else if (l.verifyAgrees !== true) {
+      if (l.verifyTslC3 !== undefined) out.push(`${l.name}: the census counts TSL-C3 ${l.tslC3.endToEnd}/${l.tslC3.declarations} and ts-lean verify ${l.verifyTslC3.endToEnd}/${l.verifyTslC3.declarations}: the one definition must give one number (H-15)`)
+      if (l.verifyPrinted !== undefined) out.push(`${l.name}: ts-lean verify prints ${l.verifyPrinted === null ? "no TSL-C3 line" : JSON.stringify(l.verifyPrinted)}, but the census counts ${JSON.stringify(`verify: ${tslC3Line(l.tslC3)}`)}: the one definition must give one number (H-15)`)
+    }
   }
   return out
 }

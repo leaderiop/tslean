@@ -301,6 +301,26 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
     expect(readFileSync(join(out, "b.json"), "utf8")).toBe(text)
   }, 900000)
 
+  it("prints TSL-C3 (H-15) from its own manifest: a front-end refusal and a type-only alias are in the denominator, a synthesized type is not (T-P6-33)", async () => {
+    // The census holds this printed line to its own count (scripts/lib/census-generality.mjs endToEndOf); here the
+    // expected line depends on manifest.refused (`re`) and manifest.typeSpans (`Pair`), never on the value rows alone.
+    const project = tsProject({ "index.ts": `${DOUBLE}export type Pair = { readonly a: number; readonly b: number }\nexport function sum(p: Pair): number {\n  return p.a + p.b\n}\nexport const re = /a+/\n` })
+    const out = tempDir("tsl-verify-out-")
+    const real = processToolchain(resolveLake())
+    checkToolchainVersion(real, REPO)
+    const r = await verifyInProcess(["--gate", "--root", REPO, "--project", join(project, "tsconfig.json"), "--workspace", join(out, "ws"), "--report", join(out, "a.json")], real)
+    const line = r.stdout.split("\n").find((l) => l.startsWith("verify: TSL-C3"))
+    expect(line, r.stdout).toBe("verify: TSL-C3 (H-15): 2/4 declarations end to end (50.00 %): extracted, translated and Lean-typechecked, re-exports out of the denominator; values 2/3 (2 extracted, 2 translated; 1 refused by the front end, 0 by the translator); type-only 0/1 end to end (0 translated), 0 type declarations refused")
+    // The translator's structure for `Pair` is a translated `t:` row of its own name, with no type span: not counted.
+    const report = JSON.parse(readFileSync(join(out, "a.json"), "utf8")) as Report
+    const typeRows = report.declarations.filter((d) => d.id.startsWith("t:") && d.translation.status === "translated")
+    expect(typeRows.length, JSON.stringify(report.declarations.map((d) => d.id))).toBe(1)
+    expect(typeRows.map((d) => d.id)).not.toContain("t:index.ts#Pair")
+    const manifest = JSON.parse(readFileSync(join(out, "ws/tsir/manifest.json"), "utf8")) as { refused: { decl: string }[]; typeSpans: { decl: string }[] }
+    expect(manifest.refused.map((d) => d.decl)).toEqual(["v:index.ts#re"])
+    expect(manifest.typeSpans.map((d) => d.decl)).toEqual(["t:index.ts#Pair"])
+  }, 900000)
+
   it("an ill-typed project is refused: exit 2, the TSL-E001 diagnostic at its TypeScript location, nothing translated", () => {
     const project = tsProject({ "index.ts": `${DOUBLE}export const broken: number = "not a number"\n` })
     const out = tempDir("tsl-verify-out-")

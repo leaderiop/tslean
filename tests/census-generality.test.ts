@@ -20,6 +20,7 @@ import {
   tscErrorCount,
   typeInputOf,
 } from "../scripts/lib/census-generality.mjs"
+import { reportDeclarations, tslC3, tslC3Line } from "../packages/cli/src/tsl-c3.ts"
 
 /** T-P6-02: the pure half of `tsl-census.mjs --corpus generality` (grouping by
  * code then construct, the idiom/consequence classes, the ranking, determinism). */
@@ -39,7 +40,9 @@ type Translated = { id: string; status: string }
  * What `ts-lean verify --project` reports for a library whose build passes
  * (T-P6-33): a row per refused outcome and per extracted value, a row per
  * type-only declaration the translator saw, each translated declaration built.
- * `extraRows` adds rows of verify's own (a synthesized type).
+ * `extraRows` adds rows of verify's own (a synthesized type). `printed` is the
+ * `verify: TSL-C3` line a correct `ts-lean verify` prints for that manifest and
+ * those rows (a getter, so a test that edits them keeps it in step).
  */
 function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated[], extraRows: object[] = []) {
   const tr = new Map(translation.map((t) => [t.id, t.status]))
@@ -57,6 +60,9 @@ function verifyOf(outcomes: readonly Outcome[], translation: readonly Translated
       ...outcomes.filter((o) => o.status === "typeOnly" && tr.has(o.decl)).map((o) => row(o.decl, "extracted", tr.get(o.decl))),
       ...extraRows,
     ],
+    get printed(): string | null {
+      return `verify: ${tslC3Line(tslC3(reportDeclarations(this.manifest, this.declarations)))}`
+    },
   }
 }
 
@@ -431,7 +437,8 @@ describe("TSL-C3 counting definition (H-15)", () => {
     v.manifest.refused.push({ decl: "v:h.ts#ghost" })
     const doc = one(v)
     expect(doc.libraries[0]).toMatchObject({ verifyAgrees: false, tslC3: { declarations: 6 }, verifyTslC3: { declarations: 7 } })
-    expect(censusViolations(doc)).toEqual(["h@1: the census counts TSL-C3 3/6 and ts-lean verify 3/7: the one definition must give one number (H-15)"])
+    // A verify that counts its own way also prints that count: the printed line is a second violation.
+    expect(censusViolations(doc)).toEqual(["h@1: the census counts TSL-C3 3/6 and ts-lean verify 3/7: the one definition must give one number (H-15)", expect.stringMatching(/^h@1: ts-lean verify prints "verify: TSL-C3 \(H-15\): 3\/7 declarations/)])
     const unverified = one(null)
     expect(unverified.libraries[0]).toMatchObject({ tslC3: null, verifyAgrees: null })
     expect(unverified.summary).toMatchObject({ tslC3: null, endToEndLibraries: 0 })
@@ -449,7 +456,26 @@ describe("TSL-C3 counting definition (H-15)", () => {
       tslC3: { declarations: 6, endToEnd: 3, values: { frontRefused: 1 }, types: { refused: 1 } },
       verifyTslC3: { declarations: 6, endToEnd: 3, values: { frontRefused: 2 }, types: { refused: 0 } },
     })
-    expect(censusViolations(doc)).toEqual(["h@1: the census counts TSL-C3 3/6 and ts-lean verify 3/6: the one definition must give one number (H-15)"])
+    // A verify that counts its own way also prints that count: the printed line is a second violation.
+    expect(censusViolations(doc)).toEqual(["h@1: the census counts TSL-C3 3/6 and ts-lean verify 3/6: the one definition must give one number (H-15)", expect.stringMatching(/^h@1: ts-lean verify prints "verify: TSL-C3 \(H-15\): 3\/6 declarations/)])
+  })
+
+  it("fails the census when the TSL-C3 line ts-lean verify printed is not the census's count, or is missing (the tool, not its files)", () => {
+    const v = verifyOf(outcomes, translation)
+    const expected = "verify: TSL-C3 (H-15): 3/6 declarations end to end (50.00 %): extracted, translated and Lean-typechecked, re-exports out of the denominator; values 2/3 (2 extracted, 2 translated; 1 refused by the front end, 0 by the translator); type-only 1/2 end to end (1 translated), 1 type declarations refused"
+    expect(v.printed).toBe(expected)
+    expect(one(v).libraries[0]).toMatchObject({ verifyAgrees: true })
+    expect(one(v).libraries[0]).not.toHaveProperty("verifyPrinted")
+    // What verify prints when it counts with an empty manifest (no refusals, no type spans): its files on disk still agree.
+    const emptyManifest = `verify: ${tslC3Line(tslC3(reportDeclarations({ refused: [], typeSpans: [] }, v.declarations)))}`
+    expect(emptyManifest).toContain("TSL-C3 (H-15): 2/2 declarations")
+    const lying = one({ ...v, printed: emptyManifest })
+    expect(lying.libraries[0]).toMatchObject({ verifyAgrees: false, verifyPrinted: emptyManifest, tslC3: { declarations: 6, endToEnd: 3 } })
+    expect(lying.libraries[0]).not.toHaveProperty("verifyTslC3")
+    expect(censusViolations(lying)).toEqual([`h@1: ts-lean verify prints ${JSON.stringify(emptyManifest)}, but the census counts ${JSON.stringify(expected)}: the one definition must give one number (H-15)`])
+    const silent = one({ ...v, printed: null })
+    expect(silent.libraries[0]).toMatchObject({ verifyAgrees: false, verifyPrinted: null })
+    expect(censusViolations(silent)).toEqual([`h@1: ts-lean verify prints no TSL-C3 line, but the census counts ${JSON.stringify(expected)}: the one definition must give one number (H-15)`])
   })
 
   it("sums numerators and denominators over the scored libraries, never averages their rates", () => {

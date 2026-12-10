@@ -48,8 +48,8 @@ const EXTRACT_TIMEOUT_MS = 600_000
 const VERIFY_TIMEOUT_MS = 1_200_000
 
 /**
- * `ts-lean verify --project` on one library (I/O; T-P6-33): its report rows and
- * TSIR manifest, or `null` when it wrote no report (exit 2: the project is
+ * `ts-lean verify --project` on one library (I/O; T-P6-33): its report rows,
+ * TSIR manifest and printed `verify: TSL-C3` line, or `null` when it wrote no report (exit 2: the project is
  * refused, or no Lean toolchain). Exit 1 (a step failed) still has a report:
  * its rows say how far each declaration went.
  */
@@ -75,6 +75,8 @@ function verifyLibrary(repoRoot, name, project, scratch) {
   return {
     manifest: { refused: manifest.refused.map((r) => ({ decl: r.decl })), typeSpans: manifest.typeSpans.map((t) => ({ decl: t.decl })) },
     declarations: declarations.map((d) => ({ id: d.id, extraction: { status: d.extraction.status }, translation: { status: d.translation.status }, build: d.build })),
+    // The TSL-C3 line the tool printed: the pure half holds it to the census's own count (H-15).
+    printed: line ?? null,
   }
 }
 
