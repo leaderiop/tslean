@@ -302,7 +302,7 @@ describe("ts-lean verify --project: any project, in a generated Lake workspace (
   }, 900000)
 
   it("prints TSL-C3 (H-15) from its own manifest: a front-end refusal and a type-only alias are in the denominator, a synthesized type is not (T-P6-33)", async () => {
-    // The census holds this printed line to its own count (scripts/lib/census-generality.mjs endToEndOf); here the
+    // The generality census holds this printed line to its own count (its endToEndOf); here the
     // expected line depends on manifest.refused (`re`) and manifest.typeSpans (`Pair`), never on the value rows alone.
     const project = tsProject({ "index.ts": `${DOUBLE}export type Pair = { readonly a: number; readonly b: number }\nexport function sum(p: Pair): number {\n  return p.a + p.b\n}\nexport const re = /a+/\n` })
     const out = tempDir("tsl-verify-out-")

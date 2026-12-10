@@ -3,7 +3,7 @@ id: T-P6-33
 title: "H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move"
 phase: P6
 lane: evidence
-status: in-progress
+status: review
 owner: wf39-impl-T-P6-33
 claimed_at: 2026-12-03T06:45:08Z
 size: M
@@ -29,7 +29,7 @@ ccr: null
 
 # T-P6-33 — TSL-C3 counting definition (H-15)
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** evidence · **Priority:** critical-path (the P6 exit gate is measured with it) · Human gate: **H-15** (Resolved 2026-12-01: TSL-C3 ≥ 60 % stays a hard P6 exit gate; this task writes the counting definition the ruling asks for)
+> **Status:** `review` · **Size:** M · **Lane:** evidence · **Priority:** critical-path (the P6 exit gate is measured with it) · Human gate: **H-15** (Resolved 2026-12-01: TSL-C3 ≥ 60 % stays a hard P6 exit gate; this task writes the counting definition the ruling asks for)
 > **Depends on:** [T-P6-29](T-P6-29-census-controls-and-type-input.md) (the scored/controls split and the re-measured D-13 corpus)
 > **Filed by:** wf17-plan-H14 (H-15; H-14 plan change 12).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -200,3 +200,34 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
 - Findings (to fix before the next review):
   - [ ] **F1 (blocking, Q1):** tie the number `ts-lean verify` prints to the census's count, so that Q1 fails a gate. Recommended: `verifyLibrary` in `scripts/tsl-census-generality.mjs` already captures verify's `verify: TSL-C3` stdout line. Pass it to the pure half, and in `endToEndOf`/`censusViolations` require it to equal `` `verify: ${tslC3Line(census count)}` ``. A missing or different line is a census violation, and a unit test covers it. Also, or alternatively, give the verify.test.ts "a well-typed project" test, or a new `--project` test, a front-end refusal and an exported type alias. Its expected `TSL-C3` line then depends on `manifest.refused` and `manifest.typeSpans`. Re-apply Q1 and record the killing test or tests.
 - Next review: repeat steps 1-4 for the new diff, re-apply Q1, then (solo, §7 (a)) rebase, R4 (census `--check`), one full `pnpm check`, merge.
+
+### 2026-12-10T22:30Z · wf39-impl-T-P6-33 (continued by wf43-impl-T-P6-33) · in-progress → review
+- Owner and `claimed_at` unchanged; no re-claim. The branch was already on main `000069ec` (no rebase needed). The previous agent's uncommitted F1 work was kept after inspection; one unreachable fallback (a third, generic violation line in `censusViolations` when `verifyAgrees` is false but neither `verifyTslC3` nor `verifyPrinted` is set, impossible by construction of `endToEndOf`) was removed.
+- Did (F1, commit `b8e309c1` + this one):
+  - `scripts/tsl-census-generality.mjs` `verifyLibrary` passes the `verify: TSL-C3` stdout line that `ts-lean verify` printed (`printed`, `null` when none) to the pure half.
+  - `scripts/lib/census-generality.mjs` `endToEndOf` requires that line to equal `` `verify: ${tslC3Line(census count)}` `` word for word; otherwise `verifyAgrees: false` and `verifyPrinted` holds the printed line (or `null`). `censusViolations` reports it ("ts-lean verify prints …, but the census counts …" / "prints no TSL-C3 line"). The committed census is unchanged when they agree (no new field), so `.reports/tsl/census/generality/**` is byte-identical.
+  - `tests/census-generality.test.ts`: the fixture's `printed` is the correct line for its manifest and rows; new test "fails the census when the TSL-C3 line ts-lean verify printed is not the census's count, or is missing (the tool, not its files)"; the two existing disagreement tests now also expect the printed-line violation.
+  - `packages/cli/test/verify.test.ts`: new `--project` test "prints TSL-C3 (H-15) from its own manifest: a front-end refusal and a type-only alias are in the denominator, a synthesized type is not (T-P6-33)" (a regex-literal refusal `re`, an exported alias `Pair`): the expected line `2/4 … values 2/3 … type-only 0/1` depends on `manifest.refused` and `manifest.typeSpans`.
+- F1 / Q1 re-applied (`reportDeclarations({ refused: [], typeSpans: [] }, …)` in `verify.ts` `finish`):
+  - killed by verify.test.ts "prints TSL-C3 (H-15) from its own manifest…" (1 failed | 4 passed of `-t "TSL-C3"`);
+  - killed live: `node scripts/tsl-census.mjs --corpus generality --check` → exit 1, violations for std-semver (prints 17/17), tempo (8/8), zod (5/5) against the census's count. Restored, `git diff` clean.
+- Implementer mutations (each restored):
+  - P1 `printedAgrees = true` → killed by "fails the census when the TSL-C3 line … printed …" (+2 more disagreement tests)
+  - P2 `agrees = countsAgree` (printed ignored) → killed by "fails the census when the TSL-C3 line … printed …"
+  - P3 printed-line violation never pushed → killed by the 3 disagreement tests
+  - P4 a missing line treated as the census's own line → killed by "… or is missing (the tool, not its files)"
+  - P5 runner `printed: null` always (`scripts/tsl-census-generality.mjs`) → killed live: census `--check` → exit 1, 3 × "prints no TSL-C3 line"
+- Acceptance / gates (load 3-30):
+  - `npx vitest run tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → exit 0, 50 passed
+  - `npx vitest run packages/cli/test/verify.test.ts -t "prints TSL-C3 \(H-15\) from its own manifest"` → 1 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (59 s at load 3.4); verify agrees on std-semver, tempo, zod (printed line included); corpus 49/524 = 9.35 % unchanged
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (644 valid; warnings: stale trackers on a branch, overlaps with T-P0-61 / T-P3-17 on `spec/README.md` and the digest, both untouched here)
+  - Full `pnpm check` (§7 exception (a): the diff touches `scripts/**`), started at load 22.4 (20:40Z; a first start at load 30.7 was stopped by me within seconds per the §14 guard), on `b8e309c1`: exit 1. Every check-step ok (incl. 88 census, 90 report-claims, 74-77, 80 DRT); vitest 9 failed / 14779 passed:
+    - 3 KNOWN-FAILURE `evaluate-decision.differential` (baseline)
+    - `tests/mutation-ledger.test.ts` "input-hash: no package test … reads a NON_INPUT_PATHS entry": **caused by this branch** — the new verify.test.ts comment named `scripts/lib/census-generality.mjs`, whose report text cites `.plan/KPI-GATES.md`. Fixed in this commit by rewording the comment (the test never imports the script); `npx vitest run tests/mutation-ledger.test.ts -t "NON_INPUT_PATHS"` → 1 passed.
+    - `tests/stryker-coverage-copy.test.ts` (4): environmental — this worktree's node_modules predated the `@stryker-mutator/vitest-runner` pnpm patch; after `pnpm install --offline --frozen-lockfile` → 6 passed. Not in this diff.
+    - `packages/front/test/scale-sweep.test.ts` "10,000 interfaces … within 20 s" (23.2 s): load flake (§11.10); alone → passed, load 21.7 / 28.0 / 29.7.
+    - No second full run (the only branch-caused failure was a comment, confirmed by its targeted re-run). `baseline-only`: for the reviewer's run to state.
+  - pre-review gate: the cli suite and check-step 88 passed inside that full run (no cli failure listed; STEP 88 ok).
+  - `pnpm check` acceptance line: deferred to §9 step 5 (reviewer, solo per §7 (a)).
+- Open: none. Next review: steps 1-4 on the new diff, re-apply Q1, then rebase, R4 (census `--check`), full `pnpm check`, merge.
