@@ -703,16 +703,60 @@ function benchViolations(bench: unknown): string[] {
   return out
 }
 
+/** 2^53 − 1: the bound of a safe integer, for the digits of a recorded `{int}`. */
+const MAX_SAFE_INT = 2n ** 53n - 1n
+
+/** Whether a recorded tsl-value/0 JSON value is a safe integer: an `{int}` (canonical digits) within ±(2^53 − 1).
+ * `{frac}`, `{negZero}`, `"NaN"`, `"±Inf"`, an integral `{int}` past the bound and every non-number are not. */
+function isSafeIntegerValue(v: unknown): boolean {
+  // 17 characters hold "-9007199254740991"; longer canonical digits are past the bound (and are never parsed)
+  if (!obj(v) || Object.keys(v).length !== 1 || typeof v.int !== "string" || v.int.length > 17 || !/^-?(0|[1-9][0-9]*)$/.test(v.int)) return false
+  const n = BigInt(v.int)
+  return n <= MAX_SAFE_INT && n >= -MAX_SAFE_INT
+}
+
 /**
- * The confirmation an `smt-analyze/4` function row records for its replayed counterexample: its own verdict
- * word, REFUTED. This is the one place a level word is read back as evidence, and it is a stated limit of INV-EL-011
- * (T-PS-25, CCR-EL-286), not an oversight: the confirmation of a `spec` query whose replay returned rests on the
- * function's ensures clauses, which the document does not carry, so no recorded fact can check the word, and a fact
- * added for it (say, the violated clause) would be one more producer label. The judges bind everything around it
- * (the replay record a REFUTED row needs, a `replayStatus` that ran, the summary); a row relabelled unconfirmed ->
- * REFUTED with its summary re-summed passes, and the defence is re-running the analysis (check-step 90).
+ * The confirmation an `smt-analyze/4` row's own replay facts decide, re-derived the way the replay decided it
+ * (`packages/smt/src/reify.ts`, T-PS-25): a replay that threw on inputs the requires admit confirms (`replayStatus`
+ * `thrown`); a returned `no-fail` replay confirms iff its recorded result (`result.actual`, tsl-value/0 JSON) is not
+ * a safe integer, and a returned replay with no recorded result confirms nothing. `undefined` where no recorded fact
+ * decides it: a `spec` query whose replay returned is confirmed against the function's ensures clauses, which the
+ * document does not carry; a document from before T-RUN-03 records no `replayStatus`; and a replay that did not run
+ * to an outcome (`outside`, `failed`, `timeout`) is `replayStatusViolations`' (it can only be `unconfirmed`).
  */
-const recordedConfirmation = (row: { readonly verdict?: unknown }): boolean => row.verdict === "REFUTED"
+function factsConfirmation(row: { readonly query?: unknown; readonly replayStatus?: unknown; readonly result?: unknown }): boolean | undefined {
+  switch (row.replayStatus) {
+    case "thrown":
+      return true
+    case "ok":
+      return row.query === "no-fail" ? obj(row.result) && "actual" in row.result && !isSafeIntegerValue(row.result.actual) : undefined
+    default:
+      return undefined
+  }
+}
+
+/** The replay facts `factsConfirmation` decided from, for a violation message (a recorded value is printed bounded). */
+function confirmationFacts(row: { readonly replayStatus?: unknown; readonly result?: unknown }): string {
+  const result = obj(row.result) ? row.result : {}
+  if (row.replayStatus === "thrown") return "the replay threw, replayStatus thrown"
+  if (!("actual" in result)) return "a returned no-fail replay without a recorded result (result.actual)"
+  return `a no-fail replay returned ${recorded(result.actual)}, ${isSafeIntegerValue(result.actual) ? "a safe integer" : "not a safe integer"}`
+}
+
+/**
+ * The confirmation of an `smt-analyze/4` row's replayed counterexample: re-derived from the row's replay facts
+ * (`factsConfirmation`) wherever they decide it, and otherwise its own verdict word, REFUTED. The word is read only
+ * for a `spec` query whose replay returned (or a row with no `replayStatus`; a REFUTED row whose replay did not run
+ * to an outcome is refused by `replayStatusViolations`), and that is a stated limit of
+ * INV-EL-011 (T-PS-25, CCR-EL-286), not an oversight: that confirmation rests on the function's ensures clauses,
+ * which the document does not carry, so no recorded fact can check the word, and a fact added for it (say, the
+ * violated clause) would be one more producer label. The judges bind everything around it (the replay record a
+ * REFUTED row needs, a `replayStatus` that ran, the `thrown` and `no-fail` re-derivations, the summary); such a
+ * `spec` row relabelled unconfirmed -> REFUTED with its summary re-summed passes, and the defence is re-running the
+ * analysis (check-step 90).
+ */
+const recordedConfirmation = (row: { readonly verdict?: unknown; readonly query?: unknown; readonly replayStatus?: unknown; readonly result?: unknown }): boolean =>
+  factsConfirmation(row) ?? row.verdict === "REFUTED"
 
 function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = modulesViolations("modules", doc.modules, false)
@@ -732,6 +776,10 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
       case "unconfirmed": {
         if (row.verdict === "REFUTED" && !hasReplay) out.push(`${at}: REFUTED without the replay record (input and result)`)
         if (row.verdict === "unconfirmed" && typeof row.reason !== "string") out.push(`${at}: unconfirmed without a reason`)
+        const decided = factsConfirmation(row)
+        if (decided !== undefined && decided !== (row.verdict === "REFUTED")) {
+          out.push(`${at}: ${row.verdict} but its replay facts re-derive ${decided ? "a confirmation" : "no confirmation"} (${confirmationFacts(row)})`)
+        }
         const input = Array.isArray(row.input) ? row.input : row.input === undefined ? [] : [row.input]
         list.push({
           query,

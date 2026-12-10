@@ -9,7 +9,7 @@
 > | Effective Date | 2026-09-30 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
-> | Change History | 1.15 (2026-12-10): CCR-EL-286 — T-PS-25 (INV-EL-011): §7's "What a document alone CANNOT bind" gains (3), the confirmation of an smt row's replay. An `smt-analyze/4` row records it only as its verdict word (`recordedConfirmation`, `packages/cli/src/claims.ts`), since a returned `spec` replay is confirmed against ensures clauses no input document carries; a row relabelled `unconfirmed` → `REFUTED` with its smt summary re-summed passes `claimInvariants` and is headlined REFUTED (the verdict fails), and only the gate's no-argument mode, which re-runs `analyze`, rules it out. No format change and no behaviour change. |
+> | Change History | 1.15 (2026-12-10): CCR-EL-286 — T-PS-25 (INV-EL-011): §7's "What a document alone CANNOT bind" gains (3), the confirmation of an smt row's replay for a `spec` query whose replay returned. An `smt-analyze/4` row records it only as its verdict word (`recordedConfirmation`, `packages/cli/src/claims.ts`), since it is confirmed against ensures clauses no input document carries; such a row relabelled `unconfirmed` → `REFUTED` with its smt summary re-summed passes `claimInvariants` and is headlined REFUTED (the verdict fails), and only the gate's no-argument mode, which re-runs `analyze`, rules it out. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer), and a disagreeing verdict word fails `claimInvariants`, naming the row. No format change. |
 > | Change History | 1.14 (2026-12-01): CCR-EL-266 — T-P6-27 (ADR-EL-006 clause (e)) retires the `compilerOption` assumption: the front-end no longer produces it, so no report, register or digest carries an `a:compilerOption:<flag>` id. The kind stays in the assumption-kind table only for a `tsir/0.x` document that carries it (removing the literal is a `tsir/1` change, EL-COMP-005 §8). |
 > | Change History | 1.13 (2026-11-29): CCR-EL-240 — T-CLAIM-10 (C08.13; D-08, D-11): §7 records the gate semantics of an intended refutation. The corpus gains `fixtures/apps/spec-claims.ts`, one spec BOUNDED(N) (`grantWhenAllowed`) and one false on purpose (`grantIgnoringRevocation`, REFUTED by `{allowed: true, revoked: true}`, confirmed on real TypeScript with the Lean oracle agreeing). The combined report is unchanged: a REFUTED spec is a claim about the program and keeps failing `verdict` (`<id>: spec is REFUTED`, `ts-lean report` exit 1); no format change (D-08). The corpus mode of `scripts/check-report-claims.mjs` alone excuses that one reason for the declarations of `CORPUS_INTENDED_REFUTATIONS`, each required present, REFUTED and confirmed by both replays; the path mode never applies the list; a forged REFUTED without its replay record still fails `claimInvariants`. |
 > | Change History | 1.12 (2026-10-11): CCR-EL-238 — T-CLAIM-09 (C08.11; D-08 Decision 1, D-10 §8): §7 reads `smt-analyze/4` (the bench entries of `ts-lean analyze --bench` carry `module` and `fn`; EL-COMP-010 revision 1.10) and an `smt-analyze/3` document is refused like an `smt-analyze/2` one. §7 records the decision on the bench: it stays OUTSIDE `tsl-claims/0`, on purpose. The seeded functions (`bench.ts#wrongOp`, …) are not declarations of the verified program (no verify row, no TSIR hash), and an entry REFUTED by its seeded bug is the bench working, which the verdict would read as a refuted spec; a combined report that carried it would need a format change of its own, which D-08 does not allow after the one `smt-analyze/4` bump. What the report does with the bench is check it: `claimInvariants` runs on the smt input, so a bench entry that names a ghost function, a module other than `bench.ts`, a repeated or a missing function fails the verdict (`smt input: bench.entries[i] ("v:bench.ts#<fn>"): …`) and the gate exits 1. |
@@ -531,19 +531,26 @@ row list are as recorded; only the gate's no-argument mode compares them with
 the freshly produced verify report (`rowViolations`: statuses, `modelFault`,
 `deps`, assumptions, and per theorem `status`, `about`, `assumptions`,
 `boundaries` apart from the derived `fidelity-refuted`, `kernelChecked` and
-`axioms`); (3) the confirmation of an smt row's replay (T-PS-25, CCR-EL-286,
-INV-EL-011's stated limit): an `smt-analyze/4` row records it only as its
-verdict word, `REFUTED` versus `unconfirmed` (`recordedConfirmation`,
-`packages/cli/src/claims.ts`), because the confirmation of a `spec` query whose
-replay returned rests on the function's ensures clauses, which no input
-document carries. A row relabelled `unconfirmed` → `REFUTED` whose smt summary
-is re-summed therefore passes `claimInvariants`; the combined report headlines
-the property REFUTED from it (the witness is the row's own input and result)
-and fails its verdict. What is still bound around the word: a REFUTED row has
-its replay record (input and result) and a `replayStatus` that ran (`ok` or
-`thrown`), and every summary count is re-judged (a relabel that leaves the
-summary as recorded fails, BDD-S51). Only the gate's no-argument mode, which
-re-runs `analyze` on the corpus, rules a relabelled row out.
+`axioms`); (3) the confirmation of an smt row's replay
+for a `spec` query whose replay returned (T-PS-25, CCR-EL-286, INV-EL-011's
+stated limit): an `smt-analyze/4` row records it only as its verdict word,
+`REFUTED` versus `unconfirmed` (`recordedConfirmation`,
+`packages/cli/src/claims.ts`), because it rests on the function's ensures
+clauses, which no input document carries. Such a row relabelled
+`unconfirmed` → `REFUTED` whose smt summary is re-summed therefore passes
+`claimInvariants`; the combined report headlines the property REFUTED from
+it (the witness is the row's own input and result) and fails its verdict.
+Every other replayed row's confirmation is re-derived from its recorded
+facts, the way the replay decided it, and a verdict word that disagrees is
+a violation naming the row (`smt input: functions[i]: …`): a replay that
+threw (`replayStatus` `thrown`) confirms, and a returned `no-fail` replay
+confirms iff its recorded result is not a safe integer (`result.actual` is
+not an `{int}` within ±(2^53 − 1)). What is also bound around the word: a
+REFUTED row has its replay record (input and result) and a `replayStatus`
+that ran (`ok` or `thrown`), and every summary count is re-judged (a relabel
+that leaves the summary as recorded fails, BDD-S51). Only the gate's
+no-argument mode, which re-runs `analyze` on the corpus, rules a relabelled
+`spec` row out.
 
 **Structure first.** `claimInvariants` validates the shape of every record a
 derivation reads (declarations, properties, judgements, theorems, assumed

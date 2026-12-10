@@ -479,9 +479,16 @@ describe("claimInvariants: smt-analyze/4", () => {
   describe("replayStatus", () => {
     const refuted = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "REFUTED", query: "spec", input: { x: 1 }, result: { actual: 0 }, replayStatus: status })
     const unconfirmed = (status: unknown) => ({ module: "a.ts", fn: "f", verdict: "unconfirmed", query: "spec", reason: "r", replayStatus: status })
-    it("accepts a REFUTED row whose replay ran (ok or thrown) and an unconfirmed row of any status", () => {
+    it("accepts a REFUTED row whose replay ran (ok or thrown) and an unconfirmed row of any status but thrown", () => {
       for (const status of ["ok", "thrown"]) expect(claimInvariants(analyzeDoc([refuted(status)], { functions: 1, refuted: 1 })), status).toEqual([])
-      for (const status of ["ok", "thrown", "outside", "failed", "timeout"]) expect(claimInvariants(analyzeDoc([unconfirmed(status)], { functions: 1, unconfirmed: 1 })), status).toEqual([])
+      for (const status of ["ok", "outside", "failed", "timeout"]) expect(claimInvariants(analyzeDoc([unconfirmed(status)], { functions: 1, unconfirmed: 1 })), status).toEqual([])
+    })
+    it("rejects an unconfirmed row whose replay threw: a throw on admitted inputs confirms (T-PS-25)", () => {
+      expect(claimInvariants(analyzeDoc([unconfirmed("thrown")], { functions: 1, unconfirmed: 1 }))).toEqual([
+        "functions[0]: unconfirmed but its replay facts re-derive a confirmation (the replay threw, replayStatus thrown)",
+        "summary.refuted: recorded 0, re-judged 1",
+        "summary.unconfirmed: recorded 1, re-judged 0",
+      ])
     })
     it("accepts a row with no replayStatus (a document from before T-RUN-03)", () => {
       expect(claimInvariants(analyzeDoc([refuted(undefined)], { functions: 1, refuted: 1 }))).toEqual([])
@@ -506,11 +513,13 @@ describe("claimInvariants: smt-analyze/4", () => {
     })
   })
 
-  // T-PS-25 (INV-EL-011's stated limit, CCR-EL-286): an smt-analyze/4 row records no confirmation fact apart from its
-  // verdict word (what the replay confirmed against, the ensures, is not in the document), so the judge reads
-  // `replay.confirmed` from the word and cannot authenticate it. What it does bind is everything around the word: the
-  // summary, the replay record a REFUTED row needs, and a replayStatus that ran. The defence against a relabelled row
-  // is re-running the analysis (check-step 90's fresh pipeline), not this check. The rows are the task's probe on
+  // T-PS-25 (INV-EL-011's stated limit, CCR-EL-286): the judge re-derives a row's replay confirmation from its recorded
+  // facts the way reify decided it (a replay that threw confirms; a returned no-fail replay confirms iff its result is
+  // not a safe integer). Only a `spec` query whose replay returned is confirmed against the ensures, which the
+  // document does not carry, so for that row alone the judge reads `replay.confirmed` from the verdict word and
+  // cannot authenticate it. What it does bind is everything around the word: the summary, the replay record a
+  // REFUTED row needs, and a replayStatus that ran. The defence against such a relabelled row is re-running the
+  // analysis (check-step 90's fresh pipeline), not this check. The rows are the task's probe on
   // `fixtures/analyze-claims/` (squareIsNonNegative, which its replay did not confirm).
   describe("a row relabelled unconfirmed -> REFUTED (T-PS-25)", () => {
     const honest = {
@@ -545,6 +554,84 @@ describe("claimInvariants: smt-analyze/4", () => {
       expect(decl(d, "v:a.ts#f").spec.headline).toMatchObject({ level: "REFUTED", witness: { source: "smt-replay", query: "spec", input: [{ x: { frac: "-0.5" } }], outcome: { actual: true } } })
       expect(d.verdict).toBe("fail")
       expect(claimInvariants(plain(d))).toEqual([])
+    })
+  })
+
+  // T-PS-25 (review finding F1): where the row's recorded facts decide the confirmation, the verdict word is checked
+  // against them. The rows are `ts-lean analyze --lean-replay off` on `fixtures/analyze-claims/` as recorded.
+  describe("a row whose replay facts decide its confirmation (T-PS-25)", () => {
+    const fixtureRows = [
+      { module: "claims.ts", fn: "countIsNonNegative", verdict: "BOUNDED", depth: 3, query: "spec" },
+      { module: "claims.ts", fn: "firstIsBoolean", verdict: "unknown", query: "spec", reason: "a model escape is reachable (the bounded model cannot represent what follows): array read out of bounds (undefined)" },
+      { module: "claims.ts", fn: "flagAsBit", verdict: "BOUNDED", depth: 3, query: "spec" },
+      { module: "claims.ts", fn: "flagAsBit", verdict: "BOUNDED", depth: 3, query: "no-fail" },
+      { module: "claims.ts", fn: "grantIgnoringRevocation", verdict: "REFUTED", depth: 1, query: "spec", reason: "an ensures clause is violated by the real result", input: { allowed: true, revoked: true }, result: { actual: false, expected: true }, lean: { k: "skipped", reason: "disabled" }, findings: [], replayStatus: "ok" },
+      {
+        module: "claims.ts",
+        fn: "squareIsNonNegative",
+        verdict: "unconfirmed",
+        depth: 1,
+        query: "spec",
+        reason: "not confirmed (havoc over-approximation): the real result satisfies every ensures (the encoding disagrees with real TypeScript) (3 further model(s) re-solved with the replayed inputs blocked, none confirmed)",
+        input: { x: { frac: "-0.5" } },
+        result: { actual: true },
+        lean: { k: "skipped", reason: "disabled" },
+        findings: [],
+        replayStatus: "ok",
+      },
+    ] as const
+    const fixtureSummary = { functions: 5, refuted: 1, unconfirmed: 1, bounded: 2, unknown: 1 }
+    const fixtureDoc = (rows: readonly unknown[], summary: Record<string, number>) => analyzeDoc([...rows], summary, [{ path: "claims.ts", tsirHash: H("a") }])
+    /** The fixture with row `i` replaced by `over` applied to it. */
+    const withRow = (i: number, over: Record<string, unknown>) => fixtureRows.map((r, j) => (j === i ? { ...r, ...over } : r))
+    it("the real fixture rows give no violation", () => {
+      expect(claimInvariants(fixtureDoc(fixtureRows, fixtureSummary))).toEqual([])
+    })
+    it("probe A: a no-fail row relabelled REFUTED whose recorded result is a safe integer is named, summary re-summed", () => {
+      const rows = withRow(3, { verdict: "REFUTED", depth: 1, input: { b: true }, result: { actual: { int: "1" } }, reason: "forged", replayStatus: "ok" })
+      expect(claimInvariants(fixtureDoc(rows, { ...fixtureSummary, refuted: 2, bounded: 1 }))).toContain(
+        'functions[3]: REFUTED but its replay facts re-derive no confirmation (a no-fail replay returned {"int":"1"}, a safe integer)',
+      )
+    })
+    it("probe B: a spec row whose replay threw, left unconfirmed, is named", () => {
+      const rows = withRow(5, { replayStatus: "thrown", result: { threw: "Error: boom" } })
+      expect(claimInvariants(fixtureDoc(rows, fixtureSummary))).toContain("functions[5]: unconfirmed but its replay facts re-derive a confirmation (the replay threw, replayStatus thrown)")
+    })
+    describe("a returned no-fail replay confirms iff its result is not a safe integer (the int bound is ±(2^53 − 1))", () => {
+      const noFail = (verdict: string, actual: unknown) => ({ module: "a.ts", fn: "f", verdict, depth: 1, query: "no-fail", reason: "r", input: { x: { int: "1" } }, result: { actual }, replayStatus: "ok" })
+      const problems = (verdict: string, actual: unknown) => claimInvariants(analyzeDoc([noFail(verdict, actual)], { functions: 1, [verdict === "REFUTED" ? "refuted" : "unconfirmed"]: 1 }))
+      const SAFE = [{ int: "0" }, { int: "1" }, { int: "9007199254740991" }, { int: "-9007199254740991" }]
+      const UNSAFE = [{ int: "9007199254740992" }, { int: "-9007199254740992" }, { int: "123456789012345678901" }, { frac: "0.5" }, { negZero: true }, "NaN", "+Inf", "-Inf", true, { utf16: [97] }, { unencodable: "5n" }, { int: "01" }, { int: "1", negZero: true }]
+      it("a safe integer: unconfirmed passes, REFUTED is named", () => {
+        for (const actual of SAFE) {
+          expect(problems("unconfirmed", actual), JSON.stringify(actual)).toEqual([])
+          expect(problems("REFUTED", actual)[0], JSON.stringify(actual)).toBe(`functions[0]: REFUTED but its replay facts re-derive no confirmation (a no-fail replay returned ${JSON.stringify(actual)}, a safe integer)`)
+        }
+      })
+      it("anything else: REFUTED passes, unconfirmed is named", () => {
+        for (const actual of UNSAFE) {
+          expect(problems("REFUTED", actual), JSON.stringify(actual)).toEqual([])
+          expect(problems("unconfirmed", actual)[0], JSON.stringify(actual)).toBe(`functions[0]: unconfirmed but its replay facts re-derive a confirmation (a no-fail replay returned ${JSON.stringify(actual)}, not a safe integer)`)
+        }
+      })
+      it("a returned no-fail replay with no recorded result confirms nothing", () => {
+        const r = { ...noFail("REFUTED", 0), result: { threw: "x" } }
+        expect(claimInvariants(analyzeDoc([r], { functions: 1, refuted: 1 }))[0]).toBe("functions[0]: REFUTED but its replay facts re-derive no confirmation (a returned no-fail replay without a recorded result (result.actual))")
+      })
+      it("a spec row's returned result is not read (the stated limit): either word passes with a safe-integer result", () => {
+        for (const verdict of ["REFUTED", "unconfirmed"]) {
+          const r = { ...noFail(verdict, { int: "1" }), query: "spec" }
+          expect(claimInvariants(analyzeDoc([r], { functions: 1, [verdict === "REFUTED" ? "refuted" : "unconfirmed"]: 1 })), verdict).toEqual([])
+        }
+      })
+    })
+    it("the combined report headlines the re-derived level, not the word", () => {
+      const d = build((w) => {
+        w.smt.functions = [{ module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "r", input: { x: { int: "1" } }, result: { threw: "boom" }, replayStatus: "thrown" }, w.smt.functions[1]]
+        resum(w)
+      })
+      expect(decl(d, "v:a.ts#f").spec.headline.level).toBe("REFUTED")
+      expect(d.verdictReasons).toContain("smt input: functions[0]: unconfirmed but its replay facts re-derive a confirmation (the replay threw, replayStatus thrown)")
     })
   })
 

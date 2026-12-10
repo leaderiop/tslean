@@ -475,9 +475,10 @@ describe("EL-COMP-013 section 7", () => {
   })
 })
 
-/** T-PS-25 (INV-EL-011's stated limit, CCR-EL-286): an smt-analyze/4 row records its replay's confirmation only as
- * its verdict word. `ts-lean report` therefore headlines a row relabelled unconfirmed -> REFUTED (summary re-summed)
- * REFUTED and fails; the spec says so, in EL-COMP-013 section 7 (3) and in INV-EL-011, naming the one helper. */
+/** T-PS-25 (INV-EL-011's stated limit, CCR-EL-286): an smt-analyze/4 `spec` row whose replay returned records its
+ * confirmation only as its verdict word (the thrown and no-fail cases are re-derived from the row's facts).
+ * `ts-lean report` therefore headlines such a row relabelled unconfirmed -> REFUTED (summary re-summed) REFUTED and
+ * fails; the spec says so, in EL-COMP-013 section 7 (3) and in INV-EL-011, naming the one helper. */
 describe("T-PS-25: a relabelled smt row in ts-lean report", () => {
   const unconfirmedRow = { module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "not confirmed (havoc over-approximation): the real result satisfies every ensures", input: { x: { frac: "-0.5" } }, result: { actual: true }, replayStatus: "ok" }
   const withRow = (verdict: string): World => {
@@ -503,8 +504,12 @@ describe("T-PS-25: a relabelled smt row in ts-lean report", () => {
     for (const text of [section, inv011]) {
       expect(text).toContain("`recordedConfirmation`")
       expect(text).toContain("relabelled `unconfirmed` → `REFUTED`")
+      // the limit is the returned spec replay only; the thrown and no-fail re-derivations are among what is bound
+      expect(text).toContain("a `spec` query whose replay returned")
+      expect(text).toContain("a replay that threw (`replayStatus` `thrown`) confirms")
+      expect(text).toContain("a returned `no-fail` replay confirms iff its recorded result is not a safe integer")
     }
-    expect(readFileSync("packages/cli/src/claims.ts", "utf8")).toMatch(/const recordedConfirmation = \(row: [^)]*\): boolean => row\.verdict === "REFUTED"/)
+    expect(readFileSync("packages/cli/src/claims.ts", "utf8")).toMatch(/const recordedConfirmation = \(row: [^)]*\): boolean =>\s+factsConfirmation\(row\) \?\? row\.verdict === "REFUTED"/)
   })
 })
 

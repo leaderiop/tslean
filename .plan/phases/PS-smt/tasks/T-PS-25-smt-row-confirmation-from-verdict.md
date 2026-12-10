@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M
@@ -104,3 +104,35 @@ One of, decided and justified in the handoff:
 - [ ] F3 (after F1/F2): re-run the pre-review gate (`npx vitest run packages/cli`, the features steps test, spec gates, cheap gates) and record implementer mutations for each new branch (the thrown case, the no-fail safe-integer case and the int-bound edge, each removed or inverted → killing test).
 - Not a finding: rejecting option 1 for the `spec`+`ok` case and not bumping to `smt-analyze/5` (D-10 §8) is well argued. `analyze.ts` stays unchanged.
 - Baseline-only: n/a (no full check; the review stopped before §9 step 5).
+
+### 2026-12-10T23:59Z · wf43-impl-T-PS-25 · in-progress → review
+- Did (review findings of wf43-rev-T-PS-25):
+  - F1: `packages/cli/src/claims.ts`: `recordedConfirmation(row)` is now `factsConfirmation(row) ?? row.verdict === "REFUTED"`. `factsConfirmation` re-derives what `packages/smt/src/reify.ts` decided (l. 828-835): `replayStatus: "thrown"` → confirmed; `replayStatus: "ok"` with `query: "no-fail"` → confirmed iff `result.actual` is recorded and is not a safe integer (`isSafeIntegerValue`: a single-key `{int}` of canonical digits, at most 17 characters, within ±(2^53 − 1); `{frac}`, `{negZero}`, `"NaN"`, `"±Inf"`, an `{int}` past the bound, malformed or extra-key values and non-numbers are not safe); a returned no-fail replay with no `result.actual` confirms nothing; every other case (`spec` + `ok`, no `replayStatus`, and `outside`/`failed`/`timeout`, which `replayStatusViolations` already refuses under REFUTED) falls back to the verdict word. `analyzeViolations` adds one row violation when the facts decide and the word disagrees: `functions[i]: <verdict> but its replay facts re-derive (a|no) confirmation (<facts>)`; the re-derived confirmation also feeds `rowEvidence`/`oracleReplay` and the summary re-judgement. Tests (`claims.test.ts`): new describe "a row whose replay facts decide its confirmation (T-PS-25)": the real `fixtures/analyze-claims/` rows (as `analyze --lean-replay off` writes them) → `[]`; probe A (flagAsBit no-fail relabelled REFUTED, `ok`, `{int:"1"}`, summary re-summed) → names `functions[3]`; probe B (squareIsNonNegative `thrown`, left unconfirmed) → names `functions[5]`; the int bound both ways (±9007199254740991 safe, ±9007199254740992 not, frac/negZero/NaN/±Inf/bool/utf16/unencodable/`01`/extra key not safe); no recorded result; a spec row's result is not read (the limit); the combined report headlines the re-derived REFUTED and carries the `smt input:` reason. The `replayStatus` test "accepts … an unconfirmed row of any status" now excludes `thrown`, and a new test rejects an unconfirmed `thrown` row.
+  - F2: the limit restated for the `spec` query whose replay returned only, with the `thrown` and `no-fail` re-derivations listed among what the judges bind, in INV-EL-011 (statement, Implication, Enforcement, change-history row 1.14), EL-COMP-013 §7 (3) and its 1.15 row, the CCR-EL-286 entry in `spec/README.md` (which now records the behaviour change: a document whose `thrown`/`no-fail` row contradicts its own facts is refused) and the helper's doc comment. `report.test.ts` pin: both spec texts must contain "a `spec` query whose replay returned", "a replay that threw (`replayStatus` `thrown`) confirms" and "a returned `no-fail` replay confirms iff its recorded result is not a safe integer"; the source pin now matches `factsConfirmation(row) ?? row.verdict === "REFUTED"`.
+- Acceptance:
+  - probe (task Why, worktree): `analyze --project fixtures/analyze-claims/tsconfig.json --lean-replay off`, forge squareIsNonNegative (spec, ok) → honest `[]`, forged `[]` (the stated limit, unchanged); reviewer probes A and B now each give a violation naming the row (tests above)
+  - `npx vitest run packages/cli` → exit 0, 31 files, 876 passed
+  - `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0, 6 passed
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 261 links OK; 280 registered, 280 cited)
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 (a)/(b) path touched)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → front hygiene: ok; `node scripts/check-plan.mjs` exit 0 (645 valid, 4 warnings: stale tracker on the branch by design, spec/README.md append-only overlaps with T-P0-61 and T-P3-17); no generator input changed; check-steps 71-76 not affected (no refusal code, TSIR, translator or Lean change).
+- Probes (implementer mutations, each run on `claims.test.ts` + `report.test.ts`, all killed):
+  - M1 `case "thrown": return true` removed → "rejects an unconfirmed row whose replay threw" and "probe B"
+  - M2 no-fail branch → `undefined` (query never matches) → "probe A", "a safe integer: unconfirmed passes, REFUTED is named"
+  - M3 `!isSafeIntegerValue` → `isSafeIntegerValue` → "probe A", "a safe integer: …"
+  - M4 `n <= MAX_SAFE_INT` → `<` (upper int-bound edge) → "a safe integer: …" (9007199254740991)
+  - M5 `n >= -MAX_SAFE_INT` → `>` (lower edge) → "a safe integer: …" (-9007199254740991)
+  - M6 `MAX_SAFE_INT = 2^53` → "anything else: REFUTED passes, unconfirmed is named" (9007199254740992)
+  - M7 length cap 17 → 16 → "a safe integer: …" (-9007199254740991 has 17 characters)
+  - M8 `"actual" in result` removed → "a returned no-fail replay with no recorded result confirms nothing"
+  - M9 the new row violation removed → 7 tests incl. "probe A", "probe B", "rejects an unconfirmed row whose replay threw"
+  - M10 single-key check removed → "anything else: …" (`{int:"1", negZero:true}`)
+  - M11 canonical-digits regex removed → "anything else: …" (`{int:"01"}`)
+  - M12 fallback `?? row.verdict === "REFUTED"` → `?? false` → 22 tests incl. claims.test "accepts a consistent document", report.test T-CLAIM-10 end to end
+- Tree: see the commit; base cc686189 (claim commit on main)
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Regenerated artifacts: none
+- Flakes: none (load 8-14 during the runs)
+- Deviations: none; all files within touches; `analyze.ts` unchanged.
+- Open: the `--bench` entries (`benchViolations`) still count a REFUTED `spec` entry without re-deriving `thrown`/`no-fail` confirmation; the bench is outside `tsl-claims/0` (EL-COMP-013 §7, CCR-EL-238) and not named by the findings, so not changed here.
+- Next: reviewer: §9 step 5 full gate.

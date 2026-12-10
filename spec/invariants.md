@@ -10,7 +10,7 @@
 > | Status         | Effective |
 > | Author         | Effect Lean Engineering |
 > | Classification | Functional Specification |
-> | Change History | 1.14 (2026-12-10): CCR-EL-286 — T-PS-25: INV-EL-011 states its limit. The judges re-derive every level from the facts a document records and cannot authenticate the facts; one recorded fact is itself a level word: an `smt-analyze/4` row records its replay's confirmation only as its verdict (`recordedConfirmation`, `packages/cli/src/claims.ts`), because the confirmation of a returned `spec` replay rests on the ensures clauses the document does not carry. A row relabelled `unconfirmed` → `REFUTED` with its summary re-summed passes `claimInvariants`; the defence is check-step 90's fresh pipeline. The "no level from a producer's own label" sentence is narrowed to that exception; no format change (D-10 §8 allows no further `smt-analyze` bump), no code behaviour change. |
+> | Change History | 1.14 (2026-12-10): CCR-EL-286 — T-PS-25: INV-EL-011 states its limit. The judges re-derive every level from the facts a document records and cannot authenticate the facts; one recorded fact is itself a level word: an `smt-analyze/4` row for a `spec` query whose replay returned records its confirmation only as its verdict (`recordedConfirmation`, `packages/cli/src/claims.ts`), because that confirmation rests on the ensures clauses the document does not carry. Such a row relabelled `unconfirmed` → `REFUTED` with its summary re-summed passes `claimInvariants`; the defence is check-step 90's fresh pipeline. Every other replayed row's confirmation is re-derived from its facts (a replay that threw confirms; a returned `no-fail` replay confirms iff its result is not a safe integer) and a disagreeing verdict word is a violation naming the row. The "no level from a producer's own label" sentence is narrowed to that exception; no format change (D-10 §8 allows no further `smt-analyze` bump). |
 > | Change History | 1.13 (2026-12-01): CCR-EL-274 — T-P2-61: INV-EL-016's lowering citation drops `loopWrites` (the `Loop.run`-loop refusal of `TSL-E505` is gone: a loop in a carrying `try` runs at its error type) and names `iterationTag`. |
 > | Change History | 1.12 (2026-12-01): CCR-EL-269 — T-P4-09: INV-EL-018, INV-EL-019 and INV-EL-020 give ADR-EL-014 its enforced invariants (a DRT case passes only when both sides agree through `tsl-value/0`, outside the model counted and held to the pin; `tsl-value/0` has one canonical document per value and both sides decode it alike; DRT evidence is reproducible from its seed), each naming its source, the defect class it forecloses and its enforcement (check-step 80-drt-pr, the vitest phase, `scripts/drt-mutation.mjs`, REQ-EL-014 BDD-S62..S65). |
 > | Change History | 1.11 (2026-12-01): CCR-EL-267 — T-P2-17: INV-EL-016 and INV-EL-017 give ADR-EL-010 and ADR-EL-013 their enforced invariants (a translated loop keeps its JavaScript control flow or is refused; regeneration never overwrites a hand-written file and the generated tree is reproducible), with the lowering and the tree writer that enforce them, the vitest phase, check-steps 53, 74 and 77, and REQ-EL-012 scenarios BDD-S57..S60; the axiom half of ADR-EL-013 is INV-EL-003's, whose **Related** line now names BEH-EL-020 and ADR-EL-013 (BDD-S61).<br>1.10 (2026-12-01): CCR-EL-263 — T-P3-09: INV-EL-013..015 give ADR-EL-012 its enforced invariants (no translated mutation observable through another reference; no object identity and no inexact reflection modelled; every extracted module states the realm it assumes), with the passes that enforce them, the vitest phase and step 72, and REQ-EL-011 scenarios BDD-S52..S56.<br>1.9 (2026-12-01): CCR-EL-257 — T-PS-24: INV-EL-011 and INV-EL-012 **Enforcement** name their acceptance scenarios, REQ-EL-013 BDD-S46..S51 (`features/ts_lean_analyze.feature`, the real `ts-lean analyze` and `ts-lean report` on `fixtures/analyze-claims/`), replacing the T-PS-24 pointer.<br>1.8 (2026-11-30): CCR-EL-255 — T-PS-09: INV-EL-011/012 give ADR-EL-015 its enforced invariants (every recorded claim level re-derivable from its evidence, PROVEN only from the kernel; a solver answer never stronger than its replay and its bound), with the merge gate (check-step 90) and the tests that enforce them. |
@@ -172,16 +172,21 @@ stated below.
 The limit (T-PS-25, CCR-EL-286): the judges re-derive levels from the facts a
 document records; they cannot authenticate the facts themselves. A forged
 fact (a replay record, a kernel or axiom record, a DRT count) is outside this
-invariant's scope, and so is one fact that IS a level word: an `smt-analyze/4`
-row records its replay's confirmation only as its verdict, `REFUTED` versus
-`unconfirmed` (`recordedConfirmation` in `claims.ts`). The confirmation of a
-`spec` query whose replay returned rests on the function's ensures clauses,
+invariant's scope, and so is one fact that IS a level word: the confirmation
+of an `smt-analyze/4` row for a `spec` query whose replay returned, recorded
+only as its verdict, `REFUTED` versus `unconfirmed` (`recordedConfirmation`
+in `claims.ts`). That confirmation rests on the function's ensures clauses,
 which the document does not carry, so no recorded fact can check the word,
 and a fact added for it (the violated clause, say) would be one more producer
-label. A row relabelled `unconfirmed` → `REFUTED` whose summary is re-summed
-therefore passes `claimInvariants`, and `ts-lean report` headlines it
-REFUTED (and fails its verdict); what the judges still bind around the word
-is the replay record a REFUTED row needs (input and result), a
+label. Such a row relabelled `unconfirmed` → `REFUTED` whose summary is
+re-summed therefore passes `claimInvariants`, and `ts-lean report` headlines
+it REFUTED (and fails its verdict). Every other replayed row's confirmation
+is re-derived from its recorded facts, the way the replay decided it, and a
+verdict word that disagrees is a violation naming the row: a replay that
+threw (`replayStatus` `thrown`) confirms, and a returned `no-fail` replay
+confirms iff its recorded result is not a safe integer (`result.actual` is
+not an `{int}` within ±(2^53 − 1)). What the judges also bind around the
+word: the replay record a REFUTED row needs (input and result), a
 `replayStatus` that ran (`ok` or `thrown`) and every summary count. The
 defence against a forged fact is re-running the producer: check-step 90's
 no-argument mode builds the combined report from a fresh `verify`, `analyze`
@@ -192,8 +197,9 @@ module that names a level; `ts-lean verify` (`validateReport`), `ts-lean
 analyze` and `ts-lean report` run `claimInvariants` on their document and
 write nothing when it fails.
 **Implication**: forecloses a false claim level: a PROVEN over `sorryAx` or an
-unreplayed kernel, a REFUTED without a replay record that ran (the
-confirmation word itself is the limit above), a Z3 or DRT
+unreplayed kernel, a REFUTED without a replay record that ran or
+against what its recorded `thrown` or `no-fail` replay re-derives (the
+confirmation word of a returned `spec` replay is the limit above), a Z3 or DRT
 result reported as PROVEN, a forged row status or summary count, a stale
 module presented as current, and a contradiction resolved silently.
 **Enforcement**: `pnpm check` step 90 (`scripts/check-report-claims.mjs`:
@@ -205,8 +211,9 @@ REQ-EL-012 scenarios BDD-S41 (PROVEN), BDD-S43 (`sorry` is UNPROVEN) and
 BDD-S45 (no proof, no claim); REQ-EL-013 scenario BDD-S51 (`ts-lean report`
 fails an `smt-analyze/4` whose summary counts an unconfirmed function as
 REFUTED, naming the re-judged count, and keeps the re-derived `unconfirmed`);
-the Limit is pinned by `packages/cli/test/claims.test.ts` ("a row relabelled
-unconfirmed -> REFUTED (T-PS-25)").
+the limit and the re-derivations are pinned by
+`packages/cli/test/claims.test.ts` ("a row relabelled unconfirmed -> REFUTED
+(T-PS-25)", "a row whose replay facts decide its confirmation (T-PS-25)").
 **Related**: [BEH-EL-010](./behaviors/003-claim-levels.md), [BEH-EL-012](./behaviors/003-claim-levels.md), [ADR-EL-015](./decisions/015-claim-levels-and-untrusted-z3.md)
 
 ## INV-EL-012: A solver answer is never stronger than its replay and its bound
