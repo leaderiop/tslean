@@ -3,7 +3,7 @@ id: T-P2-113
 title: "Cold re-run of the model-run.ts mutation area (T-P2-71) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf40-impl-T-P2-113
 claimed_at: 2026-12-03T06:51:58Z
 size: S
@@ -53,11 +53,11 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -76,3 +76,25 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ### 2026-12-03 · wf38-impl-T-P2-107 · created
 - Filed by T-P2-107 instruction 3 (PROTOCOL §6 step 5): T-P2-71's area is unverifiable (see Why and `.reports/tsl/mutation-audit/README.md`).
+
+### 2026-12-10T22:25Z · wf40-impl-T-P2-113 (continued by wf44-impl-T-P2-113) · in-progress → review
+- Context: continuation of wf40's claim (owner and claimed_at kept). The branch carried only the status commit. Rebased onto `main` @ 000069ec; the new head is `2f551e134cb3dc8c53088b1aed82d446168e3001`. The previous agent's runs (run1 before the reboot, run2 at d1164664, finished 2026-12-03 18:54) are reference only, archived under `.tmp/old-run2/` and `.tmp/pre-reboot/`; run2 gave the same counts as below.
+- Cold run (instruction 1): at head 2f551e13, `TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/model-run.ts npx stryker run stryker.config.mjs`, `TSL_STRYKER_INCREMENTAL` unset, no `incremental.json` present (`.reports/tmp/stryker/translate/` held only an old `mutation.json`, deleted before the run), concurrency 4 (config default), detached with an exit file. Start load 3.42 (2 Stryker runs machine-wide incl. this one); the load from other wave agents rose to 28-40 during the run. Dry run green (2,240 tests in 5 min 16 s); done in 32 min 57 s; exit 0.
+  - Report: `.tmp/mutation-run3.json` in the worktree (copy of `.reports/tmp/stryker/translate/mutation.json`), sha256 `aa1d9c3fa5c1ed065fde653883e7013f043e23dc4b92acd7593525648964a817`; log `.tmp/stryker-run3.log`.
+  - Counts: 3,108 mutants. Killed 2,780 · Survived 259 · NoCoverage 28 · Ignored 39 (all `Static mutant (and "ignoreStatic" was enabled)`) · RuntimeError 0 · CompileError 0 · Timeout 2 (Hit limit 2: `Hit limit reached (901/900)` and `(11001/11000)`; time-based 0).
+  - Scores (`fullDenominatorScore(report, { enumerated })` from `stryker.config.gate.mjs`, register `.plan/mutation-equivalents.json` = `{"entries":[]}`, no confirmed timeouts): **standard 90.65** (2,782/3,069), **strict full-denominator 89.51** (2,782/3,108; missing 0, extra 0, equivalent 0). ≥ 80: yes.
+- Check (instruction 2):
+  - Source equality: every `files[*].source` (1: `packages/translate/src/model-run.ts`) and `testFiles[*].source` (128) compared with `git show 2f551e13:<path>` → 129 equal, 0 differ, 0 missing.
+  - Enumeration: `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/model-run.ts --json > .tmp/enum-run3.json` at the same head (exit 0, dry run green; sha256 `5d6481c6ab74a6985c9a36b86b8f8bffb40f7cc03e3f3aac77d9d3dc7c58838b`) → 3,108 keys; report keys (`mutantKey`) 3,108; sets equal: true.
+- Instruction 4 not triggered (strict 89.51 ≥ 80), so no `mutation-model-run-audit*` test files were added. The 259 survivors and 28 NoCoverage (incl. the dead `truncDiv`) stay as they are; the task scopes survivor kills to a run below 80.
+- Gates:
+  - `npx vitest run packages/translate` → exit 0, 148 files, 2,808 tests passed (load 24.9 at start).
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-plan.mjs` → exit 0, 644 tasks valid (4 warnings: stale tracker on a branch by design, pre-existing T-P3-17/T-P6-33 overlap).
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty. `git diff --stat main...HEAD` → only this task file.
+  - No check-step input changes (no src, TSIR, corpus or Lean diff), so no check-step module run; no generator output can change.
+  - Implementer mutations: none (no guard, branch, refusal or fallback added).
+- Head note: the run is at 2f551e13; the commit adding this entry changes only this task file, so every report source and test file is also byte-equal at the branch head.
+- `pnpm check` exits 0: deferred to §9 step 5 (or the §9.1 train).
+- Open: none. Reviewer: cite the cold run's commit and both scores (re-run or confirm sources equal the head).
