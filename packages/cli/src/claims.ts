@@ -712,7 +712,7 @@ function benchViolations(bench: unknown): string[] {
  * (the replay record a REFUTED row needs, a `replayStatus` that ran, the summary); a row relabelled unconfirmed ->
  * REFUTED with its summary re-summed passes, and the defence is re-running the analysis (check-step 90).
  */
-const recordedConfirmation = (row: { readonly verdict: unknown }): boolean => row.verdict === "REFUTED"
+const recordedConfirmation = (row: { readonly verdict?: unknown }): boolean => row.verdict === "REFUTED"
 
 function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = modulesViolations("modules", doc.modules, false)
