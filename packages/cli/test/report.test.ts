@@ -475,6 +475,39 @@ describe("EL-COMP-013 section 7", () => {
   })
 })
 
+/** T-PS-25 (INV-EL-011's stated limit, CCR-EL-286): an smt-analyze/4 row records its replay's confirmation only as
+ * its verdict word. `ts-lean report` therefore headlines a row relabelled unconfirmed -> REFUTED (summary re-summed)
+ * REFUTED and fails; the spec says so, in EL-COMP-013 section 7 (3) and in INV-EL-011, naming the one helper. */
+describe("T-PS-25: a relabelled smt row in ts-lean report", () => {
+  const unconfirmedRow = { module: "a.ts", fn: "f", verdict: "unconfirmed", depth: 1, query: "spec", reason: "not confirmed (havoc over-approximation): the real result satisfies every ensures", input: { x: { frac: "-0.5" } }, result: { actual: true }, replayStatus: "ok" }
+  const withRow = (verdict: string): World => {
+    const w = world()
+    w.smt.functions = [{ ...unconfirmedRow, verdict }, w.smt.functions[1]]
+    resum(w)
+    return w
+  }
+  it("is headlined REFUTED from the row's own replay record, and the report fails (exit 1, the document written)", async () => {
+    expect(await report(withRow("unconfirmed"))).toBe(0)
+    expect(decl(written(), "v:a.ts#f").spec.headline).toEqual({ level: "unconfirmed", reason: unconfirmedRow.reason })
+    expect(await report(withRow("REFUTED"), {}, "forged.json")).toBe(1)
+    const doc = written("forged.json")
+    expect(decl(doc, "v:a.ts#f").spec.headline).toMatchObject({ level: "REFUTED", witness: { source: "smt-replay", input: [{ x: { frac: "-0.5" } }], outcome: { actual: true } } })
+    expect(doc.verdictReasons).toContain("v:a.ts#f: spec is REFUTED")
+    expect(doc.verdictReasons.some((r: string) => r.startsWith("smt input:"))).toBe(false)
+  })
+  it("is the limit the spec states, naming the helper that reads the word", () => {
+    const flat = (path: string): string => readFileSync(path, "utf8").replace(/\s+/g, " ")
+    const section = flat("spec/components/013-tsl-report.md").slice(flat("spec/components/013-tsl-report.md").indexOf("## 7. The combined claims report"))
+    const inv = flat("spec/invariants.md")
+    const inv011 = inv.slice(inv.indexOf("## INV-EL-011"), inv.indexOf("## INV-EL-012"))
+    for (const text of [section, inv011]) {
+      expect(text).toContain("`recordedConfirmation`")
+      expect(text).toContain("relabelled `unconfirmed` → `REFUTED`")
+    }
+    expect(readFileSync("packages/cli/src/claims.ts", "utf8")).toMatch(/const recordedConfirmation = \(row: [^)]*\): boolean => row\.verdict === "REFUTED"/)
+  })
+})
+
 /** The canonical form `toCanonicalJson` writes: sorted keys, two-space indent. */
 function sortKeys(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(sortKeys)
