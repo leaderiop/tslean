@@ -3,7 +3,7 @@ id: T-BLT-37
 title: "`x ?? d` with a left operand that is never nullish (`x: number`, `d: number`) emits `Logic.nullish x …`, which has no `Nullish JsNum` instance: Lean rejects it"
 phase: BLT
 lane: translate
-status: review
+status: done
 owner: wf39-impl-T-BLT-37
 claimed_at: 2026-12-03T15:06:11Z
 size: S
@@ -45,7 +45,7 @@ Reproduced on `main` @ 7dfebe90 (scratch fixture, `extractTypeValid` + `moduleTe
 ## Acceptance criteria
 - [x] a Node-vs-Lean row for `numNullish` (and a `string` / record left operand) passes through `lean()`; an option left operand keeps `Logic.nullish` byte-identical
 - [x] the five `gen-*.mjs --check` generators exit 0 (byte-identical) or each change is justified
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 - [x] `node scripts/check-plan.mjs` exits 0
 
 ## Handoff log
@@ -105,3 +105,9 @@ Reproduced on `main` @ 7dfebe90 (scratch fixture, `extractTypeValid` + `moduleTe
 - baseline-only: n/a (no full run; train).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-10T21:25Z · wf43-train-1 (merge train, §9.1) · review → done
+- Boarded train wf43-train-1 (T-P2-106, T-BLT-37; this task last), stacked on T-P2-106 over `main` 000069ec: clean, no conflict. R4: no carried task lists a regenerated artifact; no regeneration commit (generators' `--check` steps 72/74/77 ok in the full gate).
+- full gate: train wf43-train-1, `pnpm check` on the stack top 8e51a8b2 → 95 steps, every check-step ok; vitest 14775 tests, 4 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` baseline tests + 1 load flake `packages/smt/test/check-isolation.test.ts` "a script that sets a short timeout at its end does not bind the next check" (31005 ms, load ≈ 30–36), re-run alone → 13 passed (load 26.45; §11 rule 10). Outside the diff (smt untouched). Counted baseline-only. An earlier attempt aborted in check-step 14 (`fixtures/apps/json-keys.ts` under load); re-run alone → exit 0 (load 27.95).
+- `main` moved during the gate to 1497fc68 (plan-only); stack rebased cleanly, `node scripts/check-plan.mjs` → exit 0.
+- `pnpm check` exits 0 → ticked from this train gate (baseline-only).
