@@ -143,6 +143,13 @@ describe("a ?? b", () => {
     expect(body(logic("nullish", v("o", opt(NUM)), undef(), opt(NUM)))).toBe("return (match o with | some present_1 => some present_1 | none => none)")
   })
 
+  it("at a result typed through an alias of an option is Logic.nullish, the left operand lifted to the alias's carrier", () => {
+    // The `match` form is for a result whose type is an option as written; at the alias `ON` (`number | undefined`) the left
+    // operand lands at the alias's carrier, `Option (Option JsNum)`, so `Logic.nullish` returns the right operand's `Option`.
+    expect(body(logic("nullish", v("o", opt(NUM)), v("p", opt(NUM)), ref("ON")))).toBe("return (TsLean.Logic.nullish (_root_.Option.map (fun x => (some x)) o) (fun () => p))")
+    expect(body(logic("nullish", v("o", opt(NUM)), undef(), ref("ON")))).toBe("return (TsLean.Logic.nullish (_root_.Option.map (fun x => (some x)) o) (fun () => none))")
+  })
+
   it("over a left operand that is not an option is Logic.nullish, even at an option result", () => {
     expect(body(logic("nullish", undef(), v("p", opt(NUM)), opt(NUM)))).toBe("return (TsLean.Logic.nullish none (fun () => p))")
   })
