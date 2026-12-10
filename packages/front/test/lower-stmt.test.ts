@@ -520,6 +520,43 @@ describe("T-P0-61 updates at a value position", () => {
     })
   })
 
+  it("through a non-literal element key (`o[k]`, `const k = \"n\"`) the left operand is the property's READ type too (review F2)", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("optionalLogicalKey"))
+      const o = { k: "local", local: "l:o" }
+      const optNum = { k: "option", some: { k: "num" }, none: "undef" }
+      const readN = { k: "field", name: "n", optionalChain: false, type: optNum }
+      const at = stmts.findIndex((s) => s.k === "assign")
+      expect(stmts.slice(at, at + 2)).toMatchObject([
+        { k: "assign", target: { k: "field", base: o, name: "n" }, value: { k: "logic", op: "nullish", l: readN } },
+        // A required property through a key reads and writes as the same type: kept.
+        { k: "assign", target: { k: "field", base: o, name: "m" }, value: { k: "logic", op: "or", l: { k: "field", name: "m", type: { k: "num" } } } },
+      ])
+      expect(stmts[at + 2]).toMatchObject({ k: "let", id: T, init: { k: "logic", op: "or", l: readN } })
+    })
+  })
+
+  it("a property declared with a computed name is found by its exact name: `o[SURROGATE] ??= x` reads the option (review F2)", async () => {
+    await stmtFixture(({ lowerBodyOf }) => {
+      const stmts = asStmts(lowerBodyOf("optionalLogicalComputedKey"))
+      const optNum = { k: "option", some: { k: "num" }, none: "undef" }
+      expect(stmts.find((s) => s.k === "assign")).toMatchObject({
+        k: "assign",
+        target: { k: "field", base: { k: "local", local: "l:o" }, name: "\uD800" },
+        value: { k: "logic", op: "nullish", l: { k: "field", name: "\uD800", type: optNum } },
+      })
+    })
+  })
+
+  it("refuses a logical assignment to an element: its read type (`noUncheckedIndexedAccess`) is not the target's write type (TSL-E215)", async () => {
+    for (const name of ["elementLogical", "elementLogicalValue"]) {
+      await refusalFixture((r) => {
+        expect(r.code, name).toBe("TSL-E215")
+        expect(r.message, name).toMatch(/element/)
+      }, name)
+    }
+  })
+
   it("refuses an update that is an operand, a loop test, the right side of a compound assignment, or under an operator (TSL-E215)", async () => {
     for (const name of ["operandUpdate", "whileUpdate", "compoundRhsUpdate", "returnUpdateOperand"]) {
       await refusalFixture((r) => expect(r.code, name).toBe("TSL-E215"), name)

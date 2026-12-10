@@ -439,6 +439,43 @@ export const optionalLogical = (x: number): number => {
   return w + o.m
 }
 
+/** Through a non-literal element key (`const k = "n"`): the property is
+ * resolved on the receiver, not from the key's symbol (T-P0-61 review F2). */
+export const optionalLogicalKey = (x: number): number => {
+  const k = "n"
+  const j = "m"
+  let o: OptField = { m: 1 }
+  o[k] ??= x
+  o[j] ||= x
+  const w = (o[k] ||= 9)
+  return w + o.m
+}
+
+/** A property declared with a computed name (`[SURROGATE]`, a lone surrogate
+ * the checker reports lossily) is found by its exact name (review F2). */
+const SURROGATE = "\uD800"
+interface SurrogateField { [SURROGATE]?: number }
+export const optionalLogicalComputedKey = (x: number): number => {
+  let o: SurrogateField = {}
+  o[SURROGATE] ??= x
+  return o[SURROGATE] ?? 0
+}
+
+/** An element's read type is not its write type (`noUncheckedIndexedAccess`):
+ * a logical assignment to an element is refused, as a statement and at a value
+ * position (T-P0-61 review F2 audit). */
+export const elementLogical = (x: number): number => {
+  let xs: number[] = [x]
+  xs[0] ??= 7
+  return xs.length
+}
+
+export const elementLogicalValue = (x: number): number => {
+  let xs: number[] = [x]
+  const w = (xs[0] ||= 7)
+  return w
+}
+
 export const operandUpdate = (n: number): number => {
   let k = n
   const y = k + k++

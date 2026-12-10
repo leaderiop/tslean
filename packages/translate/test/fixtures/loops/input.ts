@@ -602,6 +602,41 @@ export const optOrAssign = (x: number, present: boolean): number[] => {
   return [o.n ?? -1, w, p.n ?? -1]
 }
 
+/** The same through a non-literal element key (`const k = "n"`): the
+ * property is resolved on the receiver (T-P0-61 review F2). */
+export const optKeyNullishAssign = (x: number, present: boolean): number[] => {
+  const k = "n"
+  let o: OptN = present ? { n: x } : {}
+  o[k] ??= 7
+  let p: OptN = present ? { n: x } : {}
+  const w = (p[k] ??= 9)
+  return [o.n ?? -1, w, p.n ?? -1]
+}
+
+export const optKeyOrAssign = (x: number, present: boolean): number[] => {
+  const k = "n"
+  let o: OptN = present ? { n: x } : {}
+  o[k] ||= 7
+  let p: OptN = present ? { n: x } : {}
+  const w = (p[k] ||= 5)
+  return [o.n ?? -1, w, p.n ?? -1]
+}
+
+/** A property declared with a computed name, here a lone surrogate the
+ * checker reports lossily: found by its exact name (review F2). */
+const SURROGATE = "\uD800"
+interface SurrogateN {
+  [SURROGATE]?: number
+}
+
+export const optComputedKeyAssign = (x: number, present: boolean): number[] => {
+  let o: SurrogateN = present ? { [SURROGATE]: x } : {}
+  o[SURROGATE] ??= 7
+  let p: SurrogateN = present ? { [SURROGATE]: x } : {}
+  const w = (p[SURROGATE] ||= 5)
+  return [o[SURROGATE] ?? -1, w, p[SURROGATE] ?? -1]
+}
+
 /** `+=` on a string at a value position concatenates. */
 export const strAppend = (p: boolean): number => {
   let s = p ? "x" : "y"

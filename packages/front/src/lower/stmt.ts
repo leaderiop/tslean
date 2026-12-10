@@ -1,9 +1,9 @@
 import { pushAll } from "@ts-lean/tsir"
 import type { Diagnostic, LocalId, Place, TsirExpr, TsirStmt, TsirType } from "@ts-lean/tsir"
 import { certain, SyntaxKind, bindingKind } from "../tsapi.ts"
-import type { BindingKind, Node, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
+import type { BindingKind, Node, SymbolRef, VariableDeclaration, VariableDeclarationList } from "../tsapi.ts"
 import type { DiagnosticCode } from "../diagnostics.ts"
-import { mapType } from "../types.ts"
+import { exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, bug, freshSynthesizedLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerExpr, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
@@ -612,14 +612,25 @@ function lowerAssignment(ctx: LowerContext, node: Node, target: AssignmentTarget
  * the emission, which fails the model on an absent field before `e` is reached
  * (T-P0-61 review F1). A field read of an optional property therefore takes the
  * property's declared (read) type, `number | undefined`, exactly as the plain
- * read in `o.n = o.n ?? 7` is typed; any other read-back is kept (a local, and a
- * required property, read and write as the same type). `left` is the target
- * node: a property access, or an element access `o["n"]` whose key names the
- * property (its symbol is the key's). */
+ * read in `o.n = o.n ?? 7` is typed; a required property's read-back is kept
+ * (it reads and writes as the same type). `left` is the target node: a property
+ * access, or an element access whose key names a record field (`o["n"]`,
+ * `o[k]` with `const k = "n"`, `o[K]` for a computed `[K]` declaration); the
+ * property is resolved by {@link logicalProperty}. The other place shapes
+ * (review F2 audit): a local's read-back is kept, since the checker types the
+ * target with the local's DECLARED type, which contains every narrowed read
+ * type (an optional parameter's is its `option`); an element is refused, since
+ * its read type under `noUncheckedIndexedAccess` admits `undefined` where its
+ * write type does not, the same mismatch on an index. */
 function logicalLeft(ctx: LowerContext, left: Node, read: TsirExpr): TsirExpr | Diagnostic {
+  if (read.k === "index") {
+    return refuseStmt(ctx, "TSL-E215", left, "a logical assignment to an element: JavaScript reads the element with its read type (`T | undefined` under `noUncheckedIndexedAccess`), while the checker types the target with its write type `T`, so the left operand's type is unknown")
+  }
   if (read.k !== "field") return read
-  const keyNode = left.kind === SyntaxKind.ElementAccessExpression ? (left as unknown as { argumentExpression: Node }).argumentExpression : left
-  const symbol = certain(() => ctx.adapter.symbolAt(keyNode))
+  const symbol = logicalProperty(ctx, left, read.name)
+  if (symbol === null) {
+    return refuseStmt(ctx, "TSL-E215", left, `a logical assignment to an element whose key ${JSON.stringify(read.name)} does not resolve to a property of the receiver's type: its left operand's read type is unknown`)
+  }
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("optional")) return read
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   const mapped = declared === undefined ? undefined : mapType(ctx.types, declared, left, 0)
@@ -627,6 +638,22 @@ function logicalLeft(ctx: LowerContext, left: Node, read: TsirExpr): TsirExpr | 
     return refuseStmt(ctx, "TSL-E215", left, "a logical assignment to an optional property whose declared type has no model type: its left operand reads that type")
   }
   return { ...read, type: mapped as TsirType }
+}
+
+/** The property symbol a logical assignment's field target writes (T-P0-61
+ * review F2). A property access names it (`o.n`: the checker's symbol of the
+ * access). An element access is resolved on the receiver: the property of the
+ * receiver's type whose exact name is the field's `name`, never the key node's
+ * symbol, which for an identifier key (`o[k]`, `const k = "n"`) is the `const`,
+ * not the property. The name is compared exactly, a computed declaration name
+ * (`[K]`) through the type-map context. `null` when an element key names no
+ * property of the receiver's type (the caller refuses: the read type is
+ * unknown). */
+function logicalProperty(ctx: LowerContext, left: Node, name: string): SymbolRef | null | undefined {
+  if (left.kind !== SyntaxKind.ElementAccessExpression) return certain(() => ctx.adapter.symbolAt(left))
+  const receiver = certain(() => ctx.adapter.typeAt((left as unknown as { expression: Node }).expression))
+  const properties = receiver === undefined ? [] : certain(() => ctx.adapter.properties(receiver))
+  return properties.find((property) => exactPropertyName(ctx.adapter, ctx.types, property) === name) ?? null
 }
 
 /** The operation of each admitted compound assignment (`x op= e` is
