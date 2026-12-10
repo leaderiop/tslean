@@ -3,7 +3,7 @@ id: T-P2-113
 title: "Cold re-run of the model-run.ts mutation area (T-P2-71) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf40-impl-T-P2-113
 claimed_at: 2026-12-03T06:51:58Z
 size: S
@@ -58,7 +58,7 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -117,3 +117,9 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - `pnpm check` exits 0: left to the §9.1 merge train.
 - Verdict: approved (train). baseline-only: n/a (no full run by the reviewer).
 - train: ready
+
+### 2026-12-10T23:11Z · wf44-train-2 (merge train, §9.1) · review → done
+- Boarded train wf44-train-2 (T-P2-113, then T-P2-112), branch head 0cd10507 (based on 1497fc68); handoff ends with `train: ready` (verified). Stacked onto `main` 1a0e995f by cherry-pick: clean. R4: no carried task lists a regenerated artifact; no regeneration commit.
+- full gate: train wf44-train-2, `pnpm check` on the stack top 3547a5c4 (over 1a0e995f) → exit 0, "run-check: all steps passed"; vitest 14853 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` baseline tests only (load 4.80 at start). Counted baseline-only.
+- `main` moved during the gate to 7993f0ba (T-P3-17: `packages/front`, `packages/tsir`, the corpus digest, the TSIR golden manifest, spec docs; no `packages/translate` change). No overlap with this train's package: stack rebased cleanly onto 7993f0ba; re-ran what those commits can affect (§9 step 3): check-steps 10-plan-lint, 60-typecheck-packages, 72-tsir-goldens, 74-corpus-lean, 77-regeneration → exit 0 each; `npx vitest run packages/tsir` 1939 passed, `packages/front` 7680 passed, `packages/translate` 2873 passed, `packages/cli` 862 passed (all exit 0).
+- `pnpm check` exits 0 → ticked from this train gate (baseline-only).
