@@ -229,3 +229,18 @@ train: ready
 - `main` moved to 7c4b6ed4 (plan-only: T-P2-105 claim/dropped + `.plan/TRACKER.md`); rebased clean, re-ran
   `node scripts/check-plan.mjs` → exit 0 (644 valid); nothing else those commits can affect.
 train: ready
+
+### 2026-12-10T20:15Z · wf40-impl-T-P2-106 (continued by wf43-impl-T-P2-106) · review → review (rebase; no change)
+- Context: the 2026-12-03T17:40Z reviewer verdict ("approved (train)", land as `dropped`) never reached a train merge;
+  the orchestrator session ended about 18:40. Continuation, not a re-claim: owner and claimed_at kept.
+- Action: `git rebase main` onto `main` 000069ec (plan-only: T-P2-111 claim + `.plan/TRACKER.md`) → clean
+  (8 commits replayed, no conflict). No code, test, touches or outcome change. `git diff --name-only main...HEAD` → this
+  task file only; tracker diff (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md`) → empty.
+  Stray `.lake/.lake` removed (post-reboot copy artefact).
+- Cheap gates on the rebased tree (load 0.52 / 0.45 / 0.54): `node scripts/check-plan.mjs` → exit 0 (644 valid;
+  4 warnings: stale tracker, by design on a branch; T-P0-61/T-P3-17, T-P0-61/T-P6-33, T-P3-17/T-P6-33 overlaps, not this
+  task's); `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `pnpm typecheck:packages` → exit 0.
+  Pre-review gate: no `packages/<pkg>/` and no check-step input in the diff, nothing to run. Mutations: none (nothing implemented).
+- **Outcome unchanged: land as `status: dropped`, not `done`** (task's own conditional clause; T-P0-65 / T-P0-60 precedent;
+  owner/claimed_at may go to null at merge). `pnpm check` exits 0 → deferred to §9 step 5 / the train's full gate.
+- For the reviewer: re-run §9 steps 1–5 on this rebased tree and re-add `train: ready` so the merge train runs again.
