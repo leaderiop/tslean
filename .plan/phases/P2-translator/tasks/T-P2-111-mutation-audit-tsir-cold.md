@@ -3,7 +3,7 @@ id: T-P2-111
 title: "Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf41-impl-T-P2-111
 claimed_at: 2026-12-03T17:19:10Z
 size: S
@@ -58,7 +58,7 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/tsir` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -152,3 +152,8 @@ train: ready
 - Full gate: left to the next train (§9.1). Not a §7 (a)/(b) diff, not an exit task, priority normal. The `pnpm check` line stays unticked for the train.
 - Baseline-only: n/a (no full check run here).
 train: ready
+
+### 2026-12-11T00:50Z · wf43-train-3 · review → done
+- Merge train §9.1 wf43-train-3 (carried T-P2-111, T-P0-61 in that order; stacked by cherry-pick on main 0f368d9b; R4: no carried task lists a D-11 regenerated artifact, nothing regenerated).
+- full gate: train wf43-train-3, `pnpm check` on the stack top 8dc6f6c7 → exit 0, "run-check: all steps passed"; vitest 440 files passed, 14984 tests passed, 3 failed = the 3 known-baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only); load at start 4.27, peak 1-min about 32 during the run. `main` did not move during the gate.
+- The `pnpm check` exits 0 acceptance line is ticked from that run. Status done; merged --ff-only by the train.
