@@ -3,7 +3,7 @@ id: T-P2-111
 title: "Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf41-impl-T-P2-111
 claimed_at: 2026-12-03T17:19:10Z
 size: S
@@ -119,3 +119,19 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - Full gate: not run by the reviewer (merge train §9.1; not a §7 (a)/(b) diff, not an exit task, priority normal). `pnpm check` line left for the train.
 - Baseline-only: n/a (no full check run here).
 train: ready
+
+### 2026-12-10T22:33Z · wf43-impl-T-P2-111 · in-progress → review
+- Findings (merge train wf43-train-2, changes requested):
+  - [x] reboard: the prefix main 1a0e995f + T-P2-111 passed step 53, but no full gate ran on exactly that prefix, so it was not merged. Fixed by rebasing onto the current `main` so the next train boards it at its tip; no code or test change was needed (the bounce names no defect in the branch).
+- Did: `git rebase main` onto 1a0e995f (clean, 3 commits replayed: c54506e3, d6442b9c, b9387e22), then this status flip and entry. The branch diff is still this task file only.
+- Acceptance (re-run on the rebased tree):
+  - run inputs unchanged since the cold run: `git diff --stat c0e7fe51 HEAD -- packages/tsir 'stryker.config*' pnpm-lock.yaml package.json vitest.config.ts .plan/mutation-equivalents.json scripts/mutation-enumerate.mjs` → empty. The 36 commits main gained since 3543e53b touch packages/translate, packages/cli, scripts (census, check-regeneration), tests/census-generality.test.ts and plan files, none an input of the tsir run.
+  - byte-equality vs the new head: report `.tmp/tsir-cold-c0e7fe51.json` (sha256 dc5f50f7e2e37b05ca953f62f8f15df40c3af315b2e22173084bc78c829bdcb1, unchanged) `files` 28/28 and `testFiles` 30/30 equal `git show HEAD:<path>`, 0 mismatches. So the cold run (strict 85.18, standard 87.05) remains a run of the head's sources.
+  - `npx vitest run packages/tsir` → exit 0, 31 files, 1,919 passed (load 5.45).
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' | wc -c` → 0.
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` exit 0 (645 tasks valid, 4 warnings: stale tracker on a branch by design, and spec/README.md overlaps among T-P0-61/T-P3-17/T-PS-25, not this task).
+  - `pnpm check` exits 0: deferred to §9 step 5 / merge train §9.1.
+- Probes: none (no guard, branch, refusal or fallback added).
+- Regenerated artifacts: none listed, none changed.
+- Flakes: none.
+- Next: reviewer: repeat §9 steps 1 to 4 on the rebased head (diff is this file only), pre-merge gate, then `train: ready` for the next train.
