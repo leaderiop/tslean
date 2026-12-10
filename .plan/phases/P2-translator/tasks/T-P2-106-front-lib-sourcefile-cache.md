@@ -3,7 +3,7 @@ id: T-P2-106
 title: "Front test-harness lib SourceFile cache (CONDITIONAL on T-P2-102), with identical front mutant statuses"
 phase: P2
 lane: front
-status: review
+status: dropped
 owner: wf40-impl-T-P2-106
 claimed_at: 2026-12-03T06:52:49Z
 size: M
@@ -48,7 +48,7 @@ If every front test builds a fresh program that re-parses the standard library (
 - [ ] identical front mutant statuses at the same commit on every affected test group, compared by mutant key (T-P2-94); recorded
 - [ ] the speed-up is measured and recorded in the handoff
 - [ ] `npx vitest run packages/front` green
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -271,3 +271,9 @@ train: ready
 - For the orchestrator: this is the fourth `train: ready` for the same task-file-only diff; it has never boarded a train
   that completed. Please board it on the next train.
 train: ready
+
+### 2026-12-10T21:25Z · wf43-train-1 (merge train, §9.1) · review → dropped
+- Boarded train wf43-train-1 (T-P2-106, T-BLT-37), stacked on `main` 000069ec in a detached worktree: clean, no conflict. R4: no carried task lists a regenerated artifact; nothing regenerated.
+- full gate: train wf43-train-1, `pnpm check` on the stack top 8e51a8b2 → 95 steps, every check-step ok; vitest 14775 tests, 4 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` baseline tests + 1 load flake `packages/smt/test/check-isolation.test.ts` "a script that sets a short timeout at its end does not bind the next check" (31005 ms, load ≈ 30–36), re-run alone → 13 passed (load 26.45; §11 rule 10). Outside both carried diffs (smt untouched). Counted baseline-only. An earlier attempt aborted in check-step 14 (`fixtures/apps/json-keys.ts` extraction diagnostic differed at byte 0 under load); check-step 14 re-run alone → exit 0, "50 fixtures passed" (load 27.95), so the full gate was re-run.
+- `main` moved during the gate to 1497fc68 (plan-only: T-P2-117 filing + `.plan/TRACKER.md`); §9 step 3 rule: stack rebased onto it cleanly, `node scripts/check-plan.mjs` → exit 0 (645 valid); nothing else the commit can affect.
+- Landed as `status: dropped` per the task's own conditional clause and the reviewer's verdict (start condition not met on TypeScript 7; nothing implemented). Owner and claimed_at kept.
