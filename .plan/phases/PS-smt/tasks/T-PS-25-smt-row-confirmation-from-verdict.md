@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: review
+status: in-progress
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M
@@ -94,3 +94,13 @@ One of, decided and justified in the handoff:
 - Deviations: none from the task (option 2 is one of its two deliverables). `packages/cli/src/commands/analyze.ts` unchanged.
 - Open: none filed. If a later format change is ever allowed (a decision superseding D-10 §8), recording the violated clause would still need the judge to re-evaluate it against the TSIR spec to be more than a label.
 - Next: reviewer: §9 step 5 full gate; the ADR-EL-015 flip stays T-PS-EXIT's.
+
+### 2026-12-10T23:30Z · wf43-rev-T-PS-25 · review → in-progress
+- Verdict: **changes requested**.
+- Re-ran (worktree at 8aac80d4, base cc686189): the task probe → honest `[]`, forged `[]` (as stated); `npx vitest run packages/cli` → exit 0 (31 files, 867 passed); `npx vitest run features/ts_lean_analyze.steps.test.ts` → exit 0 (6 passed); spec gates → exit 0 (280 registered, 280 cited); `pnpm typecheck:packages` exit 0; `check-front-hygiene` ok; `check-plan.mjs` exit 0; tracker diff on the branch empty. Load 8.84.
+- Finding (reviewer probe, `.tmp/rev-probe.mjs` on `fixtures/analyze-claims/` output): the stated limit is wider than the evidence allows, and the spec states it as a general fact that is false for two of the three replay cases. `reify.ts` decides confirmation as follows: `thrown` is always confirmed (l. 828); a `no-fail` query whose replay returned is confirmed iff the result is not a safe integer (l. 831-835); only a `spec` query whose replay returned rests on the ensures clauses (l. 837-852). The row records `query`, `replayStatus` and `result` (`actual` as tsl-value/0 JSON, or `threw`), so the judge can re-derive the first two cases without the verdict word. `recordedConfirmation` reads the verdict word for all three. Probe results: (A) a `flagAsBit` `no-fail` row relabelled REFUTED with `replayStatus: ok`, `result: {actual: {int: "1"}}` (a safe integer, which reify records as unconfirmed), summary re-summed → `claimInvariants` = `[]`; (B) `squareIsNonNegative` with `replayStatus: thrown`, `result: {threw: …}`, verdict left `unconfirmed` (reify never writes this pair) → `[]`. The task's own Deliverable 1 names these facts as checkable ("for `no-fail`: the throw or the non-safe-integer result"), and INV-EL-011's new text says "no recorded fact can check the word", which is true only for `spec` + `ok`.
+- [ ] F1: narrow `recordedConfirmation` to the one case the facts cannot decide: `replayStatus === "thrown"` → confirmed; `query === "no-fail"` with `replayStatus === "ok"` → confirmed iff the recorded `result.actual` is not a safe integer (decode the tsl-value/0 JSON: `{int}` within ±(2^53−1) is safe; `{frac}`, `{negZero}`, `"NaN"`, `"±Inf"` and non-numbers are not); `spec` with `ok` → the verdict word (the stated limit). With the verdict re-derived from that, probes A and B must each give a violation naming the row (add both as tests in `claims.test.ts`; the existing honest-corpus tests must stay green, and the fixture's real rows must still give `[]`).
+- [ ] F2: restate the limit in INV-EL-011 (EL-INV), EL-COMP-013 §7 (3), the CCR-EL-286 entry and the helper's doc comment as the `spec` query whose replay returned only, and list the `thrown` and `no-fail` re-derivations among what the judges still bind. Update the `report.test.ts` text pin to match.
+- [ ] F3 (after F1/F2): re-run the pre-review gate (`npx vitest run packages/cli`, the features steps test, spec gates, cheap gates) and record implementer mutations for each new branch (the thrown case, the no-fail safe-integer case and the int-bound edge, each removed or inverted → killing test).
+- Not a finding: rejecting option 1 for the `spec`+`ok` case and not bumping to `smt-analyze/5` (D-10 §8) is well argued. `analyze.ts` stays unchanged.
+- Baseline-only: n/a (no full check; the review stopped before §9 step 5).
