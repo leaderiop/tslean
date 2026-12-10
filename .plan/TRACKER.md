@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 76 |
+| `todo` | 77 |
 | `claimed` | 12 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 293 |
 | `dropped` | 5 |
-| **total** | **386** |
+| **total** | **387** |
 
-Sizes: S = 145, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -289,6 +289,7 @@ Sizes: S = 145, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-114](phases/P2-translator/tasks/T-P2-114-mutation-audit-names-cold.md) | Cold re-run of the names mutation area (T-P2-75) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-75, T-P2-95, T-P2-100 |  | `todo` | — |
 | [T-P2-115](phases/P2-translator/tasks/T-P2-115-mutation-audit-emit-cold.md) | Cold re-run of the emit mutation area (T-P2-76) under D-15: strict full-denominator score ≥ 80 at the branch head | translate | M |  | T-P2-76, T-P2-95 |  | `claimed` | wf40-impl-T-P2-115 |
 | [T-P2-116](phases/P2-translator/tasks/T-P2-116-match-binder-shadows-local.md) | Fixed `v` binder in the emitted `match` arms shadows a mutable source local named `v` | translate | S |  | — |  | `todo` | — |
+| [T-P2-117](phases/P2-translator/tasks/T-P2-117-option-truthiness-if-condition.md) | A truthiness test over an option fails to elaborate as an `if` condition after a `some`-reassignment (Bool not coerced to Prop) | translate | S |  | T-P2-116 |  | `todo` | — |
 | [T-P2-EXIT](phases/P2-translator/tasks/T-P2-EXIT-p2-exit.md) | P2 exit: gates, proof-port report, ADRs Accepted | translate | S |  | T-P2-11a, T-P2-11b, T-P2-11c, T-P2-11d, T-P2-11e, T-P2-11f, T-P2-11g, T-P2-11h, T-P2-11i, T-P2-11j, T-P2-11k, T-P2-11l, T-P2-11m, T-P2-12, T-P2-18, T-P2-19, T-P2-21, T-P2-14, T-P2-16, T-P2-17, T-P0-32, T-P0-33, T-P0-34, T-P0-35, T-P0-37, T-P1-21, T-P0-EXIT, T-P1-EXIT, T-P0-46, T-P2-25, T-P0-45, T-P2-23, T-P2-31, T-P2-24, T-P2-27, T-P2-28, T-P2-32, T-P2-50, T-P2-56, T-BUG-04, T-P2-61, T-P2-63, T-P2-64, T-P2-65, T-P2-68, T-P2-69, T-P2-70, T-P2-71, T-P2-72, T-P2-73, T-P2-74, T-P2-75, T-P2-76, T-P2-83, T-P2-84, T-P2-85, T-P2-86, T-P2-87, T-P2-88, T-P2-89, T-P2-90, T-P2-91, T-P2-92, T-P2-100, T-P2-107, T-P2-108 |  | `todo` | — |
 
 ## P3 — Tier-1 ownership, identity and exactness
