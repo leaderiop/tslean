@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+import { decodeNumber, fromJson } from "@ts-lean/tsir"
 import { describe, expect, it } from "vitest"
 
 import { HASH_A, build, combine, plain, resum, world } from "./support/claims-world.ts"
@@ -600,8 +601,24 @@ describe("claimInvariants: smt-analyze/4", () => {
     describe("a returned no-fail replay confirms iff its result is not a safe integer (the int bound is ±(2^53 − 1))", () => {
       const noFail = (verdict: string, actual: unknown) => ({ module: "a.ts", fn: "f", verdict, depth: 1, query: "no-fail", reason: "r", input: { x: { int: "1" } }, result: { actual }, replayStatus: "ok" })
       const problems = (verdict: string, actual: unknown) => claimInvariants(analyzeDoc([noFail(verdict, actual)], { functions: 1, [verdict === "REFUTED" ? "refuted" : "unconfirmed"]: 1 }))
-      const SAFE = [{ int: "0" }, { int: "1" }, { int: "9007199254740991" }, { int: "-9007199254740991" }]
-      const UNSAFE = [{ int: "9007199254740992" }, { int: "-9007199254740992" }, { int: "123456789012345678901" }, { frac: "0.5" }, { negZero: true }, "NaN", "+Inf", "-Inf", true, { utf16: [97] }, { unencodable: "5n" }, { int: "01" }, { int: "1", negZero: true }]
+      // -0 is a safe integer (`Number.isSafeInteger(-0)`, the replay's own test, packages/smt/src/reify.ts): `{negZero: true}` is SAFE
+      const SAFE = [{ int: "0" }, { int: "1" }, { int: "9007199254740991" }, { int: "-9007199254740991" }, { negZero: true }]
+      const UNSAFE = [{ int: "9007199254740992" }, { int: "-9007199254740992" }, { int: "123456789012345678901" }, { frac: "0.5" }, "NaN", "+Inf", "-Inf", true, { utf16: [97] }, { unencodable: "5n" }, { int: "01" }, { int: "1", negZero: true }, { negZero: false }, { negZero: "true" }]
+      it("the predicate agrees with Number.isSafeInteger on every canonical number it decodes", () => {
+        const NUMBERS = [...SAFE, { int: "9007199254740992" }, { int: "-9007199254740992" }, { int: "123456789012345678901" }, { frac: "0.5" }, "NaN", "+Inf", "-Inf"]
+        for (const actual of NUMBERS) {
+          const safe = Number.isSafeInteger(decodeNumber(fromJson(actual)))
+          expect(problems(safe ? "unconfirmed" : "REFUTED", actual), JSON.stringify(actual)).toEqual([])
+          const word = safe ? "REFUTED" : "unconfirmed"
+          expect(problems(word, actual), JSON.stringify(actual)).toContain(
+            `functions[0]: ${word} but its replay facts re-derive ${safe ? "no confirmation" : "a confirmation"} (a no-fail replay returned ${JSON.stringify(actual)}, ${safe ? "a safe integer" : "not a safe integer"})`,
+          )
+        }
+      })
+      it("the honest -0 row (a no-fail replay that returned -0, unconfirmed with the replay's reason) passes", () => {
+        const row = { ...noFail("unconfirmed", { negZero: true }), reason: "the real result 0 is a safe integer" }
+        expect(claimInvariants(analyzeDoc([row], { functions: 1, unconfirmed: 1 }))).toEqual([])
+      })
       it("a safe integer: unconfirmed passes, REFUTED is named", () => {
         for (const actual of SAFE) {
           expect(problems("unconfirmed", actual), JSON.stringify(actual)).toEqual([])

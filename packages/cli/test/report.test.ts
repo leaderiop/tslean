@@ -508,6 +508,8 @@ describe("T-PS-25: a relabelled smt row in ts-lean report", () => {
       expect(text).toContain("a `spec` query whose replay returned")
       expect(text).toContain("a replay that threw (`replayStatus` `thrown`) confirms")
       expect(text).toContain("a returned `no-fail` replay confirms iff its recorded result is not a safe integer")
+      // -0 counts as a safe integer, as Number.isSafeInteger in the replay judges it (review finding F4/F5 of wf43-rev-T-PS-25)
+      expect(text).toContain("neither an `{int}` within ±(2^53 − 1) nor `{negZero: true}`")
     }
     expect(readFileSync("packages/cli/src/claims.ts", "utf8")).toMatch(/const recordedConfirmation = \(row: [^)]*\): boolean =>\s+factsConfirmation\(row\) \?\? row\.verdict === "REFUTED"/)
   })

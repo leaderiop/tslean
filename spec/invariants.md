@@ -185,7 +185,8 @@ is re-derived from its recorded facts, the way the replay decided it, and a
 verdict word that disagrees is a violation naming the row: a replay that
 threw (`replayStatus` `thrown`) confirms, and a returned `no-fail` replay
 confirms iff its recorded result is not a safe integer (`result.actual` is
-not an `{int}` within ±(2^53 − 1)). What the judges also bind around the
+neither an `{int}` within ±(2^53 − 1) nor `{negZero: true}`: `-0` is a safe
+integer, as `Number.isSafeInteger` in the replay judges it). What the judges also bind around the
 word: the replay record a REFUTED row needs (input and result), a
 `replayStatus` that ran (`ok` or `thrown`) and every summary count. The
 defence against a forged fact is re-running the producer: check-step 90's

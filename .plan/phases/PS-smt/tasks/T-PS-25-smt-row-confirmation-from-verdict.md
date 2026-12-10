@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: in-progress
+status: review
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M
@@ -151,3 +151,24 @@ One of, decided and justified in the handoff:
 - [ ] F6 (after F4/F5): pre-review gate again (`npx vitest run packages/cli`, the features steps test, spec gates, cheap gates), and the implementer mutation for the new branch (`{negZero}` accepted → removed → killing test). Re-run the reproduction above and record exit 0.
 - Not a finding: F1-F3 otherwise address the first review: probes A and B are named, the thrown case, the int bound, `result.actual` presence and the fallback are pinned; the `--bench` open item is outside `tsl-claims/0` and outside the findings, acceptable as noted. The task probe still gives `[]` for the `spec` relabel (the stated limit).
 - Baseline-only: n/a (no full check; the review stopped before §9 step 5).
+
+### 2026-12-11T00:35Z · wf43-impl-T-PS-25 · in-progress → review
+- Did (second review of wf43-rev-T-PS-25):
+  - F4: `isSafeIntegerValue` (`packages/cli/src/claims.ts`) accepts exactly `{negZero: true}` (single key, payload `true`) as a safe integer, mirroring `Number.isSafeInteger(-0) === true` in `packages/smt/src/reify.ts` l. 832; its doc comment says so. `claims.test.ts`: `{negZero: true}` moved from `UNSAFE` to `SAFE`; `{int:"1", negZero:true}`, `{negZero:false}` and `{negZero:"true"}` stay/are added as unsafe; new test "the predicate agrees with Number.isSafeInteger on every canonical number it decodes" (each SAFE value plus ±2^53, a 21-digit int, `{frac}`, NaN, ±Inf decoded with `@ts-lean/tsir` `fromJson`/`decodeNumber`: the word `Number.isSafeInteger` implies passes, the other is named); new test "the honest -0 row (a no-fail replay that returned -0, unconfirmed with the replay's reason) passes" → `[]`.
+  - F5: the parenthetical now reads "neither an `{int}` within ±(2^53 − 1) nor `{negZero: true}`: `-0` is a safe integer, as `Number.isSafeInteger` in the replay judges it" in INV-EL-011 (`spec/invariants.md`) and EL-COMP-013 §7 (3); the CCR-EL-286 entry (`spec/README.md`) adds `{negZero: true}` and records the correction (review finding F4 of wf43-rev-T-PS-25, the honest `-0` row refused by `ts-lean analyze`); helper doc comment updated (F4). `report.test.ts` pin did not quote the phrase; a new pin requires "neither an `{int}` within ±(2^53 − 1) nor `{negZero: true}`" in both spec texts.
+- Acceptance / F6:
+  - `-0` reproduction (`.tmp/negzero/neg.ts`, the reviewer's `negDiff` with `//@ ensures true`, analyze-claims tsconfig): `node --experimental-strip-types packages/cli/src/main.ts analyze --project .tmp/negzero/tsconfig.json --out … --lean-replay off` → exit 0 on 2 of 2 runs; no-fail row `unconfirmed`, reason "… the real result 0 is a safe integer …", `result.actual: {"negZero": true}`, `replayStatus: ok`
+  - `npx vitest run packages/cli features/ts_lean_analyze.steps.test.ts` → exit 0, 32 files, 884 passed
+  - `node spec/scripts/check-registries.mjs`, `check-links.mjs`, `check-ccr.mjs` → each exit 0
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 (a)/(b) path touched)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0; `node scripts/check-plan.mjs` exit 0 (645 valid, 4 warnings: stale tracker on the branch by design and the known append-only overlaps); no generator input changed; check-steps 71-76 not affected.
+- Probes (implementer mutations, on `claims.test.ts`):
+  - M13 the `{negZero: true}` branch removed → "the predicate agrees with Number.isSafeInteger …", "the honest -0 row …", "a safe integer: unconfirmed passes, REFUTED is named" (3 failed); end to end the same mutant makes the `-0` reproduction exit 1 with the reviewer's `internal error: invalid smt-analyze/4: functions[1]: unconfirmed but its replay facts re-derive a confirmation (… {"negZero":true}, not a safe integer)`
+  - M14 single-key check dropped from the negZero branch → "anything else: REFUTED passes, unconfirmed is named" (`{int:"1", negZero:true}`)
+  - M15 `v.negZero === true` → truthy `v.negZero` → "anything else: …" (`{negZero:"true"}`)
+- Tree: see the commit; base cc686189
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Regenerated artifacts: none
+- Flakes: none (load 5.7-9.4)
+- Deviations: none; all files within touches.
+- Next: reviewer: §9 step 5 full gate.

@@ -706,9 +706,12 @@ function benchViolations(bench: unknown): string[] {
 /** 2^53 − 1: the bound of a safe integer, for the digits of a recorded `{int}`. */
 const MAX_SAFE_INT = 2n ** 53n - 1n
 
-/** Whether a recorded tsl-value/0 JSON value is a safe integer: an `{int}` (canonical digits) within ±(2^53 − 1).
- * `{frac}`, `{negZero}`, `"NaN"`, `"±Inf"`, an integral `{int}` past the bound and every non-number are not. */
+/** Whether a recorded tsl-value/0 JSON value is a safe integer, as `Number.isSafeInteger` judges the decoded double
+ * (the replay's own test, `packages/smt/src/reify.ts`): an `{int}` (canonical digits) within ±(2^53 − 1), or exactly
+ * `{negZero: true}` (`Number.isSafeInteger(-0)` is true). `{frac}`, `"NaN"`, `"±Inf"`, an integral `{int}` past the
+ * bound, a malformed `{negZero}` and every non-number are not. */
 function isSafeIntegerValue(v: unknown): boolean {
+  if (obj(v) && Object.keys(v).length === 1 && v.negZero === true) return true
   // 17 characters hold "-9007199254740991"; longer canonical digits are past the bound (and are never parsed)
   if (!obj(v) || Object.keys(v).length !== 1 || typeof v.int !== "string" || v.int.length > 17 || !/^-?(0|[1-9][0-9]*)$/.test(v.int)) return false
   const n = BigInt(v.int)
