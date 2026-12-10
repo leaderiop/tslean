@@ -280,3 +280,8 @@ H-15 (owner, 2026-12-01). Today the two tools disagree: on compare-versions the 
   - STEP 88 census-generality-fresh ok (43 s); STEP 90 report-claims ok.
   - **baseline-only: yes.**
 - Verdict: **approved** (solo, `train: solo`), status `done`, merging from the primary checkout.
+- Main moved during the full run, to `04bdf86c`, through T-FLOW-37 (`packages/translate/src/{scope,funs,lean-names}.ts`, translate tests, `scripts/check-regeneration.mjs`). That package is not one this task touches. Per §9 step 3, I rebased (clean) and re-ran what those commits can affect:
+  - `pnpm typecheck:packages` → exit 0
+  - `npx vitest run tests/census-generality.test.ts tests/census-generality-fresh.test.ts` → 50 passed
+  - `npx vitest run packages/cli/test/verify.test.ts -t "TSL-C3"` → 5 passed
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0, with "verify agrees" on all 3 libraries and the corpus unchanged at 49/524 = 9.35 %
