@@ -244,3 +244,30 @@ train: ready
 - **Outcome unchanged: land as `status: dropped`, not `done`** (task's own conditional clause; T-P0-65 / T-P0-60 precedent;
   owner/claimed_at may go to null at merge). `pnpm check` exits 0 → deferred to §9 step 5 / the train's full gate.
 - For the reviewer: re-run §9 steps 1–5 on this rebased tree and re-add `train: ready` so the merge train runs again.
+
+### 2026-12-10T20:40Z · wf43-rev-T-P2-106 · review → review (verdict: approved (train), land as `dropped`)
+- **Verdict: approved (train), outcome `dropped`.** The train must land this task as `status: dropped` (owner/claimed_at
+  may go to null, T-P0-65 / T-P0-60 precedent), **not `done`**, recording the usual `full gate: train <id>, …` line.
+  Dependents: none (`grep -rn T-P2-106 .plan/phases .tasks/epics` → Out-of-scope mentions in T-P2-104/105, Finding 3 in T-P2-102).
+- §9 step 1 (branch ef971af3, merge-base = `main` 000069ec, already rebased): `git diff --name-only main...HEAD` → this
+  task file only; tracker diff (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md`) → empty. No
+  `packages/`, `scripts/`, spec or check-step input; no §7 exception (a)/(b); R4: nothing listed to regenerate. No stray
+  `.lake/.lake`. Only change since the 17:40Z approval: the rebase and the implementer's 20:15Z entry.
+- Start-condition evidence, re-checked independently: `node_modules/typescript/package.json` → 7.0.2, exports `.`,
+  `./package.json`, `./unstable/*` only; `dist/api/options.d.ts` `ClientSpawnOptions` (= `APIOptions`) → `tsserverPath`,
+  `cwd`, `fs`, `collectTiming` (no compiler host / SourceFile injection); `packages/front/test/support/extract-cache.ts`
+  only memoizes `extractProgram`; `new API` only at `packages/front/src/tsapi.ts:841` and
+  `packages/front/test/diagnostics.test.ts:43`; `packages/front/src/project.ts:395-401` fetches every SourceFile then
+  filters default-library files (the real lever, `src`, out of scope); `.reports/tsl/mutation-cost/README.md` row 2 and
+  Finding 3 agree. Deliverables not buildable on TS 7; drop-with-reason per the task's own conditional clause stands.
+- §9 step 2/3: acceptance as for a drop (start condition recorded → verified; mutant identity, speed-up,
+  `npx vitest run packages/front` → not applicable, nothing implemented). Mutation probes: none applicable (no code/test).
+  Throwaway probe: `status: dropped` in this file → `node scripts/check-plan.mjs` exit 0, reverted.
+- Pre-merge gate on the rebased tree (load 1.63 / 0.74 / 0.64): pre-review gate → nothing to run (no package or
+  check-step input in the diff); `node scripts/check-plan.mjs` → exit 0 (644 valid; 4 warnings: stale tracker, by design
+  on a branch; T-P0-61/T-P3-17, T-P0-61/T-P6-33, T-P3-17/T-P6-33 overlaps, not this task's);
+  `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `pnpm typecheck:packages` → exit 0.
+  baseline-only: n/a (no reviewer full run under §9.1).
+- For the orchestrator: this is the fourth `train: ready` for the same task-file-only diff; it has never boarded a train
+  that completed. Please board it on the next train.
+train: ready
