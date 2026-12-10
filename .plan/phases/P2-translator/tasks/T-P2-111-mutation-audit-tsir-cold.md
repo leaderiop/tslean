@@ -3,7 +3,7 @@ id: T-P2-111
 title: "Cold re-run of the tsir package mutation area (T-P2-63) under D-15: strict full-denominator score ≥ 80 at the branch head"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf41-impl-T-P2-111
 claimed_at: 2026-12-03T17:19:10Z
 size: S
@@ -53,11 +53,11 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/tsir` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] `npx vitest run packages/tsir` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -78,3 +78,26 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ### 2026-12-03 · wf38-impl-T-P2-107 · created
 - Filed by T-P2-107 instruction 3 (PROTOCOL §6 step 5): T-P2-63's area is unverifiable (see Why and `.reports/tsl/mutation-audit/README.md`).
+
+### 2026-12-10T21:23Z · wf41-impl-T-P2-111 (continued by wf43-impl-T-P2-111-fix) · in-progress → review
+- Did: continuation of the wf41 claim (owner and claimed_at unchanged). The wf41 run (`.tmp/stryker1.log`, 2026-12-03) was interrupted at 6,750/8,098 and is discarded. `main` has not moved since the claim (000069ec, which already holds T-P2-103, T-P2-95 and T-P2-96), so no rebase was needed. One fresh cold run at the branch head c0e7fe5147521fbfcfc49cda617a3aa6f8d31f97 (sources unchanged from main 000069ec; the branch diff is this task file only). Strict score 85.18 ≥ 80, so instruction 4 does not apply and no `mutation-audit-tsir*` test file or fixture was added (Deliverables: "only if the cold run is below 80").
+- Acceptance:
+  - cold run: `TSL_STRYKER_PACKAGE=tsir npx stryker run stryker.config.mjs` (TSL_STRYKER_INCREMENTAL and TSL_STRYKER_MUTATE unset, no incremental.json, stale sandbox removed first; nohup, exit file), started 21:15:37 at load 1.39 with 0 other Stryker runs, `Done in 51 minutes and 34 seconds`, exit 0. Concurrency 4, timeoutMS 30,000. The 1-minute load during the run, sampled by the polls: 40.1, 27.2, 31.5, 32.4, 44.6, 26.0 (other agents' work).
+  - report: `.tmp/tsir-cold-c0e7fe51.json` in the worktree (copy of `.reports/tmp/stryker/tsir/mutation.json`), sha256 dc5f50f7e2e37b05ca953f62f8f15df40c3af315b2e22173084bc78c829bdcb1.
+  - scores (`fullDenominatorScore` of stryker.config.gate.mjs, enumeration given, register = `.plan/mutation-equivalents.json` entries `[]`, confirmedTimeouts `[]`): standard **87.05** (6,902/7,929), strict **85.18** (6,898/8,098).
+  - counts: total 8,098; Killed 6,876; Survived 711; NoCoverage 316; Ignored 0; CompileError 0; RuntimeError 169; Timeout 26 = Hit limit reached 22 (detected) + time-based 4 (unconfirmed, counted undetected: flows.ts 689:9 ConditionalExpression, flows.ts 697:7 CallExpression, groups.ts 66:5 CallExpression, decls.ts 44:9 ConditionalExpression); missing 0; extra 0; equivalent 0. Strict stays ≥ 80 even with no time-based Timeout confirmed, so no D-15 Decision 9 re-confirmation was needed.
+  - byte-equality vs `git show c0e7fe51:<path>`: `report.files` 28/28 equal, `testFiles` 30/30 equal (0 mismatches).
+  - enumeration: `node scripts/mutation-enumerate.mjs --package tsir --json > .tmp/tsir-enum-c0e7fe51.json` at c0e7fe51, exit 0 (dry run green, 1,915 tests), sha256 03b6fa80230245b042dbc4cf83fc45f0bf12538886d8aa6094ec4544558b4d4f; 8,098 keys, report 8,098 keys, missing 0, extra 0: **the mutant set equals the enumeration**. (The instrumenter reports 31 files to mutate; 28 carry mutants, both in the plan and the report.)
+  - `npx vitest run packages/tsir` exit 0: 31 files, 1,919 tests passed.
+  - `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' | wc -c` → 0 (empty).
+  - cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` exit 0 (644 tasks valid, 4 warnings: stale trackers on a branch, by design). No check-step input changes (the diff is a plan task file only), so no 7x step applies.
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer).
+- Tree: run head c0e7fe51 tree e91ec0f24831a900bcd100d6fcd9a9e615fd17c0; base main 000069ec.
+- Baseline-only: n/a (no full check run by the implementer, §7).
+- Probes: none (no guard, branch, refusal or fallback added: no source or test change).
+- Regenerated artifacts: unchanged.
+- Flakes: none.
+- Evidence: worktree `.tmp/tsir-cold-c0e7fe51.json`, `.tmp/tsir-enum-c0e7fe51.json`, `.tmp/stryker2.log`, `.tmp/run2.head` (gitignored scratch; acceptance evidence only per D-15 Decision 1, not an attestation).
+- Deviations: 1. The relayed orchestrator text said "kill survivors"; the task's Deliverables and instruction 4 add tests only when the strict score is below 80, and it is 85.18, so none were added (the task file wins, PROTOCOL preamble). 2. The run's sampled load (26 to 45) was above 24 for much of the run; the run started under the guard (load 1.39, 0 Stryker runs). Load can only turn Killed into time-based Timeout, which this score already counts undetected.
+- Open: none. Largest undetected pools for a later attestation (T-P2-101): value.ts 394/1,958, builtins/forms.ts 197/1,625, flows.ts 179/863, schema.ts 97/623.
+- Next: reviewer: confirm the head's `packages/tsir`, stryker configs and lockfile equal c0e7fe51's (this commit changes only this task file), or re-run cold; tick the reviewer line and run §9 step 5.
