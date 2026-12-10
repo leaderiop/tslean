@@ -506,6 +506,48 @@ describe("claimInvariants: smt-analyze/4", () => {
     })
   })
 
+  // T-PS-25 (INV-EL-011's stated limit, CCR-EL-286): an smt-analyze/4 row records no confirmation fact apart from its
+  // verdict word (what the replay confirmed against, the ensures, is not in the document), so the judge reads
+  // `replay.confirmed` from the word and cannot authenticate it. What it does bind is everything around the word: the
+  // summary, the replay record a REFUTED row needs, and a replayStatus that ran. The defence against a relabelled row
+  // is re-running the analysis (check-step 90's fresh pipeline), not this check. The rows are the task's probe on
+  // `fixtures/analyze-claims/` (squareIsNonNegative, which its replay did not confirm).
+  describe("a row relabelled unconfirmed -> REFUTED (T-PS-25)", () => {
+    const honest = {
+      module: "claims.ts",
+      fn: "squareIsNonNegative",
+      verdict: "unconfirmed",
+      depth: 1,
+      query: "spec",
+      reason: "not confirmed (havoc over-approximation): the real result satisfies every ensures (the encoding disagrees with real TypeScript)",
+      input: { x: { frac: "-0.5" } },
+      result: { actual: true },
+      lean: { k: "skipped", reason: "disabled" },
+      findings: [],
+      replayStatus: "ok",
+    }
+    const forged = { ...honest, verdict: "REFUTED" }
+    const doc = (r: unknown, summary: Record<string, number>) => analyzeDoc([r], summary, [{ path: "claims.ts", tsirHash: H("a") }])
+    it("passes claimInvariants once the summary is re-summed: the verdict word is the recorded confirmation (the stated limit)", () => {
+      expect(claimInvariants(doc(honest, { functions: 1, unconfirmed: 1 }))).toEqual([])
+      expect(claimInvariants(doc(forged, { functions: 1, refuted: 1 }))).toEqual([])
+    })
+    it("is caught when the summary is left as recorded (BDD-S51), when its replay did not run to an outcome, or without its replay record", () => {
+      expect(claimInvariants(doc(forged, { functions: 1, unconfirmed: 1 }))).toEqual(["summary.refuted: recorded 0, re-judged 1", "summary.unconfirmed: recorded 1, re-judged 0"])
+      expect(claimInvariants(doc({ ...forged, replayStatus: "failed" }, { functions: 1, refuted: 1 }))).toEqual(["functions[0]: REFUTED but its replayStatus is failed (only ok or thrown confirm)"])
+      expect(claimInvariants(doc({ ...forged, result: undefined }, { functions: 1, refuted: 1 }))).toEqual(["functions[0]: REFUTED without the replay record (input and result)"])
+    })
+    it("is headlined REFUTED by the combined report, whose verdict then fails", () => {
+      const d = build((w) => {
+        w.smt.functions = [{ ...forged, module: "a.ts", fn: "f" }, w.smt.functions[1]]
+        resum(w)
+      })
+      expect(decl(d, "v:a.ts#f").spec.headline).toMatchObject({ level: "REFUTED", witness: { source: "smt-replay", query: "spec", input: [{ x: { frac: "-0.5" } }], outcome: { actual: true } } })
+      expect(d.verdict).toBe("fail")
+      expect(claimInvariants(plain(d))).toEqual([])
+    })
+  })
+
   // T-CLAIM-03: the seeded-bug bench is judged like the rows: a REFUTED entry has its replay record.
   // T-CLAIM-09 (C08.11): each entry names its seeded bug, its module and its function, and the entries are exactly the
   // bench catalogue's functions, each once: a violation is located by index and by the declaration id the entry names.

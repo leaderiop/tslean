@@ -3,7 +3,7 @@ id: T-PS-25
 title: "smt-analyze/4 rows: the replay-confirmation fact is the row's own verdict word, so a row relabelled unconfirmed → REFUTED (summary re-summed) passes claimInvariants and ts-lean report headlines it REFUTED (INV-EL-011: no level from a producer's own label)"
 phase: PS
 lane: smt
-status: claimed
+status: in-progress
 owner: wf43-impl-T-PS-25
 claimed_at: 2026-12-10T22:02:47Z
 size: M

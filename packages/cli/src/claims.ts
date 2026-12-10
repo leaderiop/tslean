@@ -703,6 +703,17 @@ function benchViolations(bench: unknown): string[] {
   return out
 }
 
+/**
+ * The confirmation an `smt-analyze/4` function row records for its replayed counterexample: its own verdict
+ * word, REFUTED. This is the one place a level word is read back as evidence, and it is a stated limit of INV-EL-011
+ * (T-PS-25, CCR-EL-286), not an oversight: the confirmation of a `spec` query whose replay returned rests on the
+ * function's ensures clauses, which the document does not carry, so no recorded fact can check the word, and a fact
+ * added for it (say, the violated clause) would be one more producer label. The judges bind everything around it
+ * (the replay record a REFUTED row needs, a `replayStatus` that ran, the summary); a row relabelled unconfirmed ->
+ * REFUTED with its summary re-summed passes, and the defence is re-running the analysis (check-step 90).
+ */
+const recordedConfirmation = (row: { readonly verdict: unknown }): boolean => row.verdict === "REFUTED"
+
 function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = modulesViolations("modules", doc.modules, false)
   if (!Array.isArray(doc.functions)) return [...out, "functions: missing or not an array"]
@@ -725,7 +736,7 @@ function analyzeViolations(doc: Readonly<Record<string, unknown>>): string[] {
         list.push({
           query,
           tier: "counterexample",
-          replay: { confirmed: row.verdict === "REFUTED", ...(typeof row.reason === "string" ? { reason: row.reason } : {}), input, ts: row.result },
+          replay: { confirmed: recordedConfirmation(row), ...(typeof row.reason === "string" ? { reason: row.reason } : {}), input, ts: row.result },
         })
         break
       }
@@ -979,7 +990,7 @@ function rowEvidence(row: RowFields): QueryEvidence | undefined {
         query,
         tier: "counterexample",
         replay: {
-          confirmed: row.verdict === "REFUTED",
+          confirmed: recordedConfirmation(row),
           ...(typeof row.reason === "string" ? { reason: row.reason } : {}),
           input: Array.isArray(row.input) ? row.input : row.input === undefined ? [] : [row.input],
           ts: row.result,
@@ -998,7 +1009,7 @@ function rowEvidence(row: RowFields): QueryEvidence | undefined {
 
 const oracleReplay = (row: RowFields): ReplayOutcome | undefined =>
   obj(row.lean) && typeof row.lean.k === "string"
-    ? { confirmed: row.verdict === "REFUTED", input: Array.isArray(row.input) ? row.input : row.input === undefined ? [] : [row.input], ts: row.result, lean: row.lean as unknown as NonNullable<ReplayOutcome["lean"]> }
+    ? { confirmed: recordedConfirmation(row), input: Array.isArray(row.input) ? row.input : row.input === undefined ? [] : [row.input], ts: row.result, lean: row.lean as unknown as NonNullable<ReplayOutcome["lean"]> }
     : undefined
 
 /**
