@@ -89,3 +89,19 @@ Reproduced on `main` @ 7dfebe90 (scratch fixture, `extractTypeValid` + `moduleTe
 - Cheap gates re-run for a fresh review (load 0.64): `npx vitest run packages/translate/test/nested-option.test.ts packages/translate/test/expr.test.ts` → exit 0, 40 passed; `node scripts/check-plan.mjs` → exit 0; `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`.
 - `pnpm check` exits 0: deferred to §9 step 5.
 - Open: none; ready for a fresh review.
+
+### 2026-12-10T20:40Z · wf43-rev-T-BLT-37 (reviewer) · review → review (approved (train))
+- Step 1 (diff): `git diff --stat main...HEAD` → the task file, `packages/translate/test/expr.test.ts`, `packages/translate/test/nested-option.test.ts`, `packages/translate/test/fixtures/nested-option/gaps/input.ts`; all in `touches`. Tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviation (tests only) verified independently: `packages/translate/src/expr.ts` on `main` @ 000069ec already has `if (neverNullish(expr.l.type, ctx)) return emitExpr(expr.l, ctx)` in the `nullish` branch, before the option-right rule; it is the Decision's rule (T-BLT-34's rule without the option-right condition). Accepted. No new test file, so no SPAWNING_TESTS classification (`nested-option.test.ts` already listed in `vitest.config.ts`).
+- Step 2 (acceptance, re-run): `npx vitest run packages/translate/test/nested-option.test.ts packages/translate/test/expr.test.ts` → exit 0, 40 passed; `-t "T-BLT-34"` → 5 passed (Node-vs-Lean rows incl. the 16 new ones through `lean()`); five generators `--check` (tsir-goldens, corpus-lean, lean-grids, lean-tokens, loop-examples) → exit 0 each; `node scripts/check-plan.mjs` → exit 0. `pnpm check` exits 0: left to the merge train's full gate (§9.1).
+- Step 3 (independent mutation probes on `expr.ts`, each reverted, `git status` clean after):
+  - never-nullish branch emits the RIGHT operand → killed by expr.test.ts "emits ?? over a never-nullish left … (T-BLT-37)" and nested-option "every row agrees with Node…".
+  - never-nullish early return disabled (`false &&`) → killed by the same two plus the control test.
+  - `neverNullish` ref case without `record` → killed by nested-option "every row agrees with Node…" (recNullish rows).
+  - `neverNullish` without `case "str"` → killed by expr.test.ts T-BLT-37 row and nested-option rows.
+  - test-strength probe: right operand emitted ONLY for a `num` left with a `num` `var` right (other shapes intact) AND the new `defOf` pins removed from nested-option.test.ts → still killed by "every row agrees with Node…" on the `numNullish` value rows (the rows compare values, not only elaboration). Survivors: none.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0; generators `--check` → exit 0 (above).
+- Step 5 (pre-merge gate): rebase not needed (`main` = merge-base = 000069ec). R4: the task lists no regenerated artifact (goldens/corpus `--check` byte-identical). `npx vitest run packages/translate` → exit 0, 148 files, 2809 passed (load 32.6 at start from other agents, 25.8 at end; no flakes). Check-steps: none reads `packages/translate/test/**` (grep of `scripts/check-steps/`, `scripts/*.mjs`; `gen-loop-examples` reads only `fixtures/loops`), so none run.
+- Nit (non-blocking): in `nested-option.test.ts` the T-BLT-37 assertions were inserted between the comment `// the type-predicate filter keeps the present payloads of filterM, in order` and the `filterDefined` assertion it describes; a later touch of that file may move the block above that comment.
+- baseline-only: n/a (no full run; train).
+- Verdict: approved (train)
+train: ready
