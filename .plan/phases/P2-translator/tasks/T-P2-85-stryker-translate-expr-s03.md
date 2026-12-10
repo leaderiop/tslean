@@ -3,7 +3,7 @@ id: T-P2-85
 title: "Translate Stryker raise, expr.ts slice s03: `emitExprInner` arms `logic` up to `call` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf40-impl-T-P2-85
 claimed_at: "2026-12-03T06:52:01Z"
 size: M
@@ -42,10 +42,10 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
+- [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -70,3 +70,23 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Decision: owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record D-15. Accepted on a COLD non-incremental narrowed run at its own head, strict full-denominator ≥ 80 over the slice's enumerated mutants; the reviewer cites the cold run's commit and both scores.
 - Deleted the claim that ten slices at ≥ 80 give the file ≥ 80 exactly: cut-spanning mutants (at least the `emitExprInner` body `BlockStatement`, 331-949) belong to no slice and are covered only by the T-P2-69 attestation.
 - depends_on += T-P2-95 (the strict scoring function). Title, Goal, Why, Instructions 1, 3, 4, Acceptance, Pitfalls and Out of scope edited.
+
+### 2026-12-10T21:05Z · wf40-impl-T-P2-85 (continued by wf44-impl-T-P2-85) · in-progress → review
+- Continuation of the wf40 claim (owner and claimed_at kept, no re-claim). Rebased onto main 000069ec (only plan commits ahead; `git diff main -- packages/translate/src stryker.config.*` empty, so the 2026-12-03 runs' sources equal head's). Reports from before 2026-12-03 18:40 were reference only; the 2026-12-03 17:51Z cold run at dc194232 (98.73, 4 survivors) is superseded by the run below.
+- Did: `packages/translate/test/mutation-expr-s03.test.ts` (in-process, no spawning; the slice s03 arms `logic`, `cond`, `field`), 40 tests in total across the three branch commits. This session added the case "`a ?? b` at a result typed through an alias of an option is `Logic.nullish`, the left operand lifted to the alias's carrier" (well-typed: `Nullish (Option (Option JsNum)) (Option JsNum)`; ECMA-262 §13.13.2 semantics).
+- Range: anchors `case "logic": {` (543) to the line before `case "call": {` (725) → **543-724** on the rebased tree (316 mutants, instrumenter count; 284 at 29a2620c before expr.ts grew).
+- Acceptance:
+  - cold, non-incremental narrowed run (`env -u TSL_STRYKER_INCREMENTAL TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:543-724 npx stryker run stryker.config.mjs`, nohup + exit file) at head **844964a7741d2232fd50e27df33a4b50b0f8343f** (tree clean, `expr.ts` = HEAD's), start 2026-12-10T20:42:43Z at load 23.80 with 2 other Stryker runs (§14 cap: < 3, load ≤ 24), end 21:01:34Z, exit 0. **standard 99.05, strict full-denominator 99.05** (`fullDenominatorScore`, stryker.config.gate.mjs; no register entries apply): Killed 313, Survived 3, NoCoverage 0, Ignored 0 (no only-static mutant in the slice under the iterate profile), Timeout 0 (Hit-limit 0, time-based 0), CompileError/RuntimeError 0, missing 0. Report: `<worktree>/.tmp/cold2.json` (sha256 3e62c9cd…e8ae95), log `.tmp/cold2.log`, meta `.tmp/cold2.meta`. The load rose to ~43 during the run (other agents); no Timeout resulted.
+  - `npx vitest run packages/translate` → exit 0, 149 files, 2848 passed (at 844964a7).
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → empty (0 bytes).
+  - `pnpm check` exits 0 → deferred to §9 step 5 (no §7 exception: diff is a test file and this task file).
+- Cheap gates (at 844964a7): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (644 tasks valid, 4 warnings: stale trackers on a branch, by design, and the T-P3-17/T-P6-33 active overlap, not this task's). No generator output can change (test-only diff); check-steps 71-76 have no changed input. Check-step 65 is a Stryker run; the cold run above is this task's mutation evidence.
+- Pre-review gate: the only touched package is translate: `npx vitest run packages/translate` green (above). Vitest classification: the new test file spawns no process (in-process `translateOne`), so it is not a SPAWNING_TESTS entry.
+- Implementer mutations (each applied alone with `scratchpad/.../apply-mutant.mjs`, source restored, `git diff --quiet packages/translate/src` checked):
+  - 559:58 `expr.type.k === "option"` → `true` (optionNullish at any result) → killed by "a ?? b › at a result typed through an alias of an option is Logic.nullish…" (1 failed / 40).
+  - 548:29 `optionRight = true` → survives; **not killed on purpose**. It differs only for an option left operand at an option result whose right operand is neither an option nor nil (hand-built TSIR: `o ?? n` or `o ?? pon` with `pon: ON` at `number | undefined`). There the source emits `TsLean.Logic.nullish o (fun () => …)` whose thunk returns an `Option`, ill-typed against `Nullish (Option α) α` (lean/TsLean/Logic.lean), while the mutant emits the correct `match`. A killing test would pin that defect. The real front end never builds the shape: extracting `type ON = number | undefined; (o: number | undefined, p: ON): number | undefined => o ?? p` and `(…): ON => o ?? p` (`ts-lean extract` then `translate`, `.tmp/s1probe/`) types `p` as a plain option and both emit `(match o with | some present_N => some present_N | none => p)`. Not registered as an equivalent (it is not equivalent on hand-built TSIR); it stays an undetected survivor in the score.
+  - 562:31 `(op === "nullish" || op === "or")` → `true` (adds `&&`) → survives, **equivalent on every input probed**. The extra case is `&&` with an option left operand and a non-option result, which TypeScript never types (`a && b` with a nullable `a` is nullable). There `valueOperands` is true and `landed` is the left's own type, so `valueLogic` refuses with the same `TSL-E500` text the catch produces for the mutant's `TSL-E512` (probed: `o && n` at num / `ON` / str, `q && a` at bool, `os && s` at `OS`, `qn && n` with `none: null`: identical output).
+  - 612:41 `resolve(expr.type).k === "option"` → `true` → survives, **equivalent on reachable inputs**. Both arms render `none` only when they are an option's absent value at the conditional's type (each arm is converted to the conditional's type at its flow site), so that type resolves to an option. Probed: undefined arms at `undef`, `void`, `null`, the alias `UN = undefined`, `ON`, `unknown`; option-literal arms at `undef`, `void`, `unknown`; a parameter named `none` (spelled `«none#0»`). None differs.
+- Evidence: `.tmp/cold2.json` (cold run), `.tmp/probe-*.txt`, `.tmp/s1probe/` (worktree scratch, gitignored).
+- Open: (observation for the orchestrator, not filed) `expr.ts` 548/559: on hand-built TSIR, `a ?? b` with an option `a`, an option result and a non-nullable `b` emits ill-typed `Logic.nullish`; the front end does not produce it (probe above). File a gap only if a front-end path to that TSIR shape appears.
+- Next: reviewer §9 (merge train): re-run or confirm the cold run (sources at the merge head equal 844964a7's) and cite both scores; sample slice mutants.
