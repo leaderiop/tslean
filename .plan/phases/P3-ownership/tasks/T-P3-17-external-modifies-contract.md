@@ -3,7 +3,7 @@ id: T-P3-17
 title: "External contracts: a `modifies`/`captures` clause on the TSIR external record, read by R-External and the backward function"
 phase: P3
 lane: front
-status: in-progress
+status: review
 owner: wf39-impl-T-P3-17
 claimed_at: 2026-12-03T15:09:02Z
 size: M
@@ -58,8 +58,8 @@ Spec 007 §9 R-External states the precondition on the external's contract recor
 - tests for each, and spec 005/007 text.
 
 ## Acceptance criteria
-- [ ] a contracted external with `modifies: []` handed a parameter record is extracted; the same external uncontracted is `TSL-E309` — `npx vitest run packages/front/test/external-and-callback-mutation.test.ts`
-- [ ] a `modifies` position either agrees with Node in real Lean (written back) or is refused with a registered code
+- [x] a contracted external with `modifies: []` handed a parameter record is extracted; the same external uncontracted is `TSL-E309` — `npx vitest run packages/front/test/external-and-callback-mutation.test.ts`
+- [x] a `modifies` position either agrees with Node in real Lean (written back) or is refused with a registered code
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -74,3 +74,28 @@ Spec 007 §9 R-External states the precondition on the external's contract recor
 
 ### 2026-12-02 · wf34-impl-T-P3-10 · filed (PROTOCOL §6 step 5)
 - Filed from T-P3-10: Deliverable 1's second half needs a TSIR schema field (§7 exception (a)); the orchestrator directed filing it instead of editing `schema.ts` in T-P3-10.
+
+### 2026-12-10T21:20Z · wf39-impl-T-P3-17 (continued by wf43-impl-T-P3-17-fix) · in-progress → review
+- Did (commits 1520d5e2 … ed140b26, rebased onto main 000069ec; main had moved by plan commits only):
+  - `packages/tsir/src/schema.ts`, `version.ts`: `ExternalPlace` (`"receiver"` | argument index), `ExternalContract { modifies, captures }`, optional `TsirExternal.contract`; `tsir/0.9` (`SCHEMA_VERSION`), `tsir/0.8` still accepted and read losslessly; the decoders refuse a contract in a document older than `tsir/0.9` and a contract out of its one spelling (`externalContractProblem`: each list distinct, in place order, receiver first), as a program and as a module.
+  - `packages/front/src/registry/index.ts`: `LibraryModelEntry.contract`; the registry refuses it on a non-`opaque` entry, on an ES built-in (the catalogue's `writes` fact is exact) and out of its spelling.
+  - `packages/front/src/lower/module.ts`, `extract.ts`: the lowering copies the origin's registry contract onto every external record (and through `widenExternals`); a `registry` option on both `extractProgram`s (default `libraryRegistry`), used by the tests.
+  - `packages/front/src/ownership/external.ts`: R-External case 1 judges a contracted `extCall` place by place: a place in neither list is accepted; `captures` refused unless uniquely owned; `modifies` refused too (`TSL-E309`, naming the declared place), because the translator has no body to carry an external's post-state back to the call site. Uncontracted externals and every `libCall` keep the T-P3-10 rule.
+  - Tests: `external-and-callback-mutation.test.ts` (+ fixture `input.ts`, `pkg-src/index.d.ts`): ten `contract*` declarations extracted with the default and with a contracted registry, the record copy, a strict `tsir/0.9` round trip, registry refusals; `version.test.ts`, `schema.test.ts`, `form-migration.test.ts`, `sample.tsir.json` / `generate-sample.mjs` (the sample carries a contracted external).
+  - Spec: 005 §2/§8.1 (`tsir/0.9` external contract), 007 §9 R-External / §13 (judged by contract; `modifies` refused, not written back), `spec/README.md` CCR-EL-285.
+  - Regenerated: `fixtures/golden/tsir/manifest.json` (schemaVersion + hash only), `corpus.report.digest.json`.
+- Acceptance:
+  - [x] 1: `npx vitest run packages/front/test/external-and-callback-mutation.test.ts` → exit 0, 196 passed (`contractPeekParam`: contracted → extracted, codes []; uncontracted → refused `TSL-E309`; test "acceptance: a contracted external with `modifies: []` …").
+  - [x] 2: a `modifies` place is refused with the registered code `TSL-E309` (spec 008 row from T-P3-10); tests `contractFillParam`, `contractCopyIntoWrittenPlace`, `contractResetReceiver` (contracted registry, findings and through extraction). Written-back carrying is not implemented (the second option of the criterion).
+  - [ ] 3: `pnpm check` exits 0 — deferred to §9 step 5 (reviewer's line). Because the diff touches `packages/tsir/src/schema.ts` (§7 exception (a)), the implementer ran it once: `pnpm check` (worktree, tree 93ff218c) → exit 0, "run-check: all steps passed"; vitest 3 failed | 14885 passed, the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILUREs.
+- Pre-review gate: `npx vitest run packages/tsir` → exit 0, 31 files, 1939 passed; `npx vitest run packages/front` → exit 0, 120 files, 7680 passed; packages/cli (digest only) covered by the full check above. Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`): 71-tsir-determinism exit 0, 72-tsir-goldens exit 0, 73-assumptions exit 0, 71-census-freshness exit 0, 74-corpus-lean exit 0.
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` exit 0 (644 tasks valid, 5 warnings: stale trackers on a branch, by design); `node spec/scripts/check-registries.mjs` 0, `check-links.mjs` 0, `check-ccr.mjs` 0 (280 registered, 280 cited); `node packages/tsir/test/generate-sample.mjs` reproduces `sample.tsir.json` byte-identically (git status clean); `git diff --stat main...HEAD`: 20 files, all inside `touches`.
+- Tree: 93ff218c266bc68436f0e33cc3f6effd49f16f07 (HEAD ed140b26 before this entry); base 000069ec.
+- Baseline-only: yes (the 3 known `evaluate-decision.differential` tests only).
+- Probes (implementer mutations, each applied alone, targeted test file run, file restored; script outside the repo): M1 drop the read-place skip → `contractPeekParam (contracted registry, findings)`; M2 `modifies` ignored → `contractFillParam (contracted …)`; M3 `captures` ignored → `contractKeepParam (contracted …)`; M4 contract never looked up → `contractPeekParam (contracted …)`; M5 contracts map never filled → same; M6 lowering copies no contract → "the lowering copies the registry entry's contract …"; M7 `widenExternals` drops the contract → same; M8 registry status check removed → "a contract on a modelled entry is refused"; M9 builtin check removed → "a contract on an ES built-in is refused"; M10 registry spelling check removed → "a contract out of its one spelling is refused, naming the list"; M11 registry never validates → M8's tests; M12 `>=`→`>` (repeats allowed) → `{"modifies":[0,0]}` refused; M13 receiver ranks last → sample round trip; M14 version gate removed → "a tsir/0.8 document that carries a contract is refused"; M15 decoder spelling check removed → `{"modifies":[1,0]}` refused; M16 module decoder skips validation → M14's test (module half); M17 program decoder skips validation → same (program half); M18 `extract.ts` ignores `registry` → record-copy test; M19 lowering ignores `registry` → same; M20 `tsir/0.8` dropped from the accepted list → `version.test.ts` (66 failed). 20 run, 20 killed, 0 survivors.
+- Regenerated artifacts: `fixtures/golden/tsir/manifest.json` changed (schemaVersion `tsir/0.9` and its sha256 only; no golden body changes, check-step 72 green); Lean corpus unchanged (74 green); digest changed outside the claims part only: `jq -S '{verdict, steps, summary, register, theorems}'` identical on main and branch.
+- Flakes: none (load average 23–38 during the full check).
+- Evidence: worktree logs `.tmp/full-check.log`, `.tmp/mutations.log` (gitignored scratch).
+- Deviations: 1. A `modifies` place is refused (`TSL-E309`), not written back: the criterion's second option, chosen because an external is an opaque Lean constant with no post-state to return; spec 007 §13 records it. Accepted within the task's wording. 2. No registry area module carries a contract yet: the field is exercised by test registries only (a real library contract is data a later task adds).
+- Open: none.
+- Next: reviewer: §7 exception (a) applies (schema.ts), so §9 step 5 is solo or train per the orchestration prompt; R4 order TSIR goldens → Lean corpus → digest after rebasing.
