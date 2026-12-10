@@ -3,7 +3,7 @@ id: T-P2-85
 title: "Translate Stryker raise, expr.ts slice s03: `emitExprInner` arms `logic` up to `call` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf40-impl-T-P2-85
 claimed_at: "2026-12-03T06:52:01Z"
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -107,3 +107,12 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - §9 step 5: rebased onto main 1497fc68 (only a plan commit ahead; clean). Pre-merge gate = translate suite + cheap gates above: green. Full gate deferred to the merge train. baseline-only: n/a (train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-10T23:00Z · wf44-train-1 (merge train, §9.1) · review → done
+- Boarded train wf44-train-1 (T-P2-85 alone), branch head 456b3e8e (based on 1497fc68), stacked onto `main` 3543e53b by cherry-pick: clean, no conflict. R4: the task lists no regenerated artifact; no regeneration commit.
+- First gate: `pnpm check` on the stack top b54257a2 (over 3543e53b) → exit 0, "run-check: all steps passed"; vitest 14815 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` baseline tests (load 20.85 at start).
+- `main` moved during that gate to 04bdf86c (T-FLOW-37, touches `packages/translate/src` + tests: same package as this task), so §9.1 step 6 called for the full gate again: stack rebased cleanly onto 04bdf86c, `mutation-expr-s03.test.ts` → 40 passed.
+- full gate: train wf44-train-1, `pnpm check` on the stack top a871e537 (over 04bdf86c) → exit 0, "run-check: all steps passed"; vitest 14821 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` baseline tests only (load 11.13 at start). Counted baseline-only.
+- `main` moved again during the second gate to cc686189 (T-P6-33: `packages/cli`, `scripts/`, `tests/census-generality.test.ts`, the census report; a T-PS-25 claim). No overlap with this task's package: stack rebased cleanly; re-ran what those commits can affect (§9 step 3): `pnpm typecheck:packages` → exit 0; `npx vitest run packages/translate packages/cli/test/verify.test.ts tests/census-generality.test.ts` → 152 files, 2939 passed; `node scripts/check-plan.mjs` → exit 0 (stale-tracker warnings on a branch, by design).
+- Note for the cold-run evidence: T-FLOW-37 changed `packages/translate/src` (funs.ts, scope.ts, lean-names.ts), not `expr.ts`; the slice's sources (`expr.ts` 543-724) are unchanged since the cold run at 844964a7.
+- `pnpm check` exits 0 → ticked from this train gate (baseline-only).
