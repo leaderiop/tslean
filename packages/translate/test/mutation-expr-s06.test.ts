@@ -220,6 +220,28 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
     expect(negation(OPT_NUM)).toBe(`(!(match x with | some v => ${NUM_TRUTH("v")} | none => false))`)
   })
 
+  it.each([false, true])("an option of the boolean literal %s is falsy when absent, else its payload itself", (value) => {
+    expect(negation({ k: "option", some: { k: "lit", value }, none: "undef" } as TsirType)).toBe("(!(match x with | some v => v | none => false))")
+  })
+
+  it("an option whose absent value is both `null` and `undefined` has no ToBoolean: refused TSL-E500", () => {
+    // The front end refuses that type (TSL-E123), so the tested value is read at an option the probe can declare.
+    const both = { k: "option", some: NUM, none: "both" } as TsirType
+    expect(translated(not(both), { x: OPT_NUM }).outcome).toMatchObject({
+      status: "refused",
+      code: "TSL-E500",
+      detail: "the truthiness of a `option` value is not decided by its static type",
+    })
+  })
+
+  it("a reference to a type the program does not declare has no ToBoolean: refused TSL-E500, never a guessed answer", () => {
+    expect(translated(not(ref("Missing")), { x: NUM }).outcome).toMatchObject({
+      status: "refused",
+      code: "TSL-E500",
+      detail: "the truthiness of a `ref` value is not decided by its static type",
+    })
+  })
+
   it("an enum is tested as its string; an alias as its target", () => {
     expect(negation(ref("Color"))).toBe("(!(!x.units.isEmpty))")
     expect(negation(ref("Name"))).toBe("(!(!x.units.isEmpty))")
@@ -241,8 +263,13 @@ describe("truthiness: ECMA-262 ToBoolean per type", () => {
     expect(outcome).toMatchObject({ detail: expect.stringMatching(/^the truthiness of a `(unknown|option|ref)` value is not decided by its static type$/) })
   })
 
-  it("names the tested value's own kind in the refusal", () => {
-    expect(translated(not({ k: "unknown" }), { x: { k: "unknown" } }).outcome).toMatchObject({ detail: "the truthiness of a `unknown` value is not decided by its static type" })
+  it("names the tested value's own kind in the refusal (an opaque value)", () => {
+    const opaque = { k: "opaque" } as TsirType
+    expect(translated(not(opaque), { x: opaque }).outcome).toMatchObject({
+      status: "refused",
+      code: "TSL-E500",
+      detail: "the truthiness of a `opaque` value is not decided by its static type",
+    })
   })
 })
 
@@ -326,6 +353,25 @@ describe("a type-predicate filter keeps the present payloads", () => {
   it("a filter over non-optional elements is not unwrapped", () => {
     const out = run(filter("Array.filter", arr(NUM), arr(NUM), lambda(v("c", BOOL), [["x", NUM]])), arr(NUM))
     expect(out).not.toContain("present_")
+    expect(out).toMatch(/\nreturn filterM_1$/)
+  })
+
+  it("only a filter is unwrapped: `ys.map(x => x ?? 0)` from `(W | undefined)[]` to `W[]` returns the mapped list itself", () => {
+    const nullishZero = e({ k: "logic", op: "nullish", l: v("x", OPT_NUM), r: num(0) }, NUM)
+    const map = e({ k: "libCall", model: "lib:es/Array#prototype.map", form: "Array.map", receiver: v("ys", arr(OPT_NUM)), args: [lambda(nullishZero, [["x", OPT_NUM]])] }, arr(NUM))
+    const out = run(map, arr(OPT_NUM))
+    expect(out).toMatch(/^let mapM_1 ← TsLean\.Array\.mapM /)
+    expect(out).not.toContain("getDM")
+    expect(out).toMatch(/\nreturn mapM_1$/)
+  })
+
+  it.each([
+    ["a receiver that is not an array", { k: "set", elem: OPT_NUM }, arr(NUM)],
+    ["a result that is not an array", arr(OPT_NUM), NUM],
+    ["an optional result", arr(OPT_NUM), OPT_NUM],
+  ] as const)("a filter with %s is not read as a list of optional elements, so it is not unwrapped", (_name, receiver, result) => {
+    const out = run(filter("Array.filter", receiver as TsirType, result as TsirType), receiver as TsirType)
+    expect(out).not.toContain("getDM")
     expect(out).toMatch(/\nreturn filterM_1$/)
   })
 })
