@@ -27,5 +27,7 @@ interface OptCount {
 export const fillOptional = (x: number): number => {
   let o: OptCount = {}
   o.n ??= x
+  const k = "n"
+  o[k] ||= x
   return o.n ?? 0
 }
