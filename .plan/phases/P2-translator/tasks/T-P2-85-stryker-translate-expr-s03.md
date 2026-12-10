@@ -43,7 +43,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 ## Acceptance criteria
 
 - [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -90,3 +90,20 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Evidence: `.tmp/cold2.json` (cold run), `.tmp/probe-*.txt`, `.tmp/s1probe/` (worktree scratch, gitignored).
 - Open: (observation for the orchestrator, not filed) `expr.ts` 548/559: on hand-built TSIR, `a ?? b` with an option `a`, an option result and a non-nullable `b` emits ill-typed `Logic.nullish`; the front end does not produce it (probe above). File a gap only if a front-end path to that TSIR shape appears.
 - Next: reviewer §9 (merge train): re-run or confirm the cold run (sources at the merge head equal 844964a7's) and cite both scores; sample slice mutants.
+
+### 2026-12-10T21:40Z · wf44-rev-T-P2-85 · review (approved (train))
+- §9 step 1: diff `main...HEAD` = `packages/translate/test/mutation-expr-s03.test.ts` (new, 368 lines) + this task file; inside `touches`. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Test-only diff: no §7 exception (a)/(b), no generator output or check-step input changes, no regenerated artifact listed (R4: nothing to regenerate). The new file imports only `translateOne` (no `child_process`/spawn): not a SPAWNING_TESTS entry; `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- §9 step 2 (acceptance, re-run independently):
+  - Cold run: not re-run; its sources equal head's. `cold2.json` embeds `expr.ts` byte-equal to the branch head's; `git diff --quiet 844964a7 HEAD -- packages stryker.config.mjs stryker.config.gate.mjs` → equal after the rebase too. Run at **844964a7741d2232fd50e27df33a4b50b0f8343f**, cold, non-incremental (`.tmp/cold2.meta`, exit 0). Independent enumeration `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/expr.ts:543-724 --json` → 316 mutants (anchors re-derived: `case "logic": {` 543, `case "call": {` 725). `fullDenominatorScore(cold2.json, { enumerated: <that plan>, register: [] })` → **standard 99.05, strict 99.05**; Killed 313, Survived 3, NoCoverage 0, Ignored 0, Timeout 0 (Hit-limit 0, time-based 0), missing 0, extra 0, equivalent 0. `.plan/mutation-equivalents.json` has no `expr.ts` entry. ≥ 80: met.
+  - `npx vitest run packages/translate` (rebased tree) → exit 0, 149 files, 2848 passed.
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → 0 bytes.
+  - `pnpm check` exits 0 → merge train (§9.1).
+- §9 step 3 (independent probes):
+  - Slice-mutant sample, 10 mutants killed in the report only by the new file, chosen by `sha256("T-P2-85"+id)` order, each applied alone to `expr.ts` and only `mutation-expr-s03.test.ts` run, source restored (`git diff --quiet packages/translate/src`): #82 BlockStatement 577 (4 failed), #64 572 (2), #260 697 (1), #210 664 (3), #226 680 (1), #149 626 (3), #110 610 (1), #206 663 (2), #63 572 (3), #302 713 (6). All 10 killed.
+  - Test mutation: with the new alias test skipped, mutant #24 (559:58 `expr.type.k === "option"` → `true`) passes the file (39 passed, 1 skipped); with it, 1 failed. That test is the mutant's only killer in the file.
+  - Survivors, checked with a throwaway in-process probe (deleted): #11 (548:29 `optionRight` → `true`): source `o ?? n` at an `Option` result (`n: num`, hand-built) → `TsLean.Logic.nullish o (fun () => (some n))` (ill-typed: the thunk returns an `Option`), mutant → `match o with | some present_1 => some present_1 | none => (some n)`. That confirms the implementer's account: a killing test would pin the defect. TypeScript types `o ?? n` with a non-nullable `n` as non-nullable, so the front end does not produce that shape. I agree with leaving it as an observation, unfiled. #32 (562:31) and #119 (612:41): same output as source on `o && n`@num, `q && a`@bool, `o && o`@num, and two-undefined-arm conditionals at num/bool. Equivalent on what I probed. All 3 are unregistered and counted undetected in the score above, as D-15 requires.
+- Deviations judged: 316 vs 284 mutants is expected (expr.ts grew; anchors are the contract). Run start at load 23.80 respected the guard. Counting real stryker processes, not wait loops, for the cap is reasonable (pattern self-match). 3 deliberate survivors: accepted.
+- §9 step 4 cheap gates (rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (645 tasks valid, 4 warnings: active overlaps of other tasks, stale tracker on a branch by design). No check-step input changes.
+- §9 step 5: rebased onto main 1497fc68 (only a plan commit ahead; clean). Pre-merge gate = translate suite + cheap gates above: green. Full gate deferred to the merge train. baseline-only: n/a (train runs it).
+- Verdict: approved (train)
+train: ready
