@@ -3,7 +3,7 @@ id: T-P0-61
 title: "Assignments and `++`/`--` at a value position, `**=` and logical assignments stay TSL-E215"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf39-impl-T-P0-61
 claimed_at: 2026-12-03T14:11:27Z
 size: M
@@ -190,3 +190,13 @@ T-P0-52 lowers an assignment, `+=`/`-=`/`*=`/`/=`/`%=` and `++`/`--` whose value
 - Observation for the owner (not filed here): numeric property names (`{ 0?: number }`) do not elaborate in the translator's Lean output (see step 3).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-10T22:31Z · wf43-train-2 · review → in-progress (changes requested: merge train wf43-train-2 full gate red)
+- Train wf43-train-2 (§9.1): stack on main 1a0e995f = T-P2-111 then T-P0-61, cherry-picked cleanly (top c607d748). R4: no regenerated artifact listed, nothing regenerated.
+- Full gate: `pnpm check` on the stack top → **exit 1**, aborted at `53-loop-examples`: "gen-loop-examples: lean/TsLean/Examples/EmittedLoops.lean differs from the emission of packages/translate/test/fixtures/loops/input.ts; run: node --experimental-strip-types scripts/gen-loop-examples.mjs, then re-check the proofs in lean/TsLean/Examples/EmittedLoopProofs.lean".
+- Bisect (targeted, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 53-loop-examples`): prefix main+T-P2-111 → exit 0; prefix +T-P0-61 → exit 1. Culprit: this task's change to `packages/translate/test/fixtures/loops/input.ts` (new records `Counter`, `OptN`, `SurrogateN`, a `\u{D800}`-named record, `EnumXY`, …), which `scripts/gen-loop-examples.mjs` emits into `lean/TsLean/Examples/EmittedLoops.lean` (regeneration probe: 813 insertions, 470 deletions; discarded).
+- Changes requested:
+  - [ ] Either regenerate `lean/TsLean/Examples/EmittedLoops.lean` with `node --experimental-strip-types scripts/gen-loop-examples.mjs` (a §6.3 touches amendment: the file is not in touches and not in the D-11 regenerated class) and confirm `lean/TsLean/Examples/EmittedLoopProofs.lean` still builds (check-steps 52 and 53 green), or keep the new rows out of the loops fixture that feeds the emitted examples (e.g. a separate fixture) so EmittedLoops.lean stays byte-identical.
+  - [ ] Add `53-loop-examples` (and 52 if the Lean file changes) to the pre-review gate list in the handoff; it is a check-step whose input this diff changes.
+- Steps after 53 were not reached (the gate aborts on the first failed step). Load at bisect: 5.59 8.76 11.38.
+- No main-side failure: the prefix without this task passes step 53.
