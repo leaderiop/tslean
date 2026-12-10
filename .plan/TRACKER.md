@@ -459,11 +459,3 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P8-01](phases/P8-heap/tasks/T-P8-01-heap-memo.md) | Research memo: Tier-2 heap model options | lean | M |  | T-P3-EXIT |  | `todo` | — |
 | [T-P8-02](phases/P8-heap/tasks/T-P8-02-heap-prototype.md) | Prototype: verify three refused aliasing examples | lean | L |  | T-P8-01 |  | `todo` | — |
 | [T-P8-EXIT](phases/P8-heap/tasks/T-P8-EXIT-p8-exit.md) | P8 research exit memo | lean | S |  | T-P8-02 |  | `todo` | — |
-
-## Active in .tasks
-
-> `.tasks` tasks (federated root, D-01) that are claimed, in progress or in review. Check their `touches` before claiming; the full view is [`.tasks/TRACKER.md`](../.tasks/TRACKER.md).
-
-| ID | Task | Status | Owner | Touches |
-|---|---|---|---|---|
-| [T-FLOW-37](../.tasks/epics/FLOW/tasks/T-FLOW-37-no-hand-built-scope-and-d05-literal-gates.md) | No translator test builds a DeclarationScope by hand, and D-05's literal deletion gates hold (or are corrected at the decision level) | `claimed` | wf37-impl-T-FLOW-37 | `packages/translate/test/convert.test.ts`, `packages/translate/test/alias-lens.test.ts`, `packages/translate/test/adapter-json.test.ts`, `packages/translate/test/names.test.ts`, `packages/translate/test/support/**`, `packages/translate/src/scope.ts`, `packages/translate/src/funs.ts`, `packages/translate/src/lean-names.ts`, `scripts/check-regeneration.mjs` |
