@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-007 |
-> | Revision | 1.18 |
+> | Revision | 1.19 |
 > | Effective Date | 2026-10-06 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.19 (2026-12-11): CCR-EL-290 — T-P6-24: §6 *The exact origins* adds an exact module constant: a module-level `const` initialised by an object literal (no spread, no `__proto__` member, at its own type, nested values exact for the deep reading) that no code of the program writes. A helper returning one has an exact result, a spread over one needs no realm assumption 6. §6 *Listed reflection* lowers `Object.keys`/`values`/`entries` of one to the list they return, in OrdinaryOwnPropertyKeys order, on the final program. |
 > | Change History | 1.18 (2026-12-03): CCR-EL-285 — T-P3-17 gives R-External (§9) the contract its precondition names: the TSIR external record carries an optional `contract` (`modifies`, `captures`: argument places, `"receiver"` or an argument index; EL-COMP-005 §2, `tsir/0.9`), copied from the external's library registry entry. A contracted external is judged place by place: an operand at a place its contract neither modifies nor captures is accepted whatever it is (`peek(b)` with `peek: { modifies: [], captures: [] }` and `b` a parameter record is extracted, `TSL-E309` uncontracted); a `captures` place is refused unless the operand is uniquely owned, as before; a `modifies` place too, `TSL-E309` naming the declared write, because the translator does not carry an external's write back to the call site (an external is an opaque Lean constant: there is no post-state to settle as a backward callee's, §13). An uncontracted external, a `libCall` of a `pkg:` model and the other two shapes are judged as before. §13's R-External row no longer says that no external carries a contract. Behaviour change: an acceptance widening only where a registry contract exists (none in the corpus). |
 > | Change History | 1.17 (2026-12-03): CCR-EL-284 — T-P4-15 (ADR-EL-014 amended): the introduction no longer names "DRT heap-graph generators, which exercise every refusal" as a consumer. The DRT inputs are trees (EL-COMP-009 §8.7): a declaration these rules admit cannot observe argument aliasing within its contract (no parameter write reaches an extracted declaration, §4a/§8; identity on non-primitives is refused, §5; a backward function's written parameter is uniquely owned, §4), and a refused declaration is never run, so the refusals are enforced at extraction only. No rule changes. |
 > | Change History | 1.16 (2026-12-02): CCR-EL-270 — T-P3-10 (a) enforces §9 R-External: `TSL-E309` is produced by a new §13 pass (`ownership/external.ts`) over an uncontracted external (a package export, a host global outside ECMA-262), a call of a function value whose body is not in the program, and a built-in that calls such a function value with what it hands its callback; §9 states the three shapes, which function values are known, and that no external carries a contract clause yet. (b) Rewrites the last paragraph of §13: its sentence that a function with a non-empty `mutatesParams` stays refused as long as no backward function is emitted for it was superseded by CCR-EL-216 (T-OUT-03, EL-COMP-008 revision 1.36), which emits a function whose written parameters are all proven uniquely owned as a backward function. §13 now states which functions are emitted forward, which backward, and which are refused with `TSL-E500`, `TSL-E501` or `TSL-E505`, as the translator does today. Review round 2 (same revision): a union of primitives (EL-COMP-005's `typeofUnion`, T-P6-08) holds no writable slot, like an enum. |
@@ -272,16 +273,16 @@ otherwise: `TSL-E305`.
 (every definition of a local counts, whatever its position; a greatest fixpoint, so an alias
 re-taken after a rebinding in a loop is not exact). An exact value is an object or array literal
 in verified code, a spread construction over exact values, a conditional or logical choice
-between exact values, an exact local, or the result of a same-program function whose every
-return is exact (the greatest fixpoint over the program: a returned value is built by a finite
-chain of returns ending at a non-call). A value that is not a fresh literal is exact only at its
+between exact values, an exact local, an exact module constant (below), or the result of a
+same-program function whose every return is exact (the greatest fixpoint over the program: a
+returned value is built by a finite chain of returns ending at a non-call). A value that is not a fresh literal is exact only at its
 own declared type: `const narrow: Point = wide` with `wide = { x, y, z }` is not (TypeScript's
 excess-property check guards only fresh literals). Nor is a spread construction at a type whose
 record lacks one of its own type's fields: the spread copies every own key of its source and
 TypeScript does not check the keys a spread contributes for excess, so `const r: Rule = { ...noted }`
 holds `note`; a nested value of a literal is judged at the slot of the type the literal flows into
-(`{ r: { ...noted } }` as a `{ r: Rule }`, `[{ ...noted }]` as a `Rule[]`). A parameter, a field or index read, a
-module constant, a cast, and every external or library result are not exact: structural typing
+(`{ r: { ...noted } }` as a `{ r: Rule }`, `[{ ...noted }]` as a `Rule[]`). A parameter, a field or index read, any
+other module constant, a cast, and every external or library result are not exact: structural typing
 admits extra keys, and a spread copies OWN enumerable properties only, so an inherited declared
 field vanishes (`{ ...Object.create({ effect: "Deny" }) }.effect` is `undefined`). A function
 that writes an object in place (a receiver-mutating built-in on a non-fresh operand, a call to a
@@ -296,6 +297,37 @@ the value), the SOURCES of `Object.assign` (its own keys are
 copied), object spread (every spread value), and `JSON.stringify`, which serializes every nested
 own key: its argument must be exact and every nested value primitive or a literal-built exact
 value.
+
+*Exact module constants (T-P6-24).* A module-level `const` is an exact origin when its initializer
+is an object literal (a TSIR `object`: a literal with a spread lowers to a spread construction,
+which is not one; an `as const` initializer is a cast) recorded at the constant's own type, with
+no `__proto__` member (`__proto__: x` sets the prototype and creates no key; the lowering refuses
+it, `TSL-E214`), whose nested values are exact for the deep reading, and which no code of the
+program writes. Its runtime key set is then the literal's: an object literal creates exactly its
+members as own, enumerable data properties. *Unwritten* rests on refusals that already hold:
+verified code writes no object it did not just allocate (`TSL-E313` refuses a receiver-mutating
+built-in on anything but fresh storage, `TSL-E314` an interior assignment outside one unaliased
+`let` shape, §4a), a refused declaration is code the model does not run, and module state such
+code can reach and write is refused `TSL-E244` with every declaration whose source names it
+(`TSL-E217`, EL-COMP-005 §2.1). The analysis checks it once more on the program it sees: a
+constant is not exact when a body that writes objects (a write call on a non-fresh operand, a
+call of a parameter-mutating function; for the deep reading also an interior assignment)
+mentions it, directly or through the declarations it mentions (a callee, a function value,
+another constant), so a program that keeps such a body (a test-only extraction option, a
+hand-built TSIR) still gets `TSL-E305`. A helper that returns such a constant has an exact
+result, and a spread over one needs no realm assumption 6.
+
+*Listed reflection (T-P6-24).* On the final program (after every ownership and module-state
+refusal, so the constant is still extracted and R-Exact's judgement of it stands), `Object.keys`,
+`Object.values` and `Object.entries` of an exact module constant become the list they return,
+computed from its literal: the key strings, the field reads `c.k`, or the pairs `[k, c.k]`, in
+ECMA-262 OrdinaryOwnPropertyKeys order (§10.1.11.1): the array indices (canonical integer strings
+below 2³² − 1) ascending, then the other strings in creation order, a repeated key at its first
+position (`{ b: 1, 2: 0, a: 1, 1: 0 }` lists `"1"`, `"2"`, `"b"`, `"a"`; `{ 0x10: 0, 1_0: 0 }`
+lists `"10"`, `"16"`). A key is the member's name as the lowering resolves it (a computed name the
+lowering fixes to a constant counts). A `values` or `entries` element whose type is not the
+field's (a conversion would be needed) keeps the opaque external, as does every other reflective
+read: they are exact, so admitted, but the model does not know their answer.
 
 *The first-position spread under realm assumption 6 (T-P3-11, H-12 option b).* A spread whose
 value is not exact is ADMITTED, with no finding, when all three hold:
