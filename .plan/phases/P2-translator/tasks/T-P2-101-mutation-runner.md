@@ -3,9 +3,9 @@ id: T-P2-101
 title: "Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf46-impl-T-P2-101
+claimed_at: 2026-12-11T18:57:36Z
 size: L
 priority: normal
 depends_on: [T-P2-96, T-P2-97, T-P2-98]
