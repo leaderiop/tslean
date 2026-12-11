@@ -347,6 +347,12 @@ describe("the manifest records each re-run (key, load samples, factor, outcome)"
     expect(status).toBe(0)
     const dir = out.join("").split(" ")[2]
     expect(JSON.parse(git(root, "show", `${LEDGER_BRANCH}:${dir}/manifest.json`)).reconfirmation).toBeNull()
+    // attest runs the stage before publish: evidence that already holds one is refused by the stage itself
+    const again = path.join(root, ".reports", "again.json")
+    writeFileSync(again, JSON.stringify(reconfirmed))
+    const err: string[] = []
+    expect(await main(["attest", again, "--root", root], { stdout: { write: (s: string) => err.push(s) }, stderr: { write: (s: string) => err.push(s) } } as Json)).toBe(1)
+    expect(err.join("")).toMatch(/^mutation-ledger: the evidence already holds a re-confirmation run/)
   }, 60_000)
 })
 
