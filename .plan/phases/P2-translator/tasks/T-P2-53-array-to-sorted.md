@@ -3,9 +3,9 @@ id: T-P2-53
 title: "`Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf43-impl-T-P2-53
+claimed_at: 2026-12-11T10:46:13Z
 size: S
 priority: normal
 depends_on: [T-P2-29]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-E3]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-292
 ---
 
 # T-P2-53 — `Array#toSorted` through the facade
