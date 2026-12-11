@@ -3,7 +3,7 @@ id: T-P0-27
 title: "TSIR type declarations carry a source span (synthesized types included)"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P0-27
 claimed_at: "2026-12-11T16:18:01Z"
 size: M
@@ -230,3 +230,65 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
   - [ ] **2: the R6 survivor.** After fix 1, add a test that kills removing `noteDeclSite(ctx, id, at)` from `genericInstanceDeclaration`'s existing-declaration branch. If that branch is unreachable, delete it, or argue its equivalence in the handoff.
   - [ ] **3 (nit, optional):** check-step 79's new "every type entry carries exactly its TSIR span" loop (`scripts/check-corpus-sourcemaps.mjs`) has no automated test (R12 survives). A small fixture-level test of `checkCorpusSourceMaps` would pin it; step 74 covers committed maps meanwhile.
   - [ ] **4 (nit, wording):** many synthesized spans are not type nodes. The Goal says "use-site type node". Instead they are a parameter name (`b`, `checkout`, `self`), an expression (`Effect.gen(…)`, `c.op`), or the whole enclosing statement. EL-COMP-005 §2 says "the node it was mapping there", which matches the code. Either keep it and say in the CCR that it deviates from the Goal's "type node", or pass the type node where one exists.
+
+### 2026-12-11T20:05Z · wf43-impl-T-P0-27 · in-progress → review (changes requested by wf43-rev-T-P0-27, all four findings addressed)
+- Branch `tsl/T-P0-27-tsir-type-decl-span`, HEAD after this entry. Based on main `d23df885`; no rebase was needed.
+- Fixes, one per finding:
+  - [x] **1 (blocking).** New `noteReusedSites(ctx, type, at)` in `packages/front/src/types.ts`. It notes `at` on the ref it is given and on every synthesized declaration that ref reaches, the same set a fresh mapping at `at` would note. The walk stops at a named declaration, defined by `isNamedDeclaration`: a name the source declares at top level, or a variant record of a union so named.
+    - It is called on the three paths that answer with an already-registered declaration and noted nothing before:
+      - the `instances` cache hit (finding 1a);
+      - the `namedUnionOf` re-use in `mapDiscriminatedUnion`, after its rollback, which had also undone the variant records' notes (finding 1b; the unnamed union is in `ids` under its structural name, so it counts as "named" there);
+      - the alias-expansion cache hit in `mapType` (a type reference to an alias, e.g. `Verdict` in a return type: 38 hits in the corpus).
+    - Audit of the other early returns:
+      - `ids` lookups (`mapType` symbol and alias name) answer named declarations only; a structural union name never spells a TS symbol.
+      - `recursiveInstances` re-entry happens inside the expansion, which `genericInstanceDeclaration` notes at the same `at`.
+      - `variantRecordOf` and `namedRecordOf` answer named-union variants and named interfaces, which a fresh mapping does not note either.
+      - typeofUnion, literal enum and anonymous record already noted on re-use.
+    - EL-COMP-005 §2, the CCR-EL-293 README entry, the `schema.ts` and `types.ts` docs now say "maps a type to it, registering it or re-using it".
+  - [x] **2 (R6).** The existing-declaration branch of `genericInstanceDeclaration` is reachable. `Tree<{ x: number }>` and `Tree<{ readonly x: number }>` are two checker types that map to one declaration (TSIR carries no `readonly`), so the second re-expands and finds the first's declaration. It is now tested (TWINS, both orders).
+  - [x] **3 (nit).** The span loop of `scripts/check-corpus-sourcemaps.mjs` is now the exported `tsirSpanProblems(mod, map)`, which `checkCorpusSourceMaps` calls. Three unit tests in `packages/translate/test/sourcemap.test.ts`:
+    - accepted in any key order;
+    - a type entry without a span is rejected, and so is one with a different span;
+    - a missing entry is left to the oracle.
+  - [x] **4 (nit, wording).** I kept the code and stated the deviation instead of passing type nodes: a site is "the node the mapper was mapping there: the type node where it maps a written type, otherwise the node whose type it maps (a parameter or variable name, an expression, an enclosing statement)". This is in EL-COMP-005 §2 and the CCR-EL-293 README entry, which says this is how the Goal's "use-site type node" is read.
+- New tests in `packages/front/test/type-decl-spans.test.ts` (12 → 19). Each of the first five runs in both source orders and asserts the line-1 site:
+  - (a) `Role<"a">` (the reviewer's reproduction);
+  - (b) the unnamed union with its two variant records (the reviewer's reproduction);
+  - NESTED: an instance's inline record `meta` reached through the cache, plus an alias expansion;
+  - TWINS: the R6 branch;
+  - NAMED: through a re-used instance, `Box`'s inline record and `Shape`'s variant record keep their own sites;
+  - unit test: a type reference to an alias notes the alias expansion's record at that reference.
+- Corpus effect: none. `node --experimental-strip-types scripts/gen-tsir-goldens.mjs` rewrote nothing (51 byte-identical). So the Lean corpus and source maps (74/77: 138 byte-identical), the digest, the verify report and the DRT pin (80: 0 stale modules) are unchanged.
+  - `Role__str` of `apps/iterative-role-names.ts` stays at line 88 (`flattenPermissions`), which is its earliest site: the only earlier mention is inside the generic interface itself (line 63), which is never mapped as a site.
+  - Every corpus re-use site met is later than the site already recorded.
+- Implementer mutations (runner `mut-fix.py` in my private scratch dir; each reverted, tree verified by `cmp`), `mutation → killing test`:
+  - MA instance-cache hit notes nothing → type-decl-spans "a recursive generic instance … (early first: true)" (+2).
+  - MB alias hit notes nothing → "a type reference to an alias notes the synthesized declarations of the alias's expansion …".
+  - MC union re-use notes nothing → "an unnamed discriminated union and its variant records … (early first: true)".
+  - MD walk not transitive → "a synthesized type reached through a re-used one … (early first: true)".
+  - MK the walk skips a union's variant records → the unnamed-union test.
+  - ML `seen` dropped (the walk loops on a recursive instance) → 2 tests.
+  - ME `isNamedDeclaration` always false → "a named type reached through a re-used one keeps its own sites" ×2.
+  - MH the declared-name stop dropped → same ×2.
+  - MI the named-union-variant stop dropped → same ×2.
+  - R6 existing-instance branch notes nothing → TWINS "(early first: true)".
+  - R6b the same branch throws → TWINS (reachability).
+  - R12 `...mod.types` dropped from the script loop → sourcemap.test "rejects a type entry without a span …".
+  - `entry.ts === null` branch dropped → same.
+  - `canonical` replaced by `JSON.stringify` → "accepts … in any key order" (+1).
+- Removed as redundant rather than left as equivalent survivors:
+  - A statement-pin check in `isNamedDeclaration`: every pinned declaration is a top-level declared name, which the declared-name check covers.
+  - An own-file id prefix check in the walk: the mapper collects only its own file, so every declaration in `decls` is that module's, and `lib:` refs have no declaration.
+  - A per-record member-node map on the union re-use: only alias targets pass member nodes, always under the alias name, so the unnamed re-use path never has them.
+- Commands and results:
+  - Cheap gates: `pnpm -s typecheck:packages` → 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → 647 tasks valid (stale-tracker warnings only, expected on a branch). Spec gates `check-registries`, `check-links`, `check-ccr`, `check-dod-table` → all 0.
+  - `npx vitest run packages/front` (fix before the doc and redundancy cleanup) → 126 files, 7822 passed.
+  - Targeted after the cleanup: `npx vitest run packages/front/test/type-decl-spans.test.ts packages/translate/test/sourcemap.test.ts packages/tsir/test/version.test.ts` → 189/189.
+  - Check-steps run alone: 71-tsir-determinism, 72-tsir-goldens (51 byte-identical), 73-assumptions (0 undeclared), 74-corpus-lean (138 byte-identical), 79-source-maps → each exit 0.
+  - Full `pnpm check`: §7(a) applies (the diff touches `scripts/**` and `schema.ts`), so this is my second and last allowed run. It ran detached at load 2.64 on the final tree (HEAD `27889b98` + this entry). Result: exit 0, "run-check: all steps passed".
+    - Vitest: 464 files, 15452 passed, 3 failed. The 3 failures are exactly the KNOWN-FAILURE `evaluate-decision.differential` tests: baseline-only, yes.
+    - Step 79: "155 types (155 spanned from TSIR, 0 synthesized without one)".
+    - Step 80: "107 declaration(s) held …, 0 rise(s), 0 stale module(s), 0 unpinned".
+    - Steps 72, 74, 77, 88 and 71-census-freshness all ok.
+  - `pnpm check exits 0`: the acceptance line stays the reviewer's (deferred to §9 step 5).
+  - `git diff --name-only main...HEAD`: 113 files, all inside `touches`. Tracker diff empty.
