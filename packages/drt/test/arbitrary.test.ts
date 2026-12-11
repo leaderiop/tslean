@@ -593,7 +593,8 @@ describe("generator power: correlated values and directed pools (T-P4-07)", () =
         try {
           arb = argumentsArbitrary(params, corpusCodec, { literals: pools.get(m.path)!, paramPools: pools.get(m.path)!.params?.[f.id] ?? [] })
         } catch (error) {
-          expect(String(error), f.id).toMatch(/outside DRT generation|bigint values/)
+          // A parameter typed `unknown` (T-P0-45) is a raw position: no generator (`RAW_POSITION`), and no oracle codec.
+          expect(String(error), f.id).toMatch(/outside DRT generation|bigint values|no generator for a raw position/)
           continue
         }
         // The harness's own check (`makeCase`): every argument inhabits its

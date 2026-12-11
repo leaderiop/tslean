@@ -38,7 +38,10 @@ const RESULTS: Readonly<Record<string, Result>> = {
 }
 
 class Point {
-  constructor(readonly x: number) {}
+  readonly x: number
+  constructor(x: number) {
+    this.x = x
+  }
 }
 
 const VALUES: readonly unknown[] = [

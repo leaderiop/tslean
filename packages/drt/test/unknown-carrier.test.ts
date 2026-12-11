@@ -22,7 +22,10 @@ const SEED = 20261211
 const RUNS = 60
 
 class Point {
-  constructor(readonly x: number) {}
+  readonly x: number
+  constructor(x: number) {
+    this.x = x
+  }
 }
 
 /** One value per `other` tag, and the objects the carrier does not look into. */
