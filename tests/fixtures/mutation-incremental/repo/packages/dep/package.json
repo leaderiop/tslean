@@ -1,0 +1,5 @@
+{
+  "name": "@ts-lean/dep",
+  "private": true,
+  "type": "module"
+}

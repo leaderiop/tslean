@@ -1,0 +1,6 @@
+import { expect, it } from "vitest"
+import { one } from "../src/dep.ts"
+
+it("returns one", () => {
+  expect(one()).toBe(1)
+})

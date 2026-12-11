@@ -1,0 +1,6 @@
+import { expect, it } from "vitest"
+import { sign } from "../src/calc.ts"
+
+it("names a large value non-negative", () => {
+  expect(sign(1000)).toBe("non-negative")
+})

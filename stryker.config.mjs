@@ -10,7 +10,15 @@
 // PR-scoped incremental run (scripts/check-steps/65-mutation.mjs) mutates only the files a branch changed.
 // Translate runs with Stryker's `ignoreStatic` (IGNORE_STATIC in stryker.config.gate.mjs, T-P2-70); tsir and front do not.
 // Reports and the sandbox go under .reports/tmp/ (gitignored); nothing here writes a tracked file.
+//
+// TSL_STRYKER_INCREMENTAL=1 turns Stryker's incremental mode on, always through the exactness wrapper
+// (scripts/mutation-incremental.mjs, T-P2-97, D-15 decision 7): before the run it keeps, prunes or deletes the seed
+// (.reports/tmp/stryker/<pkg>/incremental.json) by the one reuse rule, and records HEAD in the sidecar beside it.
+// Without a valid decision the run is cold. Unset, the run is not incremental and the wrapper does nothing.
 
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { incrementalOption, incrementalPath } from "./scripts/mutation-incremental.mjs"
 import { BREAK, IGNORE_STATIC, PACKAGES, reportPath } from "./stryker.config.gate.mjs"
 
 const pkg = process.env.TSL_STRYKER_PACKAGE ?? ""
@@ -40,8 +48,8 @@ export default {
   // The sandbox is a copy of the repository: leave out the Lean build and scratch outputs (gigabytes, never read by
   // an in-process package test).
   ignorePatterns: [".lake", ".tmp", ".reports/tmp", ".reports/bdd/out", "lean/**/.lake", "el-check-*"],
-  incremental: process.env.TSL_STRYKER_INCREMENTAL === "1",
-  incrementalFile: `.reports/tmp/stryker/${pkg}/incremental.json`,
+  incremental: incrementalOption({ root: path.dirname(fileURLToPath(import.meta.url)), pkg, narrowed }),
+  incrementalFile: incrementalPath(pkg),
   tempDirName: `.reports/tmp/stryker/${pkg}/sandbox`,
   cleanTempDir: true,
   // The instrumented front-end suite with per-test coverage takes over the 5 min default on a loaded machine.

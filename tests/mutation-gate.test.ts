@@ -172,6 +172,36 @@ const strykerConfigFor = async (pkg: string): Promise<Record<string, unknown>> =
   return ((await import("../stryker.config.mjs")) as { default: Record<string, unknown> }).default
 }
 
+describe("incremental runs go through the exactness wrapper (T-P2-97, D-15 decision 7)", () => {
+  it("TSL_STRYKER_INCREMENTAL unset: not incremental, the seed is the wrapper's incremental file", async () => {
+    vi.stubEnv("TSL_STRYKER_INCREMENTAL", undefined)
+    const { incrementalPath } = await import("../scripts/mutation-incremental.mjs")
+    for (const pkg of PACKAGES) {
+      const config = await strykerConfigFor(pkg)
+      expect([pkg, config.incremental, config.incrementalFile]).toEqual([pkg, false, incrementalPath(pkg)])
+    }
+  })
+
+  it("the incremental option is the wrapper's, for the package, its narrowing and the repository root", async () => {
+    const calls: unknown[] = []
+    vi.doMock("../scripts/mutation-incremental.mjs", async (importOriginal) => ({
+      ...(await importOriginal<Record<string, unknown>>()),
+      incrementalOption: (options: unknown) => {
+        calls.push(options)
+        return "decided"
+      },
+    }))
+    try {
+      vi.stubEnv("TSL_STRYKER_MUTATE", "packages/tsir/src/a.ts, packages/tsir/src/b.ts")
+      const config = await strykerConfigFor("tsir")
+      expect(config.incremental).toBe("decided")
+      expect(calls).toEqual([{ root: path.resolve(import.meta.dirname, ".."), pkg: "tsir", narrowed: ["packages/tsir/src/a.ts", "packages/tsir/src/b.ts"] }])
+    } finally {
+      vi.doUnmock("../scripts/mutation-incremental.mjs")
+    }
+  })
+})
+
 describe("translate's score leaves static mutants out and counts them (T-P2-70)", () => {
   it("only translate runs with ignoreStatic, read from the one IGNORE_STATIC table", async () => {
     expect(IGNORE_STATIC).toEqual(["translate"])

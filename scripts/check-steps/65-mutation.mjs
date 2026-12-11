@@ -30,6 +30,11 @@
 // printed and counts as undetected. A whole-package run whose registered equivalents exceed 2 % of its mutants fails
 // with the PROTOCOL §10 stop. No other source of equivalents (a handoff, a comment) is read.
 //
+// T-P2-97 (D-15 decision 7): a run with TSL_STRYKER_INCREMENTAL=1 in the environment (strykerEnv passes it through) is
+// incremental only through the exactness wrapper: stryker.config.mjs calls scripts/mutation-incremental.mjs before
+// Stryker reads the seed, which keeps it, prunes the test files changed outside a test body from it, or deletes it
+// (cold), by the sidecar's commit and input hash, and prints its decision. Unset, every run here is cold.
+//
 // T-P2-70: the packages of IGNORE_STATIC (translate) run with Stryker's `ignoreStatic`; after each such run this step
 // also prints how many only-static mutants the run left out (reported as Ignored, undetected in the strict score).
 
