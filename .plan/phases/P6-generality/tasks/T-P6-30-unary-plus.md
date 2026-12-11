@@ -3,7 +3,7 @@ id: T-P6-30
 title: "Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P6-30
 claimed_at: 2026-12-11T09:12:31Z
 size: S
@@ -36,7 +36,7 @@ ccr: CCR-EL-291
 
 # T-P6-30 — Unary `+` on string and number
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-18](T-P6-18-es-global-functions.md) (it defines the ToNumber model of `Number(x)` on a primitive; this task reuses it, one construct, one model)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of `@std/semver` (D-13 §5): `TSL-E214` on unary `+` (SyntaxKind 39 in the pinned checker), 9 declarations.
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -68,7 +68,7 @@ ccr: CCR-EL-291
 - [x] `+s` and `Number(s)` lower to the same function and agree with Node on the grid — `pnpm vitest run packages/front/test/<the new test>` → exit 0
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the moved declarations
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -154,3 +154,8 @@ ccr: CCR-EL-291
 - `pnpm check` exits 0: left to the merge train (§9.1), which ticks it. baseline-only: n/a (no full run by the reviewer).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T11:45Z · wf43-train-9 · review → done
+- full gate: train wf43-train-9, `pnpm check` exit 0 ("run-check: all steps passed") on the stack top 3ab83bd0 (main 8d5300d3 + T-P6-30, no rebase needed, main unmoved during the gate); vitest 456/457 files, 15330/15333 tests, the 3 failures are the baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only). Load 6-10 during the run.
+- R4: the only listed regenerated artifact is `.reports/tsl/census/generality/**`; `node scripts/tsl-census.mjs --corpus generality --check` → 0 on the stack top (check-step 88 green in the full gate), nothing regenerated.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status done.
