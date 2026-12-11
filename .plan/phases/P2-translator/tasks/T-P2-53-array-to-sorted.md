@@ -3,7 +3,7 @@ id: T-P2-53
 title: "`Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf43-impl-T-P2-53
 claimed_at: 2026-12-11T10:46:13Z
 size: S
@@ -67,7 +67,7 @@ ccr: CCR-EL-292
   - [x] Node-computed test, red on main → `npx vitest run packages/translate/test/array-to-sorted.test.ts` exit 0, 5 passed; with `packages/tsir/src` and `packages/translate/src` reverted to main: exit 1 (`lowers every modelled shape…` fails: `toSortedThrowing` refused TSL-E240 and every call is the external).
   - [x] imported-alias probe → resolved (see Did); rows `toSortedNames`, `toSortedKeys`, `sortKeys`, `toSortedColors`, `sortColors`, `toSortedLocal` match Node in Lean.
   - [x] EL-COMP-014 §6.3 row with CCR-EL-292 → `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (5 registries, 261 links, 288 registered/288 cited).
-  - [ ] `pnpm check` exits 0 → deferred to §9 step 5 (no §7 (a)/(b) exception: `vitest.config.ts` change is SPAWNING_TESTS membership only).
+  - [x] `pnpm check` exits 0 → train wf43-train-10 full gate on a5631dcd: exit 0, baseline-only (deferred to §9 step 5 by the implementer).
 - Acceptance (cheap gates and pre-review gate, on the rebased tree):
   - `pnpm typecheck:packages` → exit 0
   - `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok)
@@ -140,3 +140,8 @@ ccr: CCR-EL-292
 - Baseline-only: n/a (no full check run).
 - Flakes: none.
 train: ready
+
+### 2026-12-11T12:55Z · wf43-train-10 · review → done
+- full gate: train wf43-train-10, `pnpm check` on the stack top a5631dcd (main a9e027a0 + T-P2-53, no rebase needed) → exit 0, "run-check: all steps passed"; vitest 3 failed | 15347 passed (15350), the only failures the 3 KNOWN-FAILURE `evaluate-decision.differential` tests; baseline-only: yes. Load 4.7 at start, up to ~21.7 during the run.
+- R4: no D-11 regenerated artifact listed by the carried task; nothing regenerated.
+- Main did not move during the gate (a9e027a0).
