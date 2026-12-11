@@ -466,6 +466,16 @@ def asArr : Unknown → Option (List Unknown)
   | .arr xs => some xs
   | _ => none
 
+/-- The value a read narrowed by `v === null` holds (the unit of `null`): `none` on any other constructor. -/
+def asNull : Unknown → Option Unit
+  | .null => some ()
+  | _ => none
+
+/-- The value a read narrowed by `v === undefined` holds (the unit of `undefined`): `none` on any other constructor. -/
+def asUndef : Unknown → Option Unit
+  | .undef => some ()
+  | _ => none
+
 /-- The canonical numeric string of an array index (`"0"`, `"12"`: ECMA-262 §7.1.21 CanonicalNumericIndexString). -/
 def indexKey (i : Nat) : JsString := JsString.ofString (toString i)
 
@@ -573,6 +583,26 @@ theorem asStr_isSome {v : Unknown} : (asStr v).isSome = decide (typeTag v = .str
   cases v with
   | other t => cases t <;> rfl
   | _ => rfl
+
+/-- `typeof v === "number"` narrows exactly: the number extractor succeeds iff the tag is `number`. -/
+theorem asNum_isSome {v : Unknown} : (asNum v).isSome = decide (typeTag v = .number) := by
+  cases v with
+  | other t => cases t <;> rfl
+  | _ => rfl
+
+/-- `typeof v === "boolean"` narrows exactly: the boolean extractor succeeds iff the tag is `boolean`. -/
+theorem asBool_isSome {v : Unknown} : (asBool v).isSome = decide (typeTag v = .boolean) := by
+  cases v with
+  | other t => cases t <;> rfl
+  | _ => rfl
+
+/-- `v === null` narrows exactly: the `null` extractor succeeds iff the test holds. -/
+theorem asNull_isSome {v : Unknown} : (asNull v).isSome = isNull v := by
+  cases v <;> rfl
+
+/-- `v === undefined` narrows exactly: the `undefined` extractor succeeds iff the test holds. -/
+theorem asUndef_isSome {v : Unknown} : (asUndef v).isSome = isUndef v := by
+  cases v <;> rfl
 
 @[simp] theorem typeTag_null : typeTag .null = .object := rfl
 @[simp] theorem typeTag_undef : typeTag .undef = .undefined := rfl

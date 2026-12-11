@@ -250,7 +250,10 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     const declared = declaredTypeOf(ctx, node, shorthand) ?? unknownCallbackParamOf(ctx, node, typed)
     // A local declared `unknown` read where the checker narrowed it (T-P0-45): at the kind the narrowing proved, which
     // the translator extracts by a match on the carrier's constructor.
-    if (declared !== undefined && isUnknownType(declared)) return { k: "var", ref: local, type: unknownReadType(ctx, node, typed), span: ctxSpan(ctx, node) }
+    if (declared !== undefined && isUnknownType(declared)) {
+      const read = unknownReadType(ctx, node, typed)
+      return "code" in read ? read : { k: "var", ref: local, type: read, span: ctxSpan(ctx, node) }
+    }
     const type = "type" in typed ? typed.type : (declared ?? deferredType(typed))
     return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
   }
@@ -261,20 +264,39 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
 
 /** The type a read of a local declared `unknown` is lowered at (T-P0-45): the kind the checker narrowed it to when that
  * kind is one constructor of the carrier `TsLean.Unknown` (a string, a number, a boolean, `null`, `undefined`, a literal of
- * one of them), a list of `unknown` when it is an array (`Array.isArray` narrows to `any[]`, whose elements are values of
- * any kind: the carrier's own `arr` payload), else the carrier itself (`object`, `object | null`, a
- * `Record<string, unknown>` after a type predicate: still an `unknown` value, inspected again or read as an object). */
-function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType {
+ * one of them), a list of `unknown` when it is an array whose elements the checker types `any` or `unknown`
+ * (`Array.isArray` narrows to `any[]`, whose elements are values of any kind: the carrier's own `arr` payload), else the
+ * carrier itself (`object`, `object | null`, a `Record<string, unknown>` after a type predicate: still an `unknown` value,
+ * inspected again or read as an object).
+ *
+ * An array whose elements the checker types otherwise (`v is number[]`, a user predicate) is refused TSL-E101: the
+ * carrier's list holds `unknown` elements, so an element read typed `number` would be an ill-typed `Unknown` in Lean, and
+ * no check of the elements' kind is modelled. */
+function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | Diagnostic {
   if ("type" in typed) {
     const t = typed.type
     if (t.k === "str" || t.k === "num" || t.k === "bool" || t.k === "null" || t.k === "undef" || t.k === "lit" || isUnknownType(t)) return t
-    if (t.k === "array" && isUnknownType(t.elem)) return t
+    if (t.k === "array") return isUnknownType(t.elem) ? t : refuseTypedArrayNarrowing(ctx, node)
   }
   const checker = certain(() => ctx.adapter.typeAt(node))
   // The `array` fact is lazy (a native round trip): asked inside `certain`, a lost read keeps the carrier.
   const plainArray = checker === undefined ? undefined : certain(() => ctx.adapter.typeFacts(checker).has("array") && !ctx.adapter.typeFacts(checker).has("union"))
-  if (plainArray === true) return { k: "array", elem: UNKNOWN_TYPE, readonly: false }
-  return UNKNOWN_TYPE
+  if (checker === undefined || plainArray !== true) return UNKNOWN_TYPE
+  // Only `any[]` (or `unknown[]`) is the carrier's list: the element type is read as one type argument, `any` or
+  // `unknown`; anything else (or an unanswered query) is a typed array the carrier does not hold.
+  const args = certain(() => ctx.adapter.typeArguments(checker))
+  const element = args !== undefined && args.length === 1 ? args[0] : undefined
+  const elementFacts = element === undefined ? undefined : certain(() => [...ctx.adapter.typeFacts(element)])
+  const anyElements = elementFacts !== undefined && (elementFacts.includes("any") || elementFacts.includes("unknown")) && !elementFacts.includes("error")
+  return anyElements ? { k: "array", elem: UNKNOWN_TYPE, readonly: false } : refuseTypedArrayNarrowing(ctx, node)
+}
+
+/** TSL-E101 for a read of an `unknown` local narrowed to an array of typed elements (`v is number[]`). */
+function refuseTypedArrayNarrowing(ctx: LowerContext, node: Node): Diagnostic {
+  return refuseUnknownUse(ctx, {
+    reason: "an `unknown` value read where a type predicate narrowed it to an array of typed elements (`v is number[]`): the carrier's list holds `unknown` elements, so only the `any[]` of `Array.isArray` is admitted",
+    span: ctxSpan(ctx, node),
+  })
 }
 
 /** The library constant a (possibly qualified) name reads, when its root

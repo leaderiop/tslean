@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -294,3 +294,71 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
     - But the follow-ups are only "proposed, not filed". File them as tasks under the lock: the constructor-match narrowing, `in` over the carrier, and the `String.includes` facade row named in Open. Record their ids here.
     - For T-P2-23, which must discharge the `getDM` branches, add `asNum_isSome` and `asBool_isSome` next to `asArr_isSome`/`asStr_isSome`.
 - Next: fix F1–F4 with tests. Then the next review repeats steps 1–4 for the new diff, the finding-specific mutations (R2, R4b, R7, R8, L1, L4), and the pre-merge gate.
+
+### 2026-12-11T21:45Z · wf46-impl-T-P0-45 · in-progress → review
+- Did: fixed F1–F5 of wf46-rev-T-P0-45, inside `touches` (no scope amendment). Base: `main` `c147c561`, as before. `main` has since moved by plan commits only: `d7ee9426` (this task's filing) and the T-P2-101 merge.
+  - **F1:** `unknownReadType` (`packages/front/src/lower/expr.ts`) now takes `List Unknown` only when the checker's element type is `any` or `unknown`. For `any`, the element type is read through `typeArguments` and `typeFacts`, each inside its own `certain`. A narrowing to any other typed array is refused TSL-E101 at the read, with the message "…a type predicate narrowed it to an array of typed elements (`v is number[]`)…". This applies both when the type mapper shaped it (`number[]`) and when it did not (`(string | null | undefined)[]`, `Date[]`).
+  - **F2:** added `#guard`s to `lean/TsLean/Tests/Unknown.lean`:
+    - `sameValueZero (.num .frac) (.num .frac) == none`;
+    - `[0.5].includes(0.5|0.25)`, which is a model failure;
+    - `sameValueZero (int 1) frac == some false`;
+    - `[0.5].includes(1)` and `[1].includes(0.5)`, both `false`.
+    - In `packages/drt/test/unknown-carrier.test.ts`: 0.25 is added to NEEDLES and to the leaf generator, and `0.25, [0.5], [0.25, 1], [1]` to LISTED.
+    - In `packages/translate/test/unknown-inspection.test.ts`: rows `containsValue([0.5], 0.5|0.25)` (model failure allowed) and `[0.5]∋1`, `[1]∋0.25`, `[0.25,1]∋1` (exact).
+  - **F3:** new `refused.ts` rows, each TSL-E101 and naming its use:
+    - `numKey` (`isRec(v) ? v[0] : undefined`);
+    - `thrown` (`throw v`);
+    - `either` (`v || w`);
+    - `orOne` (`v ?? 1`).
+  - **F4:** the translator now emits these reads instead of refusing them TSL-E500:
+    - reads narrowed to `null` become `(TsLean.Unknown.asNull v).getDM`, and reads narrowed to `undefined` become `(TsLean.Unknown.asUndef v).getDM`. Both are new facade functions in `Value.lean`, `Option Unit`, and a wrong narrowing is a model failure;
+    - a read narrowed to a literal kind becomes the extractor of its base kind (`asStr`/`asNum`/`asBool`): the value the program holds, never the literal substituted for it.
+    - New positive rows `input.ts#nullBack/undefBack/litBack` (`litBack` uses a user predicate `v is "a"`) are extracted, typed at `null`/`undef`/`lit` (front test), emitted, and agree with Node in Lean for every VALUE plus `"a"` and `"b"` (translate test).
+  - **F5:**
+    - Filed under the lock as plan commit `d7ee9426` on `main` (`check-plan: 650 tasks valid`, `--check-trackers` exit 0, lock released by trap): **T-P0-76** (constructor-match narrowing of the carrier, deviation 1), **T-P0-77** (`in` over the carrier, deviation 2) and **T-P0-78** (the `String.prototype.includes` facade row, "Open"). Each is `depends_on: [T-P0-45]`.
+    - Added the lemmas `asNum_isSome`, `asBool_isSome`, `asNull_isSome` and `asUndef_isSome` next to `asArr_isSome` and `asStr_isSome`.
+  - Spec 008 (rev 1.71, CCR-EL-294; same unmerged entry): the E101 row and its Change History name the typed-array refusal, the thrown value, the non-string key, and the `null`/`undefined`/literal reads.
+- Acceptance (re-run for this diff):
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts` → exit 0, 47 passed.
+  - `npx vitest run packages/translate/test/unknown-inspection.test.ts packages/drt/test/unknown-carrier.test.ts` → exit 0, 6 passed.
+  - `lake build TsLean.Tests` → exit 0.
+  - `node scripts/check-lean-axioms.mjs TsLean` → clean.
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical. `gen-corpus-lean.mjs --check` → 142 byte-identical. The corpus does not move, so the censuses, the digest, the verify report and the DRT pin are unchanged.
+  - Spec checks: `check-registries` (5 OK), `check-links` (261) and `check-ccr` (290/290) → exit 0.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates:
+  - `pnpm typecheck:packages` exit 0;
+  - `node scripts/check-front-hygiene.mjs` ok;
+  - `node scripts/check-plan.mjs` exit 0 (647 valid; the only warnings are the stale trackers expected on a branch).
+- Pre-review gate:
+  - `npx vitest run packages/front`: 127 files, 7880 passed.
+    - The first run had 2 failures in `lower-panic.test.ts` (T-CHK-04 source scan). One adapter read sat inside a multi-line `certain`, and the `typeFacts` of the element was not reached by the sweep fixtures.
+    - Fixed by giving each read its own one-line `certain` and by adding `refused.ts#datesLength` (`v is Date[]`), whose object element makes the read a real contained read.
+    - Re-run: `lower-panic.test.ts` passed (299 tests), then the whole suite passed.
+  - `npx vitest run packages/translate`: 166 files, 3139 passed.
+  - `npx vitest run packages/drt`: 14 files, 381 passed.
+  - Check-steps, one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, all ok: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 51-lake-tslean-tests, 80-lake-oracle.
+  - `npx vitest run tests/spec-gate.test.ts tests/vitest-projects.test.ts` → 10 passed.
+- Implementer mutations → killing test:
+  - Reviewer's survivors:
+    - R2 (the string-key condition of `index` dropped) → `refused.ts#numKey`.
+    - R8 (`throw` admitted) → `refused.ts#thrown`.
+    - R4b (`logic` operands admitted) → `refused.ts#either` and `#orOne`.
+    - R7 (the front end drops the `null`/`undef`/`lit` read types) → front "a read narrowed to `null`, `undefined` or a literal kind is typed at that kind".
+    - L1 (frac/frac → `some true`) → the `Tests/Unknown.lean` guards (lines 56–57), translate "every row agrees with Node" and DRT "every inspection…".
+    - L4 (int against frac → `none`) → `Tests/Unknown.lean` (lines 59–61), translate and DRT.
+  - New code:
+    - F1a (`anyElements` forced true) → `refused.ts#mixedLength` and `#datesLength`.
+    - F1c (the element-kind condition dropped) → the same two.
+    - F1d (`any` dropped from the admitted elements) → 8 front tests (`lengthOf`/`containsValue`/`exceedsJsonDepth*` extracted, and others).
+    - Translator `null` / `undef` cases removed → translate "every row's function is extracted…" and "every row agrees with Node".
+    - Translator `lit` case removed → translate "every row agrees with Node".
+    - `lit` string mapped to `asNum` → translate "every row agrees with Node".
+    - `asNull` / `asUndef` returning `some ()` on every constructor → the `asNull_isSome` / `asUndef_isSome` lemmas fail to elaborate, and the translate and DRT tests fail.
+  - Equivalent:
+    - F1b, the refusal in the mapped-`array` branch dropped. The read falls through to the checker branch, which refuses the same read (a mapped element type is never `any`). It differs only when the checker's `typeAt` query is lost, and then the read is the carrier, whose element and property reads the use check refuses.
+    - `!includes("error")` and the `unknown` element alternative. The program is type-valid, and `unknown[]` is always mapped, so it returns in the first branch.
+- Baseline-only: not applicable (no full check; §7).
+- Flakes: none. Load stayed between 5 and 14 throughout.
+- Deviations: (1) to (6) of the previous entry stand. The follow-ups of (1) and (2), and the `String.includes` row, are now filed as T-P0-76/77/78.
+- Next: the reviewer repeats steps 1–4 for this diff, the finding-specific mutations, and the pre-merge gate. Nothing regenerated moved, so R4 has nothing new on a rebase unless `main` changes an input.

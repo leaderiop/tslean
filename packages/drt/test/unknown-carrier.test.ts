@@ -34,14 +34,15 @@ const OTHERS: readonly unknown[] = [() => 1, Symbol("s"), 5n, new Date(0), new M
 const KEYS = ["a", "b", "0", "10", "toString", "valueOf", "k"] as const
 /** The keys every object is probed with: own ones of the alphabet, `Object.prototype` members, and keys nothing has. */
 const PROBES = ["a", "0", "toString", "constructor", "hasOwnProperty", "__proto__", "zz"] as const
-const NEEDLES: readonly unknown[] = [0, -0, 1, "a", "", null, undefined, true, Number.NaN, 0.5]
+// Two distinct fractions (0.5, 0.25): the carrier erases both to one `frac`, so only an undecided answer is sound there.
+const NEEDLES: readonly unknown[] = [0, -0, 1, "a", "", null, undefined, true, Number.NaN, 0.5, 0.25]
 
 const leaf: fc.Arbitrary<unknown> = fc.oneof(
   fc.constant(null),
   fc.constant(undefined),
   fc.boolean(),
   fc.integer({ min: -1000, max: 1000 }),
-  fc.constantFrom(0.5, -0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2 ** 60),
+  fc.constantFrom(0.5, 0.25, -0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 2 ** 60),
   fc.string({ maxLength: 4 }),
   fc.string({ unit: "binary", maxLength: 3 }),
   fc.constantFrom(...OTHERS),
@@ -56,7 +57,7 @@ const { tree } = fc.letrec<{ tree: unknown }>((tie) => ({
   ),
 }))
 
-const LISTED: readonly unknown[] = [null, undefined, true, -0, 0.5, Number.NaN, "", "\uD800", [], {}, [null, [1]], { a: { b: [] } }, { 10: 1, a: 2, 0: 3 }, ...OTHERS]
+const LISTED: readonly unknown[] = [null, undefined, true, -0, 0.5, 0.25, Number.NaN, "", "\uD800", [], {}, [0.5], [0.25, 1], [1], [null, [1]], { a: { b: [] } }, { 10: 1, a: 2, 0: 3 }, ...OTHERS]
 
 const VALUES: readonly unknown[] = [...LISTED, ...fc.sample(tree, { seed: SEED, numRuns: RUNS })]
 
@@ -81,6 +82,8 @@ function guardsFor(v: unknown, index: number): string[] {
   lines.push(`#guard (TsLean.Unknown.asNum ${t}).isSome == ${typeTag === "number"}`)
   lines.push(`#guard (TsLean.Unknown.asBool ${t}).isSome == ${typeTag === "boolean"}`)
   lines.push(`#guard (TsLean.Unknown.asArr ${t}).isSome == ${Array.isArray(v)}`)
+  lines.push(`#guard (TsLean.Unknown.asNull ${t}).isSome == ${v === null}`)
+  lines.push(`#guard (TsLean.Unknown.asUndef ${t}).isSome == ${v === undefined}`)
   if (typeof v === "string") lines.push(`#guard TsLean.Unknown.asStr ${t} == some ${leanStr(v)}`)
   if (typeof v === "boolean") lines.push(`#guard TsLean.Unknown.asBool ${t} == some ${String(v)}`)
   if (Array.isArray(v)) lines.push(`#guard TsLean.Unknown.asArr ${t} == some [${v.map(leanUnknown).join(", ")}]`)

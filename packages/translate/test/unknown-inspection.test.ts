@@ -20,7 +20,7 @@ import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unkn
 const REL = "packages/front/test/fixtures/unknown-inspection/input.ts"
 const TSCONFIG = "packages/front/test/fixtures/unknown-inspection/tsconfig.json"
 
-type Result = "bool" | "num" | "optNum" | "unknown" | "strs" | "str"
+type Result = "bool" | "num" | "optNum" | "nullOrNum" | "unknown" | "strs" | "str"
 
 const RESULTS: Readonly<Record<string, Result>> = {
   isPlainObject: "bool",
@@ -35,6 +35,9 @@ const RESULTS: Readonly<Record<string, Result>> = {
   keysOf: "strs",
   hasKey: "bool",
   kindOf: "str",
+  nullBack: "nullOrNum",
+  undefBack: "optNum",
+  litBack: "str",
 }
 
 class Point {
@@ -71,11 +74,19 @@ const ROWS: readonly Row[] = [
   ...VALUES.map((v) => ({ fn: "keysOf", args: [v], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) })),
   ...VALUES.flatMap((v) => ["a", "0", "toString", "zz"].map((k) => ({ fn: "hasKey", args: [v, k], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) }))),
   ...VALUES.map((v) => ({ fn: "kindOf", args: [v] })),
+  // Reads narrowed to `null`, `undefined` and the literal `"a"` (a user predicate): the value the program holds.
+  ...[...VALUES, "a", "b"].flatMap((v) => ["nullBack", "undefBack", "litBack"].map((fn) => ({ fn, args: [v] }))),
   // `includes` (SameValueZero): NaN finds NaN, -0 finds 0, a string never finds a number; two objects need identity.
   ...[[1, "a", null], [Number.NaN], [0], [], [undefined], [true, 2]].flatMap((xs) => [1, "a", null, Number.NaN, -0, undefined, true, "1"].map((n) => ({ fn: "containsValue", args: [xs, n] }))),
   { fn: "containsValue", args: [[{}], {}], orModelFailure: true },
   { fn: "containsValue", args: [[[1]], [1]], orModelFailure: true },
   { fn: "containsValue", args: [[{}, 1], 1] },
+  // Two fractions are one erased `frac`: SameValueZero of two is undecided (a model failure, never Node's other answer);
+  // an integer never equals a fraction.
+  ...[0.5, 0.25].map((n) => ({ fn: "containsValue", args: [[0.5], n], orModelFailure: true as const })),
+  { fn: "containsValue", args: [[0.5], 1] },
+  { fn: "containsValue", args: [[1], 0.25] },
+  { fn: "containsValue", args: [[0.25, 1], 1] },
   ...[5, null, {}, "ab"].map((v) => ({ fn: "containsValue", args: [v, 3] })),
   ...[
     [{ a: { b: 1 } }, "a.b"], [{ a: { b: 1 } }, "a.c"], [{ a: { b: 1 } }, "a"], [{ a: 1 }, ""], [[1], "0"], [{ toString: 1 }, "toString"],
@@ -93,6 +104,8 @@ function resultTerm(kind: Result, v: unknown): string {
       return leanNum(v as number)
     case "optNum":
       return v === undefined ? "none" : `(some ${leanNum(v as number)})`
+    case "nullOrNum":
+      return v === null ? "none" : `(some ${leanNum(v as number)})`
     case "unknown":
       return leanUnknown(v)
     case "strs":
@@ -126,6 +139,9 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
     expect(emitted).toContain("TsLean.Unknown.typeOf value")
     expect(emitted).toContain("(TsLean.Unknown.asArr value).getDM")
     expect(emitted).toContain("TsLean.Unknown.getProp current part")
+    // Reads narrowed to `null` / `undefined` / a literal string are extracted from the carrier, never assumed.
+    expect(emitted).toContain("(TsLean.Unknown.asNull v).getDM")
+    expect(emitted).toContain("(TsLean.Unknown.asUndef v).getDM")
     // No translated function takes the DRT wire value (the module's own codecs, indented, do).
     expect(emitted).not.toMatch(/^def [^\n]*\([a-zA-Z]+ : TsLean\.TslValue\)/m)
   })

@@ -255,6 +255,12 @@ function unknownExtractor(useType: TsirType): string | undefined {
     case "num": return "TsLean.Unknown.asNum"
     case "bool": return "TsLean.Unknown.asBool"
     case "array": return isUnknownType(useType.elem) ? "TsLean.Unknown.asArr" : undefined
+    // `v === null` / `v === undefined` held: the unit of that kind, extracted only when the carrier is that constructor.
+    case "null": return "TsLean.Unknown.asNull"
+    case "undef": return "TsLean.Unknown.asUndef"
+    // A literal kind (a user predicate `v is "a"`): the value of its base kind, the carrier's own (a wrong narrowing of
+    // the kind is a model failure; the value read is the one the program holds, never the literal substituted for it).
+    case "lit": return typeof useType.value === "string" ? "TsLean.Unknown.asStr" : typeof useType.value === "number" ? "TsLean.Unknown.asNum" : "TsLean.Unknown.asBool"
     default: return undefined
   }
 }

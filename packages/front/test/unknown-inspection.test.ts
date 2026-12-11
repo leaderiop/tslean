@@ -55,7 +55,7 @@ function messageAt(result: ExtractResult, file: string, line: number): string {
 describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
   it.each([
     "isPlainObject", "isObject", "lengthOf", "containsValue", "isPlainRecord", "getByPathAt", "getByPath", "exceedsJsonDepthRec",
-    "exceedsJsonDepth", "isMissing", "numberOr", "flagOf", "keysOf", "hasKey", "kindOf",
+    "exceedsJsonDepth", "isMissing", "numberOr", "flagOf", "keysOf", "hasKey", "kindOf", "nullBack", "undefBack", "litBack",
   ])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
@@ -82,6 +82,20 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
       UNKNOWN_TYPE,
       { k: "str" },
     ])
+  })
+
+  it("a read narrowed to `null`, `undefined` or a literal kind is typed at that kind", async () => {
+    const result = await extracted()
+    const reads = (name: string): unknown[] => exprsOf(fn(result, name)).filter((e) => e.k === "var").map((v) => v.type)
+    expect(reads("nullBack")).toEqual([UNKNOWN_TYPE, { k: "null" }])
+    expect(reads("undefBack")).toEqual([UNKNOWN_TYPE, { k: "undef" }])
+    expect(reads("litBack")).toContainEqual({ k: "lit", value: "a" })
+  })
+
+  it("an `Array.isArray` narrowing (`any[]`) is the carrier's list; a predicate's typed array is not", async () => {
+    const result = await extracted()
+    expect(exprsOf(fn(result, "isNums")).filter((e) => e.k === "var").map((v) => v.type)).toContainEqual({ k: "array", elem: UNKNOWN_TYPE, readonly: false })
+    expect(outcomeOf(result, "refused.ts", "firstPlus")).toEqual({ status: "refused", codes: ["TSL-E101"] })
   })
 
   it("`Object.hasOwn` / `keys` / `values` and `includes` of the carrier select their `:unknown` forms", async () => {
@@ -122,6 +136,13 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "cast", "TSL-E101", 21, "an `unknown` value used as the operand of a cast or a non-null assertion"],
     ["refused.ts", "caught", "TSL-E101", 28, "a caught value is `unknown`: the thrown-value boundary is not an inspected `unknown`"],
     ["refused.ts", "hasA", "TSL-E201", 34, "`in` operator"],
+    ["refused.ts", "firstPlus", "TSL-E101", 41, "narrowed it to an array of typed elements (`v is number[]`)"],
+    ["refused.ts", "numKey", "TSL-E101", 50, "an `unknown` value used as the object of an element read"],
+    ["refused.ts", "thrown", "TSL-E101", 54, "an `unknown` value used as a thrown value"],
+    ["refused.ts", "either", "TSL-E101", 58, "an `unknown` value used as an operand of `||`"],
+    ["refused.ts", "orOne", "TSL-E101", 60, "an `unknown` value used as an operand of `??`"],
+    ["refused.ts", "mixedLength", "TSL-E101", 66, "narrowed it to an array of typed elements (`v is number[]`)"],
+    ["refused.ts", "datesLength", "TSL-E101", 71, "narrowed it to an array of typed elements (`v is number[]`)"],
   ] as const)("%s#%s is refused %s: %s", async (file, name, code, line, reason) => {
     const result = await extracted()
     expect(outcomeOf(result, file, name)).toEqual({ status: "refused", codes: [code] })

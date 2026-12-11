@@ -69,3 +69,18 @@ export const withParams = (name: string, params?: unknown): Tagged => ({
   _tag: name,
   ...(params === undefined ? {} : { params }),
 })
+
+// Reads narrowed to `null`, `undefined` and a literal kind (a user predicate `v is "a"`).
+export const nullBack = (v: unknown): null | number => {
+  if (v === null) return v
+  return 0
+}
+
+export const undefBack = (v: unknown): number | undefined => {
+  if (v === undefined) return v
+  return 1
+}
+
+const isA = (v: unknown): v is "a" => typeof v === "string" && v === "a"
+
+export const litBack = (v: unknown): string => (isA(v) ? v : "")
