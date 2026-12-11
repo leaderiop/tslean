@@ -829,7 +829,14 @@
       ],
       "id": "t:apps/payment-service.ts#Charge",
       "k": "record",
-      "name": "Charge"
+      "name": "Charge",
+      "span": {
+        "column": 1,
+        "end": 768,
+        "file": "apps/payment-service.ts",
+        "line": 18,
+        "start": 685
+      }
     },
     {
       "exact": true,
@@ -851,7 +858,14 @@
       ],
       "id": "t:apps/payment-service.ts#PaymentRecord",
       "k": "record",
-      "name": "PaymentRecord"
+      "name": "PaymentRecord",
+      "span": {
+        "column": 1,
+        "end": 860,
+        "file": "apps/payment-service.ts",
+        "line": 23,
+        "start": 770
+      }
     },
     {
       "exact": true,
@@ -883,7 +897,14 @@
       ],
       "id": "t:apps/payment-service.ts#PaymentState",
       "k": "record",
-      "name": "PaymentState"
+      "name": "PaymentState",
+      "span": {
+        "column": 1,
+        "end": 987,
+        "file": "apps/payment-service.ts",
+        "line": 28,
+        "start": 862
+      }
     },
     {
       "id": "t:apps/payment-service.ts#EnumChargedStored",
@@ -892,7 +913,14 @@
         "Charged",
         "Stored"
       ],
-      "name": "EnumChargedStored"
+      "name": "EnumChargedStored",
+      "span": {
+        "column": 1,
+        "end": 1316,
+        "file": "apps/payment-service.ts",
+        "line": 33,
+        "start": 989
+      }
     },
     {
       "exact": true,
@@ -930,7 +958,14 @@
       ],
       "id": "t:apps/payment-service.ts#PaymentOutcome",
       "k": "record",
-      "name": "PaymentOutcome"
+      "name": "PaymentOutcome",
+      "span": {
+        "column": 1,
+        "end": 1316,
+        "file": "apps/payment-service.ts",
+        "line": 33,
+        "start": 989
+      }
     },
     {
       "exact": true,
@@ -960,7 +995,14 @@
       ],
       "id": "t:apps/payment-service.ts#RecordStored-9d33eab881fa",
       "k": "record",
-      "name": "RecordStored-9d33eab881fa"
+      "name": "RecordStored-9d33eab881fa",
+      "span": {
+        "column": 3,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 62,
+        "start": 1988
+      }
     },
     {
       "exact": true,
@@ -990,12 +1032,26 @@
       ],
       "id": "t:apps/payment-service.ts#RecordCharged-9d33eab881fa",
       "k": "record",
-      "name": "RecordCharged-9d33eab881fa"
+      "name": "RecordCharged-9d33eab881fa",
+      "span": {
+        "column": 3,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 62,
+        "start": 1988
+      }
     },
     {
       "id": "t:apps/payment-service.ts#UnionStoredCharged-26d7909d9f6f",
       "k": "union",
       "name": "UnionStoredCharged-26d7909d9f6f",
+      "span": {
+        "column": 3,
+        "end": 2483,
+        "file": "apps/payment-service.ts",
+        "line": 62,
+        "start": 1988
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -1028,7 +1084,14 @@
       ],
       "id": "t:apps/payment-service.ts#RecordPaymentIdReceipt-2462a52e5fc4",
       "k": "record",
-      "name": "RecordPaymentIdReceipt-2462a52e5fc4"
+      "name": "RecordPaymentIdReceipt-2462a52e5fc4",
+      "span": {
+        "column": 35,
+        "end": 2333,
+        "file": "apps/payment-service.ts",
+        "line": 69,
+        "start": 2311
+      }
     }
   ]
 }

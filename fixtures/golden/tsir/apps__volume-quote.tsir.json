@@ -1449,7 +1449,14 @@
       ],
       "id": "t:apps/volume-quote.ts#Quote",
       "k": "record",
-      "name": "Quote"
+      "name": "Quote",
+      "span": {
+        "column": 1,
+        "end": 430,
+        "file": "apps/volume-quote.ts",
+        "line": 5,
+        "start": 357
+      }
     }
   ]
 }

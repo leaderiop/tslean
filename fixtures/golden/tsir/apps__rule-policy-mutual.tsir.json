@@ -962,7 +962,14 @@
         "Deny",
         "Permit"
       ],
-      "name": "EnumDenyPermit"
+      "name": "EnumDenyPermit",
+      "span": {
+        "column": 1,
+        "end": 1322,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 22,
+        "start": 1280
+      }
     },
     {
       "exact": true,
@@ -977,7 +984,14 @@
       ],
       "id": "t:apps/rule-policy-mutual.ts#PolicyHasRole",
       "k": "record",
-      "name": "PolicyHasRole"
+      "name": "PolicyHasRole",
+      "span": {
+        "column": 5,
+        "end": 1486,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 30,
+        "start": 1435
+      }
     },
     {
       "exact": true,
@@ -993,7 +1007,14 @@
       ],
       "id": "t:apps/rule-policy-mutual.ts#PolicyNot",
       "k": "record",
-      "name": "PolicyNot"
+      "name": "PolicyNot",
+      "span": {
+        "column": 5,
+        "end": 1540,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 31,
+        "start": 1491
+      }
     },
     {
       "exact": true,
@@ -1013,7 +1034,14 @@
       ],
       "id": "t:apps/rule-policy-mutual.ts#PolicyAllOf",
       "k": "record",
-      "name": "PolicyAllOf"
+      "name": "PolicyAllOf",
+      "span": {
+        "column": 5,
+        "end": 1613,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 32,
+        "start": 1545
+      }
     },
     {
       "exact": true,
@@ -1033,12 +1061,26 @@
       ],
       "id": "t:apps/rule-policy-mutual.ts#PolicyRules",
       "k": "record",
-      "name": "PolicyRules"
+      "name": "PolicyRules",
+      "span": {
+        "column": 5,
+        "end": 1681,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 33,
+        "start": 1618
+      }
     },
     {
       "id": "t:apps/rule-policy-mutual.ts#Policy",
       "k": "union",
       "name": "Policy",
+      "span": {
+        "column": 1,
+        "end": 1681,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 29,
+        "start": 1410
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -1081,7 +1123,14 @@
       ],
       "id": "t:apps/rule-policy-mutual.ts#Rule",
       "k": "record",
-      "name": "Rule"
+      "name": "Rule",
+      "span": {
+        "column": 1,
+        "end": 1408,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 24,
+        "start": 1324
+      }
     },
     {
       "id": "t:apps/rule-policy-mutual.ts#EnumAllOfHasRoleNotRules",
@@ -1092,7 +1141,14 @@
         "Not",
         "Rules"
       ],
-      "name": "EnumAllOfHasRoleNotRules"
+      "name": "EnumAllOfHasRoleNotRules",
+      "span": {
+        "column": 7,
+        "end": 2517,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 49,
+        "start": 2511
+      }
     }
   ]
 }

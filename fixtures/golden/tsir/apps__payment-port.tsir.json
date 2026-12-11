@@ -427,7 +427,14 @@
       ],
       "id": "t:apps/payment-port.ts#Charge",
       "k": "record",
-      "name": "Charge"
+      "name": "Charge",
+      "span": {
+        "column": 1,
+        "end": 749,
+        "file": "apps/payment-port.ts",
+        "line": 16,
+        "start": 684
+      }
     },
     {
       "exact": true,
@@ -459,7 +466,14 @@
       ],
       "id": "t:apps/payment-port.ts#PaymentState",
       "k": "record",
-      "name": "PaymentState"
+      "name": "PaymentState",
+      "span": {
+        "column": 1,
+        "end": 825,
+        "file": "apps/payment-port.ts",
+        "line": 21,
+        "start": 751
+      }
     },
     {
       "exact": true,
@@ -496,7 +510,14 @@
       ],
       "id": "t:apps/payment-port.ts#PaymentOutcome",
       "k": "record",
-      "name": "PaymentOutcome"
+      "name": "PaymentOutcome",
+      "span": {
+        "column": 1,
+        "end": 941,
+        "file": "apps/payment-port.ts",
+        "line": 26,
+        "start": 827
+      }
     },
     {
       "exact": true,
@@ -511,7 +532,14 @@
       ],
       "id": "t:apps/payment-port.ts#GatewayResult",
       "k": "record",
-      "name": "GatewayResult"
+      "name": "GatewayResult",
+      "span": {
+        "column": 1,
+        "end": 1061,
+        "file": "apps/payment-port.ts",
+        "line": 34,
+        "start": 1008
+      }
     },
     {
       "exact": true,
@@ -553,7 +581,14 @@
       ],
       "id": "t:apps/payment-port.ts#GatewayService",
       "k": "record",
-      "name": "GatewayService"
+      "name": "GatewayService",
+      "span": {
+        "column": 1,
+        "end": 1403,
+        "file": "apps/payment-port.ts",
+        "line": 43,
+        "start": 1286
+      }
     },
     {
       "exact": true,
@@ -569,7 +604,14 @@
       ],
       "id": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1",
       "k": "record",
-      "name": "ServicesGateway-2f4efb4dc8c1"
+      "name": "ServicesGateway-2f4efb4dc8c1",
+      "span": {
+        "column": 14,
+        "end": 1994,
+        "file": "apps/payment-port.ts",
+        "line": 63,
+        "start": 1986
+      }
     }
   ]
 }

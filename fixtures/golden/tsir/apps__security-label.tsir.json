@@ -1918,7 +1918,14 @@
         "Equal",
         "Incomparable"
       ],
-      "name": "EnumDominatedByDominatesEqualIncomparable"
+      "name": "EnumDominatedByDominatesEqualIncomparable",
+      "span": {
+        "column": 1,
+        "end": 1415,
+        "file": "apps/security-label.ts",
+        "line": 28,
+        "start": 1333
+      }
     },
     {
       "exact": true,
@@ -1944,7 +1951,14 @@
       ],
       "id": "t:apps/security-label.ts#SecurityLabel",
       "k": "record",
-      "name": "SecurityLabel"
+      "name": "SecurityLabel",
+      "span": {
+        "column": 1,
+        "end": 1331,
+        "file": "apps/security-label.ts",
+        "line": 23,
+        "start": 1225
+      }
     },
     {
       "id": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable",
@@ -1954,7 +1968,14 @@
         "Dominates",
         "Incomparable"
       ],
-      "name": "EnumDominatedByDominatesIncomparable"
+      "name": "EnumDominatedByDominatesIncomparable",
+      "span": {
+        "column": 34,
+        "end": 2173,
+        "file": "apps/security-label.ts",
+        "line": 51,
+        "start": 2165
+      }
     }
   ]
 }

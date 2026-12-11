@@ -2,7 +2,7 @@ import { Schema } from "effect"
 
 import { ACCEPTED_SCHEMA_VERSIONS, STRICT_PARSE_OPTIONS, assertAcceptedSchemaVersion, isAcceptedSchemaVersion, unsupportedVersionMessage } from "./version.ts"
 import type { AcceptedSchemaVersion } from "./version.ts"
-import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, versionAtLeast } from "./version.ts"
+import { SCHEMA_VERSION, TSIR_0_3, TSIR_0_4, TSIR_0_5, TSIR_0_6, TSIR_0_7, TSIR_0_8, TSIR_0_9, TSIR_0_10, versionAtLeast } from "./version.ts"
 import { builtinRef, builtinRow } from "./builtins/index.ts"
 import { FORM_IDS, declResolver, deriveLibCallForm, formById } from "./builtins/forms.ts"
 import type { FormId } from "./builtins/forms.ts"
@@ -238,7 +238,15 @@ export interface TsirVariant { readonly tag: TsirTag; readonly record: TypeId }
  * `{variant}` (EL-COMP-009 §1) and its Lean constructor; one union's tags are of one kind, so its names are distinct. */
 export const variantName = (tag: TsirTag): string => String(tag)
 const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.Union([Schema.String, Schema.Boolean]), record: TypeId })
-export type TsirTypeDecl =
+/** `tsir/0.10` (T-P0-27): where a type declaration comes from in its module's source, UTF-16 offsets as for every TSIR
+ * span: the top-level statement of a named type (an interface, alias, enum or class), and for a type the type mapper
+ * synthesizes (an inline object type, a string-literal union, a variant record, a generic instantiation) the node the
+ * mapper first registered it at, the earliest such node in source order. Its file is the declaring module's. Optional in
+ * the codec, so a document of an older spelling and a hand-built declaration still read; the front end writes it on
+ * every declaration it emits (EL-COMP-005 §2). A source location only: two declarations that differ in their spans
+ * alone mean the same type. */
+interface TypeDeclSpan { readonly span?: SourceSpan }
+export type TsirTypeDecl = TypeDeclSpan & (
   | { readonly k: "record"; readonly id: TypeId; readonly name: string; readonly fields: ReadonlyArray<TsirField>; readonly exact: boolean }
   | { readonly k: "union"; readonly id: TypeId; readonly name: string; readonly tagField: string; readonly variants: ReadonlyArray<TsirVariant> }
   | { readonly k: "enum"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<string> }
@@ -248,12 +256,14 @@ export type TsirTypeDecl =
    * the members are in tag order (`string`, `number`, `bigint`, `boolean`): see {@link typeofTagOfMember}. */
   | { readonly k: "typeofUnion"; readonly id: TypeId; readonly name: string; readonly members: ReadonlyArray<TsirType> }
   | { readonly k: "alias"; readonly id: TypeId; readonly name: string; readonly target: TsirType }
+)
+const declSpan = { span: Schema.optionalKey(SourceSpan) } as const
 export const TsirTypeDecl: Schema.Codec<TsirTypeDecl> = Schema.Union([
-  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean }),
-  Schema.Struct({ k: Schema.Literal("union"), id: TypeId, name: Schema.String, tagField: Schema.String, variants: Schema.Array(TsirVariant) }),
-  Schema.Struct({ k: Schema.Literal("enum"), id: TypeId, name: Schema.String, members: Schema.Array(Schema.String) }),
-  Schema.Struct({ k: Schema.Literal("typeofUnion"), id: TypeId, name: Schema.String, members: Schema.Array(TsirType) }),
-  Schema.Struct({ k: Schema.Literal("alias"), id: TypeId, name: Schema.String, target: TsirType }),
+  Schema.Struct({ k: Schema.Literal("record"), id: TypeId, name: Schema.String, fields: Schema.Array(TsirField), exact: Schema.Boolean, ...declSpan }),
+  Schema.Struct({ k: Schema.Literal("union"), id: TypeId, name: Schema.String, tagField: Schema.String, variants: Schema.Array(TsirVariant), ...declSpan }),
+  Schema.Struct({ k: Schema.Literal("enum"), id: TypeId, name: Schema.String, members: Schema.Array(Schema.String), ...declSpan }),
+  Schema.Struct({ k: Schema.Literal("typeofUnion"), id: TypeId, name: Schema.String, members: Schema.Array(TsirType), ...declSpan }),
+  Schema.Struct({ k: Schema.Literal("alias"), id: TypeId, name: Schema.String, target: TsirType, ...declSpan }),
 ])
 export interface TsirSpecs { readonly requires: ReadonlyArray<TsirExpr>; readonly ensures: ReadonlyArray<TsirExpr> }
 const TsirSpecs: Schema.Codec<TsirSpecs> = Schema.Struct({ requires: Schema.Array(TsirExprNode), ensures: Schema.Array(TsirExprNode) })
@@ -437,6 +447,21 @@ function validateExternalContracts(modules: ReadonlyArray<TsirModule>, version: 
   }
 }
 
+/** `tsir/0.10` adds the type declaration span (T-P0-27, CCR-EL-293): a document declaring `tsir/0.9` or older that has
+ * one is refused, and in every version a declaration's span lies in its own module's file (a type is declared where its
+ * module's source is: a span into another file would point a source map at the wrong text) and is not empty. */
+function validateTypeDeclSpans(modules: ReadonlyArray<TsirModule>, version: AcceptedSchemaVersion): void {
+  for (const module of modules) {
+    for (const decl of module.types) {
+      if (decl.span === undefined) continue
+      const fail = (why: string): never => { throw new Error(`ts-lean/tsir: type ${decl.id} in ${module.path}: ${why}`) }
+      if (!versionAtLeast(version, TSIR_0_10)) fail(`a ${version} document does not carry a type declaration span (tsir/0.10)`)
+      if (decl.span.file !== module.path) fail(`its span is in ${decl.span.file}, not in its module's file`)
+      if (decl.span.end <= decl.span.start) fail(`its span [${decl.span.start}, ${decl.span.end}) is empty`)
+    }
+  }
+}
+
 /** The `typeof` tag of a member of a `typeofUnion` declaration (`tsir/0.7`), or `undefined` when the type cannot be one: a
  * member is `str`, `num`, `bigint`, `bool`, a literal of one of them, or a `ref` to a string `enum` (a literal subtype of
  * `string`; `enumIds` answers which ids are). The one reading of the member rule, shared by the decoder, the front end
@@ -536,6 +561,7 @@ export function decodeTsirProgram(data: unknown): TsirProgram {
   validateTypeofUnions(program.modules, program.schemaVersion, { types: [], complete: true })
   validateUnionTags(program.modules, program.schemaVersion)
   validateExternalContracts(program.modules, program.schemaVersion)
+  validateTypeDeclSpans(program.modules, program.schemaVersion)
   return program
 }
 
@@ -555,6 +581,7 @@ export function decodeTsirModule(schemaVersion: unknown, data: unknown, context?
   validateTypeofUnions([module], schemaVersion, { types: context?.types ?? [], complete: false })
   validateUnionTags([module], schemaVersion)
   validateExternalContracts([module], schemaVersion)
+  validateTypeDeclSpans([module], schemaVersion)
   return module
 }
 

@@ -1180,7 +1180,14 @@
         "Deny",
         "Permit"
       ],
-      "name": "EnumDenyPermit"
+      "name": "EnumDenyPermit",
+      "span": {
+        "column": 1,
+        "end": 1197,
+        "file": "apps/combining-algorithms.ts",
+        "line": 25,
+        "start": 1155
+      }
     },
     {
       "exact": true,
@@ -1203,7 +1210,14 @@
       ],
       "id": "t:apps/combining-algorithms.ts#Rule",
       "k": "record",
-      "name": "Rule"
+      "name": "Rule",
+      "span": {
+        "column": 1,
+        "end": 1322,
+        "file": "apps/combining-algorithms.ts",
+        "line": 28,
+        "start": 1239
+      }
     }
   ]
 }

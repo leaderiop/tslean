@@ -102,7 +102,14 @@
       ],
       "id": "t:apps/signature-history.ts#SignatureQuery",
       "k": "record",
-      "name": "SignatureQuery"
+      "name": "SignatureQuery",
+      "span": {
+        "column": 1,
+        "end": 1289,
+        "file": "apps/signature-history.ts",
+        "line": 24,
+        "start": 1183
+      }
     },
     {
       "exact": true,
@@ -152,7 +159,14 @@
       ],
       "id": "t:apps/signature-history.ts#SignatureHistoryShape",
       "k": "record",
-      "name": "SignatureHistoryShape"
+      "name": "SignatureHistoryShape",
+      "span": {
+        "column": 1,
+        "end": 1477,
+        "file": "apps/signature-history.ts",
+        "line": 29,
+        "start": 1291
+      }
     },
     {
       "exact": true,
@@ -181,7 +195,14 @@
       ],
       "id": "t:apps/signature-history.ts#SignatureInput",
       "k": "record",
-      "name": "SignatureInput"
+      "name": "SignatureInput",
+      "span": {
+        "column": 1,
+        "end": 2078,
+        "file": "apps/signature-history.ts",
+        "line": 50,
+        "start": 1956
+      }
     },
     {
       "exact": true,
@@ -197,7 +218,14 @@
       ],
       "id": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46",
       "k": "record",
-      "name": "ServicesQadi_SignatureHistory-ccbf1342dc46"
+      "name": "ServicesQadi_SignatureHistory-ccbf1342dc46",
+      "span": {
+        "column": 35,
+        "end": 1725,
+        "file": "apps/signature-history.ts",
+        "line": 40,
+        "start": 1643
+      }
     }
   ]
 }

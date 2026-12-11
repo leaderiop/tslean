@@ -275,7 +275,14 @@
       ],
       "id": "t:apps/void-and-return-record.ts#Sink",
       "k": "record",
-      "name": "Sink"
+      "name": "Sink",
+      "span": {
+        "column": 1,
+        "end": 1717,
+        "file": "apps/void-and-return-record.ts",
+        "line": 31,
+        "start": 1649
+      }
     },
     {
       "exact": true,
@@ -294,7 +301,14 @@
       ],
       "id": "t:apps/void-and-return-record.ts#RecordFields-85e551a45c08",
       "k": "record",
-      "name": "RecordFields-85e551a45c08"
+      "name": "RecordFields-85e551a45c08",
+      "span": {
+        "column": 14,
+        "end": 1741,
+        "file": "apps/void-and-return-record.ts",
+        "line": 35,
+        "start": 1732
+      }
     },
     {
       "exact": true,
@@ -313,7 +327,14 @@
       ],
       "id": "t:apps/void-and-return-record.ts#RecordFields-f15a707a244b",
       "k": "record",
-      "name": "RecordFields-f15a707a244b"
+      "name": "RecordFields-f15a707a244b",
+      "span": {
+        "column": 90,
+        "end": 1890,
+        "file": "apps/void-and-return-record.ts",
+        "line": 37,
+        "start": 1880
+      }
     }
   ]
 }

@@ -86,7 +86,14 @@
         "FirstApplicable",
         "PermitOverrides"
       ],
-      "name": "EnumDenyOverridesFirstApplicablePermitOverrides"
+      "name": "EnumDenyOverridesFirstApplicablePermitOverrides",
+      "span": {
+        "column": 1,
+        "end": 1957,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 34,
+        "start": 1912
+      }
     }
   ]
 }

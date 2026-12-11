@@ -359,7 +359,14 @@
       ],
       "id": "t:apps/permission-key.ts#Permission",
       "k": "record",
-      "name": "Permission"
+      "name": "Permission",
+      "span": {
+        "column": 1,
+        "end": 913,
+        "file": "apps/permission-key.ts",
+        "line": 17,
+        "start": 846
+      }
     },
     {
       "exact": true,
@@ -381,7 +388,14 @@
       ],
       "id": "t:apps/permission-key.ts#Grant",
       "k": "record",
-      "name": "Grant"
+      "name": "Grant",
+      "span": {
+        "column": 1,
+        "end": 1135,
+        "file": "apps/permission-key.ts",
+        "line": 25,
+        "start": 1076
+      }
     }
   ]
 }

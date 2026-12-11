@@ -3599,7 +3599,14 @@
         "Lt",
         "Neq"
       ],
-      "name": "EnumEqGteLtNeq"
+      "name": "EnumEqGteLtNeq",
+      "span": {
+        "column": 1,
+        "end": 1275,
+        "file": "apps/predicate-agreement.ts",
+        "line": 26,
+        "start": 1224
+      }
     },
     {
       "exact": true,
@@ -3622,7 +3629,14 @@
       ],
       "id": "t:apps/predicate-agreement.ts#Compare",
       "k": "record",
-      "name": "Compare"
+      "name": "Compare",
+      "span": {
+        "column": 1,
+        "end": 1435,
+        "file": "apps/predicate-agreement.ts",
+        "line": 29,
+        "start": 1357
+      }
     },
     {
       "exact": true,
@@ -3645,7 +3659,14 @@
       ],
       "id": "t:apps/predicate-agreement.ts#RowFilter",
       "k": "record",
-      "name": "RowFilter"
+      "name": "RowFilter",
+      "span": {
+        "column": 1,
+        "end": 1588,
+        "file": "apps/predicate-agreement.ts",
+        "line": 35,
+        "start": 1508
+      }
     },
     {
       "id": "t:apps/predicate-agreement.ts#EnumGteLtNeq",
@@ -3655,7 +3676,14 @@
         "Lt",
         "Neq"
       ],
-      "name": "EnumGteLtNeq"
+      "name": "EnumGteLtNeq",
+      "span": {
+        "column": 7,
+        "end": 1959,
+        "file": "apps/predicate-agreement.ts",
+        "line": 48,
+        "start": 1955
+      }
     },
     {
       "id": "t:apps/predicate-agreement.ts#EnumGteLt",
@@ -3664,7 +3692,14 @@
         "Gte",
         "Lt"
       ],
-      "name": "EnumGteLt"
+      "name": "EnumGteLt",
+      "span": {
+        "column": 7,
+        "end": 2016,
+        "file": "apps/predicate-agreement.ts",
+        "line": 51,
+        "start": 2012
+      }
     }
   ]
 }

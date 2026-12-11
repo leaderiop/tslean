@@ -2335,7 +2335,14 @@
         "Equal",
         "Incomparable"
       ],
-      "name": "EnumDominatedByDominatesEqualIncomparable"
+      "name": "EnumDominatedByDominatesEqualIncomparable",
+      "span": {
+        "column": 1,
+        "end": 1274,
+        "file": "apps/label-lattice.ts",
+        "line": 29,
+        "start": 1192
+      }
     },
     {
       "exact": true,
@@ -2361,7 +2368,14 @@
       ],
       "id": "t:apps/label-lattice.ts#SecLabel",
       "k": "record",
-      "name": "SecLabel"
+      "name": "SecLabel",
+      "span": {
+        "column": 1,
+        "end": 925,
+        "file": "apps/label-lattice.ts",
+        "line": 18,
+        "start": 824
+      }
     }
   ]
 }

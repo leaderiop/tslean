@@ -441,7 +441,14 @@
       ],
       "id": "t:apps/policy-field-options.ts#FieldOptions",
       "k": "record",
-      "name": "FieldOptions"
+      "name": "FieldOptions",
+      "span": {
+        "column": 1,
+        "end": 886,
+        "file": "apps/policy-field-options.ts",
+        "line": 16,
+        "start": 811
+      }
     },
     {
       "exact": true,
@@ -474,7 +481,14 @@
       ],
       "id": "t:apps/policy-field-options.ts#RolePolicy",
       "k": "record",
-      "name": "RolePolicy"
+      "name": "RolePolicy",
+      "span": {
+        "column": 1,
+        "end": 1322,
+        "file": "apps/policy-field-options.ts",
+        "line": 25,
+        "start": 1201
+      }
     },
     {
       "exact": true,
@@ -493,7 +507,14 @@
       ],
       "id": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b",
       "k": "record",
-      "name": "RecordFields-f15a707a244b"
+      "name": "RecordFields-f15a707a244b",
+      "span": {
+        "column": 31,
+        "end": 1443,
+        "file": "apps/policy-field-options.ts",
+        "line": 32,
+        "start": 1433
+      }
     }
   ]
 }

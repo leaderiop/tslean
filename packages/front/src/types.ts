@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import { spanOf } from "./span.ts"
-import type { Diagnostic } from "@ts-lean/tsir"
+import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
 import { TYPEOF_TAGS, declEdges, declarationGroups, idName, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
@@ -213,6 +213,13 @@ class JournaledSet<V> extends Set<V> {
   }
 }
 
+/** A declaration's site (T-P0-27): the span the declaration is reported at, and whether it is the declaration's own
+ * top-level statement (a named type), which no other site replaces. */
+interface DeclSite {
+  readonly span: SourceSpan
+  readonly statement: boolean
+}
+
 /** The mapper's caches. One class owns them so that a checkpoint and a
  * rollback cover ALL of them, and a new cache is added in one place. Every
  * cache but `diagnostics` (append-only, rolled back by its length) writes
@@ -305,6 +312,10 @@ class TypeMapCaches {
    * member of the same shape. The symbol, not the type object, keys it: the checker may hand out a distinct type object
    * per acquisition path. */
   readonly memberUnions: Map<number, readonly TypeId[]> = new JournaledMap<number, readonly TypeId[]>(this.#journal)
+  /** Where each registered declaration comes from (T-P0-27, EL-COMP-005 §2): decl id → its site ({@link noteDeclSite}).
+   * Kept beside `decls`, never in a declaration: the mapper compares declarations by content (an instantiation mapped
+   * twice, a re-mapped union), and a span is a location, not content. */
+  readonly sites: Map<string, DeclSite> = new JournaledMap<string, DeclSite>(this.#journal)
   /** Declaration-level refusals collected during `collectTypeDecls`:
    * classes, non-string enums, positivity, unresolvable aliases. */
   readonly diagnostics: Diagnostic[] = []
@@ -426,6 +437,13 @@ export function declarations(ctx: TypeMapContext): ReadonlyMap<string, TsirTypeD
   return caches(ctx).decls
 }
 
+/** The span of the registered declaration `id` (T-P0-27, EL-COMP-005 §2): the top-level statement of a named type, and
+ * for a synthesized one the earliest site in the module's source the mapper synthesized it at ({@link noteDeclSite}).
+ * Undefined for an id the mapper has not registered, or one it met only at nodes of other files. */
+export function declarationSpan(ctx: TypeMapContext, id: string): SourceSpan | undefined {
+  return caches(ctx).decls.has(id) ? caches(ctx).sites.get(id)?.span : undefined
+}
+
 /** The declaration-level refusals `collectTypeDecls` recorded, read-only. */
 export function declarationDiagnostics(ctx: TypeMapContext): readonly Diagnostic[] {
   return caches(ctx).diagnostics
@@ -441,6 +459,36 @@ export function variantTagFields(ctx: TypeMapContext, record: string): ReadonlyS
  * records): registers a declaration, idempotent by id; a rollback undoes it. */
 export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): void {
   caches(ctx).decls.set(decl.id, decl)
+}
+
+/** Records `at` as a site of the declaration `id` (T-P0-27). A named declaration's own top-level statement
+ * (`statement`) is its site for good. Any other site (where the mapper synthesizes the declaration: an inline object
+ * type, a literal union, a variant member, a generic instantiation) is kept when it is the earliest in source order of
+ * those met so far (the smaller start, then the smaller end), so the order the mapper happens to visit types in does
+ * not decide which one a declaration reports. A node of another file is no site: a declaration of this module is
+ * reported in its own file (EL-COMP-005 §2). Journaled like `decls`: a rollback forgets the sites it undoes. */
+function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statement = false): void {
+  const sites = caches(ctx).sites
+  const known = sites.get(id)
+  if (known?.statement === true) return
+  const file = certain(() => ctx.adapter.sourceFileOf(at))
+  if (file?.fileName !== ctx.sourceFile.fileName) return
+  const start = at.getStart(ctx.sourceFile)
+  const end = at.getEnd()
+  if (!statement && known !== undefined && (known.span.start < start || (known.span.start === start && known.span.end <= end))) return
+  sites.set(id, { span: spanOf(at, ctx.sourceFile, ctx.repoRoot), statement })
+}
+
+/** Registers `decl` (a new declaration, or a re-mapping of one with the same id) and notes `at` as its site. */
+function declareType(ctx: TypeMapContext, decl: TsirTypeDecl, at: Node, statement = false): void {
+  caches(ctx).decls.set(decl.id, decl)
+  noteDeclSite(ctx, decl.id, at, statement)
+}
+
+/** Removes the declaration `id` and its site (a refusal after registration). */
+function retractType(ctx: TypeMapContext, id: string): void {
+  caches(ctx).decls.delete(id)
+  caches(ctx).sites.delete(id)
 }
 
 /** The mapper's whole cache state, as an opaque token. */
@@ -833,6 +881,7 @@ export function registerAnonymousRecord(
   if (!caches(ctx).decls.has(identity.id)) {
     caches(ctx).decls.set(identity.id, { k: "record", id: identity.id, name: identity.name, fields, exact: true })
   }
+  noteDeclSite(ctx, identity.id, at)
   return { id: identity.id }
 }
 
@@ -921,6 +970,7 @@ function registerVariantRecords(
   variants: readonly TsirVariant[],
   memberDecls: readonly TsirTypeDecl[],
   at: Node,
+  memberSites: readonly Node[],
 ): Diagnostic | undefined {
   if (namedId !== undefined) {
     for (const [index, decl] of memberDecls.entries()) {
@@ -930,8 +980,9 @@ function registerVariantRecords(
       }
     }
   }
-  for (const decl of memberDecls) {
+  for (const [index, decl] of memberDecls.entries()) {
     if (namedId !== undefined || !caches(ctx).decls.has(decl.id)) caches(ctx).decls.set(decl.id, decl)
+    noteDeclSite(ctx, decl.id, memberSites[index] ?? at)
     caches(ctx).reservedNames.delete(decl.name)
   }
   return undefined
@@ -1742,6 +1793,7 @@ function mapUnion(
       if (!caches(ctx).decls.has(identity.id)) {
         caches(ctx).decls.set(identity.id, { k: "enum", id: identity.id, name: identity.name, members })
       }
+      noteDeclSite(ctx, identity.id, at)
       return { k: "ref", decl: identity.id }
     }
     return typeDiagnostic(ctx, "TSL-E103", at, "non-string literal union has no enum form in v0")
@@ -1825,6 +1877,7 @@ function mapTypeofUnion(ctx: TypeMapContext, parts: readonly CheckerType[], at: 
   if (!caches(ctx).decls.has(identity.id)) {
     caches(ctx).decls.set(identity.id, { k: "typeofUnion", id: identity.id, name: identity.name, members })
   }
+  noteDeclSite(ctx, identity.id, at)
   return { k: "ref", decl: identity.id }
 }
 
@@ -1946,6 +1999,10 @@ function mapDiscriminatedUnion(
     const variants: TsirVariant[] = []
     const tags: TsirTag[] = []
     const memberDecls: TsirTypeDecl[] = []
+    // A variant record's site is its member's type node when the union was mapped from its syntax and the nodes align
+    // with the members (an alias target `{ ... } | { ... }`), else the union's own site (T-P0-27).
+    const memberSites: Node[] = []
+    const alignedNodes = memberNodes !== undefined && memberNodes.length === members.length ? memberNodes : undefined
     let usable = true
     // The first member field that failed to map: the union IS discriminated
     // by `tagField`, so its refusal is that field's, not "no tag".
@@ -2013,6 +2070,7 @@ function mapDiscriminatedUnion(
       variants.push({ tag: tagValue, record: recordId })
       tags.push(tagValue)
       memberDecls.push({ k: "record", id: recordId, name: recordName, fields, exact: true })
+      memberSites.push(alignedNodes?.[memberIndex] ?? at)
     }
     if (usable && variants.length > 0) {
       // An unnamed union with exactly the variants of ONE collected named
@@ -2034,13 +2092,13 @@ function mapDiscriminatedUnion(
         rollbackTypeMap(ctx, preRegistration)
         return identity
       }
-      const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at)
+      const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at, memberSites)
       if (taken !== undefined) {
         rollbackTypeMap(ctx, preRegistration)
         return taken
       }
       caches(ctx).ids.set(identity.name, identity.id)
-      caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
+      declareType(ctx, { k: "union", id: identity.id, name: identity.name, tagField, variants }, at)
       registerMemberUnion(ctx, members, identity.id)
       return { k: "ref", decl: identity.id }
     }
@@ -2719,15 +2777,17 @@ function genericInstanceDeclaration(ctx: TypeMapContext, id: TypeId, fields: rea
   const decls = caches(ctx).decls
   const existing = decls.get(id)
   if (existing !== undefined) {
-    return canonicalJson(existing) === canonicalJson(decl)
-      ? id
-      : typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: two different records of one instantiation have the same declaration id`)
+    if (canonicalJson(existing) !== canonicalJson(decl)) {
+      return typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: two different records of one instantiation have the same declaration id`)
+    }
+    noteDeclSite(ctx, id, at)
+    return id
   }
-  decls.set(id, decl)
+  declareType(ctx, decl, at)
   const nonPositive = nonPositiveDeclarations(decls)
   const reason = (declarationGroups(decls).get(id) ?? [id]).map((member) => nonPositive.get(member)).find((found) => found !== undefined)
   if (reason !== undefined) {
-    decls.delete(id)
+    retractType(ctx, id)
     return typeDiagnostic(ctx, "TSL-E109", at, `${decl.name} ${reason}`)
   }
   return id
@@ -3039,7 +3099,7 @@ function collectTypeDeclsOnce(
       if (typeof value !== "string") stringOnly = false
     }
     if (stringOnly) {
-      caches(ctx).decls.set(entry.id, { k: "enum", id: entry.id, name: entry.name, members: memberNames })
+      declareType(ctx, { k: "enum", id: entry.id, name: entry.name, members: memberNames }, entry.declaration, true)
     } else {
       // T-CHK-26: the refused enum leaves `ids` (pass 2 registered every enum name), so no reference
       // site resolves it to a `ref` whose declaration is absent; the name refuses by kind instead.
@@ -3072,6 +3132,8 @@ function collectTypeDeclsOnce(
       if (isDiagnostic(mapped)) caches(ctx).diagnostics.push(mapped)
       else caches(ctx).aliases.set(entry.name, mapped)
     }
+    // A union alias is a declaration under its own id: its statement is its site (T-P0-27).
+    if (caches(ctx).decls.has(entry.id)) noteDeclSite(ctx, entry.id, entry.declaration, true)
     // Restored only on a normal return: a contained checker panic leaves the culprit current (`collectTypeDecls`).
     progress.current = asking
   }
@@ -3155,7 +3217,7 @@ function collectTypeDeclsOnce(
       caches(ctx).diagnostics.push(failure)
       continue
     }
-    caches(ctx).decls.set(entry.id, { k: "record", id: entry.id, name: entry.name, fields, exact: true })
+    declareType(ctx, { k: "record", id: entry.id, name: entry.name, fields, exact: true }, entry.declaration, true)
     if (data !== undefined) registerDataClassRecord(ctx, entry.id, data)
   }
 
@@ -3232,7 +3294,7 @@ function collectTypeDeclsOnce(
   // name resolves to the refusal at every later reference site.
   for (const [name, id] of [...caches(ctx).ids]) if (refused.has(id)) caches(ctx).ids.delete(name)
   for (const [id, diagnostic] of refused) {
-    caches(ctx).decls.delete(id)
+    retractType(ctx, id)
     const entry = nameOf.get(id)
     if (entry !== undefined) {
       caches(ctx).ids.delete(entry.name)
@@ -3662,13 +3724,13 @@ function mapSchemaUnionMembers(
     abandon()
     return identity
   }
-  const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at)
+  const taken = registerVariantRecords(ctx, namedId, variants, memberDecls, at, [])
   if (taken !== undefined) {
     abandon()
     return taken
   }
   caches(ctx).ids.set(identity.name, identity.id)
-  caches(ctx).decls.set(identity.id, { k: "union", id: identity.id, name: identity.name, tagField, variants })
+  declareType(ctx, { k: "union", id: identity.id, name: identity.name, tagField, variants }, at)
   return { k: "ref", decl: identity.id }
 }
 

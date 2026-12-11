@@ -294,7 +294,14 @@
       ],
       "id": "t:apps/inline-object-param.ts#RecordCountId-0627b86fe527",
       "k": "record",
-      "name": "RecordCountId-0627b86fe527"
+      "name": "RecordCountId-0627b86fe527",
+      "span": {
+        "column": 14,
+        "end": 1365,
+        "file": "apps/inline-object-param.ts",
+        "line": 26,
+        "start": 1356
+      }
     },
     {
       "exact": true,
@@ -309,7 +316,14 @@
       ],
       "id": "t:apps/inline-object-param.ts#RecordLabel-c9d2fa5039c9",
       "k": "record",
-      "name": "RecordLabel-c9d2fa5039c9"
+      "name": "RecordLabel-c9d2fa5039c9",
+      "span": {
+        "column": 14,
+        "end": 1472,
+        "file": "apps/inline-object-param.ts",
+        "line": 28,
+        "start": 1462
+      }
     }
   ]
 }

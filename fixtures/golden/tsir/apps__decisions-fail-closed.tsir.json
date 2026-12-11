@@ -370,7 +370,14 @@
         "Allow",
         "Deny"
       ],
-      "name": "EnumAllowDeny"
+      "name": "EnumAllowDeny",
+      "span": {
+        "column": 1,
+        "end": 936,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 19,
+        "start": 897
+      }
     }
   ]
 }

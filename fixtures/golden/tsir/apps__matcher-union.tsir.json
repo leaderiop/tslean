@@ -92,7 +92,14 @@
       ],
       "id": "t:apps/matcher-union.ts#Record_tag-9795504c5970",
       "k": "record",
-      "name": "Record_tag-9795504c5970"
+      "name": "Record_tag-9795504c5970",
+      "span": {
+        "column": 39,
+        "end": 3327,
+        "file": "apps/matcher-union.ts",
+        "line": 59,
+        "start": 3309
+      }
     },
     {
       "exact": true,
@@ -115,7 +122,14 @@
       ],
       "id": "t:apps/matcher-union.ts#Record_tagValue-8ddf97767c64",
       "k": "record",
-      "name": "Record_tagValue-8ddf97767c64"
+      "name": "Record_tagValue-8ddf97767c64",
+      "span": {
+        "column": 49,
+        "end": 3399,
+        "file": "apps/matcher-union.ts",
+        "line": 60,
+        "start": 3377
+      }
     },
     {
       "exact": true,
@@ -138,7 +152,14 @@
       ],
       "id": "t:apps/matcher-union.ts#Record_tagValue-a0b096392a82",
       "k": "record",
-      "name": "Record_tagValue-a0b096392a82"
+      "name": "Record_tagValue-a0b096392a82",
+      "span": {
+        "column": 48,
+        "end": 3469,
+        "file": "apps/matcher-union.ts",
+        "line": 61,
+        "start": 3448
+      }
     }
   ]
 }

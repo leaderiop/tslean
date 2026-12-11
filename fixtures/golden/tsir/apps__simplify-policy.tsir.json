@@ -2906,7 +2906,14 @@
         "Intersection",
         "Union"
       ],
-      "name": "EnumFirstIntersectionUnion"
+      "name": "EnumFirstIntersectionUnion",
+      "span": {
+        "column": 1,
+        "end": 1847,
+        "file": "apps/simplify-policy.ts",
+        "line": 29,
+        "start": 1784
+      }
     },
     {
       "id": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable",
@@ -2915,7 +2922,14 @@
         "DenyOverrides",
         "FirstApplicable"
       ],
-      "name": "EnumDenyOverridesFirstApplicable"
+      "name": "EnumDenyOverridesFirstApplicable",
+      "span": {
+        "column": 1,
+        "end": 1908,
+        "file": "apps/simplify-policy.ts",
+        "line": 30,
+        "start": 1848
+      }
     },
     {
       "id": "t:apps/simplify-policy.ts#EnumAllowDeny",
@@ -2924,7 +2938,14 @@
         "Allow",
         "Deny"
       ],
-      "name": "EnumAllowDeny"
+      "name": "EnumAllowDeny",
+      "span": {
+        "column": 1,
+        "end": 1951,
+        "file": "apps/simplify-policy.ts",
+        "line": 31,
+        "start": 1909
+      }
     },
     {
       "exact": true,
@@ -2939,7 +2960,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyHasPermission",
       "k": "record",
-      "name": "PolicyHasPermission"
+      "name": "PolicyHasPermission",
+      "span": {
+        "column": 5,
+        "end": 2130,
+        "file": "apps/simplify-policy.ts",
+        "line": 39,
+        "start": 2072
+      }
     },
     {
       "exact": true,
@@ -2954,7 +2982,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyHasRole",
       "k": "record",
-      "name": "PolicyHasRole"
+      "name": "PolicyHasRole",
+      "span": {
+        "column": 5,
+        "end": 2187,
+        "file": "apps/simplify-policy.ts",
+        "line": 40,
+        "start": 2135
+      }
     },
     {
       "exact": true,
@@ -2982,7 +3017,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyAllOf",
       "k": "record",
-      "name": "PolicyAllOf"
+      "name": "PolicyAllOf",
+      "span": {
+        "column": 5,
+        "end": 2322,
+        "file": "apps/simplify-policy.ts",
+        "line": 41,
+        "start": 2192
+      }
     },
     {
       "exact": true,
@@ -3010,7 +3052,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyAnyOf",
       "k": "record",
-      "name": "PolicyAnyOf"
+      "name": "PolicyAnyOf",
+      "span": {
+        "column": 5,
+        "end": 2457,
+        "file": "apps/simplify-policy.ts",
+        "line": 46,
+        "start": 2327
+      }
     },
     {
       "exact": true,
@@ -3038,7 +3087,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyRules",
       "k": "record",
-      "name": "PolicyRules"
+      "name": "PolicyRules",
+      "span": {
+        "column": 5,
+        "end": 2562,
+        "file": "apps/simplify-policy.ts",
+        "line": 51,
+        "start": 2462
+      }
     },
     {
       "exact": true,
@@ -3054,7 +3110,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyNot",
       "k": "record",
-      "name": "PolicyNot"
+      "name": "PolicyNot",
+      "span": {
+        "column": 5,
+        "end": 2616,
+        "file": "apps/simplify-policy.ts",
+        "line": 52,
+        "start": 2567
+      }
     },
     {
       "exact": true,
@@ -3077,7 +3140,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyObliged",
       "k": "record",
-      "name": "PolicyObliged"
+      "name": "PolicyObliged",
+      "span": {
+        "column": 5,
+        "end": 2703,
+        "file": "apps/simplify-policy.ts",
+        "line": 53,
+        "start": 2621
+      }
     },
     {
       "exact": true,
@@ -3100,12 +3170,26 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyLabeled",
       "k": "record",
-      "name": "PolicyLabeled"
+      "name": "PolicyLabeled",
+      "span": {
+        "column": 5,
+        "end": 2785,
+        "file": "apps/simplify-policy.ts",
+        "line": 54,
+        "start": 2708
+      }
     },
     {
       "id": "t:apps/simplify-policy.ts#Policy",
       "k": "union",
       "name": "Policy",
+      "span": {
+        "column": 1,
+        "end": 2786,
+        "file": "apps/simplify-policy.ts",
+        "line": 38,
+        "start": 2047
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -3164,7 +3248,14 @@
       ],
       "id": "t:apps/simplify-policy.ts#PolicyRule",
       "k": "record",
-      "name": "PolicyRule"
+      "name": "PolicyRule",
+      "span": {
+        "column": 1,
+        "end": 2045,
+        "file": "apps/simplify-policy.ts",
+        "line": 33,
+        "start": 1953
+      }
     },
     {
       "id": "t:apps/simplify-policy.ts#EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
@@ -3179,7 +3270,14 @@
         "Obliged",
         "Rules"
       ],
-      "name": "EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules"
+      "name": "EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
+      "span": {
+        "column": 7,
+        "end": 3334,
+        "file": "apps/simplify-policy.ts",
+        "line": 65,
+        "start": 3324
+      }
     }
   ]
 }

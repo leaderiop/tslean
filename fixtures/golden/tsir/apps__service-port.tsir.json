@@ -137,7 +137,14 @@
       ],
       "id": "t:apps/service-port.ts#User",
       "k": "record",
-      "name": "User"
+      "name": "User",
+      "span": {
+        "column": 1,
+        "end": 778,
+        "file": "apps/service-port.ts",
+        "line": 16,
+        "start": 707
+      }
     },
     {
       "exact": true,
@@ -178,7 +185,14 @@
       ],
       "id": "t:apps/service-port.ts#DatabaseService",
       "k": "record",
-      "name": "DatabaseService"
+      "name": "DatabaseService",
+      "span": {
+        "column": 1,
+        "end": 906,
+        "file": "apps/service-port.ts",
+        "line": 23,
+        "start": 826
+      }
     },
     {
       "exact": true,
@@ -218,7 +232,14 @@
       ],
       "id": "t:apps/service-port.ts#AuditService",
       "k": "record",
-      "name": "AuditService"
+      "name": "AuditService",
+      "span": {
+        "column": 1,
+        "end": 1061,
+        "file": "apps/service-port.ts",
+        "line": 28,
+        "start": 980
+      }
     },
     {
       "exact": true,
@@ -242,7 +263,14 @@
       ],
       "id": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d",
       "k": "record",
-      "name": "ServicesAuditDatabase-5ba0254e660d"
+      "name": "ServicesAuditDatabase-5ba0254e660d",
+      "span": {
+        "column": 14,
+        "end": 1568,
+        "file": "apps/service-port.ts",
+        "line": 44,
+        "start": 1560
+      }
     },
     {
       "exact": true,
@@ -258,7 +286,14 @@
       ],
       "id": "t:apps/service-port.ts#ServicesDatabase-bb36a52372b5",
       "k": "record",
-      "name": "ServicesDatabase-bb36a52372b5"
+      "name": "ServicesDatabase-bb36a52372b5",
+      "span": {
+        "column": 23,
+        "end": 1714,
+        "file": "apps/service-port.ts",
+        "line": 48,
+        "start": 1706
+      }
     },
     {
       "exact": true,
@@ -274,7 +309,14 @@
       ],
       "id": "t:apps/service-port.ts#ServicesAudit-5e9d267232aa",
       "k": "record",
-      "name": "ServicesAudit-5e9d267232aa"
+      "name": "ServicesAudit-5e9d267232aa",
+      "span": {
+        "column": 26,
+        "end": 1870,
+        "file": "apps/service-port.ts",
+        "line": 53,
+        "start": 1865
+      }
     }
   ]
 }

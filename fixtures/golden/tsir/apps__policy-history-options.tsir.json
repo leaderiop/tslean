@@ -513,7 +513,14 @@
       ],
       "id": "t:apps/policy-history-options.ts#FieldOptions",
       "k": "record",
-      "name": "FieldOptions"
+      "name": "FieldOptions",
+      "span": {
+        "column": 1,
+        "end": 935,
+        "file": "apps/policy-history-options.ts",
+        "line": 16,
+        "start": 860
+      }
     },
     {
       "id": "t:apps/policy-history-options.ts#EnumAnyResource",
@@ -522,7 +529,14 @@
         "Any",
         "Resource"
       ],
-      "name": "EnumAnyResource"
+      "name": "EnumAnyResource",
+      "span": {
+        "column": 1,
+        "end": 1031,
+        "file": "apps/policy-history-options.ts",
+        "line": 20,
+        "start": 937
+      }
     },
     {
       "exact": true,
@@ -553,7 +567,14 @@
       ],
       "id": "t:apps/policy-history-options.ts#HistoryOptions",
       "k": "record",
-      "name": "HistoryOptions"
+      "name": "HistoryOptions",
+      "span": {
+        "column": 1,
+        "end": 1031,
+        "file": "apps/policy-history-options.ts",
+        "line": 20,
+        "start": 937
+      }
     },
     {
       "exact": true,
@@ -593,7 +614,14 @@
       ],
       "id": "t:apps/policy-history-options.ts#HistoryPolicy",
       "k": "record",
-      "name": "HistoryPolicy"
+      "name": "HistoryPolicy",
+      "span": {
+        "column": 1,
+        "end": 1183,
+        "file": "apps/policy-history-options.ts",
+        "line": 24,
+        "start": 1033
+      }
     },
     {
       "exact": true,
@@ -612,7 +640,14 @@
       ],
       "id": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b",
       "k": "record",
-      "name": "RecordFields-f15a707a244b"
+      "name": "RecordFields-f15a707a244b",
+      "span": {
+        "column": 31,
+        "end": 1304,
+        "file": "apps/policy-history-options.ts",
+        "line": 32,
+        "start": 1294
+      }
     },
     {
       "exact": true,
@@ -653,7 +688,14 @@
       ],
       "id": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope-ef5e1012eff0",
       "k": "record",
-      "name": "Record_tagEventFieldsScope-ef5e1012eff0"
+      "name": "Record_tagEventFieldsScope-ef5e1012eff0",
+      "span": {
+        "column": 97,
+        "end": 1506,
+        "file": "apps/policy-history-options.ts",
+        "line": 34,
+        "start": 1402
+      }
     }
   ]
 }

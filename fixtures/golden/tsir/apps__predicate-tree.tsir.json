@@ -3922,7 +3922,14 @@
       ],
       "id": "t:apps/predicate-tree.ts#PNode",
       "k": "record",
-      "name": "PNode"
+      "name": "PNode",
+      "span": {
+        "column": 1,
+        "end": 1786,
+        "file": "apps/predicate-tree.ts",
+        "line": 23,
+        "start": 1408
+      }
     }
   ]
 }

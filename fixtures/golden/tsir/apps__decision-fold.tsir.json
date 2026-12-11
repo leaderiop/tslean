@@ -1693,7 +1693,14 @@
       ],
       "id": "t:apps/decision-fold.ts#PNode",
       "k": "record",
-      "name": "PNode"
+      "name": "PNode",
+      "span": {
+        "column": 1,
+        "end": 1347,
+        "file": "apps/decision-fold.ts",
+        "line": 18,
+        "start": 969
+      }
     }
   ]
 }

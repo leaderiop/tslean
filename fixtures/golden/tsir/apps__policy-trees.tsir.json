@@ -951,7 +951,14 @@
       ],
       "id": "t:apps/policy-trees.ts#PChain",
       "k": "record",
-      "name": "PChain"
+      "name": "PChain",
+      "span": {
+        "column": 1,
+        "end": 1079,
+        "file": "apps/policy-trees.ts",
+        "line": 17,
+        "start": 904
+      }
     }
   ]
 }

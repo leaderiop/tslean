@@ -98,7 +98,14 @@
       ],
       "id": "t:apps/iterative-role-names.ts#Permission",
       "k": "record",
-      "name": "Permission"
+      "name": "Permission",
+      "span": {
+        "column": 1,
+        "end": 3555,
+        "file": "apps/iterative-role-names.ts",
+        "line": 55,
+        "start": 3468
+      }
     },
     {
       "exact": true,
@@ -137,7 +144,14 @@
       ],
       "id": "t:apps/iterative-role-names.ts#Role__str",
       "k": "record",
-      "name": "Role__str"
+      "name": "Role__str",
+      "span": {
+        "column": 14,
+        "end": 5010,
+        "file": "apps/iterative-role-names.ts",
+        "line": 88,
+        "start": 4992
+      }
     }
   ]
 }

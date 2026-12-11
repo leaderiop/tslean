@@ -26,7 +26,7 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
@@ -596,8 +596,13 @@ function surfaceTypeRefusals(
 /** The module's type declarations: the collected named ones plus every
  * anonymous record and union lowering synthesized on the way (one shared
  * table, `declarations(ctx.types)`). */
+/** The module's type declarations, each with its span (T-P0-27, EL-COMP-005 §2): the mapper keeps a declaration's site
+ * beside it, never in it, and the TSIR declaration carries it. */
 function typeDeclarations(ctx: LowerContext): readonly TsirTypeDecl[] {
-  return [...declarations(ctx.types).values()]
+  return [...declarations(ctx.types).values()].map((decl) => {
+    const span = declarationSpan(ctx.types, decl.id)
+    return span === undefined ? decl : { ...decl, span }
+  })
 }
 
 // --- module-level declaration walk ------------------------------------------

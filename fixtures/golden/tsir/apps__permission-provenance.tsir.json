@@ -1389,7 +1389,14 @@
       ],
       "id": "t:apps/permission-provenance.ts#Permission",
       "k": "record",
-      "name": "Permission"
+      "name": "Permission",
+      "span": {
+        "column": 1,
+        "end": 5187,
+        "file": "apps/permission-provenance.ts",
+        "line": 79,
+        "start": 5100
+      }
     },
     {
       "exact": true,
@@ -1428,7 +1435,14 @@
       ],
       "id": "t:apps/permission-provenance.ts#Role",
       "k": "record",
-      "name": "Role"
+      "name": "Role",
+      "span": {
+        "column": 1,
+        "end": 5332,
+        "file": "apps/permission-provenance.ts",
+        "line": 84,
+        "start": 5189
+      }
     },
     {
       "exact": true,
@@ -1461,7 +1475,14 @@
       ],
       "id": "t:apps/permission-provenance.ts#PermissionGrant",
       "k": "record",
-      "name": "PermissionGrant"
+      "name": "PermissionGrant",
+      "span": {
+        "column": 1,
+        "end": 5471,
+        "file": "apps/permission-provenance.ts",
+        "line": 90,
+        "start": 5334
+      }
     },
     {
       "exact": true,
@@ -1493,7 +1514,14 @@
       ],
       "id": "t:apps/permission-provenance.ts#WalkState",
       "k": "record",
-      "name": "WalkState"
+      "name": "WalkState",
+      "span": {
+        "column": 1,
+        "end": 5585,
+        "file": "apps/permission-provenance.ts",
+        "line": 96,
+        "start": 5473
+      }
     }
   ]
 }

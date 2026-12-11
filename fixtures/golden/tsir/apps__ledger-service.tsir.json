@@ -1073,7 +1073,14 @@
         "InsufficientFunds",
         "InvalidAmount"
       ],
-      "name": "EnumInsufficientFundsInvalidAmount"
+      "name": "EnumInsufficientFundsInvalidAmount",
+      "span": {
+        "column": 1,
+        "end": 782,
+        "file": "apps/ledger-service.ts",
+        "line": 22,
+        "start": 717
+      }
     },
     {
       "exact": true,
@@ -1095,7 +1102,14 @@
       ],
       "id": "t:apps/ledger-service.ts#Account",
       "k": "record",
-      "name": "Account"
+      "name": "Account",
+      "span": {
+        "column": 1,
+        "end": 668,
+        "file": "apps/ledger-service.ts",
+        "line": 15,
+        "start": 586
+      }
     },
     {
       "id": "t:apps/ledger-service.ts#EnumFailedTransferred",
@@ -1104,7 +1118,14 @@
         "Failed",
         "Transferred"
       ],
-      "name": "EnumFailedTransferred"
+      "name": "EnumFailedTransferred",
+      "span": {
+        "column": 1,
+        "end": 1058,
+        "file": "apps/ledger-service.ts",
+        "line": 24,
+        "start": 784
+      }
     },
     {
       "exact": true,
@@ -1139,7 +1160,14 @@
       ],
       "id": "t:apps/ledger-service.ts#TransferOutcome",
       "k": "record",
-      "name": "TransferOutcome"
+      "name": "TransferOutcome",
+      "span": {
+        "column": 1,
+        "end": 1058,
+        "file": "apps/ledger-service.ts",
+        "line": 24,
+        "start": 784
+      }
     },
     {
       "exact": true,
@@ -1166,7 +1194,14 @@
       ],
       "id": "t:apps/ledger-service.ts#RecordFailed-4b8f0081922d",
       "k": "record",
-      "name": "RecordFailed-4b8f0081922d"
+      "name": "RecordFailed-4b8f0081922d",
+      "span": {
+        "column": 3,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 54,
+        "start": 1776
+      }
     },
     {
       "exact": true,
@@ -1193,12 +1228,26 @@
       ],
       "id": "t:apps/ledger-service.ts#RecordTransferred-4b8f0081922d",
       "k": "record",
-      "name": "RecordTransferred-4b8f0081922d"
+      "name": "RecordTransferred-4b8f0081922d",
+      "span": {
+        "column": 3,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 54,
+        "start": 1776
+      }
     },
     {
       "id": "t:apps/ledger-service.ts#UnionFailedTransferred-340a6276913a",
       "k": "union",
       "name": "UnionFailedTransferred-340a6276913a",
+      "span": {
+        "column": 3,
+        "end": 2411,
+        "file": "apps/ledger-service.ts",
+        "line": 54,
+        "start": 1776
+      },
       "tagField": "_tag",
       "variants": [
         {

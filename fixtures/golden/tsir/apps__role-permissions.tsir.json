@@ -709,7 +709,14 @@
       ],
       "id": "t:apps/role-permissions.ts#RNode",
       "k": "record",
-      "name": "RNode"
+      "name": "RNode",
+      "span": {
+        "column": 1,
+        "end": 830,
+        "file": "apps/role-permissions.ts",
+        "line": 13,
+        "start": 698
+      }
     }
   ]
 }

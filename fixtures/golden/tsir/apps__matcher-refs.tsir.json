@@ -775,7 +775,14 @@
       ],
       "id": "t:apps/matcher-refs.ts#MNode",
       "k": "record",
-      "name": "MNode"
+      "name": "MNode",
+      "span": {
+        "column": 1,
+        "end": 1367,
+        "file": "apps/matcher-refs.ts",
+        "line": 18,
+        "start": 1079
+      }
     }
   ]
 }

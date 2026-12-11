@@ -130,7 +130,14 @@
       ],
       "id": "t:apps/authorization-service.ts#Grant",
       "k": "record",
-      "name": "Grant"
+      "name": "Grant",
+      "span": {
+        "column": 1,
+        "end": 615,
+        "file": "apps/authorization-service.ts",
+        "line": 14,
+        "start": 535
+      }
     },
     {
       "exact": true,
@@ -152,7 +159,14 @@
       ],
       "id": "t:apps/authorization-service.ts#Execution",
       "k": "record",
-      "name": "Execution"
+      "name": "Execution",
+      "span": {
+        "column": 1,
+        "end": 948,
+        "file": "apps/authorization-service.ts",
+        "line": 26,
+        "start": 864
+      }
     },
     {
       "exact": true,
@@ -174,7 +188,14 @@
       ],
       "id": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b",
       "k": "record",
-      "name": "RecordPermissionUser-a289df7a718b"
+      "name": "RecordPermissionUser-a289df7a718b",
+      "span": {
+        "column": 3,
+        "end": 1319,
+        "file": "apps/authorization-service.ts",
+        "line": 36,
+        "start": 1086
+      }
     }
   ]
 }

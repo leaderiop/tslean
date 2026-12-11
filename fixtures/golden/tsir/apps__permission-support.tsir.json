@@ -98,7 +98,14 @@
       ],
       "id": "t:apps/permission-support.ts#RecordActionResource-de241a875725",
       "k": "record",
-      "name": "RecordActionResource-de241a875725"
+      "name": "RecordActionResource-de241a875725",
+      "span": {
+        "column": 3,
+        "end": 939,
+        "file": "apps/permission-support.ts",
+        "line": 25,
+        "start": 935
+      }
     }
   ]
 }
