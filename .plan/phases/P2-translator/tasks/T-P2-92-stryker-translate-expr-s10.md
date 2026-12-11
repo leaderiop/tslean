@@ -3,7 +3,7 @@ id: T-P2-92
 title: "Translate Stryker raise, expr.ts slice s10: `emitOptionalChainCall` to the end of the file ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf44-impl-T-P2-92
 claimed_at: 2026-12-11T06:20:57Z
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -124,3 +124,9 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - baseline-only: n/a (no full run by the reviewer; the train runs it).
 - Verdict: approved (train). Status stays review.
 train: ready
+
+### 2026-12-11T12:45Z · wf44-train-9 · review → done
+- full gate: train wf44-train-9, `pnpm check` exit 0 ("run-check: all steps passed") on the stack top 757ba0c3 (main ee2217ce + T-P2-92 + T-P2-115); vitest 457/458 files, 15340/15343 tests, the 3 failures are the baseline KNOWN-FAILURE evaluate-decision.differential tests (baseline-only). Load 6-9 during the run.
+- R4: no regenerated artifact listed by any carried task; nothing regenerated.
+- Main moved during the gate (ee2217ce → 5224d14f: plan-only commits f674e6bf, 5224d14f, task files and trackers, no package touched); §9 step 3: the stack was re-applied onto 5224d14f cleanly and `node scripts/check-plan.mjs` re-run on the rebased top.
+- Ticks the "`pnpm check` exits 0" acceptance line. Status done.
