@@ -15,6 +15,8 @@ touches:
   - "packages/front/test/unary-plus.test.ts"
   - "packages/front/test/fixtures/unary-plus/**"
   - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/numeric-literal-range.test.ts"
+  - "packages/front/test/fixtures/numeric-literal-range/**"
   - "packages/translate/src/expr.ts"
   - "packages/translate/src/facade.ts"
   - "packages/translate/test/unary-plus.test.ts"

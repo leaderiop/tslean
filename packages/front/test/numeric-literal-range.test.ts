@@ -52,11 +52,12 @@ describe("a numeric literal past the double range is refused by name, not a chec
   }
 
   /** T-CHK-39 (C09.41): the declarations that spell the literal but are refused for an older cause, and that cause. Before T-CHK-35
-   * each was refused with exactly this code (`TSL-E218` masked it on T-CHK-35's tree), except `olderPlus`, `olderDefault` and
-   * `olderGeneric`, which T-CHK-35 pinned as `TSL-E218` (rewritten here: unary `+`, a parameter default and a generic without a
-   * call site are refused whatever literal they hold). */
+   * each was refused with exactly this code (`TSL-E218` masked it on T-CHK-35's tree), except `olderDefault` and `olderGeneric`,
+   * which T-CHK-35 pinned as `TSL-E218` (rewritten here: a parameter default and a generic without a call site are refused
+   * whatever literal they hold), and `olderBitwiseNot` (`~` is refused whatever its operand). T-P6-30: unary `+` on a number
+   * lowers to its operand, so `+1e999` is no longer refused for an older cause: it is `refusedPlus`, `TSL-E218`. */
   const OLDER_CAUSE: Readonly<Record<string, string>> = {
-    olderPlus: "TSL-E214",
+    olderBitwiseNot: "TSL-E214",
     olderDefault: "TSL-E230",
     olderGeneric: "TSL-E122",
     OlderIndexed: "TSL-E100",
@@ -69,7 +70,7 @@ describe("a numeric literal past the double range is refused by name, not a chec
 
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {
     expect(REFUSED).toEqual([
-      "refusedReturn", "refusedTwoE308", "refusedNegative", "refusedUpperE", "refusedFraction", "refusedSeparator", "refusedHex", "refusedTie",
+      "refusedReturn", "refusedTwoE308", "refusedNegative", "refusedPlus", "refusedUpperE", "refusedFraction", "refusedSeparator", "refusedHex", "refusedTie",
       "refusedCompare", "refusedNotEqual", "refusedLess", "refusedLabel", "refusedNegativeLabel", "refusedLocal", "refusedMutable", "refusedObject", "refusedAsConst",
       "refusedArray", "refusedTemplate", "refusedArgument", "refusedComputedKey", "refusedLambda", "refusedParameterType", "refusedReturnType",
       "refusedFunction", "refusedModuleConst", "refusedFirst", "RefusedAlias", "RefusedInterface", "RefusedEnum", "RefusedClass", "RefusedSecondMethod", "RefusedRecord", "refusedAsync",
@@ -200,7 +201,8 @@ describe("a numeric literal past the double range is refused by name, not a chec
     expect(f.refusedReturn!()).toBe(Infinity)
     expect(f.refusedTwoE308!()).toBe(Infinity)
     expect(f.refusedNegative!()).toBe(-Infinity)
-    expect(f.olderPlus!()).toBe(Infinity)
+    expect(f.refusedPlus!()).toBe(Infinity)
+    expect(f.olderBitwiseNot!()).toBe(-1)
     expect(f.olderDefault!()).toBe(Infinity)
     expect(f.refusedUpperE!()).toBe(Infinity)
     expect(f.refusedFraction!()).toBe(Infinity)

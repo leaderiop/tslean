@@ -34,6 +34,7 @@ export const untouched = (x: number): number => x + 1
 export const refusedReturn = (): number => 1e999
 export const refusedTwoE308 = (): number => 2e308
 export const refusedNegative = (): number => -1e999
+export const refusedPlus = (): number => +1e999
 export const refusedUpperE = (): number => 1E999
 export const refusedFraction = (): number => 0.1e1000
 export const refusedSeparator = (): number => 1_0e999
@@ -93,7 +94,7 @@ export const keyedObject = { 1e999: 1 }
 
 // --- refused for an older cause: that cause alone, never TSL-E218 (T-CHK-39) -----------------------------------------
 
-export const olderPlus = (): number => +1e999
+export const olderBitwiseNot = (): number => ~1e999
 export const olderDefault = (x: number = 1e999): number => x
 export function olderGeneric<T>(x: T): number { return 1e999 }
 export type OlderIndexed = KeyBase[1e999]
