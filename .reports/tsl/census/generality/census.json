@@ -266,9 +266,9 @@
       },
       {
         "code": "TSL-E217",
-        "declarations": 21,
+        "declarations": 28,
         "libraries": {
-          "std-semver@f834d02": 20,
+          "std-semver@f834d02": 27,
           "tempo@e80e7f2": 1
         }
       },
@@ -279,15 +279,6 @@
           "std-semver@f834d02": 2,
           "tempo@e80e7f2": 4,
           "zod@ca42965": 10
-        }
-      },
-      {
-        "code": "TSL-E214",
-        "declarations": 14,
-        "libraries": {
-          "std-semver@f834d02": 9,
-          "tempo@e80e7f2": 4,
-          "zod@ca42965": 1
         }
       },
       {
@@ -321,6 +312,15 @@
         "libraries": {
           "std-semver@f834d02": 5,
           "zod@ca42965": 2
+        }
+      },
+      {
+        "code": "TSL-E214",
+        "declarations": 7,
+        "libraries": {
+          "std-semver@f834d02": 2,
+          "tempo@e80e7f2": 4,
+          "zod@ca42965": 1
         }
       },
       {
@@ -694,24 +694,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E214",
-      "construct": "unsupported unary operator",
-      "class": "construct",
-      "declarations": 9,
-      "diagnostics": 9,
-      "libraries": {
-        "std-semver@f834d02": 9
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/parse_range.ts#handleCaretOperator",
-          "message": "This expression form is outside the verified subset: unsupported unary operator (SyntaxKind 39)"
-        }
-      },
-      "rank": 13
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E103",
       "construct": "no common literal tag property",
       "class": "construct",
@@ -731,7 +713,7 @@
           "message": "The union is not discriminated: no common literal tag property (a property every member declares with a string or boolean literal type, distinct per member)"
         }
       },
-      "rank": 14
+      "rank": 13
     },
     {
       "stage": "extract",
@@ -754,7 +736,7 @@
           "message": "This union mixes literal and object members: union mixes literal and object members"
         }
       },
-      "rank": 15
+      "rank": 14
     },
     {
       "stage": "extract",
@@ -772,7 +754,7 @@
           "message": "A value typed `any` cannot be verified: `any` reached through another declaration"
         }
       },
-      "rank": 16
+      "rank": 15
     },
     {
       "stage": "extract",
@@ -795,7 +777,7 @@
           "message": "interface ZodInvalidLiteralIssue is refused, field expected: A value typed `unknown` cannot be verified in v0: `unknown`"
         }
       },
-      "rank": 17
+      "rank": 16
     },
     {
       "stage": "extract",
@@ -818,7 +800,7 @@
           "message": "This mapped type does not resolve to a supported shape: unresolved mapped type"
         }
       },
-      "rank": 18
+      "rank": 17
     },
     {
       "stage": "extract",
@@ -841,7 +823,7 @@
           "message": "Constructor call is outside the registry: new RegExp: no facade row models this call"
         }
       },
-      "rank": 19
+      "rank": 18
     },
     {
       "stage": "extract",
@@ -859,7 +841,7 @@
           "message": "interface ZodInvalidArgumentsIssue is refused, field argumentsError: The union is not discriminated: ZodCustomIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidArgumentsIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidDateIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidEnumValueIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidIntersectionTypesIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidLiteralIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidReturnTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidStringIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidTypeIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionDiscriminatorIssue & { fatal?: boolean | undefined; message: string; } | ZodInvalidUnionIssue & { fatal?: boolean | undefined; message: string; } | ZodNotFiniteIssue & { fatal?: boolean | undefined; message: string; } | ZodNotMultipleOfIssue & { fatal?: boolean | undefined; message: string; } | ZodTooBigIssue & { fatal?: boolean | undefined; message: string; } | ZodTooSmallIssue & { fatal?: boolean | undefined; message: string; } | ZodUnrecognizedKeysIssue & { fatal?: boolean | undefined; message: string; }"
         }
       },
-      "rank": 20
+      "rank": 19
     },
     {
       "stage": "extract",
@@ -877,7 +859,7 @@
           "message": "Index signatures are outside `Record<string, V>`: index signature mixed with properties"
         }
       },
-      "rank": 21
+      "rank": 20
     },
     {
       "stage": "extract",
@@ -895,7 +877,7 @@
           "message": "This intersection is not a merge of object types: intersection with a non-object member"
         }
       },
-      "rank": 22
+      "rank": 21
     },
     {
       "stage": "extract",
@@ -913,7 +895,7 @@
           "message": "This statement form is outside the verified subset: an object type with 3 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 23
+      "rank": 22
     },
     {
       "stage": "extract",
@@ -973,6 +955,29 @@
         "zod@ca42965": {
           "decl": "v:src/types.ts#datetimeRegex",
           "message": "A type that admits both null and undefined is outside the verified subset: optional field `precision` also admits null"
+        }
+      },
+      "rank": 23
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E214",
+      "construct": "object literal without a mapped record type",
+      "class": "construct",
+      "declarations": 4,
+      "diagnostics": 4,
+      "libraries": {
+        "std-semver@f834d02": 2,
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleLeftHyphenRangeGroups",
+          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
+        },
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#zeros",
+          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
         }
       },
       "rank": 24
@@ -1313,24 +1318,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E214",
-      "construct": "object literal without a mapped record type",
-      "class": "construct",
-      "declarations": 2,
-      "diagnostics": 2,
-      "libraries": {
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#zeros",
-          "message": "This expression form is outside the verified subset: object literal without a mapped record type"
-        }
-      },
-      "rank": 43
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E230",
       "construct": "an object type with 2 call signatures",
       "class": "construct",
@@ -1345,7 +1332,7 @@
           "message": "This statement form is outside the verified subset: an object type with 2 call signatures: an overload set is outside v0 (one signature per function type)"
         }
       },
-      "rank": 44
+      "rank": 43
     },
     {
       "stage": "extract",
@@ -1363,7 +1350,7 @@
           "message": "`var` hoists across blocks: module-level `let overrideErrorMap` is mutable state — use a const, or wrap the state in a function"
         }
       },
-      "rank": 45
+      "rank": 44
     },
     {
       "stage": "extract",
@@ -1381,7 +1368,7 @@
           "message": "union ZodIssueOptionalMessage is refused, member invalid_literal, field expected: A value typed `unknown` cannot be verified in v0: `unknown`"
         }
       },
-      "rank": 46
+      "rank": 45
     },
     {
       "stage": "extract",
@@ -1399,7 +1386,7 @@
           "message": "The union is not discriminated: string | number | symbol"
         }
       },
-      "rank": 47
+      "rank": 46
     },
     {
       "stage": "extract",
@@ -1417,7 +1404,7 @@
           "message": "Tuples with rest or optional members are outside the verified subset: tuple with rest or optional member"
         }
       },
-      "rank": 48
+      "rank": 47
     },
     {
       "stage": "extract",
@@ -1435,7 +1422,7 @@
           "message": "This type reference does not resolve to a declared type: `never` is unresolvable in v0"
         }
       },
-      "rank": 49
+      "rank": 48
     },
     {
       "stage": "extract",
@@ -1453,7 +1440,7 @@
           "message": "Class is outside the v0 record+methods shape: class Class member is neither a readonly field nor a method"
         }
       },
-      "rank": 50
+      "rank": 49
     },
     {
       "stage": "extract",
@@ -1471,7 +1458,7 @@
           "message": "Class is outside the v0 record+methods shape: class ParseStatus member must be a readonly field declaration or a method"
         }
       },
-      "rank": 51
+      "rank": 50
     },
     {
       "stage": "extract",
@@ -1489,7 +1476,7 @@
           "message": "Generic declaration is outside the verified subset: class ZodType is generic — monomorphization lands in T-P0-19 (its type parameter defaults Output = any, Def = ZodTypeDef, Input = Output do not make it instantiable)"
         }
       },
-      "rank": 52
+      "rank": 51
     },
     {
       "stage": "extract",
@@ -1507,7 +1494,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | string | number | bigint | symbol | false | true | Primitive[]"
         }
       },
-      "rank": 53
+      "rank": 52
     },
     {
       "stage": "extract",
@@ -1525,7 +1512,7 @@
           "message": "A type that admits both null and undefined is outside the verified subset: undefined | null | (value: SyncParseReturnType<T>) => TResult1 | PromiseLike<TResult1>"
         }
       },
-      "rank": 54
+      "rank": 53
     },
     {
       "stage": "extract",
@@ -1543,7 +1530,7 @@
           "message": "Constructor call is outside the registry: new Error: no facade row models this call"
         }
       },
-      "rank": 55
+      "rank": 54
     },
     {
       "stage": "extract",
@@ -1561,7 +1548,7 @@
           "message": "Identifier does not resolve to a local or a collected declaration: callee Symbol names an ambient declaration (a .d.ts value the host provides): its value is not in the program"
         }
       },
-      "rank": 56
+      "rank": 55
     },
     {
       "stage": "extract",
@@ -1579,7 +1566,7 @@
           "message": "This expression form is outside the verified subset: callee ZodString.create reads a function-typed record field, and a call names a declaration or a local only: read the field into a local first (`const f = ZodString.create; f(…)`)"
         }
       },
-      "rank": 57
+      "rank": 56
     },
     {
       "stage": "extract",
@@ -1731,6 +1718,125 @@
         "std-semver@f834d02": {
           "decl": "v:semver/greater_than_range.ts#greaterThanRange",
           "message": "This declaration depends on a declaration that is not extracted: greaterThanRange uses v:semver/greater_than_range.ts#greaterThanComparatorSet, and it is refused (TSL-E217)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleCaretOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleCaretOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleCaretOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleEqualOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleEqualOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleEqualOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleGreaterOrEqualOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleGreaterOrEqualOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleGreaterOrEqualOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleGreaterThanOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleGreaterThanOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleGreaterThanOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleLessThanOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleLessThanOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleLessThanOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleLessThanOrEqualOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleLessThanOrEqualOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleLessThanOrEqualOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
+        }
+      }
+    },
+    {
+      "stage": "extract",
+      "code": "TSL-E217",
+      "construct": "handleTildeOperator uses <decl>, and it is refused",
+      "class": "consequence",
+      "declarations": 1,
+      "diagnostics": 1,
+      "libraries": {
+        "std-semver@f834d02": 1
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/parse_range.ts#handleTildeOperator",
+          "message": "This declaration depends on a declaration that is not extracted: handleTildeOperator uses v:semver/_shared.ts#parsePrerelease, and it is refused (TSL-E213)"
         }
       }
     },
@@ -1954,7 +2060,7 @@
           "message": "This statement form is outside the verified subset: destructuring for…of bindings are outside the verified subset — bind the element, then pick fields"
         }
       },
-      "rank": 58
+      "rank": 57
     },
     {
       "stage": "extract",
@@ -2006,7 +2112,7 @@
           "message": "A construct rests on a checker type that `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off weakens: `Object.keys` observes key presence on a value whose optional property `years` may hold an explicit undefined, with `exactOptionalPropertyTypes` off (indistinguishable from an absent key in the model)"
         }
       },
-      "rank": 59
+      "rank": 58
     },
     {
       "stage": "extract",
@@ -2024,7 +2130,7 @@
           "message": "`===`/`!==` on a non-primitive-typed operand: identity comparison on non-primitive operand(s): declared type and declared type — compare a primitive field or restructure the check"
         }
       },
-      "rank": 60
+      "rank": 59
     },
     {
       "stage": "extract",
@@ -2042,7 +2148,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 61
+      "rank": 60
     },
     {
       "stage": "extract",
@@ -2060,7 +2166,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 62
+      "rank": 61
     }
   ],
   "typeInput": [

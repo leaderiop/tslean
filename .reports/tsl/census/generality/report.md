@@ -48,13 +48,13 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E121 | 40 | 0 | 0 | 40 |
 | TSL-E103 | 35 | 0 | 24 | 11 |
 | TSL-E123 | 35 | 0 | 29 | 6 |
-| TSL-E217 | 21 | 20 | 1 | 0 |
+| TSL-E217 | 28 | 27 | 1 | 0 |
 | TSL-E208 | 16 | 2 | 4 | 10 |
-| TSL-E214 | 14 | 9 | 4 | 1 |
 | TSL-E205 | 12 | 8 | 3 | 1 |
 | TSL-E104 | 8 | 0 | 6 | 2 |
 | TSL-E117 | 8 | 0 | 6 | 2 |
 | TSL-E101 | 7 | 5 | 0 | 2 |
+| TSL-E214 | 7 | 2 | 4 | 1 |
 | TSL-E244 | 7 | 3 | 2 | 2 |
 | TSL-E246 | 5 | 0 | 4 | 1 |
 | TSL-E115 | 4 | 0 | 2 | 2 |
@@ -90,18 +90,18 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 10 | extract | TSL-E230 | parameter `<name>` has a default value | 10 | 10 | 2 | 5 | 5 | 0 |
 | 11 | extract | TSL-E100 | explicit `any` | 10 | 10 | 1 | 0 | 0 | 10 |
 | 12 | extract | TSL-E111 | unresolved substitution or type parameter | 10 | 10 | 1 | 0 | 0 | 10 |
-| 13 | extract | TSL-E214 | unsupported unary operator | 9 | 9 | 1 | 9 | 0 | 0 |
-| 14 | extract | TSL-E103 | no common literal tag property | 8 | 8 | 2 | 0 | 4 | 4 |
-| 15 | extract | TSL-E117 | union mixes literal and object members | 8 | 8 | 2 | 0 | 6 | 2 |
-| 16 | extract | TSL-E100 | `any` reached through another declaration | 8 | 8 | 1 | 0 | 0 | 8 |
-| 17 | extract | TSL-E101 | `unknown` | 6 | 6 | 2 | 5 | 0 | 1 |
-| 18 | extract | TSL-E106 | unresolved mapped type | 6 | 6 | 2 | 0 | 1 | 5 |
-| 19 | extract | TSL-E205 | new RegExp | 6 | 6 | 2 | 5 | 0 | 1 |
-| 20 | extract | TSL-E103 | union of intersection members | 6 | 6 | 1 | 0 | 0 | 6 |
-| 21 | extract | TSL-E104 | index signature mixed with properties | 6 | 6 | 1 | 0 | 6 | 0 |
-| 22 | extract | TSL-E108 | intersection with a non-object member | 6 | 6 | 1 | 0 | 0 | 6 |
-| 23 | extract | TSL-E230 | an object type with 3 call signatures | 6 | 6 | 1 | 0 | 6 | 0 |
-| 24 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
+| 13 | extract | TSL-E103 | no common literal tag property | 8 | 8 | 2 | 0 | 4 | 4 |
+| 14 | extract | TSL-E117 | union mixes literal and object members | 8 | 8 | 2 | 0 | 6 | 2 |
+| 15 | extract | TSL-E100 | `any` reached through another declaration | 8 | 8 | 1 | 0 | 0 | 8 |
+| 16 | extract | TSL-E101 | `unknown` | 6 | 6 | 2 | 5 | 0 | 1 |
+| 17 | extract | TSL-E106 | unresolved mapped type | 6 | 6 | 2 | 0 | 1 | 5 |
+| 18 | extract | TSL-E205 | new RegExp | 6 | 6 | 2 | 5 | 0 | 1 |
+| 19 | extract | TSL-E103 | union of intersection members | 6 | 6 | 1 | 0 | 0 | 6 |
+| 20 | extract | TSL-E104 | index signature mixed with properties | 6 | 6 | 1 | 0 | 6 | 0 |
+| 21 | extract | TSL-E108 | intersection with a non-object member | 6 | 6 | 1 | 0 | 0 | 6 |
+| 22 | extract | TSL-E230 | an object type with 3 call signatures | 6 | 6 | 1 | 0 | 6 | 0 |
+| 23 | extract | TSL-E123 | optional field `<name>` also admits null | 4 | 4 | 2 | 0 | 1 | 3 |
+| 24 | extract | TSL-E214 | object literal without a mapped record type | 4 | 4 | 2 | 2 | 2 | 0 |
 | 25 | extract | TSL-E246 | an index read whose use needs the element, with `<name>` off | 4 | 4 | 2 | 0 | 3 | 1 |
 | 26 | extract | TSL-E305 | the parameter type `{ [Symbol.match](string | 4 | 4 | 2 | 2 | 2 | 0 |
 | 27 | extract | TSL-E111 | This type parameter is not instantiated | 3 | 3 | 1 | 0 | 0 | 3 |
@@ -120,26 +120,25 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 40 | extract | TSL-E205 | new TypeError | 2 | 2 | 1 | 2 | 0 | 0 |
 | 41 | extract | TSL-E213 | identifier Boolean names an ambient declaration | 2 | 2 | 1 | 2 | 0 | 0 |
 | 42 | extract | TSL-E214 | element access key on a record whose value is not fixed by the program's constants | 2 | 2 | 1 | 0 | 2 | 0 |
-| 43 | extract | TSL-E214 | object literal without a mapped record type | 2 | 2 | 1 | 0 | 2 | 0 |
-| 44 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
-| 45 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
-| 46 | extract | TSL-E101 | A value typed `unknown` cannot be verified in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
-| 47 | extract | TSL-E103 | union of primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 48 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
-| 49 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
-| 50 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 1 | 1 | 1 | 0 | 0 | 1 |
-| 51 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 1 | 0 | 0 | 1 |
-| 52 | extract | TSL-E122 | class <name> is generic | 1 | 1 | 1 | 0 | 0 | 1 |
-| 53 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 54 | extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
-| 55 | extract | TSL-E205 | new Error | 1 | 1 | 1 | 1 | 0 | 0 |
-| 56 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
-| 57 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
-| 58 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
-| 59 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
-| 60 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 1 | 0 | 0 |
-| 61 | extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
-| 62 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
+| 43 | extract | TSL-E230 | an object type with 2 call signatures | 2 | 2 | 1 | 0 | 2 | 0 |
+| 44 | extract | TSL-E231 | module-level `let <name>` is mutable state | 2 | 2 | 1 | 0 | 0 | 2 |
+| 45 | extract | TSL-E101 | A value typed `unknown` cannot be verified in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
+| 46 | extract | TSL-E103 | union of primitive members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 47 | extract | TSL-E115 | tuple with rest or optional member | 1 | 1 | 1 | 0 | 0 | 1 |
+| 48 | extract | TSL-E116 | `never` is unresolvable in v0 | 1 | 1 | 1 | 0 | 0 | 1 |
+| 49 | extract | TSL-E121 | class <name> member is neither a readonly field nor a method | 1 | 1 | 1 | 0 | 0 | 1 |
+| 50 | extract | TSL-E121 | class <name> member must be a readonly field declaration or a method | 1 | 1 | 1 | 0 | 0 | 1 |
+| 51 | extract | TSL-E122 | class <name> is generic | 1 | 1 | 1 | 0 | 0 | 1 |
+| 52 | extract | TSL-E123 | union of array, null, primitive, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 53 | extract | TSL-E123 | union of function, null, object, undefined members | 1 | 1 | 1 | 0 | 0 | 1 |
+| 54 | extract | TSL-E205 | new Error | 1 | 1 | 1 | 1 | 0 | 0 |
+| 55 | extract | TSL-E213 | callee Symbol names an ambient declaration | 1 | 1 | 1 | 0 | 0 | 1 |
+| 56 | extract | TSL-E214 | callee <name> reads a function-typed record field, and a call names a declaration or a local only | 1 | 1 | 1 | 0 | 0 | 1 |
+| 57 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
+| 58 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
+| 59 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 1 | 0 | 0 |
+| 60 | extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
+| 61 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
 
 ### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)
 
@@ -161,6 +160,13 @@ None.
 | extract | TSL-E217 | greaterThan uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | greaterThanComparatorSet uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | greaterThanRange uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleCaretOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleGreaterOrEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleGreaterThanOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleLessThanOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleLessThanOrEqualOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
+| extract | TSL-E217 | handleTildeOperator uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | lessOrEqual uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | lessThan uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | lessThanComparatorSet uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
