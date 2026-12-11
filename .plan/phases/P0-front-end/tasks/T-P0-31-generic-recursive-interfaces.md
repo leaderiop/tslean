@@ -3,7 +3,7 @@ id: T-P0-31
 title: "Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf43-impl-T-P0-31
 claimed_at: 2026-12-11T13:19:27Z
 size: M
@@ -133,3 +133,10 @@ A generic interface is not one record: every instantiation is a different record
 - Not a solo exception (priority normal; no §7 (a)/(b) path; not an exit task). `pnpm check` exits 0: left to the train's full gate (§9.1). baseline-only: n/a (no full run by the reviewer).
 - Verdict: approved (train). Status stays `review`.
 - train: ready
+
+### 2026-12-11T17:55Z · wf43-train-12 · review → in-progress (changes requested)
+- Merge train wf43-train-12 (§9.1), carrying T-P0-31 alone; stack in `../tsl-train-wf43-12` at edd5b8ff on `main` f5979031 (already based on `main`, rebase a no-op). R4 on the top: `gen-tsir-goldens.mjs` → 51 written, `gen-corpus-lean.mjs` → 138 written, `pnpm ts-lean verify --gate …` → verdict pass, TSL-C3 192/311 (61.74 %); no diff, so no regeneration commit.
+- full gate: train wf43-train-12, `pnpm check` exit 1: vitest ratchet `15421 tests, 1 unexpected failure(s), 3 known failure(s) still failing` (the 3 are the baseline evaluate-decision.differential KNOWN-FAILUREs); every other step ok.
+- Findings:
+  - [ ] **`packages/translate/test/sourcemap.test.ts` > `corpus source maps (50 modules)` > `totals: … 154 types …` fails deterministically on the branch**: received `types: 155, typesWithoutSpan: 86` (expected 154 / 85). The extra type declaration is `Role__str` in `lean/TsLeanCorpus/Apps/IterativeRoleNames.lean`, which this task adds (digest `summary.declarations` 352 → 353). Not a flake: re-run alone on the stack (load 6.27) → 1 failed | 20 passed; on `main` f5979031 alone → 21 passed. Fix: update the totals test (title and expected object: 155 types, 86 without span, with a T-P0-31 line in the comment above it) and add `packages/translate/test/sourcemap.test.ts` to `touches` (§6.3 scope amendment); then re-run the pre-review gate for `packages/translate` (its whole vitest suite), which the earlier gates (`packages/front`, `packages/cli`) did not cover.
+- Verdict: changes requested (train bounce). Status in-progress.
