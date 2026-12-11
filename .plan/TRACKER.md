@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 62 |
-| `claimed` | 2 |
+| `claimed` | 1 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 319 |
+| `done` | 320 |
 | `dropped` | 6 |
 | **total** | **389** |
 
@@ -78,7 +78,7 @@ Sizes: S = 146, M = 190, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-24](phases/P0-front-end/tasks/T-P0-24-object-shorthand-dropped.md) | Front-end: object-literal shorthand properties and silently unlowered exports | front | S | ★ | T-P0-14 |  | `done` | omp-front-p0-24 |
 | [T-P0-25](phases/P0-front-end/tasks/T-P0-25-multi-spread-records.md) | Front-end/translator: object literals with several spreads and optional-field override across spreads | front | M |  | T-P0-24, T-P0-23 |  | `done` | omp-front-p0-25 |
 | [T-P0-26](phases/P0-front-end/tasks/T-P0-26-imported-callee-identity.md) | Front-end: resolve imported callees and identifiers by symbol, not by name | front | S |  | T-P0-24 |  | `done` | omp-front-p0-25 |
-| [T-P0-27](phases/P0-front-end/tasks/T-P0-27-tsir-type-decl-span.md) | TSIR type declarations carry a source span (synthesized types included) | front | M |  | T-P2-08 |  | `claimed` | wf43-impl-T-P0-27 |
+| [T-P0-27](phases/P0-front-end/tasks/T-P0-27-tsir-type-decl-span.md) | TSIR type declarations carry a source span (synthesized types included) | front | M |  | T-P2-08 |  | `done` | wf43-impl-T-P0-27 |
 | [T-P0-28](phases/P0-front-end/tasks/T-P0-28-record-field-refusal-dropped.md) | A record whose field fails to map is refused, not emitted without the field (type-collection diagnostics surface) | front | S |  | — |  | `done` | omp-front-28 |
 | [T-P0-29](phases/P0-front-end/tasks/T-P0-29-recursive-named-types.md) | Recursive and mutually recursive named types map (RNode, PChain, Rule/Policy) and are emitted | front | L |  | T-P0-28 |  | `done` | omp-front-29 |
 | [T-P0-30](phases/P0-front-end/tasks/T-P0-30-block-lambda-reduce.md) | Block-bodied lambdas in expression position and the Array reduce/slice/concat/includes facade rows (permission-provenance visit) | front | M |  | T-P0-29 |  | `done` | omp-front-30 |
