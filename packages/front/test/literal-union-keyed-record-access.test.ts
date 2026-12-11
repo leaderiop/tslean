@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest"
+import type { Diagnostic, TsirExpr, TsirModule } from "@ts-lean/tsir"
+import { extractProgram } from "../src/extract.ts"
+
+/** T-P6-23: `rec[k]`, where `rec` names a `const` whose initializer is an object literal with only static keys and `k`'s
+ * checker type is a union of string (or number) literals each of which is one of the literal's own keys, lowers to a
+ * match on `k` (`k === m₁ ? rec.m₁ : … rec.mₙ`) typed as the checker types the access. A key whose type admits a value
+ * that is not an own key (a `string`, a wider union), a literal with a `constructor`/`__proto__` key, an optional
+ * field, a key expression that is not a plain read, a `let` receiver, a member receiver and a write stay `TSL-E214`.
+ * Node agreement of the lowered match: `packages/translate/test/literal-union-keyed-record-access.test.ts`. */
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const DIR = "packages/front/test/fixtures/literal-union-keyed-record-access"
+
+async function extracted(dir: string) {
+  const result = await extractProgram(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  const rel = `${dir}/input.ts`
+  const mod = result.program.modules.find((m) => m.path === rel) as TsirModule
+  const status = (name: string): readonly [string, readonly string[]] => {
+    const outcome = result.outcomes.find((o) => o.decl === `v:${rel}#${name}`)!
+    return [outcome.status, outcome.codes]
+  }
+  const diagnostics = (result.program as unknown as { readonly diagnostics: readonly Diagnostic[] }).diagnostics
+  const at = (line: number): string[] => diagnostics.filter((d) => d.span.file === rel && d.span.line === line).map((d) => `${d.code} ${d.message}`)
+  return { mod, status, at }
+}
+
+/** The returned expression of a one-statement function. */
+function returned(mod: TsirModule, name: string): TsirExpr {
+  const body = mod.functions.find((f) => f.name === name)!.body
+  const last = body[body.length - 1]!
+  if (last.k !== "return" || last.value === null) throw new Error(`${name}: no returned value`)
+  return last.value
+}
+
+/** The match's arms as `[tested key | "else", field read]`, spans and types dropped. */
+function arms(expr: TsirExpr): (readonly [string | number, string])[] {
+  const out: (readonly [string | number, string])[] = []
+  let at = expr
+  while (at.k === "cond") {
+    const test = at.test
+    const value = test.k === "eq" ? test.r : test.k === "num" ? test.args[1]! : undefined
+    if (value?.k !== "lit" || at.then.k !== "field") throw new Error(`not a match arm: ${JSON.stringify(at.test)}`)
+    out.push([value.value as string | number, at.then.name])
+    at = at.else
+  }
+  if (at.k !== "field") throw new Error(`the last arm is not a field read: ${at.k}`)
+  out.push(["else", at.name])
+  return out
+}
+
+describe("a literal-union-keyed read of a `const` object literal lowers to a match on the key (T-P6-23)", () => {
+  it("every accepted declaration, and the tables it reads, extract", async () => {
+    const { status } = await extracted(DIR)
+    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey"]) {
+      expect(status(name), name).toEqual(["extracted", []])
+    }
+  })
+
+  it("the read is a match: one strict `eq` test per member in the literal's key order, the last member unguarded", async () => {
+    const { mod } = await extracted(DIR)
+    expect(arms(returned(mod, "weightOf"))).toEqual([["low", "low"], ["mid", "mid"], ["else", "high"]])
+    // only the members of the key type, in the literal's order (not the union's)
+    expect(arms(returned(mod, "weightOfSubset"))).toEqual([["low", "low"], ["else", "high"]])
+    const holds = returned(mod, "holds")
+    expect(holds).toMatchObject({ k: "libCall", model: "lib:es/Array#prototype.includes" })
+    const receiver = (holds as Extract<TsirExpr, { k: "libCall" }>).receiver!
+    expect(arms(receiver)).toEqual([[">", ">"], [">=", ">="], ["=", "="], ["<=", "<="], ["<", "<"], ["else", "!="]])
+    const test = (receiver as Extract<TsirExpr, { k: "cond" }>).test
+    expect(test).toMatchObject({ k: "eq", strict: true, negate: false, l: { k: "var", ref: "l:op" }, r: { k: "lit", value: ">" } })
+  })
+
+  it("a number-literal key is tested with `num` equality against the number, and reads the field named by its ToPropertyKey", async () => {
+    const { mod } = await extracted(DIR)
+    const nameOf = returned(mod, "nameOf")
+    expect(arms(nameOf)).toEqual([[1, "1"], [2, "2"], ["else", "3"]])
+    expect((nameOf as Extract<TsirExpr, { k: "cond" }>).test).toMatchObject({ k: "num", op: "eq", args: [{ k: "var", ref: "l:n" }, { k: "lit", value: 1 }] })
+  })
+
+  it("the match has the access's checker type; each arm has its field's type", async () => {
+    const { mod } = await extracted(DIR)
+    const mixedOf = returned(mod, "mixedOf") as Extract<TsirExpr, { k: "cond" }>
+    expect(mixedOf.then.type).toEqual({ k: "num" })
+    expect(mixedOf.else.type).toEqual({ k: "str" })
+    expect(mixedOf.type).not.toEqual({ k: "num" })
+    expect(mixedOf.type).not.toEqual({ k: "str" })
+    const weightOf = returned(mod, "weightOf") as Extract<TsirExpr, { k: "cond" }>
+    expect(weightOf.type).toEqual({ k: "num" })
+  })
+
+  it("a one-literal key is a single field read with the access's type; a constant key stays the plain field read", async () => {
+    const { mod } = await extracted(DIR)
+    expect(returned(mod, "single")).toMatchObject({ k: "field", name: "mid", type: { k: "num" } })
+    expect(returned(mod, "constantKey")).toMatchObject({ k: "field", name: "mid", type: { k: "num" } })
+  })
+})
+
+describe("a key that is not total, or a receiver that is not a `const` object literal, stays TSL-E214 (T-P6-23)", () => {
+  const REFUSED = `${DIR}/refused`
+
+  it("a `string` key and a wider union are refused at the key, naming the member that is not an own key", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("byString")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(10).join("\n")).toMatch(/element access key on the `const` object literal table: its type is not a union of the literal's own keys: a member `string` that is not a string or number literal/)
+    expect(status("notOwnKey")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(15).join("\n")).toMatch(/its type admits "c", which is not one of the literal's own keys — the read would be `undefined` or a prototype member/)
+  })
+
+  it("an optional field, a `constructor` key in the literal and a key expression that is not a plain read are refused", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("optionalField")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(21).join("\n")).toMatch(/the field "a" is optional in the record/)
+    expect(status("ctorKey")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(27).join("\n")).toMatch(/the literal holds the key "constructor", which is not modelled as a plain field/)
+    expect(status("keyedByCall")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(37).join("\n")).toMatch(/a key expression that is not a plain read \(the match tests it once per arm\)/)
+  })
+
+  it("a `let` receiver and a member receiver keep the constant-key refusal, which names the admitted read; a write does not name it", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("letTable")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(43).join("\n")).toMatch(/whose value is not fixed by the program's constants: .*; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys/)
+    expect(status("nestedOf")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(57).join("\n")).toMatch(/also admits a key whose type is a union of the literal's own keys/)
+    expect(status("writeThrough")[0]).toBe("refused")
+    const write = at(49).filter((d) => d.startsWith("TSL-E214"))
+    expect(write).toHaveLength(1)
+    expect(write[0]).toMatch(/whose value is not fixed by the program's constants/)
+    expect(write[0]).not.toMatch(/also admits/)
+  })
+})

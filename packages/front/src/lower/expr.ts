@@ -9,6 +9,7 @@ import type {
   LocalId,
   SourceSpan,
   TsirExpr,
+  TsirField,
   TsirStmt,
   TsirType,
   TsirTypeDecl,
@@ -384,7 +385,9 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   if (isDiagnostic(arr)) return arr
   const functionProperty = refuseFunctionProperty(ctx, node, arr, undefined)
   if (functionProperty !== undefined) return functionProperty
-  const name = recordElementKey(ctx, node, arr, view.argumentExpression)
+  const keyed = literalUnionKeyedRead(ctx, node, arr, view.expression, view.argumentExpression, view.questionDotToken !== undefined)
+  if (keyed !== undefined) return keyed
+  const name = recordElementKey(ctx, node, arr, view.argumentExpression, READ_KEY_ALSO)
   if (name !== undefined) {
     if (typeof name !== "string") return name
     const optionalChain = view.questionDotToken !== undefined
@@ -567,16 +570,132 @@ function sameNode(a: Node, b: Node): boolean {
  * fix, a key the record does not declare, an enum value), or `undefined` when
  * `obj` is not a record, union or enum value. Shared by reads and by
  * assignment targets (`o["q"] = v`, `stmt.ts`). */
-export function recordElementKey(ctx: LowerContext, node: Node, obj: TsirExpr, keyNode: Node): string | Diagnostic | undefined {
+export function recordElementKey(ctx: LowerContext, node: Node, obj: TsirExpr, keyNode: Node, alsoAdmitted = ""): string | Diagnostic | undefined {
   const holder = declaredHolder(ctx, obj.type.k === "option" ? obj.type.some : obj.type)
   if (holder === undefined) return undefined
   if (holder.k === "enum") return refuseExpr(ctx, "TSL-E214", node, "element access on a string-enum value")
-  const name = literalKeyOf(ctx, keyNode, "element access key on a record")
+  const name = literalKeyOf(ctx, keyNode, "element access key on a record", alsoAdmitted)
   if (typeof name !== "string") return name
   if (holder.k === "record" && !holder.fields.some((field) => field.name === name)) {
     return refuseExpr(ctx, "TSL-E214", keyNode, `element access reads the key ${JSON.stringify(name)}, which the record ${holder.name} does not declare`)
   }
   return refuseDataClassMember(ctx, node, obj, name) ?? name
+}
+
+/** What a READ admits beyond a constant key (T-P6-23), named in its `TSL-E214` detail; a write admits only a constant. */
+const READ_KEY_ALSO = "; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
+
+/** Own keys of an object literal that change what the object is, or that a reader could mistake for an inherited
+ * member: refused as keys of a literal-union-keyed read rather than modelled (T-P6-23). */
+const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor"])
+
+/** A READ `rec[k]` (T-P6-23) where `rec` names a `const` whose initializer is an object literal with only static keys
+ * and `k`'s checker type is a union of string or number literal types, each of which is one of the literal's own keys
+ * (`k: keyof typeof rec`, or an alias that spells the same keys): the lookup is total, so it lowers to a match on `k`,
+ * one arm per member that reads its field (`k === m₁ ? rec.m₁ : k === m₂ ? rec.m₂ : … rec.mₙ`, the last arm the
+ * remaining member), typed as the checker types the access (the arms' field types joined). Spec 007 R-Exact: the
+ * literal's runtime key set is its own keys, and each arm reads a declared field, as `rec["m"]` does.
+ *
+ * `undefined` when the access is not of that shape at its receiver (not a record, a key the program's constants fix,
+ * a receiver that is not such a `const`): the caller lowers it as before (`recordElementKey`, which refuses a
+ * non-constant key `TSL-E214`). A located `TSL-E214` when the receiver is such a `const` but the key is not total: its
+ * type admits a value that is not one of the literal's keys (a `string`, a wider union: the read would be `undefined`
+ * or a prototype member such as `rec["toString"]`), or the literal holds a computed name, a spread, a method, an
+ * accessor or a key `__proto__`/`constructor`, or the key expression is not a plain read (each arm tests it again).
+ * Writes through such a key never come here (`recordElementKey` refuses them). */
+function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, receiver: Node, keyNode: Node, optionalChain: boolean): Lowered | undefined {
+  const holder = declaredHolder(ctx, obj.type.k === "option" ? obj.type.some : obj.type)
+  if (holder === undefined || holder.k !== "record") return undefined
+  if (typeof constantKeyValue(ctx, keyNode, 0) !== "object") return undefined
+  const target = stripValueWrappers(receiver)
+  if (target.kind !== SyntaxKind.Identifier) return undefined
+  const init = constInitializerOf(ctx, certain(() => ctx.adapter.symbolAt(target)))
+  if ("why" in init) return undefined
+  const literal = stripValueWrappers(init.node)
+  if (literal.kind !== OBJECT_LITERAL_EXPRESSION) return undefined
+  const what = `element access key on the \`const\` object literal ${(target as unknown as { readonly text: string }).text}`
+  const refuse = (why: string): Diagnostic => refuseExpr(ctx, "TSL-E214", keyNode, `${what}: ${why}`)
+  const ownKeys = objectLiteralStaticKeys(ctx, literal)
+  if (typeof ownKeys === "string") return refuse(ownKeys)
+  const members = literalUnionMembers(ctx, keyNode)
+  if (typeof members === "string") return refuse(`its type is not a union of the literal's own keys: ${members} — the read could be \`undefined\` or a prototype member`)
+  const arms: { readonly field: TsirField; readonly value: string | number }[] = []
+  for (const member of members) {
+    const name = String(member)
+    const field = holder.fields.find((f) => f.name === name)
+    if (!ownKeys.includes(name) || field === undefined) {
+      return refuse(`its type admits ${JSON.stringify(member)}, which is not one of the literal's own keys — the read would be \`undefined\` or a prototype member`)
+    }
+    if (field.optional) return refuse(`the field ${JSON.stringify(name)} is optional in the record ${holder.name}`)
+    arms.push({ field, value: member })
+  }
+  const key = lowerExpr(ctx, keyNode)
+  if (isDiagnostic(key)) return key
+  if (!isTotalPure(key)) return refuse("a key expression that is not a plain read (the match tests it once per arm)")
+  const span = ctxSpan(ctx, node)
+  const type = deferredType(typeAt(ctx, node))
+  // The arms in the literal's own key order (the source fixes it; the checker's union order is its type ids').
+  arms.sort((a, b) => ownKeys.indexOf(a.field.name) - ownKeys.indexOf(b.field.name))
+  const read = (field: TsirField): TsirExpr => ({ k: "field", obj, name: field.name, optionalChain, type: field.type, span })
+  const last = arms[arms.length - 1]!
+  // Each test is the comparison `k === m` lowers to (`lowerBinary`): `num` equality on numbers, strict `eq` otherwise.
+  const numeric = arms.every((arm) => typeof arm.value === "number")
+  if (numeric ? !isNumType(key.type) : arms.some((arm) => typeof arm.value !== "string")) {
+    return refuse("a key type that mixes string and number literals")
+  }
+  const test = (value: string | number): TsirExpr => {
+    const lit: TsirExpr = { k: "lit", value, type: { k: "lit", value }, span }
+    return numeric
+      ? { k: "num", op: "eq", args: [key, lit], type: { k: "bool" }, span }
+      : { k: "eq", strict: true, negate: false, l: key, r: lit, type: { k: "bool" }, span }
+  }
+  if (!numeric) {
+    const identity = checkIdentityEquality(key.type, { k: "str" }, { isEnumDecl: (decl) => primitiveDeclaration(ctx, decl) })
+    if (!identity.ok) return refuse(`a key the match cannot compare: ${identity.reason}`)
+  }
+  let out: TsirExpr = arms.length === 1 ? { ...read(last.field), type } : read(last.field)
+  for (const { field, value } of arms.slice(0, -1).reverse()) out = { k: "cond", test: test(value), then: read(field), else: out, type, span }
+  return out
+}
+
+/** The own keys of an object literal, in source order, when every member is a plain `name: value` or shorthand `name`
+ * with a static name (never a computed name, a spread, a method or an accessor) and no key is `__proto__` or
+ * `constructor`; otherwise why not. */
+function objectLiteralStaticKeys(ctx: LowerContext, literal: Node): string[] | string {
+  const sf = sourceFileOf(ctx, literal)
+  if (sf === undefined) return "an object literal whose source file is unknown"
+  const keys: string[] = []
+  for (const property of (literal as unknown as { readonly properties: readonly Node[] }).properties) {
+    if (property.kind !== PROPERTY_ASSIGNMENT && property.kind !== SHORTHAND_PROPERTY_ASSIGNMENT) {
+      return "the literal holds a spread, a method or an accessor, so its keys are not its static names"
+    }
+    const key = staticPropertyKey(sf, (property as unknown as { readonly name: Node }).name)
+    if (key === undefined) return "the literal holds a computed or numeric name whose key is not static"
+    if (PROTOTYPE_KEYS.has(key)) return `the literal holds the key ${JSON.stringify(key)}, which is not modelled as a plain field`
+    if (!keys.includes(key)) keys.push(key)
+  }
+  return keys
+}
+
+/** The members of the key's checker type when it is a union of string or number literal types (one literal counts),
+ * each with its exact value (a number is its property key `Number::toString`, as ToPropertyKey does); otherwise
+ * why not. */
+function literalUnionMembers(ctx: LowerContext, keyNode: Node): (string | number)[] | string {
+  const type = certain(() => ctx.adapter.typeAt(keyNode))
+  if (type === undefined) return "a key without a checker type"
+  const members: (string | number)[] = []
+  for (const part of certain(() => ctx.adapter.unionParts(type)) ?? [type]) {
+    if (certain(() => ctx.adapter.stringLiteralText(part)) !== undefined) {
+      const exact = exactStringLiteralOf(ctx.types, part)
+      if (exact === undefined) return "a string literal member whose exact code units are unknown (U+FFFD)"
+      members.push(exact)
+      continue
+    }
+    const value = certain(() => ctx.adapter.literalValue(part))
+    if (typeof value !== "number") return `a member \`${certain(() => ctx.adapter.typeText(part, keyNode)) ?? "?"}\` that is not a string or number literal`
+    members.push(value)
+  }
+  return members
 }
 
 /** The record, union or enum declaration a value of `type` is (through
@@ -1761,10 +1880,10 @@ function objectKey(ctx: LowerContext, nameNode: Node): string | Diagnostic {
  * refuse its reader, TSL-E217). A key the constants do not fix (a parameter,
  * a `let`, a call, a getter, a union), or whose value the type disagrees
  * with, is refused, located at the key expression. */
-function literalKeyOf(ctx: LowerContext, expression: Node, what: string): string | Diagnostic {
+function literalKeyOf(ctx: LowerContext, expression: Node, what: string, alsoAdmitted = ""): string | Diagnostic {
   const computed = constantKeyValue(ctx, expression, 0)
   if (typeof computed === "object") {
-    return refuseExpr(ctx, "TSL-E214", expression, `${what} whose value is not fixed by the program's constants: ${computed.why} — a key must be a literal, a \`const\` with such an initializer, an enum member, a member of a \`const\` object literal, or a template of these`)
+    return refuseExpr(ctx, "TSL-E214", expression, `${what} whose value is not fixed by the program's constants: ${computed.why} — a key must be a literal, a \`const\` with such an initializer, an enum member, a member of a \`const\` object literal, or a template of these${alsoAdmitted}`)
   }
   const type = certain(() => ctx.adapter.typeAt(expression))
   // The checker's own literal (a string with a lone surrogate arrives lossy as U+FFFD: checked below).
