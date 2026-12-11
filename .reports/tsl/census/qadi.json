@@ -1319,7 +1319,7 @@
         {
           "decl": "v:packages/core/src/Explanation.ts#renderCases",
           "codes": [
-            "TSL-E230"
+            "TSL-E213"
           ]
         },
         {
@@ -4892,7 +4892,7 @@
       },
       {
         "code": "TSL-E213",
-        "count": 60
+        "count": 61
       },
       {
         "code": "TSL-E106",
@@ -4911,12 +4911,12 @@
         "count": 15
       },
       {
-        "code": "TSL-E230",
+        "code": "TSL-E402",
         "count": 14
       },
       {
-        "code": "TSL-E402",
-        "count": 14
+        "code": "TSL-E230",
+        "count": 13
       },
       {
         "code": "TSL-E103",
@@ -5223,7 +5223,6 @@
           "TSL-E122",
           "TSL-E213",
           "TSL-E214",
-          "TSL-E230",
           "TSL-E401"
         ]
       },
