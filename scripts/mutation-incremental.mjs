@@ -150,9 +150,8 @@ export function classifyChange(before, after, layouts) {
   if (before === after) return "same"
   const [old, now] = layouts ?? testLayouts([before, after])
   if (old.errors > 0 || now.errors > 0) return "outside"
-  // There is one more outside piece than bodies, so equal piece counts mean equal body counts.
-  if (old.outside.length !== now.outside.length) return "outside"
-  if (old.outside.some((piece, index) => piece !== now.outside[index])) return "outside"
+  // Equal outside pieces (one more than the bodies) mean the same tests, with only their bodies' interiors changed.
+  if (JSON.stringify(old.outside) !== JSON.stringify(now.outside)) return "outside"
   for (const [index, body] of old.bodies.entries()) {
     if (body !== now.bodies[index] && (MOCK_CALL.test(body) || MOCK_CALL.test(now.bodies[index]))) return "outside"
   }
@@ -194,7 +193,7 @@ export function decideReuse(base, head, { root, pkg, versions }) {
   const problem = sidecarProblem(base, pkg)
   if (problem !== null) return cold(problem)
   if (canonicalJson(base.scope) !== canonicalJson(head.scope)) {
-    return cold(`the seed's mutate scope ${canonicalJson(base.scope)} is not this run's ${canonicalJson(head.scope)}`)
+    return cold(`the seed's mutate scope ${JSON.stringify(base.scope)} is not this run's ${JSON.stringify(head.scope)}`)
   }
   if (inputHash(root, head.commit, pkg, versions) === base.inputHash) return keep(`the input hash at ${head.commit} equals the seed's (${base.commit})`)
   let recorded
@@ -267,9 +266,10 @@ const readJson = (file) => {
 /**
  * The wrapper: before an incremental Stryker run of `pkg` in `root` at mutate scope `scope` (scopeOf), decide reuse
  * from the sidecar's commit to HEAD, apply it to the seed (keep it, prune it, or delete it), and record HEAD in the
- * sidecar. Any failure (no seed, no sidecar, a dirty tree, an error) runs cold. Returns the decision; `log` gets one line.
+ * sidecar. Any failure (no seed, no sidecar, a dirty tree, an error) runs cold, and an error or a dirty tree leaves no
+ * sidecar. Returns the decision; `log` gets one line. `decide` is decideReuse (a test may pass another).
  */
-export function prepareIncremental({ root, pkg, scope = "full", versions = currentVersions(root), log = (line) => console.error(line) }) {
+export function prepareIncremental({ root, pkg, scope = "full", versions = currentVersions(root), log = (line) => console.error(line), decide = decideReuse }) {
   const seedFile = path.join(root, incrementalPath(pkg))
   const sidecarFile = path.join(root, sidecarPath(pkg))
   let decision
@@ -282,7 +282,7 @@ export function prepareIncremental({ root, pkg, scope = "full", versions = curre
       decision = cold(`the working tree has uncommitted input changes (${dirty.slice(0, 3).join(", ")}${dirty.length > 3 ? ", …" : ""})`)
       head = null
     } else if (!existsSync(seedFile)) decision = cold("no seed (incremental.json) exists")
-    else decision = decideReuse(readJson(sidecarFile), { commit: head, scope }, { root, pkg, versions })
+    else decision = decide(readJson(sidecarFile), { commit: head, scope }, { root, pkg, versions })
   } catch (error) {
     decision = cold(`no valid decision (${error.message.split("\n")[0]})`)
     head = null

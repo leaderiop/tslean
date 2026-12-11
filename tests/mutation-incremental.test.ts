@@ -135,6 +135,7 @@ describe("the AST rule: an edit is reusable only strictly inside one test body",
     "  })",
     '  test.each([[1], [2]])("c %s", (n) => { check(n * 2 / n) })',
     '  it("e", () => check(2))',
+    '  it("f", () => { check(2) }, () => { check(2) })',
     "})",
     "",
   ].join("\n")
@@ -158,6 +159,8 @@ describe("the AST rule: an edit is reusable only strictly inside one test body",
     expect(classify("[[1], [2]]", "[[1]]")).toBe("outside")
     // An expression-bodied test has no block body: never reusable.
     expect(classify("check(2))", "check(1 + 1))")).toBe("outside")
+    // A call with two function arguments is not a recognised test: its bodies are outside text.
+    expect(classify('it("f", () => { check(2) }', 'it("f", () => { check(1 + 1) }')).toBe("outside")
   })
 
   it("an added or removed test, or an edit spanning two bodies, is outside", () => {
@@ -251,19 +254,20 @@ describe("decideReuse: keep, prune(testFiles) or cold", () => {
 
   it("a missing, malformed or foreign sidecar, an unknown commit or another mutate scope forces a cold run", () => {
     const head = editTest(...IN_BODY)
-    for (const base of [
-      null,
-      "not a record",
-      { ...sidecar, format: "other/1" },
-      { ...sidecar, package: "dep" },
-      { ...sidecar, commit: "HEAD" },
-      { ...sidecar, inputHash: "" },
-      { ...sidecar, scope: 3 },
-      { ...sidecar, commit: "0".repeat(40) },
-      { ...sidecar, inputHash: "f".repeat(64) },
-      { ...sidecar, scope: [SRC] },
-    ]) {
-      expect([base, decide(head, base).kind]).toEqual([base, "cold"])
+    for (const [base, reason] of [
+      [null, "no sidecar records the seed's commit"],
+      ["not a record", "no sidecar records the seed's commit"],
+      [{ ...sidecar, format: "other/1" }, `the sidecar is not a ${SIDECAR_FORMAT} record`],
+      [{ ...sidecar, package: "dep" }, 'the sidecar is of package "dep", not "demo"'],
+      [{ ...sidecar, commit: "HEAD" }, "the sidecar names no commit"],
+      [{ ...sidecar, inputHash: "" }, "the sidecar records no input hash"],
+      [{ ...sidecar, scope: 3 }, "the sidecar records no mutate scope"],
+      [{ ...sidecar, scope: ["a", 3] }, "the sidecar records no mutate scope"],
+      [{ ...sidecar, commit: "0".repeat(40) }, `the seed's commit ${"0".repeat(40)} is not in this repository`],
+      [{ ...sidecar, inputHash: "f".repeat(64) }, expect.stringMatching(/^the seed's input hash is not /)],
+      [{ ...sidecar, scope: [SRC] }, `the seed's mutate scope ["${SRC}"] is not this run's "full"`],
+    ] as const) {
+      expect([base, decide(head, base)]).toEqual([base, { kind: "cold", reason }])
     }
     expect(decide(head, { ...sidecar, scope: [SRC] }, [SRC])).toMatchObject({ kind: "keep" })
   })
@@ -373,6 +377,16 @@ describe("prepareIncremental and the stryker.config option", () => {
       else process.env.GIT_CEILING_DIRECTORIES = ceiling
       rmSync(bare, { recursive: true, force: true })
     }
+  })
+
+  it("an error after HEAD is read runs cold, deletes the seed and leaves no sidecar", () => {
+    writeSeed()
+    writeFileSync(sidecarFile(), JSON.stringify(sidecar))
+    const decision = prepareIncremental({ root, pkg: PKG, versions, log: () => undefined, decide: () => {
+      throw new Error("git show failed\nmore")
+    } })
+    expect(decision).toEqual({ kind: "cold", reason: "no valid decision (git show failed)" })
+    expect([existsSync(seedFile()), existsSync(sidecarFile())]).toEqual([false, false])
   })
 
   it("an unparsable seed that must be pruned is deleted instead (cold)", () => {
