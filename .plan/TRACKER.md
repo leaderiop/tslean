@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
-| `claimed` | 2 |
+| `todo` | 60 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -96,7 +96,7 @@ Sizes: S = 146, M = 190, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-42](phases/P0-front-end/tasks/T-P0-42-shared-storage-through-containers.md) | Mutation through a nested place whose intermediate value is a local that escaped into the container is accepted (`w.inner.n = 5` while `item` is also read) | front | M | ★ | T-P0-39 |  | `done` | omp-front-own |
 | [T-P0-43](phases/P0-front-end/tasks/T-P0-43-unique-param-argument-aliased-earlier.md) | R-UniqueParam accepts a last-use argument that was aliased or stored BEFORE the call (`const y = x; touch(x); return y.n`) | front | M | ★ | T-P0-39 |  | `done` | omp-front-own |
 | [T-P0-44](phases/P0-front-end/tasks/T-P0-44-ownership-escape-precision.md) | Flow-insensitive escape refuses the mutate-then-publish builder (`it.n = 1; out.push(it)`) and in-place element updates (`for (const it of xs) it.n++`) | front | M |  | T-P0-39 |  | `done` | — |
-| [T-P0-45](phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md) | Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted | front | L |  | T-P0-29 |  | `todo` | — |
+| [T-P0-45](phases/P0-front-end/tasks/T-P0-45-inspected-unknown-values.md) | Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted | front | L |  | T-P0-29 |  | `claimed` | wf46-impl-T-P0-45 |
 | [T-P0-46](phases/P0-front-end/tasks/T-P0-46-unknown-passthrough-params.md) | `unknown`-typed parameter/field that is only passed through (hasCustom) is refused (TSL-E101): carry it as a `TsLean.Unknown` value (T-P0-45's carrier, option (a)) or keep the refusal with a documented reason | front | M |  | T-P0-45 |  | `todo` | — |
 | [T-P0-47](phases/P0-front-end/tasks/T-P0-47-receiver-mutation-refusal.md) | Receiver-mutating calls (`groups.set(k, v)`, `out.push(x)`, `xs.sort()`, `Object.assign(t, …)`) on a local or parameter silently vanish from the emitted Lean: refuse them at lowering (TSL-E313) | front | M | ★ | T-P0-38, T-P0-39 |  | `done` | omp-front-mut |
 | [T-P0-48](phases/P0-front-end/tasks/T-P0-48-interior-assignment-loud-emission.md) | Re-admit the unaliased interior assignment (`o.f = v`, `xs[i] = v` on a `let` local nobody else holds) as a rebinding; TSL-E314 refuses every interior assignment until then | front | S |  | T-P0-47 |  | `done` | wf12-impl-T-P0-48 |

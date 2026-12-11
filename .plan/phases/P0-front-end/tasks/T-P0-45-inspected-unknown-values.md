@@ -3,9 +3,9 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf46-impl-T-P0-45
+claimed_at: 2026-12-11T18:57:37Z
 size: L
 priority: normal
 depends_on: [T-P0-29]
@@ -35,7 +35,7 @@ touches:
 kpis: [TSL-S2]
 adrs: [ADR-EL-005, ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-294
 ---
 
 # T-P0-45 — Inspected `unknown` values
