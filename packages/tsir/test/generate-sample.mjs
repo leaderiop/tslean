@@ -78,9 +78,10 @@ const unhashed = {
   modules: [{
     path: "src/sample.ts",
     types: [
-      { k: "record", id: "t:src/sample.ts#Rec", name: "Rec", fields: [{ name: "value", type: num, optional: false }], exact: true },
+      // tsir/0.10 (T-P0-27): a type declaration may carry its span (here Rec and Choice; Alt carries none).
+      { k: "record", id: "t:src/sample.ts#Rec", name: "Rec", fields: [{ name: "value", type: num, optional: false }], exact: true, span },
       { k: "record", id: "t:src/sample.ts#Alt", name: "Alt", fields: [{ name: "tag", type: str, optional: false }], exact: true },
-      { k: "union", id: "t:src/sample.ts#Choice", name: "Choice", tagField: "tag", variants: [{ tag: "alt", record: "t:src/sample.ts#Alt" }] },
+      { k: "union", id: "t:src/sample.ts#Choice", name: "Choice", tagField: "tag", variants: [{ tag: "alt", record: "t:src/sample.ts#Alt" }], span },
       { k: "enum", id: "t:src/sample.ts#Color", name: "Color", members: ["red", "blue"] },
       { k: "typeofUnion", id: "t:src/sample.ts#ColorOrNumber", name: "ColorOrNumber", members: [{ k: "ref", decl: "t:src/sample.ts#Color" }, num] },
       // tsir/0.8 (T-P6-14): a union discriminated by a boolean literal property.

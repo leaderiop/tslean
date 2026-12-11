@@ -511,7 +511,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppErrorNotFound",
       "k": "record",
-      "name": "AppErrorNotFound"
+      "name": "AppErrorNotFound",
+      "span": {
+        "column": 24,
+        "end": 466,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 10,
+        "start": 458
+      }
     },
     {
       "exact": true,
@@ -533,12 +540,26 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppErrorInvalid",
       "k": "record",
-      "name": "AppErrorInvalid"
+      "name": "AppErrorInvalid",
+      "span": {
+        "column": 35,
+        "end": 476,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 10,
+        "start": 469
+      }
     },
     {
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AppError",
       "k": "union",
       "name": "AppError",
+      "span": {
+        "column": 1,
+        "end": 476,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 10,
+        "start": 435
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -564,7 +585,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#VerdictGranted",
       "k": "record",
-      "name": "VerdictGranted"
+      "name": "VerdictGranted",
+      "span": {
+        "column": 23,
+        "end": 711,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 16,
+        "start": 704
+      }
     },
     {
       "exact": true,
@@ -586,12 +614,26 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#VerdictRefused",
       "k": "record",
-      "name": "VerdictRefused"
+      "name": "VerdictRefused",
+      "span": {
+        "column": 33,
+        "end": 721,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 16,
+        "start": 714
+      }
     },
     {
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Verdict",
       "k": "union",
       "name": "Verdict",
+      "span": {
+        "column": 1,
+        "end": 721,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 16,
+        "start": 682
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -624,7 +666,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureInvalid",
       "k": "record",
-      "name": "AnyFailureInvalid"
+      "name": "AnyFailureInvalid",
+      "span": {
+        "column": 1,
+        "end": 1226,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 28,
+        "start": 1183
+      }
     },
     {
       "exact": true,
@@ -639,7 +688,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureNotFound",
       "k": "record",
-      "name": "AnyFailureNotFound"
+      "name": "AnyFailureNotFound",
+      "span": {
+        "column": 1,
+        "end": 1226,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 28,
+        "start": 1183
+      }
     },
     {
       "exact": true,
@@ -654,12 +710,26 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailureMissing",
       "k": "record",
-      "name": "AnyFailureMissing"
+      "name": "AnyFailureMissing",
+      "span": {
+        "column": 1,
+        "end": 1226,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 28,
+        "start": 1183
+      }
     },
     {
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#AnyFailure",
       "k": "union",
       "name": "AnyFailure",
+      "span": {
+        "column": 1,
+        "end": 1226,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 28,
+        "start": 1183
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -697,7 +767,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#NotFound",
       "k": "record",
-      "name": "NotFound"
+      "name": "NotFound",
+      "span": {
+        "column": 1,
+        "end": 320,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 6,
+        "start": 234
+      }
     },
     {
       "exact": true,
@@ -727,7 +804,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Invalid",
       "k": "record",
-      "name": "Invalid"
+      "name": "Invalid",
+      "span": {
+        "column": 1,
+        "end": 433,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 8,
+        "start": 322
+      }
     },
     {
       "exact": true,
@@ -750,7 +834,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Granted",
       "k": "record",
-      "name": "Granted"
+      "name": "Granted",
+      "span": {
+        "column": 1,
+        "end": 567,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 12,
+        "start": 478
+      }
     },
     {
       "exact": true,
@@ -780,7 +871,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Refused",
       "k": "record",
-      "name": "Refused"
+      "name": "Refused",
+      "span": {
+        "column": 1,
+        "end": 680,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 14,
+        "start": 569
+      }
     },
     {
       "exact": true,
@@ -802,7 +900,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Pair",
       "k": "record",
-      "name": "Pair"
+      "name": "Pair",
+      "span": {
+        "column": 1,
+        "end": 813,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 18,
+        "start": 723
+      }
     },
     {
       "exact": true,
@@ -818,7 +923,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Empty",
       "k": "record",
-      "name": "Empty"
+      "name": "Empty",
+      "span": {
+        "column": 1,
+        "end": 951,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 21,
+        "start": 896
+      }
     },
     {
       "exact": true,
@@ -841,7 +953,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#Missing",
       "k": "record",
-      "name": "Missing"
+      "name": "Missing",
+      "span": {
+        "column": 1,
+        "end": 1104,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 25,
+        "start": 1007
+      }
     },
     {
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#EnumInvalidMissingNotFound",
@@ -851,7 +970,14 @@
         "Missing",
         "NotFound"
       ],
-      "name": "EnumInvalidMissingNotFound"
+      "name": "EnumInvalidMissingNotFound",
+      "span": {
+        "column": 11,
+        "end": 1297,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 31,
+        "start": 1291
+      }
     },
     {
       "id": "t:packages/front/test/fixtures/effect-adapter/data.ts#EnumGrantedRefused",
@@ -860,7 +986,14 @@
         "Granted",
         "Refused"
       ],
-      "name": "EnumGrantedRefused"
+      "name": "EnumGrantedRefused",
+      "span": {
+        "column": 51,
+        "end": 1485,
+        "file": "packages/front/test/fixtures/effect-adapter/data.ts",
+        "line": 41,
+        "start": 1479
+      }
     }
   ]
 }

@@ -2614,7 +2614,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordInvalid-90a3d12b6235",
       "k": "record",
-      "name": "RecordInvalid-90a3d12b6235"
+      "name": "RecordInvalid-90a3d12b6235",
+      "span": {
+        "column": 14,
+        "end": 258,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 7,
+        "start": 251
+      }
     },
     {
       "exact": true,
@@ -2629,12 +2636,26 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#RecordNotFound-9ae93b45dbbb",
       "k": "record",
-      "name": "RecordNotFound-9ae93b45dbbb"
+      "name": "RecordNotFound-9ae93b45dbbb",
+      "span": {
+        "column": 14,
+        "end": 258,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 7,
+        "start": 251
+      }
     },
     {
       "id": "t:packages/front/test/fixtures/effect-adapter/rows.ts#UnionInvalidNotFound-6c3a041de961",
       "k": "union",
       "name": "UnionInvalidNotFound-6c3a041de961",
+      "span": {
+        "column": 14,
+        "end": 258,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 7,
+        "start": 251
+      },
       "tagField": "_tag",
       "variants": [
         {
@@ -2654,7 +2675,14 @@
         "Invalid",
         "NotFound"
       ],
-      "name": "EnumInvalidNotFound"
+      "name": "EnumInvalidNotFound",
+      "span": {
+        "column": 3,
+        "end": 995,
+        "file": "packages/front/test/fixtures/effect-adapter/rows.ts",
+        "line": 20,
+        "start": 951
+      }
     }
   ]
 }

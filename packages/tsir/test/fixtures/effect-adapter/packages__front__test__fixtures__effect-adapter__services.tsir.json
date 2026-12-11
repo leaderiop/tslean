@@ -1721,7 +1721,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#Clock",
       "k": "record",
-      "name": "Clock"
+      "name": "Clock",
+      "span": {
+        "column": 1,
+        "end": 324,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 6,
+        "start": 229
+      }
     },
     {
       "exact": true,
@@ -1759,7 +1766,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#StoreShape",
       "k": "record",
-      "name": "StoreShape"
+      "name": "StoreShape",
+      "span": {
+        "column": 1,
+        "end": 481,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 13,
+        "start": 387
+      }
     },
     {
       "exact": true,
@@ -1775,7 +1789,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Store-43988f804761",
       "k": "record",
-      "name": "ServicesApp_Store-43988f804761"
+      "name": "ServicesApp_Store-43988f804761",
+      "span": {
+        "column": 25,
+        "end": 631,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 18,
+        "start": 586
+      }
     },
     {
       "exact": true,
@@ -1791,7 +1812,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_Clock-aaa7638bd46f",
       "k": "record",
-      "name": "ServicesApp_Clock-aaa7638bd46f"
+      "name": "ServicesApp_Clock-aaa7638bd46f",
+      "span": {
+        "column": 14,
+        "end": 657,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 21,
+        "start": 648
+      }
     },
     {
       "exact": true,
@@ -1815,7 +1843,14 @@
       ],
       "id": "t:packages/front/test/fixtures/effect-adapter/services.ts#ServicesApp_ClockApp_Store-f46362258fcf",
       "k": "record",
-      "name": "ServicesApp_ClockApp_Store-f46362258fcf"
+      "name": "ServicesApp_ClockApp_Store-f46362258fcf",
+      "span": {
+        "column": 14,
+        "end": 1188,
+        "file": "packages/front/test/fixtures/effect-adapter/services.ts",
+        "line": 36,
+        "start": 1184
+      }
     }
   ]
 }

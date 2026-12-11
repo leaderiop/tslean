@@ -1,5 +1,5 @@
 {
-  "contentHash": "48e4fb28a7f53a7683ee30406a688ca2b40d762520578204f9e97a55c523a674",
+  "contentHash": "496c6cb86cf6574e748e2412e601aafc27c41e9a57f04a7dab781f9b873fcb01",
   "dependencies": {
     "effect": "4.0.0-rc.117"
   },
@@ -1672,7 +1672,14 @@
           ],
           "id": "t:src/sample.ts#Rec",
           "k": "record",
-          "name": "Rec"
+          "name": "Rec",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          }
         },
         {
           "exact": true,
@@ -1693,6 +1700,13 @@
           "id": "t:src/sample.ts#Choice",
           "k": "union",
           "name": "Choice",
+          "span": {
+            "column": 1,
+            "end": 1,
+            "file": "src/sample.ts",
+            "line": 1,
+            "start": 0
+          },
           "tagField": "tag",
           "variants": [
             {
@@ -1954,5 +1968,5 @@
     "tsconfig": "tsconfig.json",
     "typescriptVersion": "7.0.2"
   },
-  "schemaVersion": "tsir/0.9"
+  "schemaVersion": "tsir/0.10"
 }

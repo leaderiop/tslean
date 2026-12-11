@@ -44,7 +44,10 @@ function stripForms(value: unknown): unknown {
 }
 
 const goldenNames = modulesIn(GOLDEN_DIR)
-const goldens = new Map(goldenNames.map((name) => [name, readJson(new URL(name, GOLDEN_DIR))] as const))
+/** A golden module without its type declaration spans (`tsir/0.10`, T-P0-27): every older spelling this file reads it
+ * under refuses them, and they are a location, never part of what a migration compares (`version.test.ts` covers them). */
+const withoutTypeSpans = (module: unknown): unknown => ({ ...(module as Json), types: ((module as Json)["types"] as Json[]).map(({ span: _span, ...decl }) => decl) })
+const goldens = new Map(goldenNames.map((name) => [name, withoutTypeSpans(readJson(new URL(name, GOLDEN_DIR)))] as const))
 const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 
 /* T-BLT-18: the verified corpus never holds a `pkg:` libCall (the TSL-E400 gate withholds every Effect computation until
@@ -53,7 +56,7 @@ const allTypes = [...goldens.values()].flatMap((module) => (module as { readonly
  * them byte for byte against a fresh extraction). */
 const ADAPTER_DIR = new URL("fixtures/effect-adapter/", import.meta.url)
 const adapterNames = modulesIn(ADAPTER_DIR)
-const adapters = new Map(adapterNames.map((name) => [name, readJson(new URL(name, ADAPTER_DIR))] as const))
+const adapters = new Map(adapterNames.map((name) => [name, withoutTypeSpans(readJson(new URL(name, ADAPTER_DIR)))] as const))
 const adapterTypes = [...adapters.values()].flatMap((module) => (module as { readonly types: never[] }).types)
 const isPkg = (call: Json): boolean => String(call["model"]).startsWith("pkg:")
 const pkgCalls = (): Json[] => [...goldens.values(), ...adapters.values()].flatMap((module) => libCalls(module).filter(isPkg))
@@ -170,7 +173,7 @@ describe("(c) a tsir/0.3 libCall that breaks the form contract fails to decode, 
   it("a missing form", () => {
     const { doc, call } = withSetHas()
     delete call["form"]
-    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: tsir\/0\.9 requires `form`/)
+    expect(() => decodeTsirModule(SCHEMA_VERSION, doc)).toThrow(/ts-lean\/tsir: libCall lib:es\/Set#prototype\.has at apps\/security-label\.ts:\d+: tsir\/0\.10 requires `form`/)
   })
 
   it("a foreign FormId", () => {
