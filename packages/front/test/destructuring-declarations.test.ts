@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { Diagnostic, TsirFunction } from "@ts-lean/tsir"
 
 import { extractProgram, type ExtractResult } from "../src/index.ts"
+import { extractTypeValid } from "../src/extract.ts"
 
 /** T-P6-19: a local `const`/`let` declaration whose name is an array or object binding pattern lowers to an immutable
  * synthesized temp holding the initializer (evaluated once) and one binding per name, read exactly as the hand-written
@@ -41,6 +42,8 @@ export function firstFormD(t: [number, number]): number { const [a = 1, ...r] = 
 export function initFirstD(t: [number, number]): number { const [a] = (t as unknown as { k: [number] }).k; return a }
 export function formFirstD(t: [number, number]): number { const [a = 1] = (t as unknown as { k: [number] }).k; return a }
 `
+
+const repositoryRoot = (): string => resolve(import.meta.dirname, "../../..")
 
 const directories: string[] = []
 afterAll(() => {
@@ -165,4 +168,21 @@ describe("destructuring declarations (T-P6-19)", () => {
     for (const name of ["tupleD", "letD", "nestedD", "onceD", "objD"]) expect(outcome(off, name), name).toMatchObject({ status: "extracted", codes: [] })
     expect(normalized(fn(off, "tupleD"))).toBe(normalized(fn(off, "tupleH")))
   })
+
+  it("the fixture project: a data class member outside its fields is TSL-E401 as by hand, an enum value is not a record, an assignment initializer is hoisted", async () => {
+    const dir = "packages/front/test/fixtures/destructuring-declarations"
+    const { program, outcomes } = await extractTypeValid(`${dir}/tsconfig.json`, { repoRoot: repositoryRoot() })
+    const status = (name: string) => outcomes.find((o) => o.decl === `v:${dir}/input.ts#${name}`)
+    expect(status("readId")).toMatchObject({ status: "extracted", codes: [] })
+    expect(status("readMessage")).toMatchObject({ status: "refused", codes: ["TSL-E401"] })
+    expect(status("readMessageByHand")).toMatchObject({ status: "refused", codes: ["TSL-E401"] })
+    const message = program.diagnostics.find((d) => d.code === "TSL-E401" && d.span.line === 14)
+    expect(message?.message).toContain("the member message of a Data.TaggedError instance")
+    expect(status("enumPattern")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
+    expect(program.diagnostics.find((d) => d.span.line === 28)?.message).toContain("not a record")
+    // `const [a] = (u = t)`: the assignment runs first (T-P0-61), the pattern destructures its value.
+    expect(status("assignedInit")).toMatchObject({ status: "extracted", codes: [] })
+    const body = program.modules.find((m) => m.path === `${dir}/input.ts`)!.functions.find((f) => f.name === "assignedInit")!.body
+    expect(body.map((s) => s.k)).toEqual(["let", "let", "assign", "let", "let", "return"])
+  }, 120000)
 })
