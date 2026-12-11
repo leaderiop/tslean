@@ -49,7 +49,10 @@
     "a:trust-36": "numberInput",
     "a:trust-37": "numberInput",
     "a:trust-38": "numberInput",
+    "a:trust-39": "numberInput",
     "a:trust-4": "any",
+    "a:trust-40": "numberInput",
+    "a:trust-41": "numberInput",
     "a:trust-5": "any",
     "a:trust-6": "any",
     "a:trust-7": "any",
@@ -59,9 +62,9 @@
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation"
   },
   "report": {
-    "bytes": 1115972,
+    "bytes": 1125502,
     "format": "tsl-report/1",
-    "sha256": "71bab4740b4f024b734a65ea62b52b27842c7e7c40360c05453e5c86a2037c00"
+    "sha256": "0965f03d30c5c01a69487fbad49d11c769009f6dc00d9dbafbfd222e229856fe"
   },
   "steps": {
     "audit": "pass",
@@ -71,16 +74,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 278,
-    "declarations": 353,
+    "built": 298,
+    "declarations": 363,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 278,
-    "extractionRefused": 75,
+    "extracted": 298,
+    "extractionRefused": 65,
     "proven": 583,
     "theorems": 583,
     "theoremsAboutNoDeclaration": 113,
     "theoremsWithExternalHypotheses": 0,
-    "translated": 278,
+    "translated": 298,
     "translationRefused": 0,
     "unproven": 0
   },

@@ -31,7 +31,7 @@
     },
     {
       "path": "apps/field-path-project.ts",
-      "tsirHash": "cce8f92eace10c03572aac453ed3be7b0d654f6da5486b20739cea2967fed14c"
+      "tsirHash": "31b60760c3dd33c9c6823057b17082c902b26156ce5a080066361687e00d1dd3"
     },
     {
       "path": "apps/field-path-shape.ts",
@@ -51,7 +51,7 @@
     },
     {
       "path": "apps/iterative-json-depth-guard.ts",
-      "tsirHash": "7ae722119b8da17f07af794e68f6a30ec1e185665115747142e16bdec34d806a"
+      "tsirHash": "dceb0083cb6de10ec70ea0ba10ed94a7f816c4309854c9a8f36cc3e2ae92f4ce"
     },
     {
       "path": "apps/iterative-role-names.ts",
@@ -59,19 +59,19 @@
     },
     {
       "path": "apps/json-depth-guard.ts",
-      "tsirHash": "4cebcf5cf03b30a3a4e7d8f55339743bb164f3233a323bddc88dd6664edf91f1"
+      "tsirHash": "71c2e17c1a22f188b8db38ecde52e14bd105065a31a59027ca13d6ea776e640f"
     },
     {
       "path": "apps/json-get-by-path.ts",
-      "tsirHash": "68309b6483fe59c973d3aef99927ce09e62bd0e6554e977a308331c23f7e62cd"
+      "tsirHash": "988587b623facc0612e9e3d824bcc1f5e5784afbe2effc96f557332776e049e5"
     },
     {
       "path": "apps/json-keys.ts",
-      "tsirHash": "9314fe1394ddaf30f62b1d1d698bfd7b9b61b2bd1d5d91ccf1f9d1e84cc00bc2"
+      "tsirHash": "8fe93e355f72a3a3fe62c342edc65a9ecd64f371ba3e854551acd0da398d5ce6"
     },
     {
       "path": "apps/json-predicates.ts",
-      "tsirHash": "5bc67440a993be684b6a2827c9990a22690945dad5699b07f44e4643cc2a395c"
+      "tsirHash": "d16c8b3b455d57d44d16369568028ff28486aaa297ad394a8f460cef0364f300"
     },
     {
       "path": "apps/label-lattice.ts",
@@ -79,7 +79,7 @@
     },
     {
       "path": "apps/ledger-service.ts",
-      "tsirHash": "d1bda46d5d133c2f690e9f6d6293d01417a32810dc8c8b3f487fed7658274287"
+      "tsirHash": "cdb35cd5c0b7e8368d7dd88c6732bd9dc05b4730783395145a51c20916e5f606"
     },
     {
       "path": "apps/matcher-eval.ts",
@@ -95,7 +95,7 @@
     },
     {
       "path": "apps/number-guard-erasure.ts",
-      "tsirHash": "ec6b02eeab9ac554aed4e443045fe414318430960d026a9c01d0b54a01d7656e"
+      "tsirHash": "f15cbf5040568b0a5e0e23739991d6d7326f46642355e3f3cca100bfcdf38c12"
     },
     {
       "path": "apps/payment-port.ts",
@@ -103,7 +103,7 @@
     },
     {
       "path": "apps/payment-service.ts",
-      "tsirHash": "5c71d694530ab58b771c64558cadf0eb069ce09a743c25edc6b39209b2b62398"
+      "tsirHash": "b9f58f7c2733c3a8b38283ada32a285d8f8806a2d90f19cd331f5c320d1fdb03"
     },
     {
       "path": "apps/permission-key.ts",
@@ -127,19 +127,19 @@
     },
     {
       "path": "apps/policy-relationship-signature.ts",
-      "tsirHash": "a9b246e32d8097e5061d8891991440817d84b325b0574f53ba405250ba262070"
+      "tsirHash": "f133ca673b4b6ebc8358f4fcab347ce659c6b9251ec64293c528d9f76ab9a47d"
     },
     {
       "path": "apps/policy-trees.ts",
-      "tsirHash": "7d40f0f9b5d8fe8d9015f5a8c59087333196636ba2fbccfdd8aca647d5dbf220"
+      "tsirHash": "9296bdf6b4df10e406fdbb9b6f077c321a04985e93479a6236322048fa11c2b5"
     },
     {
       "path": "apps/predicate-agreement.ts",
-      "tsirHash": "84ade19f0fbfc1915e423db4635d70246d33f4f763a07fa076431138c79dbb59"
+      "tsirHash": "19eb9510d44a9041f7c010ddf271d24be9762db283264777f7366b7dabd0fd23"
     },
     {
       "path": "apps/predicate-tree.ts",
-      "tsirHash": "9eace50f10188d9c9e2a7769fae279037ac037fcedeea9f8a704751e9ff932d4"
+      "tsirHash": "257c72f66ada7b920780e49d44ecb9411e03ae51abde67d3f5a59f2cc74cebcb"
     },
     {
       "path": "apps/record-unknown-widening.ts",
@@ -199,7 +199,7 @@
     },
     {
       "path": "apps/volume-quote.ts",
-      "tsirHash": "70b17e0218bae9ab54e75440475ce121a014cae67ba1caf211f60a8c653a0584"
+      "tsirHash": "c2c2fc573291210966fae82ada6ec04db31b31950b2d3e7bacd2bcb79dc1dfc3"
     }
   ],
   "profile": "pr",
@@ -1734,12 +1734,56 @@
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
+      "key": "v:apps/field-path-project.ts#isPlainObject",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
       "key": "v:apps/field-path-shape.ts#isStrictPrefix",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
     },
     {
       "key": "v:apps/field-path-shape.ts#samePath",
       "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/json-get-by-path.ts#getByPath",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/json-get-by-path.ts#getByPathAt",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/json-get-by-path.ts#isPlainObject",
+      "reason": "not exported: Node cannot call it (reached through the exported functions)"
+    },
+    {
+      "key": "v:apps/json-predicates.ts#containsValue",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/json-predicates.ts#isObject",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/json-predicates.ts#isPlainObject",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+    },
+    {
+      "key": "v:apps/json-predicates.ts#lengthOf",
+      "reason": "no oracle: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
     },
     {
       "key": "v:apps/permission-provenance.ts#visit",

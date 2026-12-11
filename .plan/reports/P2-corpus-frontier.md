@@ -22,6 +22,7 @@
 | **+ T-P0-29 (named types collected before any signature maps; recursive and mutually recursive named types are declaration refs; unions are `inductive`s; array `map`/`filter`/`some`/`every`/`find`/`flat` lower to the monadic facade so recursion stays `partial_fixpoint`) (implementer's measurement, branch `tsl/T-P0-29-recursive-named-types`, based on `main` `5accb44`)** | **47** | 0 | 92 functions extracted / 67 refused (70 / 89 before), 29 type declarations refused (36), 10 `partial_fixpoint` functions (0), 2 unions, records 98 -> 85 (13 anonymous twins of named interfaces are now the interface's ref); all 11 declarations of `role-permissions`, `policy-trees`, `rule-policy-mutual` extract; three T-P0-28 aliases (`Grants`, `Rules`, `Accounts`, arrays of records) are no longer refused by mistake; root build ok, `check-lean-axioms TsLeanCorpus`: 50 files, 1788 declarations, clean. Full account, residuals and follow-ups T-P0-30/T-P0-31: [T-P0-29-frontier](P2-proof-port/T-P0-29-frontier.md) |
 | **+ T-P0-30 (block-bodied lambdas in expression position; `reduce`/`slice`/`concat`/`includes`/`indexOf` rows and call-shape checks from the checker's signature; R-Identity wired at the lowering; structural recursion gate; alias in a recursive group expanded) (implementer's measurement, branch `tsl/T-P0-30-block-lambda-reduce`, based on `main` `72df5b1`)** | **47** | 0 | 92 functions extracted / 67 refused, 29 type declarations refused, 96 refusals in the manifest: unchanged. The one declaration that moved is `permission-provenance#visit`, TSL-E214 to TSL-E303: its block-bodied lambda now lowers, but `seen.some((r) => r === role)` compares two `Role` OBJECTS, which R-Identity (EL-COMP-007 §5) refuses; a structural `==` would flip JavaScript's identity answer, and the recursive `Role` has no `BEq` instance anyway. `permissionProvenance` stays TSL-E217 (through `visit`). The corpus Lean is byte-identical to T-P0-29's; root build ok, `check-lean-axioms TsLeanCorpus`: 50 files, 1788 declarations, clean. The new capabilities are pinned by `packages/translate/test/block-lambda.test.ts` (a `visit` variant that compares the primitive `name`, block lambdas in `map`/`reduce`, `slice`/`concat`/`includes`/`indexOf`, all `#guard`-evaluated against ECMAScript) |
 | **+ T-P0-32 (gate H-11 option A: `permission-provenance#visit` compares `seen` by `name`) (implementer's measurement, branch `tsl/T-P0-32-permission-provenance-visit`, based on `main` `14d9b1c`)** | **47** | 0 | exactly two status changes over the whole manifest: `permission-provenance#visit` TSL-E303 -> extracted and `#permissionProvenance` TSL-E217 -> extracted (refused declarations 77 -> 75, error diagnostics 77 -> 75; corpus source maps: 94 -> 96 functions, 6 constants, 146 types, 75 front refusals, 0 translator refusals). Both are emitted with no external (`visit` a `partial_fixpoint` through `monotone_reduceM`) and get DRT oracle entries (`TsLeanCorpus/Apps/PermissionProvenance/Oracle.lean`). 47 / 47 per-module builds; `lake build TsLeanCorpus TsLeanProofs TsLean TsLean.Tests tsl-oracle` ok; `check-lean-axioms` TsLean / TsLeanCorpus (82 files, 2398 declarations) / TsLeanCorpus.Oracle / TsLeanProofs clean. `packages/translate/test/permission-provenance.test.ts` `#guard`s the committed module against Node runs of the fixture (diamond, chain, repeated parent, same-name twins) |
+| **+ T-P0-45 (inspected `unknown` values: the carrier `TsLean.Unknown`) (implementer's measurement, branch `tsl/T-P0-45-inspected-unknown`, based on `main` `da5c014b`)** | **47** | 0 | 11 declarations move from `TSL-E101` to extracted and built (below); the golden manifest's front refusals go from 75 to 65 |
 
 The F3 row is worth reading twice: fixing the syntax did not raise the green count, because every module
 that now parses was previously masked by a parse error on its way to a missing facade name. The F2 and F1
@@ -84,9 +85,34 @@ T-P0-26 (imported callees resolved by symbol; done) and the opaque externals (T-
   with `Option.getDM (TsLean.failModel .unsupported)` (13 sites in 7 modules). Sound (a wrong narrowing is a model failure, never a wrong value)
   but the guard is not a proof; a future slice can replace it with a match on the guard.
 - Uninterpreted in v0, unused by the corpus today: `Union_*` declarations (`TsLean.TslValue`), `loop` statements (a comment;
-  `loops.ts` is not wired in), `try`/`catch` bodies with `return`, `typeTest` (`TsLean.Value.*` predicates do not exist), `yieldStar`.
+  `loops.ts` is not wired in), `try`/`catch` bodies with `return`, `yieldStar`. A `typeTest` of an `unknown` value is the
+  carrier's predicate (`TsLean.Unknown.typeOf` / `isArray` / `isNull` / `isUndef`, T-P0-45).
 - Scalar mapping caveats: enums are `abbrev … := TsLean.JsString` (string-literal unions); an optional record field is `Option`; a
   `map`/`set` type is `JsMap`/`JsSet` (keys are `JsKey`, so only primitive keys are expressible, as in the facade).
+
+## Inspected `unknown` values (T-P0-45, CCR-EL-294)
+
+A value typed `unknown` is the carrier `TsLean.Unknown` (`lean/TsLean/Value.lean`) where every use inspects it
+(`typeof`, `Array.isArray`, `=== null` / `=== undefined`, `Object.hasOwn` / `keys` / `values`, a read at the narrowed kind,
+`includes`); any other use stays `TSL-E101`, naming the use. Census of the golden manifest (`fixtures/golden/tsir/manifest.json`),
+before (`main` `da5c014b`) and after: front refusals 75 → 65; `TSL-E101` refusals of the four target modules 11 → 1.
+
+| Declaration | Before | After |
+|---|---|---|
+| `json-predicates.ts#isPlainObject`, `#isObject`, `#lengthOf`, `#containsValue` | `TSL-E101` | extracted, built |
+| `json-get-by-path.ts#isPlainObject`, `#getByPathAt`, `#getByPath` | `TSL-E101` | extracted, built |
+| `json-depth-guard.ts#exceedsJsonDepthRec`, `#exceedsJsonDepth` | `TSL-E101` | extracted, built |
+| `iterative-json-depth-guard.ts#isPlainObject` | `TSL-E101` | extracted, built |
+| `iterative-json-depth-guard.ts#exceedsJsonDepth` | `TSL-E101` | **still `TSL-E101`**: its explicit stack holds frames `{ value: unknown; depth: number }`, a record that stores an `unknown` value (a stored value, not an inspection) |
+| `field-path-project.ts#isPlainObject` (not a target) | `TSL-E101` | extracted, built |
+| `policy-relationship-signature.ts#hasCustom` | `TSL-E101` | still refused, now `TSL-E123` (its `{ params }` literal is typed `params?: {} \| null`); its result record `CustomPolicy` is refused `TSL-E101` (field `params?: unknown`) |
+| `schema-union-widening.ts#literal`, `matcher-union.ts`, `cross-module-tagged-error.ts` | `TSL-E101` | unchanged (`TSL-E101`: a record field typed `unknown`) |
+
+`containsValue`'s string branch still calls the opaque external `String.prototype.includes` (no `String.includes` facade
+row). The DRT pins no case for the new declarations: a position typed `unknown` has no tsl-value/0 codec (the wire has no
+`null`), so their oracle entries are refused with that reason and the carrier is checked against Node by
+`packages/drt/test/unknown-carrier.test.ts` and `packages/translate/test/unknown-inspection.test.ts`. The proofs
+(T-P2-23) are out of scope; the `proof/TsLeanProofs/Json*.lean` stubs still describe the module as refused.
 
 ## What is gated today
 

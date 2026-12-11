@@ -1,0 +1,155 @@
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { describe, expect, it } from "vitest"
+import type { TsirModule } from "@ts-lean/tsir"
+import { extractTypeValid } from "../../front/src/extract.ts"
+import { DEFAULT_LEAN_ROOT, namespacePrefix } from "../src/lean-names.ts"
+import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
+import { leanNum, leanStr, leanUnknown, shownUnknown } from "../../drt/test/unknown-lean.ts"
+
+/** T-P0-45: the inspected-`unknown` fixture (`packages/front/test/fixtures/unknown-inspection/input.ts`, the corpus shapes
+ * of `json-predicates.ts`, `json-get-by-path.ts` and `json-depth-guard.ts` plus one function per inspection) translated
+ * onto the carrier `TsLean.Unknown`, every row run in Node (this process imports the fixture) and checked by a `#guard`
+ * in the real Lean compiler. The values cover every constructor and every `other` tag (a `Date`, a `Map`, a class
+ * instance: `object`; a function; a symbol; a bigint): `isPlainObject` agrees with JavaScript on all of them, a class
+ * instance and `null` included. A row marked `orModelFailure` is one whose answer needs what the carrier erases (the
+ * identity of two objects, under R-Identity): Lean may only fail the model there, never answer otherwise than Node.
+ * `containsValue`'s string branch calls the opaque external `String.prototype.includes`, which Lean cannot run: no row
+ * reaches it. */
+
+const REL = "packages/front/test/fixtures/unknown-inspection/input.ts"
+const TSCONFIG = "packages/front/test/fixtures/unknown-inspection/tsconfig.json"
+
+type Result = "bool" | "num" | "optNum" | "unknown" | "strs" | "str"
+
+const RESULTS: Readonly<Record<string, Result>> = {
+  isPlainObject: "bool",
+  isObject: "bool",
+  lengthOf: "optNum",
+  containsValue: "bool",
+  getByPath: "unknown",
+  exceedsJsonDepth: "bool",
+  isMissing: "bool",
+  numberOr: "num",
+  flagOf: "bool",
+  keysOf: "strs",
+  hasKey: "bool",
+  kindOf: "str",
+}
+
+class Point {
+  constructor(readonly x: number) {}
+}
+
+const VALUES: readonly unknown[] = [
+  null, undefined, true, false, 0, -0, 7, 0.5, Number.NaN, Number.POSITIVE_INFINITY, "", "ab", "😀", "\uD800",
+  [], [1, "a", null], [[1], { a: 2 }], {}, { a: 1 }, { 10: 1, a: 2, 0: 3 }, { toString: 1 },
+  new Date(0), new Map([["a", 1]]), new Point(1), () => 1, Symbol("s"), 5n,
+]
+
+/** An object the carrier does not look into (`other object`: a `Date`, a `Map`, a class instance): its own keys are not
+ * modelled, so `Object.keys` / `hasOwn` of it fail the model where Node answers (an array's and an ordinary object's are
+ * modelled). */
+const opaqueObject = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype
+
+interface Row {
+  readonly fn: string
+  readonly args: readonly unknown[]
+  readonly orModelFailure?: true
+}
+
+const ROWS: readonly Row[] = [
+  ...VALUES.map((v) => ({ fn: "isPlainObject", args: [v] })),
+  ...VALUES.map((v) => ({ fn: "isObject", args: [v] })),
+  ...VALUES.map((v) => ({ fn: "lengthOf", args: [v] })),
+  ...VALUES.map((v) => ({ fn: "isMissing", args: [v] })),
+  ...VALUES.map((v) => ({ fn: "numberOr", args: [v, -1] })),
+  ...VALUES.map((v) => ({ fn: "flagOf", args: [v] })),
+  ...VALUES.map((v) => ({ fn: "keysOf", args: [v], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) })),
+  ...VALUES.flatMap((v) => ["a", "0", "toString", "zz"].map((k) => ({ fn: "hasKey", args: [v, k], ...(opaqueObject(v) ? { orModelFailure: true as const } : {}) }))),
+  ...VALUES.map((v) => ({ fn: "kindOf", args: [v] })),
+  // `includes` (SameValueZero): NaN finds NaN, -0 finds 0, a string never finds a number; two objects need identity.
+  ...[[1, "a", null], [Number.NaN], [0], [], [undefined], [true, 2]].flatMap((xs) => [1, "a", null, Number.NaN, -0, undefined, true, "1"].map((n) => ({ fn: "containsValue", args: [xs, n] }))),
+  { fn: "containsValue", args: [[{}], {}], orModelFailure: true },
+  { fn: "containsValue", args: [[[1]], [1]], orModelFailure: true },
+  { fn: "containsValue", args: [[{}, 1], 1] },
+  ...[5, null, {}, "ab"].map((v) => ({ fn: "containsValue", args: [v, 3] })),
+  ...[
+    [{ a: { b: 1 } }, "a.b"], [{ a: { b: 1 } }, "a.c"], [{ a: { b: 1 } }, "a"], [{ a: 1 }, ""], [[1], "0"], [{ toString: 1 }, "toString"],
+    [{}, "toString"], [{ a: null }, "a.b"], [{ a: [1] }, "a.0"], [null, "a"], ["ab", "length"],
+  ].map((args) => ({ fn: "getByPath", args })),
+  { fn: "getByPath", args: [{ a: new Date(0) }, "a.b"], orModelFailure: true },
+  ...[[[[[]]], 1], [[[[]]], 2], [{ a: { b: {} } }, 5], [{ a: { b: {} } }, 1], [1, 0], [[], -1], [{ a: [1, { b: 2 }] }, 2]].map((args) => ({ fn: "exceedsJsonDepth", args })),
+]
+
+function resultTerm(kind: Result, v: unknown): string {
+  switch (kind) {
+    case "bool":
+      return String(v as boolean)
+    case "num":
+      return leanNum(v as number)
+    case "optNum":
+      return v === undefined ? "none" : `(some ${leanNum(v as number)})`
+    case "unknown":
+      return leanUnknown(v)
+    case "strs":
+      return `[${(v as string[]).map(leanStr).join(", ")}]`
+    case "str":
+      return leanStr(v as string)
+  }
+}
+
+/** A row's arguments as Lean terms: an `unknown` position is the carrier, a number a `JsNum`, a string a `JsString`. */
+function argTerm(fn: string, k: number, v: unknown): string {
+  if ((fn === "numberOr" || fn === "exceedsJsonDepth") && k === 1) return leanNum(v as number)
+  if ((fn === "hasKey" || fn === "getByPath") && k === 1) return leanStr(v as string)
+  return leanUnknown(v)
+}
+
+type Fn = (...args: unknown[]) => unknown
+
+async function extracted(): Promise<{ readonly mod: TsirModule; readonly codes: ReadonlyMap<string, string> }> {
+  const { program, outcomes } = await extractTypeValid(TSCONFIG, { repoRoot: REPO })
+  const codes = new Map(outcomes.filter((o) => o.decl.startsWith(`v:${REL}#`)).map((o) => [o.decl.slice(`v:${REL}#`.length), o.status]))
+  return { mod: program.modules.find((m) => m.path === REL) as TsirModule, codes }
+}
+
+describe("inspected `unknown` values agree with Node in the real Lean compiler (T-P0-45)", () => {
+  it("every row's function is extracted and emitted on the carrier", async () => {
+    const { mod, codes } = await extracted()
+    for (const fn of Object.keys(RESULTS)) expect(codes.get(fn), fn).toBe("extracted")
+    const emitted = moduleText(mod).join("\n")
+    expect(emitted).toContain("(value : TsLean.Unknown)")
+    expect(emitted).toContain("TsLean.Unknown.typeOf value")
+    expect(emitted).toContain("(TsLean.Unknown.asArr value).getDM")
+    expect(emitted).toContain("TsLean.Unknown.getProp current part")
+    // No translated function takes the DRT wire value (the module's own codecs, indented, do).
+    expect(emitted).not.toMatch(/^def [^\n]*\([a-zA-Z]+ : TsLean\.TslValue\)/m)
+  })
+
+  it("every row agrees with Node", { timeout: 600000 }, async () => {
+    const { mod } = await extracted()
+    const exports = (await import(pathToFileURL(join(REPO, REL)).href)) as Record<string, Fn>
+    const emitted = moduleText(mod)
+    const generic = (fn: string): boolean => emitted.some((l) => l.startsWith(`def ${fn} {ε : Type}`))
+    const guards = ROWS.map((row) => {
+      const node = (exports[row.fn] as Fn)(...row.args)
+      const call = `(${row.fn}${generic(row.fn) ? " (ε := Empty)" : ""} ${row.args.map((a, k) => argTerm(row.fn, k, a)).join(" ")})`
+      const head = `-- ${row.fn}(${row.args.map(shownUnknown).join(", ")}) — Node: ${shownUnknown(node)}`
+      const ok = `some (.ok v) => v == ${resultTerm(RESULTS[row.fn] as Result, node)}`
+      return `${head}\n#guard (match ${call}.run with | ${ok}${row.orModelFailure ? " | some (.error (.model _)) => true" : ""} | _ => false)`
+    })
+    const text = `${HEADER([mod])}\n${emitted.join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${guards.join("\n")}\n`
+    const result = await lean(text, { name: "UnknownInspectionProbe" })
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("control: a guard claiming JavaScript's answer for a class instance is wrong is rejected by the same probe", { timeout: 600000 }, async () => {
+    const { mod } = await extracted()
+    // `isPlainObject(new Point(1))` is `true` in Node (an object, not null, not an array).
+    const wrong = `#guard (match (isPlainObject (ε := Empty) (TsLean.Unknown.other TsLean.UnknownTag.object)).run with | some (.ok v) => v == false | _ => false)`
+    const result = await lean(`${HEADER([mod])}\n${moduleText(mod).join("\n")}\nopen ${namespacePrefix(REL, DEFAULT_LEAN_ROOT)}\n${wrong}\n`, { name: "UnknownInspectionControl" })
+    expect(result.status).not.toBe(0)
+  })
+})

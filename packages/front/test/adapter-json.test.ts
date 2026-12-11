@@ -10,7 +10,7 @@ import { extractProgram, type ExtractResult } from "../src/extract.ts"
  * emits as `TsLean.Json.stringify <encoder> v` (`lean/TsLean/Lib/Json.lean`). Every other shape (a record, whose JSON
  * follows a runtime key order the model does not carry; a replacer or indent; a top-level value that may be `undefined`)
  * stays the opaque external, and a value that is not exact is refused first (T-P3-04, `TSL-E305`). `JSON.parse` stays a
- * refused boundary: its result is `any`, and `unknown` is not modelled in v0 (`TSL-E100` / `TSL-E101`). Tested at
+ * refused boundary: its result is `any` (`TSL-E100`), even where it lands in an `unknown` local (T-P0-45). Tested at
  * `extractProgram`. */
 
 function repositoryRoot(): string {

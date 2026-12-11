@@ -1,3 +1,5 @@
+// T-P0-45: inspected `unknown` values. Every declaration of this file is extracted (except `Tagged` and `withParams`
+// at the end, a record that stores an `unknown`); `refused.ts` holds one refused use per refusal reason.
 export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
@@ -45,6 +47,19 @@ const exceedsJsonDepthRec = (value: unknown, maxDepth: number, depth: number): b
 
 export const exceedsJsonDepth = (root: unknown, maxDepth: number): boolean => exceedsJsonDepthRec(root, maxDepth, 0)
 
+export const isMissing = (v: unknown): boolean => v === undefined
+
+export const numberOr = (v: unknown, fallback: number): number => (typeof v === "number" ? v : fallback)
+
+export const flagOf = (v: unknown): boolean => typeof v === "boolean" && v
+
+export const keysOf = (v: unknown): readonly string[] => (isObject(v) ? Object.keys(v) : [])
+
+export const hasKey = (v: unknown, key: string): boolean => isObject(v) && Object.hasOwn(v, key)
+
+export const kindOf = (v: unknown): string => typeof v
+
+// Refused: a record that stores an `unknown` passes it through (TSL-E101 at the field).
 export interface Tagged {
   readonly _tag: string
   readonly params?: unknown

@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-016 |
-> | Revision | 1.9 |
+> | Revision | 1.10 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.10 (2026-12-11): CCR-EL-294 — T-P0-45 (H-14) adds the `UnknownKeyword` row: a value typed `unknown` is the carrier `opaque lib unknown` (`TsLean.Unknown`), modelled where every use inspects it (EL-COMP-008 `TSL-E101`); a record field, a module constant or a caught value typed `unknown`, and every other use, stay `TSL-E101`. The `CallExpression` row names the `Object.hasOwn` / `keys` / `values` and `Array#includes` forms over the carrier. |
 > | Change History | 1.9 (2026-11-30): CCR-EL-256 — T-CHK-EXIT (D-09; the CHK exit amendment of 2026-10-05) states the tuple limits in the `TupleType` row. A tuple is a product, not a list: an array method or external on a tuple receiver (`map`, `filter`, `flatMap`) is `TSL-E500` and a mutating one (`reverse`, `sort`) is the front's `TSL-E313`; a tuple widened member by member into another tuple type (`[number, Circle]` into `[number, Shape]`) or into an array type is `TSL-E512`, since no tuple-to-tuple conversion exists. Measured on `main` with throwaway probes through `extractTypeValid` and `translate`; EL-COMP-008 revision 1.34 already lists both refusals. No behaviour, key or code changes. |
 > | Change History | 1.8 (2026-11-29): CCR-EL-245 — T-FLOW-24 (C01.18): the `AsExpression` row states the semantics of a union-arm cast. `s as Circle` with `s` a tagged union and `Circle` one of its arms is a projection with the total semantics of `x!`: the arm's record where the value is that variant, a model failure (`ModelError.unsupported`) where it is another, the cast's recorded `cast` assumption (ASSUMED) being violated. Node continues with the other variant's value there (`.r` of a `Square` reads `undefined`); the divergence is the documented class "assumed cast violated", never a proven claim. A union cast to another union stays refused (`TSL-E512`). |
 > | Change History | 1.7 (2026-11-29): CCR-EL-243 — T-BLT-33 (C03.40): the `NonNullExpression` row and a note below the expressions table state what `x!` does in each position. On a plain operand it is the assumed unwrap (`getDM`, a model failure on `undefined`); inside an optional chain the same `nonNull` assumption is absorbed by the chain's single `Option`, so a present chain whose member returns `undefined` is `undefined` in Lean where Node throws a `TypeError`: the assumption being false, recorded, not a model failure. Making it a model failure is rejected (the absent chain would fail too). No code change; `packages/translate/test/nonnull-in-chain.test.ts` pins both emissions. |
@@ -75,7 +76,7 @@ table of language constructs, never of project idioms (ADR-EL-001).
 | `ObjectLiteralExpression` | modelled | `object` (mapper record decl), `spreadUpdate` (one spread) or `spreadMerge` (several spreads, CCR-EL-142) |
 | `PropertyAccessExpression` | modelled | `field` with optionalChain; library constants → libConst |
 | `ElementAccessExpression` | modelled | `index` |
-| `CallExpression` | modelled | `call`/`libCall`/`extCall` via origin + registry; Array.isArray → typeTest |
+| `CallExpression` | modelled | `call`/`libCall`/`extCall` via origin + registry; Array.isArray → typeTest; `Object.hasOwn` / `keys` / `values` of an `unknown` value narrowed to an object and `xs.includes(v)` over `unknown` values → the `:unknown` forms (T-P0-45) |
 | `NewExpression` | modelled (Map/Set) or refused | `libCall` of the ES `Map`/`Set` constructor row with its form: `new Map()` (`Map.new`), `new Map(m)` over a Map of the same types (`Map.new:copy`), `new Map(entries)` over an array of `[K, V]` tuples (`Map.new:entries`), `new Set()` (`Set.new`), `new Set(xs)` over an array (`Set.new:array`), `new Set(s)` over a Set (`Set.new:copy`); any other constructor or argument (a string, an iterator, a non-array iterable, a mismatched element type) is TSL-E205 with the argument's kind (EL-COMP-015 §2, §3). The translator gives `new Map()` the Lean type of its result (`(TsLean.JsMap.empty : (TsLean.JsMap V))`), so it elaborates as a receiver and under the copy constructor. **Deliberate limit:** a Map keyed by a string enum or a literal union is refused, by kind: the TSIR `map` type keys by a primitive, so such a Map type is TSL-E113 where it is mapped, and `new Map(entries)` whose result is one is TSL-E205 (the constructed Map's key type is not one the model represents). A Set of a literal union is modelled (`Set.new:array`; its elements are strings) |
 | `TaggedTemplateExpression` | refused (TSL-E206) | TSL-E206 — tagged templates |
 | `NoSubstitutionTemplateLiteral` | modelled | `lit` (string) |
@@ -148,6 +149,7 @@ per type).
 | `IndexedAccessType` | refused (TSL-E116) | TSL-E116 — unresolved indexed access |
 | `MappedType` | refused (TSL-E106) | TSL-E106 — unresolved mapped types |
 | `LiteralType` | modelled | `lit` |
+| `UnknownKeyword` | modelled (inspected only) or refused (TSL-E101) | the carrier `opaque` `lib` `unknown` (Lean `TsLean.Unknown`, T-P0-45): admitted where every use inspects it (`typeof`, `Array.isArray`, `=== null` / `=== undefined`, `Object.hasOwn` / `keys` / `values`, a read at the narrowed kind, `includes`); a record field, a module constant, a caught value and every other use are TSL-E101 |
 | `TemplateLiteralType` | refused (TSL-E110) | TSL-E110 — template literal types |
 | `ImportType` | refused (TSL-E214) | TSL-E214 — import types |
 | `JSDocAllType` | n/a | JSDoc syntax only |

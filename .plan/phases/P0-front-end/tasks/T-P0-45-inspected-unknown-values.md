@@ -32,6 +32,19 @@ touches:
   - ".plan/reports/P2-corpus-frontier.md"
   - ".reports/tsl/drt/pr.json"
   - "packages/drt/test/**"
+  # §6.3 scope amendment (wf46-impl-T-P0-45, justified in the handoff): the R-Identity and R-Exact passes must not refuse an
+  # inspection of the carrier, the use check is its own module, the catalogue golden pins the new rows, the two new
+  # Lean-spawning tests are classified, the new Lean test module is imported, and the censuses/digest move with the front end.
+  - "packages/front/src/lower/unknown-uses.ts"
+  - "packages/front/src/ownership/identity.ts"
+  - "packages/front/src/ownership/exact.ts"
+  - "packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json"
+  - "vitest.config.ts"
+  - "lean/TsLean/Tests.lean"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/census/generality/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005, ADR-EL-001]
 evidence: []

@@ -359,7 +359,9 @@ inductive UnknownTag where
   | bigint
   deriving Repr, DecidableEq, Inhabited
 
-/-- A JavaScript value typed `unknown` (see the section header). -/
+/-- A JavaScript value typed `unknown` (see the section header). The derived `BEq` is equality of the carrier's
+structure (tests compare a result with Node's); it is no JavaScript comparison: the translator never emits it for `===`
+or `includes`, which go through `sameValueZero`. -/
 inductive Unknown where
   | null
   | undef
@@ -369,7 +371,7 @@ inductive Unknown where
   | arr (items : List Unknown)
   | obj (fields : List (JsString × Unknown))
   | other (tag : UnknownTag)
-  deriving Repr, Inhabited
+  deriving Repr, BEq, Inhabited
 
 /-- The result of `typeof` (ECMA-262 §13.5.3, Table 41), as a closed set. -/
 inductive JsTypeof where
@@ -464,10 +466,15 @@ def asArr : Unknown → Option (List Unknown)
   | .arr xs => some xs
   | _ => none
 
-/-- The own enumerable properties of an object the checker narrowed `v` to; any other value is a model failure (the
-narrowing proved an object, so the failure is unreachable in a well-typed program). -/
+/-- The canonical numeric string of an array index (`"0"`, `"12"`: ECMA-262 §7.1.21 CanonicalNumericIndexString). -/
+def indexKey (i : Nat) : JsString := JsString.ofString (toString i)
+
+/-- The own enumerable string-keyed properties of an object (ECMA-262 §7.3.23 EnumerableOwnProperties): an ordinary
+object's fields, an array's elements at their index keys (its `length` is own but not enumerable). An `other` object's
+properties are not modelled and a primitive has none the checker lets the program ask for: a model failure. -/
 def ownFields : Unknown → JsResult ε (List (JsString × Unknown))
   | .obj fields => pure fields
+  | .arr items => pure ((List.range items.length).zip items |>.map (fun p => (indexKey p.1, p.2)))
   | _ => failModel .unsupported
 
 /-- `Object.keys(v)` (ECMA-262 §20.1.2.18) of an object: its own keys, in [[OwnPropertyKeys]] order. -/
@@ -480,10 +487,10 @@ def values (v : Unknown) : JsResult ε (List Unknown) := do
   let fields ← ownFields v
   pure (fields.map (·.2))
 
-/-- `Object.hasOwn(v, k)` (ECMA-262 §20.1.2.13) of an object. -/
+/-- `Object.hasOwn(v, k)` (ECMA-262 §20.1.2.13) of an object: an own enumerable key, or an array's `length`. -/
 def hasOwn (v : Unknown) (k : JsString) : JsResult ε Bool := do
   let fields ← ownFields v
-  pure (fields.any (fun p => decide (p.1 = k)))
+  pure (fields.any (fun p => decide (p.1 = k)) || (isArray v && decide (k = JsString.ofString "length")))
 
 /-- `v[k]` of an object at a key: the own value. A key the object does not own would be looked up on
 `Object.prototype` (`v["toString"]` is a function): a model failure, never `undefined`. -/
@@ -593,7 +600,19 @@ theorem typeTag_eq_string {v : Unknown} : typeTag v = .string ↔ ∃ s, v = .st
 @[simp] theorem values_obj (fs : List (JsString × Unknown)) :
     (values (.obj fs) : JsResult ε (List Unknown)) = pure (fs.map (·.2)) := rfl
 @[simp] theorem hasOwn_obj (fs : List (JsString × Unknown)) (k : JsString) :
-    (hasOwn (.obj fs) k : JsResult ε Bool) = pure (fs.any (fun p => decide (p.1 = k))) := rfl
+    (hasOwn (.obj fs) k : JsResult ε Bool) = pure (fs.any (fun p => decide (p.1 = k))) := by
+  simp [hasOwn, ownFields, isArray]
+
+/-- `Object.keys` of an array lists its index keys, as many as it has elements. -/
+theorem keys_arr_length (xs : List Unknown) :
+    (keys (.arr xs) : JsResult ε (List JsString)) = pure ((List.range xs.length).zip xs |>.map (fun p => indexKey p.1)) := by
+  simp [keys, ownFields, List.map_map]; rfl
+
+/-- `Object.values` of an array is its elements. -/
+theorem values_arr (xs : List Unknown) : (values (.arr xs) : JsResult ε (List Unknown)) = pure xs := by
+  have h : ((List.range xs.length).zip xs).map Prod.snd = xs := List.map_snd_zip (by simp)
+  simp only [values, ownFields, bind_pure_comp, map_pure, List.map_map]
+  exact congrArg pure (by simpa [Function.comp_def] using h)
 
 end Unknown
 
