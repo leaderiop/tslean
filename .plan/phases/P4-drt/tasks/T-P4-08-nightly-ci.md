@@ -3,9 +3,9 @@ id: T-P4-08
 title: "Nightly CI: DRT nightly profile, canaries, 7-day record"
 phase: P4
 lane: drt
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf47-impl-T-P4-08
+claimed_at: 2026-12-11T22:41:51Z
 size: M
 priority: normal
 depends_on: [T-P4-05, T-P0-17, T-P1-11, T-M0-14, T-P2-101]

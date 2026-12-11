@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
-| `claimed` | 1 |
+| `todo` | 62 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -331,7 +331,7 @@ Sizes: S = 147, M = 192, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P4-05](phases/P4-drt/tasks/T-P4-05-drt-gate.md) | Comparator, classification, shrinking and the `ts-lean drt` gate | drt | L | ★ | T-P4-02, T-P4-03, T-P4-04, T-P4-10 |  | `done` | claude-impl-p405 |
 | [T-P4-06](phases/P4-drt/tasks/T-P4-06-test262-subset.md) | Curated test262 subset for the built-in models | drt | M |  | T-P4-05, T-M0-03 | H-1 | `done` | wf38-impl-T-P4-06 |
 | [T-P4-07](phases/P4-drt/tasks/T-P4-07-drt-mutation.md) | DRT harness mutation check (seeded translator bugs) | drt | M |  | T-P4-05 |  | `done` | claude-impl-p407 |
-| [T-P4-08](phases/P4-drt/tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M |  | T-P4-05, T-P0-17, T-P1-11, T-M0-14, T-P2-101 | H-10 | `todo` | — |
+| [T-P4-08](phases/P4-drt/tasks/T-P4-08-nightly-ci.md) | Nightly CI: DRT nightly profile, canaries, 7-day record | drt | M |  | T-P4-05, T-P0-17, T-P1-11, T-M0-14, T-P2-101 | H-10 | `claimed` | wf47-impl-T-P4-08 |
 | [T-P4-09](phases/P4-drt/tasks/T-P4-09-p409-normative.md) | Normative layer for ADR-EL-014 | drt | S |  | T-P4-07 |  | `done` | wf19-impl-T-P4-09 |
 | [T-P4-10](phases/P4-drt/tasks/T-P4-10-arbitrary-depth-bound.md) | Arbitrary deriver: a depth-exhausted `ref` generates `undefined`, an ill-typed value (records, unions and enums at the bound) | drt | S | ★ | — |  | `done` | omp-drt-cli |
 | [T-P4-11](phases/P4-drt/tasks/T-P4-11-oracle-key-membership.md) | Oracle decoders: map keys and set elements of enum/literal type check membership, not only the key kind | drt | S |  | T-P4-10 |  | `done` | omp-lean-245 |
