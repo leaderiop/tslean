@@ -393,9 +393,48 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
   const index = lowerExpr(ctx, view.argumentExpression)
   if (isDiagnostic(index)) return index
   const checked = deferredType(typeAt(ctx, node))
-  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked)
+  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, node, arr, checked, () => useTakesAbsent(ctx, node))
   if (type !== checked && "code" in type) return type
   return { k: "index", arr, index, type, span: ctxSpan(ctx, node) }
+}
+
+// --- reads of a destructuring declaration (T-P6-19) --------------------------
+
+/** What a binding pattern of a local declaration destructures, by the TSIR type of the value (through aliases): an
+ * array or a tuple for an array pattern, a record or a union for an object pattern; `undefined` for anything else (a
+ * string, a map, a set, an option, a library or opaque value, a function), which the caller refuses. A string is not
+ * read by index: its iterator yields code points where `s[i]` reads code units (ADR-EL-009); a map, a set or any
+ * other iterable runs the iterator protocol, which the model does not have. */
+export function patternReceiver(ctx: LowerContext, type: TsirType): "array" | "tuple" | "record" | undefined {
+  if ("code" in type) return undefined
+  const resolved = unaliased(type, declarations(ctx.types))
+  if (resolved.k === "array" || resolved.k === "tuple") return resolved.k
+  const holder = declaredHolder(ctx, resolved)
+  return holder !== undefined && holder.k !== "enum" ? "record" : undefined
+}
+
+/** The read of the element at `index` of an array binding pattern, located at the element's name `at`: exactly the
+ * read `arr[index]` a hand-written `const name = arr[index]` lowers to (T-P6-19). Its type is the checker's at the
+ * name; with `noUncheckedIndexedAccess` off, an ARRAY element read whose type does not admit `undefined` is refused
+ * `TSL-E246` like the hand-written read, since a declaration's initializer never takes the absent value
+ * ({@link useTakesAbsent}); a tuple member is read as it is. */
+export function lowerPatternElementRead(ctx: LowerContext, at: Node, arr: TsirExpr, index: number): Lowered {
+  const checked = deferredType(typeAt(ctx, at))
+  const type = flagEvidence(ctx).indexReads ? checked : uncheckedIndexReadType(ctx, at, arr, checked, () => false)
+  if (type !== checked && "code" in type) return type
+  const span = ctxSpan(ctx, at)
+  return { k: "index", arr, index: { k: "lit", value: index, type: { k: "lit", value: index }, span }, type, span }
+}
+
+/** The read of the property `name` of an object binding pattern, located at the binding's name `at`: exactly the
+ * read `obj.name` a hand-written `const local = obj.name` lowers to (T-P6-19), with the checker's type at the name.
+ * The receiver is a record or a union ({@link patternReceiver}), so neither a function property nor a detached
+ * library method can be read here; a data class member outside the declared fields is refused as in
+ * `lowerPropertyAccess`. */
+export function lowerPatternPropertyRead(ctx: LowerContext, at: Node, obj: TsirExpr, name: string): Lowered {
+  const dataMember = refuseDataClassMember(ctx, at, obj, name)
+  if (dataMember !== undefined) return dataMember
+  return { k: "field", obj, name, optionalChain: false, type: deferredType(typeAt(ctx, at)), span: ctxSpan(ctx, at) }
 }
 
 /** ADR-EL-006 clause (e) with `noUncheckedIndexedAccess` off (T-P6-27): the checker types `xs[i]` and `s[i]` as the
@@ -405,14 +444,14 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
  * exists yet: a later ADR-EL-001 construct). The type is kept as it is when the checker's type already admits
  * `undefined` (an element `T | undefined`, an optional-chain receiver), when the receiver is a tuple (a fixed member is
  * not read through an index signature), and when it is a deferred refusal (the declaration is refused anyway). */
-function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, type: TsirType): TsirType | Diagnostic {
+function uncheckedIndexReadType(ctx: LowerContext, node: Node, arr: TsirExpr, type: TsirType, takesAbsent: () => boolean): TsirType | Diagnostic {
   if ("code" in type) return type
   const decls = declarations(ctx.types)
   const receiver = unaliased(arr.type.k === "option" ? arr.type.some : arr.type, decls)
   if (receiver.k === "tuple") return type
   const element = unaliased(type, decls)
   if ((element.k === "option" && element.none === "undef") || element.k === "undef" || element.k === "void") return type
-  if (element.k !== "option" && useTakesAbsent(ctx, node)) return { k: "option", some: type, none: "undef" }
+  if (element.k !== "option" && takesAbsent()) return { k: "option", some: type, none: "undef" }
   return refuseExpr(
     ctx,
     "TSL-E246",
