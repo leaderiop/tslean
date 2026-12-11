@@ -53,11 +53,11 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
-- [ ] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
+- [x] the final **cold, non-incremental** run at the branch head reaches a strict full-denominator score ≥ 80 over the enumerated mutants; cite the head commit, the command, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/RuntimeError/Timeout (Hit-limit vs time-based) counts, the report path and sha256
+- [x] every report source and test file is byte-equal to `git show <head>:<path>`, and the mutant set equals the enumeration at the head (cite both results)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -98,3 +98,18 @@ D-15 accepts an area only on a cold run at its own head whose sources match the 
 - Head note: the run is at 7a8cef74; the commit adding this entry changes only this task file, so every report source and test file is also byte-equal at the branch head. `main` has since moved to 8d5300d3 (T-P3-17-like front changes plus new translate test files `literal-union-keyed-record-access.test.ts`, `reflection-on-const-object-literals.test.ts` and front `src`), so I did not rebase again: a rebase would put test files and dependency sources into the head that the run did not see. The reviewer/train decides whether those commits require a re-run (D-15 Decision 1) or accept the run at 7a8cef74.
 - `pnpm check` exits 0: deferred to §9 step 5 (or the §9.1 train).
 - Open: none. Reviewer: cite the cold run's commit and both scores (re-run or confirm sources equal the head).
+
+### 2026-12-11T11:25Z · wf44-rev-T-P2-115 · review → approved (train)
+- Reviewer, a different agent from the implementer (wf40/wf44-impl). Rebased onto `main` @ 8d5300d3 (clean); rebased head `7e2ebd7b` (the run commit 7a8cef74 became f65bedf2; the branch diff is still only this task file).
+- §9 step 1: `git diff --stat main...HEAD` → only this task file; tracker diff empty; `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` → empty. Deliverables met (no `mutation-emit-audit*` tests are due, strict ≥ 80). Deviation "no kill tests" accepted: Instruction 4 and the Deliverables scope kill tests to a strict score below 80, and the orchestrator prompt does not override the task file. Deviation "no second rebase": the reviewer rebased (train duty); see the head judgement below.
+- §9 step 2 (own script, not the implementer's): `fullDenominatorScore(report, { enumerated, register })` from `stryker.config.gate.mjs` over `.tmp/mutation-run.json` (sha256 `f5a367e7d93ecd725539f09a2215235f0cefbd726e72008978f87ef2feea35ee`, re-hashed) → **standard 94.98, strict 86.49** (2,382/2,754); Killed 2,351 · Survived 124 · NoCoverage 2 · Ignored 245 (all ignoreStatic) · RuntimeError 0 · CompileError 0 · Timeout 32 (Hit limit 31, time-based 1 = `print.ts:72:36` id 988, unconfirmed, undetected); missing 0, extra 0, equivalent 0 (register empty). Cold-run commit **7a8cef74**; run log shows 11 files / 2,754 mutants, no incremental line, exit 0.
+  - Source equality: 11 `files` + 149 `testFiles` vs `git show 7a8cef74:<path>` → 160 equal, 0 differ, 0 missing; vs the rebased head `7e2ebd7b` → 160 equal, 0 differ, 0 missing.
+  - Enumeration re-run by the reviewer at the rebased head: `node scripts/mutation-enumerate.mjs --package translate --mutate <the 11 files> --json` → exit 0 (dry run green, 2,875 tests), `.tmp/rev/enum.json` sha256 `51cf4332b5f065fc123b104ab06437c9da8fa556c35b79fc807559fdae84e55a`; 2,754 keys, equal to the report's key set and to the implementer's enumeration (only the per-mutant covering-test counts differ); strict score against it 86.49.
+  - Head judgement (D-15 Decision 1): `main` moved 83cffc81 → 8d5300d3 with `packages/front/src` changes and two new translate test files (`literal-union-keyed-record-access`, `reflection-on-const-object-literals`), both LEAN_PROBE_ONLY, so the Stryker test set at the rebased head is the report's 149 plus these 2 (dry run 2,869 → 2,875 tests). Added tests can only add kills; the front changes could in principle flip a kill, but 179 kills would have to flip to fall below 80, and the reviewer's probes below at the rebased head all agree with the report. Acceptance accepted on the run at 7a8cef74 with sources confirmed equal at the rebased head (the acceptance's "confirming its sources equal the head's" path); this is work-unit progress evidence only, the package claim stays with the attestation (T-P2-69/T-P2-101).
+  - `npx vitest run packages/translate` (rebased head) → exit 0, 161 files, 3,110 tests passed.
+- §9 step 3 probes (independent, at the rebased head, mutant applied alone with `stryker.config.vitest.mjs`, source restored and `git diff --quiet` checked after each): 12 Killed mutants (first 12 by sha256("T-P2-115"+key)) → all 12 fail their `killedBy` test files (rc 1); 2 NoCoverage (`facade.ts:318:25`, `program.ts:261:68`) and 3 Survived (`shapes.ts:119:76`, `program.ts:463:23`, `print.ts:107:24`) → whole in-process translate suite passes (2,767 passed, 227 skipped), agreeing with the report. No new tests to mutate.
+- §9 step 4 cheap gates (rebased head): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`; `node scripts/check-plan.mjs` → exit 0, 645 tasks valid (1 warning: stale tracker on a branch, by design). No check-step input and no regenerated artifact changes (R4: nothing listed, nothing to regenerate).
+- Pre-merge gate: green (above). `pnpm check` not run by the reviewer (merge train §9.1); its acceptance line is left for the train. baseline-only: n/a (no full run).
+- Loads: 6.6 to 11 during the reviewer runs; Stryker runs machine-wide ≤ 1 before the enumeration.
+- Verdict: approved (train).
+train: ready
