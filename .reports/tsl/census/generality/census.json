@@ -1306,7 +1306,7 @@
       "examples": {
         "tempo@e80e7f2": {
           "decl": "v:src/ap.ts#ap",
-          "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these"
+          "message": "This expression form is outside the verified subset: element access key on a record whose value is not fixed by the program's constants: a name that is not a `const` or an enum member (a parameter, a function, a class…) — a key must be a literal, a `const` with such an initializer, an enum member, a member of a `const` object literal, or a template of these; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys"
         }
       },
       "rank": 42
