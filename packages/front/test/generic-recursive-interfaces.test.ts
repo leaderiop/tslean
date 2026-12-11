@@ -115,10 +115,16 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
     expect(status("treeValue")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
     expect(fields("Tree__num")).toEqual([{ name: "n", optional: false, type: { k: "num" } }])
     expect(program.diagnostics.some((d) => d.code === "TSL-E108" && d.message.includes("the instantiation Tree__num is named like a declaration of its module"))).toBe(true)
-    // `OtherChain<number>` (other.ts's `Chain`) is named `Chain__num` too, but its record is not input.ts's.
-    expect(status("otherItem")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+    // `Inner.Chain<number>` (a namespace's `Chain` of this module) is named `Chain__num` too, but its record is not `Chain`'s.
+    expect(status("innerItem")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
     expect(program.diagnostics.some((d) => d.code === "TSL-E108" && d.message.includes("Chain__num: two different records of one instantiation"))).toBe(true)
     expect(fields("Chain__num")?.map((f) => f.name)).toEqual(["value", "next"])
+  })
+
+  it("refuses a recursive instantiation of another module's generic (TSL-E118), declaring nothing for it", () => {
+    expect(status("otherItem")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
+    const other = "packages/front/test/fixtures/generic-recursive-interfaces/other.ts"
+    expect(program.diagnostics.some((d) => d.code === "TSL-E118" && d.message.includes(`recursive instantiation of the generic Chain of another module (${other})`))).toBe(true)
   })
 
   it("never leaves a ref to a declaration the module does not emit", () => {
@@ -140,5 +146,60 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
     const other = again.program.modules.find((m) => m.path === REL)!
     expect(JSON.stringify(other.types)).toBe(JSON.stringify(module.types))
     expect(JSON.stringify(other.functions)).toBe(JSON.stringify(module.functions))
+  })
+})
+
+/** T-P0-31 review: an instantiation has ONE declaration, in the module that declares the generic. A module that maps an
+ * instantiation of an imported recursive generic refuses it (TSL-E118) instead of declaring a second record of it: on
+ * the first submission `a.ts` declared its own `Chain__num`, so `passThrough`'s `mk(n)` (a `b.ts` `Chain__num`) was
+ * emitted against `a.ts`'s and its Lean did not typecheck (`B.Record_Chain__num` expected `Record_Chain__num`), and
+ * `useHead`/`roundtrip` were refused by the translator (TSL-E512). */
+describe("a recursive generic instantiation is declared only in the generic's module (T-P0-31)", async () => {
+  const DIR = "packages/front/test/fixtures/generic-recursive-interfaces/cross-module"
+  const { program, outcomes } = await extractProgram(`${DIR}/tsconfig.json`, { repoRoot: repositoryRoot() })
+  const moduleOf = (file: string) => program.modules.find((m) => m.path === `${DIR}/${file}`)!
+  const status = (file: string, name: string) => outcomes.find((o) => o.decl === `v:${DIR}/${file}#${name}`)
+  const home = `t:${DIR}/b.ts#Chain__num`
+
+  it("declares the instantiation once, in the generic's module, and its own functions refer to it", () => {
+    const b = moduleOf("b.ts")
+    expect(b.types.find((d) => d.id === home)).toMatchObject({ k: "record", name: "Chain__num" })
+    for (const name of ["head", "mk", "second"]) expect(status("b.ts", name)?.status, name).toBe("extracted")
+    expect(b.functions.find((f) => f.name === "head")?.params[0]?.type).toEqual({ k: "ref", decl: home })
+    expect(b.functions.find((f) => f.name === "mk")?.result).toEqual({ k: "ref", decl: home })
+  })
+
+  it("refuses each mention of the instantiation in an importing module (TSL-E118), never declaring a second record of it", () => {
+    for (const name of ["useHead", "roundtrip", "passThrough"]) {
+      expect(status("a.ts", name), name).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
+    }
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E118").map((d) => d.message)).toEqual(
+      Array(3).fill(`This type nests deeper than the mapper supports: recursive instantiation of the generic Chain of another module (${DIR}/b.ts): only that module declares its recursive instantiations, so this module has no declaration to refer to`),
+    )
+    expect(moduleOf("a.ts").types.map((d) => d.id)).toEqual([`t:${DIR}/a.ts#Own__num`])
+  })
+
+  it("still maps a recursive generic of the importing module by named instantiation", () => {
+    expect(status("a.ts", "ownValue")?.status).toBe("extracted")
+    expect(moduleOf("a.ts").functions.find((f) => f.name === "ownValue")?.params[0]?.type).toEqual({ k: "ref", decl: `t:${DIR}/a.ts#Own__num` })
+  })
+
+  it("leaves no module a ref to an instantiation declared outside its generic's module, nor a dangling ref", () => {
+    const declared = new Set<string>(program.modules.flatMap((m) => m.types.map((d) => d.id)))
+    const refs: string[] = []
+    const walk = (value: unknown): void => {
+      if (value === null || typeof value !== "object") return
+      if (Array.isArray(value)) return value.forEach(walk)
+      const node = value as Record<string, unknown>
+      if (node["k"] === "ref" && typeof node["decl"] === "string") refs.push(node["decl"])
+      for (const key of Object.keys(node)) walk(node[key])
+    }
+    for (const m of program.modules) {
+      walk(m.types)
+      walk(m.functions)
+    }
+    expect(refs.filter((ref) => !declared.has(ref))).toEqual([])
+    expect(refs.filter((ref) => ref.includes("#Chain__")).every((ref) => ref === home)).toBe(true)
+    expect(refs).toContain(home)
   })
 })

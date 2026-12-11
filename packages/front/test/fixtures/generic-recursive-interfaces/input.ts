@@ -60,9 +60,21 @@ export interface Tree__num {
 }
 export const treeValue = (t: Tree<number>): number => t.value
 
-// Another module's generic of the same name at the same argument has the same
-// instantiation name but a different record: refused (TSL-E108), never shared.
+// Another module's recursive generic: only its own module declares its
+// recursive instantiations, so this module refuses it (TSL-E118), never
+// declares a second `Chain__num` (cross-module/ tests the importing side).
 export const otherItem = (c: OtherChain<number>): number => c.item
+
+// A generic of this module, in a namespace, named like `Chain`: its
+// instantiation has the same name `Chain__num` but a different record, so it is
+// refused (TSL-E108), never shared.
+export namespace Inner {
+  export interface Chain<T> {
+    readonly item: T
+    readonly link: Chain<T> | undefined
+  }
+}
+export const innerItem = (c: Inner.Chain<number>): number => c.item
 
 // Polymorphic recursion whose growth is nested: `Deep<number>` needs
 // `Deep<ReadonlyArray<ReadonlyArray<number>>>`.

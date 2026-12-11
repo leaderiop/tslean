@@ -2637,6 +2637,8 @@ export interface GenericInstance {
   readonly symbolId: number
   readonly name: string
   readonly args: readonly CheckerType[]
+  /** The file that declares the generic, or `undefined` when the checker does not say. */
+  readonly home: SourceFile | undefined
 }
 
 /** The generic interface `type` instantiates, or `undefined` for any other type (a non-generic interface, an anonymous
@@ -2648,14 +2650,30 @@ function genericInterfaceInstance(ctx: TypeMapContext, type: CheckerType): Gener
   if (declaration === undefined || declaration.kind !== SyntaxKind.InterfaceDeclaration || !isGenericDeclaration(declaration)) return undefined
   const args = typeArgumentsOf(ctx, type)
   if (args === undefined) return undefined
-  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args }
+  const home = certain(() => ctx.adapter.sourceFileOf(declaration))
+  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args, home }
 }
 
 /** The declaration id of a recursive instantiation (T-P0-31): `<generic>__<key>` in the module being mapped, the key the
  * monomorphizer's encoding of the mapped type arguments joined by `_` (`Role<string>` → `Role__str`), so the id is a pure
  * function of the instantiation and every context that maps it (a lowering, the mono planner's `mapArg`) chooses the
- * same one. A name that a declaration of the module spells is refused, never shared. */
+ * same one. A name that a declaration of the module spells is refused, never shared.
+ *
+ * Only the generic's own module declares its recursive instantiations: a module that maps an instantiation of a generic
+ * declared elsewhere is refused TSL-E118 (the T-P0-29 refusal, with the reason). A declaration of its own would be a
+ * second record of the same instantiation (`t:a.ts#Chain__num` beside `t:b.ts#Chain__num`), and a value crossing the
+ * module boundary would change type, which no conversion bridges (a recursive record). */
 function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): TypeId | Diagnostic {
+  const home = instance.home
+  if (home === undefined || home.fileName.toLowerCase() !== ctx.sourceFile.fileName.toLowerCase()) {
+    const where = home === undefined ? "an unknown module" : (relativeDeclFile(ctx, home) ?? "a file outside the repository root")
+    return typeDiagnostic(
+      ctx,
+      "TSL-E118",
+      at,
+      `recursive instantiation of the generic ${instance.name} of another module (${where}): only that module declares its recursive instantiations, so this module has no declaration to refer to`,
+    )
+  }
   const keys: string[] = []
   for (const arg of instance.args) {
     const mapped = mapType(ctx, arg, at, depth + 1)

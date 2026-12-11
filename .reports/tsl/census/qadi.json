@@ -149,7 +149,7 @@
         {
           "decl": "v:packages/core/src/AuthSubject.ts#fromRoles",
           "codes": [
-            "TSL-E106"
+            "TSL-E118"
           ]
         },
         {
@@ -4878,7 +4878,7 @@
       },
       {
         "code": "TSL-E106",
-        "count": 46
+        "count": 45
       },
       {
         "code": "TSL-E251",
@@ -4898,7 +4898,7 @@
       },
       {
         "code": "TSL-E118",
-        "count": 10
+        "count": 11
       },
       {
         "code": "TSL-E103",
@@ -5013,8 +5013,8 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E103",
-          "TSL-E106",
           "TSL-E108",
+          "TSL-E118",
           "TSL-E213"
         ]
       },
