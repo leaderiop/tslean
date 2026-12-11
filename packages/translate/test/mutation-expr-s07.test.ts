@@ -290,6 +290,11 @@ describe("`a || b` / `a && b` over values that are not booleans", () => {
     ])
   })
 
+  it("the left operand's own arm tests its own type, not the result's member: `s || n` at `\"a\" | number` tests `s` for emptiness", () => {
+    const all = lines(logic("or", v("s", STR), v("n", NUM), ref("LitPrim")))
+    expect(all[1]).toContain(`(match or_l_1 with | .string v => (!v.units.isEmpty) | .number v => ${TRUTHY_NUM("v")})`)
+  })
+
   it("an arm whose test does not read the payload binds `_`", () => {
     const all = lines(logic("or", v("n", NUM), lit("a"), ref("LitPrim")))
     expect(all[1]).toContain(`(match or_l_1 with | .string _ => true | .number v => ${TRUTHY_NUM("v")})`)
