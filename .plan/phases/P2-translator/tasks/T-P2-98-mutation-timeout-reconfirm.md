@@ -3,7 +3,7 @@ id: T-P2-98
 title: "Timeout re-confirmation inside the attestation: time-based Timeouts re-run through the seeded primitive at load ≤ 24, timeoutFactor ×2"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf45-impl-T-P2-98
 claimed_at: "2026-12-11T11:14:01Z"
 size: M
@@ -14,6 +14,8 @@ touches:
   - "scripts/mutation-ledger.mjs"
   - "tests/mutation-timeouts.test.ts"
   - "tests/fixtures/mutation-timeouts/**"
+  - "stryker.config.gate.mjs"
+  - "tests/mutation-ledger.test.ts"
 kpis: []
 adrs: []
 evidence: []
@@ -66,3 +68,6 @@ On a machine at load 20 to 70, a slow test looks like a non-terminating mutant. 
 
 ### 2026-12-02 · orchestrator · created
 - Filed from the owner-delegated agent panel's decision, 2026-12-02 (wf_50afc3f3-c64), plan change "NEW T-P2-98"; record D-15.
+
+### 2026-12-11T11:30Z · wf45-impl-T-P2-98 · claimed → in-progress
+- §6.3 scope amendment: `stryker.config.gate.mjs` (fullDenominatorScore gains an `unconfirmedKills` option, so a mutant still killed only by a known-flaky test after the re-run scores undetected without rewriting the stored merged report) and `tests/mutation-ledger.test.ts` (its `VERIFY_CLAUSES` pin gains the new `timeouts` clause). No claimed, in-progress or review task lists either path (checked 2026-12-11: T-P2-97, T-P2-100, T-P2-108, T-P2-114, T-P2-66 are todo). `vitest.config.ts` changes only by a `SPAWNING_TESTS` entry (PROTOCOL §8: no touch).
