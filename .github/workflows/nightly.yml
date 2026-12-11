@@ -1,0 +1,224 @@
+# Nightly CI (T-P4-08, ADR-EL-014, TSL-S3; human gate H-10, resolved: the orchestrator pushes and enables it).
+#
+# One run per night, four jobs and a record row:
+#   drt               `ts-lean drt --profile nightly` (>= 10^6 cases over the whole corpus, Node vs the Lean oracle),
+#                     seeded by the night's UTC date so each night covers new cases and any night can be replayed;
+#   ts-canary         scripts/ts-canary.sh against the newest typescript 7.x (RISKS R-2, T-P0-17);
+#   lean-canary       scripts/lean-canary.sh against the newest Lean release candidate (RISKS R-1, T-P1-11);
+#   mutation-liveness a liveness check of the T-P2-101 mutation runner ONLY (D-15, re-scoped 2026-12-02): it reads the
+#                     `mutation-ledger` branch and fails when the newest attestation of tsir, front or translate is older
+#                     than the staleness bound, or the branch is absent. It never runs Stryker, and its result is never
+#                     cited as a mutation score (scores come only from attestations, verified by check-step 66);
+#   record            always runs last and prints the night's row for .reports/tsl/nightly/README.md.
+# A canary or liveness `skipped`/absent result is a failure here: CI has network, so a skip means the job did not
+# measure anything. The 7-consecutive-green-nights record is kept by hand in .reports/tsl/nightly/README.md.
+
+name: nightly
+
+on:
+  schedule:
+    # 02:17 UTC: off the hour, after the European working day.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  drt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    outputs:
+      seed: ${{ steps.seed.outputs.seed }}
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install elan (Lean version manager)
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache Lean toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan/toolchains
+          key: lean-${{ hashFiles('lean-toolchain') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Seed (the night's UTC date, recorded in the report)
+        id: seed
+        run: echo "seed=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - name: DRT nightly profile
+        env:
+          SEED: ${{ steps.seed.outputs.seed }}
+        run: pnpm ts-lean drt --profile nightly --seed "$SEED" --jobs 4 --out .reports/tsl/drt-nightly
+      - name: Summary
+        id: summary
+        if: ${{ always() }}
+        run: |
+          node --input-type=module <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import { appendFileSync, existsSync, readFileSync } from "node:fs"
+          const file = ".reports/tsl/drt-nightly/nightly.json"
+          let line = "no report"
+          if (existsSync(file)) {
+            const r = JSON.parse(readFileSync(file, "utf8"))
+            const t = r.totals
+            line = `${r.verdict}: ${t.cases} cases, ${t.divergences} divergences, ${t.flaky} flaky, ${t.harness} harness, seed ${r.seed}`
+          }
+          console.log(`DRT nightly: ${line}`)
+          appendFileSync(process.env.GITHUB_OUTPUT, `summary=${line}\n`)
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: drt-nightly
+          path: .reports/tsl/drt-nightly/
+          if-no-files-found: warn
+
+  ts-canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      # Fills the pnpm store, which the canary's temp worktree installs from offline.
+      - run: pnpm install --frozen-lockfile
+      - name: TypeScript 7.x canary
+        run: |
+          set -o pipefail
+          sh scripts/ts-canary.sh 2>&1 | tee ts-canary.log
+          if grep -q skipped ts-canary.log; then echo "ts-canary: skipped in CI: nothing was measured"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: ts-canary
+          path: ts-canary.log
+          if-no-files-found: warn
+
+  lean-canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install elan (Lean version manager)
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Lean candidate-toolchain canary
+        run: |
+          set -o pipefail
+          sh scripts/lean-canary.sh 2>&1 | tee lean-canary.log
+          if grep -q skipped lean-canary.log; then echo "lean-canary: skipped in CI: nothing was measured"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: lean-canary
+          path: lean-canary.log
+          if-no-files-found: warn
+
+  mutation-liveness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      # The ledger and runner modules import typescript (scripts/mutation-incremental.mjs).
+      - run: pnpm install --frozen-lockfile
+      # The whole ledger history: the newest attestation of a package is found by the ledger commit that added it.
+      # A missing branch is not an error here: the liveness step reports it (the runner has posted nothing).
+      - name: Fetch the mutation-ledger branch
+        run: |
+          git fetch --no-tags origin +refs/heads/mutation-ledger:refs/heads/mutation-ledger || echo "mutation-ledger: not on origin"
+      # Reads only manifest dates; verification of the evidence is check-step 66's, enforcement T-P2-108's. The bound is
+      # STALE_DAYS of scripts/mutation-runner.mjs (D-15 decision 12's 7-day target) until T-P2-108 binds one.
+      - name: Runner liveness (newest attestation of tsir, front and translate within the bound)
+        id: liveness
+        run: |
+          node --input-type=module <<'EOF'
+          import { execFileSync } from "node:child_process"
+          import { appendFileSync } from "node:fs"
+          import { LEDGER_BRANCH, LEDGER_REF, latestAttestations, ledgerHead } from "./scripts/mutation-ledger.mjs"
+          import { STALE_DAYS, ageInDays } from "./scripts/mutation-runner.mjs"
+          import { PACKAGES } from "./stryker.config.gate.mjs"
+          const root = process.env.TSL_LEDGER_ROOT || process.cwd()
+          const now = new Date()
+          const lines = []
+          let failed = false
+          if (ledgerHead(root) === null) {
+            lines.push(`liveness: FAIL: no ${LEDGER_BRANCH} branch: the mutation runner has posted nothing`)
+            failed = true
+          } else {
+            const latest = latestAttestations(root)
+            for (const pkg of PACKAGES) {
+              const entry = latest.get(pkg)
+              if (entry === undefined) {
+                lines.push(`${pkg}: MISSING: no attestation on ${LEDGER_BRANCH}`)
+                failed = true
+                continue
+              }
+              const commit = entry.dir.split("/")[2].slice(0, 12)
+              let date
+              try {
+                date = JSON.parse(execFileSync("git", ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`], { cwd: root, encoding: "utf8" })).date
+              } catch (error) {
+                date = undefined
+              }
+              if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+                lines.push(`${pkg}: UNREADABLE: the manifest of ${commit} has no YYYY-MM-DD date`)
+                failed = true
+                continue
+              }
+              const age = ageInDays(date, now)
+              if (age > STALE_DAYS) {
+                lines.push(`${pkg}: STALE: newest attestation ${commit} of ${date} is ${age} days old (> ${STALE_DAYS})`)
+                failed = true
+              } else {
+                lines.push(`${pkg}: ok: newest attestation ${commit} of ${date} is ${age} days old (<= ${STALE_DAYS})`)
+              }
+            }
+            lines.push(failed ? "liveness: FAIL: the mutation runner is not keeping its attestations fresh" : "liveness: PASS")
+          }
+          for (const line of lines) console.log(line)
+          if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Mutation runner liveness\n\n${lines.map((line) => `- ${line}`).join("\n")}\n`)
+          process.exit(failed ? 1 : 0)
+          EOF
+
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [drt, ts-canary, lean-canary, mutation-liveness]
+    if: ${{ always() }}
+    steps:
+      - name: The night's row for .reports/tsl/nightly/README.md
+        env:
+          DRT: ${{ needs.drt.result }}
+          DRT_SUMMARY: ${{ needs.drt.outputs.summary }}
+          TS_CANARY: ${{ needs.ts-canary.result }}
+          LEAN_CANARY: ${{ needs.lean-canary.result }}
+          LIVENESS: ${{ needs.mutation-liveness.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          verdict=green
+          for result in "$DRT" "$TS_CANARY" "$LEAN_CANARY" "$LIVENESS"; do
+            [ "$result" = success ] || verdict=red
+          done
+          row="| $(date -u +%Y-%m-%d) | [$RUN_ID]($RUN_URL) | \`${SHA:0:12}\` | $DRT (${DRT_SUMMARY:-no report}) | $TS_CANARY | $LEAN_CANARY | $LIVENESS | **$verdict** |"
+          echo "$row"
+          printf '### Record row\n\n```\n%s\n```\n' "$row" >> "$GITHUB_STEP_SUMMARY"

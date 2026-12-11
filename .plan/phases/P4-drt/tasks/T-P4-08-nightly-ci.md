@@ -13,6 +13,7 @@ human_gate: H-10
 touches:
   - ".github/workflows/nightly.yml"
   - ".reports/tsl/nightly/README.md"
+  - "tests/nightly-workflow.test.ts"
 kpis: [TSL-S3]
 adrs: [ADR-EL-014]
 evidence: []

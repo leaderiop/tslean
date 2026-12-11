@@ -1,0 +1,200 @@
+/**
+ * T-P4-08: the scheduled workflow `.github/workflows/nightly.yml` (DRT nightly profile, the TypeScript and Lean
+ * canaries, the mutation-runner liveness check, a per-night record row).
+ *
+ * The workflow cannot run here (only GitHub schedules it, H-10), so this file checks what can be checked offline:
+ *   - the YAML parses and has the shape the record page (.reports/tsl/nightly/README.md) relies on;
+ *   - the mutation job is a liveness check of the T-P2-101 runner ONLY (D-15, re-scope of 2026-12-02): it fetches the
+ *     `mutation-ledger` branch and never runs Stryker or step 65's `TSL_MUTATION` modes;
+ *   - the liveness step's own script, extracted from the YAML and run as bash against fixture ledgers, fails on a
+ *     ledger whose newest attestation of tsir, front or translate is past the staleness bound (STALE_DAYS of
+ *     scripts/mutation-runner.mjs until T-P2-108 binds one), on a package with no attestation and on a missing ledger
+ *     branch, and passes on a fresh ledger.
+ */
+import { spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import yaml from "js-yaml"
+import { afterEach, describe, expect, it } from "vitest"
+import { STALE_DAYS } from "../scripts/mutation-runner.mjs"
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const WORKFLOW = path.join(REPO, ".github/workflows/nightly.yml")
+
+type Step = { id?: string; name?: string; run?: string; uses?: string; with?: Record<string, unknown>; env?: Record<string, string>; if?: string }
+type Job = { "runs-on": string; needs?: string[]; if?: string; "timeout-minutes"?: number; steps: Step[]; outputs?: Record<string, string> }
+type Workflow = { name: string; on: Record<string, unknown>; permissions?: Record<string, string>; jobs: Record<string, Job> }
+
+const workflow = (): Workflow => yaml.load(readFileSync(WORKFLOW, "utf8")) as Workflow
+const runText = (job: Job): string => job.steps.map((step) => `${step.run ?? ""}\n${step.uses ?? ""}\n${JSON.stringify(step.with ?? {})}\n${JSON.stringify(step.env ?? {})}`).join("\n")
+
+describe("nightly.yml: shape", () => {
+  it("parses, runs on a schedule and on demand, with read-only permissions", () => {
+    const wf = workflow()
+    expect(wf.name).toBe("nightly")
+    expect(Object.keys(wf.on).sort()).toEqual(["schedule", "workflow_dispatch"])
+    const schedule = wf.on.schedule as Array<{ cron: string }>
+    expect(schedule).toHaveLength(1)
+    expect(schedule[0].cron.split(" ")).toHaveLength(5)
+    expect(wf.permissions).toEqual({ contents: "read" })
+    expect(Object.keys(wf.jobs).sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "record", "ts-canary"])
+    for (const [name, job] of Object.entries(wf.jobs)) expect(job["timeout-minutes"], `${name} has no timeout`).toBeTypeOf("number")
+  })
+
+  it("the DRT job runs the nightly profile (>= 10^6 cases, TSL-S3) with a recorded seed and uploads its report", () => {
+    const job = workflow().jobs.drt
+    const text = runText(job)
+    expect(text).toMatch(/pnpm ts-lean drt --profile nightly\b/)
+    expect(text).toMatch(/--seed "?\$SEED"?/)
+    expect(text).toMatch(/actions\/upload-artifact@/)
+    expect(text).not.toMatch(/--cases|--only/)
+  })
+
+  it("each canary job runs its script and fails on a `skipped` result (network is expected in CI)", () => {
+    const jobs = workflow().jobs
+    expect(runText(jobs["ts-canary"])).toMatch(/sh scripts\/ts-canary\.sh\b/)
+    expect(runText(jobs["lean-canary"])).toMatch(/sh scripts\/lean-canary\.sh\b/)
+    for (const name of ["ts-canary", "lean-canary"]) expect(runText(jobs[name]), name).toMatch(/grep -q skipped/)
+  })
+
+  it("the record job runs after every other job, also when one failed", () => {
+    const job = workflow().jobs.record
+    expect([...(job.needs ?? [])].sort()).toEqual(["drt", "lean-canary", "mutation-liveness", "ts-canary"])
+    expect(job.if).toBe("${{ always() }}")
+  })
+})
+
+describe("nightly.yml: the mutation job is a runner liveness check only (D-15)", () => {
+  it("fetches mutation-ledger and never runs Stryker or step 65's TSL_MUTATION modes", () => {
+    const job = workflow().jobs["mutation-liveness"]
+    const text = runText(job)
+    expect(text).toMatch(/git fetch --no-tags origin \+refs\/heads\/mutation-ledger:refs\/heads\/mutation-ledger/)
+    // No Stryker entry point: the CLI, the core API, the ledger's run/attest functions, the runner's run command,
+    // step 65's modes or the check runner.
+    expect(text).not.toMatch(/stryker run|npx stryker|@stryker-mutator|coldRun|attest\b|mutation-runner\.mjs run|enumerate|TSL_MUTATION|65-mutation|run-check/i)
+    expect(job.steps.filter((step) => step.id === "liveness")).toHaveLength(1)
+  })
+
+  it("the liveness script imports only read-only ledger helpers, the bound and the package list", () => {
+    const run = workflow().jobs["mutation-liveness"].steps.find((step) => step.id === "liveness")?.run ?? ""
+    const imported = [...run.matchAll(/^\s*import \{([^}]*)\} from "([^"]+)"/gm)].flatMap(([, names, from]) => names.split(",").map((name) => `${from}#${name.trim()}`)).sort()
+    expect(imported).toEqual(
+      [
+        "node:child_process#execFileSync",
+        "node:fs#appendFileSync",
+        "./scripts/mutation-ledger.mjs#LEDGER_BRANCH",
+        "./scripts/mutation-ledger.mjs#LEDGER_REF",
+        "./scripts/mutation-ledger.mjs#latestAttestations",
+        "./scripts/mutation-ledger.mjs#ledgerHead",
+        "./scripts/mutation-runner.mjs#STALE_DAYS",
+        "./scripts/mutation-runner.mjs#ageInDays",
+        "./stryker.config.gate.mjs#PACKAGES",
+      ].sort(),
+    )
+    // The one process it starts reads a manifest blob.
+    expect([...run.matchAll(/execFileSync\("git", \["([a-z-]+)"/g)].map(([, sub]) => sub)).toEqual(["show"])
+  })
+})
+
+/** A UTC date `days` before today, as the runner's manifests spell it (YYYY-MM-DD). */
+const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+
+const git = (cwd: string, args: string[]): string => {
+  const result = spawnSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" })
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`)
+  return result.stdout
+}
+
+const temps: string[] = []
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/**
+ * A fixture repository whose `mutation-ledger` branch holds one commit per attestation, in the given order (the last is
+ * the newest), each adding attestations/<pkg>/<commit>/<hash>/manifest.json with the given date. `ledger: false` makes
+ * a repository with no ledger branch.
+ */
+function fixtureLedger(attestations: Array<{ pkg: string; date: string }>, { ledger = true } = {}): string {
+  const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-ledger-"))
+  temps.push(dir)
+  git(dir, ["init", "-q", "-b", ledger ? "mutation-ledger" : "main"])
+  writeFileSync(path.join(dir, "README"), "fixture\n")
+  git(dir, ["add", "README"])
+  git(dir, ["commit", "-q", "-m", "created"])
+  attestations.forEach(({ pkg, date }, index) => {
+    const commit = (index + 1).toString(16).padStart(40, "a")
+    const hash = (index + 1).toString(16).padStart(64, "b")
+    const at = path.join(dir, "attestations", pkg, commit, hash)
+    mkdirSync(at, { recursive: true })
+    writeFileSync(path.join(at, "manifest.json"), `${JSON.stringify({ format: "tsl-mutation-attestation/1", package: pkg, commit, date, inputHash: hash, profile: "audit" }, null, 2)}\n`)
+    git(dir, ["add", "attestations"])
+    git(dir, ["commit", "-q", "-m", `attest ${pkg}`])
+  })
+  return dir
+}
+
+/** Runs the liveness step's own `run` script (extracted from the YAML) as GitHub would, against `ledgerRoot`. */
+function liveness(ledgerRoot: string): { status: number | null; out: string } {
+  const step = workflow().jobs["mutation-liveness"].steps.find((candidate) => candidate.id === "liveness")
+  if (step?.run === undefined) throw new Error("no liveness step")
+  const env: NodeJS.ProcessEnv = { ...process.env, TSL_LEDGER_ROOT: ledgerRoot, ...step.env }
+  delete env.GITHUB_STEP_SUMMARY
+  const result = spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { cwd: REPO, env, encoding: "utf8" })
+  return { status: result.status, out: `${result.stdout}${result.stderr}` }
+}
+
+const fresh = (days = 0) => [
+  { pkg: "tsir", date: daysAgo(days) },
+  { pkg: "front", date: daysAgo(days) },
+  { pkg: "translate", date: daysAgo(days) },
+]
+
+describe("nightly.yml: the liveness step against fixture ledgers", () => {
+  it("passes when the newest attestation of tsir, front and translate is within the bound", () => {
+    const { status, out } = liveness(fixtureLedger(fresh()))
+    expect(out).toMatch(/liveness: PASS/)
+    expect(status).toBe(0)
+  })
+
+  it("fails on a ledger whose newest attestation of one package is past the bound, and names it", () => {
+    const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: daysAgo(STALE_DAYS + 30) }]))
+    expect(status).toBe(1)
+    expect(out).toMatch(new RegExp(`translate: STALE: newest attestation [0-9a-f]{12} of ${daysAgo(STALE_DAYS + 30)} is ${STALE_DAYS + 30} days old \\(> ${STALE_DAYS}\\)`))
+    expect(out).toMatch(/tsir: ok/)
+    expect(out).toMatch(/liveness: FAIL/)
+  })
+
+  it("the bound is inclusive: STALE_DAYS old passes, STALE_DAYS + 1 fails (the runner's staleRequest rule)", () => {
+    expect(liveness(fixtureLedger(fresh(STALE_DAYS))).status).toBe(0)
+    expect(liveness(fixtureLedger(fresh(STALE_DAYS + 1))).status).toBe(1)
+  })
+
+  it("reads the NEWEST attestation of a package: a stale one followed by a fresh one passes, the reverse fails", () => {
+    const old = { pkg: "front", date: daysAgo(STALE_DAYS + 10) }
+    expect(liveness(fixtureLedger([old, ...fresh()])).status).toBe(0)
+    const { status, out } = liveness(fixtureLedger([...fresh(), old]))
+    expect(status).toBe(1)
+    expect(out).toMatch(/front: STALE/)
+  })
+
+  it("fails on a package that has no attestation at all", () => {
+    const { status, out } = liveness(fixtureLedger(fresh().slice(0, 2)))
+    expect(status).toBe(1)
+    expect(out).toMatch(/translate: MISSING: no attestation on mutation-ledger/)
+  })
+
+  it("fails when the ledger branch does not exist (the runner has posted nothing)", () => {
+    const { status, out } = liveness(fixtureLedger([], { ledger: false }))
+    expect(status).toBe(1)
+    expect(out).toMatch(/no mutation-ledger branch/)
+  })
+
+  it("fails on a manifest whose date is not YYYY-MM-DD", () => {
+    const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: "yesterday" }]))
+    expect(status).toBe(1)
+    expect(out).toMatch(/translate: UNREADABLE/)
+  })
+})
