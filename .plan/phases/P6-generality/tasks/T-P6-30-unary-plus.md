@@ -139,3 +139,18 @@ ccr: CCR-EL-291
 - Pre-review gate: `npx vitest run packages/front` → exit 0, 124 files, 7790 passed (was 7789, +1). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `… --step 88-census-generality-fresh` → exit 0 (unaffected: the fixture is not in a census corpus). Translate untouched by this fix (no re-run). `npx vitest run tests/check-fixture-types.test.ts` → 6 passed.
 - Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (645 tasks valid, 1 warning: stale tracker, by design on a branch); `node scripts/tsl-census.mjs --corpus generality --check` → 0.
 - `pnpm check` exits 0: deferred to §9 step 5. Load 6–8 throughout, no flakes.
+
+### 2026-12-11T11:20Z · wf43-rev-T-P6-30 · review (approved (train))
+- Re-review of head fb67f40c (F1 fix). Branch already on main 8d5300d3 (merge-base = main tip, no rebase needed). Diff of the fix: only `packages/front/test/fixtures/unary-plus/input.ts` (+2 rows) and `packages/front/test/unary-plus.test.ts` (+1 test, two line filters), inside touches; `expr.ts` unchanged; tracker diff on the branch empty.
+- F1 verified: the new test asserts outcomes `TSL-E214` / `TSL-E208`, exactly one diagnostic each at the operand (32:51 width 2, 33:47 width 3), and no `TSL-E241`. The narrowed line filters of the two older refusal tests keep their original rows.
+- Acceptance re-run: `npx vitest run packages/front/test/unary-plus.test.ts packages/translate/test/unary-plus.test.ts packages/front/test/switch-negative-label.test.ts packages/front/test/numeric-literal-range.test.ts tests/vitest-projects.test.ts tests/check-fixture-types.test.ts` → 6 files, 46 passed; census `--check` → 0; `check-registries && check-links && check-ccr` → 0 (287 registered, 287 cited).
+- Reviewer mutations (finding-specific, independent):
+  - R4 drop `if (isDiagnostic(operand)) return operand` in the `PlusToken` branch → killed ("an operand refused by its own lowering keeps that refusal…", 1 failed / 8 passed)
+  - R7 that guard re-refuses at the `+` (`return refuseExpr(ctx, "TSL-E214", node, "unary plus")`) → killed (same test: located at the operand, reported once)
+  - source restored, `git status` clean.
+- Reviewer duty R4: the only listed regenerated artifact is `.reports/tsl/census/generality/**`; `node scripts/tsl-census.mjs --corpus generality --check` → 0 on the final tree (main unmoved, nothing to regenerate).
+- Pre-merge gate (final tree fb67f40c + this entry): `npx vitest run packages/front` → 0, 124 files, 7790 passed; `npx vitest run packages/translate` → 0, 162 files, 3112 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time → 0 each for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (645 valid, stale-tracker warning by design on a branch). Load 3-13, no flakes.
+- `pnpm check` exits 0: left to the merge train (§9.1), which ticks it. baseline-only: n/a (no full run by the reviewer).
+- Verdict: approved (train)
+train: ready
