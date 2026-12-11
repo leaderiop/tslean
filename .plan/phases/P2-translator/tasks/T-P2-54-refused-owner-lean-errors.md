@@ -3,7 +3,7 @@ id: T-P2-54
 title: "Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P2-54
 claimed_at: 2026-12-11T11:59:38Z
 size: M
