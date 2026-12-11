@@ -3,7 +3,7 @@ id: T-P2-86
 title: "Translate Stryker raise, expr.ts slice s04: `emitExprInner` arms `call` up to `spreadUpdate` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf40-impl-T-P2-86
 claimed_at: 2026-12-03T06:52:09Z
 size: M
@@ -102,3 +102,14 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
   - [ ] Reword line 8 of `packages/translate/test/mutation-expr-s04.test.ts` so the file contains no match of `CHILD_PROCESS_API` (e.g. "through the front end start `tsc --api`"; do not use `spawn`, `child_process`, `execFile`, `execSync`, `execa`). Do NOT add the file to SPAWNING_TESTS: it spawns nothing, and the spawning project is excluded from the Stryker run, which would lose every kill. Reviewer check: with that one-word change applied locally, `npx vitest run tests/vitest-projects.test.ts` → 7 passed (reverted afterwards).
   - [ ] Add `npx vitest run tests/vitest-projects.test.ts` to the pre-review gate evidence. A comment-only change does not move Stryker's score (comments are not mutated and the tests are unchanged), so no new cold run is needed if the diff is that line alone; state it in the handoff and keep the 94.25 evidence (the report's testFiles source will then differ from the head in that one comment line only; cite the diff).
 - baseline-only: n/a (no full gate run; bounced at step 4).
+
+### 2026-12-11T02:35Z · wf44-impl-T-P2-86 · in-progress → review
+- Findings addressed:
+  - [x] Line 8 of `packages/translate/test/mutation-expr-s04.test.ts` reworded "front end spawn `tsc --api`" → "front end start `tsc --api`". `grep -nE 'spawn|child_process|execFile|execSync|execa'` on the file → no match. Not added to SPAWNING_TESTS (the file spawns nothing; the spawning project is outside the Stryker run).
+  - [x] `npx vitest run tests/vitest-projects.test.ts` → exit 0, 7 passed (was 1 failed, rule (d)).
+- Pre-review gate: `npx vitest run packages/translate` → exit 0, 152 files, 2889 passed (load ~11). No check-step input changes (test-only diff).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0 (645 valid, stale-tracker warning only, by design on a branch).
+- Mutation evidence kept, no new cold run: the change is one doc-comment line; comments are not mutated and no test changed, so the score cannot move. `diff <(cold2.json testFiles["packages/translate/test/mutation-expr-s04.test.ts"].source) packages/translate/test/mutation-expr-s04.test.ts` → exactly one differing line (8c8, `spawn` → `start`); `expr.ts` and the other 132 testFiles sources are unchanged since 7f59c255. The 94.25 standard / 94.25 strict cold run at 7f59c255 (`.tmp/cold2.json`) stands.
+- Implementer mutations: none new (no guard, branch or test logic changed).
+- `pnpm check` exits 0 → deferred to §9 step 5.
+- Next: reviewer §9 re-review (steps 1-4 on the one-line diff), then pre-merge gate and train.

@@ -5,7 +5,7 @@ import { C, COUNTER, NUM as B_NUM, REL, STR as B_STR, TYPES as BACKWARD_TYPES, a
 import { moduleOf, translateOne } from "./support/translate-one.ts"
 
 /** In-process coverage of `emitExprInner`'s arms `call`, `libCall`, `extCall` and `object` (`src/expr.ts`, slice s04 of the
- * Stryker raise, T-P2-86). The tests that reach these arms through the front end spawn `tsc --api` and are left out of the
+ * Stryker raise, T-P2-86). The tests that reach these arms through the front end start `tsc --api` and are left out of the
  * mutation run (`stryker.config.vitest.mjs`); this file states each rule on hand-built TSIR:
  * - a call of a backward callee evaluates its arguments first (JavaScript order), then settles the call (T-OUT-03);
  * - a library call is its facade row applied to the receiver and the arguments (T-BLT-07); tuple elements under `flat` and
