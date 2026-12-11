@@ -38,6 +38,8 @@ touches:
   - "spec/components/004-source-maps.md"
   - "spec/README.md"
   - ".reports/tsl/drt/pr.json"
+  - "packages/translate/test/constant-initialiser-16.test.ts"
+  - ".reports/tsl/verify/report.json"
 kpis: []
 adrs: [ADR-EL-005]
 evidence: []
@@ -109,3 +111,6 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
 
 ### 2026-12-11T16:33Z · wf43-impl-T-P0-27 · in-progress (plan amendment, PROTOCOL §6.3)
 - Touches amended (8 paths). The deliverable "sourcemap.ts uses the TSIR span for types and drops the manifest `typeSpans` side channel" reaches past `sourcemap.ts`: the type's TSIR span travels on its translation outcome like a function's (`packages/translate/src/translation.ts`, one key on the type outcome), `FrontFacts` loses `typeSpans`, so its one production caller (`packages/cli/src/corpus.ts`, `leanCorpusTranslation`, which now takes `Pick<GoldenManifest, "refused">`) and the tests that pass `{ refused: [], typeSpans: [] }` literals (`packages/translate/test/{mutation-names-sourcemap,constant-line-sites,program}.test.ts`, `packages/cli/test/{cast-assumption-report,cross-module-ref}.test.ts`, `packages/cli/test/support/drt-post-state-program.ts`) change by that key only (`mutation-names-sourcemap.test.ts` also restates the type rules). The manifest's `typeSpans` stay (TSL-C3 reads them, `tsl-c3.ts`).
+
+### 2026-12-11T17:00Z · wf43-impl-T-P0-27 · in-progress (plan amendment, PROTOCOL §6.3)
+- Touches amended (2 paths). `packages/translate/test/constant-initialiser-16.test.ts` decodes a freshly extracted module as a `tsir/0.5` and a `tsir/0.4` document; the module now carries type declaration spans, which those versions refuse, so the test strips them first (its subject, `hoisted`, is unchanged). `.reports/tsl/verify/report.json` is regenerated with the digest, as every TSIR spelling change has done (T-P6-14, T-P6-08): the `tsir/0.10` spelling and the module TSIR hashes change, the claims part is identical.
