@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 75 |
-| `claimed` | 5 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 301 |
+| `done` | 302 |
 | `dropped` | 6 |
 | **total** | **387** |
 
@@ -260,7 +260,7 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-85](phases/P2-translator/tasks/T-P2-85-stryker-translate-expr-s03.md) | Translate Stryker raise, expr.ts slice s03: `emitExprInner` arms `logic` up to `call` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `done` | wf40-impl-T-P2-85 |
 | [T-P2-86](phases/P2-translator/tasks/T-P2-86-stryker-translate-expr-s04.md) | Translate Stryker raise, expr.ts slice s04: `emitExprInner` arms `call` up to `spreadUpdate` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf40-impl-T-P2-86 |
 | [T-P2-87](phases/P2-translator/tasks/T-P2-87-stryker-translate-expr-s05.md) | Translate Stryker raise, expr.ts slice s05: `emitExprInner` arms from `spreadUpdate` to its end ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf40-impl-T-P2-87 |
-| [T-P2-88](phases/P2-translator/tasks/T-P2-88-stryker-translate-expr-s06.md) | Translate Stryker raise, expr.ts slice s06: record and spread helpers (`RecordDecl` … `truthiness`) ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `claimed` | wf40-impl-T-P2-88 |
+| [T-P2-88](phases/P2-translator/tasks/T-P2-88-stryker-translate-expr-s06.md) | Translate Stryker raise, expr.ts slice s06: record and spread helpers (`RecordDecl` … `truthiness`) ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `done` | wf40-impl-T-P2-88 |
 | [T-P2-89](phases/P2-translator/tasks/T-P2-89-stryker-translate-expr-s07.md) | Translate Stryker raise, expr.ts slice s07: `thunkList` … `stringPart` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `todo` | — |
 | [T-P2-90](phases/P2-translator/tasks/T-P2-90-stryker-translate-expr-s08.md) | Translate Stryker raise, expr.ts slice s08: `assertNoNestedOption` … before `typeTestDecision` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `todo` | — |
 | [T-P2-91](phases/P2-translator/tasks/T-P2-91-stryker-translate-expr-s09.md) | Translate Stryker raise, expr.ts slice s09: `typeTestDecision`, `typeofUnionEquality` … before `emitOptionalChainCall` ≥ 80 (strict full-denominator, cold run) | translate | M |  | T-P2-72, T-P2-95 |  | `todo` | — |
