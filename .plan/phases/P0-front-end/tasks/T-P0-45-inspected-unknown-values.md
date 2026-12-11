@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -552,3 +552,69 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - Flakes: none. Load stayed between 3 and 10 throughout.
 - Deviations: none new. (1) to (6) of the first entry stand, and follow-ups T-P0-76/77/78 are filed.
 - Next: the reviewer repeats steps 1–4 for this diff, the F8 mutation (exemption removed) and M1, then the pre-merge gate (merge train). On a rebase, R4 regenerates `qadi.json` (fresh at `1b677a36`).
+
+### 2026-12-11T23:09Z · wf47-rev-T-P0-45 · review → in-progress (changes requested, round 4)
+- Reviewed: branch `tsl/T-P0-45-inspected-unknown` at `13ed8a07` (already on `main` `1b677a36`). The merge train is named in the prompt. This is not a solo exception: the `vitest.config.ts` hunk only adds `SPAWNING_TESTS` entries, and the priority is `normal`. No rebase and no pre-merge gate, because the outcome is not approve.
+- §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. All 85 changed files are inside `touches`. The F8 diff matches round 3's fix request: an inspection operand keeps the carrier, a value read at a union of kinds or at a typed array is refused, the message is reworded, and the spec 008 row and its Change History are updated.
+- Acceptance re-run:
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts packages/translate/test/unknown-inspection.test.ts packages/drt/test/unknown-carrier.test.ts tests/vitest-projects.test.ts` → exit 0, 86 passed.
+  - `lake build TsLean.Tests TsLeanCorpus` → exit 0.
+  - `check-lean-axioms.mjs TsLeanCorpus` and `check-lean-axioms.mjs TsLean` → both clean.
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical.
+  - `gen-corpus-lean.mjs --check` → 142 byte-identical.
+  - Spec checks (`check-registries`, `check-links`, `check-ccr`) → exit 0.
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0.
+  - `check-front-hygiene` → ok.
+  - `check-plan.mjs` → exit 0: 650 valid, and the only warnings are the 2 trackers that are stale on a branch.
+- Reviewer mutations of `inspectionOperand` and `unknownReadType` (front `unknown-inspection.test.ts`):
+  - Killed:
+    - R1, the exemption returns `false`: 12 tests.
+    - R2, the `typeof` arm → `false`: `strOrNumLen`, `snKind`, `snParen`, `numListKind`, `dateListKind`, and the read-type test.
+    - R3, any contextual type is exempt: `refused.ts#snPass`, `#snRet`.
+    - R4, the parenthesis walk is disabled: `snParen`.
+    - R5, the mapped typed-array exemption is removed: `numListKind`.
+    - R6, the checker typed-array exemption is removed: `dateListKind`.
+    - R7, the nil test is `null` only: `snUndef`.
+    - R9 (= M1), the union refusal is off: the 9 `refused.ts` union rows.
+  - Translator check: `isNull`/`isUndef` swapped at `translate/src/expr.ts:547` → killed by translate "every row agrees with Node". The `strOrNull` and `snUndef` guards fail in Lean, so the new rows run.
+  - **Survivor R8:** `!==` dropped from the operator test (`if (operator !== EqualsEqualsEqualsToken) return false`). All 73 front tests pass, and no fixture row has `!==` on a union-narrowed or typed-array-narrowed read. The implementer's "`===`/`!==` operator check dropped → `snNullish`" removes the whole test, which is a different mutation.
+- Independent probe: an untracked fixture and test under `packages/front/test/fixtures/zz-rev-f8` and `packages/translate/test/zz-rev-f8.test.ts`, extracted, translated and elaborated by the real Lean compiler, then deleted. The worktree is clean.
+  - Sound:
+    - `JSON.stringify(v)` → E101.
+    - `id(v)` at an inferred `T` → E101.
+    - `id<unknown>(v)` → extracted, elaborates.
+    - `Object.is(v, null)` → E207.
+    - `xs.push(v)` → E313.
+    - `s.has(v)` on `Set<unknown>` → E101.
+    - `typeof (b ? v : 1)` → E101.
+    - A return of a `v is number[]` read at `unknown`, and a pass of it to an `unknown` parameter → extracted, elaborates.
+    - `v !== undefined` at a union narrowing → extracted, elaborates.
+  - **Ill-typed Lean:** see F9.
+- baseline-only: n/a (no full gate, because the outcome is not approve).
+- Findings (checklist):
+  - [ ] **F9 (front/translator disagreement, F1/F4 class: an extracted declaration whose Lean does not elaborate).** The front end admits `v === x` / `v !== x` of the carrier whenever `x`'s TYPE is `null` or `undefined`:
+    - `unknown-uses.ts` `isNil` (line 142) tests `e.type.k`, though its doc says "a nil constant".
+    - F8's `inspectionOperand` uses the same type test (`facts.has("null") || facts.has("undefined")`).
+    - The translator's `eq` case decides by a CONSTANT (`nilConstKind`, `translate/src/expr.ts:1774`: the `null` literal or the `undefined` libConst). A non-constant nil operand therefore falls through, and the emission compares `TsLean.Unknown` with `Unit`: Lean `Type mismatch … has type Unit but is expected to have type Unknown`.
+    - Reproduced (each extracted, each fails `lean` with status 1):
+      ```ts
+      export const nullVarPlain = (v: unknown, w: unknown): boolean => (w === null ? v === w : false)
+      export const nullParam = (v: unknown, n: null): boolean => v === n
+      export const undefParam = (v: unknown, u: undefined): boolean => v !== u
+      const NIL = null
+      export const nullConst = (v: unknown): boolean => v === NIL
+      export const optCmp = (v: unknown, o: string | undefined): boolean => (o === undefined ? v === o : false)
+      // F8 extends it to a union-narrowed read:
+      const isSN = (v: unknown): v is string | number => typeof v === "string" || typeof v === "number"
+      export const nullVar = (v: unknown, w: unknown): boolean => (isSN(v) && w === null ? v === w : false)
+      ```
+    - The flaw predates F8 (round 1), but it is this task's: `main` refuses every `unknown`. One such declaration breaks its module's `lake build TsLeanCorpus`, which is the F1 class.
+    - Fix, either way:
+      - (a) make the front end's nil test syntactic, in both `isNil` and `inspectionOperand`: the `null` keyword, the `undefined` identifier (the forms `nilConstKind` accepts), and parentheses. Every other `===` of the carrier stays refused, as identity (E303) or E101.
+      - (b) or teach the translator's `eq` case that an operand whose type is `null`/`undefined`/`void` is a nil, emitting `isNull`/`isUndef` of the carrier after the other side's bindings.
+    - Either way, add these shapes as rows: negative rows for (a); Node-vs-Lean rows over `VALUES` for (b).
+  - [ ] **F10 (untested branch of the F8 exemption).** Survivor R8 above: the `!==` arm of `inspectionOperand`'s operator test is reached by no test.
+    - Fix: add a positive row with `v !== null` and a positive row with `v !== undefined` on a union-narrowed read. For example: `export const snNotNull = (v: unknown): boolean => (isStrOrNum(v) ? v !== null : false)`.
+    - Put the rows in `input.ts`, the front positive list, the read-type test, and the translate `RESULTS`/`ROWS`, so R8 is killed in front and checked against Node in Lean.
+- Next: fix F9 and F10 with tests. The next review repeats steps 1–4 for the new diff, R8, an F9 mutation and the F8 mutations R1–R7, then the pre-merge gate (merge train). On a rebase, R4 has `qadi.json` as its regenerated file; re-check `JsonHazard.ts#rebuildJson` if the nil test changes.
