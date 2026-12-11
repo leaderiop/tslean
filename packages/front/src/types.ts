@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import { spanOf } from "./span.ts"
 import type { Diagnostic } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, declEdges, declarationGroups, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, declEdges, declarationGroups, idName, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
@@ -31,6 +31,7 @@ import { cookQuotedLiteral, exactLiteralText } from "./lower/literal-text.ts"
 import { dataClassOf, dataClassOfType, mapEffectType, registerDataClassRecord, serviceTable } from "./adapters/effect.ts"
 import { isEsLibraryPath } from "./origin.ts"
 import { accessorRefusal } from "./ownership/realm.ts"
+import { encodeTypeInstance } from "./mono.ts"
 
 /** A checker type: the adapter's `TypeRef` (kept under its old name for the
  * unmigrated `lower/expr.ts`, `call-flows.ts`, `effect.ts` and `mono.ts`). */
@@ -270,6 +271,15 @@ class TypeMapCaches {
   /** Checker type ids of the object types being expanded in place right now
    * (recursion guard of `mapObject`). */
   readonly expanding: Set<number> = new JournaledSet<number>(this.#journal)
+  /** The instantiations of a generic interface being expanded in place right now (T-P0-31): checker type id → the
+   * generic's symbol id and the instantiation's type arguments. Read to refuse polymorphic recursion. */
+  readonly expandingInstances: Map<number, GenericInstance> = new JournaledMap<number, GenericInstance>(this.#journal)
+  /** The declaration chosen for an instantiation of a generic interface that re-entered itself while it was being
+   * expanded (T-P0-31): checker type id → the instantiation's declaration id, registered when the outer expansion ends. */
+  readonly recursiveInstances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
+  /** The registered declarations of recursive generic instantiations (T-P0-31): checker type id → declaration id, so a
+   * later mention of the same instantiation is a `ref`, never a second expansion. */
+  readonly instances: Map<number, TypeId> = new JournaledMap<number, TypeId>(this.#journal)
   /** The union aliases the alias pass of `collectTypeDecls` has not mapped yet, in declaration order, each with the step
    * that maps it (T-P2-77). An anonymous object type that no collected union claims asks them (`pendingVariantRecordOf`),
    * so the record of a nested field does not depend on whether the union that has its shape as a variant is declared
@@ -2336,10 +2346,22 @@ function mapObject(
   // to refer to (a generic or anonymous recursive type: named non-generic
   // declarations resolve to a `ref` before reaching here). Expanding it
   // would only stop at the depth bound, exponentially late, so it refuses at
-  // the first re-entry (T-P0-29).
+  // the first re-entry (T-P0-29). An instantiation of a generic interface is the exception (T-P0-31): the instantiation
+  // itself becomes the declaration (`genericInstanceDeclaration`), so its re-entry is a `ref` to it.
   const expanding = caches(ctx).expanding
   const handleId = ctx.adapter.typeId(type)
+  const instance = dataClass === undefined ? genericInterfaceInstance(ctx, type) : undefined
+  if (instance !== undefined) {
+    const registered = caches(ctx).instances.get(handleId)
+    if (registered !== undefined) return { k: "ref", decl: registered }
+  }
   if (expanding.has(handleId)) {
+    if (instance !== undefined) {
+      const chosen = caches(ctx).recursiveInstances.get(handleId) ?? genericInstanceId(ctx, instance, at, depth)
+      if (isDiagnostic(chosen)) return chosen
+      caches(ctx).recursiveInstances.set(handleId, chosen)
+      return { k: "ref", decl: chosen }
+    }
     return typeDiagnostic(
       ctx,
       "TSL-E118",
@@ -2347,8 +2369,14 @@ function mapObject(
       `recursive type ${ctx.adapter.typeText(type)} has no non-generic declaration to refer to`,
     )
   }
+  if (instance !== undefined) {
+    const polymorphic = polymorphicRecursion(ctx, type, instance, at)
+    if (polymorphic !== undefined) return polymorphic
+  }
   expanding.add(handleId)
+  if (instance !== undefined) caches(ctx).expandingInstances.set(handleId, instance)
   const fields: TsirField[] = []
+  let recursive: TypeId | undefined
   try {
     for (const prop of properties) {
       if (isRealmMember(ctx.adapter, prop)) {
@@ -2366,6 +2394,17 @@ function mapObject(
     }
   } finally {
     expanding.delete(handleId)
+    if (instance !== undefined) {
+      caches(ctx).expandingInstances.delete(handleId)
+      recursive = caches(ctx).recursiveInstances.get(handleId)
+      caches(ctx).recursiveInstances.delete(handleId)
+    }
+  }
+  if (recursive !== undefined) {
+    const declared = genericInstanceDeclaration(ctx, type, recursive, fields, at)
+    if (isDiagnostic(declared)) return declared
+    caches(ctx).instances.set(handleId, recursive)
+    return { k: "ref", decl: recursive }
   }
   const key = memberKey(ctx, type)
   const record = objectRecordOf(ctx, fields, at, key === undefined ? undefined : caches(ctx).memberUnions.get(key))
@@ -2590,6 +2629,103 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
   const symbol = certain(() => ctx.adapter.typeSymbol(type))
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
   return ctx.adapter.symbolName(symbol)
+}
+
+/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and name, and the type arguments of its own
+ * type parameters in declaration order (the checker's trailing `this` argument dropped). */
+export interface GenericInstance {
+  readonly symbolId: number
+  readonly name: string
+  readonly args: readonly CheckerType[]
+}
+
+/** The generic interface `type` instantiates, or `undefined` for any other type (a non-generic interface, an anonymous
+ * object, a generic type alias: those keep their own paths). */
+function genericInterfaceInstance(ctx: TypeMapContext, type: CheckerType): GenericInstance | undefined {
+  const symbol = certain(() => ctx.adapter.typeSymbol(type))
+  if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
+  const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.InterfaceDeclaration || !isGenericDeclaration(declaration)) return undefined
+  const count = (declaration as unknown as { readonly typeParameters: readonly Node[] }).typeParameters.length
+  const args = typeArgumentsOf(ctx, type)
+  if (args === undefined || args.length < count) return undefined
+  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args: args.slice(0, count) }
+}
+
+/** The declaration id of a recursive instantiation (T-P0-31): `<generic>__<key>` in the module being mapped, the key the
+ * monomorphizer's encoding of the mapped type arguments joined by `_` (`Role<string>` → `Role__str`), so the id is a pure
+ * function of the instantiation and every context that maps it (a lowering, the mono planner's `mapArg`) chooses the
+ * same one. A name that a declaration of the module spells is refused, never shared. */
+function genericInstanceId(ctx: TypeMapContext, instance: GenericInstance, at: Node, depth: number): TypeId | Diagnostic {
+  const keys: string[] = []
+  for (const arg of instance.args) {
+    const mapped = mapType(ctx, arg, at, depth + 1)
+    if (isDiagnostic(mapped)) return mapped
+    keys.push(encodeTypeInstance(mapped))
+  }
+  const name = `${instance.name}__${keys.join("_")}`
+  if (declaredTypeNames(ctx.sourceFile).has(name)) {
+    return typeDiagnostic(ctx, "TSL-E108", at, `the instantiation ${name} is named like a declaration of its module`)
+  }
+  return declIdOrRefusal(ctx, ctx.sourceFile, name, at)
+}
+
+/** Polymorphic recursion (T-P0-31): `instance` re-enters a generic whose expansion is in flight at a type argument that
+ * properly contains a type argument of that enclosing instantiation (`Nest<number>` → `Nest<Nest<number>>`, or
+ * `Nest<number[]>`). Each such step is a new instantiation, so the set never closes: it is refused, never expanded until
+ * the depth bound. Conservative: a growing argument whose own instantiation would close is refused as well. */
+function polymorphicRecursion(ctx: TypeMapContext, type: CheckerType, instance: GenericInstance, at: Node): Diagnostic | undefined {
+  for (const outer of caches(ctx).expandingInstances.values()) {
+    if (outer.symbolId !== instance.symbolId) continue
+    const outerIds = new Set(outer.args.map((arg) => ctx.adapter.typeId(arg)))
+    if (instance.args.some((arg) => properlyContains(ctx, arg, outerIds, 0))) {
+      return typeDiagnostic(
+        ctx,
+        "TSL-E118",
+        at,
+        `polymorphic recursion: ${ctx.adapter.typeText(type)} instantiates ${instance.name} at a type argument that contains an argument of the enclosing ${instance.name} instantiation, so its instantiations never close`,
+      )
+    }
+  }
+  return undefined
+}
+
+/** Whether a type argument, union member or intersection member of `type`, at any depth up to the bound, has one of `ids`. */
+function properlyContains(ctx: TypeMapContext, type: CheckerType, ids: ReadonlySet<number>, depth: number): boolean {
+  if (depth > 16) return false
+  const parts = [
+    ...(typeArgumentsOf(ctx, type) ?? []),
+    ...unionOrIntersectionParts(ctx, type),
+  ]
+  return parts.some((part) => ids.has(ctx.adapter.typeId(part)) || properlyContains(ctx, part, ids, depth + 1))
+}
+
+function unionOrIntersectionParts(ctx: TypeMapContext, type: CheckerType): readonly CheckerType[] {
+  const own = ctx.adapter.typeId(type)
+  const parts = [...ctx.adapter.unionParts(type), ...ctx.adapter.intersectionParts(type)]
+  return parts.filter((part) => ctx.adapter.typeId(part) !== own)
+}
+
+/** Registers the record of a recursive instantiation under the id its re-entry chose (T-P0-31). The same instantiation
+ * mapped again registers the same record; a different record at that id is refused (TSL-E108). A recursion through a
+ * Map/Set value or a function type is refused TSL-E109, as for a named interface (T-P0-29 positivity). */
+function genericInstanceDeclaration(ctx: TypeMapContext, type: CheckerType, id: TypeId, fields: readonly TsirField[], at: Node): TypeId | Diagnostic {
+  const decl: TsirTypeDecl = { k: "record", id, name: idName(id), fields, exact: true }
+  const decls = caches(ctx).decls
+  const existing = decls.get(id)
+  if (existing !== undefined) {
+    return canonicalJson(existing) === canonicalJson(decl)
+      ? id
+      : typeDiagnostic(ctx, "TSL-E108", at, `${decl.name}: two different instantiations of ${ctx.adapter.typeText(type)} have the same declaration id`)
+  }
+  decls.set(id, decl)
+  const nonPositive = nonPositiveDeclarations(decls)
+  const reason = (declarationGroups(decls).get(id) ?? [id]).map((member) => nonPositive.get(member)).find((found) => found !== undefined)
+  if (reason !== undefined) {
+    decls.delete(id)
+    return typeDiagnostic(ctx, "TSL-E109", at, `${ctx.adapter.typeText(type)} ${reason}`)
+  }
+  return id
 }
 
 /** The refusal of an object type that carries a call or construct signature and is not a plain function type (T-CHK-29, C09.29):

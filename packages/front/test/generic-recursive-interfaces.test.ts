@@ -1,0 +1,114 @@
+import { resolve } from "node:path"
+import { describe, expect, it } from "vitest"
+import type { TsirType, TsirTypeDecl } from "@ts-lean/tsir"
+import { extractProgram } from "../src/extract.ts"
+
+function repositoryRoot(): string {
+  return decodeURIComponent(new URL("../../..", import.meta.url).pathname.replace(/\/$/, ""))
+}
+
+const REL = "packages/front/test/fixtures/generic-recursive-interfaces/input.ts"
+const TSCONFIG = "packages/front/test/fixtures/generic-recursive-interfaces/tsconfig.json"
+const id = (name: string): `t:${string}#${string}` => `t:${REL}#${name}`
+const refTo = (name: string): TsirType => ({ k: "ref", decl: id(name) })
+
+/** T-P0-31: a recursive GENERIC interface maps by named instantiation. Each
+ * instantiation that re-enters itself is one declaration (`Role<string>` →
+ * `Role__str`), its recursive field a `ref` to it. Every function below was
+ * refused TSL-E118 on `main` 8c9ae983 (`recursive type Role<string> has no
+ * non-generic declaration to refer to`). */
+describe("generic recursive interfaces map by named instantiation (T-P0-31)", async () => {
+  const { program, outcomes } = await extractProgram(TSCONFIG, { repoRoot: repositoryRoot() })
+  const module = program.modules.find((m) => m.path === REL)!
+  const decls = new Map<string, TsirTypeDecl>(module.types.map((d) => [d.id, d]))
+  const status = (name: string) => outcomes.find((o) => o.decl === `v:${REL}#${name}`)
+  const fields = (name: string) => {
+    const decl = decls.get(id(name))
+    return decl?.k === "record" ? decl.fields : undefined
+  }
+  const param = (name: string) => module.functions.find((f) => f.name === name)?.params[0]?.type
+
+  it("maps a self-recursive generic at its default argument to one named declaration that refers to itself", () => {
+    expect(decls.get(id("Role__str"))).toEqual({
+      k: "record",
+      id: id("Role__str"),
+      name: "Role__str",
+      exact: true,
+      fields: [
+        { name: "name", optional: false, type: { k: "str" } },
+        { name: "inherits", optional: false, type: { k: "array", elem: refTo("Role__str"), readonly: true } },
+      ],
+    })
+    for (const name of ["roleName", "parentCount"]) {
+      expect(status(name)?.status, name).toBe("extracted")
+      expect(param(name), name).toEqual(refTo("Role__str"))
+    }
+  })
+
+  it("gives one self-recursive generic at two arguments two declarations, each referring only to itself", () => {
+    expect(fields("Chain__num")).toEqual([
+      { name: "value", optional: false, type: { k: "num" } },
+      { name: "next", optional: false, type: { k: "option", some: refTo("Chain__num"), none: "undef" } },
+    ])
+    expect(fields("Chain__str")).toEqual([
+      { name: "value", optional: false, type: { k: "str" } },
+      { name: "next", optional: false, type: { k: "option", some: refTo("Chain__str"), none: "undef" } },
+    ])
+    expect(param("headNumber")).toEqual(refTo("Chain__num"))
+    expect(param("headString")).toEqual(refTo("Chain__str"))
+    for (const name of ["headNumber", "headString", "secondNumber"]) expect(status(name)?.status, name).toBe("extracted")
+    expect(module.functions.find((f) => f.name === "secondNumber")?.result).toEqual({ k: "option", some: refTo("Chain__num"), none: "undef" })
+  })
+
+  it("maps an instantiation that is not re-entered inline, its recursive field a ref to the re-entered one", () => {
+    expect(status("adminName")?.status).toBe("extracted")
+    const own = param("adminName")
+    const record = own?.k === "ref" ? decls.get(own.decl) : undefined
+    expect(record?.k === "record" ? record.fields : undefined).toEqual([
+      { name: "name", optional: false, type: { k: "lit", value: "admin" } },
+      { name: "inherits", optional: false, type: { k: "array", elem: refTo("Role__str"), readonly: true } },
+    ])
+  })
+
+  it("names the generic function instance at a recursive instantiation with the declaration the lowering refers to", () => {
+    const instance = module.functions.find((f) => f.name.startsWith("firstOf__"))
+    expect(instance?.name).toBe(`firstOf__ref(t:${REL}%23Chain__num)`)
+    expect(instance?.params[0]?.type).toEqual({ k: "array", elem: refTo("Chain__num"), readonly: true })
+    expect(status("firstChain")?.status).toBe("extracted")
+  })
+
+  it("refuses polymorphic recursion (Nest<number> needs Nest<Nest<number>>) at its first growing step, not at the depth bound", () => {
+    expect(status("nestValue")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
+    const message = program.diagnostics.find((d) => d.code === "TSL-E118")?.message ?? ""
+    expect(message).toContain("polymorphic recursion: Nest<Nest<number>>")
+    expect(message).not.toContain("depth bound")
+    expect([...decls.keys()].filter((key) => key.includes("#Nest"))).toEqual([])
+  })
+
+  it("still refuses a generic recursion through a Map value (TSL-E109), emitting no declaration for it", () => {
+    expect(status("mapTreeLabel")).toMatchObject({ status: "refused", codes: ["TSL-E109"] })
+    expect(program.diagnostics.find((d) => d.code === "TSL-E109")?.message).toContain("MapTree<number> recurses through a Map/Set/function position")
+    expect([...decls.keys()].filter((key) => key.includes("#MapTree"))).toEqual([])
+  })
+
+  it("never leaves a ref to a declaration the module does not emit", () => {
+    const dangling: string[] = []
+    const walk = (value: unknown): void => {
+      if (value === null || typeof value !== "object") return
+      if (Array.isArray(value)) return value.forEach(walk)
+      const node = value as Record<string, unknown>
+      if (node["k"] === "ref" && typeof node["decl"] === "string" && !decls.has(node["decl"])) dangling.push(node["decl"])
+      for (const key of Object.keys(node)) walk(node[key])
+    }
+    walk(module.types)
+    walk(module.functions)
+    expect(dangling).toEqual([])
+  })
+
+  it("extracts deterministically: the same project twice gives the same declarations and functions", async () => {
+    const again = await extractProgram(TSCONFIG, { repoRoot: resolve(repositoryRoot()) })
+    const other = again.program.modules.find((m) => m.path === REL)!
+    expect(JSON.stringify(other.types)).toBe(JSON.stringify(module.types))
+    expect(JSON.stringify(other.functions)).toBe(JSON.stringify(module.functions))
+  })
+})

@@ -78,8 +78,8 @@ export interface Thunk {
 }
 export const nextOf = (t: Thunk): Thunk => t.next(0)
 
-// STILL REFUSED: a GENERIC recursive type has no non-generic declaration to
-// refer to (TSL-E118, at the first re-entry, not at the depth bound).
+// A GENERIC recursive type maps by named instantiation (T-P0-31; T-P0-29
+// refused it TSL-E118): `Wrapper<number>` is the declaration `Wrapper__num`.
 export interface Wrapper<T> {
   readonly inner: Wrapper<T> | undefined
   readonly value: T

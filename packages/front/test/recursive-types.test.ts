@@ -117,11 +117,16 @@ describe("recursive and mutually recursive named types (T-P0-29)", async () => {
     for (const name of ["kidCount", "nextOf"]) expect(status(name)).toMatchObject({ status: "refused", codes: ["TSL-E109"] })
   })
 
-  it("still refuses a generic recursive type at its first re-entry (TSL-E118), not at the depth bound", () => {
-    expect(status("wrapped")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
-    const message = program.diagnostics.find((d) => d.code === "TSL-E118")?.message ?? ""
-    expect(message).toContain("has no non-generic declaration to refer to")
-    expect(message).not.toContain("depth bound")
+  it("maps a generic recursive interface by named instantiation (T-P0-31): `Wrapper<number>` closes, so it is extracted", () => {
+    // T-P0-29 refused it TSL-E118 at the first re-entry. `Wrapper<number>`'s `inner` is `Wrapper<number>` again (not
+    // polymorphic recursion, which generic-recursive-interfaces.test.ts refuses), so the instantiation is one declaration.
+    expect(status("wrapped")?.status).toBe("extracted")
+    expect(fields("Wrapper__num")).toEqual([
+      { name: "inner", optional: false, type: { k: "option", some: refTo("Wrapper__num"), none: "undef" } },
+      { name: "value", optional: false, type: { k: "num" } },
+    ])
+    expect(module.functions.find((f) => f.name === "wrapped")?.params[0]?.type).toEqual(refTo("Wrapper__num"))
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E118")).toEqual([])
   })
 
   it("refuses a caller of a refused function (TSL-E217), transitively, and never leaves a dangling call", () => {
