@@ -20,12 +20,14 @@ import {
   ageInDays,
   concurrencyFor,
   filingRequests,
+  isStrykerProcess,
   lockHolder,
   parseArgs,
   parseUnit,
   requestDir,
   runOnce,
   stateDirOf,
+  strykerRunning,
   statusLines,
   takeLock,
   undetectedOf,
@@ -244,6 +246,25 @@ describe("load back-off (PROTOCOL §14)", () => {
 
   it("admits a run at exactly the limit with 2 runs on the machine", async () => {
     expect(await waitForSlot({ sampleLoad: () => 24, countRunning: () => 2, sleep: async () => expect.unreachable() })).toEqual([{ load: 24, running: 2 }])
+  })
+
+  it("counts Stryker runs, not the shells that wrap them or the workers they start", () => {
+    const table = [
+      { pid: 10, ppid: 1, argv: ["/usr/bin/bash", "-c", "(exec -a \"exec stryker run T-1 $1\" node run.mjs)"] },
+      { pid: 11, ppid: 10, argv: ["exec stryker run T-1 phase", "--id", "x"] },
+      { pid: 12, ppid: 11, argv: ["/usr/bin/node", "/w/scripts/mutation-ledger.mjs", "--worker", "seeded", "c.mjs"] },
+      { pid: 20, ppid: 1, argv: ["/usr/bin/node", "/w/node_modules/.bin/../@stryker-mutator/core/bin/stryker.js", "run", "stryker.config.mjs"] },
+      { pid: 21, ppid: 20, argv: ["/usr/bin/node", "/w/node_modules/@stryker-mutator/core/dist/src/child-proxy/child-process-proxy-worker.js"] },
+      { pid: 30, ppid: 1, argv: ["/usr/bin/node", "/r/scripts/mutation-runner.mjs", "run"] },
+      { pid: 31, ppid: 30, argv: ["/usr/bin/node", "/r/scripts/mutation-enumerate.mjs", "--worker", "/tmp/plan.json"] },
+      { pid: 40, ppid: 1, argv: ["pgrep", "-fc", "exec stryker run"] },
+      { pid: 41, ppid: 1, argv: ["/usr/bin/node", "/r/scripts/mutation-ledger.mjs", "verify", "e.json"] },
+    ]
+    expect(table.map(({ argv }) => isStrykerProcess(argv))).toEqual([false, true, true, true, false, false, true, false, false])
+    expect(strykerRunning(table)).toBe(3)
+    expect(strykerRunning(table.filter(({ pid }) => pid !== 11))).toBe(3)
+    expect(strykerRunning([])).toBe(0)
+    expect(isStrykerProcess([])).toBe(false)
   })
 
   it("lowers the cold run's concurrency as the load rises", () => {

@@ -39,6 +39,8 @@
 //
 // PROTOCOL §14: a run counts as one of the agent slots while it holds the runner lock, and its Stryker workers
 // (`mutation-ledger.mjs --worker`, `mutation-enumerate.mjs --worker`) count against the machine-wide cap of 3 runs.
+// Before each Stryker stage it waits until the 1-minute load is at most 24 and fewer than 3 Stryker runs are on the
+// machine (strykerRunning: runs, not the shells that wrap them or the workers they start).
 import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, loadavg, tmpdir } from "node:os"
@@ -71,8 +73,58 @@ export const REQUEST_FORMAT = "tsl-mutation-filing-request/1"
 /** Machine-wide cap on concurrent Stryker runs (PROTOCOL §14). */
 export const STRYKER_CAP = 3
 
-/** The pgrep pattern of a running Stryker: an agent's `stryker run`, or a ledger or enumeration worker. */
-export const STRYKER_PATTERN = "exec stryker run|mutation-(ledger|enumerate)\\.mjs --worker"
+/**
+ * Whether a process's argv is a Stryker run: an agent's run (argv[0] relabelled `exec stryker run …`, PROTOCOL §14, or
+ * the Stryker CLI `… stryker run …`), or a ledger or enumeration worker (`node …/mutation-ledger.mjs --worker …`,
+ * `node …/mutation-enumerate.mjs --worker …`). A shell whose script merely mentions such a command is not one.
+ */
+export function isStrykerProcess(argv) {
+  if (!Array.isArray(argv) || argv.length === 0) return false
+  if (argv[0].startsWith("exec stryker run")) return true
+  const script = argv[1] ?? ""
+  if (/(^|\/)mutation-(ledger|enumerate)\.mjs$/.test(script) && argv[2] === "--worker") return true
+  return /(^|\/)stryker(\.js)?$/.test(script) && argv[2] === "run"
+}
+
+/** The process table of Linux, from /proc: `[{ pid, ppid, argv }]` (processes that vanish while read are left out). */
+export function processTable(proc = "/proc") {
+  const table = []
+  for (const name of readdirSync(proc)) {
+    if (!/^\d+$/.test(name)) continue
+    try {
+      const argv = readFileSync(path.join(proc, name, "cmdline"), "utf8").split("\0").filter((arg) => arg !== "")
+      const stat = readFileSync(path.join(proc, name, "stat"), "utf8")
+      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])
+      table.push({ pid: Number(name), ppid, argv })
+    } catch {
+      // the process exited while it was read
+    }
+  }
+  return table
+}
+
+/**
+ * The number of Stryker runs on the machine (PROTOCOL §14's cap): the Stryker processes (isStrykerProcess) none of whose
+ * ancestors is one, so a run and the worker it started count once, and wrapper shells not at all.
+ */
+export function strykerRunning(table = processTable()) {
+  const byPid = new Map(table.map((entry) => [entry.pid, entry]))
+  const matches = new Set(table.filter((entry) => isStrykerProcess(entry.argv)).map((entry) => entry.pid))
+  let runs = 0
+  for (const pid of matches) {
+    let parent = byPid.get(pid)?.ppid
+    let nested = false
+    for (let depth = 0; parent !== undefined && parent > 1 && depth < 64; depth++) {
+      if (matches.has(parent)) {
+        nested = true
+        break
+      }
+      parent = byPid.get(parent)?.ppid
+    }
+    if (!nested) runs++
+  }
+  return runs
+}
 
 /** The concurrency of a cold run at load 0 (stryker.config.mjs's default). */
 export const MAX_CONCURRENCY = 4
@@ -101,16 +153,6 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 export function concurrencyFor(load, { max = MAX_CONCURRENCY, limit = LOAD_LIMIT } = {}) {
   if (!Number.isFinite(load) || load < 0) return 1
   return Math.max(1, Math.min(max, Math.floor((limit - load) / 3)))
-}
-
-/** The number of Stryker runs on the machine (STRYKER_PATTERN); pgrep exits 1 when there is none. */
-export function strykerRunning() {
-  try {
-    return Number(execFileSync("pgrep", ["-fc", STRYKER_PATTERN], { encoding: "utf8" }).trim())
-  } catch (error) {
-    if (error.status === 1) return 0
-    throw error
-  }
 }
 
 /**
