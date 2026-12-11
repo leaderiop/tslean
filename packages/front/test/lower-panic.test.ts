@@ -192,7 +192,10 @@ async function run(target: Target, at: number | undefined, trace = false, sticky
     const items = new Map<string, string>()
     const externals = new Map<string, string>()
     for (const m of result.program.modules) {
-      for (const item of [...m.functions, ...m.constants, ...m.types]) items.set(item.id, JSON.stringify(item))
+      for (const item of [...m.functions, ...m.constants]) items.set(item.id, JSON.stringify(item))
+      // A type declaration's span is a location, never its meaning (EL-COMP-005 §2, T-P0-27): a synthesized type is spanned at its
+      // earliest site the mapper reached, so a panic that refuses an earlier declaration moves it to a later site. Its content is compared.
+      for (const { span: _span, ...decl } of m.types) items.set(decl.id, JSON.stringify(decl))
       for (const e of m.externals) externals.set(e.id, JSON.stringify(e))
     }
     return {

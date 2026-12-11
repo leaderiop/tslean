@@ -34,6 +34,8 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
       id: id("Role__str"),
       name: "Role__str",
       exact: true,
+      // Synthesized: spanned at a site in its own module (tsir/0.10, T-P0-27).
+      span: expect.objectContaining({ file: REL }),
       fields: [
         { name: "name", optional: false, type: { k: "str" } },
         { name: "inherits", optional: false, type: { k: "array", elem: refTo("Role__str"), readonly: true } },

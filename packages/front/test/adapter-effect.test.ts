@@ -183,6 +183,8 @@ describe("T-P5-02 service ports (EL-COMP-011 §5)", () => {
     expect(typesOf(x, "services.ts").find((d) => d.id === services)).toEqual({
       k: "record", id: services, name: services.slice(services.indexOf("#") + 1), exact: true,
       fields: [{ name: "app/Clock", type: { k: "ref", decl: `t:${DIR}/services.ts#Clock` }, optional: false }],
+      // Synthesized: spanned at a site in its own module (tsir/0.10, T-P0-27).
+      span: expect.objectContaining({ file: `${DIR}/services.ts` }),
     })
   })
 

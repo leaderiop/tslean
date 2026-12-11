@@ -49,10 +49,11 @@ describe("a union discriminated by any common literal-typed property maps to a t
         { tag: "too_big", record: id("IssueToo_big") },
         { tag: "custom", record: id("IssueCustom") },
       ],
+      span: expect.objectContaining({ file: INPUT }),
     })
     expect(union(input, "ParseResult")).toMatchObject({ k: "union", tagField: "status", variants: [{ tag: "valid" }, { tag: "dirty" }, { tag: "aborted" }] })
     // A variant record holds the variant's fields WITHOUT the tag (EL-COMP-005 §3).
-    expect(union(input, "IssueToo_small")).toEqual({ k: "record", id: id("IssueToo_small"), name: "IssueToo_small", fields: [{ name: "minimum", type: { k: "num" }, optional: false }], exact: true })
+    expect(union(input, "IssueToo_small")).toEqual({ k: "record", id: id("IssueToo_small"), name: "IssueToo_small", fields: [{ name: "minimum", type: { k: "num" }, optional: false }], exact: true, span: expect.objectContaining({ file: INPUT }) })
   })
 
   it("a `success`-tagged union (boolean literals) maps with boolean tags", async () => {
@@ -66,6 +67,7 @@ describe("a union discriminated by any common literal-typed property maps to a t
         { tag: true, record: id("SafeParseTrue") },
         { tag: false, record: id("SafeParseFalse") },
       ],
+      span: expect.objectContaining({ file: INPUT }),
     })
   })
 

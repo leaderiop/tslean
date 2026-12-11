@@ -54,7 +54,7 @@ describe("a union of primitive members maps to a typeofUnion declaration (T-P6-0
   it("`string | number` is one declaration, its members in typeof-tag order, shared by every spelling", async () => {
     const { input } = await extracted
     const sn = declOf(input, param(input, "describe"))
-    expect(sn).toEqual({ k: "typeofUnion", id: id("StringOrNumber"), name: "StringOrNumber", members: [{ k: "str" }, { k: "num" }] })
+    expect(sn).toEqual({ k: "typeofUnion", id: id("StringOrNumber"), name: "StringOrNumber", members: [{ k: "str" }, { k: "num" }], span: expect.objectContaining({ file: INPUT }) })
     // `number | string` in another position, a type alias, an array element and a record field name the same declaration.
     expect(param(input, "orderByKind", 1)).toEqual(ref("StringOrNumber"))
     expect(param(input, "firstId")).toEqual({ k: "array", elem: ref("StringOrNumber"), readonly: false })
