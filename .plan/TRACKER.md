@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 60 |
+| `todo` | 63 |
 | `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 321 |
 | `dropped` | 6 |
-| **total** | **389** |
+| **total** | **392** |
 
-Sizes: S = 146, M = 190, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 147, M = 192, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -127,6 +127,9 @@ Sizes: S = 146, M = 190, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `done` | wf31-impl-T-P0-73 |
 | [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31 |  | `todo` | — |
 | [T-P0-75](phases/P0-front-end/tasks/T-P0-75-explicit-stack-identity-walk.md) | An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions | front | L |  | T-P0-31, T-P0-74 |  | `todo` | — |
+| [T-P0-76](phases/P0-front-end/tasks/T-P0-76-unknown-constructor-match-narrowing.md) | Narrowed reads of the `unknown` carrier are a match on its constructor, not `(asX v).getDM failModel` | translate | M |  | T-P0-45 |  | `todo` | — |
+| [T-P0-77](phases/P0-front-end/tasks/T-P0-77-in-over-unknown-carrier.md) | `k in v` over the `unknown` carrier is an inspection (`TsLean.Unknown.hasProperty`), not TSL-E201 | front | M |  | T-P0-45 |  | `todo` | — |
+| [T-P0-78](phases/P0-front-end/tasks/T-P0-78-string-includes-facade-row.md) | `String.prototype.includes` has a facade row (UTF-16 code-unit search), so `containsValue`'s string branch runs in Lean | translate | S |  | T-P0-45 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
