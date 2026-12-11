@@ -3,7 +3,7 @@ id: T-P2-101
 title: "Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf46-impl-T-P2-101
 claimed_at: 2026-12-11T18:57:36Z
 size: L
@@ -58,7 +58,7 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
 - [x] a red fixture result appends a filing request to the ledger — test
 - [x] load back-off and `nice`/`ionice` settings are present and tested (unit file parsed, back-off function tested)
 - [x] PROTOCOL §14 names the runner's slot; `npx vitest run tests/check-plan.test.ts` green
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -265,3 +265,62 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
   (`scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`). Flakes: none. Baseline-only: n/a (no full run).
 - Not changed (reviewer's non-blocking notes): the `takeLock` owner-less-lock race and keeping the units uninstalled until
   H-16 (already in Open above).
+
+### 2026-12-11T22:10Z · wf46-rev-T-P2-101 · review → done (approved, solo)
+- Verdict: **approved**. `train: solo`: §7 exception (a) (the diff touches `scripts/**` and `.plan/PROTOCOL.md`), so the
+  reviewer ran the full gate once and merges alone (§9 step 5).
+- §9.1 diff (second review): c3d1d8cf changes `main` only by making the one-run function injectable
+  (`main(argv, io, run = runOnce)`) and documenting the exit status; the rest is 5 new tests. The 7 files are as in
+  the first review (six in `touches`, plus the `SPAWNING_TESTS`-only hunk of `vitest.config.ts`, §8).
+  `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. Deviations: the
+  un-rebased base is resolved by this rebase. Keeping the two non-blocking notes open is accepted. The
+  handoff-timestamp remark is accepted: this entry uses true UTC.
+- Findings F1–F6 of the first review: each is closed by the new tests below. I re-ran them; they pass.
+  - [x] F1/F2: "attestPackage waits for a slot before the enumeration and again before the cold run…"
+  - [x] F3: "pins refs/heads/main while HEAD is on another branch…"
+  - [x] F4: "run exits 1 when a package failed or the run threw, 0 when busy…"
+  - [x] F5: "an attestation exactly STALE_DAYS old is not stale; one day older is"
+  - [x] F6: "processTable reads the real /proc…"
+- §9.2 acceptance, re-run:
+  - `npx vitest run tests/mutation-runner.test.ts tests/check-plan.test.ts tests/vitest-projects.test.ts` → 3 files,
+    225 passed (before and after the rebase).
+  - `66-mutation-attestation`, run on the rebased tree → "tsir: >= 80 attested at da5c014bbfb4 (2026-12-11), strict
+    full-denominator 85.49 % (7001/8189), input hash fd8184a1dc0c", exit 0.
+  - The other acceptance lines are covered by the same test file and by `tests/check-plan.test.ts`.
+- §9.3 reviewer probes: 12, independent of the implementer's list. Each was applied alone and checked with
+  `npx vitest run tests/mutation-runner.test.ts`. Result: 11 killed, 1 survived (equivalent on reachable input).
+  - Killed, mutations of `scripts/mutation-runner.mjs`:
+    - R1: cold run moved before the second `waitForSlot` → "attestPackage waits for a slot…";
+    - R2: `countRunning` sampled even above the load limit → "attestPackage waits for a slot…";
+    - R3: `main` drops the `busy` case → "run exits 1 …";
+    - R4: `main` exits 0 when some package attested → "run exits 1 …";
+    - R5: `addWorktree` at `HEAD` instead of the pinned commit → "pins refs/heads/main …";
+    - R7: ppid from field `[2]` → "processTable reads the real /proc…";
+    - R8: `ageInDays` uses `Math.ceil` → the stale tests and "ages and undetected mutants";
+    - R9: stale bound skewed at `STALE_DAYS` → "an attestation exactly STALE_DAYS old…";
+    - R10: `main` returns 0 after a throw → "run exits 1 …".
+  - Killed, mutations of the new tests:
+    - T1: the slot stub always admits → the back-off test fails;
+    - T2: HEAD left on main in the pin test → the pin test fails.
+  - Survived:
+    - R6: `stat.lastIndexOf(")")` → `indexOf`. It is equivalent unless a process's `comm` contains ")". It is not a
+      defect in the code. Non-blocking note: a fixture `/proc` passed to `processTable(proc)` with a comm such as
+      `a) b` would pin it.
+- §9.4 cheap gates, on the rebased tree:
+  - `pnpm typecheck:packages` → 0;
+  - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok";
+  - `node scripts/check-plan.mjs` → 0.
+- Pre-review gate, on the rebased tree, one module at a time:
+  - `10-plan-lint` → 0 (647 valid);
+  - `65-mutation` → 0;
+  - `66-mutation-attestation` → 0;
+  - `68-test-time-budget` → 0 (12512 tests judged, 0 over budget).
+- §9.5: rebased onto `main` c147c561. R4 does not apply: the task lists no regenerated artifact.
+  - Full gate: `pnpm check`, started detached at load 8.65 with 1 Stryker run on the machine → exit 0, "run-check: all
+    steps passed".
+  - vitest: 3 failed | 15481 passed. The 3 failures are the KNOWN-FAILURE `evaluate-decision.differential` tests.
+  - **baseline-only: yes.**
+- Main moved during the gate, to d7ee9426, a plan-only filing commit (three P0 task files and `.plan/TRACKER.md`).
+  Following §9 step 3, I rebased onto it and re-ran only what it can affect: `node scripts/check-plan.mjs` and
+  `npx vitest run tests/check-plan.test.ts`.
+- Flakes: none.
