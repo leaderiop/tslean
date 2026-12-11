@@ -3,9 +3,9 @@ id: T-P2-99
 title: "Static and hybrid mutant pilot: Phase B on lean-tokens.ts, Phase C on one hybrid-heavy translate file, and the audit-cycle projection"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf45-impl-T-P2-99
+claimed_at: 2026-12-11T11:14:00Z
 size: M
 priority: normal
 depends_on: [T-P2-94, T-P2-96]
