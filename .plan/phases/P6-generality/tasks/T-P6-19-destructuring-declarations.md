@@ -159,3 +159,26 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - Baseline-only: n/a (no full check by the implementer, §7)
 - Deviations: none new; all files inside touches (spec 008 already listed).
 - Next: reviewer re-review; §9 step 5 / train.
+
+### 2026-12-11T02:50Z · wf43-rev-T-P6-19 · review (approved (train))
+- Re-review of the 02:35Z round (head d3a59d3e on f58ae25c), then rebased onto main e8370024 (T-P2-88: one new translate test file and plan files; no conflict), head 81a1fe80. Diff read against Deliverables, Out of scope, Pitfalls and §7; every changed file inside touches (spec/README.md CCR row and the `SPAWNING_TESTS` entry by rule); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. F1 and F2 of the 02:20Z entry are fixed: the new tests (`letNestedD`, `forD`, translate `letNested`, `forPattern`) read correctly, and the spec 008 row and the CCR-EL-287 entry (amended in place, the task's own unmerged entry) name both. Deviation (no new CCR) accepted.
+- Acceptance re-run (reviewer, rebased tree unless noted):
+  - `npx vitest run packages/front/test/destructuring-declarations.test.ts packages/translate/test/destructuring-declarations.test.ts packages/translate/test/tuples.test.ts packages/front/test/internal-error-sweep.test.ts` → exit 0, 183 passed (pre-rebase; the rebase changed no input of these)
+  - `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t19rv` → exit 1 (other declarations refused, as on main); `v:src/utils.ts#compareStrings` refused `TSL-E246`; no `TSL-E230` in the output
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (before and after rebase)
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (283 registered, 283 cited)
+  - `pnpm check` → the train's full gate (§9.1)
+- Reviewer mutations (each applied alone at `stmt.ts:380`, reverted, `git status` clean):
+  - R12 `destructure(ctx, name, lowered, mutable)` → `false`: KILLED by 3 tests (front "a nested `let` pattern binds its inner names mutable…", translate "every row agrees with Node…", translate "the initializer is bound once…").
+  - R28 → `true` (the names of a nested `const` pattern bound mutable): survived the two new files. Equivalent in observable behaviour on the probes: extraction outcomes and diagnostics identical with and without the mutant (throwaway probe: a lambda capturing nested const names, the same in a loop, a nested record name assigned through (`TSL-E314` both), a nested function-valued name called, an alias of a nested record); its consumers do not distinguish it (`ownership/external.ts` reads the init only when it is a lambda or a var, a nested name's init is always an index or field read of a temp; `receiver-mutation.ts` needs an allocation init); Lean accepts the unneeded `let mut` (every Node row still agrees). Only the TSIR `mutable` flag and the `let`/`let mut` spelling differ. Not a finding; a follow-up test could pin `const` nested names `mutable: false`.
+- Pre-merge gate (§9 step 5, train):
+  - `npx vitest run packages/front` → exit 0, 121 files, 7727 tests (pre-rebase; the rebase touched no front file)
+  - `npx vitest run packages/translate` → exit 0, 152 files, 2877 tests pre-rebase; on the rebased tree → exit 0, 2933 tests (T-P2-88's new file included)
+  - `npx vitest run tests/vitest-projects.test.ts` → 7 passed
+  - check-steps, one module at a time, `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <NN>`: 71-census-freshness 0 (qadi.json fresh), 71-tsir-determinism 0, 72-tsir-goldens 0, 73-assumptions 0, 74-corpus-lean 0, 88-census-generality-fresh 0 (pre-rebase; the rebase changed no input of them)
+- Cheap gates (rebased): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (stale-tracker warning by design on a branch).
+- R4: regenerated artifacts listed are the generality census and qadi.json; main moved no census input, both `--check` / step 71 fresh on the rebased tree; no TSIR goldens, Lean corpus or digest listed or changed.
+- Load: 6 to 13 (1-minute) during the runs. Flakes: none.
+- Baseline-only: n/a (no full gate by the reviewer: train)
+- Verdict: approved (train)
+train: ready
