@@ -3,7 +3,7 @@ id: T-P2-91
 title: "Translate Stryker raise, expr.ts slice s09: `typeTestDecision`, `typeofUnionEquality` … before `emitOptionalChainCall` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf44-impl-T-P2-91
 claimed_at: 2026-12-11T02:56:59Z
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1) → full gate: train wf44-train-7, exit 0
 
 ## Pitfalls
 
@@ -103,3 +103,8 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Not a solo exception (no §7 (a)/(b) path, not an exit task, priority normal): the "`pnpm check` exits 0" line is left for the merge train (§9.1).
 - Verdict: **approved (train)**. Status stays `review`.
 train: ready
+
+### 2026-12-11T05:52Z · wf44-train-7 · review → done
+- full gate: train wf44-train-7, `pnpm check` exit 0 ("run-check: all steps passed"; vitest 3 failed | 15242 passed (15245), the 3 failures = the baseline KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` INV-QD-018 tests, baseline-only), on the stack top d86df72d (main 9fb8a665 + T-P2-91 only; tree identical to this branch's rebased head e176902d) in detached worktree `../tsl-train-wf44-7`, started 05:25Z at load 7.30, done 05:51Z. Ticks the "`pnpm check` exits 0" acceptance line.
+- Stack: T-P2-91 alone, applied cleanly onto main 9fb8a665 (main had moved by T-P2-89, test-only `mutation-expr-s07.test.ts`, no change to `expr.ts` or the stryker configs). R4: no regenerated artifact listed by the carried task, nothing regenerated. Main did not move during the gate.
+- Status: done; merged `--ff-only` from the primary checkout under the §5 lock, trackers regenerated on main.
