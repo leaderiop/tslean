@@ -40,6 +40,12 @@ export function numericD(p: { readonly 0: number }): number { const { 0: v } = p
 export function nestedRestD(m: [[number, number], number]): number { const [[a, ...r], w] = m; return a + w + r.length }
 export function firstFormD(t: [number, number]): number { const [a = 1, ...r] = t; return a + r.length }
 export function initFirstD(t: [number, number]): number { const [a] = (t as unknown as { k: [number] }).k; return a }
+export interface L { readonly "\\uFEFFk": number; readonly "\\uD800": number }
+export function loneD(l: L): number { const { "\\uFEFFk": x, "\\uD800": y } = l; return x + y }
+export function loneH(l: L): number { const pat = l; const x = pat["\\uFEFFk"]; const y = pat["\\uD800"]; return x + y }
+declare const u: unknown
+export function refusedType(): [number, unknown] { return [1, u] }
+export function refusedTypeD(): number { const [x] = refusedType(); return x }
 export function formFirstD(t: [number, number]): number { const [a = 1] = (t as unknown as { k: [number] }).k; return a }
 `
 
@@ -82,7 +88,7 @@ const columnOf = (name: string, text: string): number => {
 }
 
 describe("destructuring declarations (T-P6-19)", () => {
-  it.each([["tupleD", "tupleH"], ["holesD", "holesH"], ["objD", "objH"]])("%s lowers exactly as the hand-written reads of %s", (destructured, handWritten) => {
+  it.each([["tupleD", "tupleH"], ["holesD", "holesH"], ["objD", "objH"], ["loneD", "loneH"]])("%s lowers exactly as the hand-written reads of %s", (destructured, handWritten) => {
     expect(outcome(on, destructured)).toMatchObject({ status: "extracted", codes: [] })
     expect(outcome(on, handWritten)).toMatchObject({ status: "extracted", codes: [] })
     expect(normalized(fn(on, destructured))).toBe(normalized(fn(on, handWritten)))
@@ -161,6 +167,10 @@ describe("destructuring declarations (T-P6-19)", () => {
     expect(diagnosticAt(on, lineOf("formFirstD"))).toMatchObject({ code: "TSL-E230", span: { column: columnOf("formFirstD", "a = 1") } })
   })
 
+  it("a value whose type the mapper refuses is refused with the mapper's refusal, not as a receiver that is not an array", () => {
+    expect(outcome(on, "refusedTypeD")).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+  })
+
   it("with `noUncheckedIndexedAccess` off, an array element is refused TSL-E246 as the hand-written read is; a tuple member is not", () => {
     expect(outcome(off, "holesD")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
     expect(outcome(off, "holesH")).toMatchObject({ status: "refused", codes: ["TSL-E246"] })
@@ -179,7 +189,7 @@ describe("destructuring declarations (T-P6-19)", () => {
     const message = program.diagnostics.find((d) => d.code === "TSL-E401" && d.span.line === 14)
     expect(message?.message).toContain("the member message of a Data.TaggedError instance")
     expect(status("enumPattern")).toMatchObject({ status: "refused", codes: ["TSL-E230"] })
-    expect(program.diagnostics.find((d) => d.span.line === 28)?.message).toContain("not a record")
+    expect(program.diagnostics.find((d) => d.span.line === 29)?.message).toContain("not a record")
     // `const [a] = (u = t)`: the assignment runs first (T-P0-61), the pattern destructures its value.
     expect(status("assignedInit")).toMatchObject({ status: "extracted", codes: [] })
     const body = program.modules.find((m) => m.path === `${dir}/input.ts`)!.functions.find((f) => f.name === "assignedInit")!.body

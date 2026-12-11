@@ -7,7 +7,7 @@ import { exactPropertyName, mapType } from "../types.ts"
 import { spanOf } from "../span.ts"
 import { bindLocal, bug, freshSynthesizedLocal, localOf, refuseExpr, withLocalScope, type LowerContext } from "./context.ts"
 import { lowerExpr, lowerPatternElementRead, lowerPatternPropertyRead, patternReceiver, recordElementKey, refuseImplicitToString, type Lowered } from "./expr.ts"
-import { exactLiteralText } from "./literal-text.ts"
+import { staticPropertyKey } from "./literal-text.ts"
 import { forAwaitRefusal } from "../adapters/async.ts"
 
 export type LoweredStatements = readonly TsirStmt[] | Diagnostic
@@ -346,6 +346,13 @@ function refusePatternForms(ctx: LowerContext, pattern: Node): Diagnostic | unde
 /** Bind every name of `pattern` to its read of `value`, after holding `value` in a synthesized immutable temp (every
  * read is its own node: a TSIR node stands at one flow position only). */
 function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable: boolean): LoweredStatements {
+  // A value whose type the mapper refused (a deferred refusal, `expr.ts` `deferredType`) is refused with that
+  // refusal, as the declaration-level guard refuses the hand-written `const t = e` (not as a non-array receiver).
+  if ("code" in value.type) {
+    const refusal = value.type as unknown as Diagnostic
+    ctx.diagnostics.push(refusal)
+    return refusal
+  }
   const receiver = patternReceiver(ctx, value.type)
   const isArray = pattern.kind === SyntaxKind.ArrayBindingPattern
   if (isArray && receiver !== "array" && receiver !== "tuple") {
@@ -381,10 +388,10 @@ function destructure(ctx: LowerContext, pattern: Node, value: TsirExpr, mutable:
   return out
 }
 
-/** The property an object pattern element reads: its key (`key: name`, a string-literal key by its exact text), or
- * its name (`{ key }`). `refusePatternForms` admitted only these. */
+/** The property an object pattern element reads: its key (`key: name`, a string-literal key by its exact value, never
+ * the API's `text`, which drops a leading U+FEFF), or its name (`{ key }`). `refusePatternForms` admitted only these. */
 function patternKey(ctx: LowerContext, key: Node): string {
-  return key.kind === SyntaxKind.StringLiteral ? exactLiteralText(ctx.sf, key) : (key as unknown as { text: string }).text
+  return staticPropertyKey(ctx.sf, key) ?? bug(`an object pattern key of SyntaxKind ${key.kind} has no static name`)
 }
 
 /** `using` and `await using` dispose their value (and `await` the disposal) when

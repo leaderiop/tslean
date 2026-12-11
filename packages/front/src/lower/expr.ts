@@ -406,7 +406,6 @@ function lowerElementAccess(ctx: LowerContext, node: Node): Lowered {
  * read by index: its iterator yields code points where `s[i]` reads code units (ADR-EL-009); a map, a set or any
  * other iterable runs the iterator protocol, which the model does not have. */
 export function patternReceiver(ctx: LowerContext, type: TsirType): "array" | "tuple" | "record" | undefined {
-  if ("code" in type) return undefined
   const resolved = unaliased(type, declarations(ctx.types))
   if (resolved.k === "array" || resolved.k === "tuple") return resolved.k
   const holder = declaredHolder(ctx, resolved)

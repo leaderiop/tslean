@@ -22,6 +22,7 @@ export const readMessageByHand = (e: NotFound): string => {
 
 export enum Color {
   Red = "red",
+  Blue = "blue",
 }
 
 export const enumPattern = (c: Color): number => {
