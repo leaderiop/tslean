@@ -334,12 +334,14 @@ interface VariantNarrowing {
  * value with its tag spelled out; anything else is no narrowing of `declared` (`undefined`). */
 function classNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): VariantNarrowing | undefined {
   const decls = declsOf(ctx)
-  const record = useType.k === "ref" ? decls.get(useType.decl) : undefined
-  if (record?.k !== "record") return undefined
+  // The tag `useType` holds (none unless it is a record) and the variant of that tag.
   const tag = heldTag(useType, declared.tagField, decls)
-  const variant = tag === undefined ? undefined : declared.variants.find((v) => v.tag === tag)
-  const variantRecord = variant === undefined ? undefined : decls.get(variant.record)
-  if (variant === undefined || variantRecord?.k !== "record") return undefined
+  const variant = declared.variants.find((v) => v.tag === tag)
+  if (variant === undefined) return undefined
+  // Both are records here (`heldTag` reads only a record; a union's variant is one): the test narrows their types.
+  const record = useType.k === "ref" ? decls.get(useType.decl) : undefined
+  const variantRecord = decls.get(variant.record)
+  if (record?.k !== "record" || variantRecord?.k !== "record") return undefined
   const data = record.fields.filter((f) => f.name !== declared.tagField)
   const same = (a: (typeof data)[number], b: (typeof data)[number]): boolean => a.optional === b.optional && tyOf(a.type, ctx) === tyOf(b.type, ctx)
   if (data.length !== variantRecord.fields.length) return undefined
