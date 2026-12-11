@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -102,13 +102,13 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 
 ## Acceptance criteria
 
-- [ ] every declaration listed in Goal is either extracted and built, or still refused with a registered code and a written reason — `node scripts/gen-tsir-goldens.mjs --check`, manifest diff
-- [ ] `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
-- [ ] a negative test per new refusal (an `unknown` that is used non-inspectingly), a positive test per accepted inspection, `#guard`s against Node for the facade predicates
-- [ ] DRT against Node (H-14): narrowing round-trips (`typeof`, `Array.isArray`, `=== null`/`=== undefined`, `in`) over generated `TsLean.Unknown` values, and one case per `other` typeof tag (`object`, `function`, `symbol`, `bigint`) — the test file named in the handoff → exit 0
-- [ ] spec rows (008 diagnostics, 016 coverage) and one CCR-EL row
+- [x] every declaration listed in Goal is either extracted and built, or still refused with a registered code and a written reason — `node scripts/gen-tsir-goldens.mjs --check`, manifest diff
+- [x] `lake build TsLeanCorpus` and `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0
+- [x] a negative test per new refusal (an `unknown` that is used non-inspectingly), a positive test per accepted inspection, `#guard`s against Node for the facade predicates
+- [x] DRT against Node (H-14): narrowing round-trips (`typeof`, `Array.isArray`, `=== null`/`=== undefined`, `in`) over generated `TsLean.Unknown` values, and one case per `other` typeof tag (`object`, `function`, `symbol`, `bigint`) — the test file named in the handoff → exit 0
+- [x] spec rows (008 diagnostics, 016 coverage) and one CCR-EL row
 - [ ] `pnpm check` exits 0
-- [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
 
@@ -133,3 +133,112 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - H-14 (owner, 2026-12-01) admits `unknown` as **one** ADR-EL-001 boundary construct carried by existing tasks, and this task owns its carrier. The design-note decision is taken: `TsLean.Unknown` = `null | undef | bool | num JsNum | str JsString | arr (List Unknown) | obj (List (JsString × Unknown)) | other (tag)`, with **one change** to the recommended design: `other` carries its `typeof` tag (`object`, `function`, `symbol`, `bigint`), so `typeof` is total over the sum. Identity, prototype and every other use of `other` stay refused. Extending `TslValue` is rejected (H-14, as this task already recommended).
 - Narrowing by `typeof`, `Array.isArray`, `=== null`/`=== undefined` and `in` is lowered to a match on the constructor. Acceptance += DRT against Node on narrowing round-trips and on each `typeof` tag; `touches` += `packages/drt/test/**`; `adrs` += ADR-EL-001.
 - Dependents (re-scoped in the same plan commit): T-P0-46 (passthrough on this carrier, its option (a)) and T-P5-09 (`JSON.parse` result = `TsLean.Unknown` restricted by an `isJson` predicate; no separate JSON value type). Spec 007 R6/R8 need no revision here as long as user predicates map only to `Bool` or to the carrier's own cases (`value is Record<string, unknown>`); a path that recovers a declared record from `unknown` (`x is DeclaredRecord`, a cast) stays refused here and belongs to the task that first admits it (T-P5-09).
+
+### 2026-12-11T20:45Z · wf46-impl-T-P0-45 · in-progress → review
+- Did: Built the carrier `TsLean.Unknown` in `lean/TsLean/Value.lean`. Constructors: `null | undef | bool | num JsNum | str JsString | arr (List Unknown) | obj (List (JsString × Unknown)) | other UnknownTag`, where `other` carries its `typeof` tag (`object`/`function`/`symbol`/`bigint`). Unique keys are a predicate, `Unknown.WellFormed` (`Nodup` of the keys), not part of the type. `TslValue` is not extended (H-14). The carrier's functions:
+  - facade: `typeOf` (a `JsTypeof` enum), `isArray`, `isNull`, `isUndef`, `asStr/asNum/asBool/asArr`, `ownFields`, `keys`, `values`, `hasOwn`, `getProp`, `hasProperty`, `sameValueZero`, `includes`;
+  - simp lemmas, with only order-independent facts about keys: `keys_obj`, `values_obj`, `hasOwn_obj`, `keys_arr_length`, `values_arr`, `isArray_eq_true` and others;
+  - arrays have own keys `"0".."n-1"`, and `hasOwn(arr, "length")` is true.
+  
+  TSIR: `UNKNOWN_TYPE` (an opaque type of lib origin `unknown`, so the schema does not change), plus `isUnknownType` and `mentionsUnknown`, in `packages/tsir/src/unknown.ts`. New FormIds: `Array.includes:unknown`, `Object.hasOwn:unknown`, `Object.keys:unknown`, `Object.values:unknown`; their registry rows are in `builtins/es/{array,object}.ts`, and the catalogue golden was regenerated.
+  
+  Front end:
+  - `mapType` maps `unknown` to the carrier.
+  - A record field that stores `unknown` is TSL-E101.
+  - The use check (`packages/front/src/lower/unknown-uses.ts`) admits only inspections: `typeof`, `Array.isArray`, `=== null`/`=== undefined`, passing the value to an accepting function, `Object.hasOwn/keys/values`, a read at the narrowed kind, and `includes`.
+  - Every other use is TSL-E101, and the message names the use (truthiness, `!`, implicit ToString, `String(…)`, unary `+`, a cast, `throw`, a constant typed `unknown`, a stored field).
+  - R-Identity and R-Exact exempt the carrier.
+  
+  Translator:
+  - a `typeTest` of the carrier becomes `TsLean.Unknown.typeOf/isArray/isNull/isUndef`;
+  - `=== null`/`=== undefined` become `isNull`/`isUndef`;
+  - narrowed reads become `(TsLean.Unknown.asStr|asNum|asBool|asArr x).getDM`, a model failure on a wrong narrowing;
+  - `o[k]` of the carrier becomes `TsLean.Unknown.getProp`, which is monadic;
+  - upcasts go through `intoUnknown`;
+  - the four facade rows are added;
+  - the DRT oracle refuses positions typed `unknown` (`UNKNOWN_NO_CODEC`: the tsl-value/0 wire has no `null` and no `other`).
+  
+  Specs: rows in spec 008 (rev 1.71, E101) and 016 (rev 1.10, the `UnknownKeyword` row and the CallExpression row), and CCR-EL-294 in spec/README (rev 1.294). Regenerated: TSIR goldens, the Lean corpus, the qadi census, the generality census, the corpus digest, the verify report and the DRT pin.
+- Design decisions:
+  - (1) Carrier: `TsLean.Unknown`, as H-14 decided. TslValue is the wire view and has no `null`.
+  - (2) `includes` and `===` under R-Identity: the carrier has no object identity. `sameValueZero` returns `none` (undecided) for obj/obj, arr/arr, frac/frac and two `other`s of the same tag. `includes` is `true` on any decided match, a model failure when an undecided pair remains, and `false` otherwise. So `[{}].includes({})` is never `true`, and `containsValue` is exact for primitive needles. `v === w` on two `unknown`s stays TSL-E303 (test `refused.ts#same`).
+  - (3) `in` stays TSL-E201 at the front end (test `refused.ts#hasA`). `Unknown.hasProperty` models it, with the `Object.prototype` keys, and the DRT checks it against Node.
+- Census (golden manifest, `main` before → after): front refusals go from 75 to 65. Of the 11 Goal declarations:
+  - 10 are extracted and built: `json-predicates#isPlainObject/isObject/lengthOf/containsValue`, `json-get-by-path#isPlainObject/getByPathAt/getByPath`, `json-depth-guard#exceedsJsonDepthRec/exceedsJsonDepth` and `iterative-json-depth-guard#isPlainObject`. `field-path-project#isPlainObject` is also extracted.
+  - Still refused: `iterative-json-depth-guard#exceedsJsonDepth`, TSL-E101. Reason: its explicit stack stores frames `{ value: unknown; depth: number }`, a record that stores an `unknown` value, which is a pass-through and not an inspection.
+  - Other still-refused declarations with their codes:
+    - `policy-relationship-signature#hasCustom`: TSL-E101 → TSL-E123, because its `{ params }` literal is typed `params?: {} | null`; its result record `CustomPolicy` is TSL-E101.
+    - `schema-union-widening#literal`, `matcher-union` (`LiteralRef.value`) and `cross-module-tagged-error` (`AccessFailure.cause`): TSL-E101, a field typed `unknown`.
+  - The list is in `.plan/reports/P2-corpus-frontier.md` § "Inspected `unknown` values".
+  - qadi census: extracted 58 → 65, refused 673 → 666, TSL-E101 105 → 80.
+  - Generality census: TSL-C3 9.73 % → 9.92 % (std-semver 19 → 20 values end to end). Corpus TSL-C3 is 64.95 %, which meets ≥ 60 %; H-15 is unchanged and was not re-baselined.
+- Acceptance:
+  - `node --experimental-strip-types scripts/gen-tsir-goldens.mjs --check` exit 0 (51 goldens byte-identical); the manifest diff is above.
+  - `lake build TsLeanCorpus TsLeanCorpus.Oracle tsl-oracle` exit 0; `node scripts/check-lean-axioms.mjs TsLeanCorpus` exit 0 (clean); check-step 75-lake-corpus ok.
+  - Negative tests: one per refusal, in `packages/front/test/unknown-inspection.test.ts` (35 tests), with fixtures `packages/front/test/fixtures/unknown-inspection/{input,refused}.ts`. Rows: `Tagged` E101, `stored` E101, `Holder` E101, `truthy`, `negated`, `same` E303, `shown`, `asString`, `wrapped`, `cast`, `caught` E101, `hasA` E201, `withParams` E123.
+  - Positive tests: one per inspection, in the same file and in `packages/translate/test/unknown-inspection.test.ts`. That test imports the fixture in Node and checks every row against the emitted Lean by `#guard` in the real compiler.
+  - `#guard`s against Node for the facade: `lean/TsLean/Tests/Unknown.lean` (`lake build TsLean.Tests` exit 0; check-step 51 ok).
+  - DRT against Node (H-14): **`packages/drt/test/unknown-carrier.test.ts`** exit 0 (3 tests; seed 20261211; 60 generated trees). It covers `typeof`, `Array.isArray`, `=== null`/`=== undefined`, `in` (`hasProperty`), each `other` tag (`object`, including a `Date` and a class instance, plus `function`, `symbol` and `bigint`), `asStr/asNum/asBool/asArr` round-trips, `keys`/`values`/`hasOwn`/`getProp` of records and arrays, `includes`, and a control test.
+  - Spec checks: `node spec/scripts/check-registries.mjs` exit 0 (5 registries OK), `check-links.mjs` exit 0 (261 links), `check-ccr.mjs` exit 0 (290 registered/cited).
+  - DRT re-pin:
+    - `pnpm ts-lean drt --profile pr --out .tmp/drt-repin` PASS (20803 cases); only `pr.json` was copied.
+    - Check-step 80-drt-pr ok: "107 declaration(s) held to their pinned outside counts, 0 rise(s), 0 stale module(s), 0 unpinned".
+    - `npx vitest run packages/cli/test/drt-gate.test.ts` exit 0 (43 passed).
+    - Totals are byte-identical (107 functions, 20803 cases, outside 1572 nonIntegral and 623 unsafeNumber); there are 0 rises and no changed per-declaration count.
+    - What changed: 14 module TSIR hashes (the modules whose TSIR moved), and 11 new `notRun` rows. 6 rows say "not exported", for helpers reached through exported functions. 5 rows say "no oracle: … `unknown` has no tsl-value/0 codec", for the exported Goal functions.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates:
+  - `pnpm typecheck:packages` exit 0;
+  - `node scripts/check-front-hygiene.mjs` "front hygiene: ok";
+  - `node scripts/check-plan.mjs` exit 0 (647 tasks valid; the only warnings are the stale trackers, which are expected on a branch);
+  - `gen-corpus-lean.mjs --check` exit 0 (142 files byte-identical);
+  - `npx vitest run tests/vitest-projects.test.ts packages/drt/test/unknown-carrier.test.ts packages/translate/test/unknown-inspection.test.ts` exit 0 (13 passed). This is the membership-only change to `SPAWNING_TESTS`, so the §7 (b) path applies and no full check is run.
+- Pre-review gate:
+  - `npx vitest run packages/front`: 127 files, 7867 passed.
+  - `npx vitest run packages/translate`: 166 files, 3139 passed. This run was after the last translator change.
+  - `npx vitest run packages/tsir packages/drt`: 45 files, 2333 passed. The first run had 1 failure, `arbitrary.test.ts` "every correlated sample … well-typed": the new `unknown` parameters are raw positions with no generator. I fixed it by accepting the `no generator for a raw position` refusal, and the rerun passed.
+  - `npx vitest run packages/cli`: 31 files, 878 passed.
+  - Check-steps, run one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, all ok: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 76-lake-proofs, 51-lake-tslean-tests, 77-regeneration, 79-source-maps, 80-lake-oracle, 80-drt-pr, 88-census-generality-fresh.
+- Tree: `1adfb5e5ce93b897e7bfc484979bbe58a6908d49` (before this entry). Base: `main` `c147c561`.
+- Baseline-only: not applicable (I did not run a full check; the reviewer's run decides).
+- Probes (implementer mutations → killing test):
+  - (1) drop `"__proto__"` from `objectPrototypeKeys` → `unknown-carrier.test.ts` and the `Tests/Unknown.lean` guards;
+  - (2) `sameValueZero` NaN/NaN → `some false` → `Tests/Unknown.lean` `[NaN].includes(NaN)` guard;
+  - (3) `hasOwn` without the array `length` key → `unknown-carrier.test.ts` and the guards;
+  - (4) `sameValueZero` of two `other`s of the same tag → `some true` → the `Tests/Unknown.lean` guard `sameValueZero (.other .object) (.other .object) == none`, added for this mutation;
+  - (5) a field typed `unknown` not refused → front `unknown-inspection` "input.ts#Tagged is refused TSL-E101";
+  - (6) the declaration use check removed → front `refused.ts#truthy/negated/wrapped`;
+  - (7) unary `+` of `unknown` not refused → `unary-plus.test.ts`;
+  - (8) implicit ToString not refused → front `refused.ts#shown`;
+  - (9) `=== null` emitted as `isUndef` → translate `unknown-inspection` "every row agrees with Node";
+  - (10) a carrier `isNull` typeTest not emitted as its predicate → `expr.test.ts` "a test of an `unknown` value is the carrier's own predicate". That test was added; the old code also mapped `tagEq` to `isUndef`, and now `tagEq` falls through.
+  - (11) the oracle codec refusal removed → `oracle.test.ts` "agrees with Node on every exported corpus function";
+  - (12) the R-Identity carrier exemption removed → front `unknown-inspection` "containsValue is extracted".
+  
+  Survivor, equivalent: swapping the order of `includes`' two checks (undecided before a decided match). A needle that has a decided `some true` against some element is a primitive the carrier decides: null, undefined, a boolean, an integer, NaN, an infinity or a string. Against such a needle, `sameValueZero` is never `none`. So no reachable input has both a decided match and an undecided pair.
+- Regenerated artifacts: changed.
+  - `fixtures/golden/tsir/**` and `lean/TsLeanCorpus/**`.
+  - `packages/cli/test/golden/corpus.report.digest.json`, claims part: declarations 353 → 363, extracted/translated/built 278 → 298, extractionRefused 75 → 65, and 3 new `a:trust-*` numberInput assumptions. The report bytes and hash changed.
+  - `.reports/tsl/verify/report.json`, `.reports/tsl/census/qadi.json`, `.reports/tsl/census/generality/**`, `.reports/tsl/drt/pr.json`, and `packages/tsir/test/fixtures/mutation-catalogue/catalogue.golden.json` (the four new form rows).
+- Scope amendment (§6.3): these paths were added to `touches`, and the reasons are written in the front matter:
+  - `packages/front/src/lower/unknown-uses.ts` (the new use check);
+  - `packages/front/src/ownership/{identity,exact}.ts` (carrier exemptions, without which R-Identity/R-Exact refuse every inspection);
+  - the catalogue golden;
+  - `vitest.config.ts` (membership only);
+  - `lean/TsLean/Tests.lean` (append only, imports `TsLean.Tests.Unknown`);
+  - the two censuses, the digest and the verify report (they move with the front end).
+  
+  The added catalogue golden overlaps T-BLT-EXIT's `packages/tsir/test/fixtures/mutation-catalogue/**`. I added that edge in plan commit `1da043c6` on `main`, under the lock (D-01 V10).
+  
+  Also touched outside the original list: `packages/drt/test/arbitrary.test.ts` (under `packages/drt/test/**`) and `packages/front/test/fixtures/stmt/input.ts` (`message` is now inspected through `typeof`).
+- Flakes: none.
+- Evidence: `.reports/tsl/drt/pr.json`, `.reports/tsl/census/qadi.json`, `.reports/tsl/census/generality/report.md`, `.reports/tsl/verify/report.json`; branch `tsl/T-P0-45-inspected-unknown`.
+- Deviations:
+  - (1) Narrowed reads use `asX x |>.getDM failModel`, a sound model failure, instead of a `match` on the constructor. The `typeTest` itself is the carrier's predicate. A match needs the guard's control flow to be threaded into the emitted term; I propose it as a follow-up and did not file it.
+  - (2) `in` stays TSL-E201 at the front end. Only the model (`Unknown.hasProperty`) exists, and it is DRT-checked.
+  - (3) The DRT oracle refuses positions typed `unknown` because the wire format has no `null`/`other`. The carrier is checked against Node by the two dedicated tests instead of the corpus DRT.
+  - (4) `Error`-shaped records whose `cause?: unknown` is stored are now TSL-E101 (`cast-option-unwrap` test), where before they had another refusal path.
+  - (5) `hasCustom` moved from TSL-E101 to TSL-E123 and is still refused.
+  - (6) The proof stubs `proof/TsLeanProofs/Json*.lean` still describe these modules as refused. `proof/` is outside touches; T-P2-23 owns the proofs.
+- Open: the follow-ups in deviations (1) and (2); `containsValue`'s string branch still calls the opaque `String.prototype.includes` external (no `String.includes` facade row).
+- Next: the reviewer runs the full `pnpm check` (§9 step 5). If `main` moves before the merge, regenerate the goldens, the corpus, the censuses, the digest and the DRT pin on the rebased tree; never merge them by hand.
