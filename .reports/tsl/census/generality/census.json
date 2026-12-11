@@ -1095,7 +1095,7 @@
       "examples": {
         "std-semver@f834d02": {
           "decl": "v:semver/_test_comparator_set.ts#testComparator",
-          "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `+1`, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
+          "message": "Switch fall-through with a non-empty case body: a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
         }
       },
       "rank": 30
