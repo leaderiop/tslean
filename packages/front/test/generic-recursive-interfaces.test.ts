@@ -91,6 +91,22 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
     expect([...decls.keys()].filter((key) => key.includes("#MapTree"))).toEqual([])
   })
 
+  it("maps a recursive generic at an array argument, outside any enclosing expansion of it, as a closing instantiation", () => {
+    expect(status("headLength")?.status).toBe("extracted")
+    expect(fields("Chain__roarr(num)")?.map((f) => f.name)).toEqual(["value", "next"])
+    expect(param("headLength")).toEqual(refTo("Chain__roarr(num)"))
+  })
+
+  it("refuses an instantiation whose name a declaration of the module spells, or that another generic's instantiation took (TSL-E108)", () => {
+    expect(status("treeValue")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+    expect(fields("Tree__num")).toEqual([{ name: "n", optional: false, type: { k: "num" } }])
+    expect(program.diagnostics.some((d) => d.code === "TSL-E108" && d.message.includes("the instantiation Tree__num is named like a declaration of its module"))).toBe(true)
+    // `OtherChain<number>` (other.ts's `Chain`) is named `Chain__num` too, but its record is not input.ts's.
+    expect(status("otherItem")).toMatchObject({ status: "refused", codes: ["TSL-E108"] })
+    expect(program.diagnostics.some((d) => d.code === "TSL-E108" && d.message.includes("Chain__num: two different records of one instantiation"))).toBe(true)
+    expect(fields("Chain__num")?.map((f) => f.name)).toEqual(["value", "next"])
+  })
+
   it("never leaves a ref to a declaration the module does not emit", () => {
     const dangling: string[] = []
     const walk = (value: unknown): void => {

@@ -2350,7 +2350,7 @@ function mapObject(
   // itself becomes the declaration (`genericInstanceDeclaration`), so its re-entry is a `ref` to it.
   const expanding = caches(ctx).expanding
   const handleId = ctx.adapter.typeId(type)
-  const instance = dataClass === undefined ? genericInterfaceInstance(ctx, type) : undefined
+  const instance = genericInterfaceInstance(ctx, type)
   if (instance !== undefined) {
     const registered = caches(ctx).instances.get(handleId)
     if (registered !== undefined) return { k: "ref", decl: registered }

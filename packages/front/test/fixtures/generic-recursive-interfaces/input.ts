@@ -1,6 +1,7 @@
 // T-P0-31: a recursive GENERIC interface maps by named instantiation: each
 // resolved instantiation is one declaration, and its recursive field is a ref
 // to that declaration.
+import type { Chain as OtherChain } from "./other.ts"
 
 // A self-recursive generic with a defaulted parameter, as in
 // fixtures/apps/iterative-role-names.ts (`inherits` is `Role<string>`).
@@ -43,3 +44,22 @@ export interface MapTree<T> {
   readonly kids: ReadonlyMap<string, MapTree<T>>
 }
 export const mapTreeLabel = (t: MapTree<number>): number => t.label
+
+// An argument that is an array of an earlier argument is not polymorphic
+// recursion when it is not nested in an enclosing expansion of the generic.
+export const headLength = (c: Chain<ReadonlyArray<number>>): number => c.value.length
+
+// An instantiation whose name a declaration of the module spells is refused
+// (TSL-E108), never merged with that declaration.
+export interface Tree<T> {
+  readonly value: T
+  readonly kids: ReadonlyArray<Tree<T>>
+}
+export interface Tree__num {
+  readonly n: number
+}
+export const treeValue = (t: Tree<number>): number => t.value
+
+// Another module's generic of the same name at the same argument has the same
+// instantiation name but a different record: refused (TSL-E108), never shared.
+export const otherItem = (c: OtherChain<number>): number => c.item
