@@ -3,7 +3,7 @@ id: T-P0-62
 title: "Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P0-62
 claimed_at: 2026-12-11T02:33:03Z
 size: M
@@ -57,7 +57,7 @@ ccr: CCR-EL-288
 
 - [x] a Node-derived grid for `**` over the special values and small integers, green in `lake build TsLean.Tests`
 - [x] the translator emits `**`, with Node-vs-Lean rows; the SMT encoder encodes or reports it unsupported
-- [ ] `pnpm check` exits 0
+- [x] `pnpm check` exits 0
 
 ## Handoff log
 
@@ -86,3 +86,21 @@ ccr: CCR-EL-288
   - model-run (`model-run.ts`, run: mutation-model-run-library + model-run tests): MR1–MR12, MR15, MR17–MR20, MR22–MR25 (the same branches as L1–L25) killed by the `Math.pow(%s, %s)` / `nonIntegral` / `signOfZero` / `unsupported` rows; first-round survivors MR13 (`j < 53` bound removed), MR16 (nan base under ±Infinity → 1), MR21 (`-1 ** Infinity` → posInf) got rows (`2 ** 9007199254740991` unsupported, `NaN ** ±Infinity`, `NaN ** 0.5`, `-1 ** Infinity`) and are killed. MR14 (`safeInt(i)` dropped from the exact-power guard) survives and is equivalent on every input: it is reached only with `|i| ≥ 2`, `0 < j < 53`, and an unsafe `i` gives `|i^j| ≥ |i| > MAX_SAFE`, so the result check fails `unsupported` either way.
 - Diff: `git diff --stat main...HEAD` → 22 files, all inside `touches` (+ the SPAWNING_TESTS hunk, §8); no tracker edits on the branch.
 - Open: none. For the reviewer: §9 solo exception applies (diff matches §7 exception (a), `scripts/grids/num.mjs`); `lean/TsLean/Num.lean` is an existing file under `lean/TsLean/**`, so the DRT-mutation sampling exception applies if a DRT-mutation acceptance is run (this task has none). Main moved since the branch point (T-P2-86 merged; T-P2-89..91 claimed, translate test files only): rebase before the full gate.
+
+### 2026-12-11T06:10Z · wf43-rev-T-P0-62 · review → done (approved, train: solo)
+- Verdict: **approved**, solo (§9 step 5: the diff touches `scripts/grids/num.mjs`, §7 exception (a); the wave names the merge train, but a §7 (a) diff is a solo exception). Reviewer independent of wf43-impl-T-P0-62; implementer log not relied on.
+- Step 1 (diff): 22 files, all inside `touches` plus the one `SPAWNING_TESTS` entry (§8); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. `JsNum.pow` (Num.lean) and its model-run mirror checked by hand against ECMA-262 Number::exponentiate steps 1–11: every exact row is the spec value (zeros folded), and every failure row is a case where the erased `frac` value, the folded zero's sign or the approximated last step decides the result. Deviation 1 (the `Math.pow` libCall route instead of a new `NumOp` `pow`) accepted: the 2026-09-30 reviewer note in this file names it, `**` and `Math.pow` apply the same operation in the same order, and the Goal's substance (a meaning for `**`, a checked `JsNum.pow`, SMT reports it unsupported, Node-vs-Lean rows) is delivered; no TSIR spelling change, so no version step. Deviation 2 (§6.3 touches amendment, 6c53bb18) checked: no overlap with an active task. Translate test fixtures carry no `fixtures/README.md` rows by convention (0 of 78), so none was needed.
+- Rebase: onto main f874d1ec (new on main since the branch point: T-P2-86's `packages/translate/test/mutation-expr-s04.test.ts` and plan files only), clean. R4: no regenerated artifact listed or changed.
+- Step 2 (acceptance, re-run on the rebased tree):
+  - `node scripts/gen-lean-grids.mjs --check` → exit 0 (GridNum 6589 guards up to date); `node scripts/gen-lean-grids.mjs num` twice → byte-identical GridNum.lean.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 51-lake-tslean-tests` → exit 0 (`lake build TsLean.Tests` green).
+  - `npx vitest run packages/translate/test/exponentiation.test.ts packages/smt/test/exponentiation.test.ts packages/front/test/lower-stmt.test.ts packages/translate/test/model-run.test.ts packages/translate/test/mutation-model-run-library.test.ts` → 5 files, 312 passed.
+  - `pnpm check` exits 0 → ticked from the full run below.
+- Step 3 (independent probes; each applied alone, then restored):
+  - Lean `Num.lean` (`lake build TsLean.Tests.GridNum`): LP1 `int i ** frac` NaN for `i < -1` only → killed (GridNum `-1 ** 0.5`); LP2 `±Infinity ** frac` → posInf → killed; LP4 `-1 ** Infinity` → posInf → killed; LP3 `-Infinity ** negative` → posInf, after `lake build TsLean` → killed by `packages/translate/test/exponentiation.test.ts` row `power(-Infinity, -3)` (proves the Node-vs-Lean test compiles against the live `JsNum.pow`); rebuilt clean after restore.
+  - `model-run.ts`: MP1 `i <= 0n` NaN under frac → killed (`Math.pow(0, 0.5)`); MP2 infinite base under `-Infinity` → PINF → killed; MP3 zero base, negative odd → NINF instead of signOfZero → killed; MP4 `Infinity ** j` → PINF → killed (`Math.pow(Infinity, -1)`); MP5 NaN exponent skipped for int bases → killed (`Math.pow(2, NaN)`).
+  - `expr.ts`: FP2 result type `r.type` → killed (lower-stmt); FP3 `form: "Math.max"` → killed (3 tests). FP1 (drop the right-operand `isNumType` check) **survives**, and is equivalent on every reachable input: a throwaway extraction probe showed numeric enums are refused TSL-E114, `any` TSL-E100, generics TSL-E122, numeric-literal unions widen to `num`; TypeScript forbids mixing `number` and `bigint` under `**`, so a non-number right operand implies a bigint left one. Same guard shape as `-`/`*`.
+  - Test-of-test: `scripts/grids/num.mjs` `encPow` frac row NaN for `a <= 0` → `gen-lean-grids --check` exit 1 (`grid consistency` check against Node fires).
+- Step 4 (cheap gates): `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 645 tasks valid, exit 0 (1 warning: stale tracker on the branch, by design); `node scripts/check-lean-axioms.mjs TsLean` → clean; `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries OK; 261 links OK; 284 registered, 284 cited).
+- Step 5 (full gate, once, rebased tree 6dc36957 on main f874d1ec): `pnpm check` in the worktree, detached → exit 0, `run-check: all steps passed` (95 steps); vitest 448 files, 1 failed = only the 3 KNOWN-FAILURE `evaluate-decision.differential` tests (15174 passed). baseline-only: yes. Load at start 12.3.
+- full gate: solo, `pnpm check` exit 0 (baseline-only: yes).
