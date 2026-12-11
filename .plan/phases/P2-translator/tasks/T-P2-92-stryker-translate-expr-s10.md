@@ -43,7 +43,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 ## Acceptance criteria
 
 - [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -91,3 +91,36 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Deviation: none in method. Note for the reviewer (as T-P2-91 recorded): `pgrep -fc 'exec stryker run'` also counts the `bash -c` wrappers; I counted with `pgrep -fc '^npm exec stryker run'` (1 other run at start, < 3) and the load guard (11.00 ≤ 24). The enumeration (a Stryker dry run) ran after the cold run finished.
 - Evidence: `.tmp/cold1.json`, `.tmp/cold1.meta`, `.tmp/cold1.log`, `.tmp/enum1.json`, `.tmp/base1.json`, `.tmp/base1.log`, `.tmp/apply1.log`, `.tmp/vt-translate.log`, `.tmp/vt-oracle.log` (worktree scratch, gitignored).
 - Next: reviewer §9 (merge train): re-run or confirm the cold run (sources equal 5f42fb5a's; this handoff commit changes only the task file), cite both scores; sample slice mutants. main has moved since the claim by T-P6-23/T-P6-24 plan and front commits (not `packages/translate/src` per the merge list; re-derive the anchors after the rebase).
+
+### 2026-12-11T07:45Z · wf44-rev-T-P2-92 · review → review (approved (train))
+- Reviewer, a different agent from wf44-impl-T-P2-92. §9 steps 1-5 (merge train, §9.1).
+- Step 1, diff: `git diff --stat main...HEAD` → the new `packages/translate/test/mutation-expr-s10.test.ts` and this task file only (both in touches or the task's own file); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → 0 bytes. The new file is in-process (hand-built TSIR through `translateOne`, `emitExprDo` on `probeScope`), spawns nothing (`grep -nE 'spawn|child_process|execFile|execSync|execa'` → no match), and needs no fixtures and no SPAWNING_TESTS entry. Its assertions state emitter rules on the exact Lean, not mutant text. Deviations: (1) 200 mutants, not 183: confirmed. The anchors re-derived at the rebased head are the doc comment of `emitOptionalChainCall` at line 1933 through the end of `expr.ts` at line 2088, and the reviewer's enumeration counts 200. (2) Stryker counted with `pgrep -fc '^npm exec stryker run'`: accepted, it is the stricter-than-needed count of actual runs. (3) Enumeration after the cold run: harmless, because the reviewer enumerated again independently (below).
+- Rebased onto main 8fb9d7fb before step 2, so that the reviewer's cold run is at the final head. main had moved by T-P6-23/T-P6-24 (front, spec, a new translate test file; no `packages/translate/src`, no stryker config). The rebase was clean. New head f8e11257b0e2d92df2c3c6a5a34b7cd0902dbfd2. R4: the task lists no regenerated artifact, so nothing was regenerated.
+- Step 2, acceptance re-run:
+  - Cold, non-incremental narrowed run by the reviewer (`env -u TSL_STRYKER_INCREMENTAL TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:1933-2088 npx stryker run stryker.config.mjs`, no `incremental.json` present, detached with an exit file). It ran at rebased head **f8e11257**, tracked tree clean, started 2026-12-11T07:15:46Z at load 8.43 with 1 other Stryker run. It exited 0 in 19 min 36 s. **Standard 95.00, strict full-denominator 95.00** (`fullDenominatorScore` over the reviewer's own enumeration `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/expr.ts:1933-2088 --json` → `.tmp/rev-enum.json`, 200 mutants; the register `.plan/mutation-equivalents.json` has 0 entries). Counts: Killed 190, Survived 10, NoCoverage 0, Ignored 0, Timeout 0 (Hit-limit 0, time-based 0), CompileError/RuntimeError 0, missing 0, extra 0, equivalent 0. Report `<worktree>/.tmp/rev-cold.json` (sha256 4304b11f…3216c06); its `expr.ts` source is byte-equal to HEAD. The survivors are the same 10 ids the implementer listed: #6, #31, #33, #73, #75, #87, #97, #98, #178, #182. This agrees with the implementer's run at 5f42fb5a (190/10/0).
+  - Equivalence arguments, checked against the code. They are informational only, and all 10 still count as undetected. #31/#33: `unit` needs a nil `resultType`, and `memberResultOf` then returns a non-array, so `predicatePayload` is `undefined` and `unwrap` is false. #73/#75: `facts.functions` is keyed by function DeclIds (`v:`). #87: only the `fn` type has `params`. #97/#98: `slice(given)` is empty there. #182: the joined string always starts with the `""` element's newline. #178 and #6 hold on the reachable inputs the implementer argues.
+  - `npx vitest run packages/translate` (rebased head) → exit 0, 161 files, 3117 tests passed.
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → empty.
+  - `pnpm check` exits 0 → the merge train's (§9.1), left unticked.
+- Step 3, reviewer mutation probes (independent of the implementer's list; private script, each probe applied alone, only the new file run, source restored, `git diff --quiet packages/translate` ok; log `.tmp/rev-probes.log`):
+  - On the implementation (`expr.ts` slice):
+    - I1: refusal position `given + k + 1` → `given + k`. Killed by "refuses an omitted non-optional parameter, naming its position".
+    - I2: none arm always `none`. Killed by both "discards" tests.
+    - I3: flatten always `Option.join`. Killed by "an external … never joined again".
+    - I4: `emitExprDo` joined with `\n\n`. Killed by both emitExprDo tests.
+    - I5: omitted optional `(none)`. Killed by "passes `none` …".
+    - I6: the `Option.map` path also taken for a monadic row. Killed by the filter "wraps" test.
+    - I8: the unit chain binds `res` in place of `_`. Killed by the filter "discards" test.
+    - I7 (`$` kept in the binder name) was not run, because its pattern matched twice.
+  - On the new tests:
+    - T1: refusal case with `b` made optional. Fails.
+    - T2: emitExprDo bindings case on a bare var. Fails.
+    - T3: filter wrap typed with option elements. Fails.
+    - T4: backward callee renamed `b`. Fails.
+    - T5: optional case with every argument given. Fails.
+  - 12 of 12 probes run were killed, 0 survivors.
+- Step 4, cheap gates (rebased head): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (645 tasks valid; 1 warning, the stale tracker on a branch, by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed. A test-only diff changes no input of check-steps 71-76 and no generator output.
+- Step 5, pre-merge gate (§9.1): the §7 pre-review gate (the whole translate suite above) and the cheap gates are green on the rebased tree. Not a solo exception: no §7 (a)/(b) path, not an exit task, priority normal. The full gate is the train's.
+- baseline-only: n/a (no full run by the reviewer; the train runs it).
+- Verdict: approved (train). Status stays review.
+train: ready
