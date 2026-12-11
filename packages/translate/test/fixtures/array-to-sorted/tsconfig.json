@@ -12,5 +12,5 @@
     "types": [],
     "erasableSyntaxOnly": false
   },
-  "files": ["alias.ts", "input.ts", "shapes.ts"]
+  "files": ["alias.ts", "colors.ts", "enum-sorts.ts", "input.ts", "shapes.ts"]
 }

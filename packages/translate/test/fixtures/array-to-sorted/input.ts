@@ -3,7 +3,6 @@
 // a parameter receiver extracts (no TSL-E313). The expected values are computed
 // by running this very module in Node (packages/translate/test/array-to-sorted.test.ts).
 import type { Key, Name } from "./alias.ts"
-import { Color } from "./alias.ts"
 
 // Comparator-less, over strings (UTF-16 code-unit order) and numbers
 // (`String(x)` keys: [10, 9, 1] sorts to [1, 10, 9]).
@@ -30,14 +29,12 @@ export const toSortedThrowing = (xs: readonly number[]): number[] =>
     return a - b
   })
 
-// Element types named in another module (alias.ts): a primitive alias, a
-// string-literal union and a string enum reach the comparator-less string row,
-// for `toSorted` and for `sort` alike.
+// Element types named in another module (alias.ts): a primitive alias and a
+// string-literal union reach the comparator-less string row, for `toSorted` and
+// for `sort` alike (a string `enum`: enum-sorts.ts).
 export const toSortedNames = (xs: readonly Name[]): Name[] => xs.toSorted()
 export const toSortedKeys = (xs: readonly Key[]): Key[] => xs.toSorted()
-export const toSortedColors = (xs: readonly Color[]): Color[] => xs.toSorted()
 export const sortKeys = (xs: readonly Key[]): Key[] => [...xs].sort()
-export const sortColors = (xs: readonly Color[]): Color[] => [...xs].sort()
 // The same, declared in this module.
 type Local = "y" | "x" | "xy"
 export const toSortedLocal = (xs: readonly Local[]): Local[] => xs.toSorted()

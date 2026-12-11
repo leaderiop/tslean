@@ -5,7 +5,6 @@ import { indexProgram } from "../src/program.ts"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
-import { Color } from "./fixtures/array-to-sorted/alias.ts"
 import type { Key } from "./fixtures/array-to-sorted/alias.ts"
 import * as js from "./fixtures/array-to-sorted/input.ts"
 import { moduleOf } from "./support/translate-one.ts"
@@ -17,7 +16,9 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
  * `sortDefault`, `toSorted(cmp)` to `TsLean.Array.toSorted`. It sorts a copy, so
  * a parameter receiver extracts (no TSL-E313). An element type named in another
  * module (a primitive alias, a string-literal union, a string enum) reaches the
- * comparator-less string row, for `sort` too.
+ * comparator-less string row, for `sort` too. The string enum lives in modules
+ * this file does not import (`erasableSyntaxOnly` rejects `enum`); its expected
+ * values are Node's own `toSorted`/`sort` over the enum's values.
  *
  * The expected value of every guard is computed HERE by running the fixture
  * module itself in Node, so the emitted Lean is checked against JavaScript
@@ -34,6 +35,7 @@ const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN
 const DIR = "packages/translate/test/fixtures/array-to-sorted"
 const INPUT = `${DIR}/input.ts`
 const SHAPES = `${DIR}/shapes.ts`
+const ENUM_SORTS = `${DIR}/enum-sorts.ts`
 
 const isFrac = (v: number): boolean => Number.isFinite(v) && !Number.isInteger(v)
 
@@ -85,6 +87,9 @@ function comparatorFault<T>(xs: readonly T[], cmp: (a: T, b: T) => number): "thr
 const ok = (call: string, expected: string): string => `#guard match (${call}).run with | some (.ok r) => r == ${expected} | _ => false`
 const fails = (call: string, reason: string): string => `#guard match (${call}).run with | some (.error (.model .${reason})) => true | _ => false`
 
+/** A declaration whose whole body is the pure string sort of its parameter. */
+const sortDefaultStrDef = (name: string): RegExp => new RegExp(`def ${name} [^\\n]*\\n(?:[^\\n]*\\n)??\\s+return \\(TsLean\\.Array\\.sortDefaultStr xs\\)`)
+
 /** Runs a fixture function in Node and checks that it left its argument alone (`toSorted` copies). */
 function copying<T, R>(run: (xs: T[]) => R, xs: readonly T[]): R {
   const arg = [...xs]
@@ -120,7 +125,8 @@ const MOD3_ROWS: readonly (readonly number[])[] = [[5, 3, 4, 1, 2, 0, 6, 9, 7], 
 const LENGTH_ROWS: readonly (readonly string[])[] = [["ccc", "a", "bb", "d", "ee", "f", ""], ["😀", "ab", "c", "de"], []]
 const THROW_ROWS: readonly (readonly number[])[] = [[1, 99], [99], [3, 1, 2], [], [99, 99]]
 const KEY_ROWS: readonly (readonly Key[])[] = [["～", "😀"], ["b", "a", "B", "a"], [], ["😀", "b", "～", "B", "a"]]
-const COLOR_ROWS: readonly (readonly Color[])[] = [[Color.Red, Color.Blue, Color.Green], [Color.Blue, Color.Blue], []]
+/** The values of `colors.ts#Color` (`red`, `blue`, `Green`). */
+const COLOR_ROWS: readonly (readonly string[])[] = [["red", "blue", "Green"], ["blue", "blue"], ["Green", "red"], []]
 const LOCAL_ROWS: readonly (readonly ("y" | "x" | "xy")[])[] = [["y", "xy", "x"], ["x"], []]
 const DIGIT_ROWS: readonly (readonly (1 | 2 | 10)[])[] = [[10, 2, 1], [2, 2, 10], []]
 
@@ -149,10 +155,6 @@ function guards(): string[] {
   for (const xs of KEY_ROWS) {
     out.push(ok(`toSortedKeys (ε := Empty) ${strs(xs)}`, strs(copying(js.toSortedKeys, xs))))
     out.push(ok(`sortKeys (ε := Empty) ${strs(xs)}`, strs(copying(js.sortKeys, xs))))
-  }
-  for (const xs of COLOR_ROWS) {
-    out.push(ok(`toSortedColors (ε := Empty) ${strs(xs)}`, strs(copying(js.toSortedColors, xs))))
-    out.push(ok(`sortColors (ε := Empty) ${strs(xs)}`, strs(copying(js.sortColors, xs))))
   }
   for (const xs of LOCAL_ROWS) out.push(ok(`toSortedLocal (ε := Empty) ${strs(xs)}`, strs(copying(js.toSortedLocal, xs))))
   for (const xs of CMP_ROWS) {
@@ -199,9 +201,7 @@ describe("Array#toSorted through the facade (T-P2-53)", () => {
     expect(forms("toSortedAsc")).toEqual(['"form":"Array.toSorted:cmp"'])
     expect(forms("sortKeys")).toEqual(['"form":"Array.sort:default"'])
     const emitted = moduleText(mod).join("\n")
-    for (const name of ["toSortedStrs", "toSortedNames", "toSortedKeys", "toSortedColors", "toSortedLocal", "sortKeys", "sortColors"]) {
-      expect(emitted, name).toMatch(new RegExp(`def ${name} [^\\n]*\\n(?:[^\\n]*\\n)??\\s+return \\(TsLean\\.Array\\.sortDefaultStr xs\\)`))
-    }
+    for (const name of ["toSortedStrs", "toSortedNames", "toSortedKeys", "toSortedLocal", "sortKeys"]) expect(emitted, name).toMatch(sortDefaultStrDef(name))
     expect(emitted).toContain("TsLean.Array.sortDefault xs")
     expect(emitted).toContain(`TsLean.Array.toSorted ${namespacePrefix(INPUT)}.byMod3 xs`)
     expect(emitted).toMatch(/TsLean\.Array\.toSorted \(fun \(a : TsLean\.JsNum\) \(b : TsLean\.JsNum\)/)
@@ -210,6 +210,24 @@ describe("Array#toSorted through the facade (T-P2-53)", () => {
     expect(rows.length).toBeGreaterThan(60)
     const text = `${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(INPUT)}\n${rows.join("\n")}\n`
     const result = await lean(text)
+    expect(result.output).not.toContain("error")
+    expect(result.status).toBe(0)
+  })
+
+  it("an imported string `enum` element reaches the string row too, and matches Node", { timeout: 400000 }, async () => {
+    const { program, outcomes } = await extractTypeValid(`${DIR}/tsconfig.json`, { repoRoot: REPO })
+    const mod = program.modules.find((m) => m.path === ENUM_SORTS) as TsirModule
+    expect(outcomes.filter((o) => o.decl.startsWith(`v:${ENUM_SORTS}#`) && o.status !== "extracted")).toEqual([])
+    const emitted = moduleText(mod).join("\n")
+    for (const name of ["toSortedColors", "sortColors"]) expect(emitted, name).toMatch(sortDefaultStrDef(name))
+    const rows: string[] = []
+    for (const xs of COLOR_ROWS) {
+      rows.push(ok(`toSortedColors (ε := Empty) ${strs(xs)}`, strs(xs.toSorted())))
+      rows.push(ok(`sortColors (ε := Empty) ${strs(xs)}`, strs([...xs].sort())))
+    }
+    // Code-unit order, not the declaration order: "Green" < "blue" < "red".
+    expect(["red", "blue", "Green"].toSorted()).toEqual(["Green", "blue", "red"])
+    const result = await lean(`${HEADER([mod])}\n${emitted}\nopen ${namespacePrefix(ENUM_SORTS)}\n${rows.join("\n")}\n`)
     expect(result.output).not.toContain("error")
     expect(result.status).toBe(0)
   })
