@@ -1,0 +1,57 @@
+---
+id: T-P0-75
+title: "An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions"
+phase: P0
+lane: front
+status: todo
+owner: null
+claimed_at: null
+size: L
+priority: normal
+depends_on: [T-P0-31, T-P0-74]
+human_gate: null
+touches:
+  - "packages/front/src/lower/**"
+  - "packages/front/src/ownership/**"
+  - "packages/front/test/explicit-stack-walk.test.ts"
+  - "packages/front/test/fixtures/explicit-stack-walk/**"
+  - "packages/front/test/receiver-mutation.test.ts"
+  - "fixtures/golden/tsir/**"
+  - "lean/TsLeanCorpus/**"
+  - "packages/cli/test/golden/corpus.report.digest.json"
+  - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/census/qadi.json"
+  - ".reports/tsl/drt/pr.json"
+kpis: [TSL-S2]
+adrs: [ADR-EL-005]
+evidence: []
+ccr: null
+---
+
+# T-P0-75 — Explicit-stack walks (TSL-E313)
+
+> **Status:** `todo` · **Size:** L · **Lane:** front · **Priority:** normal
+> **Found by:** wf43-impl-T-P0-31 (2026-12-11), after T-P0-31 made `Role<string>` a declaration.
+
+## Goal
+
+`apps/iterative-role-names.ts#roleNames` (and `#flattenPermissions` once T-P0-74 lifts its TSL-E110) walk a role graph with `const stack: Array<Role> = [self]; while (stack.length > 0) { const current = stack.pop(); … stack.push(parent) }` and a `seen = new Set<Role>()` keyed on object identity. Since T-P0-31 the parameter maps (`Role__str`), and the body is refused TSL-E313 (`Array#pop` mutates its receiver, the local `stack`). Extract the idiom soundly, or refuse it with a code that names the exact gap, and record why.
+
+## Why
+
+The legacy pipeline extracted this exact idiom by a narrow recognizer (`iterativeRoleSetWalk` in the retired `src/extract.ts`, CCR-EL-083/084): the result is a `Set`, so the visiting order is unobservable and the identity-keyed `seen` set only skips redundant work. T-P2-24 (the 15 IterativeRoleNames theorems) waits on these functions. Under value semantics `seen.has(current)` compares structurally, not by identity: that the result is still the same needs its own argument (two distinct same-shaped roles are visited once instead of twice, which a `Set` result does not observe).
+
+## Read first
+
+- `fixtures/apps/iterative-role-names.ts` (its header comment); the TSL-E313 refusal (`packages/front/src/ownership/`), T-P3-05 backward functions; T-P0-31 handoff.
+
+## Acceptance criteria
+
+- [ ] `apps/iterative-role-names.ts#roleNames` and `#flattenPermissions` absent from `refused` in `fixtures/golden/tsir/manifest.json`, with the soundness argument for the identity-keyed set recorded; or refused with a code that names the gap, with T-P2-24 re-planned
+- [ ] `packages/front/test/receiver-mutation.test.ts`'s corpus census updated
+- [ ] regenerated TSIR goldens → Lean corpus → digest (R3), qadi census (check-step 71) and DRT pin (check-step 80) in the same change
+- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+
+## Handoff log
+
+<!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->

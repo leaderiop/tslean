@@ -6,7 +6,7 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 61 |
+| `todo` | 63 |
 | `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
@@ -14,9 +14,9 @@
 | `review` | 0 |
 | `done` | 318 |
 | `dropped` | 6 |
-| **total** | **387** |
+| **total** | **389** |
 
-Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
+Sizes: S = 146, M = 190, L = 53 (S ≤ ½ day · M 1–2 days · L 3–5 days of focused agent work).
 
 ## M0 — Stabilize & prepare
 
@@ -125,6 +125,8 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P0-71](phases/P0-front-end/tasks/T-P0-71-this-parameter-declarations.md) | A function declaration's (and a method's) `this` parameter is lowered as a real parameter: drop it, as T-P0-66 does for function expressions | front | S |  | T-P0-66 |  | `done` | wf23-impl-T-P0-71 |
 | [T-P0-72](phases/P0-front-end/tasks/T-P0-72-lib-anonymous-param-model.md) | `ts-lean extract` crashes (uncaught SchemaError on `lib:__type`) when an admitted `Object.keys` takes a declared record: the `{}` parameter of the lib signature maps to an invalid library model id | front | S |  | — |  | `done` | wf30-impl-T-P0-72 |
 | [T-P0-73](phases/P0-front-end/tasks/T-P0-73-this-parameter-generic.md) | A generic declaration with a `this` parameter is refused (TSL-E122) at an inferred call: skip the `this` parameter when pairing formals with the resolved signature | front | S |  | T-P0-71 |  | `done` | wf31-impl-T-P0-73 |
+| [T-P0-74](phases/P0-front-end/tasks/T-P0-74-template-literal-string-keys.md) | Template literal types over string parameters (`PermissionKey` = `${string}:${string}`) are refused TSL-E110: decide and implement their mapping | front | M |  | T-P0-31 |  | `todo` | — |
+| [T-P0-75](phases/P0-front-end/tasks/T-P0-75-explicit-stack-identity-walk.md) | An explicit-stack walk with an identity-keyed visited set (`while (stack.length > 0) { stack.pop() … }`) is refused TSL-E313: extract roleNames and flattenPermissions | front | L |  | T-P0-31, T-P0-74 |  | `todo` | — |
 | [T-P0-EXIT](phases/P0-front-end/tasks/T-P0-EXIT-p0-exit.md) | P0 exit: gates, front-end hygiene check, ADRs Accepted | front | S |  | T-P0-13, T-P0-14, T-P0-15, T-P0-16, T-P0-17, T-P0-18, T-P0-20, T-P0-21, T-P0-22, T-M0-EXIT |  | `done` | omp-proc-m0-06 |
 
 ## P1 — TsLean Lean library
@@ -196,7 +198,7 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-21](phases/P2-translator/tasks/T-P2-21-proof-port-security-label-join.md) | Proof port: SecurityLabel join theorems over the emitted join (join_dominates_left/right, mem_dedupStrings) | translate | M |  | T-P2-18, T-P2-11b |  | `done` | omp-proof-21 |
 | [T-P2-22](phases/P2-translator/tasks/T-P2-22-rebase-proofs-array-facade.md) | Re-base the merged proofs on the monadic Array facade and interpret read-only array callbacks everywhere | translate | M |  | T-P0-29, T-P2-21 |  | `done` | omp-proof-22 |
 | [T-P2-23](phases/P2-translator/tasks/T-P2-23-proof-port-gh-rerun.md) | Proof port G/H re-run: JsonPredicates, JsonGetByPath, JsonDepthGuard, IterativeJsonDepthGuard over the emitted corpus | translate | L |  | T-P2-11g, T-P2-11h, T-P0-45 |  | `todo` | — |
-| [T-P2-24](phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md) | Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted | translate | M |  | T-P2-11k, T-P0-31 |  | `todo` | — |
+| [T-P2-24](phases/P2-translator/tasks/T-P2-24-proof-port-iterative-role-names.md) | Proof port follow-up: IterativeRoleNames (flattenPermissions, flattenAll, roleNames) once extracted | translate | M |  | T-P2-11k, T-P0-31, T-P0-74, T-P0-75 |  | `todo` | — |
 | [T-P2-25](phases/P2-translator/tasks/T-P2-25-record-unknown-widening-model.md) | Open records over unknown (Readonly<Record<string, unknown>>): model them or record the permanent refusal, then port RecordUnknownWidening | translate | M |  | T-P2-11l |  | `todo` | — |
 | [T-P2-26](phases/P2-translator/tasks/T-P2-26-number-predicates-interpreted.md) | Interpret Number.isInteger/isFinite/isNaN through the library instead of opaque externals, and drop the NumberGuardErasure hypotheses | translate | S |  | T-P2-11l, T-P2-22 |  | `done` | wf19-impl-T-P2-26 |
 | [T-P2-27](phases/P2-translator/tasks/T-P2-27-proof-port-permission-provenance.md) | Proof port follow-up: PermissionProvenance (visit, permissionProvenance) once H-11 is resolved | translate | M |  | T-P2-11m, T-P0-32 |  | `done` | omp-front-32 |

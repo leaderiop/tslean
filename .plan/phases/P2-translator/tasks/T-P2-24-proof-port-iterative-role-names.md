@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: M
 priority: normal
-depends_on: [T-P2-11k, T-P0-31]
+depends_on: [T-P2-11k, T-P0-31, T-P0-74, T-P0-75]
 human_gate: null
 touches:
   - "proof/TsLeanProofs/IterativeRoleNames.lean"
@@ -42,3 +42,6 @@ T-P2-11k found nothing to prove in `iterative-role-names`: `Role` is refused TSL
 ## Handoff log
 
 <!-- Append-only. Template: .plan/templates/HANDOFF-ENTRY.md -->
+
+### 2026-12-11T14:14Z · wf43-impl-T-P0-31 · todo (plan amendment, PROTOCOL §6 step 5)
+- depends_on += T-P0-74, T-P0-75. T-P0-31 maps `Role<string>` (the declaration `Role__str`), so the three functions are no longer refused TSL-E118, but they are still refused: `flattenPermissions`, `flattenAll` TSL-E110 (return type `ReadonlySet<PermissionKey>`, a template literal type), `roleNames` TSL-E313 (`stack.pop()` on a local array). T-P0-74 and T-P0-75 carry those gaps.
