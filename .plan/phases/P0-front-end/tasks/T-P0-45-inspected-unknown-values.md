@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -488,3 +488,67 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
     - Tests: add `strOrNumLen`, `strOrNull` and `snKind` (above) to `input.ts` as positive rows (front "is extracted"; translate `RESULTS`/`ROWS` over `VALUES` so Lean agrees with Node); keep `snBack`/`abBack`/`optStrBack` refused. Show that disabling the inspection-operand exemption is killed by the new positive rows.
     - Update the spec 008 E101 row / CCR-EL-294 Change History wording to match (refused at a value read of the union, not at an inspection).
 - Next: fix F8 with tests; the next review repeats steps 1–4 for the new diff, an F8 mutation (exemption removed) and M1, then the pre-merge gate (merge train). On a rebase, R4 has `qadi.json` as its regenerated file (re-check its `JsonHazard.ts#rebuildJson` code after the fix).
+
+### 2026-12-11T23:04Z · wf46-impl-T-P0-45 (continued by wf47-impl-T-P0-45) · in-progress → review
+- Did: fixed F8 of wf46-rev-T-P0-45 round 3, inside `touches`, so no scope amendment was needed. Rebased onto `main` `1b677a36`. It applied cleanly: `main` moved only in plan commits and the T-P2-101 runner (`scripts/mutation-runner*`, `tests/mutation-runner.test.ts`, `vitest.config.ts`), none of which this task touches.
+  - **F8, the principled fix:** `unknownReadType` (`packages/front/src/lower/expr.ts`) refuses a union-of-kinds narrowing, and a typed-array narrowing, only at a VALUE read. The new `inspectionOperand(ctx, node)` exempts an inspection operand, which keeps `UNKNOWN_TYPE` as it did at `fa759fca`. Parentheses are looked through. The exempt operands are:
+    - the operand of `typeof`;
+    - an operand of `===` / `!==` whose other operand the checker types `null` or `undefined`;
+    - a value taken where the context accepts any value. That is a position of `contextualTypeIsTheRead`: a call or `new` argument, a `return`, or an arrow's expression body. The contextual type there must be `unknown` or `any`. This covers `Array.isArray(v)`, a pass to an `unknown` parameter (a user predicate), `xs.includes(v)` on a list of `unknown`, and a return from a function whose result is `unknown`.
+  - Still a value read, so still refused at a union: a return at the union, a binding, an argument of a typed parameter, a conditional branch (the checker types it at the conditional's own type), `??`, a comparison with a literal, and a return with no declared result type (no contextual type).
+  - Why the exemption is sound: an `any`-typed library parameter (`String(v)`) now receives the carrier and is still refused, by `unknown-uses.ts`, with its own E101 reason.
+  - **Audit of every inspection form:** each has a positive row in `input.ts`:
+    - `typeof`: `strOrNumLen`, `snKind`, and `numListKind` (`v is number[]`) plus `dateListKind` (`v is Date[]`), which cover both typed-array refusal paths;
+    - `=== null`: `strOrNull`;
+    - `=== undefined`: `snUndef`;
+    - `Array.isArray`: `snIsArray`;
+    - a pass to an `unknown` parameter: `snPlain`;
+    - `includes`: `snFound`;
+    - a return at `unknown`: `snOrNull`;
+    - parentheses: `snParen`.
+    - Not applicable at a union of primitive kinds: `Object.hasOwn`/`keys`/`values` (their parameter is `object` / `{}`, not `unknown`, so the read stays a value read) and `k in v` (TSL-E201).
+  - **Message reworded** so it does not assume a type predicate: "an `unknown` value read as a value where it is narrowed to a union of kinds (…): … a value read (a return, a binding, a typed argument or operand) is admitted only where the value is narrowed to one kind (…); an inspection (`typeof`, `=== null` / `=== undefined`, `Array.isArray`, a pass to an `unknown` parameter) reads it at any narrowing".
+  - **Tests:**
+    - Front, positive rows: the 13 functions above, plus the helpers `isStrOrNum`, `isNumList` and `isDateList`, are "extracted". A new test pins the type of every read of `v`. For `strOrNumLen` the reads are `[carrier, carrier, carrier, str, num]` and for `strOrNull` `[carrier, carrier, carrier, str]`. In the other eight functions (`snKind`, `snParen`, `snUndef`, `snIsArray`, `snPlain`, `snOrNull`, `numListKind`, `dateListKind`) every read is the carrier.
+    - Front, negative rows (`refused.ts`): `snBack`, `abBack` and `optStrBack` (lines 77, 81, 85) are still refused. New: `snPass` (91), `snRet` (94), `snIsA` (98), `snCond` (102), `snNullish` (104) and `snInferred` (107). Each is TSL-E101 "read as a value where it is narrowed to a union of kinds".
+    - Translate (Node vs Lean): `RESULTS` and `ROWS` gain the 11 exported positive functions over `VALUES`, plus `snFound` over 4 lists × 6 needles and 3 non-arrays. Lean elaborates every guard.
+    - Sanity check that the new guards are evaluated: temporarily inverting the guard of `snParen("ab")` made "every row agrees with Node" fail. Restored.
+  - **Spec 008** (rev 1.71, CCR-EL-294; the same unmerged entry): the E101 row and its Change History now say a VALUE read (a return, a binding, a typed argument or operand) of a typed-array or union-of-kinds narrowing is refused, by a type predicate or by `typeof` tests, and that an inspection of such a value reads the carrier and is admitted.
+  - **qadi `JsonHazard.ts#rebuildJson`, re-checked:** still TSL-E101, now under the new message. Its line-167 `return value` is a value read whose contextual type is `Schema.Json`, not `unknown`. `71-census-freshness` → ok, `qadi.json` fresh (65/986 extracted, qadi `a3ac039a`), no regeneration needed.
+- Acceptance (re-run for this diff):
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts` → exit 0, 73 passed.
+  - `npx vitest run packages/translate/test/unknown-inspection.test.ts` → exit 0, 3 passed (real Lean).
+  - Spec checks: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0;
+  - `node scripts/check-front-hygiene.mjs` → ok;
+  - `node scripts/check-plan.mjs` → exit 0 (650 valid; the only warnings are the two stale trackers expected on a branch);
+  - `npx vitest run tests/check-fixture-types.test.ts tests/vitest-projects.test.ts tests/qadi-snapshot.test.ts tests/spec-gate.test.ts` → 31 passed.
+- Pre-review gate (whole suite of every package in `git diff --name-only main...HEAD`):
+  - `npx vitest run packages/front` → 127 files, 7909 passed;
+  - `packages/translate` → 166 files, 3139 passed;
+  - `packages/drt` → 14 files, 381 passed;
+  - `packages/tsir` → 31 files, 1952 passed;
+  - `packages/cli` → 31 files, 878 passed.
+  - Check-steps, one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, all ok: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 80-drt-pr and 88-census-generality-fresh.
+  - The goldens, the Lean corpus, the digest, the verify report, the DRT pin and both censuses do not move. No Lean file changed.
+- Implementer mutations → killing test (front `unknown-inspection.test.ts` unless named):
+  - F8-M0, the exemption removed (`inspectionOperand` → `false`): killed by 9 front "is extracted" rows and the read-type test, and in translate by "every row's function is extracted" and "every row agrees with Node" (the Lean probe fails).
+  - The exemption removed at the union only: killed by the same 10 front tests.
+  - `typeof` → `false`: `strOrNumLen`, `snKind`, `numListKind`, read-type test.
+  - The nil test → `false`: `strOrNull`, `snUndef`. `null` only: `snUndef`. `undefined` only: `strOrNull`.
+  - The nil test → `true` (any other operand): `refused.ts#snIsA`.
+  - The `===`/`!==` operator check dropped: `refused.ts#snNullish`.
+  - The contextual test → `true`: `refused.ts#snPass`, `#snRet`. → `false`: `snIsArray`, `snPlain`, `snFound`, `snOrNull`. `any` dropped: `snIsArray`, `snFound`. `unknown` dropped: `snPlain`, `snOrNull`.
+  - `contextualTypeIsTheRead` dropped: `refused.ts#snCond`.
+  - No contextual type → `true`: `refused.ts#snInferred`.
+  - The parenthesis walk dropped: `snParen`.
+  - The typed-array exemption removed: on the mapped-type path by `numListKind`; on the checker path by `dateListKind`.
+  - The round-3 M1 (union refusal removed) is still killed by `snBack`, `abBack`, `optStrBack` and the six new negative rows.
+  - **Equivalent:** the `otherType === undefined` guard flipped to `true`. It is taken only when the checker's read of the other operand of `===` is lost (`certain`), which no well-typed program reaches: a `null` keyword or `undefined` identifier always has a type.
+  - **Simplified:** the `!facts.has("union")` guard on the nil operand was dropped. Facts are flag-based (`tsapi.ts`), so a union never carries the `null`/`undefined` flag and the guard could never fire.
+- Baseline-only: not applicable (no full check; §7).
+- Flakes: none. Load stayed between 3 and 10 throughout.
+- Deviations: none new. (1) to (6) of the first entry stand, and follow-ups T-P0-76/77/78 are filed.
+- Next: the reviewer repeats steps 1–4 for this diff, the F8 mutation (exemption removed) and M1, then the pre-merge gate (merge train). On a rebase, R4 regenerates `qadi.json` (fresh at `1b677a36`).

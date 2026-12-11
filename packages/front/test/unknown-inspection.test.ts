@@ -56,7 +56,8 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
   it.each([
     "isPlainObject", "isObject", "lengthOf", "containsValue", "isPlainRecord", "getByPathAt", "getByPath", "exceedsJsonDepthRec",
     "exceedsJsonDepth", "isMissing", "numberOr", "flagOf", "keysOf", "hasKey", "kindOf", "nullBack", "undefBack", "litBack",
-    "oneBack", "tBack",
+    "oneBack", "tBack", "strOrNumLen", "strOrNull", "isStrOrNum", "snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snFound", "snOrNull",
+    "isNumList", "numListKind", "isDateList", "dateListKind",
   ])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
@@ -93,6 +94,23 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     expect(reads("litBack")).toContainEqual({ k: "lit", value: "a" })
     expect(reads("oneBack")).toContainEqual({ k: "lit", value: 1 })
     expect(reads("tBack")).toContainEqual({ k: "lit", value: true })
+  })
+
+  it("an inspection of a read narrowed to a union of kinds or a typed array reads the carrier; a value read at one kind is that kind (review F8)", async () => {
+    const result = await extracted()
+    // The reads of the parameter `v`, in source order.
+    const reads = (name: string): unknown[] => {
+      const f = fn(result, name)
+      const v = f.params.find((p) => p.name === "v")!.id
+      return exprsOf(f).flatMap((e) => (e.k === "var" && e.ref === v ? [e.type] : []))
+    }
+    // `typeof v === "string" || typeof v === "number"`, then `typeof v` (the carrier), `v.length` (a string), `v` (a number).
+    expect(reads("strOrNumLen")).toEqual([UNKNOWN_TYPE, UNKNOWN_TYPE, UNKNOWN_TYPE, { k: "str" }, { k: "num" }])
+    // `v === null` inside `string | null` is a nil test on the carrier.
+    expect(reads("strOrNull")).toEqual([UNKNOWN_TYPE, UNKNOWN_TYPE, UNKNOWN_TYPE, { k: "str" }])
+    for (const name of ["snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snOrNull", "numListKind", "dateListKind"]) {
+      expect(reads(name).every((t) => isUnknownType(t as never)), name).toBe(true)
+    }
   })
 
   it("an `Array.isArray` narrowing (`any[]`) is the carrier's list; a predicate's typed array is not", async () => {
@@ -146,9 +164,15 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "orOne", "TSL-E101", 60, "an `unknown` value used as an operand of `??`"],
     ["refused.ts", "mixedLength", "TSL-E101", 66, "narrowed it to an array of typed elements (`v is number[]`)"],
     ["refused.ts", "datesLength", "TSL-E101", 71, "narrowed it to an array of typed elements (`v is number[]`)"],
-    ["refused.ts", "snBack", "TSL-E101", 77, "narrowed it to a union of kinds"],
-    ["refused.ts", "abBack", "TSL-E101", 81, "narrowed it to a union of kinds"],
-    ["refused.ts", "optStrBack", "TSL-E101", 85, "narrowed it to a union of kinds"],
+    ["refused.ts", "snBack", "TSL-E101", 77, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "abBack", "TSL-E101", 81, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "optStrBack", "TSL-E101", 85, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "snPass", "TSL-E101", 91, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "snRet", "TSL-E101", 94, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "snIsA", "TSL-E101", 98, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "snCond", "TSL-E101", 102, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "snNullish", "TSL-E101", 104, "read as a value where it is narrowed to a union of kinds"],
+    ["refused.ts", "snInferred", "TSL-E101", 107, "read as a value where it is narrowed to a union of kinds"],
   ] as const)("%s#%s is refused %s: %s", async (file, name, code, line, reason) => {
     const result = await extracted()
     expect(outcomeOf(result, file, name)).toEqual({ status: "refused", codes: [code] })

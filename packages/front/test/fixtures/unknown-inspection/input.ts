@@ -93,3 +93,46 @@ export const oneBack = (v: unknown): number => (isOne(v) ? v : 0)
 const isTrue = (v: unknown): v is true => typeof v === "boolean" && v === true
 
 export const tBack = (v: unknown): boolean => (isTrue(v) ? v : false)
+
+// Inspections of a value narrowed to a union of kinds (review F8): `typeof`, `=== null` / `=== undefined`,
+// `Array.isArray`, a pass to an `unknown` parameter, `includes` and a return at `unknown` read the carrier whatever the
+// narrowing, so they are admitted where a value read at the union (`refused.ts#snBack`) is not.
+export const strOrNumLen = (v: unknown): number => {
+  if (typeof v === "string" || typeof v === "number") return typeof v === "string" ? v.length : v
+  return 0
+}
+
+export const strOrNull = (v: unknown): number => {
+  if (typeof v === "string" || v === null) return v === null ? 0 : v.length
+  return 1
+}
+
+const isStrOrNum = (v: unknown): v is string | number => typeof v === "string" || typeof v === "number"
+
+export const snKind = (v: unknown): number => (isStrOrNum(v) ? (typeof v === "string" ? 1 : 2) : 0)
+
+// Parentheses are looked through.
+export const snParen = (v: unknown): number => (isStrOrNum(v) ? ((v) === null ? 3 : typeof (v) === "string" ? 1 : 2) : 0)
+
+export const snUndef = (v: unknown): boolean => (isStrOrNum(v) || v === undefined ? v === undefined : false)
+
+export const snIsArray = (v: unknown): boolean => (isStrOrNum(v) ? Array.isArray(v) : true)
+
+export const snPlain = (v: unknown): boolean => (isStrOrNum(v) ? isPlainObject(v) : false)
+
+export const snFound = (xs: unknown, v: unknown): boolean => (Array.isArray(xs) && isStrOrNum(v) ? xs.includes(v) : false)
+
+export const snOrNull = (v: unknown): unknown => {
+  if (isStrOrNum(v)) return v
+  return null
+}
+
+// The same for an array of typed elements (`v is number[]`): `typeof` of it reads the carrier.
+const isNumList = (v: unknown): v is number[] => Array.isArray(v)
+
+export const numListKind = (v: unknown): string => (isNumList(v) ? typeof v : "none")
+
+// An array of elements the type mapper does not shape (`Date[]`): `typeof` of it reads the carrier.
+const isDateList = (v: unknown): v is Date[] => Array.isArray(v)
+
+export const dateListKind = (v: unknown): string => (isDateList(v) ? typeof v : "none")

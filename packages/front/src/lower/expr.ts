@@ -269,21 +269,23 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
  * carrier itself (`object`, `object | null`, a `Record<string, unknown>` after a type predicate: still an `unknown` value,
  * inspected again or read as an object).
  *
- * An array whose elements the checker types otherwise (`v is number[]`, a user predicate) is refused TSL-E101: the
- * carrier's list holds `unknown` elements, so an element read typed `number` would be an ill-typed `Unknown` in Lean, and
- * no check of the elements' kind is modelled. A read narrowed to a union of primitive kinds (`v is string | number`) is
- * refused TSL-E101 too: no one constructor holds it. */
+ * An array whose elements the checker types otherwise (`v is number[]`, a user predicate) is refused TSL-E101 at a value
+ * read: the carrier's list holds `unknown` elements, so an element read typed `number` would be an ill-typed `Unknown` in
+ * Lean, and no check of the elements' kind is modelled. A value read narrowed to a union of primitive kinds (`string |
+ * number`, after a predicate or after `typeof v === "string" || typeof v === "number"`) is refused TSL-E101 too: no one
+ * constructor holds it. Neither refusal applies to an INSPECTION operand (`inspectionOperand`): an inspection reads the
+ * value at the carrier, whatever the narrowing, so it keeps `UNKNOWN_TYPE`. */
 function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | Diagnostic {
   if ("type" in typed) {
     const t = typed.type
     if (t.k === "str" || t.k === "num" || t.k === "bool" || t.k === "null" || t.k === "undef" || t.k === "lit" || isUnknownType(t)) return t
-    if (t.k === "array") return isUnknownType(t.elem) ? t : refuseTypedArrayNarrowing(ctx, node)
+    if (t.k === "array") return isUnknownType(t.elem) ? t : inspectionOperand(ctx, node) ? UNKNOWN_TYPE : refuseTypedArrayNarrowing(ctx, node)
   }
   const checker = certain(() => ctx.adapter.typeAt(node))
   // A union of kinds (`v is string | number`, `v is "a" | "b"`, `v is boolean | undefined`): no one constructor of the
-  // carrier holds it, so the read can be neither extracted at a kind nor kept as the carrier (the value would reach a
-  // slot of that union, which has no conversion from the carrier).
-  if (checker !== undefined && primitiveUnion(ctx, checker)) return refuseUnionNarrowing(ctx, node)
+  // carrier holds it, so a value read can be neither extracted at a kind nor kept as the carrier (the value would reach
+  // a slot of that union, which has no conversion from the carrier). An inspection of it reads the carrier.
+  if (checker !== undefined && primitiveUnion(ctx, checker)) return inspectionOperand(ctx, node) ? UNKNOWN_TYPE : refuseUnionNarrowing(ctx, node)
   // The `array` fact is lazy (a native round trip): asked inside `certain`, a lost read keeps the carrier.
   const plainArray = checker === undefined ? undefined : certain(() => ctx.adapter.typeFacts(checker).has("array") && !ctx.adapter.typeFacts(checker).has("union"))
   if (checker === undefined || plainArray !== true) return UNKNOWN_TYPE
@@ -293,7 +295,39 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
   const element = args !== undefined && args.length === 1 ? args[0] : undefined
   const elementFacts = element === undefined ? undefined : certain(() => [...ctx.adapter.typeFacts(element)])
   const anyElements = elementFacts !== undefined && (elementFacts.includes("any") || elementFacts.includes("unknown")) && !elementFacts.includes("error")
-  return anyElements ? { k: "array", elem: UNKNOWN_TYPE, readonly: false } : refuseTypedArrayNarrowing(ctx, node)
+  return anyElements ? { k: "array", elem: UNKNOWN_TYPE, readonly: false } : inspectionOperand(ctx, node) ? UNKNOWN_TYPE : refuseTypedArrayNarrowing(ctx, node)
+}
+
+/** Is the read `node` the operand of an INSPECTION, a use that reads the value at the carrier whatever kind the checker
+ * narrowed it to (T-P0-45, review F8): the operand of `typeof`, an operand of `===` / `!==` whose other operand is `null`
+ * or `undefined`, or a value taken where the context accepts any value (an argument of `Array.isArray`, of a parameter
+ * typed `unknown` or `any` such as a user predicate's or `includes` on a list of `unknown`, a value returned from a
+ * function whose result is `unknown`). Parentheses are looked through. Any other read (a return at the narrowed type, a
+ * binding, an argument of a typed parameter, a numeric or string operand) is a value read. */
+function inspectionOperand(ctx: LowerContext, node: Node): boolean {
+  let site = node
+  let parent = certain(() => ctx.adapter.parentOf(site))
+  while (parent !== undefined && parent.kind === SyntaxKind.ParenthesizedExpression) {
+    site = parent
+    parent = certain(() => ctx.adapter.parentOf(site))
+  }
+  if (parent === undefined) return false
+  if (parent.kind === SyntaxKind.TypeOfExpression) return true
+  if (parent.kind === SyntaxKind.BinaryExpression) {
+    const view = parent as unknown as { operatorToken: { kind: SyntaxKind }; left: Node; right: Node }
+    const operator = view.operatorToken.kind
+    if (operator !== SyntaxKind.EqualsEqualsEqualsToken && operator !== SyntaxKind.ExclamationEqualsEqualsToken) return false
+    const other = sameNode(view.left, site) ? view.right : view.left
+    const otherType = certain(() => ctx.adapter.typeAt(other))
+    if (otherType === undefined) return false
+    const facts = ctx.adapter.typeFacts(otherType)
+    return facts.has("null") || facts.has("undefined")
+  }
+  if (!contextualTypeIsTheRead(parent, site)) return false
+  const contextual = certain(() => ctx.adapter.contextualType(site))
+  if (contextual === undefined) return false
+  const facts = ctx.adapter.typeFacts(contextual)
+  return facts.has("unknown") || facts.has("any")
 }
 
 /** The checker's facts of a primitive kind: a string, a number, a boolean, a bigint, a symbol, `null`, `undefined`, or a
@@ -317,15 +351,15 @@ function primitiveUnion(ctx: LowerContext, type: CheckerType): boolean {
   })
 }
 
-/** TSL-E101 for a read of an `unknown` local narrowed to a union of primitive kinds (`v is string | number`). */
+/** TSL-E101 for a value read of an `unknown` local narrowed to a union of primitive kinds (`string | number`). */
 function refuseUnionNarrowing(ctx: LowerContext, node: Node): Diagnostic {
   return refuseUnknownUse(ctx, {
-    reason: "an `unknown` value read where a type predicate narrowed it to a union of kinds (`v is string | number`, `v is \"a\" | \"b\"`): the carrier extracts one kind at a time, so only a read narrowed to one kind (a string, a number, a boolean, `null`, `undefined` or one literal) is admitted",
+    reason: "an `unknown` value read as a value where it is narrowed to a union of kinds (`string | number`, `\"a\" | \"b\"`): the carrier extracts one kind at a time, so a value read (a return, a binding, a typed argument or operand) is admitted only where the value is narrowed to one kind (a string, a number, a boolean, `null`, `undefined` or one literal); an inspection (`typeof`, `=== null` / `=== undefined`, `Array.isArray`, a pass to an `unknown` parameter) reads it at any narrowing",
     span: ctxSpan(ctx, node),
   })
 }
 
-/** TSL-E101 for a read of an `unknown` local narrowed to an array of typed elements (`v is number[]`). */
+/** TSL-E101 for a value read of an `unknown` local narrowed to an array of typed elements (`v is number[]`). */
 function refuseTypedArrayNarrowing(ctx: LowerContext, node: Node): Diagnostic {
   return refuseUnknownUse(ctx, {
     reason: "an `unknown` value read where a type predicate narrowed it to an array of typed elements (`v is number[]`): the carrier's list holds `unknown` elements, so only the `any[]` of `Array.isArray` is admitted",

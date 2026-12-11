@@ -83,3 +83,27 @@ export const abBack = (v: unknown): string => (typeof v === "string" && isAB(v) 
 const isOptStr = (v: unknown): v is string | undefined => v === undefined || typeof v === "string"
 
 export const optStrBack = (v: unknown): string | undefined => (isOptStr(v) ? v : undefined)
+
+// Value reads of a value narrowed to a union of kinds that are no inspection (review F8): a pass to a parameter typed at
+// the union, a return at the union, a comparison with a literal.
+const takesSN = (x: string | number): number => (typeof x === "string" ? x.length : x)
+
+export const snPass = (v: unknown): number => (isSN(v) ? takesSN(v) : 0)
+
+export const snRet = (v: unknown): string | number => {
+  if (isSN(v)) return v
+  return 0
+}
+
+export const snIsA = (v: unknown): boolean => (isSN(v) ? v === "a" : false)
+
+// A conditional branch takes the value at the conditional's type (`string | number | null`), not at the `unknown`
+// result; `??` is no nil test; a return with no declared result type has no `unknown` context.
+export const snCond = (v: unknown): unknown => (isSN(v) ? v : null)
+
+export const snNullish = (v: unknown): string | number | null => (isSN(v) ? (v ?? null) : null)
+
+export const snInferred = (v: unknown) => {
+  if (isSN(v)) return v
+  return 0
+}

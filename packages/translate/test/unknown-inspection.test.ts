@@ -40,6 +40,17 @@ const RESULTS: Readonly<Record<string, Result>> = {
   litBack: "str",
   oneBack: "num",
   tBack: "bool",
+  strOrNumLen: "num",
+  strOrNull: "num",
+  snKind: "num",
+  snParen: "num",
+  snUndef: "bool",
+  snIsArray: "bool",
+  snPlain: "bool",
+  snFound: "bool",
+  snOrNull: "unknown",
+  numListKind: "str",
+  dateListKind: "str",
 }
 
 class Point {
@@ -81,6 +92,11 @@ const ROWS: readonly Row[] = [
   // Reads narrowed to the number literal `1` and the boolean literal `true` (`v is 1`, `v is true`): extracted at the
   // literal's base kind (`asNum`, `asBool`).
   ...[...VALUES, 1, true].flatMap((v) => ["oneBack", "tBack"].map((fn) => ({ fn, args: [v] }))),
+  // Inspections of a value narrowed to a union of kinds or to a typed array (review F8): `typeof`, `=== null` /
+  // `=== undefined`, `Array.isArray`, a pass to an `unknown` parameter and a return at `unknown` read the carrier.
+  ...VALUES.flatMap((v) => ["strOrNumLen", "strOrNull", "snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snOrNull", "numListKind", "dateListKind"].map((fn) => ({ fn, args: [v] }))),
+  ...[[1, "a"], [Number.NaN], [-0], []].flatMap((xs) => [1, "a", Number.NaN, 0, "1", null].map((n) => ({ fn: "snFound", args: [xs, n] }))),
+  ...[null, "a", 1].map((xs) => ({ fn: "snFound", args: [xs, 1] })),
   // `includes` (SameValueZero): NaN finds NaN, -0 finds 0, a string never finds a number; two objects need identity.
   ...[[1, "a", null], [Number.NaN], [0], [], [undefined], [true, 2]].flatMap((xs) => [1, "a", null, Number.NaN, -0, undefined, true, "1"].map((n) => ({ fn: "containsValue", args: [xs, n] }))),
   { fn: "containsValue", args: [[{}], {}], orModelFailure: true },
