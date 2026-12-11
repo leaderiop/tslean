@@ -3,7 +3,7 @@ id: T-P0-27
 title: "TSIR type declarations carry a source span (synthesized types included)"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P0-27
 claimed_at: "2026-12-11T16:18:01Z"
 size: M
@@ -80,11 +80,11 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
 
 ## Acceptance criteria
 
-- [ ] `node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs` reports `0 synthesized without one` (all types spanned)
-- [ ] red gate: dropping a type span from a committed map, or shifting one by 1, exits 1; regeneration restores it
-- [ ] spec gates and `node spec/scripts/check-dod-table.mjs` exit 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
+- [x] `node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs` reports `0 synthesized without one` (all types spanned)
+- [x] red gate: dropping a type span from a committed map, or shifting one by 1, exits 1; regeneration restores it
+- [x] spec gates and `node spec/scripts/check-dod-table.mjs` exit 0
+- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (deferred to §9 step 5; the implementer's one §7(a) full run exited 0, see the handoff)
+- [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
 
@@ -114,3 +114,60 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
 
 ### 2026-12-11T17:00Z · wf43-impl-T-P0-27 · in-progress (plan amendment, PROTOCOL §6.3)
 - Touches amended (2 paths). `packages/translate/test/constant-initialiser-16.test.ts` decodes a freshly extracted module as a `tsir/0.5` and a `tsir/0.4` document; the module now carries type declaration spans, which those versions refuse, so the test strips them first (its subject, `hoisted`, is unchanged). `.reports/tsl/verify/report.json` is regenerated with the digest, as every TSIR spelling change has done (T-P6-14, T-P6-08): the `tsir/0.10` spelling and the module TSIR hashes change, the claims part is identical.
+
+### 2026-12-11T18:40Z · wf43-impl-T-P0-27 · review
+- Branch `tsl/T-P0-27-tsir-type-decl-span` (worktree `../tsl-T-P0-27`, HEAD `ee26eb5f`, rebased on main `d23df885`). CCR-EL-293.
+- What changed:
+  - `@ts-lean/tsir`: `tsir/0.10` (`SCHEMA_VERSION`; accepted list newest first). Every `TsirTypeDecl` kind gains an optional `span` (`Schema.optionalKey(SourceSpan)`); `validateTypeDeclSpans` (both decoders) refuses a span on a `tsir/0.9`-or-older document, a span outside the module's file, and an empty one (`end <= start`).
+  - Front (`types.ts`): the mapper keeps each declaration's site in a journaled `sites` map BESIDE `decls` (never in the decl: identities are compared by content). A named type (interface, enum, class, union alias) is pinned at its top-level statement; a synthesized type takes the earliest site in source order (smaller start, then smaller end) in the module's own file, whatever order the mapper meets its sites in; variant records take their member type nodes. `retractType` and rollback forget the site. `lower/module.ts` attaches it (`declarationSpan`).
+  - Translate: the type outcome carries the span (`translation.ts`); `sourcemap.ts` reads it (`spanSource` is `"tsir"` only, `FrontFacts` is `{ refused }`), and `verifySourceMap` exempts a type the source does not declare by name from the identifier check (`declaresType`). `scripts/check-corpus-sourcemaps.mjs` requires every type entry to carry exactly its TSIR span.
+  - Regenerated: TSIR goldens (all 155 types spanned; the 69 named spans equal the former manifest `typeSpans` exactly; nothing else changed but `schemaVersion`), the corpus source maps (no `.lean` changed), the effect-adapter TSIR fixtures, the sample, the digest, the verify report, the DRT pin.
+  - Specs: EL-COMP-005 1.28 (§2, §3, §8.1, §8.2), EL-COMP-004 1.4, README 1.293.
+- Commands and results:
+  - Cheap gates: `pnpm -s typecheck:packages` → 0. `node scripts/check-front-hygiene.mjs` → ok. Spec gates: `check-registries` (5 OK), `check-links` (261 OK), `check-ccr` (289 registered, 289 cited), `check-dod-table` (46 rows agree) → all 0.
+  - Pre-review gate, whole suites one at a time:
+    - `npx vitest run packages/tsir` → 31 files, 1952 passed.
+    - `packages/front` → 125 files. The first run had 25 failures; the 5 files were fixed (4 exact-equality expectations now expect `span`; `lower-panic` compares a type's content without its span, below). Each was re-run green: adapter-effect 62/62, the three union/generic files 30/30, lower-panic 292/292. The new `type-decl-spans.test.ts` is 8/8 (in-process, no spawn: unit).
+    - `packages/translate` → 3131/3132. The one failure, `constant-initialiser-16`, decoded a fresh module as `tsir/0.5`/`0.4`; it now strips type spans first, 25/25.
+    - `packages/cli` → 876/878. The 2 failures were the stale digest and DRT pin; after regenerating, `drt-gate.test.ts` + `verify.test.ts` → 81/81.
+  - Check-steps, each run alone, each exit 0:
+    - 71-tsir-determinism: 2 files byte-identical across two processes.
+    - 72-tsir-goldens: 51 byte-identical.
+    - 73-assumptions: 0 undeclared.
+    - 71-census-freshness: fresh.
+    - 79-source-maps: "117 functions + 6 constants spanned from TSIR; 155 types (155 spanned from TSIR, 0 synthesized without one); 75 front-end refusals and 0 translator refusals".
+    - 74-corpus-lean: 138 byte-identical.
+    - 77-regeneration: 138 byte-identical.
+    - 88-census-generality-fresh: fresh.
+    - 80-drt-pr: "107 declaration(s) held to their pinned outside counts, 0 rise(s), 0 stale module(s), 0 unpinned".
+  - Red gate on `InlineObjectParam.sourcemap.json`: shifting a type span by 1 → exit 1 ("span differs from its TSIR span"); dropping one (`ts: null`) → exit 1 ("has no span"); after `git checkout` of the map → exit 0.
+  - Digest: `pnpm ts-lean verify --gate ...` → verdict pass. Only `report.bytes` and `report.sha256` changed (+3 bytes: three `tsir/0.10` spellings). `jq -S '{verdict, steps, summary, register, theorems}'` hashes identically to main (`559aee35...`).
+  - DRT re-pin: `pnpm ts-lean drt --profile pr --out .tmp/drt-repin` → PASS, 20803 cases; `pr.json` copied. The diff is 37 `tsirHash` lines only (the modules that declare types): no rise, no per-declaration count changed.
+  - Full `pnpm check` (§7(a): the diff touches `packages/tsir/src/schema.ts` and `scripts/**`), detached, load 6.65 at start → exit 0, "run-check: all steps passed". Vitest: 15438 passed, 3 failed; the 3 failures are exactly the baseline KNOWN-FAILURE `evaluate-decision.differential` tests.
+- Implementer mutations, each `mutation → killing test`; runner `mutants-T-P0-27.py`; each reverted:
+  - M1 version gate removed → version.test "a tsir/0.9 document that carries one is refused ..." (+3 more).
+  - M2 file check removed → version.test "in every version, a span lies in the declaration's own module file and is not empty".
+  - M3 `<=` → `<` (empty allowed) → same test.
+  - M5 first site wins → type-decl-spans "a synthesized type is spanned at its earliest site in source order ..." (+2).
+  - M5b later start wins → same (+1).
+  - M5c longer wins at a tie → type-decl-spans "at one start, the shorter site wins, in either order".
+  - M6 other-file check removed → type-decl-spans "a rollback forgets a site ...; a site in another file is no site of this module".
+  - M8 module.ts does not attach → type-decl-spans "every declaration has a span ..." (+3).
+  - M9 translation drops the span → sourcemap.test "every declaration takes its TSIR span, a type's included" (+4).
+  - M10 a span-less type is an internal error → mutation-names-sourcemap "a type takes its outcome's TSIR span (T-P0-27), or null ..." (+2).
+  - M11 `declaresType` always true → mutation-names-sourcemap "a type the source declares by name ...; a synthesized type is exempt".
+  - M12 always false → same test.
+  - M14 variant record at the union site → type-decl-spans "a named union's variant records are spanned at their member type nodes".
+  - M15 aligned member node dropped → same test.
+  - Equivalent under today's call paths (argued, not killed):
+    - M4 (statement pin removed) and M13 (mapAlias statement note removed): a named type's first registration already passes its statement as the site (`collectTypeDecls` maps the alias target with `at = entry.declaration`, also when T-P2-77 maps it on demand), and no non-statement note ever reaches a named id (re-mapped unions resolve through `namedUnionOf` without noting). This was probed with an inline union before its alias, and with a variant alias before its union: the spans are identical with and without each mutant. The pin keeps the rule stated in EL-COMP-005 §2 independent of future call paths.
+    - M7 (`retractType` keeps the site): `declarationSpan` answers only for an id in `decls`. A retracted id is either refused for good (refusal publish: its name resolves to the refusal) or re-registered as the same TSL-E109 instance that is retracted again.
+- Deviations:
+  - `span` is OPTIONAL in the schema, not required. A span is a location, not meaning; older documents and ~60 hand-built `TsirTypeDecl` test files (translate/drt/smt, outside touches) have none. The front writes it on every declaration, the decoder enforces version, file and non-emptiness, and check-step 79 requires it on every corpus type.
+  - The spelling moved to `tsir/0.10` (strict decode: a 0.9 consumer refuses the key).
+  - Spans are kept beside the mapper's decls, not in them.
+  - `verifySourceMap` exempts synthesized types from the identifier check.
+  - The manifest `typeSpans` stay (TSL-C3 reads them); only the source maps stopped using them.
+  - `lower-panic.test.ts` compares type declarations without their span. A panic that refuses an earlier declaration legitimately moves a synthesized type's earliest site; its content is still compared byte for byte.
+  - Touches amended twice on main (32813c57, d23df885). V10 edges added at claim (e348671b).
+
