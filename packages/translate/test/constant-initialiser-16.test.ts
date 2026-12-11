@@ -274,7 +274,9 @@ describe("a `tsir/0.4` document states no `hoisted`: the constant stays refused 
   })
 
   it("through the decoder: the document of the older version decodes with no `hoisted`, and its constant is refused; the same document under tsir/0.5 emits it", async () => {
-    const mod = await extracted("ok")
+    // Without its type declaration spans, which a document older than tsir/0.10 does not carry (T-P0-27).
+    const extractedOk = await extracted("ok")
+    const mod: TsirModule = { ...extractedOk, types: extractedOk.types.map(({ span: _span, ...decl }) => decl) }
     const asProgram = (version: string, m: TsirModule): unknown => {
       const { contentHash: _h, ...rest } = withContentHash({ schemaVersion: "tsir/0.5", project: { tsconfig: "tsconfig.json", compilerOptions: {}, typescriptVersion: "7.0.2" }, dependencies: {}, modules: [m], diagnostics: [] })
       return { ...rest, schemaVersion: version, contentHash: "0".repeat(64) }
