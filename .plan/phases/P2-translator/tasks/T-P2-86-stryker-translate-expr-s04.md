@@ -3,7 +3,7 @@ id: T-P2-86
 title: "Translate Stryker raise, expr.ts slice s04: `emitExprInner` arms `call` up to `spreadUpdate` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf40-impl-T-P2-86
 claimed_at: 2026-12-03T06:52:09Z
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -123,3 +123,11 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Not a solo exception (normal priority, no §7 (a)/(b) path, not an exit task): full gate left to the merge train (§9.1); `pnpm check` acceptance line ticked by the train.
 - Verdict: approved (train).
 train: ready
+
+### 2026-12-11T02:56Z · wf44-train-5 · review → done
+- Merge train wf44-train-5 (§9.1), carrying T-P2-86 alone. Not the reviewer of this task.
+- Board: waited for the concurrent train wf43-train-5 (T-P6-19) to clear `.git/tsl-train` (§9.1: one train at a time), then wrote `.git/tsl-train` under the §5 lock (main df461e2f, branch head dc21c42c, `train: ready` verified).
+- Stack: detached worktree at main df461e2f; the branch's 6 commits cherry-picked cleanly (main had moved since base f58ae25c by T-P2-87 and T-P6-19; `git diff f58ae25c df461e2f -- packages/translate/src` is empty, so the cold-run sources are unaffected). No regenerated artifact listed, so R4 regenerated nothing.
+- full gate: train wf44-train-5, `pnpm check` on the stack top d74b38f7 → exit 0, "run-check: all steps passed"; vitest Test Files 1 failed | 445 passed (446), Tests 3 failed | 15121 passed (15124), the 3 failures being the known `evaluate-decision.differential` KNOWN-FAILURE baseline; baseline-only: yes. Load at start 1.16.
+- Main moved during the gate by 1ea98f95 (plan(claim) T-P0-62: its task file and .plan/TRACKER.md only). §9 step 3 rule: the stack was rebased onto 1ea98f95 cleanly and the only affected input, `node scripts/check-plan.mjs`, re-run → exit 0 (645 valid, stale-tracker warning only, by design off main). No package touched by both, so no second full gate.
+- Ticked: `pnpm check` exits 0. Status done.
