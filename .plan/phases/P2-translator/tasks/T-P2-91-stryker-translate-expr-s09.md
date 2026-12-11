@@ -3,7 +3,7 @@ id: T-P2-91
 title: "Translate Stryker raise, expr.ts slice s09: `typeTestDecision`, `typeofUnionEquality` … before `emitOptionalChainCall` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: claimed
+status: in-progress
 owner: wf44-impl-T-P2-91
 claimed_at: 2026-12-11T02:56:59Z
 size: M
