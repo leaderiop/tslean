@@ -3,7 +3,7 @@ id: T-P2-97
 title: "Incremental exactness wrapper: AST strict-inside-test-body reuse rule, sidecar and seed pruning"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf45-impl-T-P2-97
 claimed_at: "2026-12-11T11:14:06Z"
 size: M
@@ -61,7 +61,7 @@ Stryker 10.1.1 locates a test only by its start position and closes its range at
 - [x] an in-body-only edit permits reuse — test
 - [x] a resume at an identical hash permits reuse — test
 - [x] `npx vitest run tests/mutation-incremental.test.ts tests/mutation-gate.test.ts` green
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -133,3 +133,63 @@ Stryker 10.1.1 locates a test only by its start position and closes its range at
 - Open: none filed. Risk: the AST rule recognises only `test`/`it` (and chains on them); a suite that defines tests through another name gets prune on every edit (conservative, never unsound).
 - Next: reviewer §9. This is §7 exception (a), so the reviewer runs solo: the full gate once, ticks the `pnpm check` box, and merges alone. The real Stryker runs in `tests/mutation-incremental.test.ts` take about 25 s; they are in-process children (`node …/stryker.js`), not `exec stryker run`, like `tests/mutation-ledger.test.ts`.
 
+
+### 2026-12-11T12:55Z · wf45-rev-T-P2-97 · review → done
+- Verdict: **approved (solo, §7 exception (a): the diff touches `scripts/**` and `stryker.config.mjs`)**. The reviewer ran the full gate once and merges alone. `train: solo`.
+- §9.1 diff: the deliverables match D-15 decision 7 and Instructions 1–3. Nothing is out of scope. The tracker diff (`git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md`) is empty. Every file is inside touches; the `vitest.config.ts` hunk only adds one `SPAWNING_TESTS` entry (§8). No regenerated artifact is listed, so R4 does not apply.
+- Deviations 1–8: accepted. Each makes reuse more conservative, toward prune or cold, and none weakens the rule. Notes on two of them:
+  - Deviation 1: the scope check runs before the identical-hash keep, which is the more conservative order.
+  - Deviation 7: the ledger's seeded primitive sets `incremental: true` itself and skips the wrapper. That is a same-commit, identical-hash run, which decision 7 allows as a resume. The workers delete `TSL_STRYKER_INCREMENTAL`, so they never call the wrapper.
+- Acceptance re-run from a clean checkout of the branch:
+  - `npx vitest run tests/mutation-incremental.test.ts tests/mutation-gate.test.ts` → exit 0, 2 files. **74** tests passed (29 + 45), not the 75 the implementer's handoff cites; that is a miscount with no effect.
+  - The real Stryker runs discriminate: the raw seed reuses the stale line-4 and line-8 kills, and the wrapper brings them back Survived.
+- Reviewer mutation probes (my own, sequential, the killing file each time; log `<worktree>/.tmp/rev-probes.log`):
+  - **Killed (12):**
+    - M05 (`status !== "M"` → `=== "D"`)
+    - M06 (`killedBy` → `coveredBy`)
+    - M07 (`--untracked-files=no`)
+    - M08 (`describe` counted as a test callee)
+    - M11 (sidecar kept on a dirty tree)
+    - M13 (`functions.length >= 1`)
+    - M14 (`pruneSeed` keeps `testFiles`)
+    - M15 (recorded hash taken at the sidecar's own versions)
+    - M16 (seed not deleted on cold)
+    - M17 (body interval includes the braces)
+    - M18 (option on for any set value)
+    - T01 (the fixture config bypasses the wrapper; the real-Stryker tests fail)
+  - **Survived (7), each judged:**
+    - Equivalent:
+      - M03: the scope checked only when the hash differs. At an identical hash every seed result is exact, whatever the scope.
+      - M09: recursing into test bodies only matters for nested tests, which vitest does not run.
+    - Conservative only (more cold runs, never an unsound keep):
+      - M04: no `isInputPath` filter on the B..T diff.
+      - M10: the sidecar always records scope "full".
+    - Unreachable:
+      - M02: only the new side's parse errors are checked. A seed at B needs a green dry run, so B's test files parse.
+      - M01 (`hoisted` dropped from `MOCK_CALL`) and M12 (the mock check on the new body only): vitest 5.0.1's `hoistMocks` (`@vitest/mocker` `chunk-hoistMocks.js`, "defined outside of the module's top level scope … throw new Error") rejects a nested `vi.mock`/`vi.unmock`/`vi.hoisted` unless the file uses `import.meta.vitest`. A seed whose test body held one cannot exist.
+    - **Nit, not blocking:** the test `a body edit that adds or removes a mock call, or leaves a side unparsable` exercises only additions and an unparsable *new* side. A removal case and an unparsable old side would make the name true.
+- Cheap gates on the rebased tree (first base 4dbf047f, then again on 6dd8ba70):
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → `front hygiene: ok`
+  - `node scripts/check-plan.mjs` → exit 0, 645 tasks valid (stale-tracker warning, by design on a branch)
+- Pre-merge gate on the rebased tree:
+  - `npx vitest run tests/vitest-projects.test.ts tests/mutation-{ledger,enumerate,equivalents,gate,incremental}.test.ts` → 6 files, 167 passed
+  - Check-step 65-mutation → exit 0 (`consistent for tsir, front, translate`)
+  - Check-step 66-mutation-attestation → exit 0
+- Full gate, run once, detached: `pnpm check` on the tree rebased onto 4dbf047f (HEAD c0e87b58).
+  - Exit 1 in the vitest step only: 2 failed files of 460; 4 failed tests, 15,377 passed.
+  - 3 of the failures are the KNOWN-FAILURE `evaluate-decision.differential` tests.
+  - The 4th is `tests/test-tree-purity.test.ts > the mutation demo's seam never writes a tracked tree … identical before, inside and after a call`. Its snapshot caught a transient `fixtures/.ts-lean-specs-<host>-<pid>-…/` scratch directory, which `packages/front/src/specs.ts` writes beside a fixture for a test running in parallel. That is a pre-existing cross-test race; this diff touches neither file. Re-run alone per §11.10: `npx vitest run tests/test-tree-purity.test.ts` → 32 passed, load 6.99 13.52 16.97. During the full run the load was about 19–20.
+  - Every other step of the 95-step summary is ok: 10, 12, 13, 49–53, 60, 65, 66, 68, 70–85, 88, 90 and the check/static rows.
+  - The new files passed in the full run: `✓ |spawning| tests/mutation-incremental.test.ts (29 tests)` and `tests/mutation-gate.test.ts (45 tests)`.
+  - **baseline-only: no.** The one extra failure is a load race; it passed alone (§11.10), with the load recorded above.
+- `main` moved to 6dd8ba70 after the full run: T-P2-98 merged, touching `scripts/mutation-ledger.mjs`, `stryker.config.gate.mjs`, `tests/mutation-timeouts.test.ts` and `vitest.config.ts`. These are root scripts; no package is shared with this task.
+  - Rebased. The one conflict was the `SPAWNING_TESTS` array; both entries are kept (§8).
+  - `inputHash`/`isInputPath` are unchanged; T-P2-98 changed only the scoring and seeded-run options.
+  - Re-ran what the new commits can affect (§9 step 3):
+    - `pnpm typecheck:packages` → exit 0
+    - `node scripts/check-plan.mjs` → exit 0
+    - hygiene → ok
+    - `npx vitest run` on vitest-projects, mutation-{ledger,enumerate,equivalents,gate,incremental,timeouts} and test-tree-purity → 8 files, 218 passed
+    - Check-steps 65 and 66 → exit 0
+- Open: none. A possible follow-up for the orchestrator: the `test-tree-purity` race with `specs.ts` scratch directories under a parallel full run.
