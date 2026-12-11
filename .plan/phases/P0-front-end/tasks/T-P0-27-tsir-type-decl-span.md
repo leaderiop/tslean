@@ -3,7 +3,7 @@ id: T-P0-27
 title: "TSIR type declarations carry a source span (synthesized types included)"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf43-impl-T-P0-27
 claimed_at: "2026-12-11T16:18:01Z"
 size: M
@@ -171,3 +171,62 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
   - `lower-panic.test.ts` compares type declarations without their span. A panic that refuses an earlier declaration legitimately moves a synthesized type's earliest site; its content is still compared byte for byte.
   - Touches amended twice on main (32813c57, d23df885). V10 edges added at claim (e348671b).
 
+
+### 2026-12-11T17:39Z · wf43-rev-T-P0-27 · review → in-progress (changes requested)
+- Reviewed branch HEAD `526a8059` (based on main `d23df885`, no rebase needed). §9 steps 1 to 4 done. Step 5 was not run: it is a solo exception (§7(a): `schema.ts`, `scripts/**`), but the outcome is not approve.
+- Step 1:
+  - The diff stays inside `touches` (as amended in 32813c57 and d23df885). The tracker diff is empty.
+  - Deviations 1 to 8 are accepted: optional `span` is justified in CCR-EL-293 and EL-COMP-005 1.28; the `tsir/0.10` bump is version-gated by list order, not string order.
+  - Deviation 9 is accepted only for M4/M13 (my R10 agrees: the statement pin survives every test).
+- Acceptance re-run (clean branch):
+  - `check-corpus-sourcemaps` → exit 0, "155 types (155 spanned from TSIR, 0 synthesized without one)".
+  - Red gate on `TaggedDataUnion.sourcemap.json`: shifting a type span's end by 1 → "span differs from its TSIR span"; dropping one → exit 1 "has no span"; after `git checkout` → exit 0.
+  - Spec gates `check-registries`, `check-links`, `check-ccr`, `check-dod-table` → all 0.
+- Cheap gates: `pnpm -s typecheck:packages` → 0; `check-front-hygiene` → ok; `check-plan` → 0 (stale-tracker warnings only, expected on a branch).
+- Targeted suites (type-decl-spans, version, sourcemap, mutation-names-sourcemap) → 212/212.
+- Reviewer mutations (independent; runner `rev-mutants.py` in the reviewer's private scratch dir; each reverted, tree clean):
+  - Killed:
+    - R1 module.ts drops the span on records → type-decl-spans ×3.
+    - R2 / R3 `validateTypeDeclSpans` removed from `decodeTsirModule` / `decodeTsirProgram` → version.test "a tsir/0.9 … document that carries one is refused".
+    - R4 / R5 `declaresType` without `class` / `enum` → mutation-names-sourcemap "a type the source declares by name …".
+    - R7 `sites` as a plain Map (not journaled) → type-decl-spans "a rollback forgets a site …".
+    - R8 literal-union enum notes no site → type-decl-spans ×2.
+    - R9 anonymous record notes no site → type-decl-spans ×3.
+    - R11 translation drops the type span → sourcemap.test ×3.
+    - R13 version floor `TSIR_0_9` → version.test.
+    - R14 typeofUnion notes no site → primitive-unions.test (whole front suite).
+  - Survived:
+    - R10 (the statement pin): equivalent, the same as the implementer's M4.
+    - R6 (`genericInstanceDeclaration`'s existing-declaration branch notes no site): survives type-decl-spans, the TSIR golden `--check` and check-step 79. See finding 2.
+    - R12 (`check-corpus-sourcemaps.mjs` loop without `...mod.types`): no test covers it; step 74 byte-identity still catches a corrupted committed map. See finding 3.
+- baseline-only: n/a (no full gate run).
+- Findings:
+  - [ ] **1 (blocking): the "earliest site in source order, whatever order the mapper meets it" rule is false for two synthesized kinds.**
+    - This contradicts:
+      - EL-COMP-005 §2 as revised ("so the order the mapper meets the sites in never decides it")
+      - the `types.ts`/`schema.ts` docs
+      - the task Pitfall ("first in source order")
+    - Reproduction: probe tests in the reviewer's private scratch dir, `zz-rev-probe.test.ts`, which extract one `input.ts` each.
+    - (a) Recursive generic instance:
+      ```ts
+      export function early(r: Role<"a">): number { return r.inherits.length }
+      export interface Holder { readonly r: Role<"a"> }
+      export interface Role<T extends string> { readonly name: T; readonly inherits: ReadonlyArray<Role<T>> }
+      export function late(h: Holder): number { return h.r.inherits.length }
+      ```
+      `Role__lit("a")` is spanned at line 2 (the `Holder` statement), not at `early`'s parameter on line 1. The order of the first two lines changes the answer, so the mapper's visit order decides it.
+      Cause: `types.ts` ~2413-2414. A hit in the `instances` cache, `if (registered !== undefined) return { k: "ref", decl: registered }`, returns before any `noteDeclSite`. A trace shows the line-1 site is never noted.
+    - (b) Unnamed discriminated union:
+      ```ts
+      export function early(s: { readonly tag: "a"; readonly x: number } | { readonly tag: "b" }): number { return 0 }
+      export interface H { readonly s: { readonly tag: "a"; readonly x: number } | { readonly tag: "b" } }
+      export function late(h: H): number { return 1 }
+      ```
+      `UnionAB-…`, `RecordA-…` and `RecordB-…` are all spanned at line 2 (`H`). A trace shows `noteDeclSite` is called only from `H` (offset 113), never for `early`'s parameter: that path re-uses the registered union without noting.
+    - Controls that behave correctly: an inline record, a literal enum, and `string | number` (typeofUnion) used at a function parameter first and an interface later all take line 1.
+    - Fix: note the site on every path that returns a ref to an already-registered synthesized declaration. That includes the `instances` cache hit and the unnamed-union re-use path; audit the other early returns of `mapType`, `mapUnion` and `mapDiscriminatedUnion` likewise. Alternatively, if a visit-order rule is intended, revise EL-COMP-005 §2, the code docs and the Pitfall answer explicitly. The order-free rule is the one the CCR states, so fixing the code is preferred.
+    - Add both reproductions to `type-decl-spans.test.ts`, each in both source orders, asserting the line-1 site.
+    - Re-run the generators: TSIR goldens → Lean corpus → digest, then the DRT pin. Justify any corpus span that moves (e.g. check `Role__str` of `apps/iterative-role-names.ts`, today spanned at line 88 `flattenPermissions`).
+  - [ ] **2: the R6 survivor.** After fix 1, add a test that kills removing `noteDeclSite(ctx, id, at)` from `genericInstanceDeclaration`'s existing-declaration branch. If that branch is unreachable, delete it, or argue its equivalence in the handoff.
+  - [ ] **3 (nit, optional):** check-step 79's new "every type entry carries exactly its TSIR span" loop (`scripts/check-corpus-sourcemaps.mjs`) has no automated test (R12 survives). A small fixture-level test of `checkCorpusSourceMaps` would pin it; step 74 covers committed maps meanwhile.
+  - [ ] **4 (nit, wording):** many synthesized spans are not type nodes. The Goal says "use-site type node". Instead they are a parameter name (`b`, `checkout`, `self`), an expression (`Effect.gen(…)`, `c.op`), or the whole enclosing statement. EL-COMP-005 §2 says "the node it was mapping there", which matches the code. Either keep it and say in the CCR that it deviates from the Goal's "type node", or pass the type node where one exists.
