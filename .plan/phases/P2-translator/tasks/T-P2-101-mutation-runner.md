@@ -3,7 +3,7 @@ id: T-P2-101
 title: "Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf46-impl-T-P2-101
 claimed_at: 2026-12-11T18:57:36Z
 size: L
@@ -53,11 +53,11 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
 
 ## Acceptance criteria
 
-- [ ] one end-to-end tsir attestation lands on the `mutation-ledger` branch, and the T-P2-96 check step verifies it from `main` — `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation`
-- [ ] the runner writes only to `mutation-ledger` (test: `main`'s ref, task files and trackers unchanged after a run)
-- [ ] a red fixture result appends a filing request to the ledger — test
-- [ ] load back-off and `nice`/`ionice` settings are present and tested (unit file parsed, back-off function tested)
-- [ ] PROTOCOL §14 names the runner's slot; `npx vitest run tests/check-plan.test.ts` green
+- [x] one end-to-end tsir attestation lands on the `mutation-ledger` branch, and the T-P2-96 check step verifies it from `main` — `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation`
+- [x] the runner writes only to `mutation-ledger` (test: `main`'s ref, task files and trackers unchanged after a run)
+- [x] a red fixture result appends a filing request to the ledger — test
+- [x] load back-off and `nice`/`ionice` settings are present and tested (unit file parsed, back-off function tested)
+- [x] PROTOCOL §14 names the runner's slot; `npx vitest run tests/check-plan.test.ts` green
 - [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
@@ -70,3 +70,83 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
 
 ### 2026-12-02 · orchestrator · created
 - Filed from the owner-delegated agent panel's decision, 2026-12-02 (wf_50afc3f3-c64), plan change "NEW T-P2-101"; record D-15.
+
+### 2026-12-11T20:25Z · wf46-impl-T-P2-101 · in-progress → review
+- Did: `scripts/mutation-runner.mjs` (run / status CLI; header documents install, start, stop, status, logs): runner lock
+  `<state>/runner.lock` (dead-pid lock replaced), pins `refs/heads/main` (no fetch), `git worktree add --detach` under
+  `<state>/worktrees/<C>` (state = `$TSL_MUTATION_RUNNER_STATE` / `$XDG_STATE_HOME` / `~/.local/state/tsl-mutation-runner`,
+  outside the primary checkout), `pnpm install --offline --frozen-lockfile`, then per package (tsir, front, translate):
+  T-P2-96 input hash → skip if the ledger already holds that hash → skip an `ignoreStatic` package (translate until T-P2-100)
+  → load back-off (`waitForSlot`: 1-min load ≤ 24 and < 3 Stryker runs, no time limit) → T-P2-94 enumeration → cold
+  full-scope run at load-aware concurrency (`concurrencyFor`) → T-P2-98/T-P2-96 `attest` (re-confirmation through the seeded
+  primitive, verify, publish). Red attestation → filing request (`filing-requests/<pkg>/red/<C>/<hash>/{request,survivors}.json`)
+  appended to the ledger with plumbing + CAS; a failed run whose latest attestation is > 7 days old → one stale request per
+  stale attestation. Worktree removed in `finally`; leftovers of a killed run removed at the next start. Never takes
+  `.git/tsl-main.lock`, never writes `main`, task files or trackers. `strykerRunning` counts runs from `/proc` (a run and its
+  worker once, wrapper shells not at all). `scripts/mutation-runner/tsl-mutation-runner.{service,timer}`: oneshot service,
+  `Nice=19`, `IOSchedulingClass=idle`, `CPUSchedulingPolicy=batch`, `TimeoutStartSec=infinity`; timer `OnUnitInactiveSec=1h`.
+  `tests/mutation-runner.test.ts` (24 tests; added to `SPAWNING_TESTS`, a membership-only change, §8). PROTOCOL §14: new
+  bullet naming the runner's agent slot and how its workers are counted.
+- Acceptance:
+  - e2e tsir attestation: `nice -n 19 ionice -c3 node scripts/mutation-runner.mjs run --packages tsir` (from this worktree,
+    started at load 6.6, 1 other Stryker run on the machine) → exit 0; pinned main `da5c014bbfb42d58141e8bba7f5807d9bdfee72a`;
+    enumeration 13 s, cold run 37 min (concurrency 4), re-confirmation of 3 time-based Timeouts (all re-timed-out, load 11.91)
+    → `mutation-ledger` 48a83d60 "attest tsir at da5c014bbfb4: green, strict 85.49 %", dir
+    `attestations/tsir/da5c014bbfb42d58141e8bba7f5807d9bdfee72a/fd8184a1dc0c602505de6b2b02d5ebca03fbf7261d563f3fc9b2f00af2fa7d6d`;
+    manifest: profile audit, standard 87.29, strict 85.49 (7001/8189: Killed 6974, Survived 703, NoCoverage 316,
+    RuntimeError 169, Timeout 27 = 24 Hit-limit + 3 time-based confirmed), provenance cold + reconfirm-timeouts, Stryker
+    10.1.1, Node v26.13.0, reportSha256 76bae466…dbfc5. Runner worktree removed (`git worktree list` has none), lock released.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation` → "all steps passed"; the step module run in
+    the PRIMARY checkout on `main` (read-only) → `mutation attestation: tsir: >= 80 attested at da5c014bbfb4 (2026-12-11),
+    strict full-denominator 85.49 % (7001/8189), input hash fd8184a1dc0c`, exit 0; `git status` there unchanged.
+  - writes only to the ledger: `npx vitest run tests/mutation-runner.test.ts` → 24 passed ("leaves main's ref, HEAD, the
+    working tree, the task file and both trackers unchanged; the worktree is removed", "adds commits only to the ledger branch").
+  - red filing request: same file, "a red attestation appends a filing request with its survivors file to the ledger" passed.
+  - back-off and nice/ionice: same file, "load back-off (PROTOCOL §14)" (4 tests) and "the systemd --user units" (3 tests,
+    unit files parsed) passed; `systemd-analyze --user verify` of both units → exit 0, no output.
+  - PROTOCOL §14: `npx vitest run tests/check-plan.test.ts` → 189 passed.
+  - `pnpm check` (§7 exception (a), the implementer's one run, detached, started at load 10.8) → exit 0, "run-check: all steps
+    passed"; vitest 3 failed | 15476 passed, the 3 being the KNOWN-FAILURE `evaluate-decision.differential` tests. The reviewer's
+    run ticks the box.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node
+  scripts/check-plan.mjs` → 0 (647 valid; stale-tracker warnings, by design on a branch); `npx vitest run
+  tests/vitest-projects.test.ts tests/mutation-runner.test.ts` → 28 passed. Generators: none can change (no TSIR, corpus,
+  digest or census input).
+- Pre-review gate: no `packages/<pkg>/` in the diff. Check-steps, one per command (`TSL_PARTIAL_OK=1 node scripts/run-check.mjs
+  --step <name>`): `10-plan-lint`, `65-mutation`, `66-mutation-attestation`, `82-lean-seam`, `85-extract-callers` → each "all
+  steps passed".
+- Tree: base `da5c014b`. Baseline-only: yes.
+- Probes (implementer mutations, each applied alone to `scripts/mutation-runner.mjs`, `npx vitest run tests/mutation-runner.test.ts`):
+  skip-already-attested inverted → "skips a package already attested"; ignoreStatic skip removed → "skips an ignoreStatic
+  package"; red branch → green → "a red attestation appends a filing request"; stale bound `age <= 7` → `age < 0` → "files
+  nothing while the latest attestation is fresh"; never-attested → fake request → "a package that was never attested files no
+  stale request"; request dedupe removed → "one stale request per stale attestation"; slot `running < cap` → `<=` → "waits
+  while … 3 Stryker runs"; `load <= limit` → `<` → "admits a run at exactly the limit"; concurrency floor and NaN guard removed
+  → "lowers the cold run's concurrency"; live-lock refusal removed → "one run at a time" + "a busy lock makes a run do nothing";
+  dead-lock replacement removed → "one run at a time"; `if (!nested)` removed, `--worker` check, `exec stryker run` prefix and
+  `stryker … run` subcommand checks → "counts Stryker runs, not the shells…"; worktree removal in `finally` and stale-worktree
+  removal → "leaves main's ref … the worktree is removed" + "removes a worktree a killed run left behind"; busy branch →
+  "a busy lock makes a run do nothing"; flaky-only kill, confirmed timeout, Hit-limit branches of `undetectedOf` → "ages and
+  undetected mutants"; unit-file refusal → "parseUnit … refuses"; CLI command / status-packages / package-name refusals →
+  "parses run and status and refuses the rest"; state-dir env → "the state directory is outside the checkout". 28 mutants,
+  28 killed (2 first survived: tests added in 870fd328).
+- Regenerated artifacts: unchanged. Flakes: none.
+- Evidence: `mutation-ledger` 48a83d60 (the attestation above); runner log `~/.local/state/tsl-mutation-runner/runner.log`.
+- Deviations:
+  1. Incremental reuse is limited to "already attested at an identical input hash: skip". A Stryker seed from an earlier
+     attestation's commit is not a run of the evidence at C, so T-P2-96's verifier refuses it (`kind`: seedFrom must name
+     earlier runs of the same evidence); every other change runs cold. Keeps D-15 decision 7's goal (no unsound reuse).
+  2. The runner skips a package whose Stryker config sets `ignoreStatic` (translate) before any Stryker work: the verifier
+     refuses the iterate profile until T-P2-100's audit profile exists, so a ~150 machine-hour run would be refused anyway.
+  3. Stryker cap counting: `pgrep -fc 'exec stryker run'` printed 3–4 for the single T-P2-99 run (its two wrapper `bash -c`
+     shells and the calling shell match the text). The runner counts runs from `/proc` instead (`strykerRunning`, tested); the
+     e2e run was started with 1 real Stryker run on the machine (T-P2-99's) although the literal pgrep count was 3. PROTOCOL §14
+     now tells agents to also count the runner's workers (`pgrep -fc 'mutation-(ledger|enumerate)\.mjs --worker'`).
+  4. Claim commit (18e0f2d4) added T-P2-101 to `depends_on` of T-TRK-10 and T-TRK-20, which touch `.plan/PROTOCOL.md` (V10
+     made `--write` refuse the claim otherwise; same pattern as e348671b).
+  5. Stale requests: "stale" = the run could not attest and the package's latest attestation is older than STALE_DAYS = 7
+     (D-15 decision 12's target; T-P2-108 binds the bound); a package never attested files none (absence is T-P2-108's).
+- Open: the systemd units were verified (`systemd-analyze`) but not installed on this machine (installing is the owner's
+  choice; H-16 hardware still open). front has no attestation yet (its full run is far longer; T-P2-102: ~6,000 machine-h).
+- Next: reviewer re-runs the acceptance; the e2e attestation is on `mutation-ledger` at 48a83d60 (re-running the runner at the
+  same main skips tsir as already attested; a fresh e2e needs `--state-dir` anywhere and a main whose tsir input hash differs).
