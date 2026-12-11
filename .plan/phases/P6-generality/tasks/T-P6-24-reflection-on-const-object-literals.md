@@ -3,7 +3,7 @@ id: T-P6-24
 title: "`Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 \"runtime key set is not provably the static type\" today)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P6-24
 claimed_at: 2026-12-11T06:52:24Z
 size: S
@@ -71,7 +71,7 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 - [x] `v:src/compare.ts#allowedOperators` (compare-versions) no longer carries `TSL-E305` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t24` (codes listed in the handoff)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
 - [x] spec checks for the 007/008 change: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -173,3 +173,8 @@ train: ready
 - Baseline-only: n/a (the full gate is the train's).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T09:05Z · wf43-train-8 · review → done
+- Merge train wf43-train-8 (§9.1), carrying T-P6-24 alone. Stack = main 8fb9d7fb + this branch (head 6d80547d; main had not moved, no rebase). R4: no TSIR goldens, Lean corpus or digest listed; the listed `.reports/tsl/census/generality/**` passes `node scripts/tsl-census.mjs --corpus generality --check` (exit 0) on the stack, nothing regenerated.
+- full gate: train wf43-train-8, `pnpm check` → exit 0, "run-check: all steps passed"; vitest ratchet: 15322 tests, 0 unexpected failure(s), 3 known failure(s) still failing (evaluate-decision.differential, baseline). Load 1-min 5.4-17.1 during the run.
+- Acceptance "`pnpm check` exits 0" ticked from this run.
