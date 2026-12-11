@@ -99,6 +99,45 @@
       "id": "t:apps/iterative-role-names.ts#Permission",
       "k": "record",
       "name": "Permission"
+    },
+    {
+      "exact": true,
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": {
+            "k": "str"
+          }
+        },
+        {
+          "name": "permissions",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/iterative-role-names.ts#Permission",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "name": "inherits",
+          "optional": false,
+          "type": {
+            "elem": {
+              "decl": "t:apps/iterative-role-names.ts#Role__str",
+              "k": "ref"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        }
+      ],
+      "id": "t:apps/iterative-role-names.ts#Role__str",
+      "k": "record",
+      "name": "Role__str"
     }
   ]
 }

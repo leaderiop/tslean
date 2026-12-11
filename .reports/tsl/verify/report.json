@@ -2335,6 +2335,36 @@
         "a:realm.6"
       ],
       "build": "built",
+      "deps": [
+        "t:apps/iterative-role-names.ts#Permission"
+      ],
+      "extraction": {
+        "codes": [],
+        "status": "extracted"
+      },
+      "id": "t:apps/iterative-role-names.ts#Role__str",
+      "kind": "type",
+      "modelFault": "none",
+      "module": "apps/iterative-role-names.ts",
+      "opaques": [],
+      "span": null,
+      "theorems": [],
+      "translation": {
+        "codes": [],
+        "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str",
+        "status": "translated"
+      }
+    },
+    {
+      "assumptions": [
+        "a:realm.1",
+        "a:realm.2",
+        "a:realm.3",
+        "a:realm.4",
+        "a:realm.5",
+        "a:realm.6"
+      ],
+      "build": "built",
       "deps": [],
       "extraction": {
         "codes": [],
@@ -11012,7 +11042,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E118"
+          "TSL-E110"
         ],
         "status": "refused"
       },
@@ -11048,7 +11078,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E118"
+          "TSL-E110"
         ],
         "status": "refused"
       },
@@ -11084,7 +11114,7 @@
       "deps": [],
       "extraction": {
         "codes": [
-          "TSL-E118"
+          "TSL-E313"
         ],
         "status": "refused"
       },
@@ -18225,7 +18255,7 @@
       },
       {
         "path": "apps/iterative-role-names.ts",
-        "tsirHash": "0a95a3f3efc33bc7d7af82a4ec43e127710d5df8d91f86c196e54d49f36bb3d9"
+        "tsirHash": "8ce6830e81246a310ccfc3f590ddcd1aa6f54fdd585c85d966b179c2cb85badc"
       },
       {
         "path": "apps/json-depth-guard.ts",
@@ -18376,8 +18406,8 @@
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.8",
-    "tsirSchemaVersion": "tsir/0.8"
+    "tsirProducedVersion": "tsir/0.9",
+    "tsirSchemaVersion": "tsir/0.9"
   },
   "steps": [
     {
@@ -18387,7 +18417,7 @@
       "step": "extract"
     },
     {
-      "detail": "50 modules (TSIR tsir/0.8, strict decoder), 277 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "50 modules (TSIR tsir/0.9, strict decoder), 278 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
@@ -18412,16 +18442,16 @@
     }
   ],
   "summary": {
-    "built": 277,
-    "declarations": 352,
+    "built": 278,
+    "declarations": 353,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 277,
+    "extracted": 278,
     "extractionRefused": 75,
     "proven": 583,
     "theorems": 583,
     "theoremsAboutNoDeclaration": 113,
     "theoremsWithExternalHypotheses": 0,
-    "translated": 277,
+    "translated": 278,
     "translationRefused": 0,
     "unproven": 0
   },

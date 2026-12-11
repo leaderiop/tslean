@@ -241,7 +241,7 @@
     {
       "decl": "v:apps/iterative-role-names.ts#flattenPermissions",
       "codes": [
-        "TSL-E118"
+        "TSL-E110"
       ],
       "span": {
         "file": "apps/iterative-role-names.ts",
@@ -254,7 +254,7 @@
     {
       "decl": "v:apps/iterative-role-names.ts#flattenAll",
       "codes": [
-        "TSL-E118"
+        "TSL-E110"
       ],
       "span": {
         "file": "apps/iterative-role-names.ts",
@@ -267,7 +267,7 @@
     {
       "decl": "v:apps/iterative-role-names.ts#roleNames",
       "codes": [
-        "TSL-E118"
+        "TSL-E313"
       ],
       "span": {
         "file": "apps/iterative-role-names.ts",
@@ -2296,33 +2296,33 @@
       }
     },
     {
-      "code": "TSL-E118",
+      "code": "TSL-E110",
       "span": {
         "file": "apps/iterative-role-names.ts",
-        "start": 5014,
-        "end": 5018,
-        "line": 88,
-        "column": 36
+        "start": 5074,
+        "end": 5098,
+        "line": 89,
+        "column": 16
       }
     },
     {
-      "code": "TSL-E118",
+      "code": "TSL-E110",
       "span": {
         "file": "apps/iterative-role-names.ts",
-        "start": 5578,
-        "end": 5583,
-        "line": 106,
-        "column": 28
+        "start": 5654,
+        "end": 5678,
+        "line": 107,
+        "column": 16
       }
     },
     {
-      "code": "TSL-E118",
+      "code": "TSL-E313",
       "span": {
         "file": "apps/iterative-role-names.ts",
-        "start": 6463,
-        "end": 6467,
-        "line": 125,
-        "column": 27
+        "start": 6655,
+        "end": 6666,
+        "line": 131,
+        "column": 21
       }
     },
     {

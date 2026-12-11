@@ -59,9 +59,9 @@
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation"
   },
   "report": {
-    "bytes": 1115243,
+    "bytes": 1115969,
     "format": "tsl-report/1",
-    "sha256": "9ea49d3d689b2c23bc787fa12028f4f97b19e496d7e6fa1b1df65b87031f21e2"
+    "sha256": "dbe35895b3bb37c9df444b98916ba15645a7eaf38f482c2c02208c2dbf9454ea"
   },
   "steps": {
     "audit": "pass",
@@ -71,16 +71,16 @@
     "translate": "pass"
   },
   "summary": {
-    "built": 277,
-    "declarations": 352,
+    "built": 278,
+    "declarations": 353,
     "declarationsWithProvenTheorems": 155,
-    "extracted": 277,
+    "extracted": 278,
     "extractionRefused": 75,
     "proven": 583,
     "theorems": 583,
     "theoremsAboutNoDeclaration": 113,
     "theoremsWithExternalHypotheses": 0,
-    "translated": 277,
+    "translated": 278,
     "translationRefused": 0,
     "unproven": 0
   },

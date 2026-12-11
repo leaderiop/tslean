@@ -13,6 +13,14 @@
         "start": 3468
       },
       "tsirId": "t:apps/iterative-role-names.ts#Permission"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str",
+      "leanLine": 12,
+      "spanSource": null,
+      "ts": null,
+      "tsirId": "t:apps/iterative-role-names.ts#Role__str"
     }
   ],
   "module": "apps/iterative-role-names.ts",
@@ -33,7 +41,7 @@
     },
     {
       "codes": [
-        "TSL-E118"
+        "TSL-E110"
       ],
       "reporter": "front",
       "ts": {
@@ -47,7 +55,7 @@
     },
     {
       "codes": [
-        "TSL-E118"
+        "TSL-E110"
       ],
       "reporter": "front",
       "ts": {
@@ -61,7 +69,7 @@
     },
     {
       "codes": [
-        "TSL-E118"
+        "TSL-E313"
       ],
       "reporter": "front",
       "ts": {
