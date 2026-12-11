@@ -1012,7 +1012,7 @@ function caseLabel(ctx: LowerContext, node: Node): CaseLabel {
 }
 
 const NOT_A_LABEL =
-  "a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `+1`, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
+  "a switch case label must be a string, boolean, null or integer literal (an integer may be written with a leading `-` or `+`) — this one is a name or a computed value (`NaN`, `Infinity`, `undefined`, a constant, a cast, `~1`, `- -1`, `-(1 + 1)`); use an `if`/`else if` chain"
 
 // --- loops ------------------------------------------------------------------
 

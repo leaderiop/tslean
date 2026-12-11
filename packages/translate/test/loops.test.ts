@@ -448,6 +448,8 @@ const NEG_ROWS: readonly Row[] = [
   ...[-1, 0, 1, undefined, Number.NaN, Number.NEGATIVE_INFINITY, 0.5, -0.5].map((x) => ({ fn: "optional", args: [x], node: null })),
   ...[[], [1], [1, 2, 3]].map((xs) => ({ fn: "lengthOf", args: [xs], node: null })),
   ...rowsOver(["sumSteps"], [-3, -2, -1, 0, 1, 2, 5, Number.NaN]),
+  // T-P6-30: `case +1:` is the label 1, `case +-1:` the label -1
+  ...rowsOver(["plusLabel"], SCRUTINEES),
 ]
 
 describe("a negative integer case label, against fresh Node runs in the real Lean compiler (T-CHK-33)", () => {
@@ -455,7 +457,7 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     const { program, outcomes } = await extractTypeValid(`${NEG_DIR}/tsconfig.json`, { repoRoot: REPO })
     const mine = outcomes.filter((o) => o.decl.startsWith(`v:${NEG_REL}#`))
     // the refusals are not in the module: only the extracted functions reach Lean
-    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(18).fill("refused"))
+    expect(mine.filter((o) => o.decl.includes("#refused")).map((o) => o.status)).toEqual(new Array(17).fill("refused"))
     expect(mine.filter((o) => !o.decl.includes("#refused") && o.status !== "extracted")).toEqual([])
     const mod = program.modules.find((m) => m.path === NEG_REL) as TsirModule
     expect(mod.functions.some((f) => f.name.startsWith("refused"))).toBe(false)
@@ -474,7 +476,6 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     expect(f.refusedDoubleNegation!(1)).toBe(1)
     expect(f.refusedNegatedNegation!(1)).toBe(1)
     expect(f.refusedNegatedSum!(-2)).toBe(1)
-    expect(f.refusedPlus!(1)).toBe(1)
     expect(f.refusedBitNot!(-2)).toBe(1)
     expect(f.refusedNegInfinity!(-Infinity)).toBe(1)
     expect(f.refusedNegString!(-1)).toBe(1) // `-"1"` is -1
@@ -489,6 +490,7 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
     expect(f.negZeroThenZero!(0)).toBe(1)
     expect(f.signCode!(-1)).toBe(100)
     expect(f.signCode!(-0.5)).toBe(0)
+    expect([f.plusLabel!(1), f.plusLabel!(-1), f.plusLabel!(0)]).toEqual([1, 2, 0])
   })
 
   it("every extracted function agrees with Node: signs, groups, `-0`, spellings, a default first, an optional, a length, a loop, a negated scrutinee", { timeout: 900000 }, async () => {
@@ -500,7 +502,7 @@ describe("a negative integer case label, against fresh Node runs in the real Lea
       outcomes.add(node)
       return guardFor(row, node, generic, optionalArg)
     })
-    expect(guards.length).toBe(192)
+    expect(guards.length).toBe(205)
     // a negative label MATCHES in some rows (100 is `case -1`'s answer, 5 and 4 are the negative-only arms'), and the default runs in others
     expect(outcomes.has(100) && outcomes.has(5) && outcomes.has(4) && outcomes.has(0)).toBe(true)
     const emitted = moduleText(mod).join("\n")

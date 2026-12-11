@@ -237,6 +237,18 @@ export const sumSteps = (n: number): number => {
   return total
 }
 
+/** T-P6-30: unary `+` on a number is its operand, so `case +1:` is the label 1 (`+1 === 1`), and `case +-1:` the label -1. */
+export const plusLabel = (x: number): number => {
+  switch (x) {
+    case +1:
+      return 1
+    case +-1:
+      return 2
+    default:
+      return 0
+  }
+}
+
 // --- refused: not an integer literal, with a minus in front --------------------------------------------------------
 
 /** A constant is not a literal: `-K` names no value the IR can compare. */
@@ -327,16 +339,6 @@ export const refusedNaN = (x: number): number => {
 export const refusedNegNaN = (x: number): number => {
   switch (x) {
     case -NaN:
-      return 1
-    default:
-      return 0
-  }
-}
-
-/** A unary plus is not folded: the task is the NEGATIVE integer label. */
-export const refusedPlus = (x: number): number => {
-  switch (x) {
-    case +1:
       return 1
     default:
       return 0

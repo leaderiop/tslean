@@ -10,7 +10,7 @@ const REL = `${DIR}/input.ts`
 
 /** T-CHK-33 (C09.33): `case -1:` is a prefix minus over the literal `1`; JavaScript compares it with `===` like `case 1:`,
  * but the label check read only a bare literal and refused it TSL-E235 as "not a literal". A minus over an INTEGER literal
- * is now the negative label (`-0` is the label 0, since `-0 === 0`); a minus over anything else, `+1`, `~1`, a cast, a
+ * is now the negative label (`-0` is the label 0, since `-0 === 0`); a minus over anything else, `~1`, a cast, a
  * constant, `NaN`, an infinity, a finite non-integer and a bigint stay refused, each with a message that names what is
  * unsupported.
  *
@@ -41,11 +41,11 @@ describe("T-CHK-33 a negative integer case label", async () => {
   it("the fixture holds the shapes the task names (a guard against an emptied fixture)", () => {
     expect(REFUSED).toEqual([
       "refusedConstant", "refusedVariable", "refusedDoubleNegation", "refusedNegatedNegation", "refusedNegatedSum", "refusedFraction", "refusedNegInfinity",
-      "refusedInfinity", "refusedNaN", "refusedNegNaN", "refusedPlus", "refusedBitNot", "refusedBigint", "refusedUndefined", "refusedNegString", "refusedNegBoolean", "refusedMathCall", "refusedCast",
+      "refusedInfinity", "refusedNaN", "refusedNegNaN", "refusedBitNot", "refusedBigint", "refusedUndefined", "refusedNegString", "refusedNegBoolean", "refusedMathCall", "refusedCast",
     ])
     expect(EXTRACTED).toEqual([
       "signCode", "groups", "mixed", "onlyNegative", "negZero", "zeroThenNegZero", "negZeroThenZero", "spelled", "radix", "defaultFirst",
-      "optional", "field", "lengthOf", "negScrutinee", "shifted", "sumSteps",
+      "optional", "field", "lengthOf", "negScrutinee", "shifted", "sumSteps", "plusLabel",
     ])
   })
 
@@ -67,6 +67,8 @@ describe("T-CHK-33 a negative integer case label", async () => {
     expect(labelsOf("negScrutinee")).toEqual([[-1], [1], [0]])
     expect(labelsOf("shifted")).toEqual([[-2], [-1], [0]])
     expect(labelsOf("sumSteps")).toEqual([[-2], [-1]])
+    // T-P6-30: unary `+` on a number is its operand, so `+1` is the literal 1 and `+-1` the negative label
+    expect(labelsOf("plusLabel")).toEqual([[1], [-1]])
   })
 
   it("parentheses, whitespace, exponent, hex, binary and separator spellings fold to the same label", () => {
@@ -86,7 +88,7 @@ describe("T-CHK-33 a negative integer case label", async () => {
     }
   })
 
-  it("refuses a minus over a constant, a minus, a sum, a string or a boolean, a call, and `+1`, `~1`, `NaN`, the infinities, `undefined`, a bigint, a cast and a fraction (TSL-E235)", () => {
+  it("refuses a minus over a constant, a minus, a sum, a string or a boolean, a call, and `~1`, `NaN`, the infinities, `undefined`, a bigint, a cast and a fraction (TSL-E235)", () => {
     for (const name of REFUSED) {
       expect(outcomeOf(name), name).toMatchObject({ status: "refused", codes: ["TSL-E235"] })
     }
