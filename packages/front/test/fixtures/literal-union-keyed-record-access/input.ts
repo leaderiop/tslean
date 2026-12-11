@@ -2,6 +2,9 @@
 
 export type Op = ">" | ">=" | "=" | "<=" | "<" | "!="
 
+// The union is spelled (and so ordered by the checker) before the literal that spells its keys in the other order.
+export type AB = "a" | "b"
+
 const opMap = {
   ">": [1],
   ">=": [0, 1],
@@ -57,4 +60,11 @@ export function localOps(op: Op, res: number): boolean {
 // One literal: a match with one arm.
 export function single(key: "mid"): number {
   return weights[key]
+}
+
+// The arms follow the literal's key order (b, a), not the key type's (a, b).
+const reversed = { b: "bee", a: "ay" }
+
+export function reversedOf(key: AB): string {
+  return reversed[key]
 }

@@ -55,7 +55,7 @@ function arms(expr: TsirExpr): (readonly [string | number, string])[] {
 describe("a literal-union-keyed read of a `const` object literal lowers to a match on the key (T-P6-23)", () => {
   it("every accepted declaration, and the tables it reads, extract", async () => {
     const { status } = await extracted(DIR)
-    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey"]) {
+    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf"]) {
       expect(status(name), name).toEqual(["extracted", []])
     }
   })
@@ -63,8 +63,9 @@ describe("a literal-union-keyed read of a `const` object literal lowers to a mat
   it("the read is a match: one strict `eq` test per member in the literal's key order, the last member unguarded", async () => {
     const { mod } = await extracted(DIR)
     expect(arms(returned(mod, "weightOf"))).toEqual([["low", "low"], ["mid", "mid"], ["else", "high"]])
-    // only the members of the key type, in the literal's order (not the union's)
+    // only the members of the key type, in the literal's order (not the union's: `AB` is spelled "a" | "b" before the literal)
     expect(arms(returned(mod, "weightOfSubset"))).toEqual([["low", "low"], ["else", "high"]])
+    expect(arms(returned(mod, "reversedOf"))).toEqual([["b", "b"], ["else", "a"]])
     const holds = returned(mod, "holds")
     expect(holds).toMatchObject({ k: "libCall", model: "lib:es/Array#prototype.includes" })
     const receiver = (holds as Extract<TsirExpr, { k: "libCall" }>).receiver!
@@ -117,6 +118,24 @@ describe("a key that is not total, or a receiver that is not a `const` object li
     expect(at(27).join("\n")).toMatch(/the literal holds the key "constructor", which is not modelled as a plain field/)
     expect(status("keyedByCall")).toEqual(["refused", ["TSL-E214"]])
     expect(at(37).join("\n")).toMatch(/a key expression that is not a plain read \(the match tests it once per arm\)/)
+  })
+
+  it("a key type mixing a string and a number literal, a spread, a computed name and a key the lowering refuses are refused at the key", async () => {
+    const { status, at } = await extracted(REFUSED)
+    for (const name of ["mixedKey", "withSpread", "withComputed", "refusedKey"]) expect(status(name), name).toEqual(["refused", ["TSL-E214"]])
+    expect(at(63).join("\n")).toMatch(/a key type that mixes string and number literals/)
+    expect(at(70).join("\n")).toMatch(/the literal holds a spread, a method or an accessor, so its keys are not its static names/)
+    expect(at(76).join("\n")).toMatch(/the literal holds a computed or numeric name whose key is not static/)
+    // the key's own refusal, reported once: never a second "not a plain read" refusal of the match
+    expect(at(98)).toEqual([expect.stringMatching(/unsupported binary operator/)])
+  })
+
+  it("a `const` initialised by a call, and a constant key an assertion retypes, keep the constant-key path (never a match)", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("fromCall")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(86).join("\n")).toMatch(/element access key on a record whose value is not fixed by the program's constants: a name that is not a `const`/)
+    expect(status("assertedKey")).toEqual(["refused", ["TSL-E214"]])
+    expect(at(92).join("\n")).toMatch(/whose value "low" is not its checker type's literal "mid"/)
   })
 
   it("a `let` receiver and a member receiver keep the constant-key refusal, which names the admitted read; a write does not name it", async () => {

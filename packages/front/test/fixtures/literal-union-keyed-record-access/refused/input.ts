@@ -56,3 +56,44 @@ const nested = { inner: { x: 1, y: 2 } } as const
 export function nestedOf(key: "x" | "y"): number {
   return nested.inner[key]
 }
+
+// Refused: a key type that mixes a string and a number literal.
+export function mixedKey(key: "a" | 1): number {
+  const table = { a: 1, 1: 2 }
+  return table[key]
+}
+
+// Refused: the literal holds a spread (its keys are not its static names).
+export function withSpread(key: "a" | "b"): number {
+  const base = { a: 1 }
+  const table = { ...base, b: 2 }
+  return table[key]
+}
+
+// Refused: the literal holds a computed name.
+export function withComputed(key: "a" | "b"): number {
+  const table = { ["a"]: 1, b: 2 }
+  return table[key]
+}
+
+// Refused: a `const` whose initializer is not an object literal.
+function makeTable(): { yes: number; no: number } {
+  return { yes: 1, no: 0 }
+}
+
+export function fromCall(flag: "yes" | "no"): number {
+  const table = makeTable()
+  return table[flag]
+}
+
+// Refused: a constant key whose type an assertion changes (the constant path refuses it; it is never a match).
+export function assertedKey(): number {
+  const table = { low: 1, mid: 5 }
+  return table[("low" as string) as "mid"]
+}
+
+// Refused: a key expression the lowering refuses (its own refusal, not the match's).
+export function refusedKey(n: number): string {
+  const table = { 1: "one", 2: "two" }
+  return table[(n | 0) as 1 | 2]
+}
