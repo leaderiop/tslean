@@ -3,7 +3,7 @@ id: T-P0-31
 title: "Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P0-31
 claimed_at: 2026-12-11T13:19:27Z
 size: M
