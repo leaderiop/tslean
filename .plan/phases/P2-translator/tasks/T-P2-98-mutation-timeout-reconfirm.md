@@ -3,7 +3,7 @@ id: T-P2-98
 title: "Timeout re-confirmation inside the attestation: time-based Timeouts re-run through the seeded primitive at load ≤ 24, timeoutFactor ×2"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf45-impl-T-P2-98
 claimed_at: "2026-12-11T11:14:01Z"
 size: M
@@ -24,7 +24,7 @@ ccr: null
 
 # T-P2-98 — Timeout re-confirmation
 
-> **Status:** `review` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clause 9. **§7 exception (a):** the diff touches `scripts/**`, so this is a solo merge with the implementer's one full check.
 
 ## Goal
@@ -56,7 +56,7 @@ On a machine at load 20 to 70, a slow test looks like a non-terminating mutant. 
 - [x] a repeated timeout counts as detected and a non-repeating one as undetected — test
 - [x] a flaky-only kill is re-verified — test
 - [x] `npx vitest run tests/mutation-timeouts.test.ts` green
-- [ ] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
+- [x] `pnpm check` exits 0 (§7 exception (a): the implementer's one full run, then the reviewer's)
 
 ## Out of scope
 
@@ -90,3 +90,15 @@ On a machine at load 20 to 70, a slow test looks like a non-terminating mutant. 
 - Machine: the test's Stryker runs are 15-mutant in-process fixture runs like `tests/mutation-ledger.test.ts` (no `exec stryker run` process); `pgrep -fc 'exec stryker run'` showed 5 runs of other agents at the time, and I started no CLI Stryker run.
 - `git diff --stat main...HEAD`: only touches paths (+ `vitest.config.ts` one `SPAWNING_TESTS` line, §8) and this task file; no tracker edit.
 - Open / for the reviewer: (1) `scripts/check-steps/65-mutation.mjs`'s header still says "No time-based Timeout is confirmed until T-P2-98 supplies them": true for step 65's PR/nightly runs (early warning, not attestations; D-15 puts re-confirmation inside the attestation), and outside touches, so left as is. (2) The end-to-end use of `attest` on a real package is T-P2-101's runner.
+
+### 2026-12-11T14:45Z · wf45-rev-T-P2-98 · review → done (approved, train: solo)
+- Solo merge: §7 exception (a) (the diff touches `scripts/**`), so §9.1 does not apply; one full gate run by the reviewer.
+- §9.1 (diff): matches Deliverables (stage `reconfirmTimeouts` before `publish` via `attest`; manifest records run, load samples, factor, per-mutant key/outcome/why), Out of scope respected (no runner, no scoring change beyond the `unconfirmedKills` option), D-15 decision 9 followed (Hit limit detected; time-based detected only on repeat at load ≤ 24, `timeoutFactor` ×2, inside the attestation; flaky-only kills re-verified). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Diff inside touches (+ one `SPAWNING_TESTS` line, §8). Score/verify consistency checked by reading: the final merge holds the re-run's statuses for R, `confirmedTimeouts` only from repeated time-based outcomes, flaky-only kills of the final merge undetected; fresh non-R results of the re-run that time out or are flaky-only count undetected (conservative).
+- Deviations judged: (2) committed `FLAKY_TESTS` constant: accepted; all 5 listed files exist on main (`ls`), and test keys are repo-relative (the `source` clause compares `testFiles` paths with `git show C:<path>`), so the `<file>@` prefix match is live. (3) doctored load timeouts: accepted, the repeating timeouts and flaky-only kills are real Stryker results (assertions in "the fixture (real Stryker results)" pass). (4) step 65 header: agreed, out of touches; note T-P2-97 (in review) edits that header.
+- Finding (non-blocking, recorded): the §6.3 amendment's statement "no claimed, in-progress or review task lists either path" was wrong for `stryker.config.gate.mjs`: T-P2-97 was claimed at 11:14:06Z (a9e027a0, 4 s after this task's claim) with that path in its touches, before the 11:30Z amendment; `node scripts/check-plan.mjs` warns `active touch overlap: T-P2-97 and T-P2-98: stryker.config.gate.mjs`. Not a bounce: T-P2-97's branch (405287b3) leaves `stryker.config.gate.mjs` unchanged (its handoff says so; `git diff --name-only` of its branch confirms), so there is no conflicting edit; T-P2-97 rebases onto this merge.
+- Acceptance re-run (worktree, clean): `npx vitest run tests/mutation-timeouts.test.ts` → 19 passed (16.5 s). The first three acceptance lines are covered by the tests named in the implementer entry, read and confirmed to assert them (refusal + `ledgerHead` null; repeat Timeout detected / Survived undetected; flaky-only kill re-verified both ways).
+- Reviewer mutation probes (each alone, restored; `npx vitest run tests/mutation-timeouts.test.ts`): killed: verify computes pre-R from all runs incl. the re-run; missing re-run result judged detected; `unconfirmedKills` emptied in verify; `record.run !== last.id` removed. Survivors (all fail-closed or out of threat model, recorded): stage `seedFrom` = first run only, stage merge ignores shard `include`, stage factor `base + 1.5` (each equivalent on the one-run fixture; verify refuses the resulting evidence, so publish fails closed); negative load sample accepted by verify (load samples are producer-written like any other sample); a typo/rename in a `FLAKY_TESTS` path (the pure test checks only the path shape, not existence: a renamed flaky file would silently leave the list; follow-up suggestion: assert `existsSync` for each entry).
+- Rebased onto main 4dbf047f (new commits: T-P2-53 merge, T-P2-54 claim; no lockfile/toolchain change). R4: no regenerated artifact listed, nothing to regenerate.
+- Cheap gates on the rebased tree: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 645 tasks valid, 2 warnings (the T-P2-97 overlap above; stale tracker by design on a branch).
+- Full gate (reviewer's single run, detached, worktree at 0fcd7c9b, load 9.5 at start, up to ~25 during): `pnpm check` → exit 0, 95 steps, `run-check: all steps passed`; vitest 15369 tests, 3 failed = the 3 KNOWN-FAILURE `evaluate-decision.differential` (ratchet: 0 unexpected); `tests/mutation-timeouts.test.ts` 19 passed, `tests/mutation-ledger.test.ts` 36 passed. baseline-only: yes.
+- Verdict: approved; train: solo (§7 exception (a)).
