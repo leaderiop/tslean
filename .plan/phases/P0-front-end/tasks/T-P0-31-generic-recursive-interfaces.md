@@ -3,7 +3,7 @@ id: T-P0-31
 title: "Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P0-31
 claimed_at: 2026-12-11T13:19:27Z
 size: M
@@ -30,6 +30,7 @@ touches:
   - ".reports/tsl/verify/report.json"
   - ".reports/tsl/census/qadi.json"
   - "fixtures/README.md"
+  - "packages/translate/test/sourcemap.test.ts"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
@@ -140,3 +141,10 @@ A generic interface is not one record: every instantiation is a different record
 - Findings:
   - [ ] **`packages/translate/test/sourcemap.test.ts` > `corpus source maps (50 modules)` > `totals: … 154 types …` fails deterministically on the branch**: received `types: 155, typesWithoutSpan: 86` (expected 154 / 85). The extra type declaration is `Role__str` in `lean/TsLeanCorpus/Apps/IterativeRoleNames.lean`, which this task adds (digest `summary.declarations` 352 → 353). Not a flake: re-run alone on the stack (load 6.27) → 1 failed | 20 passed; on `main` f5979031 alone → 21 passed. Fix: update the totals test (title and expected object: 155 types, 86 without span, with a T-P0-31 line in the comment above it) and add `packages/translate/test/sourcemap.test.ts` to `touches` (§6.3 scope amendment); then re-run the pre-review gate for `packages/translate` (its whole vitest suite), which the earlier gates (`packages/front`, `packages/cli`) did not cover.
 - Verdict: changes requested (train bounce). Status in-progress.
+
+### 2026-12-11T16:35Z · wf43-impl-T-P0-31 · in-progress → review (train bounce fixed)
+- Did: the train finding. `packages/translate/test/sourcemap.test.ts` totals test: title and expected object now 155 types / 86 without span (functions, constants, spanned types, refusals unchanged), with a T-P0-31 line in the comment above it naming the synthesized `Role__str` of `apps/iterative-role-names.ts`. Scope amendment (§6.3): `packages/translate/test/sourcemap.test.ts` added to `touches`, because the type declaration this task adds to the corpus changes that file's corpus totals; no claimed, in-progress or review task lists it (`grep -rl sourcemap.test.ts .plan/phases .tasks/epics` filtered by active status → none).
+- Pre-review gate for the newly touched package: `npx vitest run packages/translate/test/sourcemap.test.ts` → 21 passed; `npx vitest run packages/translate` → exit 0, 165 files, 3131 passed (load ~5-8). No code, generator input or check-step input changed by this fix (test expectation only), so the earlier `packages/front`/`packages/cli` gates and check-steps 71–75/80 stand.
+- Mutation: expectation reverted to 154 / 85 → `sourcemap.test.ts` 1 failed | 20 passed (the train's failure), restored → 21 passed.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (647 valid, stale-tracker warning only, by design on a branch).
+- Acceptance: unchanged; `pnpm check` deferred to §9 step 5 (train). No tracker edited on the branch.
