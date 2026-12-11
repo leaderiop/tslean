@@ -448,7 +448,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
  * declaration whose source names it (`TSL-E217`). Here, in addition, a constant is not exact when a body of the
  * program that writes objects (`writesObjects`, or a constant initializer with a write call) mentions it, directly or
  * through the declarations it mentions (a callee, a function value, another constant): the analysis stays sound on a
- * program that keeps such a body (the `keepReceiverMutation` test option, a hand-built TSIR). */
+ * program that keeps such a body (the test-only extraction option that keeps what `TSL-E313`/`TSL-E314` refuse, a hand-built TSIR). */
 function exactConstants(functions: readonly TsirFunction[], constants: readonly TsirConst[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): Set<string> {
   const mentions = new Map<string, readonly string[]>()
   const writers: string[] = []
