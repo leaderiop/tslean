@@ -55,7 +55,7 @@
     },
     {
       "path": "apps/iterative-role-names.ts",
-      "tsirHash": "0a95a3f3efc33bc7d7af82a4ec43e127710d5df8d91f86c196e54d49f36bb3d9"
+      "tsirHash": "8ce6830e81246a310ccfc3f590ddcd1aa6f54fdd585c85d966b179c2cb85badc"
     },
     {
       "path": "apps/json-depth-guard.ts",
