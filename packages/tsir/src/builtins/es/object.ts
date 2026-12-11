@@ -15,6 +15,11 @@ import { classified, GROUP_BY_CALLBACK, VALUE_OF_OPERAND } from "./members.ts"
 // here, so adding one to the lib fails `builtins-lib.test.ts` until classified.
 const rows: RowSeed[] = [
   { owner: "JSON", member: "stringify", placement: "static", facts: {}, forms: ["JSON.stringify"], spec: "ECMA-262 §25.5.2 JSON.stringify" },
+  // T-P0-45: the own-key reads of an `unknown` value narrowed to an object (the carrier's `obj` payload). Non-throwing reads,
+  // as the rest of their group below.
+  { owner: "Object", member: "hasOwn", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.hasOwn:unknown"], spec: "ECMA-262 §20.1.2.13 Object.hasOwn" },
+  { owner: "Object", member: "keys", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.keys:unknown"], spec: "ECMA-262 §20.1.2.18 Object.keys" },
+  { owner: "Object", member: "values", placement: "static", facts: { throws: { k: "never" } }, forms: ["Object.values:unknown"], spec: "ECMA-262 §20.1.2.23 Object.values" },
 ]
 
 registerArea(
@@ -36,8 +41,8 @@ registerArea(
     {
       owner: "Object",
       placement: "static",
-      spec: "ECMA-262 §20.1.2 Properties of the Object Constructor (entries, getOwnPropertyNames, hasOwn, isExtensible, isFrozen, isSealed, keys, values)",
-      names: "entries getOwnPropertyNames hasOwn isExtensible isFrozen isSealed keys values",
+      spec: "ECMA-262 §20.1.2 Properties of the Object Constructor (entries, getOwnPropertyNames, isExtensible, isFrozen, isSealed)",
+      names: "entries getOwnPropertyNames isExtensible isFrozen isSealed",
       facts: { throws: { k: "never" } },
     },
     { owner: "Object", placement: "static", spec: "ECMA-262 §20.1.2.11 Object.groupBy", names: "groupBy", facts: GROUP_BY_CALLBACK },

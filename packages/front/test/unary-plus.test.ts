@@ -94,11 +94,12 @@ describe("unary `+` lowers to the ToNumber model of `Number(x)` (T-P6-30)", () =
   it("an operand whose type has no TSIR form keeps the type mapper's own refusal, reported once", async () => {
     const { program, outcomes } = await extracted()
     expect(outcomes.find((o) => o.decl === decl("plusParsed"))).toMatchObject({ status: "refused", codes: ["TSL-E100"] })
+    // `+(s as unknown)`: `unknown` now maps (the carrier, T-P0-45); unary `+` is no inspection of it, refused at the operator.
     expect(outcomes.find((o) => o.decl === decl("plusUnknown"))).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
     const found = program.diagnostics.filter((d) => d.span.file === REL && d.span.line >= 27 && d.span.line <= 28)
     expect(found.map((d) => [d.code, d.span.line, d.span.column])).toEqual([
       ["TSL-E100", 27, 51],
-      ["TSL-E101", 28, 58],
+      ["TSL-E101", 28, 51],
     ])
   })
 

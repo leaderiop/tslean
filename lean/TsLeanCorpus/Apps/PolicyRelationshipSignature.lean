@@ -21,10 +21,6 @@ abbrev Enum_EnumAnyResource := TsLean.JsString
 abbrev Record_SignatureOptions := TsLeanCorpus.Shapes.Shape_fields_scope_signerRole_298257f8
 /-- `SignaturePolicy`: the canonical shape `Shape_tag_fields_meaning_scope_signerRole_53809835` (structural identity, T-P2-09-F4). -/
 abbrev Record_SignaturePolicy := TsLeanCorpus.Shapes.Shape_tag_fields_meaning_scope_signerRole_53809835
-/-- `Record-2d9b305be449`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
-abbrev Record_Recordᵤ002D2d9b305be449 := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
-/-- `CustomPolicy`: the canonical shape `Shape_tag_fields_name_params_8b0f1e6f` (structural identity, T-P2-09-F4). -/
-abbrev Record_CustomPolicy := TsLeanCorpus.Shapes.Shape_tag_fields_name_params_8b0f1e6f
 /-- `RecordDepth-ecd88799b936`: the canonical shape `Shape_depth_839b7232` (structural identity, T-P2-09-F4). -/
 abbrev Record_RecordDepthᵤ002Decd88799b936 := TsLeanCorpus.Shapes.Shape_depth_839b7232
 /-- `RecordFields-f15a707a244b`: the canonical shape `Shape_fields_9e3e1efa` (structural identity, T-P2-09-F4). -/
@@ -33,6 +29,8 @@ abbrev Record_RecordFieldsᵤ002Df15a707a244b := TsLeanCorpus.Shapes.Shape_field
 abbrev Record_MergedDepthFieldsᵤ002D49419af40a50 := TsLeanCorpus.Shapes.Shape_depth_fields_69d3beff
 /-- `Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128`: the canonical shape `Shape_tag_fields_meaning_scope_signerRole_53809835` (structural identity, T-P2-09-F4). -/
 abbrev Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128 := TsLeanCorpus.Shapes.Shape_tag_fields_meaning_scope_signerRole_53809835
+/-- `Record-2d9b305be449`: the canonical shape `Shape_empty_e3b0c442` (structural identity, T-P2-09-F4). -/
+abbrev Record_Recordᵤ002D2d9b305be449 := TsLeanCorpus.Shapes.Shape_empty_e3b0c442
 end TsLeanCorpus.Apps.PolicyRelationshipSignature
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
@@ -86,24 +84,6 @@ namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
     let f3 ← TsLean.Oracle.optField fields "signerRole" TsLean.Oracle.decStr
     let f4 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
     pure ({ _tag := f0, meaning := f1, scope := f2, signerRole := f3, fields := f4 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignaturePolicy)
-  /-- `Record-2d9b305be449` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_Recordᵤ002D2d9b305be449 (_x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([])
-  /-- `{rec}` → `Record-2d9b305be449`: declared fields only, required fields present. -/
-  def dec_Record_Recordᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449 := do
-    let _fields ← TsLean.Oracle.recFields [] v
-    pure ({  } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449)
-  /-- `CustomPolicy` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
-  def enc_Record_CustomPolicy (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy) : TsLean.TslValue :=
-    TsLean.TslValue.recV ([("_tag", TsLean.Oracle.encStr x._tag)] ++ [("name", TsLean.Oracle.encStr x.name)] ++ TsLean.Oracle.optEnc "params" TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.enc_Record_Recordᵤ002D2d9b305be449 x.params ++ TsLean.Oracle.optEnc "fields" (TsLean.Oracle.encList TsLean.Oracle.encStr) x.fields)
-  /-- `{rec}` → `CustomPolicy`: declared fields only, required fields present. -/
-  def dec_Record_CustomPolicy (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy := do
-    let fields ← TsLean.Oracle.recFields ["_tag", "name", "params", "fields"] v
-    let f0 ← TsLean.Oracle.reqField fields "_tag" TsLean.Oracle.decStr
-    let f1 ← TsLean.Oracle.reqField fields "name" TsLean.Oracle.decStr
-    let f2 ← TsLean.Oracle.optField fields "params" TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec.dec_Record_Recordᵤ002D2d9b305be449
-    let f3 ← TsLean.Oracle.optField fields "fields" (TsLean.Oracle.decList TsLean.Oracle.decStr)
-    pure ({ _tag := f0, name := f1, params := f2, fields := f3 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy)
   /-- `RecordDepth-ecd88799b936` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
   def enc_Record_RecordDepthᵤ002Decd88799b936 (x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepthᵤ002Decd88799b936) : TsLean.TslValue :=
     TsLean.TslValue.recV ([("depth", TsLean.Oracle.encNum x.depth)])
@@ -141,6 +121,13 @@ namespace TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
     let f3 ← TsLean.Oracle.reqField fields "scope" (TsLean.Oracle.decEnum ["Any", "Resource"])
     let f4 ← TsLean.Oracle.optField fields "signerRole" TsLean.Oracle.decStr
     pure ({ fields := f0, _tag := f1, meaning := f2, scope := f3, signerRole := f4 } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128)
+  /-- `Record-2d9b305be449` → `{rec}` in declaration order (§4); an absent optional field stays absent. -/
+  def enc_Record_Recordᵤ002D2d9b305be449 (_x : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449) : TsLean.TslValue :=
+    TsLean.TslValue.recV ([])
+  /-- `{rec}` → `Record-2d9b305be449`: declared fields only, required fields present. -/
+  def dec_Record_Recordᵤ002D2d9b305be449 (v : TsLean.TslValue) : Except TsLean.Oracle.DecodeError TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449 := do
+    let _fields ← TsLean.Oracle.recFields [] v
+    pure ({  } : TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449)
 end TsLeanCorpus.Apps.PolicyRelationshipSignature.Codec
 
 namespace TsLeanCorpus.Apps.PolicyRelationshipSignature

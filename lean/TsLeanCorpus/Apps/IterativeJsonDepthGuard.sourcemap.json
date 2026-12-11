@@ -1,5 +1,48 @@
 {
-  "entries": [],
+  "entries": [
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 11,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 3,
+        "end": 2528,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 46,
+        "start": 2516
+      },
+      "tsirId": "t:apps/iterative-json-depth-guard.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 2550,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 46,
+        "start": 2545
+      },
+      "tsirId": "t:apps/iterative-json-depth-guard.ts#Record-2d9b305be449"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.IterativeJsonDepthGuard.isPlainObject",
+      "leanLine": 29,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 2584,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 45,
+        "start": 2460
+      },
+      "tsirId": "v:apps/iterative-json-depth-guard.ts#isPlainObject"
+    }
+  ],
   "module": "apps/iterative-json-depth-guard.ts",
   "refused": [
     {
@@ -15,20 +58,6 @@
         "start": 2660
       },
       "tsirId": "v:apps/iterative-json-depth-guard.ts#exceedsJsonDepth"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 2585,
-        "file": "apps/iterative-json-depth-guard.ts",
-        "line": 45,
-        "start": 2438
-      },
-      "tsirId": "v:apps/iterative-json-depth-guard.ts#isPlainObject"
     }
   ],
   "version": "tsl-map/1"

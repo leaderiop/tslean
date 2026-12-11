@@ -105,6 +105,9 @@ const FIXTURES: readonly Target[] = [
   // member never turns a refusal into a match nor drops an arm.
   { fixture: "literal-union-keyed-record-access" },
   { fixture: "literal-union-keyed-record-access/refused" },
+  // T-P0-45: inspected `unknown` values (typeof, Array.isArray, nil tests, Object.hasOwn/keys/values, callbacks over
+  // their elements, the refused passthroughs), so a lost read never admits an uninspected use.
+  { fixture: "unknown-inspection" },
 ]
 const nameOf = (target: Target): string => `${target.fixture}${target.package === undefined ? "" : `/${target.package}`}${target.only === undefined ? "" : `[${target.only.split("/").pop()}]`}`
 const tsconfigOf = (fixture: string): string => `packages/front/test/fixtures/${fixture}/tsconfig.json`

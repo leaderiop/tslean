@@ -1,4 +1,4 @@
-import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, fieldValueType, isPrimitiveType, isUnknownType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -908,6 +908,9 @@ export function analyzeExactness(
   ): void => {
     const check = (value: TsirExpr, deep: boolean, what: string, site?: SpreadSite): void => {
       if (flowExact(value, undefined, deep ? deepCtx : shallowCtx)) return
+      // An `unknown` value (T-P0-45) is no declared type a runtime key set could exceed: its carrier `TsLean.Unknown`
+      // holds the value's own keys themselves (the `obj` payload), so a reflective read of it reads them, nothing static.
+      if (isUnknownType(value.type)) return
       if (value.k === "var" && declaredExact.has(String(value.ref) as LocalId)) {
         assumptions.push({
           decl,

@@ -135,6 +135,9 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `xs.concat(ys)` for an array of the receiver's element type: pure `++`.
   "Array.concat": pureFirst("TsLean.Array.concat"),
   "Array.includes:num": withEquality("TsLean.Array.includesM", "TsLean.Array.sameValueZeroNumM"),
+  // `xs.includes(v)` over `unknown` elements (T-P0-45): SameValueZero over the carrier, decided where the carrier can
+  // decide it; a pair of objects (identity, R-Identity) or of erased fracs fails the model unless a decided match exists.
+  "Array.includes:unknown": receiverFirst("TsLean.Unknown.includes"),
   "Array.indexOf:num": withEquality("TsLean.Array.indexOfM", "TsLean.Array.strictNumM"),
   // `xs.sort()` (ECMA-262 §23.1.3.30.2: the keys are `ToString` of the elements, compared by code units). Strings
   // are their own keys and the order is total, so the string sort is pure; numbers are displayed by the fallible
@@ -211,6 +214,11 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "Set.new:copy": { names: ["TsLean.JsSet.copy"], emit: (call) => ({ fn: "TsLean.JsSet.copy", monadic: false, args: [...call.args] }) },
   // `JSON.stringify(v)`: the JSON adapter's row (`adapters/json.ts`, T-P5-06), the encoder spelled from `v`'s type.
   "JSON.stringify": JSON_STRINGIFY_ROW,
+  // `Object.hasOwn` / `keys` / `values` of an `unknown` value the checker narrowed to an object (T-P0-45): its own
+  // enumerable properties in [[OwnPropertyKeys]] order (`lean/TsLean/Value.lean`); a non-object fails the model.
+  "Object.hasOwn:unknown": receiverFirst("TsLean.Unknown.hasOwn"),
+  "Object.keys:unknown": receiverFirst("TsLean.Unknown.keys"),
+  "Object.values:unknown": receiverFirst("TsLean.Unknown.values"),
   // The ES global functions (T-P6-18, `lean/TsLean/Global.lean`, EL-COMP-006 §5). `parseInt(s, radix?)` and
   // `parseFloat(s)` parse a prefix of the string and fail the model where the double they produce is not decided
   // (an unsafe integer, a rounding that may land on an integer); the radix is optional in the facade too.

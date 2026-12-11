@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { refuse } from "./diagnostics.ts"
 import { spanOf } from "./span.ts"
 import type { Diagnostic, SourceSpan } from "@ts-lean/tsir"
-import { TYPEOF_TAGS, declEdges, declarationGroups, idName, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
+import { TYPEOF_TAGS, UNKNOWN_TYPE, declEdges, mentionsUnknown, declarationGroups, idName, typeofTagOfMember, unaliased, variantName } from "@ts-lean/tsir"
 import type { TypeofTag } from "@ts-lean/tsir"
 import type { TsirTag, TsirType, TsirTypeDecl, TsirField, TsirVariant, TypeId } from "@ts-lean/tsir"
 import type {
@@ -585,7 +585,10 @@ export function withDetachedMapper<A>(ctx: TypeMapContext, use: (mapper: Detache
     return use({
       map(type, at) {
         if (!open) throw new Error("DetachedMapper used after its session ended")
-        return usableMapping(mapType(ctx, type, at, 0))
+        // The scratch session serves the call-flow relation (what a callee outside the program may do with a value): an
+        // `unknown` there is the callee's, never an inspection the program makes, so it stays unmapped as before T-P0-45.
+        const mapped = usableMapping(mapType(ctx, type, at, 0))
+        return mapped !== undefined && mentionsUnknown(mapped) ? undefined : mapped
       },
     })
   } finally {
@@ -606,8 +609,8 @@ const TYPE_CODES = {
     hint: "Replace `any` with the concrete type the value carries.",
   },
   "TSL-E101": {
-    title: "A value typed `unknown` cannot be verified in v0",
-    hint: "Narrow the value to a concrete type before it crosses the boundary.",
+    title: "A value typed `unknown` is used other than by an inspection",
+    hint: "Inspect the value (`typeof`, `Array.isArray`, `=== null`, `Object.hasOwn`/`keys`/`values`) or narrow it to a concrete type before any other use.",
   },
   "TSL-E102": {
     title: "A symbol-typed value is outside the verified subset",
@@ -686,6 +689,12 @@ const TYPE_CODES = {
 } as const
 
 export type TypeDiagnosticCode = keyof typeof TYPE_CODES
+
+/** The registered title and hint of a type-block code, for a diagnostic another pass builds with it (the `unknown` use
+ * check, T-P0-45). */
+export function typeCodeText(code: TypeDiagnosticCode): { readonly title: string; readonly hint: string } {
+  return TYPE_CODES[code]
+}
 
 /** Where the `any` of a TSL-E100 refusal comes from (ADR-EL-006 clause (d), T-P6-04): never a reason to admit it, only
  * what the message names, so the census separates a written `any` from an untyped JavaScript binding.
@@ -1061,6 +1070,8 @@ function mapPropertyField(
   depth: number,
 ): TsirType | Diagnostic {
   const optional = prop.optional
+  // A field of `unknown` type, optional or not (`x?: unknown` is `unknown`, whose non-nullable part is `{}`): stored, T-P0-45.
+  if (ctx.adapter.typeFacts(propType).has("unknown")) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
   // `x?: T | null` is absent-or-null-or-T: a `null` value and a missing key are
   // different (`o.x === undefined` is false for `null`), but the field flag
   // plus the option's single `none` cannot tell them apart (TSL-E123).
@@ -1070,6 +1081,8 @@ function mapPropertyField(
   const declared = optional ? (certain(() => ctx.adapter.nonNullable(propType)) ?? propType) : propType
   const mapped = mapType(ctx, declared, at, depth)
   if (isDiagnostic(mapped)) return mapped
+  // A field that holds an `unknown` value stores it, which is not an inspection (T-P0-45): a passthrough, T-P0-46.
+  if (mentionsUnknown(mapped)) return typeDiagnostic(ctx, "TSL-E101", at, `\`unknown\` in field \`${prop.name}\`: a record that stores an \`unknown\` value passes it through, it does not inspect it (only an inspected \`unknown\` is admitted, T-P0-45)`)
   return optional && mapped.k === "ref" ? { k: "option", some: mapped, none: "undef" } : mapped
 }
 
@@ -1640,7 +1653,10 @@ export function mapType(
 
   // The checker gives an error type the `any` bit too: both refuse as `any` (ADR-EL-006 clause (d)), naming the origin.
   if (facts.has("any") || facts.has("error")) return typeDiagnostic(ctx, "TSL-E100", at, ANY_ORIGIN_TEXT[anyOrigin(ctx, facts, at)])
-  if (facts.has("unknown")) return typeDiagnostic(ctx, "TSL-E101", at, "`unknown`")
+  // `unknown` is the one carrier `TsLean.Unknown` (T-P0-45, H-14): admitted here, judged at its uses. A declaration whose
+  // `unknown` value is used other than by inspection is refused TSL-E101 naming the use (`lower/unknown-uses.ts`), and a
+  // type declaration that stores one is refused at collection (a passthrough, T-P0-46).
+  if (facts.has("unknown")) return UNKNOWN_TYPE
   if (facts.has("string")) return { k: "str" }
   if (facts.has("number")) return { k: "num" }
   if (facts.has("bigint")) return { k: "bigint" }

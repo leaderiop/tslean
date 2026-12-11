@@ -1,4 +1,4 @@
-import { pushAll } from "@ts-lean/tsir"
+import { isUnknownType, pushAll, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import { fieldValueType, restSplit, typeTable, unaliased } from "@ts-lean/tsir"
 import type { DeclFlows, FlowRule, FlowSite, FunctionType, Resolved, TsirExpr, TsirTag, TsirType, TsirTypeDecl, TypeofTag } from "@ts-lean/tsir"
 import { ident, paren, raw } from "./leandoc.ts"
@@ -227,6 +227,43 @@ function rebuildRecord(source: RecordDecl, target: RecordDecl, into: string, sco
 }
 
 /** The conversion of a value of `from` to `to`, without the non-null unwrap. */
+/** The conversion of a value of `src` into the carrier of `unknown` (T-P0-45). */
+function intoUnknown(src: TsirType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
+  const ctor = (name: string): Planned => ({ apply: (term) => `(TsLean.Unknown.${name} ${term})`, absent: [] })
+  switch (src.k) {
+    case "undef":
+    case "void":
+      return { apply: () => "TsLean.Unknown.undef", absent: [] }
+    case "null":
+      return { apply: () => "TsLean.Unknown.null", absent: [] }
+    case "str":
+      return ctor("str")
+    case "num":
+      return ctor("num")
+    case "bool":
+      return ctor("bool")
+    case "lit":
+      return ctor(typeof src.value === "string" ? "str" : typeof src.value === "number" ? "num" : "bool")
+    case "array": {
+      const inner = plan(src.elem, UNKNOWN_TYPE, scope, depth + 1, calling)
+      if (inner === undefined) return undefined
+      return inner === "identity"
+        ? ctor("arr")
+        : { apply: (term) => `(TsLean.Unknown.arr (_root_.List.map (fun x => ${inner.apply("x")}) ${term}))`, absent: inner.absent }
+    }
+    case "option": {
+      if (src.none === "both") return undefined
+      const inner = plan(src.some, UNKNOWN_TYPE, scope, depth + 1, calling)
+      if (inner === undefined) return undefined
+      const none = src.none === "null" ? "TsLean.Unknown.null" : "TsLean.Unknown.undef"
+      const some = inner === "identity" ? "_root_.id" : `(fun x => ${inner.apply("x")})`
+      return { apply: (term) => `(_root_.Option.elim ${term} ${none} ${some})`, absent: inner === "identity" ? [] : inner.absent }
+    }
+    default:
+      return undefined
+  }
+}
+
 function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: number, calling: boolean): Planned {
   if (depth > MAX_DEPTH) return undefined
   if (typeKey(from) === typeKey(to)) return "identity"
@@ -246,6 +283,10 @@ function plan(from: TsirType, to: TsirType, scope: DeclarationScope, depth: numb
   if (dst.k === "void" && src.k === "option" && src.none === "undef" && unaliased(src.some, decls).k === "void") {
     return { apply: (term) => `(_root_.Function.const _ () ${term})`, absent: [] }
   }
+
+  // Into an `unknown` (T-P0-45): a value of a kind the carrier `TsLean.Unknown` holds is that kind's constructor (an
+  // array element by element, an option its payload or its own absent value); anything else has no conversion.
+  if (isUnknownType(dst)) return intoUnknown(src, scope, depth, calling)
 
   if (dst.k === "option") {
     if (isNilType(src)) return { apply: () => "none", absent: [] }

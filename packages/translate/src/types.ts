@@ -1,4 +1,4 @@
-import { unaliased } from "@ts-lean/tsir"
+import { isUnknownType, unaliased } from "@ts-lean/tsir"
 import type { TsirExpr, TsirType, TsirTypeDecl } from "@ts-lean/tsir"
 import type { LeanNames } from "./lean-names.ts"
 
@@ -18,6 +18,7 @@ import type { LeanNames } from "./lean-names.ts"
  *        at each call, never where it is created)
  *   ref → the declared record/enum/alias/union name, qualified by its
  *         module (`<Root>.<M>.Record_X`, `<Root>.<M>.Enum_X`…; `LeanNames.ref`)
+ *   opaque `unknown` → `TsLean.Unknown` (an inspected `unknown` value, T-P0-45, `lean/TsLean/Value.lean`)
  *   lib / opaque → `TsLean.TslValue` (uninterpreted in v0; a residual class)
  */
 
@@ -84,7 +85,7 @@ export function leanType(type: TsirType, ctx: TypeContext): string {
       return `(${[...params, `TsLean.JsResult ${err} ${leanType(type.result, ctx)}`].join(" → ")})`
     }
     default:
-      return "TsLean.TslValue"
+      return isUnknownType(type) ? "TsLean.Unknown" : "TsLean.TslValue"
   }
 }
 

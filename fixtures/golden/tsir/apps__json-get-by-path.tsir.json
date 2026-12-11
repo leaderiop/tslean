@@ -1,6 +1,30 @@
 {
   "assumptions": [
     {
+      "id": "a:nonNull.1",
+      "k": "nonNull",
+      "note": "`!` non-null assertion recorded for TSL-S4",
+      "span": {
+        "column": 20,
+        "end": 2573,
+        "file": "apps/json-get-by-path.ts",
+        "line": 43,
+        "start": 2564
+      }
+    },
+    {
+      "id": "a:trust-11",
+      "k": "numberInput",
+      "note": "getByPathAt: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 21,
+        "end": 2737,
+        "file": "apps/json-get-by-path.ts",
+        "line": 39,
+        "start": 2301
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
@@ -75,8 +99,1191 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "else": {
+              "args": [
+                {
+                  "k": "var",
+                  "ref": "l:input",
+                  "span": {
+                    "column": 37,
+                    "end": 2860,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 53,
+                    "start": 2855
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                {
+                  "args": [
+                    {
+                      "k": "lit",
+                      "span": {
+                        "column": 55,
+                        "end": 2876,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 53,
+                        "start": 2873
+                      },
+                      "type": {
+                        "k": "lit",
+                        "value": "."
+                      },
+                      "value": "."
+                    }
+                  ],
+                  "form": "String.split",
+                  "k": "libCall",
+                  "model": "lib:es/String#prototype.split",
+                  "receiver": {
+                    "k": "var",
+                    "ref": "l:path",
+                    "span": {
+                      "column": 44,
+                      "end": 2866,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 53,
+                      "start": 2862
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "span": {
+                    "column": 44,
+                    "end": 2877,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 53,
+                    "start": 2862
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                {
+                  "k": "lit",
+                  "span": {
+                    "column": 61,
+                    "end": 2880,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 53,
+                    "start": 2879
+                  },
+                  "type": {
+                    "k": "lit",
+                    "value": 0
+                  },
+                  "value": 0
+                }
+              ],
+              "callee": "v:apps/json-get-by-path.ts#getByPathAt",
+              "k": "call",
+              "span": {
+                "column": 25,
+                "end": 2881,
+                "file": "apps/json-get-by-path.ts",
+                "line": 53,
+                "start": 2843
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "k": "cond",
+            "span": {
+              "column": 3,
+              "end": 2881,
+              "file": "apps/json-get-by-path.ts",
+              "line": 53,
+              "start": 2821
+            },
+            "test": {
+              "k": "eq",
+              "l": {
+                "k": "var",
+                "ref": "l:path",
+                "span": {
+                  "column": 3,
+                  "end": 2825,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 53,
+                  "start": 2821
+                },
+                "type": {
+                  "k": "str"
+                }
+              },
+              "negate": false,
+              "r": {
+                "k": "lit",
+                "span": {
+                  "column": 12,
+                  "end": 2832,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 53,
+                  "start": 2830
+                },
+                "type": {
+                  "k": "lit",
+                  "value": ""
+                },
+                "value": ""
+              },
+              "span": {
+                "column": 3,
+                "end": 2832,
+                "file": "apps/json-get-by-path.ts",
+                "line": 53,
+                "start": 2821
+              },
+              "strict": true,
+              "type": {
+                "k": "bool"
+              }
+            },
+            "then": {
+              "k": "var",
+              "ref": "l:input",
+              "span": {
+                "column": 17,
+                "end": 2840,
+                "file": "apps/json-get-by-path.ts",
+                "line": 53,
+                "start": 2835
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "type": {
+              "k": "opaque",
+              "origin": {
+                "k": "lib",
+                "name": "unknown"
+              }
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/String#prototype.split"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-get-by-path.ts#getByPath",
+      "name": "getByPath",
+      "ownership": {
+        "borrowedLocals": [
+          "l:path"
+        ],
+        "escapingLocals": [
+          "l:input"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:input",
+          "name": "input",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:path",
+          "name": "path",
+          "type": {
+            "k": "str"
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 26,
+        "end": 2881,
+        "file": "apps/json-get-by-path.ts",
+        "line": 52,
+        "start": 2764
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:i",
+                "span": {
+                  "column": 7,
+                  "end": 2394,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 40,
+                  "start": 2393
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "field",
+                "name": "length",
+                "obj": {
+                  "k": "var",
+                  "ref": "l:parts",
+                  "span": {
+                    "column": 12,
+                    "end": 2403,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 40,
+                    "start": 2398
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "str"
+                    },
+                    "k": "array",
+                    "readonly": true
+                  }
+                },
+                "optionalChain": false,
+                "span": {
+                  "column": 12,
+                  "end": 2410,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 40,
+                  "start": 2398
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "ge",
+            "span": {
+              "column": 7,
+              "end": 2410,
+              "file": "apps/json-get-by-path.ts",
+              "line": 40,
+              "start": 2393
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "var",
+                "ref": "l:current",
+                "span": {
+                  "column": 33,
+                  "end": 2426,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 40,
+                  "start": 2419
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:current",
+                "span": {
+                  "column": 21,
+                  "end": 2454,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 41,
+                  "start": 2447
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              }
+            ],
+            "callee": "v:apps/json-get-by-path.ts#isPlainObject",
+            "k": "call",
+            "span": {
+              "column": 7,
+              "end": 2455,
+              "file": "apps/json-get-by-path.ts",
+              "line": 41,
+              "start": 2433
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "cond": {
+                "k": "logic",
+                "l": {
+                  "k": "logic",
+                  "l": {
+                    "arg": {
+                      "k": "var",
+                      "ref": "l:current",
+                      "span": {
+                        "column": 16,
+                        "end": 2481,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 42,
+                        "start": 2474
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    "k": "typeTest",
+                    "op": "typeof",
+                    "span": {
+                      "column": 28,
+                      "end": 2494,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 42,
+                      "start": 2486
+                    },
+                    "type": {
+                      "k": "bool"
+                    },
+                    "value": "object"
+                  },
+                  "op": "and",
+                  "r": {
+                    "k": "eq",
+                    "l": {
+                      "k": "var",
+                      "ref": "l:current",
+                      "span": {
+                        "column": 40,
+                        "end": 2505,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 42,
+                        "start": 2498
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    "negate": true,
+                    "r": {
+                      "k": "lit",
+                      "span": {
+                        "column": 52,
+                        "end": 2514,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 42,
+                        "start": 2510
+                      },
+                      "type": {
+                        "k": "null"
+                      },
+                      "value": null
+                    },
+                    "span": {
+                      "column": 40,
+                      "end": 2514,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 42,
+                      "start": 2498
+                    },
+                    "strict": true,
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "span": {
+                    "column": 9,
+                    "end": 2514,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 42,
+                    "start": 2467
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "op": "and",
+                "r": {
+                  "arg": {
+                    "arg": {
+                      "k": "var",
+                      "ref": "l:current",
+                      "span": {
+                        "column": 75,
+                        "end": 2540,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 42,
+                        "start": 2533
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    },
+                    "k": "typeTest",
+                    "op": "isArray",
+                    "span": {
+                      "column": 61,
+                      "end": 2541,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 42,
+                      "start": 2519
+                    },
+                    "type": {
+                      "k": "bool"
+                    },
+                    "value": null
+                  },
+                  "k": "not",
+                  "span": {
+                    "column": 60,
+                    "end": 2541,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 42,
+                    "start": 2518
+                  },
+                  "type": {
+                    "k": "bool"
+                  }
+                },
+                "span": {
+                  "column": 9,
+                  "end": 2541,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 42,
+                  "start": 2467
+                },
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "else": [],
+              "k": "if",
+              "then": [
+                {
+                  "id": "l:part",
+                  "init": {
+                    "arg": {
+                      "arr": {
+                        "k": "var",
+                        "ref": "l:parts",
+                        "span": {
+                          "column": 20,
+                          "end": 2569,
+                          "file": "apps/json-get-by-path.ts",
+                          "line": 43,
+                          "start": 2564
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      "index": {
+                        "k": "var",
+                        "ref": "l:i",
+                        "span": {
+                          "column": 26,
+                          "end": 2571,
+                          "file": "apps/json-get-by-path.ts",
+                          "line": 43,
+                          "start": 2570
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      },
+                      "k": "index",
+                      "span": {
+                        "column": 20,
+                        "end": 2572,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 43,
+                        "start": 2564
+                      },
+                      "type": {
+                        "k": "option",
+                        "none": "undef",
+                        "some": {
+                          "k": "str"
+                        }
+                      }
+                    },
+                    "assumption": "a:nonNull.1",
+                    "k": "assumeCast",
+                    "span": {
+                      "column": 20,
+                      "end": 2573,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 43,
+                      "start": 2564
+                    },
+                    "to": {
+                      "k": "str"
+                    },
+                    "type": {
+                      "k": "str"
+                    }
+                  },
+                  "k": "let",
+                  "mutable": false,
+                  "name": "part",
+                  "type": {
+                    "k": "str"
+                  }
+                },
+                {
+                  "cond": {
+                    "arg": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:current",
+                          "span": {
+                            "column": 26,
+                            "end": 2606,
+                            "file": "apps/json-get-by-path.ts",
+                            "line": 44,
+                            "start": 2599
+                          },
+                          "type": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:part",
+                          "span": {
+                            "column": 35,
+                            "end": 2612,
+                            "file": "apps/json-get-by-path.ts",
+                            "line": 44,
+                            "start": 2608
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        }
+                      ],
+                      "form": "Object.hasOwn:unknown",
+                      "k": "libCall",
+                      "model": "lib:es/ObjectConstructor#hasOwn",
+                      "receiver": null,
+                      "span": {
+                        "column": 12,
+                        "end": 2613,
+                        "file": "apps/json-get-by-path.ts",
+                        "line": 44,
+                        "start": 2585
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "k": "not",
+                    "span": {
+                      "column": 11,
+                      "end": 2613,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 44,
+                      "start": 2584
+                    },
+                    "type": {
+                      "k": "bool"
+                    }
+                  },
+                  "else": [],
+                  "k": "if",
+                  "then": [
+                    {
+                      "k": "return",
+                      "value": {
+                        "k": "libConst",
+                        "model": "lib:es/undefined#value",
+                        "span": {
+                          "column": 49,
+                          "end": 2631,
+                          "file": "apps/json-get-by-path.ts",
+                          "line": 44,
+                          "start": 2622
+                        },
+                        "type": {
+                          "k": "undef"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "k": "return",
+                  "value": {
+                    "args": [
+                      {
+                        "arr": {
+                          "k": "var",
+                          "ref": "l:current",
+                          "span": {
+                            "column": 26,
+                            "end": 2664,
+                            "file": "apps/json-get-by-path.ts",
+                            "line": 45,
+                            "start": 2657
+                          },
+                          "type": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        },
+                        "index": {
+                          "k": "var",
+                          "ref": "l:part",
+                          "span": {
+                            "column": 34,
+                            "end": 2669,
+                            "file": "apps/json-get-by-path.ts",
+                            "line": 45,
+                            "start": 2665
+                          },
+                          "type": {
+                            "k": "str"
+                          }
+                        },
+                        "k": "index",
+                        "span": {
+                          "column": 26,
+                          "end": 2670,
+                          "file": "apps/json-get-by-path.ts",
+                          "line": 45,
+                          "start": 2657
+                        },
+                        "type": {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      },
+                      {
+                        "k": "var",
+                        "ref": "l:parts",
+                        "span": {
+                          "column": 41,
+                          "end": 2677,
+                          "file": "apps/json-get-by-path.ts",
+                          "line": 45,
+                          "start": 2672
+                        },
+                        "type": {
+                          "elem": {
+                            "k": "str"
+                          },
+                          "k": "array",
+                          "readonly": true
+                        }
+                      },
+                      {
+                        "args": [
+                          {
+                            "k": "var",
+                            "ref": "l:i",
+                            "span": {
+                              "column": 48,
+                              "end": 2680,
+                              "file": "apps/json-get-by-path.ts",
+                              "line": 45,
+                              "start": 2679
+                            },
+                            "type": {
+                              "k": "num"
+                            }
+                          },
+                          {
+                            "k": "lit",
+                            "span": {
+                              "column": 52,
+                              "end": 2684,
+                              "file": "apps/json-get-by-path.ts",
+                              "line": 45,
+                              "start": 2683
+                            },
+                            "type": {
+                              "k": "lit",
+                              "value": 1
+                            },
+                            "value": 1
+                          }
+                        ],
+                        "k": "num",
+                        "op": "add",
+                        "span": {
+                          "column": 48,
+                          "end": 2684,
+                          "file": "apps/json-get-by-path.ts",
+                          "line": 45,
+                          "start": 2679
+                        },
+                        "type": {
+                          "k": "num"
+                        }
+                      }
+                    ],
+                    "callee": "v:apps/json-get-by-path.ts#getByPathAt",
+                    "k": "call",
+                    "span": {
+                      "column": 14,
+                      "end": 2685,
+                      "file": "apps/json-get-by-path.ts",
+                      "line": 45,
+                      "start": 2645
+                    },
+                    "type": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "k": "return",
+              "value": {
+                "k": "libConst",
+                "model": "lib:es/undefined#value",
+                "span": {
+                  "column": 12,
+                  "end": 2712,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 47,
+                  "start": 2703
+                },
+                "type": {
+                  "k": "undef"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "libConst",
+            "model": "lib:es/undefined#value",
+            "span": {
+              "column": 10,
+              "end": 2735,
+              "file": "apps/json-get-by-path.ts",
+              "line": 49,
+              "start": 2726
+            },
+            "type": {
+              "k": "undef"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/ObjectConstructor#hasOwn"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/json-get-by-path.ts#getByPathAt",
+      "name": "getByPathAt",
+      "ownership": {
+        "borrowedLocals": [
+          "l:i"
+        ],
+        "escapingLocals": [
+          "l:current",
+          "l:parts"
+        ],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:current",
+          "name": "current",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:parts",
+          "name": "parts",
+          "type": {
+            "elem": {
+              "k": "str"
+            },
+            "k": "array",
+            "readonly": true
+          }
+        },
+        {
+          "id": "l:i",
+          "name": "i",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "opaque",
+        "origin": {
+          "k": "lib",
+          "name": "unknown"
+        }
+      },
+      "span": {
+        "column": 21,
+        "end": 2737,
+        "file": "apps/json-get-by-path.ts",
+        "line": 39,
+        "start": 2301
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 10,
+                    "end": 2223,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 37,
+                    "start": 2218
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 20,
+                  "end": 2236,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 37,
+                  "start": 2228
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 32,
+                    "end": 2245,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 37,
+                    "start": 2240
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 42,
+                    "end": 2254,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 37,
+                    "start": 2250
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 32,
+                  "end": 2254,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 37,
+                  "start": 2240
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 3,
+                "end": 2254,
+                "file": "apps/json-get-by-path.ts",
+                "line": 37,
+                "start": 2211
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 65,
+                    "end": 2278,
+                    "file": "apps/json-get-by-path.ts",
+                    "line": 37,
+                    "start": 2273
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 51,
+                  "end": 2279,
+                  "file": "apps/json-get-by-path.ts",
+                  "line": 37,
+                  "start": 2259
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "k": "not",
+              "span": {
+                "column": 50,
+                "end": 2279,
+                "file": "apps/json-get-by-path.ts",
+                "line": 37,
+                "start": 2258
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 2279,
+              "file": "apps/json-get-by-path.ts",
+              "line": 37,
+              "start": 2211
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/json-get-by-path.ts#isPlainObject",
+      "name": "isPlainObject",
+      "ownership": {
+        "borrowedLocals": [
+          "l:value"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 2279,
+        "file": "apps/json-get-by-path.ts",
+        "line": 36,
+        "start": 2155
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/json-get-by-path.ts",
-  "types": []
+  "types": [
+    {
+      "id": "t:apps/json-get-by-path.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 3,
+        "end": 2223,
+        "file": "apps/json-get-by-path.ts",
+        "line": 37,
+        "start": 2211
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/json-get-by-path.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 32,
+        "end": 2245,
+        "file": "apps/json-get-by-path.ts",
+        "line": 37,
+        "start": 2240
+      }
+    }
+  ]
 }
 

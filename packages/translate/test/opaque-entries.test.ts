@@ -38,6 +38,10 @@ const RECOVERED = [
  * over a number are the `Number.*` forms onto the `TsLean.JsNum` predicates (T-P2-26). Every other entry stays opaque. */
 const INTERPRETED = ["lib:es/Number#isFinite", "lib:es/Number#isInteger", "lib:es/Number#isNaN"] as const
 
+/** The entries T-P0-45 gave a form over an `unknown` value ONLY (`Object.hasOwn` / `keys` of the carrier, onto
+ * `TsLean.Unknown`): over a record (this table's calls) form selection still finds none, so those calls stay opaque. */
+const UNKNOWN_ONLY: Readonly<Record<string, string>> = { "lib:es/Object#hasOwn": "Object.hasOwn:unknown", "lib:es/Object#keys": "Object.keys:unknown" }
+
 const NUM: TsirType = { k: "num" }
 const STR: TsirType = { k: "str" }
 const BOOL: TsirType = { k: "bool" }
@@ -113,17 +117,19 @@ describe("the formerly pinned opaque built-ins stay opaque (T-BLT-21, C03.19)", 
     it("the catalogue row has no form, under its registry id and its lowered external id alike", () => {
       const ref = builtinRef(entry.lib)!
       expect(ref).toBeDefined()
-      expect(builtinRow(ref).forms).toEqual([])
+      const forms = UNKNOWN_ONLY[entry.lib] === undefined ? [] : [UNKNOWN_ONLY[entry.lib]]
+      expect(builtinRow(ref).forms.map((f) => f.id)).toEqual(forms)
       const extRef = builtinRef(entry.ext)!
       expect({ owner: extRef.owner, member: extRef.member, placement: extRef.placement }).toEqual({ owner: ref.owner, member: ref.member, placement: ref.placement })
-      expect(builtinRow(extRef).forms).toEqual([])
+      expect(builtinRow(extRef).forms.map((f) => f.id)).toEqual(forms)
     })
 
     it("the lowering's decision: the registry entry is opaque and form selection finds no form", async () => {
       const registry = await libraryRegistry
-      expect(registry.entries().find((e) => e.id === entry.lib)?.status).toBe("opaque")
+      expect(registry.entries().find((e) => e.id === entry.lib)?.status).toBe(UNKNOWN_ONLY[entry.lib] === undefined ? "opaque" : "modelled")
       const selected = selectForm(builtinRow(builtinRef(entry.ext)!), { receiver: entry.receiver, args: entry.args, result: entry.result }, { resolve: (t) => t })
-      expect(selected.k).toBe("unmodelled")
+      expect(selected.k).not.toBe("form")
+      if (UNKNOWN_ONLY[entry.lib] === undefined) expect(selected.k).toBe("unmodelled")
     })
 
     it("the translator emits the extCall as the signature-keyed opaque external, never a facade name", () => {

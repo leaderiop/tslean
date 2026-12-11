@@ -15,4 +15,7 @@ Types local to a module are generalised to the variables `α0 α1 …`.
 
 namespace TsLeanCorpus.External
 
+/-- `x:es/String#prototype.includes` -/
+opaque ext_es_String_prototype_includes_db58fa42 {ε : Type} (p0 : TsLean.JsString) (p1 : TsLean.JsString) : TsLean.JsResult ε Bool
+
 end TsLeanCorpus.External

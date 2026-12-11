@@ -543,9 +543,250 @@
       "specs": null,
       "throws": null,
       "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 10,
+                    "end": 4928,
+                    "file": "apps/field-path-project.ts",
+                    "line": 90,
+                    "start": 4923
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 20,
+                  "end": 4941,
+                  "file": "apps/field-path-project.ts",
+                  "line": 90,
+                  "start": 4933
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 32,
+                    "end": 4950,
+                    "file": "apps/field-path-project.ts",
+                    "line": 90,
+                    "start": 4945
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 42,
+                    "end": 4959,
+                    "file": "apps/field-path-project.ts",
+                    "line": 90,
+                    "start": 4955
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 32,
+                  "end": 4959,
+                  "file": "apps/field-path-project.ts",
+                  "line": 90,
+                  "start": 4945
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 3,
+                "end": 4959,
+                "file": "apps/field-path-project.ts",
+                "line": 90,
+                "start": 4916
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 65,
+                    "end": 4983,
+                    "file": "apps/field-path-project.ts",
+                    "line": 90,
+                    "start": 4978
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 51,
+                  "end": 4984,
+                  "file": "apps/field-path-project.ts",
+                  "line": 90,
+                  "start": 4964
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "k": "not",
+              "span": {
+                "column": 50,
+                "end": 4984,
+                "file": "apps/field-path-project.ts",
+                "line": 90,
+                "start": 4963
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 4984,
+              "file": "apps/field-path-project.ts",
+              "line": 90,
+              "start": 4916
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/field-path-project.ts#isPlainObject",
+      "name": "isPlainObject",
+      "ownership": {
+        "borrowedLocals": [
+          "l:value"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 4984,
+        "file": "apps/field-path-project.ts",
+        "line": 89,
+        "start": 4860
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
     }
   ],
   "path": "apps/field-path-project.ts",
-  "types": []
+  "types": [
+    {
+      "id": "t:apps/field-path-project.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 3,
+        "end": 4928,
+        "file": "apps/field-path-project.ts",
+        "line": 90,
+        "start": 4916
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/field-path-project.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 32,
+        "end": 4950,
+        "file": "apps/field-path-project.ts",
+        "line": 90,
+        "start": 4945
+      }
+    }
+  ]
 }
 

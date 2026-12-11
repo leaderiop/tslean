@@ -5,7 +5,7 @@ import { errorTypeOf } from "./funs.ts"
 import { backwardModeOf } from "./backward-mode.ts"
 import { indexProgram, referencedTypes } from "./program.ts"
 import type { Linked, ProgramIndex } from "./program.ts"
-import { idModule, typeTable } from "@ts-lean/tsir"
+import { idModule, mentionsUnknown, typeTable } from "@ts-lean/tsir"
 import { leanNames } from "./lean-names.ts"
 import type { LeanNames } from "./lean-names.ts"
 import { docCommentText, leanStringLiteral } from "./print.ts"
@@ -88,8 +88,14 @@ const ownerPath = (id: string): string => {
 
 const O = "TsLean.Oracle"
 
+/** The oracle refusal of a position typed `unknown` (T-P0-45). */
+export const UNKNOWN_NO_CODEC = "a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
+
 /** `{ enc, dec }` Lean terms for a TSIR type, from its value form (`ValueCodec.form` decides; `leanCodec` renders). */
 function codecOf(type: TsirType, ctx: OracleCtx): { readonly enc: string; readonly dec: string } {
+  // `TsLean.Unknown` (T-P0-45) is no `TslValue`: the wire format has no `null` and no `other` value, so a position typed
+  // `unknown` has no codec. Its inspections are checked against Node directly (`packages/drt/test/unknown-carrier.test.ts`).
+  if (mentionsUnknown(type)) throw new Refused(UNKNOWN_NO_CODEC)
   const outcome = ctx.view.codec.form(type)
   if ("refused" in outcome) throw new Refused(outcome.refused)
   try {

@@ -49,6 +49,30 @@
       }
     },
     {
+      "id": "a:trust-9",
+      "k": "numberInput",
+      "note": "exceedsJsonDepth: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 33,
+        "end": 3423,
+        "file": "apps/json-depth-guard.ts",
+        "line": 56,
+        "start": 3339
+      }
+    },
+    {
+      "id": "a:trust-10",
+      "k": "numberInput",
+      "note": "exceedsJsonDepthRec: numeric inputs range over all JS numbers",
+      "span": {
+        "column": 29,
+        "end": 3305,
+        "file": "apps/json-depth-guard.ts",
+        "line": 47,
+        "start": 2920
+      }
+    },
+    {
       "id": "a:realm.1",
       "k": "realm",
       "note": "builtins unmodified",
@@ -123,8 +147,896 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:root",
+                "span": {
+                  "column": 99,
+                  "end": 3409,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 56,
+                  "start": 3405
+                },
+                "type": {
+                  "k": "opaque",
+                  "origin": {
+                    "k": "lib",
+                    "name": "unknown"
+                  }
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:maxDepth",
+                "span": {
+                  "column": 105,
+                  "end": 3419,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 56,
+                  "start": 3411
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "lit",
+                "span": {
+                  "column": 115,
+                  "end": 3422,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 56,
+                  "start": 3421
+                },
+                "type": {
+                  "k": "lit",
+                  "value": 0
+                },
+                "value": 0
+              }
+            ],
+            "callee": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
+            "k": "call",
+            "span": {
+              "column": 79,
+              "end": 3423,
+              "file": "apps/json-depth-guard.ts",
+              "line": 56,
+              "start": 3385
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": true,
+      "id": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
+      "name": "exceedsJsonDepth",
+      "ownership": {
+        "borrowedLocals": [
+          "l:root",
+          "l:maxDepth"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:root",
+          "name": "root",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:maxDepth",
+          "name": "maxDepth",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 33,
+        "end": 3423,
+        "file": "apps/json-depth-guard.ts",
+        "line": 56,
+        "start": 3339
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    },
+    {
+      "body": [
+        {
+          "cond": {
+            "args": [
+              {
+                "k": "var",
+                "ref": "l:depth",
+                "span": {
+                  "column": 7,
+                  "end": 2995,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 48,
+                  "start": 2990
+                },
+                "type": {
+                  "k": "num"
+                }
+              },
+              {
+                "k": "var",
+                "ref": "l:maxDepth",
+                "span": {
+                  "column": 15,
+                  "end": 3006,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 48,
+                  "start": 2998
+                },
+                "type": {
+                  "k": "num"
+                }
+              }
+            ],
+            "k": "num",
+            "op": "gt",
+            "span": {
+              "column": 7,
+              "end": 3006,
+              "file": "apps/json-depth-guard.ts",
+              "line": 48,
+              "start": 2990
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "k": "lit",
+                "span": {
+                  "column": 32,
+                  "end": 3019,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 48,
+                  "start": 3015
+                },
+                "type": {
+                  "k": "lit",
+                  "value": true
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "arg": {
+              "k": "var",
+              "ref": "l:value",
+              "span": {
+                "column": 21,
+                "end": 3045,
+                "file": "apps/json-depth-guard.ts",
+                "line": 49,
+                "start": 3040
+              },
+              "type": {
+                "k": "opaque",
+                "origin": {
+                  "k": "lib",
+                  "name": "unknown"
+                }
+              }
+            },
+            "k": "typeTest",
+            "op": "isArray",
+            "span": {
+              "column": 7,
+              "end": 3046,
+              "file": "apps/json-depth-guard.ts",
+              "line": 49,
+              "start": 3026
+            },
+            "type": {
+              "k": "bool"
+            },
+            "value": null
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:c",
+                          "span": {
+                            "column": 74,
+                            "end": 3094,
+                            "file": "apps/json-depth-guard.ts",
+                            "line": 49,
+                            "start": 3093
+                          },
+                          "type": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:maxDepth",
+                          "span": {
+                            "column": 77,
+                            "end": 3104,
+                            "file": "apps/json-depth-guard.ts",
+                            "line": 49,
+                            "start": 3096
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:depth",
+                              "span": {
+                                "column": 87,
+                                "end": 3111,
+                                "file": "apps/json-depth-guard.ts",
+                                "line": 49,
+                                "start": 3106
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 95,
+                                "end": 3115,
+                                "file": "apps/json-depth-guard.ts",
+                                "line": 49,
+                                "start": 3114
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            }
+                          ],
+                          "k": "num",
+                          "op": "add",
+                          "span": {
+                            "column": 87,
+                            "end": 3115,
+                            "file": "apps/json-depth-guard.ts",
+                            "line": 49,
+                            "start": 3106
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
+                      "k": "call",
+                      "span": {
+                        "column": 54,
+                        "end": 3116,
+                        "file": "apps/json-depth-guard.ts",
+                        "line": 49,
+                        "start": 3073
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:maxDepth",
+                      "l:depth"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:c",
+                        "name": "c",
+                        "type": {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 47,
+                      "end": 3116,
+                      "file": "apps/json-depth-guard.ts",
+                      "line": 49,
+                      "start": 3066
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "form": "Array.some",
+                "k": "libCall",
+                "model": "lib:es/Array#prototype.some",
+                "receiver": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 36,
+                    "end": 3060,
+                    "file": "apps/json-depth-guard.ts",
+                    "line": 49,
+                    "start": 3055
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 36,
+                  "end": 3117,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 49,
+                  "start": 3055
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cond": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 14,
+                    "end": 3136,
+                    "file": "apps/json-depth-guard.ts",
+                    "line": 50,
+                    "start": 3131
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 24,
+                  "end": 3149,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 50,
+                  "start": 3141
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 36,
+                    "end": 3158,
+                    "file": "apps/json-depth-guard.ts",
+                    "line": 50,
+                    "start": 3153
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 46,
+                    "end": 3167,
+                    "file": "apps/json-depth-guard.ts",
+                    "line": 50,
+                    "start": 3163
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 36,
+                  "end": 3167,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 50,
+                  "start": 3153
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 7,
+                "end": 3167,
+                "file": "apps/json-depth-guard.ts",
+                "line": 50,
+                "start": 3124
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 69,
+                    "end": 3191,
+                    "file": "apps/json-depth-guard.ts",
+                    "line": 50,
+                    "start": 3186
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 55,
+                  "end": 3192,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 50,
+                  "start": 3172
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "k": "not",
+              "span": {
+                "column": 54,
+                "end": 3192,
+                "file": "apps/json-depth-guard.ts",
+                "line": 50,
+                "start": 3171
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 7,
+              "end": 3192,
+              "file": "apps/json-depth-guard.ts",
+              "line": 50,
+              "start": 3124
+            },
+            "type": {
+              "k": "bool"
+            }
+          },
+          "else": [],
+          "k": "if",
+          "then": [
+            {
+              "k": "return",
+              "value": {
+                "args": [
+                  {
+                    "body": {
+                      "args": [
+                        {
+                          "k": "var",
+                          "ref": "l:v",
+                          "span": {
+                            "column": 65,
+                            "end": 3261,
+                            "file": "apps/json-depth-guard.ts",
+                            "line": 51,
+                            "start": 3260
+                          },
+                          "type": {
+                            "k": "opaque",
+                            "origin": {
+                              "k": "lib",
+                              "name": "unknown"
+                            }
+                          }
+                        },
+                        {
+                          "k": "var",
+                          "ref": "l:maxDepth",
+                          "span": {
+                            "column": 68,
+                            "end": 3271,
+                            "file": "apps/json-depth-guard.ts",
+                            "line": 51,
+                            "start": 3263
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        },
+                        {
+                          "args": [
+                            {
+                              "k": "var",
+                              "ref": "l:depth",
+                              "span": {
+                                "column": 78,
+                                "end": 3278,
+                                "file": "apps/json-depth-guard.ts",
+                                "line": 51,
+                                "start": 3273
+                              },
+                              "type": {
+                                "k": "num"
+                              }
+                            },
+                            {
+                              "k": "lit",
+                              "span": {
+                                "column": 86,
+                                "end": 3282,
+                                "file": "apps/json-depth-guard.ts",
+                                "line": 51,
+                                "start": 3281
+                              },
+                              "type": {
+                                "k": "lit",
+                                "value": 1
+                              },
+                              "value": 1
+                            }
+                          ],
+                          "k": "num",
+                          "op": "add",
+                          "span": {
+                            "column": 78,
+                            "end": 3282,
+                            "file": "apps/json-depth-guard.ts",
+                            "line": 51,
+                            "start": 3273
+                          },
+                          "type": {
+                            "k": "num"
+                          }
+                        }
+                      ],
+                      "callee": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
+                      "k": "call",
+                      "span": {
+                        "column": 45,
+                        "end": 3283,
+                        "file": "apps/json-depth-guard.ts",
+                        "line": 51,
+                        "start": 3240
+                      },
+                      "type": {
+                        "k": "bool"
+                      }
+                    },
+                    "captures": [
+                      "l:maxDepth",
+                      "l:depth"
+                    ],
+                    "k": "lambda",
+                    "params": [
+                      {
+                        "id": "l:v",
+                        "name": "v",
+                        "type": {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      }
+                    ],
+                    "span": {
+                      "column": 38,
+                      "end": 3283,
+                      "file": "apps/json-depth-guard.ts",
+                      "line": 51,
+                      "start": 3233
+                    },
+                    "type": {
+                      "k": "fn",
+                      "params": [
+                        {
+                          "k": "opaque",
+                          "origin": {
+                            "k": "lib",
+                            "name": "unknown"
+                          }
+                        }
+                      ],
+                      "result": {
+                        "k": "bool"
+                      },
+                      "throws": null
+                    }
+                  }
+                ],
+                "form": "Array.some",
+                "k": "libCall",
+                "model": "lib:es/Array#prototype.some",
+                "receiver": {
+                  "args": [
+                    {
+                      "k": "var",
+                      "ref": "l:value",
+                      "span": {
+                        "column": 26,
+                        "end": 3226,
+                        "file": "apps/json-depth-guard.ts",
+                        "line": 51,
+                        "start": 3221
+                      },
+                      "type": {
+                        "k": "opaque",
+                        "origin": {
+                          "k": "lib",
+                          "name": "unknown"
+                        }
+                      }
+                    }
+                  ],
+                  "form": "Object.values:unknown",
+                  "k": "libCall",
+                  "model": "lib:es/ObjectConstructor#values",
+                  "receiver": null,
+                  "span": {
+                    "column": 12,
+                    "end": 3227,
+                    "file": "apps/json-depth-guard.ts",
+                    "line": 51,
+                    "start": 3207
+                  },
+                  "type": {
+                    "elem": {
+                      "k": "opaque",
+                      "origin": {
+                        "k": "lib",
+                        "name": "unknown"
+                      }
+                    },
+                    "k": "array",
+                    "readonly": false
+                  }
+                },
+                "span": {
+                  "column": 12,
+                  "end": 3284,
+                  "file": "apps/json-depth-guard.ts",
+                  "line": 51,
+                  "start": 3207
+                },
+                "type": {
+                  "k": "bool"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "k": "return",
+          "value": {
+            "k": "lit",
+            "span": {
+              "column": 10,
+              "end": 3303,
+              "file": "apps/json-depth-guard.ts",
+              "line": 53,
+              "start": 3298
+            },
+            "type": {
+              "k": "lit",
+              "value": false
+            },
+            "value": false
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [
+          "lib:es/Array#prototype.some",
+          "lib:es/ObjectConstructor#values"
+        ],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
+      "name": "exceedsJsonDepthRec",
+      "ownership": {
+        "borrowedLocals": [
+          "l:value",
+          "l:maxDepth",
+          "l:depth"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        },
+        {
+          "id": "l:maxDepth",
+          "name": "maxDepth",
+          "type": {
+            "k": "num"
+          }
+        },
+        {
+          "id": "l:depth",
+          "name": "depth",
+          "type": {
+            "k": "num"
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 29,
+        "end": 3305,
+        "file": "apps/json-depth-guard.ts",
+        "line": 47,
+        "start": 2920
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/json-depth-guard.ts",
-  "types": []
+  "types": [
+    {
+      "id": "t:apps/json-depth-guard.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 7,
+        "end": 3136,
+        "file": "apps/json-depth-guard.ts",
+        "line": 50,
+        "start": 3124
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/json-depth-guard.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 36,
+        "end": 3158,
+        "file": "apps/json-depth-guard.ts",
+        "line": 50,
+        "start": 3153
+      }
+    }
+  ]
 }
 

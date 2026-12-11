@@ -12,10 +12,13 @@ def entry_0 : TsLean.Oracle.Entry
       let x0 ← (TsLean.Oracle.decList (TsLean.Oracle.decList TsLean.Oracle.decStr)) a0
       pure (TsLean.Oracle.observe TsLean.Oracle.encBool TsLean.Oracle.encEmpty false (TsLeanCorpus.Apps.FieldPathProject.grantsWhole (ε := Empty) x0))
   | args => TsLean.Oracle.arity 1 args
+/-- `v:apps/field-path-project.ts#isPlainObject`: no oracle — a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45) -/
+def entry_1 : TsLean.Oracle.Entry := fun _ => .error "no oracle for v:apps/field-path-project.ts#isPlainObject: a value typed `unknown` has no tsl-value/0 codec (the wire has no `null` and no `other` value; T-P0-45)"
 
 /-- The module's dispatch table, keyed by TSIR declaration id. -/
 def table : List (String × TsLean.Oracle.Entry) := [
-  ("v:apps/field-path-project.ts#grantsWhole", entry_0)
+  ("v:apps/field-path-project.ts#grantsWhole", entry_0),
+  ("v:apps/field-path-project.ts#isPlainObject", entry_1)
 ]
 
 end TsLeanCorpus.Oracle.Apps.FieldPathProject

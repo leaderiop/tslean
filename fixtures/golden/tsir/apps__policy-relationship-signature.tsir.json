@@ -1243,72 +1243,6 @@
     },
     {
       "exact": true,
-      "fields": [],
-      "id": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
-      "k": "record",
-      "name": "Record-2d9b305be449",
-      "span": {
-        "column": 1,
-        "end": 4111,
-        "file": "apps/policy-relationship-signature.ts",
-        "line": 99,
-        "start": 3960
-      }
-    },
-    {
-      "exact": true,
-      "fields": [
-        {
-          "name": "_tag",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "name",
-          "optional": false,
-          "type": {
-            "k": "str"
-          }
-        },
-        {
-          "name": "params",
-          "optional": true,
-          "type": {
-            "k": "option",
-            "none": "undef",
-            "some": {
-              "decl": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
-              "k": "ref"
-            }
-          }
-        },
-        {
-          "name": "fields",
-          "optional": true,
-          "type": {
-            "elem": {
-              "k": "str"
-            },
-            "k": "array",
-            "readonly": true
-          }
-        }
-      ],
-      "id": "t:apps/policy-relationship-signature.ts#CustomPolicy",
-      "k": "record",
-      "name": "CustomPolicy",
-      "span": {
-        "column": 1,
-        "end": 4111,
-        "file": "apps/policy-relationship-signature.ts",
-        "line": 99,
-        "start": 3960
-      }
-    },
-    {
-      "exact": true,
       "fields": [
         {
           "name": "depth",
@@ -1441,6 +1375,20 @@
         "file": "apps/policy-relationship-signature.ts",
         "line": 91,
         "start": 3763
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 37,
+        "end": 4295,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 113,
+        "start": 4289
       }
     }
   ]

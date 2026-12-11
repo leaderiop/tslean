@@ -1,35 +1,63 @@
 {
-  "entries": [],
-  "module": "apps/json-depth-guard.ts",
-  "refused": [
+  "entries": [
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonDepthGuard.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 11,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 7,
+        "end": 3136,
+        "file": "apps/json-depth-guard.ts",
+        "line": 50,
+        "start": 3124
+      },
+      "tsirId": "t:apps/json-depth-guard.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonDepthGuard.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 36,
+        "end": 3158,
+        "file": "apps/json-depth-guard.ts",
+        "line": 50,
+        "start": 3153
+      },
+      "tsirId": "t:apps/json-depth-guard.ts#Record-2d9b305be449"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepth",
+      "leanLine": 50,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 33,
         "end": 3423,
         "file": "apps/json-depth-guard.ts",
         "line": 56,
-        "start": 3307
+        "start": 3339
       },
       "tsirId": "v:apps/json-depth-guard.ts#exceedsJsonDepth"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonDepthGuard.exceedsJsonDepthRec",
+      "leanLine": 29,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 29,
         "end": 3305,
         "file": "apps/json-depth-guard.ts",
         "line": 47,
-        "start": 2892
+        "start": 2920
       },
       "tsirId": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec"
     }
   ],
+  "module": "apps/json-depth-guard.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

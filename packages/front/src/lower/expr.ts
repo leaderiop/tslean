@@ -15,7 +15,7 @@ import type {
   TsirTypeDecl,
   TypeId,
 } from "@ts-lean/tsir"
-import { pushAll, typeTable, unaliased } from "@ts-lean/tsir"
+import { UNKNOWN_TYPE, isUnknownType, pushAll, typeTable, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
 import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
@@ -32,6 +32,7 @@ import { lowerEffectCall, lowerTagReference, lowerYieldStar, refuseDataClassMemb
 import { realmOperationRefusal } from "../ownership/realm.ts"
 import { asyncLambdaRefusal, awaitedCallType, awaitedContextualType, crossAwaitStateRefusal, lowerAwait, schedulingRefusal } from "../adapters/async.ts"
 import { bindLocal, findEmbeddedDiagnostic, flagEvidence, freshAssumption, localOf, localSourceName, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestCall, refuseTupleRestParameter, resolveModuleDecl, withLocalScope, type LowerContext } from "./context.ts"
+import { refuseUnknownUse, unknownUseReason } from "./unknown-uses.ts"
 
 /** The result of lowering one expression: a typed TSIR expression, or the
  * recorded refusal diagnostic (also pushed into the context's sink). */
@@ -246,12 +247,34 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
     // the deferred refusal: `typeof x === "…"` tests are legal over it, and
     // the function-level guard in `lowerFunctionLike` refuses any function
     // that still carries one.
-    const type = "type" in typed ? typed.type : (declaredTypeOf(ctx, node) ?? deferredType(typed))
+    const declared = declaredTypeOf(ctx, node, shorthand) ?? unknownCallbackParamOf(ctx, node, typed)
+    // A local declared `unknown` read where the checker narrowed it (T-P0-45): at the kind the narrowing proved, which
+    // the translator extracts by a match on the carrier's constructor.
+    if (declared !== undefined && isUnknownType(declared)) return { k: "var", ref: local, type: unknownReadType(ctx, node, typed), span: ctxSpan(ctx, node) }
+    const type = "type" in typed ? typed.type : (declared ?? deferredType(typed))
     return { k: "var", ref: local, type, span: ctxSpan(ctx, node) }
   }
   const model = libConstOf(ctx, text, node)
   if (model !== undefined) return libConst(ctx, node, model)
   return refuseExpr(ctx, "TSL-E213", node, unresolvedDetail(ctx, node, shorthand, `identifier ${text}`))
+}
+
+/** The type a read of a local declared `unknown` is lowered at (T-P0-45): the kind the checker narrowed it to when that
+ * kind is one constructor of the carrier `TsLean.Unknown` (a string, a number, a boolean, `null`, `undefined`, a literal of
+ * one of them), a list of `unknown` when it is an array (`Array.isArray` narrows to `any[]`, whose elements are values of
+ * any kind: the carrier's own `arr` payload), else the carrier itself (`object`, `object | null`, a
+ * `Record<string, unknown>` after a type predicate: still an `unknown` value, inspected again or read as an object). */
+function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType {
+  if ("type" in typed) {
+    const t = typed.type
+    if (t.k === "str" || t.k === "num" || t.k === "bool" || t.k === "null" || t.k === "undef" || t.k === "lit" || isUnknownType(t)) return t
+    if (t.k === "array" && isUnknownType(t.elem)) return t
+  }
+  const checker = certain(() => ctx.adapter.typeAt(node))
+  // The `array` fact is lazy (a native round trip): asked inside `certain`, a lost read keeps the carrier.
+  const plainArray = checker === undefined ? undefined : certain(() => ctx.adapter.typeFacts(checker).has("array") && !ctx.adapter.typeFacts(checker).has("union"))
+  if (plainArray === true) return { k: "array", elem: UNKNOWN_TYPE, readonly: false }
+  return UNKNOWN_TYPE
 }
 
 /** The library constant a (possibly qualified) name reads, when its root
@@ -293,8 +316,10 @@ function unresolvedDetail(ctx: LowerContext, node: Node, shorthand: Node | undef
 
 /** The declared (un-narrowed) type of the symbol an identifier names, when it
  * maps without a diagnostic. */
-function declaredTypeOf(ctx: LowerContext, node: Node): TsirType | undefined {
-  const symbol = certain(() => ctx.adapter.symbolAt(node))
+function declaredTypeOf(ctx: LowerContext, node: Node, shorthand?: Node): TsirType | undefined {
+  // At a shorthand property `{ x }` the symbol at the name is the PROPERTY, typed as the narrowed value: the local's
+  // own symbol is the shorthand's value symbol.
+  const symbol = certain(() => (shorthand === undefined ? ctx.adapter.symbolAt(node) : ctx.adapter.shorthandValueSymbol(shorthand)))
   if (symbol === undefined) return undefined
   const declared = certain(() => ctx.adapter.typeOfSymbol(symbol))
   if (declared === undefined) return undefined
@@ -841,6 +866,62 @@ function formCallOf(ctx: LowerContext, node: Node, ref: BuiltinRef, receiver: Ts
   return { receiver: receiver === null ? null : receiver.type, args: argTypes, result: type, argExprs: args }
 }
 
+/** The own-key reads of an `unknown` value narrowed to an object (T-P0-45). */
+const UNKNOWN_OBJECT_FORMS: ReadonlySet<FormId> = new Set<FormId>(["Object.hasOwn:unknown", "Object.keys:unknown", "Object.values:unknown"])
+
+/** `Object.values(v)` of an `unknown` value `v` (T-P0-45): a list of `unknown` values. The checker types it `any[]` (the
+ * `values(o: {})` overload), which the mapper refuses (`any`, ADR-EL-006 clause (d)); the values of an object of unknown
+ * shape are values of any kind, the carrier's own. `undefined` for every other call. */
+function unknownValuesType(ref: BuiltinRef, args: readonly TsirExpr[]): TypeAt | undefined {
+  if (ref.owner !== "Object" || ref.member !== "values" || ref.placement !== "static" || args.length !== 1 || !isUnknownType(args[0]!.type)) return undefined
+  return { type: { k: "array", elem: UNKNOWN_TYPE, readonly: false } }
+}
+
+/** Does `receiver` (the object of a member call) yield a list of `unknown` values (T-P0-45)? A local declared
+ * `unknown` the checker narrowed to an array (`Array.isArray(v)`: `any[]`), or `Object.values(v)` of a local declared
+ * `unknown`. Their elements are `unknown` values the checker types `any`; a callback's unannotated parameter over them is
+ * the carrier, not `any`. Judged on the syntax and the declared types, without lowering the receiver twice. */
+function yieldsUnknownElements(ctx: LowerContext, receiver: Node): boolean {
+  if (receiver.kind === SyntaxKind.ParenthesizedExpression) return yieldsUnknownElements(ctx, childOf(receiver, 0))
+  if (receiver.kind === SyntaxKind.Identifier) {
+    const declared = localOf(ctx, receiver) === undefined ? undefined : declaredTypeOf(ctx, receiver)
+    const checker = certain(() => ctx.adapter.typeAt(receiver))
+    return declared !== undefined && isUnknownType(declared) && checker !== undefined && certain(() => ctx.adapter.typeFacts(checker).has("array")) === true
+  }
+  if (receiver.kind !== SyntaxKind.CallExpression) return false
+  const call = receiver as unknown as { expression: Node; arguments: readonly Node[] }
+  const origin = resolveOrigin(ctx.adapter, ctx.program, call.expression)
+  const ref = origin?.k === "lib" ? builtinRefOfOrigin(origin) : undefined
+  if (ref === undefined || ref.owner !== "Object" || ref.member !== "values" || ref.placement !== "static" || call.arguments.length !== 1) return false
+  const operand = call.arguments[0]!
+  if (operand.kind !== SyntaxKind.Identifier || localOf(ctx, operand) === undefined) return false
+  const declared = declaredTypeOf(ctx, operand)
+  return declared !== undefined && isUnknownType(declared)
+}
+
+/** A read of an unannotated callback parameter that {@link unknownCallbackParam} types as the carrier (T-P0-45): the
+ * carrier, where the checker's own type (`any`) is refused; `undefined` for every other read. */
+function unknownCallbackParamOf(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | undefined {
+  if (!("refusal" in typed) || typed.refusal.code !== "TSL-E100") return undefined
+  const symbol = certain(() => ctx.adapter.symbolAt(node))
+  const declaration = symbol === undefined ? undefined : certain(() => ctx.adapter.primaryDeclaration(symbol))
+  if (declaration === undefined || declaration.kind !== SyntaxKind.Parameter) return undefined
+  const lambda = declaration.parent
+  if (lambda === undefined || (lambda.kind !== SyntaxKind.ArrowFunction && lambda.kind !== SyntaxKind.FunctionExpression)) return undefined
+  return unknownCallbackParam(ctx, lambda, declaration as unknown as { readonly type?: Node })
+}
+
+/** The carrier for an unannotated callback parameter the checker types `any` because the callback is passed to a member
+ * of a list of `unknown` values (`xs.some((x) => …)` after `Array.isArray(xs)`, T-P0-45); `undefined` otherwise. */
+function unknownCallbackParam(ctx: LowerContext, lambda: Node, parameter: { readonly type?: Node }): TsirType | undefined {
+  if (parameter.type !== undefined) return undefined
+  const call = lambda.parent
+  if (call === undefined || call.kind !== SyntaxKind.CallExpression) return undefined
+  const view = call as unknown as { expression: Node; arguments: readonly Node[] }
+  if (!view.arguments.includes(lambda) || view.expression.kind !== SyntaxKind.PropertyAccessExpression) return undefined
+  return yieldsUnknownElements(ctx, (view.expression as unknown as { expression: Node }).expression) ? UNKNOWN_TYPE : undefined
+}
+
 function lowerCall(ctx: LowerContext, node: Node): Lowered {
   const view = node as unknown as { expression: Node; arguments: readonly Node[] }
   const callee = view.expression
@@ -956,7 +1037,7 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
       // The form is selected ONCE, here, from the row and the lowered types (D-03 §3 "Decide once").
       const row = builtinRow(ref)
       // A constructor no row models never needs the result type (the reason is fixed).
-      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : typeAt(ctx, node)
+      const typed = ref.placement === "constructor" && row.forms.length === 0 ? undefined : unknownValuesType(ref, args) ?? typeAt(ctx, node)
       // `selectForm` never sees a refused result type (T-BLT-24, C03.22): it decides before any form is tried.
       // A Map or Set constructor with an argument is refused TSL-E205 naming the argument's kind (C03.26:
       // `new Map(null)`, `new Map(setValue)`, `new Map<string | number, number>(m)`); one with nothing to name
@@ -984,7 +1065,10 @@ function lowerCall(ctx: LowerContext, node: Node): Lowered {
           }
           return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: no lowering for the ${selected.form.id} form`)
         }
-        return lowerOpaqueCall(ctx, { call: node }, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
+        // An own-key read of an `unknown` value (T-P0-45) reads its operand and lands nothing at a parameter: its `object`
+        // parameter is no declared record, so the non-record relation has nothing to relate (spec 007 §6).
+        const site = UNKNOWN_OBJECT_FORMS.has(selected.form.id) ? { synthesized: `${calleeName} of an \`unknown\` value (an own-key read: nothing lands at a record)` } : { call: node }
+        return lowerOpaqueCall(ctx, site, { libCall: { model: modelIdForOrigin(origin)!, form: selected.form.id, receiver, args, type: type! } }, node, calleeName)
       }
       // A constructor no form accepts refuses with the form's own reason (T-P2-59: never an ill-typed `libCall`).
       if (ref.placement === "constructor") return refuseExpr(ctx, "TSL-E205", node, `new ${ref.spelledOwner}: ${selected.reason}`)
@@ -1276,6 +1360,7 @@ function structuralToStringKind(type: Exclude<TsirType, { readonly k: "ref" | "o
 /** Refuse an operand of an implicit ToString (a template literal part, a string `+` or `+=` operand) whose type is not
  * primitive: TSL-E219, located at the operand (T-P0-51). `undefined` when the operand converts in the model. */
 export function refuseImplicitToString(ctx: LowerContext, operand: TsirExpr, node: Node): Diagnostic | undefined {
+  if (isUnknownType(operand.type)) return refuseUnknownUse(ctx, { reason: unknownUseReason("the operand of an implicit ToString"), span: ctxSpan(ctx, node) })
   const kind = implicitToStringKind(ctx, operand.type)
   if (kind === undefined) return undefined
   // T-P6-08: a union of primitive members converts by the kind it holds, which the operand's type does not fix.
@@ -1287,6 +1372,7 @@ export function refuseImplicitToString(ctx: LowerContext, operand: TsirExpr, nod
  * members (T-P6-18): TSL-E219, as for the implicit ToString, located at the argument. `undefined` when the implicit
  * ToString would accept the argument (a primitive, an option of one: no form reads an option, `TSL-E214` follows). */
 function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", operand: TsirExpr, node: Node): Diagnostic | undefined {
+  if (isUnknownType(operand.type)) return refuseUnknownUse(ctx, { reason: unknownUseReason(`the argument of \`${name}(…)\``), span: ctxSpan(ctx, node) })
   const kind = implicitToStringKind(ctx, operand.type)
   if (kind === undefined) return undefined
   // T-P6-08: a union of primitive members converts by the kind it holds, which the operand's type does not fix.
@@ -1521,6 +1607,7 @@ const NUMBER_ORIGIN = { k: "lib" as const, name: globalOriginName("Number") }
 function lowerUnaryPlus(ctx: LowerContext, node: Node, operand: TsirExpr): Lowered {
   // An operand whose type the mapper refused (`+JSON.parse(s)`: `any`) is refused with that refusal, its own code.
   if (isTypeDiagnostic(operand.type)) return refuseType(ctx, { refusal: operand.type })
+  if (isUnknownType(operand.type)) return refuseUnknownUse(ctx, { reason: unknownUseReason("the operand of unary `+`"), span: ctxSpan(ctx, node) })
   const what = unaryPlusRefusal(ctx, operand.type)
   if (what !== undefined) return refuseExpr(ctx, "TSL-E214", node, `unary \`+\` on ${what}`)
   if (isNumType(operand.type)) return operand
@@ -1747,6 +1834,8 @@ function plainObject(ctx: LowerContext, node: Node, fields: readonly ExprField[]
     decl = contextualRecordFor(ctx, node, fields.map((f) => f.name))
   }
   if (decl === undefined) {
+    // A literal whose record type stores an `unknown` value (T-P0-45) is refused with that type's own reason.
+    if ("refusal" in typed && typed.refusal.code === "TSL-E101") return refuseType(ctx, typed)
     return refuseExpr(ctx, "TSL-E214", node, "object literal without a mapped record type")
   }
   // Every key is a field of the record: the record constructor is written
@@ -2290,7 +2379,9 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
       const id = bindLocal(ctx, parameter.name, name)
       const declared = certain(() => ctx.adapter.typeAt(parameter.name))
       if (declared === undefined) return refuseExpr(ctx, "TSL-E214", parameter.name, "parameter has no checker type")
-      const mappedParam = mapType(ctx.types, declared, parameter.name, 0)
+      const mapped = mapType(ctx.types, declared, parameter.name, 0)
+      // An element of a list of `unknown` values the checker types `any` (T-P0-45): the carrier.
+      const mappedParam = "code" in mapped && mapped.code === "TSL-E100" ? (unknownCallbackParam(ctx, node, parameter) ?? mapped) : mapped
       // A refused parameter type refuses the lambda by its kind (T-BLT-24: never a diagnostic-shaped type in the IR).
       const paramType = deferredType("code" in mappedParam ? { refusal: mappedParam } : { type: mappedParam })
       // A rest lambda is a closure of ONE list parameter flagged `rest`, as a declaration is (`tsir/0.6`, T-CHK-25, mirrors
@@ -2361,8 +2452,23 @@ function lowerLambda(ctx: LowerContext, node: Node): Lowered {
     }
   }
 
-  const type = deferredType(typeAt(ctx, node))
+  const typed = typeAt(ctx, node)
+  // A callback over a list of `unknown` values (T-P0-45): the checker's type names `any` for the parameter the lowering
+  // typed as the carrier; the lambda's type is its own parameters' and the checker's result.
+  const type = "refusal" in typed && params.some((p) => isUnknownType(p.type)) ? (unknownLambdaType(ctx, node, params) ?? deferredType(typed)) : deferredType(typed)
   return { k: "lambda", params, body: body as TsirExpr | TsirStmt[], captures, type, span: ctxSpan(ctx, node) }
+}
+
+/** The `fn` type of a lambda whose parameters the lowering typed (an `unknown` callback parameter, T-P0-45): those
+ * parameters, and the result of its single call signature as the mapper maps it; `undefined` when the result does not map. */
+function unknownLambdaType(ctx: LowerContext, node: Node, params: readonly { readonly type: TsirType; readonly rest?: true }[]): TsirType | undefined {
+  const own = certain(() => ctx.adapter.typeAt(node))
+  const signatures = own === undefined ? [] : certain(() => ctx.adapter.callSignatures(own))
+  if (signatures.length !== 1) return undefined
+  const returned = certain(() => ctx.adapter.signatureShape(signatures[0]!).returnType)
+  const result = returned === undefined ? undefined : mapType(ctx.types, returned, node, 0)
+  if (result === undefined || "code" in result || findEmbeddedDiagnostic(result) !== undefined) return undefined
+  return { k: "fn", params: params.map((p) => p.type), result, throws: null }
 }
 
 /** The checker binding an identifier names: the symbol id and the declaration

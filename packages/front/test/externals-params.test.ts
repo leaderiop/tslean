@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { decodeTsirModule, idModule, idName } from "@ts-lean/tsir"
+import { decodeTsirModule, idModule, idName, UNKNOWN_TYPE } from "@ts-lean/tsir"
 import type { TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
 
@@ -33,9 +33,9 @@ describe("externals record their resolved parameter types (T-CHK-08, C09.6)", ()
     const byId = new Map((module?.externals ?? []).map((e) => [e.id as string, e]))
     const kinds = (id: string): string[] => (byId.get(id)?.params ?? []).map((p) => p.k)
     expect(kinds("x:es/String#prototype.slice")).toEqual(["option", "option"])
+    // `isSafeInteger(number: unknown)`: the parameter is the `unknown` carrier (T-P0-45), no longer unmapped.
     expect(kinds("x:es/NumberConstructor#isSafeInteger")).toEqual(["opaque"])
-    const isSafeInteger = byId.get("x:es/NumberConstructor#isSafeInteger")
-    expect(isSafeInteger?.params[0]).toEqual({ k: "opaque", origin: isSafeInteger?.origin })
+    expect(byId.get("x:es/NumberConstructor#isSafeInteger")?.params[0]).toEqual(UNKNOWN_TYPE)
     // a rest parameter is one list-typed entry
     expect(kinds("x:es/String#prototype.concat")).toEqual(["array"])
     // a generic callee: the callback is a function type over the instantiated element type

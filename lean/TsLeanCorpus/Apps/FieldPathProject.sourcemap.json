@@ -1,9 +1,37 @@
 {
   "entries": [
     {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 11,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 3,
+        "end": 4928,
+        "file": "apps/field-path-project.ts",
+        "line": 90,
+        "start": 4916
+      },
+      "tsirId": "t:apps/field-path-project.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 4950,
+        "file": "apps/field-path-project.ts",
+        "line": 90,
+        "start": 4945
+      },
+      "tsirId": "t:apps/field-path-project.ts#Record-2d9b305be449"
+    },
+    {
       "kind": "function",
       "lean": "TsLeanCorpus.Apps.FieldPathProject.grantsWhole",
-      "leanLine": 14,
+      "leanLine": 29,
       "spanSource": "tsir",
       "ts": {
         "column": 21,
@@ -13,6 +41,20 @@
         "start": 4667
       },
       "tsirId": "v:apps/field-path-project.ts#grantsWhole"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.FieldPathProject.isPlainObject",
+      "leanLine": 42,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 4984,
+        "file": "apps/field-path-project.ts",
+        "line": 89,
+        "start": 4860
+      },
+      "tsirId": "v:apps/field-path-project.ts#isPlainObject"
     }
   ],
   "module": "apps/field-path-project.ts",
@@ -30,20 +72,6 @@
         "start": 4008
       },
       "tsirId": "v:apps/field-path-project.ts#groupByHead"
-    },
-    {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
-      "ts": {
-        "column": 1,
-        "end": 4985,
-        "file": "apps/field-path-project.ts",
-        "line": 89,
-        "start": 4838
-      },
-      "tsirId": "v:apps/field-path-project.ts#isPlainObject"
     },
     {
       "codes": [

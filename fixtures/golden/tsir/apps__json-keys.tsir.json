@@ -1,7 +1,7 @@
 {
   "assumptions": [
     {
-      "id": "a:trust-9",
+      "id": "a:trust-12",
       "k": "numberInput",
       "note": "amountField: numeric inputs range over all JS numbers",
       "span": {
@@ -13,7 +13,7 @@
       }
     },
     {
-      "id": "a:trust-10",
+      "id": "a:trust-13",
       "k": "numberInput",
       "note": "auditEntry: numeric inputs range over all JS numbers",
       "span": {
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "a:trust-11",
+      "id": "a:trust-14",
       "k": "numberInput",
       "note": "labelledScores: numeric inputs range over all JS numbers",
       "span": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "a:trust-12",
+      "id": "a:trust-15",
       "k": "numberInput",
       "note": "pointLine: numeric inputs range over all JS numbers",
       "span": {
@@ -49,7 +49,7 @@
       }
     },
     {
-      "id": "a:trust-13",
+      "id": "a:trust-16",
       "k": "numberInput",
       "note": "pointLineYFirst: numeric inputs range over all JS numbers",
       "span": {
@@ -61,7 +61,7 @@
       }
     },
     {
-      "id": "a:trust-14",
+      "id": "a:trust-17",
       "k": "numberInput",
       "note": "scoresLine: numeric inputs range over all JS numbers",
       "span": {
@@ -73,7 +73,7 @@
       }
     },
     {
-      "id": "a:trust-15",
+      "id": "a:trust-18",
       "k": "numberInput",
       "note": "settingsLine: numeric inputs range over all JS numbers",
       "span": {

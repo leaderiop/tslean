@@ -1,63 +1,91 @@
 {
-  "entries": [],
-  "module": "apps/json-predicates.ts",
-  "refused": [
+  "entries": [
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonPredicates.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 11,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 2979,
+        "column": 3,
+        "end": 2373,
+        "file": "apps/json-predicates.ts",
+        "line": 39,
+        "start": 2361
+      },
+      "tsirId": "t:apps/json-predicates.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonPredicates.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 2395,
+        "file": "apps/json-predicates.ts",
+        "line": 39,
+        "start": 2390
+      },
+      "tsirId": "t:apps/json-predicates.ts#Record-2d9b305be449"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonPredicates.containsValue",
+      "leanLine": 29,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 2978,
         "file": "apps/json-predicates.ts",
         "line": 49,
-        "start": 2731
+        "start": 2760
       },
       "tsirId": "v:apps/json-predicates.ts#containsValue"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonPredicates.isObject",
+      "leanLine": 41,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 25,
         "end": 2536,
         "file": "apps/json-predicates.ts",
         "line": 41,
-        "start": 2431
+        "start": 2455
       },
       "tsirId": "v:apps/json-predicates.ts#isObject"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonPredicates.isPlainObject",
+      "leanLine": 44,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 30,
         "end": 2429,
         "file": "apps/json-predicates.ts",
         "line": 38,
-        "start": 2276
+        "start": 2305
       },
       "tsirId": "v:apps/json-predicates.ts#isPlainObject"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonPredicates.lengthOf",
+      "leanLine": 47,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
-        "end": 2729,
+        "column": 25,
+        "end": 2728,
         "file": "apps/json-predicates.ts",
         "line": 43,
-        "start": 2538
+        "start": 2562
       },
       "tsirId": "v:apps/json-predicates.ts#lengthOf"
     }
   ],
+  "module": "apps/json-predicates.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

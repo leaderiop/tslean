@@ -148,19 +148,6 @@
       }
     },
     {
-      "decl": "v:apps/field-path-project.ts#isPlainObject",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 4838,
-        "end": 4985,
-        "line": 89,
-        "column": 1
-      }
-    },
-    {
       "decl": "v:apps/field-path-project.ts#projectRec",
       "codes": [
         "TSL-E106"
@@ -196,19 +183,6 @@
         "start": 1472,
         "end": 2251,
         "line": 27,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/iterative-json-depth-guard.ts",
-        "start": 2438,
-        "end": 2585,
-        "line": 45,
         "column": 1
       }
     },
@@ -274,123 +248,6 @@
         "start": 6437,
         "end": 6884,
         "line": 125,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-depth-guard.ts#exceedsJsonDepthRec",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-depth-guard.ts",
-        "start": 2892,
-        "end": 3305,
-        "line": 47,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-depth-guard.ts#exceedsJsonDepth",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-depth-guard.ts",
-        "start": 3307,
-        "end": 3423,
-        "line": 56,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-get-by-path.ts#isPlainObject",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2133,
-        "end": 2279,
-        "line": 36,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-get-by-path.ts#getByPathAt",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2281,
-        "end": 2737,
-        "line": 39,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-get-by-path.ts#getByPath",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2739,
-        "end": 2881,
-        "line": 52,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-predicates.ts#isPlainObject",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2276,
-        "end": 2429,
-        "line": 38,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-predicates.ts#isObject",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2431,
-        "end": 2536,
-        "line": 41,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-predicates.ts#lengthOf",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2538,
-        "end": 2729,
-        "line": 43,
-        "column": 1
-      }
-    },
-    {
-      "decl": "v:apps/json-predicates.ts#containsValue",
-      "codes": [
-        "TSL-E101"
-      ],
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2731,
-        "end": 2979,
-        "line": 49,
         "column": 1
       }
     },
@@ -668,9 +525,22 @@
       }
     },
     {
-      "decl": "v:apps/policy-relationship-signature.ts#hasCustom",
+      "decl": "t:apps/policy-relationship-signature.ts#CustomPolicy",
       "codes": [
         "TSL-E101"
+      ],
+      "span": {
+        "file": "apps/policy-relationship-signature.ts",
+        "start": 3960,
+        "end": 4111,
+        "line": 99,
+        "column": 1
+      }
+    },
+    {
+      "decl": "v:apps/policy-relationship-signature.ts#hasCustom",
+      "codes": [
+        "TSL-E123"
       ],
       "span": {
         "file": "apps/policy-relationship-signature.ts",
@@ -1654,16 +1524,6 @@
       }
     },
     {
-      "decl": "t:apps/policy-relationship-signature.ts#CustomPolicy",
-      "span": {
-        "file": "apps/policy-relationship-signature.ts",
-        "start": 3960,
-        "end": 4111,
-        "line": 99,
-        "column": 1
-      }
-    },
-    {
       "decl": "t:apps/policy-trees.ts#PChain",
       "span": {
         "file": "apps/policy-trees.ts",
@@ -2226,16 +2086,6 @@
       }
     },
     {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/field-path-project.ts",
-        "start": 4861,
-        "end": 4866,
-        "line": 89,
-        "column": 24
-      }
-    },
-    {
       "code": "TSL-E106",
       "span": {
         "file": "apps/field-path-project.ts",
@@ -2269,20 +2119,10 @@
       "code": "TSL-E101",
       "span": {
         "file": "apps/iterative-json-depth-guard.ts",
-        "start": 2461,
-        "end": 2466,
-        "line": 45,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/iterative-json-depth-guard.ts",
-        "start": 2693,
-        "end": 2697,
-        "line": 49,
-        "column": 34
+        "start": 2822,
+        "end": 2847,
+        "line": 51,
+        "column": 5
       }
     },
     {
@@ -2323,96 +2163,6 @@
         "end": 6666,
         "line": 131,
         "column": 21
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-depth-guard.ts",
-        "start": 2921,
-        "end": 2926,
-        "line": 47,
-        "column": 30
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-depth-guard.ts",
-        "start": 3340,
-        "end": 3344,
-        "line": 56,
-        "column": 34
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2156,
-        "end": 2161,
-        "line": 36,
-        "column": 24
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2302,
-        "end": 2309,
-        "line": 39,
-        "column": 22
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-get-by-path.ts",
-        "start": 2765,
-        "end": 2770,
-        "line": 52,
-        "column": 27
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2306,
-        "end": 2311,
-        "line": 38,
-        "column": 31
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2456,
-        "end": 2457,
-        "line": 41,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2563,
-        "end": 2568,
-        "line": 43,
-        "column": 26
-      }
-    },
-    {
-      "code": "TSL-E101",
-      "span": {
-        "file": "apps/json-predicates.ts",
-        "start": 2761,
-        "end": 2766,
-        "line": 49,
-        "column": 31
       }
     },
     {
@@ -2636,13 +2386,23 @@
       }
     },
     {
+      "code": "TSL-E123",
+      "span": {
+        "file": "apps/policy-relationship-signature.ts",
+        "start": 4222,
+        "end": 4334,
+        "line": 110,
+        "column": 21
+      }
+    },
+    {
       "code": "TSL-E101",
       "span": {
         "file": "apps/policy-relationship-signature.ts",
-        "start": 4158,
-        "end": 4164,
-        "line": 108,
-        "column": 3
+        "start": 3960,
+        "end": 4111,
+        "line": 99,
+        "column": 1
       }
     },
     {
@@ -2829,10 +2589,10 @@
       "code": "TSL-E101",
       "span": {
         "file": "apps/schema-union-widening.ts",
-        "start": 2129,
-        "end": 2134,
+        "start": 2159,
+        "end": 2188,
         "line": 39,
-        "column": 25
+        "column": 55
       }
     },
     {

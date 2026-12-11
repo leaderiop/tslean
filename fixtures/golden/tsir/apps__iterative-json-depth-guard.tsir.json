@@ -123,8 +123,250 @@
   ],
   "constants": [],
   "externals": [],
-  "functions": [],
+  "functions": [
+    {
+      "body": [
+        {
+          "k": "return",
+          "value": {
+            "k": "logic",
+            "l": {
+              "k": "logic",
+              "l": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 10,
+                    "end": 2528,
+                    "file": "apps/iterative-json-depth-guard.ts",
+                    "line": 46,
+                    "start": 2523
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "typeof",
+                "span": {
+                  "column": 20,
+                  "end": 2541,
+                  "file": "apps/iterative-json-depth-guard.ts",
+                  "line": 46,
+                  "start": 2533
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": "object"
+              },
+              "op": "and",
+              "r": {
+                "k": "eq",
+                "l": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 32,
+                    "end": 2550,
+                    "file": "apps/iterative-json-depth-guard.ts",
+                    "line": 46,
+                    "start": 2545
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "negate": true,
+                "r": {
+                  "k": "lit",
+                  "span": {
+                    "column": 42,
+                    "end": 2559,
+                    "file": "apps/iterative-json-depth-guard.ts",
+                    "line": 46,
+                    "start": 2555
+                  },
+                  "type": {
+                    "k": "null"
+                  },
+                  "value": null
+                },
+                "span": {
+                  "column": 32,
+                  "end": 2559,
+                  "file": "apps/iterative-json-depth-guard.ts",
+                  "line": 46,
+                  "start": 2545
+                },
+                "strict": true,
+                "type": {
+                  "k": "bool"
+                }
+              },
+              "span": {
+                "column": 3,
+                "end": 2559,
+                "file": "apps/iterative-json-depth-guard.ts",
+                "line": 46,
+                "start": 2516
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "op": "and",
+            "r": {
+              "arg": {
+                "arg": {
+                  "k": "var",
+                  "ref": "l:value",
+                  "span": {
+                    "column": 65,
+                    "end": 2583,
+                    "file": "apps/iterative-json-depth-guard.ts",
+                    "line": 46,
+                    "start": 2578
+                  },
+                  "type": {
+                    "k": "opaque",
+                    "origin": {
+                      "k": "lib",
+                      "name": "unknown"
+                    }
+                  }
+                },
+                "k": "typeTest",
+                "op": "isArray",
+                "span": {
+                  "column": 51,
+                  "end": 2584,
+                  "file": "apps/iterative-json-depth-guard.ts",
+                  "line": 46,
+                  "start": 2564
+                },
+                "type": {
+                  "k": "bool"
+                },
+                "value": null
+              },
+              "k": "not",
+              "span": {
+                "column": 50,
+                "end": 2584,
+                "file": "apps/iterative-json-depth-guard.ts",
+                "line": 46,
+                "start": 2563
+              },
+              "type": {
+                "k": "bool"
+              }
+            },
+            "span": {
+              "column": 3,
+              "end": 2584,
+              "file": "apps/iterative-json-depth-guard.ts",
+              "line": 46,
+              "start": 2516
+            },
+            "type": {
+              "k": "bool"
+            }
+          }
+        }
+      ],
+      "effects": {
+        "async": false,
+        "libEffects": [],
+        "mutatesCaptures": false,
+        "mutatesParams": [],
+        "throws": false
+      },
+      "exported": false,
+      "id": "v:apps/iterative-json-depth-guard.ts#isPlainObject",
+      "name": "isPlainObject",
+      "ownership": {
+        "borrowedLocals": [
+          "l:value"
+        ],
+        "escapingLocals": [],
+        "ownedLocals": []
+      },
+      "params": [
+        {
+          "id": "l:value",
+          "name": "value",
+          "type": {
+            "k": "opaque",
+            "origin": {
+              "k": "lib",
+              "name": "unknown"
+            }
+          }
+        }
+      ],
+      "result": {
+        "k": "bool"
+      },
+      "span": {
+        "column": 23,
+        "end": 2584,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 45,
+        "start": 2460
+      },
+      "specs": null,
+      "throws": null,
+      "typeParams": []
+    }
+  ],
   "path": "apps/iterative-json-depth-guard.ts",
-  "types": []
+  "types": [
+    {
+      "id": "t:apps/iterative-json-depth-guard.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "k": "enum",
+      "members": [
+        "bigint",
+        "boolean",
+        "function",
+        "number",
+        "object",
+        "string",
+        "symbol",
+        "undefined"
+      ],
+      "name": "EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "span": {
+        "column": 3,
+        "end": 2528,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 46,
+        "start": 2516
+      }
+    },
+    {
+      "exact": true,
+      "fields": [],
+      "id": "t:apps/iterative-json-depth-guard.ts#Record-2d9b305be449",
+      "k": "record",
+      "name": "Record-2d9b305be449",
+      "span": {
+        "column": 32,
+        "end": 2550,
+        "file": "apps/iterative-json-depth-guard.ts",
+        "line": 46,
+        "start": 2545
+      }
+    }
+  ]
 }
 

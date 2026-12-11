@@ -1,4 +1,4 @@
-import { fieldValueType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
+import { fieldValueType, isUnknownType, logicLeftFlows, pushAll, recordOf, typeTable, variantName } from "@ts-lean/tsir"
 import type { LeanDoc } from "./leandoc.ts"
 import { app, binop, ident, lambda, leanIf, paren, proj, raw } from "./leandoc.ts"
 import { jsStringTerm, leanNumLiteral, leanStringLiteral, print } from "./print.ts"
@@ -88,6 +88,8 @@ export function isMonadic(expr: TsirExpr, decls: TypeDecls = NO_DECLS): boolean 
       // A tuple read (through aliases, like `emitIndex`) is the pure projection of a product: it binds only through its
       // operands, or through the unwrapping of an optional member read at its narrowed type (`getDM`).
       if (tupleOfType(expr.arr.type, decls) !== undefined) return isMonadic(expr.arr, decls) || isMonadic(expr.index, decls) || tupleReadNarrows(expr, decls)
+      // A property read of an `unknown` value is the fallible `getProp` (T-P0-45).
+      if (isUnknownType(expr.arr.type)) return true
       // The read itself is pure (`getIndex` / `get`: an `Option`). It binds only through
       // its operands, or through the narrowing of the option to the element type
       // (`getDM`, which can fail) when the node's type is not itself optional.
@@ -246,6 +248,17 @@ function assertCalleeApplicable(id: string, unwrapped: boolean, ctx: Declaration
 }
 
 /** Local variables narrowed from an option: `x : Option T` used at `T`. */
+/** The `TsLean.Unknown` extractor of the kind a narrowed `unknown` read is typed at (T-P0-45), or `undefined`. */
+function unknownExtractor(useType: TsirType): string | undefined {
+  switch (useType.k) {
+    case "str": return "TsLean.Unknown.asStr"
+    case "num": return "TsLean.Unknown.asNum"
+    case "bool": return "TsLean.Unknown.asBool"
+    case "array": return isUnknownType(useType.elem) ? "TsLean.Unknown.asArr" : undefined
+    default: return undefined
+  }
+}
+
 function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission | null {
   const declared = localType(id, ctx)
   const name = ctx.lean.local(id)
@@ -255,6 +268,15 @@ function narrow(id: string, useType: TsirType, ctx: DeclarationScope): Emission 
   // wrong narrowing is a model failure, never a wrong value.
   // The variant may be one of ANOTHER union's records (a member shared by declaration, T-P6-41): the value is still the
   // declared union's, narrowed through its own variant of that tag (`variantNarrowing`).
+  // An `unknown` local read where the checker narrowed it (`x` inside `if (typeof x === "string")`, T-P0-45): the
+  // carrier's constructor of that kind is extracted (`TsLean.Unknown.asStr` & co., a match on the constructor), a wrong
+  // narrowing a model failure. A read at the carrier itself (an object narrowing) is the carrier.
+  if (declared !== undefined && isUnknownType(declared) && !isUnknownType(useType)) {
+    const extractor = unknownExtractor(useType)
+    if (extractor === undefined) throw new TranslatorRefusal("TSL-E500", `an \`unknown\` value read at \`${useType.k}\` has no narrowing of the carrier`)
+    const bound = bindMonadic(`${name}_kind`, `(${extractor} ${ctx.lean.ref(id)}).getDM (${NARROW_FAIL})`, ctx)
+    return { bindings: [bound.binding], doc: ident(bound.name) }
+  }
   const declaredUnion = declared === undefined ? undefined : unionOf(declared, declsOf(ctx))
   const variant = declaredUnion === undefined ? undefined : variantNarrowing(declaredUnion, useType, ctx)
   if (variant !== undefined) return narrowedVariant(name, ctx.lean.ref(id), variant, [], ctx)
@@ -514,6 +536,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           return truth((otherExpr.type.k === "null" ? "null" : "undef") === nil)
         }
         if (neverNullish(otherExpr.type, ctx)) return truth(false)
+        // An `unknown` value against `null` / `undefined` (T-P0-45): the carrier's own constructor test.
+        if (isUnknownType(otherExpr.type)) {
+          const test = `(TsLean.Unknown.${nil === "null" ? "isNull" : "isUndef"} ${arg(other.doc)})`
+          return { bindings, doc: raw(expr.negate ? `(!${test})` : test) }
+        }
       }
       // A union of primitive members on either side (T-P6-08): IsStrictlyEqual (ECMA-262 §7.2.15) compares the kinds
       // first, then the values of one kind, so the comparison is a match on the constructors.
@@ -1031,6 +1058,16 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
         return { bindings: subject.bindings, doc: paren(binop("==", proj(subject.doc, "_tag"), literal)) }
       }
       const a = emitExpr(expr.arg, ctx)
+      // A test of an `unknown` value (T-P0-45) inspects the carrier `TsLean.Unknown` at run time: `typeof x` is its
+      // `typeOf` (ECMA-262 §13.5.3, total over the carrier), the others its constructor predicates.
+      if (isUnknownType(expr.arg.type)) {
+        if (expr.op === "typeof") {
+          const tag = `(TsLean.Unknown.typeOf ${arg(a.doc)})`
+          return { bindings: a.bindings, doc: expr.value === null ? raw(tag) : paren(binop("==", raw(tag), raw(jsStringTerm(expr.value)))) }
+        }
+        const predicate = expr.op === "isArray" ? "isArray" : expr.op === "isNull" ? "isNull" : "isUndef"
+        return { bindings: a.bindings, doc: raw(`(TsLean.Unknown.${predicate} ${arg(a.doc)})`) }
+      }
       // `typeof x` of a union of primitive members is its constructor's tag (`Sum_X.tsTypeof`, T-P6-08): the value of
       // `typeof x` itself, and `typeof x === "…"` a comparison of it with the literal.
       if (expr.op === "typeof") {
@@ -1573,6 +1610,12 @@ export function emitIndex(expr: Extract<TsirExpr, { readonly k: "index" }>, ctx:
   if (tuple !== undefined) return emitTupleRead(expr, tuple, ctx)
   const arr = emitExpr(expr.arr, ctx)
   const idx = emitExpr(expr.index, ctx)
+  // `v[k]` of an `unknown` value the checker narrowed to an object, at a string key (T-P0-45): its own property
+  // (`TsLean.Unknown.getProp`); a key it does not own reads the prototype chain, a model failure.
+  if (isUnknownType(expr.arr.type)) {
+    const bound = bindMonadic("prop", `TsLean.Unknown.getProp ${arg(arr.doc)} ${arg(idx.doc)}`, ctx)
+    return { bindings: [...arr.bindings, ...idx.bindings, bound.binding], doc: ident(bound.name) }
+  }
   // `o?.a[i]`: the receiver is the chain's `T | undefined` (the checker accepts
   // the plain `[i]` only because the chain short-circuits). An absent receiver
   // is an absent element, and the index is not evaluated (T-BLT-10).

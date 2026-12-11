@@ -196,7 +196,7 @@ export const tryCatchFinally = (n: number): string => {
     }
     out = "no-throw"
   } catch (message) {
-    out = `caught ${message}`
+    out = typeof message === "string" ? `caught ${message}` : "caught"
   } finally {
     out = `${out}!`
   }

@@ -212,7 +212,9 @@ const SWEEP: readonly { readonly fn: string; readonly shape: string; readonly ex
   { fn: "same", shape: "the same type: the identity", extraction: "extracted", translation: "emitted" },
   { fn: "widenFill", shape: "the cast fills an optional field the value may carry as an excess key: exactness refuses it, as it does for `r!`", extraction: "TSL-E305", translation: "not-reached" },
   { fn: "injectCast", shape: "the same, injected into a union variant", extraction: "TSL-E305", translation: "not-reached" },
-  { fn: "thrown", shape: "a cast value thrown as an `Error` (the thrown-value rule's refusal)", extraction: "TSL-E116", translation: "not-reached" },
+  // T-P0-45: `Error` declares `cause?: unknown`, a stored `unknown` (TSL-E101), refused where the parameter's type maps,
+  // before the thrown-value rule (TSL-E116) is reached.
+  { fn: "thrown", shape: "a cast value thrown as an `Error` (its record stores `cause?: unknown`)", extraction: "TSL-E101", translation: "not-reached" },
   { fn: "viaUnknown", shape: "`as unknown as T`: refused at the front", extraction: "TSL-E101", translation: "not-reached" },
   { fn: "toAny", shape: "`as any`: refused at the front", extraction: "TSL-E100", translation: "not-reached" },
   // T-FLOW-24 (CCR-EL-245): was refused TSL-E512 (`self at body[0].value.obj.arg: Shape → ShapeCircle has no conversion`);

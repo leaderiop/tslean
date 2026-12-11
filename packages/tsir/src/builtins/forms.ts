@@ -5,6 +5,7 @@ import type { BuiltinRef } from "./ref.ts"
 import { unaliased } from "../decls.ts"
 import type { DeclTable } from "../decls.ts"
 import type { TsirExpr, TsirField, TsirType } from "../schema.ts"
+import { isUnknownType } from "../unknown.ts"
 
 /** Every call form of the catalogue, as data: `libCall.form` (`tsir/0.3`) is one of these or `null`. */
 export const FORM_IDS = [
@@ -25,6 +26,7 @@ export const FORM_IDS = [
   "Array.at",
   "Array.concat",
   "Array.includes:num",
+  "Array.includes:unknown",
   "Array.indexOf:num",
   "Array.sort:default",
   "Array.sort:cmp",
@@ -53,6 +55,9 @@ export const FORM_IDS = [
   "Set.new:array",
   "Set.new:copy",
   "JSON.stringify",
+  "Object.hasOwn:unknown",
+  "Object.keys:unknown",
+  "Object.values:unknown",
   "globalThis.parseInt",
   "globalThis.parseFloat",
   "globalThis.isNaN",
@@ -96,6 +101,24 @@ export interface TypeResolver {
 }
 export interface CallShapeFacts {
   readonly callbacks: ReadonlyMap<number, { readonly params: number; readonly rest: boolean } | "no-single-signature">
+}
+
+/** A reflective read of an `unknown` value (T-P0-45): its first argument is the carrier, a second one (`hasOwn`'s key) a
+ * string. */
+function unknownObjectForm(id: FormId, args: number, name: string): CallForm {
+  return {
+    id,
+    args: { min: args, max: args },
+    accepts: (call) => {
+      if (call.receiver !== null) return `\`Object.${name}\` is a static call`
+      if (call.args[0] === undefined || !isUnknownType(call.args[0])) return `an \`Object.${name}\` operand that is not an \`unknown\` value`
+      if (args === 2) {
+        const key = call.args[1]
+        if (key === undefined || !(key.k === "str" || (key.k === "lit" && typeof key.value === "string"))) return `an \`Object.${name}\` key that is not a string`
+      }
+      return undefined
+    },
+  }
 }
 
 const isNumType = (type: TsirType): boolean => type.k === "num" || (type.k === "lit" && typeof type.value === "number")
@@ -615,6 +638,17 @@ const FORMS: Record<FormId, CallForm> = {
       return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `includes` argument that is not a plain number"
     },
   },
+  // `xs.includes(v)` over a list of `unknown` values (T-P0-45): SameValueZero over the carrier `TsLean.Unknown`
+  // (ECMA-262 §7.2.11), a model failure where two objects meet (the carrier has no identity, R-Identity).
+  "Array.includes:unknown": {
+    id: "Array.includes:unknown",
+    args: { min: 1, max: 1 },
+    accepts: (call) => {
+      if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
+      if (!isUnknownType(call.receiver.elem)) return "an `includes` over an element type that is not `unknown`"
+      return call.args[0] !== undefined && isUnknownType(call.args[0]) ? undefined : "an `includes` argument that is not an `unknown` value"
+    },
+  },
   "Array.indexOf:num": {
     id: "Array.indexOf:num",
     args: { min: 1, max: 1 },
@@ -632,6 +666,12 @@ const FORMS: Record<FormId, CallForm> = {
   "Array.toSorted:default": sortDefaultForm("Array.toSorted:default", "toSorted"),
   "Array.toSorted:cmp": sortComparatorForm("Array.toSorted:cmp", "toSorted"),
   "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, accepts: () => undefined },
+  // `Object.hasOwn(o, k)` / `Object.keys(o)` / `Object.values(o)` of an `unknown` value narrowed to an object (T-P0-45,
+  // ECMA-262 §20.1.2.13, §20.1.2.18, §20.1.2.23): the carrier's `obj` payload, its own keys in [[OwnPropertyKeys]] order.
+  // A value of another kind is a model failure (the checker's narrowing proved it an object).
+  "Object.hasOwn:unknown": unknownObjectForm("Object.hasOwn:unknown", 2, "hasOwn"),
+  "Object.keys:unknown": unknownObjectForm("Object.keys:unknown", 1, "keys"),
+  "Object.values:unknown": unknownObjectForm("Object.values:unknown", 1, "values"),
   // A string-literal-typed receiver (`s: "a,b"`, a `const` of literal type) is a string value: one rule, here.
   "String.split": { id: "String.split", args: { min: 0, max: 2 }, accepts: (call) => (call.receiver !== null && (call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string")) ? undefined : "the receiver is not a string value") },
   // `s.at(i)` (ECMA-262 §22.1.3.2): the same, over a string value (a string-literal-typed receiver included).

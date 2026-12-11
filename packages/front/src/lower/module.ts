@@ -17,7 +17,7 @@ import type {
   TsirType,
   TsirTypeDecl,
 } from "@ts-lean/tsir"
-import { maxOf, pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
+import { maxOf, mentionsUnknown, pushAll, walkStmts, SCHEMA_VERSION, withContentHash, type LibModelId } from "@ts-lean/tsir"
 import { certain, CheckerPanicError, InfiniteLiteralTypeError, SyntaxKind, bindingKind } from "../tsapi.ts"
 import type { TupleElementKind, TypeRef } from "../tsapi.ts"
 import type { Node, SignatureRef, SourceFile, VariableStatement } from "../tsapi.ts"
@@ -26,8 +26,9 @@ import { resolveOrigin } from "../origin.ts"
 import { spanOf } from "../span.ts"
 import { libraryRegistry, modelIdForOrigin, type LibraryRegistry } from "../registry/index.ts"
 import { ProjectRefusal, withProject, type LoadedProject, type ProjectError } from "../project.ts"
-import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, mapType, rollbackTypeMap, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
+import { checkpointTypeMap, collectTypeDecls, createTypeMapContext, declarationDiagnostics, declarationSpan, declarations, mapType, rollbackTypeMap, typeCodeText, type CheckerType, type TypeMapContext, restListOf } from "../types.ts"
 import { DEFAULT_INSTANCE_CAP, planMonomorphizationSafe, type MonoBinding } from "../mono.ts"
+import { refuseUnknownUse, unknownUseRefusal } from "./unknown-uses.ts"
 import { beginDeclaration, bindLocal, bug, findEmbeddedDiagnostic, makeLowerContext, moduleDeclId, refuseDefaultParameter, refuseExpr, refuseOtherRestParameter, refuseTupleRestParameter, reserveLocalId, valueDeclId, withLocalScope, type LowerContext } from "./context.ts"
 import { assertWellScoped } from "../tsir-scope.ts"
 import { lowerExpr } from "./expr.ts"
@@ -1282,6 +1283,9 @@ function lowerFunctionLikeBound(
   // literal) run first; anything left is refused here, never emitted.
   const embedded = findEmbeddedDiagnostic([params, statements, result])
   if (embedded !== undefined) return embedded
+  // Every use of an `unknown` value inspects it (T-P0-45), or the function is refused naming the first use that does not.
+  const unknownUse = unknownUseRefusal(params, statements, result, span(ctx, node))
+  if (unknownUse !== undefined) return refuseUnknownUse(ctx, unknownUse)
   // An Effect computation has no Lean emission yet (T-P5-03b): withheld, as a
   // located refusal, never emitted as something else (TSL-E400, T-P5-02).
   if (ctx.keepEffectComputations !== true) {
@@ -1503,6 +1507,13 @@ function lowerConstDeclarator(
     ctx.diagnostics.push(embedded)
     return [{ decl: id, status: "refused", codes: [embedded.code as DiagnosticCode] }]
   }
+  // A module constant never holds an `unknown` value (a stored value, not an inspection), and its initialiser only
+  // inspects one (T-P0-45). Its own type is the annotation's (`const x: unknown = 2`), not the initialiser's.
+  const declaredConst = typeAt(ctx, nameNode)
+  const unknownUse = mentionsUnknown(lowered.type) || (!("code" in declaredConst) && mentionsUnknown(declaredConst))
+    ? { reason: `the module constant \`${name}\` holds an \`unknown\` value: a stored value, not an inspection`, span: lowered.span }
+    : unknownUseRefusal([], lowered, null, lowered.span)
+  if (unknownUse !== undefined) return [{ decl: id, status: "refused", codes: [refuseUnknownUse(ctx, unknownUse).code as DiagnosticCode] }]
   // A constant's initialiser is a body too (T-P0-47): `const n = shared.push(1)`.
   const mutation = ctx.keepReceiverMutation ? undefined : refuseInPlaceMutation(lowered)
   if (mutation !== undefined) {

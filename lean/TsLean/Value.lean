@@ -326,3 +326,275 @@ def fromJsonString (s : String) : Option TslValue := do
 end TslValue
 
 end TsLean
+
+/-!
+## `TsLean.Unknown`: a JavaScript value typed `unknown` (T-P0-45, H-14)
+
+The carrier of the one `unknown` construct (ADR-EL-001 boundary): a value the program only INSPECTS (`typeof`,
+`Array.isArray`, `=== null` / `=== undefined`, `Object.hasOwn` / `keys` / `values`, an element or property read after
+narrowing, `includes`). Unlike `TslValue` (the DRT wire view, which has no `null` and keeps records in declaration
+order), it models an arbitrary JavaScript value:
+
+* `null` and `undefined` are distinct (`undef`), numbers are `JsNum` and strings `JsString` (UTF-16 units);
+* `arr` is an Array exotic object (ECMA-262 §10.4.2; `Array.isArray` is true of it and of nothing else here);
+* `obj` is an ordinary object whose prototype is `Object.prototype` (a literal, a `JSON.parse` result), given by its own
+  enumerable string-keyed data properties in [[OwnPropertyKeys]] order (ECMA-262 §10.1.11.1: integer-like keys first,
+  ascending, then insertion order). JavaScript keys are unique: `Unknown.WellFormed` states it as a predicate; it is not
+  baked into the type, and a lemma that picks the first match of a key needs it;
+* `other tag` is every other value, by its `typeof` tag (`object`: a `Date`, a `Map`, a class instance, …; `function`,
+  `symbol`, `bigint`), so `typeof` is total over the sum. Its identity, prototype and contents are not modelled: every
+  use of an `other` value beyond its `typeof` is a model failure or refused.
+
+The carrier has no object identity, so nothing here decides by identity: `sameValueZero` of two objects is `none` (a
+model failure where `includes` needs it), never a structural comparison (R-Identity, EL-COMP-007 §5).
+-/
+
+namespace TsLean
+
+/-- The `typeof` tag of a value the carrier does not look into (`Unknown.other`). -/
+inductive UnknownTag where
+  | object
+  | function
+  | symbol
+  | bigint
+  deriving Repr, DecidableEq, Inhabited
+
+/-- A JavaScript value typed `unknown` (see the section header). -/
+inductive Unknown where
+  | null
+  | undef
+  | bool (value : Bool)
+  | num (value : JsNum)
+  | str (value : JsString)
+  | arr (items : List Unknown)
+  | obj (fields : List (JsString × Unknown))
+  | other (tag : UnknownTag)
+  deriving Repr, Inhabited
+
+/-- The result of `typeof` (ECMA-262 §13.5.3, Table 41), as a closed set. -/
+inductive JsTypeof where
+  | undefined
+  | object
+  | boolean
+  | number
+  | string
+  | function
+  | symbol
+  | bigint
+  deriving Repr, DecidableEq, Inhabited
+
+namespace JsTypeof
+
+/-- The string `typeof` returns. -/
+def name : JsTypeof → JsString
+  | .undefined => JsString.ofString "undefined"
+  | .object => JsString.ofString "object"
+  | .boolean => JsString.ofString "boolean"
+  | .number => JsString.ofString "number"
+  | .string => JsString.ofString "string"
+  | .function => JsString.ofString "function"
+  | .symbol => JsString.ofString "symbol"
+  | .bigint => JsString.ofString "bigint"
+
+end JsTypeof
+
+namespace Unknown
+
+/-- JavaScript keys are unique: every `obj` holds each key once, at every depth (the invariant of an ordinary object's
+own properties, ECMA-262 §10.1.11). Lemmas that pick the first match of a key take it as a premise. -/
+inductive WellFormed : Unknown → Prop
+  | null : WellFormed .null
+  | undef : WellFormed .undef
+  | bool (b : Bool) : WellFormed (.bool b)
+  | num (n : JsNum) : WellFormed (.num n)
+  | str (s : JsString) : WellFormed (.str s)
+  | arr (items : List Unknown) : (∀ v ∈ items, WellFormed v) → WellFormed (.arr items)
+  | obj (fields : List (JsString × Unknown)) : (fields.map (·.1)).Nodup → (∀ p ∈ fields, WellFormed p.2) → WellFormed (.obj fields)
+  | other (t : UnknownTag) : WellFormed (.other t)
+
+/-- The `typeof` tag of `v` (ECMA-262 §13.5.3): `object` for `null`, an array, an ordinary object and an `other` object. -/
+def typeTag : Unknown → JsTypeof
+  | .null => .object
+  | .undef => .undefined
+  | .bool _ => .boolean
+  | .num _ => .number
+  | .str _ => .string
+  | .arr _ => .object
+  | .obj _ => .object
+  | .other .object => .object
+  | .other .function => .function
+  | .other .symbol => .symbol
+  | .other .bigint => .bigint
+
+/-- `typeof v`, the string. -/
+def typeOf (v : Unknown) : JsString := v.typeTag.name
+
+/-- `Array.isArray(v)` (ECMA-262 §7.2.2). -/
+def isArray : Unknown → Bool
+  | .arr _ => true
+  | _ => false
+
+/-- `v === null`. -/
+def isNull : Unknown → Bool
+  | .null => true
+  | _ => false
+
+/-- `v === undefined`. -/
+def isUndef : Unknown → Bool
+  | .undef => true
+  | _ => false
+
+/-- The string a value narrowed by `typeof v === "string"` holds (`none` on any other constructor). -/
+def asStr : Unknown → Option JsString
+  | .str s => some s
+  | _ => none
+
+/-- The number a value narrowed by `typeof v === "number"` holds. -/
+def asNum : Unknown → Option JsNum
+  | .num n => some n
+  | _ => none
+
+/-- The boolean a value narrowed by `typeof v === "boolean"` holds. -/
+def asBool : Unknown → Option Bool
+  | .bool b => some b
+  | _ => none
+
+/-- The elements of a value narrowed by `Array.isArray(v)`. -/
+def asArr : Unknown → Option (List Unknown)
+  | .arr xs => some xs
+  | _ => none
+
+/-- The own enumerable properties of an object the checker narrowed `v` to; any other value is a model failure (the
+narrowing proved an object, so the failure is unreachable in a well-typed program). -/
+def ownFields : Unknown → JsResult ε (List (JsString × Unknown))
+  | .obj fields => pure fields
+  | _ => failModel .unsupported
+
+/-- `Object.keys(v)` (ECMA-262 §20.1.2.18) of an object: its own keys, in [[OwnPropertyKeys]] order. -/
+def keys (v : Unknown) : JsResult ε (List JsString) := do
+  let fields ← ownFields v
+  pure (fields.map (·.1))
+
+/-- `Object.values(v)` (ECMA-262 §20.1.2.23) of an object: its own values, in [[OwnPropertyKeys]] order. -/
+def values (v : Unknown) : JsResult ε (List Unknown) := do
+  let fields ← ownFields v
+  pure (fields.map (·.2))
+
+/-- `Object.hasOwn(v, k)` (ECMA-262 §20.1.2.13) of an object. -/
+def hasOwn (v : Unknown) (k : JsString) : JsResult ε Bool := do
+  let fields ← ownFields v
+  pure (fields.any (fun p => decide (p.1 = k)))
+
+/-- `v[k]` of an object at a key: the own value. A key the object does not own would be looked up on
+`Object.prototype` (`v["toString"]` is a function): a model failure, never `undefined`. -/
+def getProp (v : Unknown) (k : JsString) : JsResult ε Unknown := do
+  let fields ← ownFields v
+  match fields.find? (fun p => decide (p.1 = k)) with
+  | some p => pure p.2
+  | none => failModel .unsupported
+
+/-- The own properties of `Object.prototype` (ECMA-262 §20.1.3, with the Annex B members §B.2.2): what `k in v` finds
+on every ordinary object besides its own keys. -/
+def objectPrototypeKeys : List String :=
+  ["constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+   "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"]
+
+/-- `k in v` (ECMA-262 §13.10.1, HasProperty) of an ordinary object: an own key, or a property of `Object.prototype`.
+`none` where the carrier cannot answer (an array, whose prototype chain holds every `Array.prototype` member; an `other`
+object; a primitive, where `in` throws a `TypeError`). -/
+def hasProperty (v : Unknown) (k : JsString) : Option Bool :=
+  match v with
+  | .obj fields => some (fields.any (fun p => decide (p.1 = k)) || objectPrototypeKeys.any (fun s => decide (JsString.ofString s = k)))
+  | _ => none
+
+/-- SameValueZero (ECMA-262 §7.2.11) of two values: `some b` where the carrier decides it, `none` where it needs what
+the carrier erases (the identity of two objects of one kind, two `symbol`s or two `bigint`s, the value of two
+fractional numbers). Values of different kinds are never equal, and two objects of different kinds are two objects. -/
+def sameValueZero : Unknown → Unknown → Option Bool
+  | .null, .null => some true
+  | .undef, .undef => some true
+  | .bool a, .bool b => some (a == b)
+  | .num .nan, .num .nan => some true
+  | .num .frac, .num .frac => none
+  | .num a, .num b => some (decide (a = b))
+  | .str a, .str b => some (decide (a = b))
+  | .arr _, .arr _ => none
+  | .obj _, .obj _ => none
+  | .other a, .other b => if a = b then none else some false
+  | _, _ => some false
+
+/-- `xs.includes(v)` (ECMA-262 §23.1.3.16) over a list of `unknown` values: `true` when some element is decided
+SameValueZero-equal, `false` when every element is decided unequal, otherwise a model failure (an undecided pair
+remains, and no decided match settles the answer). -/
+def includes (xs : List Unknown) (v : Unknown) : JsResult ε Bool :=
+  let answers := xs.map (fun x => sameValueZero x v)
+  if answers.any (· == some true) then pure true
+  else if answers.any (· == none) then failModel .unsupported
+  else pure false
+
+@[simp] theorem isArray_arr (xs : List Unknown) : isArray (.arr xs) = true := rfl
+@[simp] theorem isArray_obj (fs : List (JsString × Unknown)) : isArray (.obj fs) = false := rfl
+@[simp] theorem isArray_null : isArray .null = false := rfl
+@[simp] theorem isArray_undef : isArray .undef = false := rfl
+@[simp] theorem isArray_bool (b : Bool) : isArray (.bool b) = false := rfl
+@[simp] theorem isArray_num (n : JsNum) : isArray (.num n) = false := rfl
+@[simp] theorem isArray_str (s : JsString) : isArray (.str s) = false := rfl
+@[simp] theorem isArray_other (t : UnknownTag) : isArray (.other t) = false := rfl
+@[simp] theorem isNull_null : isNull .null = true := rfl
+@[simp] theorem isUndef_undef : isUndef .undef = true := rfl
+
+theorem isArray_eq_true {v : Unknown} : isArray v = true ↔ ∃ xs, v = .arr xs := by
+  cases v <;> simp [isArray]
+
+theorem isNull_eq_true {v : Unknown} : isNull v = true ↔ v = .null := by
+  cases v <;> simp [isNull]
+
+theorem isUndef_eq_true {v : Unknown} : isUndef v = true ↔ v = .undef := by
+  cases v <;> simp [isUndef]
+
+@[simp] theorem asStr_str (s : JsString) : asStr (.str s) = some s := rfl
+@[simp] theorem asNum_num (n : JsNum) : asNum (.num n) = some n := rfl
+@[simp] theorem asBool_bool (b : Bool) : asBool (.bool b) = some b := rfl
+@[simp] theorem asArr_arr (xs : List Unknown) : asArr (.arr xs) = some xs := rfl
+
+/-- `Array.isArray` narrows exactly: the array extractor succeeds iff the test holds. -/
+theorem asArr_isSome {v : Unknown} : (asArr v).isSome = isArray v := by
+  cases v <;> rfl
+
+/-- `typeof v === "string"` narrows exactly: the string extractor succeeds iff the tag is `string`. -/
+theorem asStr_isSome {v : Unknown} : (asStr v).isSome = decide (typeTag v = .string) := by
+  cases v with
+  | other t => cases t <;> rfl
+  | _ => rfl
+
+@[simp] theorem typeTag_null : typeTag .null = .object := rfl
+@[simp] theorem typeTag_undef : typeTag .undef = .undefined := rfl
+@[simp] theorem typeTag_bool (b : Bool) : typeTag (.bool b) = .boolean := rfl
+@[simp] theorem typeTag_num (n : JsNum) : typeTag (.num n) = .number := rfl
+@[simp] theorem typeTag_str (s : JsString) : typeTag (.str s) = .string := rfl
+@[simp] theorem typeTag_arr (xs : List Unknown) : typeTag (.arr xs) = .object := rfl
+@[simp] theorem typeTag_obj (fs : List (JsString × Unknown)) : typeTag (.obj fs) = .object := rfl
+
+/-- `typeof v === "object"` holds exactly of `null`, an array, an ordinary object and an `other` object. -/
+theorem typeTag_eq_object {v : Unknown} :
+    typeTag v = .object ↔ (v = .null ∨ (∃ xs, v = .arr xs) ∨ (∃ fs, v = .obj fs) ∨ v = .other .object) := by
+  cases v with
+  | other t => cases t <;> simp [typeTag]
+  | _ => simp [typeTag]
+
+/-- `typeof v === "string"` holds exactly of a string. -/
+theorem typeTag_eq_string {v : Unknown} : typeTag v = .string ↔ ∃ s, v = .str s := by
+  cases v with
+  | other t => cases t <;> simp [typeTag]
+  | _ => simp [typeTag]
+
+@[simp] theorem keys_obj (fs : List (JsString × Unknown)) :
+    (keys (.obj fs) : JsResult ε (List JsString)) = pure (fs.map (·.1)) := rfl
+@[simp] theorem values_obj (fs : List (JsString × Unknown)) :
+    (values (.obj fs) : JsResult ε (List Unknown)) = pure (fs.map (·.2)) := rfl
+@[simp] theorem hasOwn_obj (fs : List (JsString × Unknown)) (k : JsString) :
+    (hasOwn (.obj fs) k : JsResult ε Bool) = pure (fs.any (fun p => decide (p.1 = k))) := rfl
+
+end Unknown
+
+end TsLean

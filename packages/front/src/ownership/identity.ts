@@ -12,6 +12,7 @@
 // lowering.
 
 import type { TsirType } from "@ts-lean/tsir"
+import { isUnknownType } from "@ts-lean/tsir"
 
 export type IdentityCode = "TSL-E303" | "TSL-E304"
 
@@ -100,6 +101,10 @@ export function checkIdentityEquality(l: TsirType, r: TsirType, opts: IdentityOp
  * arguments: the value must be primitive-typed (identity-keyed membership). */
 export function checkIdentityKey(type: TsirType, opts: IdentityOptions = {}): IdentityVerdict {
   if (isPrimitiveIdentityType(type, opts)) return { ok: true }
+  // An `unknown` needle (T-P0-45): the carrier `TsLean.Unknown` has no identity, and its `includes` invents none. It
+  // compares by SameValueZero where the answer needs no identity (a primitive on either side), and a comparison of two
+  // objects is a model failure (`TsLean.Unknown.sameValueZero`), never a structural `==`: nothing is decided by identity.
+  if (isUnknownType(type)) return { ok: true }
   return {
     ok: false,
     code: "TSL-E304",

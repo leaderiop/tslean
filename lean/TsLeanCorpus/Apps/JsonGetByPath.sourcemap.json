@@ -1,49 +1,77 @@
 {
-  "entries": [],
-  "module": "apps/json-get-by-path.ts",
-  "refused": [
+  "entries": [
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonGetByPath.Enum_EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined",
+      "leanLine": 11,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 3,
+        "end": 2223,
+        "file": "apps/json-get-by-path.ts",
+        "line": 37,
+        "start": 2211
+      },
+      "tsirId": "t:apps/json-get-by-path.ts#EnumBigintBooleanFunctionNumberObjectStringSymbolUndefined"
+    },
+    {
+      "kind": "type",
+      "lean": "TsLeanCorpus.Apps.JsonGetByPath.Record_Recordᵤ002D2d9b305be449",
+      "leanLine": 13,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 32,
+        "end": 2245,
+        "file": "apps/json-get-by-path.ts",
+        "line": 37,
+        "start": 2240
+      },
+      "tsirId": "t:apps/json-get-by-path.ts#Record-2d9b305be449"
+    },
+    {
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonGetByPath.getByPath",
+      "leanLine": 53,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
         "end": 2881,
         "file": "apps/json-get-by-path.ts",
         "line": 52,
-        "start": 2739
+        "start": 2764
       },
       "tsirId": "v:apps/json-get-by-path.ts#getByPath"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonGetByPath.getByPathAt",
+      "leanLine": 32,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 21,
         "end": 2737,
         "file": "apps/json-get-by-path.ts",
         "line": 39,
-        "start": 2281
+        "start": 2301
       },
       "tsirId": "v:apps/json-get-by-path.ts#getByPathAt"
     },
     {
-      "codes": [
-        "TSL-E101"
-      ],
-      "reporter": "front",
+      "kind": "function",
+      "lean": "TsLeanCorpus.Apps.JsonGetByPath.isPlainObject",
+      "leanLine": 29,
+      "spanSource": "tsir",
       "ts": {
-        "column": 1,
+        "column": 23,
         "end": 2279,
         "file": "apps/json-get-by-path.ts",
         "line": 36,
-        "start": 2133
+        "start": 2155
       },
       "tsirId": "v:apps/json-get-by-path.ts#isPlainObject"
     }
   ],
+  "module": "apps/json-get-by-path.ts",
+  "refused": [],
   "version": "tsl-map/1"
 }

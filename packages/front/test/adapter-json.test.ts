@@ -121,7 +121,8 @@ describe("the exactness rule and the JSON.parse boundary refuse first", () => {
     ["refusedParamRecord", "TSL-E305"],
     ["refusedParamArray", "TSL-E305"],
     ["refusedMap", "TSL-E305"],
-    ["refusedParse", "TSL-E101"],
+    // `JSON.parse` returns `any` (ADR-EL-006): the `unknown` local is inspected (T-P0-45), its `any` initializer is not.
+    ["refusedParse", "TSL-E100"],
     ["refusedRecordFieldLocal", "TSL-E305"],
     ["refusedParseCast", "TSL-E100"],
   ])("%s is refused %s", async (name, code) => {

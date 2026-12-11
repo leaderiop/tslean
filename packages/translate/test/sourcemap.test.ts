@@ -246,8 +246,8 @@ describe("corpus source maps (50 modules)", () => {
   // the synthesized `Role__str` of apps/iterative-role-names.ts.
   // T-P0-27 (tsir/0.10 type declaration spans): every type is spanned, the 86
   // synthesized ones at their first site in source order.
-  it("totals: 117 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10), 6 constants, 155 types (all spanned, T-P0-27; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31), 75 front refusals, no translator refusals", () => {
-    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 117, constants: 6, types: 155, typesWithSpan: 155, typesWithoutSpan: 0, refusedFront: 75, refusedTranslator: 0 })
+  it("totals: 128 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10; 11 the inspected `unknown` values of T-P0-45), 6 constants, 164 types (all spanned, T-P0-27; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31; 9 the `typeof`-tag enums and `Record<string, unknown>` records of the T-P0-45 modules), 65 front refusals, no translator refusals", () => {
+    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 128, constants: 6, types: 164, typesWithSpan: 164, typesWithoutSpan: 0, refusedFront: 65, refusedTranslator: 0 })
   })
 })
 
