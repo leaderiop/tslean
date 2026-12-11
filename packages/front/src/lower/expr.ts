@@ -17,7 +17,7 @@ import type {
 } from "@ts-lean/tsir"
 import { UNKNOWN_TYPE, isUnknownType, pushAll, typeTable, unaliased } from "@ts-lean/tsir"
 import { SyntaxKind, bindingKind, certain } from "../tsapi.ts"
-import type { Node, SourceFile, SymbolRef } from "../tsapi.ts"
+import type { Node, SourceFile, SymbolRef, TypeFact } from "../tsapi.ts"
 import { isEsGlobalAt, resolveOrigin } from "../origin.ts"
 import { modelIdForOrigin } from "../registry/index.ts"
 import { declarations, exactStringLiteralOf, mapType, restListOf, variantTagFields, type CheckerType } from "../types.ts"
@@ -271,7 +271,8 @@ function lowerIdentifier(ctx: LowerContext, node: Node): Lowered {
  *
  * An array whose elements the checker types otherwise (`v is number[]`, a user predicate) is refused TSL-E101: the
  * carrier's list holds `unknown` elements, so an element read typed `number` would be an ill-typed `Unknown` in Lean, and
- * no check of the elements' kind is modelled. */
+ * no check of the elements' kind is modelled. A read narrowed to a union of primitive kinds (`v is string | number`) is
+ * refused TSL-E101 too: no one constructor holds it. */
 function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType | Diagnostic {
   if ("type" in typed) {
     const t = typed.type
@@ -279,6 +280,10 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
     if (t.k === "array") return isUnknownType(t.elem) ? t : refuseTypedArrayNarrowing(ctx, node)
   }
   const checker = certain(() => ctx.adapter.typeAt(node))
+  // A union of kinds (`v is string | number`, `v is "a" | "b"`, `v is boolean | undefined`): no one constructor of the
+  // carrier holds it, so the read can be neither extracted at a kind nor kept as the carrier (the value would reach a
+  // slot of that union, which has no conversion from the carrier).
+  if (checker !== undefined && primitiveUnion(ctx, checker)) return refuseUnionNarrowing(ctx, node)
   // The `array` fact is lazy (a native round trip): asked inside `certain`, a lost read keeps the carrier.
   const plainArray = checker === undefined ? undefined : certain(() => ctx.adapter.typeFacts(checker).has("array") && !ctx.adapter.typeFacts(checker).has("union"))
   if (checker === undefined || plainArray !== true) return UNKNOWN_TYPE
@@ -289,6 +294,35 @@ function unknownReadType(ctx: LowerContext, node: Node, typed: TypeAt): TsirType
   const elementFacts = element === undefined ? undefined : certain(() => [...ctx.adapter.typeFacts(element)])
   const anyElements = elementFacts !== undefined && (elementFacts.includes("any") || elementFacts.includes("unknown")) && !elementFacts.includes("error")
   return anyElements ? { k: "array", elem: UNKNOWN_TYPE, readonly: false } : refuseTypedArrayNarrowing(ctx, node)
+}
+
+/** The checker's facts of a primitive kind: a string, a number, a boolean, a bigint, a symbol, `null`, `undefined`, or a
+ * literal or enum member of one of them. */
+const PRIMITIVE_FACTS: readonly TypeFact[] = [
+  "string", "number", "boolean", "bigint", "literal", "null", "undefined", "void", "enum", "esSymbol",
+  "stringLike", "numberLike", "booleanLike", "bigintLike", "enumLike", "esSymbolLike", "templateLiteral", "stringMapping",
+]
+
+/** Is `type` a union whose every member is of a primitive kind (`string | number`, `"a" | "b"`, `boolean | undefined`)?
+ * A union with an object member (`object | null`, `{} | null`, `Record<string, unknown> | null`) is not: it is still
+ * the carrier, inspected again. An unanswered query is no union of kinds (the read keeps the carrier). */
+function primitiveUnion(ctx: LowerContext, type: CheckerType): boolean {
+  // The flag facts are decoded eagerly (no native round trip: only `tuple` / `array` are lazy), so they need no `certain`.
+  if (!ctx.adapter.typeFacts(type).has("union")) return false
+  const parts = certain(() => ctx.adapter.unionParts(type))
+  if (parts === undefined || parts.length === 0) return false
+  return parts.every((part) => {
+    const facts = ctx.adapter.typeFacts(part)
+    return PRIMITIVE_FACTS.some((fact) => facts.has(fact))
+  })
+}
+
+/** TSL-E101 for a read of an `unknown` local narrowed to a union of primitive kinds (`v is string | number`). */
+function refuseUnionNarrowing(ctx: LowerContext, node: Node): Diagnostic {
+  return refuseUnknownUse(ctx, {
+    reason: "an `unknown` value read where a type predicate narrowed it to a union of kinds (`v is string | number`, `v is \"a\" | \"b\"`): the carrier extracts one kind at a time, so only a read narrowed to one kind (a string, a number, a boolean, `null`, `undefined` or one literal) is admitted",
+    span: ctxSpan(ctx, node),
+  })
 }
 
 /** TSL-E101 for a read of an `unknown` local narrowed to an array of typed elements (`v is number[]`). */

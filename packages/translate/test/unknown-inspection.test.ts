@@ -38,6 +38,8 @@ const RESULTS: Readonly<Record<string, Result>> = {
   nullBack: "nullOrNum",
   undefBack: "optNum",
   litBack: "str",
+  oneBack: "num",
+  tBack: "bool",
 }
 
 class Point {
@@ -76,6 +78,9 @@ const ROWS: readonly Row[] = [
   ...VALUES.map((v) => ({ fn: "kindOf", args: [v] })),
   // Reads narrowed to `null`, `undefined` and the literal `"a"` (a user predicate): the value the program holds.
   ...[...VALUES, "a", "b"].flatMap((v) => ["nullBack", "undefBack", "litBack"].map((fn) => ({ fn, args: [v] }))),
+  // Reads narrowed to the number literal `1` and the boolean literal `true` (`v is 1`, `v is true`): extracted at the
+  // literal's base kind (`asNum`, `asBool`).
+  ...[...VALUES, 1, true].flatMap((v) => ["oneBack", "tBack"].map((fn) => ({ fn, args: [v] }))),
   // `includes` (SameValueZero): NaN finds NaN, -0 finds 0, a string never finds a number; two objects need identity.
   ...[[1, "a", null], [Number.NaN], [0], [], [undefined], [true, 2]].flatMap((xs) => [1, "a", null, Number.NaN, -0, undefined, true, "1"].map((n) => ({ fn: "containsValue", args: [xs, n] }))),
   { fn: "containsValue", args: [[{}], {}], orModelFailure: true },

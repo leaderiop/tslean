@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -408,3 +408,54 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
       - (b) or keep the translator refusal, add a negative row that pins the TSL-E512 outcome, and list it as a deviation.
     - (a) is preferred, because it keeps the refusal at the use, like F1.
 - Next: fix F6 and F7 with tests. The next review repeats steps 1–4 for the new diff, MA, MB and an F7 mutation, then the pre-merge gate (merge train).
+
+### 2026-12-11T22:40Z · wf46-impl-T-P0-45 · in-progress → review
+- Did: fixed F6 and F7 of wf46-rev-T-P0-45 round 2, inside `touches` (no scope amendment). Base unchanged: `c147c561`; `main` is at `3018c08e` (plan commits and the T-P2-101 merge only).
+  - **F6:** new positive rows in `packages/front/test/fixtures/unknown-inspection/input.ts`:
+    - `oneBack`, which reads `v is 1` through `isOne` (`typeof v === "number" && v === 1`);
+    - `tBack`, which reads `v is true` through `isTrue`. The predicate is `typeof v === "boolean" && v === true`, because a bare `v === true` on the carrier is R-Identity TSL-E303.
+    - Both are in the front positive list. The front "typed at that kind" test pins `{k:"lit",value:1}` and `{k:"lit",value:true}`.
+    - In the translate test, `RESULTS` has `oneBack: "num"` and `tBack: "bool"`. `ROWS` runs both over `VALUES` plus `1` and `true`, so "every row agrees with Node" elaborates and checks them in the real Lean compiler.
+  - **F7, option (a), the preferred one:**
+    - What changed: `unknownReadType` (`packages/front/src/lower/expr.ts`) now refuses with TSL-E101, at the read, a read of an `unknown` local that the checker narrowed to a union whose every member is of a primitive kind. This goes through the new `primitiveUnion` and `refuseUnionNarrowing`. The message: "…a type predicate narrowed it to a union of kinds (`v is string | number`, `v is "a" | "b"`): the carrier extracts one kind at a time…".
+    - What still keeps the carrier: a union with an object member (`object | null`, `{} | null`), which is inspected again.
+    - Why the flag facts are read without `certain`: `typeFacts(...).has("union")` and the member facts are decoded eagerly (only `tuple`/`array` are lazy, `tsapi.ts` `FactSet`), so they make no contained read.
+      - A first version wrapped them in `certain`. `lower-panic.test.ts` then failed "every contained read and certain wrap … is reached": two wraps with no contained read were never reached.
+      - `unionParts` stays in `certain`, and the `unknown-inspection` sweep reaches it.
+    - New negative rows in `refused.ts`, each TSL-E101 "narrowed it to a union of kinds": `snBack` (`v is string | number`, line 77), `abBack` (`typeof` then `v is "a" | "b"`, line 81) and `optStrBack` (`v is string | undefined`, line 85).
+    - Spec 008 (rev 1.71, CCR-EL-294; same unmerged entry): the E101 row and its Change History name the union-of-kinds read.
+- Acceptance (re-run for this diff):
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts` → exit 0, 52 passed.
+  - `npx vitest run packages/translate/test/unknown-inspection.test.ts` → exit 0, 3 passed (Lean elaborates the `oneBack`/`tBack` guards).
+  - Spec checks: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0.
+  - `gen-tsir-goldens --check` (`72-tsir-goldens`) and `gen-corpus-lean --check` (`74-corpus-lean`) → ok. The corpus does not move, so the digest, the verify report and the DRT pin are unchanged.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Census delta: `71-census-freshness` first failed on `.reports/tsl/census/qadi.json` (65/986 extracted, unchanged).
+  - The only change is qadi `JsonHazard.ts#rebuildJson`. It was refused before and is still refused, but now with TSL-E101 instead of TSL-E213: its line 167 `return value` reads `value` narrowed to `string | boolean | number`, which is now refused at the read, earlier than the TSL-E213 it reached before.
+  - Code totals: E101 80 → 81, E213 69 → 68.
+  - Regenerated with `node --experimental-strip-types scripts/tsl-census.mjs`; the re-run `71-census-freshness` → ok.
+  - The generality censuses do not move: `tests/census-generality-fresh.test.ts`, `tests/census-generality.test.ts`, `tests/qadi-snapshot.test.ts`, `tests/spec-gate.test.ts` and `tests/vitest-projects.test.ts` → 75 passed.
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0;
+  - `node scripts/check-front-hygiene.mjs` → ok;
+  - `node scripts/check-plan.mjs` → exit 0 (647 valid; the only warnings are the stale trackers expected on a branch).
+- Pre-review gate (whole suite of every package in `git diff --name-only main...HEAD`):
+  - `npx vitest run packages/front` → 127 files, 7886 passed;
+  - `packages/translate` → 166 files, 3139 passed;
+  - `packages/drt` → 14 files, 381 passed;
+  - `packages/tsir` → 31 files, 1952 passed;
+  - `packages/cli` → 31 files, 878 passed.
+  - Check-steps, one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`: 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean and 75-lake-corpus → ok. 71-census-freshness → ok after the regeneration above.
+  - No Lean file changed, so 76-lake-proofs and 51-lake-tslean-tests are not affected.
+- Implementer mutations → killing test:
+  - MA (a number literal → `asBool`) → translate "every row agrees with Node" (`oneBack`, Lean type mismatch).
+  - MB (a boolean literal → `asNum`) → the same test (`tBack`).
+  - M1 (the union-of-kinds refusal removed) → front `refused.ts#snBack`, `#abBack` and `#optStrBack`.
+  - M2 (the `union` fact test inverted) → the same three rows.
+  - M3 (`every` member primitive → `some`) → 8+ front "is extracted" rows (`isPlainObject`, `isObject`, `getByPathAt`, …: `object | null` would be refused).
+  - M4 (`undefined` dropped from the primitive facts) → `refused.ts#optStrBack`.
+  - Equivalent: M5, the `parts.length === 0` guard dropped. A union has at least two members, and `unionParts` of a union never answers `[]`, so the guard is never taken.
+- Baseline-only: not applicable (no full check; §7).
+- Flakes: none. The load rose to about 34 (other agents) while `packages/translate` ran; that run still passed.
+- Deviations: (1) to (6) of the first entry stand, and follow-ups T-P0-76/77/78 are filed.
+- Next: the reviewer repeats steps 1–4 for this diff, MA, MB and an F7 mutation, then the pre-merge gate (merge train). On a rebase, R4 has `qadi.json` as its one regenerated file.

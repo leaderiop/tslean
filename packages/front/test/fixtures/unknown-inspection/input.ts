@@ -84,3 +84,12 @@ export const undefBack = (v: unknown): number | undefined => {
 const isA = (v: unknown): v is "a" => typeof v === "string" && v === "a"
 
 export const litBack = (v: unknown): string => (isA(v) ? v : "")
+
+// Reads narrowed to a number literal and a boolean literal (`v is 1`, `v is true`).
+const isOne = (v: unknown): v is 1 => typeof v === "number" && v === 1
+
+export const oneBack = (v: unknown): number => (isOne(v) ? v : 0)
+
+const isTrue = (v: unknown): v is true => typeof v === "boolean" && v === true
+
+export const tBack = (v: unknown): boolean => (isTrue(v) ? v : false)

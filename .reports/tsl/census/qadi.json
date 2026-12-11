@@ -1599,7 +1599,7 @@
         {
           "decl": "v:packages/core/src/JsonHazard.ts#rebuildJson",
           "codes": [
-            "TSL-E213"
+            "TSL-E101"
           ]
         },
         {
@@ -4828,11 +4828,11 @@
       },
       {
         "code": "TSL-E101",
-        "count": 80
+        "count": 81
       },
       {
         "code": "TSL-E213",
-        "count": 69
+        "count": 68
       },
       {
         "code": "TSL-E106",

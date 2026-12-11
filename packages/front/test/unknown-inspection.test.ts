@@ -56,6 +56,7 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
   it.each([
     "isPlainObject", "isObject", "lengthOf", "containsValue", "isPlainRecord", "getByPathAt", "getByPath", "exceedsJsonDepthRec",
     "exceedsJsonDepth", "isMissing", "numberOr", "flagOf", "keysOf", "hasKey", "kindOf", "nullBack", "undefBack", "litBack",
+    "oneBack", "tBack",
   ])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
@@ -90,6 +91,8 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     expect(reads("nullBack")).toEqual([UNKNOWN_TYPE, { k: "null" }])
     expect(reads("undefBack")).toEqual([UNKNOWN_TYPE, { k: "undef" }])
     expect(reads("litBack")).toContainEqual({ k: "lit", value: "a" })
+    expect(reads("oneBack")).toContainEqual({ k: "lit", value: 1 })
+    expect(reads("tBack")).toContainEqual({ k: "lit", value: true })
   })
 
   it("an `Array.isArray` narrowing (`any[]`) is the carrier's list; a predicate's typed array is not", async () => {
@@ -143,6 +146,9 @@ describe("every other use of an `unknown` value is refused, naming the use (T-P0
     ["refused.ts", "orOne", "TSL-E101", 60, "an `unknown` value used as an operand of `??`"],
     ["refused.ts", "mixedLength", "TSL-E101", 66, "narrowed it to an array of typed elements (`v is number[]`)"],
     ["refused.ts", "datesLength", "TSL-E101", 71, "narrowed it to an array of typed elements (`v is number[]`)"],
+    ["refused.ts", "snBack", "TSL-E101", 77, "narrowed it to a union of kinds"],
+    ["refused.ts", "abBack", "TSL-E101", 81, "narrowed it to a union of kinds"],
+    ["refused.ts", "optStrBack", "TSL-E101", 85, "narrowed it to a union of kinds"],
   ] as const)("%s#%s is refused %s: %s", async (file, name, code, line, reason) => {
     const result = await extracted()
     expect(outcomeOf(result, file, name)).toEqual({ status: "refused", codes: [code] })

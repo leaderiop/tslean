@@ -69,3 +69,17 @@ export const mixedLength = (v: unknown): number => (isMixed(v) ? v.length : 0)
 const isDates = (v: unknown): v is Date[] => Array.isArray(v)
 
 export const datesLength = (v: unknown): number => (isDates(v) ? v.length : 0)
+
+// A read narrowed to a union of kinds (`v is string | number`, `v is "a" | "b"`): no one constructor of the carrier
+// holds it.
+const isSN = (v: unknown): v is string | number => typeof v === "string" || typeof v === "number"
+
+export const snBack = (v: unknown): string | number => (isSN(v) ? v : 0)
+
+const isAB = (v: unknown): v is "a" | "b" => typeof v === "string" && (v === "a" || v === "b")
+
+export const abBack = (v: unknown): string => (typeof v === "string" && isAB(v) ? v : "")
+
+const isOptStr = (v: unknown): v is string | undefined => v === undefined || typeof v === "string"
+
+export const optStrBack = (v: unknown): string | undefined => (isOptStr(v) ? v : undefined)
