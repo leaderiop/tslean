@@ -55,3 +55,37 @@ export function byMode(mode: Mode): number {
   const table = { on: 1, off: 0 }
   return table[mode] * 3
 }
+
+/** An optional-chain read `rec?.[k]` on a receiver that is never absent (`?.` reads as `.`), and on an optional one. */
+export function chained(level: "low" | "high"): number {
+  return weights?.[level]
+}
+
+const maybeWeights: { low: number; high: number } | undefined = { low: 1, high: 10 }
+
+export function chainedOptional(level: "low" | "high"): number {
+  return maybeWeights?.[level] ?? -1
+}
+
+const abc = { a: 1, b: 2, c: 3 }
+
+/** A type predicate that lies: any non-empty string is narrowed to "a" | "b". */
+export function isAB(s: string): s is "a" | "b" {
+  return s.length > 0
+}
+
+/** Node: a key outside the members reads `undefined`; the model must fail, never read another arm's field. */
+export function viaPredicate(s: string): number {
+  if (isAB(s)) return abc[s]
+  return 0
+}
+
+/** The same with a one-literal predicate. */
+export function isA(s: string): s is "a" {
+  return s.length > 0
+}
+
+export function viaPredicate1(s: string): number {
+  if (isA(s)) return abc[s]
+  return 0
+}

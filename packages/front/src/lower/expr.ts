@@ -591,9 +591,10 @@ const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor"]
 
 /** A READ `rec[k]` (T-P6-23) where `rec` names a `const` whose initializer is an object literal with only static keys
  * and `k`'s checker type is a union of string or number literal types, each of which is one of the literal's own keys
- * (`k: keyof typeof rec`, or an alias that spells the same keys): the lookup is total, so it lowers to a match on `k`,
- * one arm per member that reads its field (`k === m₁ ? rec.m₁ : k === m₂ ? rec.m₂ : … rec.mₙ`, the last arm the
- * remaining member), typed as the checker types the access (the arms' field types joined). Spec 007 R-Exact: the
+ * (`k: keyof typeof rec`, or an alias that spells the same keys): the lookup is total at that type, so it lowers to a match on `k`,
+ * one guarded arm per member that reads its field (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as T)`, the
+ * fallback a recorded TSL-S4 assumption that fails the model, since the key's type is trusted, not checked), typed as
+ * the checker types the access (the arms' field types joined). Spec 007 R-Exact: the
  * literal's runtime key set is its own keys, and each arm reads a declared field, as `rec["m"]` does.
  *
  * `undefined` when the access is not of that shape at its receiver (not a record, a key the program's constants fix,
@@ -636,8 +637,17 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   const type = deferredType(typeAt(ctx, node))
   // The arms in the literal's own key order (the source fixes it; the checker's union order is its type ids').
   arms.sort((a, b) => ownKeys.indexOf(a.field.name) - ownKeys.indexOf(b.field.name))
-  const read = (field: TsirField): TsirExpr => ({ k: "field", obj, name: field.name, optionalChain, type: field.type, span })
-  const last = arms[arms.length - 1]!
+  // `rec?.[k]`: on an optional receiver each arm is the optional read `rec?.m` (the field's type, or `undefined`); on a
+  // receiver that is never absent `?.` reads as `.`, so the arm is the plain read.
+  const chained = optionalChain && obj.type.k === "option"
+  const read = (field: TsirField): TsirExpr => ({
+    k: "field",
+    obj,
+    name: field.name,
+    optionalChain: chained,
+    type: chained ? { k: "option", some: field.type, none: "undef" } : field.type,
+    span,
+  })
   // Each test is the comparison `k === m` lowers to (`lowerBinary`): `num` equality on numbers, strict `eq` otherwise (a
   // string-literal key is an enum of its literals, a literal or a `str`, all primitive identity types).
   const numeric = arms.every((arm) => typeof arm.value === "number")
@@ -650,8 +660,18 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
       ? { k: "num", op: "eq", args: [key, lit], type: { k: "bool" }, span }
       : { k: "eq", strict: true, negate: false, l: key, r: lit, type: { k: "bool" }, span }
   }
-  let out: TsirExpr = read(last.field)
-  for (const { field, value } of arms.slice(0, -1).reverse()) out = { k: "cond", test: test(value), then: read(field), else: out, type, span }
+  // Every arm is guarded, the last included: nothing in the model checks that the key is a member (a string-literal
+  // union is carried as its string, and a narrowing to it, such as a type predicate that lies, inserts no projection).
+  // A key outside the members reads `undefined` in JS (or a prototype member); the model reads that `undefined` as the
+  // access's type under a recorded TSL-S4 assumption, unwrapped like `x!` (`getDM`): a model failure, never another
+  // arm's field (fail-closed, as an exhaustive `switch` ends in a model failure).
+  const assumption = freshAssumption(ctx, node, "cast", `${what}: the key is assumed one of the literal's own keys (its literal-union type is not checked at runtime), recorded for TSL-S4`)
+  // The unwrap is to the access's present type (an optional receiver's `rec?.[k]` is `T | undefined`: the fallback is
+  // the `T`, which its flow site wraps), so `undefined` is never an `Option` of an `Option`.
+  const present = type.k === "option" ? type.some : type
+  const absent: TsirExpr = { ...libConstUndefined(span), type: { k: "option", some: present, none: "undef" } }
+  let out: TsirExpr = { k: "assumeCast", arg: absent, to: present, assumption, type: present, span }
+  for (const { field, value } of [...arms].reverse()) out = { k: "cond", test: test(value), then: read(field), else: out, type, span }
   return out
 }
 

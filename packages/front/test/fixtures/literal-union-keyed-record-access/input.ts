@@ -34,12 +34,6 @@ export function mixedOf(key: "a" | "b"): number | string {
   return mixed[key]
 }
 
-const numeric = { 1: "one", 2: "two", 3: "three" }
-
-export function nameOf(n: 1 | 2 | 3): string {
-  return numeric[n]
-}
-
 export function localTable(flag: "yes" | "no"): number {
   const table = { yes: 1, no: 0 }
   return table[flag]
@@ -85,4 +79,44 @@ const surrogate = { "\uD800": 1, plain: 2 }
 
 export function surrogateOf(key: "\uD800" | "plain"): number {
   return surrogate[key]
+}
+
+// An optional-chain read on a receiver that is never absent: `?.` reads as `.`.
+export function optionalChainOf(level: "low" | "high"): number {
+  return weights?.[level]
+}
+
+// An optional-chain read on an optional receiver: every arm is the optional read.
+const maybeWeights: { low: number; high: number } | undefined = { low: 1, high: 10 }
+
+export function optionalReceiverOf(level: "low" | "high"): number | undefined {
+  return maybeWeights?.[level]
+}
+
+// A type predicate that lies: the checker narrows a `string` to the union, the model does not check it, so a key outside
+// the members must reach the failing fallback (Node reads `undefined`), never the last arm's field.
+const abc = { a: 1, b: 2, c: 3 }
+
+export function isAB(s: string): s is "a" | "b" {
+  return s.length > 0
+}
+
+export function viaPredicate(s: string): number {
+  return isAB(s) ? abc[s] : 0
+}
+
+export function isA(s: string): s is "a" {
+  return s.length > 0
+}
+
+export function viaPredicate1(s: string): number {
+  return isA(s) ? abc[s] : 0
+}
+
+// The numeric-keyed read last: it is the one declaration whose members `literalValue` reads, so a contained panic there
+// refuses it alone, and no later declaration's assumption ids (numbered per module) shift (lower-panic.test.ts).
+const numeric = { 1: "one", 2: "two", 3: "three" }
+
+export function nameOf(n: 1 | 2 | 3): string {
+  return numeric[n]
 }

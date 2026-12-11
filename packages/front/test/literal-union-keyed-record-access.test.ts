@@ -6,7 +6,10 @@ import { extractProgram } from "../src/extract.ts"
 
 /** T-P6-23: `rec[k]`, where `rec` names a `const` whose initializer is an object literal with only static keys and `k`'s
  * checker type is a union of string (or number) literals each of which is one of the literal's own keys, lowers to a
- * match on `k` (`k === m₁ ? rec.m₁ : … rec.mₙ`) typed as the checker types the access. A key whose type admits a value
+ * match on `k` (`k === m₁ ? rec.m₁ : … k === mₙ ? rec.mₙ : (undefined as T)`) typed as the checker types the access:
+ * every arm is guarded, and a key outside the members (the key type is trusted, never checked: a type predicate that
+ * lies narrows a `string` to it) reaches the fallback, `undefined` unwrapped under a recorded TSL-S4 `cast` assumption,
+ * a model failure rather than another arm's field. A key whose type admits a value
  * that is not an own key (a `string`, a wider union), a literal with a `constructor`/`__proto__` key, an optional
  * field, a key expression that is not a plain read, a `let` receiver, a member receiver and a write stay `TSL-E214`.
  * Node agreement of the lowered match: `packages/translate/test/literal-union-keyed-record-access.test.ts`. */
@@ -45,7 +48,8 @@ function returned(mod: TsirModule, name: string): TsirExpr {
   return last.value
 }
 
-/** The match's arms as `[tested key | "else", field read]`, spans and types dropped. */
+/** The match's arms as `[tested key, field read]`, spans and types dropped; the fallback after the last guarded arm
+ * must be the failing assumption (`undefined` as the access's type), never a field read. */
 function arms(expr: TsirExpr): (readonly [string | number, string])[] {
   const out: (readonly [string | number, string])[] = []
   let at = expr
@@ -56,35 +60,38 @@ function arms(expr: TsirExpr): (readonly [string | number, string])[] {
     out.push([value.value as string | number, at.then.name])
     at = at.else
   }
-  if (at.k !== "field") throw new Error(`the last arm is not a field read: ${at.k}`)
-  out.push(["else", at.name])
+  if (at.k !== "assumeCast") throw new Error(`the fallback is not the failing assumption: ${at.k}`)
+  const present = expr.type.k === "option" ? expr.type.some : expr.type
+  expect(at.arg).toMatchObject({ k: "libConst", type: { k: "option", some: present, none: "undef" } })
+  expect(at.to).toEqual(present)
+  expect(String(at.assumption)).toMatch(/^a:cast\.\d+$/)
   return out
 }
 
 describe("a literal-union-keyed read of a `const` object literal lowers to a match on the key (T-P6-23)", () => {
   it("every accepted declaration, and the tables it reads, extract", async () => {
     const { status } = await extracted(DIR)
-    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf", "byStringEnum", "surrogate", "surrogateOf"]) {
+    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf", "byStringEnum", "surrogate", "surrogateOf", "optionalChainOf", "maybeWeights", "optionalReceiverOf", "isAB", "viaPredicate", "isA", "viaPredicate1"]) {
       expect(status(name), name).toEqual(["extracted", []])
     }
   })
 
-  it("the read is a match: one strict `eq` test per member in the literal's key order, the last member unguarded", async () => {
+  it("the read is a match: one strict `eq` test per member in the literal's key order, every member guarded", async () => {
     const { mod } = await extracted(DIR)
-    expect(arms(returned(mod, "weightOf"))).toEqual([["low", "low"], ["mid", "mid"], ["else", "high"]])
+    expect(arms(returned(mod, "weightOf"))).toEqual([["low", "low"], ["mid", "mid"], ["high", "high"]])
     // only the members of the key type, in the literal's order (not the union's: `AB` is spelled "a" | "b" before the literal)
-    expect(arms(returned(mod, "weightOfSubset"))).toEqual([["low", "low"], ["else", "high"]])
-    expect(arms(returned(mod, "reversedOf"))).toEqual([["b", "b"], ["else", "a"]])
+    expect(arms(returned(mod, "weightOfSubset"))).toEqual([["low", "low"], ["high", "high"]])
+    expect(arms(returned(mod, "reversedOf"))).toEqual([["b", "b"], ["a", "a"]])
     // a string-enum key: its members' values, tested against the enum-typed key
     const byEnum = returned(mod, "byStringEnum") as Extract<TsirExpr, { k: "cond" }>
-    expect(arms(byEnum)).toEqual([["on", "on"], ["else", "off"]])
+    expect(arms(byEnum)).toEqual([["on", "on"], ["off", "off"]])
     expect(byEnum.test).toMatchObject({ k: "eq", l: { k: "var", ref: "l:mode", type: { k: "ref" } }, r: { k: "lit", value: "on" } })
     // a lone surrogate key: the exact code units of the source literal, never the checker's lossy U+FFFD
-    expect(arms(returned(mod, "surrogateOf"))).toEqual([["\uD800", "\uD800"], ["else", "plain"]])
+    expect(arms(returned(mod, "surrogateOf"))).toEqual([["\uD800", "\uD800"], ["plain", "plain"]])
     const holds = returned(mod, "holds")
     expect(holds).toMatchObject({ k: "libCall", model: "lib:es/Array#prototype.includes" })
     const receiver = (holds as Extract<TsirExpr, { k: "libCall" }>).receiver!
-    expect(arms(receiver)).toEqual([[">", ">"], [">=", ">="], ["=", "="], ["<=", "<="], ["<", "<"], ["else", "!="]])
+    expect(arms(receiver)).toEqual([[">", ">"], [">=", ">="], ["=", "="], ["<=", "<="], ["<", "<"], ["!=", "!="]])
     const test = (receiver as Extract<TsirExpr, { k: "cond" }>).test
     expect(test).toMatchObject({ k: "eq", strict: true, negate: false, l: { k: "var", ref: "l:op" }, r: { k: "lit", value: ">" } })
   })
@@ -92,7 +99,7 @@ describe("a literal-union-keyed read of a `const` object literal lowers to a mat
   it("a number-literal key is tested with `num` equality against the number, and reads the field named by its ToPropertyKey", async () => {
     const { mod } = await extracted(DIR)
     const nameOf = returned(mod, "nameOf")
-    expect(arms(nameOf)).toEqual([[1, "1"], [2, "2"], ["else", "3"]])
+    expect(arms(nameOf)).toEqual([[1, "1"], [2, "2"], [3, "3"]])
     expect((nameOf as Extract<TsirExpr, { k: "cond" }>).test).toMatchObject({ k: "num", op: "eq", args: [{ k: "var", ref: "l:n" }, { k: "lit", value: 1 }] })
   })
 
@@ -100,17 +107,48 @@ describe("a literal-union-keyed read of a `const` object literal lowers to a mat
     const { mod } = await extracted(DIR)
     const mixedOf = returned(mod, "mixedOf") as Extract<TsirExpr, { k: "cond" }>
     expect(mixedOf.then.type).toEqual({ k: "num" })
-    expect(mixedOf.else.type).toEqual({ k: "str" })
+    expect((mixedOf.else as Extract<TsirExpr, { k: "cond" }>).then.type).toEqual({ k: "str" })
     expect(mixedOf.type).not.toEqual({ k: "num" })
     expect(mixedOf.type).not.toEqual({ k: "str" })
     const weightOf = returned(mod, "weightOf") as Extract<TsirExpr, { k: "cond" }>
     expect(weightOf.type).toEqual({ k: "num" })
   })
 
-  it("a one-literal key is a single field read with the access's type; a constant key stays the plain field read", async () => {
+  it("a one-literal key is a one-arm match, still guarded; a constant key stays the plain field read", async () => {
     const { mod } = await extracted(DIR)
-    expect(returned(mod, "single")).toMatchObject({ k: "field", name: "mid", type: { k: "num" } })
+    expect(arms(returned(mod, "single"))).toEqual([["mid", "mid"]])
     expect(returned(mod, "constantKey")).toMatchObject({ k: "field", name: "mid", type: { k: "num" } })
+  })
+
+  it("a key a lying type predicate narrows (a union, one literal) reaches the failing fallback, recorded as a TSL-S4 assumption", async () => {
+    const { mod } = await extracted(DIR)
+    for (const [name, members] of [["viaPredicate", [["a", "a"], ["b", "b"]]], ["viaPredicate1", [["a", "a"]]]] as const) {
+      const picked = returned(mod, name)
+      if (picked.k !== "cond") throw new Error(`${name}: not the predicate's conditional`)
+      expect(arms(picked.then), name).toEqual(members)
+    }
+    const notes = mod.assumptions.filter((a) => a.k === "cast" && /the key is assumed one of the literal's own keys/.test(a.note))
+    // one per literal-union-keyed read of the fixture, each at its access
+    expect(notes.length).toBe(15)
+    expect(notes.every((a) => a.span.file === mod.path)).toBe(true)
+  })
+
+  it("an optional-chain read `rec?.[k]` is the optional read in every arm on an optional receiver, the plain read otherwise", async () => {
+    const { mod } = await extracted(DIR)
+    const optional = { k: "option", some: { k: "num" }, none: "undef" }
+    let at = returned(mod, "optionalReceiverOf")
+    expect(arms(at)).toEqual([["low", "low"], ["high", "high"]])
+    expect(at.type).toEqual(optional)
+    while (at.k === "cond") {
+      expect(at.then).toMatchObject({ k: "field", optionalChain: true, obj: { type: { k: "option" } }, type: optional })
+      at = at.else
+    }
+    let plain = returned(mod, "optionalChainOf")
+    expect(arms(plain)).toEqual([["low", "low"], ["high", "high"]])
+    while (plain.k === "cond") {
+      expect(plain.then).toMatchObject({ k: "field", optionalChain: false, type: { k: "num" } })
+      plain = plain.else
+    }
   })
 })
 
