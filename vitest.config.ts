@@ -100,6 +100,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/exponentiation.test.ts",
   "packages/translate/test/facade.test.ts",
   "packages/translate/test/es-global-functions.test.ts",
+  "packages/translate/test/unary-plus.test.ts",
   "packages/translate/test/library-callback-flows.test.ts",
   "packages/translate/test/libconst-rows.test.ts",
   "packages/translate/test/literal-node-text.test.ts",
