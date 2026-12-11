@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest"
-import type { TsirModule } from "@ts-lean/tsir"
+import type { TsirConst, TsirExpr, TsirModule, TsirType } from "@ts-lean/tsir"
+import { runConstant, show } from "../src/model-run.ts"
+import { indexProgram } from "../src/program.ts"
 import { extractTypeValid } from "../../front/src/extract.ts"
 import { DEFAULT_LEAN_ROOT, namespacePrefix as prefixUnder } from "../src/lean-names.ts"
 import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 import { Color } from "./fixtures/array-to-sorted/alias.ts"
 import type { Key } from "./fixtures/array-to-sorted/alias.ts"
 import * as js from "./fixtures/array-to-sorted/input.ts"
+import { moduleOf } from "./support/translate-one.ts"
 
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
 
@@ -237,5 +240,36 @@ describe("Array#toSorted through the facade (T-P2-53)", () => {
       expect(outcome.status, name).toBe("refused")
       expect(JSON.stringify(outcome), name).toContain(code)
     }
+  })
+})
+
+/** The reference run of a constant's initialiser (`model-run.ts`) answers the `toSorted` forms as it answers `sort`'s
+ * (`model-run.test.ts`): Lean's evaluator does not unfold the merge sort, so every comparator-less sort and every
+ * comparator sort of two or more elements fails, naming the member; a comparator sort of at most one element answers. */
+describe("toSorted in the reference run of a constant (T-P2-53)", () => {
+  const NUM: TsirType = { k: "num" }
+  const SPAN = { file: "input.ts", start: 0, end: 0, line: 3, column: 7 }
+  const at = (e: Record<string, unknown>, type: TsirType = NUM): TsirExpr => ({ type, span: SPAN, ...e }) as unknown as TsirExpr
+  const lit = (value: number): TsirExpr => at({ k: "lit", value })
+  const arrayOf = (...values: readonly number[]): TsirExpr => at({ k: "array", items: values.map((v) => ({ k: "item", value: lit(v) })) }, { k: "array", elem: NUM, readonly: false })
+  const local = (name: string): TsirExpr => at({ k: "var", ref: `l:${name}` })
+  const cmp = at({ k: "lambda", params: ["a", "b"].map((p) => ({ id: `l:${p}`, name: p, type: NUM })), body: at({ k: "num", op: "sub", args: [local("a"), local("b")] }), captures: [] }, { k: "fn", params: [NUM, NUM], result: NUM, throws: null })
+  const libCall = (form: string, receiver: TsirExpr, ...args: readonly TsirExpr[]): TsirExpr => at({ k: "libCall", model: `lib:es/test#${form}`, form, receiver, args }, receiver.type)
+  function verdictOf(value: TsirExpr): string {
+    const target = { id: "v:input.ts#C", name: "C", exported: true, type: value.type, value, span: SPAN } as unknown as TsirConst
+    const { verdict, value: result } = runConstant(target, indexProgram([moduleOf("input.ts", { functions: [], constants: [target] })]))
+    if (verdict.k === "completes") return `completes ${show(result)}`
+    return `${verdict.k}: ${"why" in verdict ? verdict.why : ""}`
+  }
+
+  it("fails every comparator-less toSorted and every comparator toSorted of two or more elements, and answers the rest", () => {
+    expect(verdictOf(libCall("Array.toSorted:default", arrayOf(2, 1)))).toMatch(/^fails: `toSorted\(\)` at /)
+    expect(verdictOf(libCall("Array.toSorted:default", arrayOf()))).toMatch(/^fails: `toSorted\(\)` at /)
+    expect(verdictOf(libCall("Array.toSorted:cmp", arrayOf(2, 1), cmp))).toMatch(/^fails: `toSorted\(compare\)` of 2 elements at /)
+    expect(verdictOf(libCall("Array.toSorted:cmp", arrayOf(2), cmp))).toBe("completes [2]")
+    expect(verdictOf(libCall("Array.toSorted:cmp", arrayOf(), cmp))).toBe("completes []")
+    // `sort` keeps its own name in the reason.
+    expect(verdictOf(libCall("Array.sort:default", arrayOf(2, 1)))).toMatch(/^fails: `sort\(\)` at /)
+    expect(verdictOf(libCall("Array.sort:cmp", arrayOf(2, 1), cmp))).toMatch(/^fails: `sort\(compare\)` of 2 elements at /)
   })
 })
