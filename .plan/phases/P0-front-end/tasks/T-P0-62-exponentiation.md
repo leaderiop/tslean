@@ -3,9 +3,9 @@ id: T-P0-62
 title: "Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf43-impl-T-P0-62
+claimed_at: 2026-12-11T02:33:03Z
 size: M
 priority: normal
 depends_on: []
@@ -28,7 +28,7 @@ touches:
 kpis: [TSL-C1]
 adrs: []
 evidence: []
-ccr: null
+ccr: CCR-EL-288
 ---
 
 # T-P0-62 — Exponentiation
