@@ -18,6 +18,7 @@ import {
   REQUEST_FORMAT,
   STALE_DAYS,
   ageInDays,
+  attestPackage,
   concurrencyFor,
   filingRequests,
   isStrykerProcess,
@@ -229,6 +230,11 @@ describe("filing requests", () => {
     expect(stale[0].request.reason).toMatch(/44 days old .*boom/)
   })
 
+  it("a package that was never attested files no stale request when its run fails", async () => {
+    const result = await attestPackage({ root, pkg: "never", commit: C3, stages: stages({ ignoresStatic: async () => false, cold: () => Promise.reject(new Error("no run")) }), slot: quiet, now: day("2027-01-01") })
+    expect(result).toEqual({ package: "never", outcome: "failed", error: "no run" })
+  })
+
   it("status lists the latest attestation and the requests; check-step 66 reports the red attestation", () => {
     const lines = statusLines({ repo: root, stateDir })
     expect(lines[0]).toBe("runner: idle")
@@ -269,8 +275,9 @@ describe("load back-off (PROTOCOL §14)", () => {
       { pid: 31, ppid: 30, argv: ["/usr/bin/node", "/r/scripts/mutation-enumerate.mjs", "--worker", "/tmp/plan.json"] },
       { pid: 40, ppid: 1, argv: ["pgrep", "-fc", "exec stryker run"] },
       { pid: 41, ppid: 1, argv: ["/usr/bin/node", "/r/scripts/mutation-ledger.mjs", "verify", "e.json"] },
+      { pid: 42, ppid: 1, argv: ["/usr/bin/node", "/w/node_modules/@stryker-mutator/core/bin/stryker.js", "--version"] },
     ]
-    expect(table.map(({ argv }) => isStrykerProcess(argv))).toEqual([false, true, true, true, false, false, true, false, false])
+    expect(table.map(({ argv }) => isStrykerProcess(argv))).toEqual([false, true, true, true, false, false, true, false, false, false])
     expect(strykerRunning(table)).toBe(3)
     expect(strykerRunning(table.filter(({ pid }) => pid !== 11))).toBe(3)
     expect(strykerRunning([])).toBe(0)
