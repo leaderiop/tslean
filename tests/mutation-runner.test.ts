@@ -26,8 +26,10 @@ import {
   main,
   parseArgs,
   parseUnit,
+  processTable,
   requestDir,
   runOnce,
+  staleRequest,
   stateDirOf,
   strykerRunning,
   statusLines,
@@ -230,6 +232,17 @@ describe("filing requests", () => {
     expect(stale[0].request.reason).toMatch(/44 days old .*boom/)
   })
 
+  it("an attestation exactly STALE_DAYS old is not stale; one day older is", () => {
+    const latest = latestAttestations(root).get("demo")
+    const { manifest } = readAttestation(root, latest.dir)
+    const daysAfter = (days: number) => new Date(Date.parse(`${manifest.date}T12:00:00Z`) + days * 86_400_000)
+    expect(ageInDays(manifest.date, daysAfter(STALE_DAYS))).toBe(STALE_DAYS)
+    expect(staleRequest(root, "demo", C3, "no run", daysAfter(STALE_DAYS))).toBeNull()
+    const stale = staleRequest(root, "demo", C3, "no run", daysAfter(STALE_DAYS + 1))
+    expect(stale).toMatchObject({ dir: requestDir("demo", "stale", manifest.commit, manifest.inputHash), request: { format: REQUEST_FORMAT, kind: "stale", package: "demo", commit: C3, attestation: latest.dir } })
+    expect(stale.request.reason).toMatch(new RegExp(`is ${STALE_DAYS + 1} days old .*no run$`))
+  })
+
   it("a package that was never attested files no stale request when its run fails", async () => {
     const result = await attestPackage({ root, pkg: "never", commit: C3, stages: stages({ ignoresStatic: async () => false, cold: () => Promise.reject(new Error("no run")) }), slot: quiet, now: day("2027-01-01") })
     expect(result).toEqual({ package: "never", outcome: "failed", error: "no run" })
@@ -282,6 +295,41 @@ describe("load back-off (PROTOCOL §14)", () => {
     expect(strykerRunning(table.filter(({ pid }) => pid !== 11))).toBe(3)
     expect(strykerRunning([])).toBe(0)
     expect(isStrykerProcess([])).toBe(false)
+  })
+
+  it("attestPackage waits for a slot before the enumeration and again before the cold run, and runs cold and attest at the admitting load's concurrency", async () => {
+    // First wait: load 30 (sleep), load 21 with 3 Stryker runs (sleep), load 21 with 0 runs (admits the enumeration).
+    // Second wait: load 26 (sleep), load 15 (admits the cold run at concurrencyFor(15) = 3, not the first wait's 1).
+    const loads = [30, 21, 21, 26, 15]
+    const running = [3, 0, 0]
+    const events: string[] = []
+    const slot = { sampleLoad: () => loads.shift() as number, countRunning: () => running.shift() as number, sleep: async () => void events.push("sleep") }
+    const result = await attestPackage({
+      root,
+      pkg: "never",
+      commit: C3,
+      slot,
+      stages: {
+        ignoresStatic: async () => false,
+        enumerate: async () => (events.push("enumerate"), { format: "tsl-mutation-plan/1", package: "never", files: {} }),
+        cold: async (options: Json) => (events.push(`cold ${options.env.TSL_STRYKER_PACKAGE} ${options.env.TSL_STRYKER_CONCURRENCY}`), { id: "cold" }),
+        attest: async (evidence: Json, options: Json) => (events.push(`attest ${evidence.runs.length} ${options.env.TSL_STRYKER_CONCURRENCY}`), { manifest: { verdict: "green", score: { strict: 100, standard: 100 } }, dir: "attestations/never/x" }),
+      } as Json,
+      now: day("2026-03-01"),
+    })
+    expect(result).toEqual({ package: "never", outcome: "attested", verdict: "green", dir: "attestations/never/x", strict: 100 })
+    expect(events).toEqual(["sleep", "sleep", "enumerate", "sleep", "cold never 3", "attest 1 3"])
+    expect(loads).toEqual([])
+    expect([concurrencyFor(21), concurrencyFor(15)]).toEqual([1, 3])
+  })
+
+  it("processTable reads the real /proc: this process, its parent and its argv", () => {
+    const table = processTable()
+    const self = table.find((entry) => entry.pid === process.pid)
+    expect(self?.ppid).toBe(process.ppid)
+    expect(self?.argv).toEqual(readFileSync("/proc/self/cmdline", "utf8").split("\0").filter((arg) => arg !== ""))
+    expect(self?.argv[0]).toMatch(/node/)
+    expect(table.some((entry) => entry.pid === process.ppid)).toBe(true)
   })
 
   it("lowers the cold run's concurrency as the load rises", () => {
@@ -346,6 +394,53 @@ describe("the runner lock, the state directory, the CLI", () => {
       expect(existsSync(path.join(dir, "worktrees"))).toBe(false)
       release?.()
     } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("pins refs/heads/main while HEAD is on another branch at another commit, and moves neither", async () => {
+    const repo = fixtureRepo()
+    const state = mkdtempSync(path.join(tmpdir(), "tsl-runner-pin-"))
+    try {
+      const mainSha = git(repo, "rev-parse", "refs/heads/main")
+      git(repo, "switch", "-q", "-c", "other")
+      writeFileSync(path.join(repo, "packages/demo/src/other.ts"), "export const two = 2\n")
+      const otherSha = commitAll(repo, "on another branch")
+      const pinned: string[] = []
+      const outcome = await runOnce({ repo, stateDir: state, packages: ["demo"], stages: stages({ ignoresStatic: async (dir: string) => (pinned.push(git(dir, "rev-parse", "HEAD")), true) }), slot: quiet, log: () => {} })
+      expect(otherSha).not.toBe(mainSha)
+      expect(outcome.commit).toBe(mainSha)
+      expect(pinned).toEqual([mainSha])
+      expect(git(repo, "symbolic-ref", "HEAD")).toBe("refs/heads/other")
+      expect(git(repo, "rev-parse", "refs/heads/other")).toBe(otherSha)
+      expect(git(repo, "rev-parse", "refs/heads/main")).toBe(mainSha)
+      expect(git(repo, "status", "--porcelain")).toBe("")
+    } finally {
+      rmSync(repo, { recursive: true, force: true })
+      rmSync(state, { recursive: true, force: true })
+    }
+  })
+
+  it("run exits 1 when a package failed or the run threw, 0 when busy or every package was attested or skipped", async () => {
+    const err: string[] = []
+    const io = { stdout: { write: () => true }, stderr: { write: (text: string) => err.push(text) } }
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-cli-"))
+    const saved = process.env.TMPDIR
+    const seen: Json[] = []
+    const returning = (outcome: Json) => async (options: Json) => (seen.push(options), outcome)
+    const cli = (run: Json) => main(["run", "--state-dir", dir, "--repo", root, "--packages", "tsir,front"], io as Json, run)
+    try {
+      expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }, { package: "front", outcome: "failed", error: "x" }] }))).toBe(1)
+      expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "failed", error: "x" }] }))).toBe(1)
+      expect(await cli(returning({ commit: "c", results: [{ package: "tsir", outcome: "attested" }, { package: "front", outcome: "skipped" }] }))).toBe(0)
+      expect(await cli(returning({ busy: true }))).toBe(0)
+      expect(await cli(async () => { throw new Error("no refs/heads/main") })).toBe(1)
+      expect(err.join("")).toBe("mutation-runner: no refs/heads/main\n")
+      expect(seen).toHaveLength(4)
+      expect(seen[0]).toEqual({ repo: root, stateDir: dir, packages: ["tsir", "front"] })
+    } finally {
+      if (saved === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = saved
       rmSync(dir, { recursive: true, force: true })
     }
   })

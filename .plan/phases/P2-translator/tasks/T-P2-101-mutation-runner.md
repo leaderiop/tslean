@@ -3,7 +3,7 @@ id: T-P2-101
 title: "Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch"
 phase: P2
 lane: process
-status: in-progress
+status: review
 owner: wf46-impl-T-P2-101
 claimed_at: 2026-12-11T18:57:36Z
 size: L
@@ -222,3 +222,46 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
     on this shared machine. Keep the units uninstalled until H-16 is decided; the handoff already says so.
 - baseline-only: n/a (no full gate run).
 
+
+### 2026-12-11T20:28Z · wf46-impl-T-P2-101 · in-progress → review
+- Did: fixed F1–F6 of the review above. Code: `main(argv, io, run = runOnce)`, the one-run function injectable, the exit
+  status documented (2 bad command line; for `run` 1 when a package failed or the run threw, 0 when busy or every package
+  was attested or skipped). Tests (`tests/mutation-runner.test.ts`, 24 → 29):
+  - F1, F2: "attestPackage waits for a slot before the enumeration and again before the cold run, and runs cold and attest at
+    the admitting load's concurrency": slot samples 30 → 21 with 3 runs → 21 (admit), then 26 → 15 (admit); the recorded
+    order is `sleep, sleep, enumerate, sleep, cold never 3, attest 1 3` (concurrencyFor(15) = 3, not the first wait's 1).
+  - F3: "pins refs/heads/main while HEAD is on another branch at another commit, and moves neither": a fresh fixture repo
+    with HEAD on `other` one commit ahead; `outcome.commit` and the worktree's HEAD are main's sha; HEAD, `other`, `main` and
+    the working tree unchanged.
+  - F4: "run exits 1 when a package failed or the run threw, 0 when busy or every package was attested or skipped":
+    attested+failed → 1, failed → 1, attested+skipped → 0, busy → 0, throw → 1 with the message; the options passed
+    through (`repo`, `stateDir`, `packages`); `process.env.TMPDIR` restored.
+  - F5: "an attestation exactly STALE_DAYS old is not stale; one day older is" (`staleRequest` at age 7 → null, at 8 → the
+    request keyed by the latest attestation, reason "is 8 days old").
+  - F6: "processTable reads the real /proc: this process, its parent and its argv" (`ppid === process.ppid`, argv equals
+    /proc/self/cmdline, the parent is in the table).
+- Mutations (each applied alone to `scripts/mutation-runner.mjs`, `npx vitest run tests/mutation-runner.test.ts`, the file
+  restored after; 12 mutants, 12 killed):
+  - S1 `pinnedMain` default ref → `HEAD` → "pins refs/heads/main while HEAD is on another branch…";
+  - S2 `waitForSlot` before the enumeration removed → "attestPackage waits for a slot…";
+  - S3 `waitForSlot` before the cold run → `[{ load: 0 }]` → "attestPackage waits for a slot…";
+  - S4 `TSL_STRYKER_CONCURRENCY` dropped from the cold env → "attestPackage waits for a slot…";
+  - S4b dropped from attest's env → same test; S4c concurrency from the first sample instead of the admitting one → same test;
+  - S5 `main`'s exit inverted (`=== "failed"`) → "run exits 1 when a package failed…"; S5b busy → 1 → same test; S5c `main`
+    ignores the injected `run` → same test;
+  - S6 `age <= STALE_DAYS` → `<` → "an attestation exactly STALE_DAYS old…"; S6b → `<= STALE_DAYS + 1` → same test;
+  - S7 `processTable` ppid field `[1]` → `[0]` → "processTable reads the real /proc…".
+- Acceptance (unchanged boxes; the new tests strengthen "load back-off … tested" to cover the runner's wiring):
+  - `npx vitest run tests/mutation-runner.test.ts` → 29 passed (load 7.9).
+  - `pnpm check`: deferred to §9 step 5 (the implementer's one §7 (a) run is in the entry above; this fix found no failure of
+    that run to confirm, so no second run).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node
+  scripts/check-plan.mjs` → 0 (647 valid, 2 stale-tracker warnings, by design on a branch); `npx vitest run
+  tests/vitest-projects.test.ts tests/mutation-runner.test.ts tests/check-plan.test.ts` → 3 files, 225 passed.
+- Pre-review gate: no `packages/<pkg>/` in the diff. Check-steps, one module per command (`node --input-type=module -e '…'
+  ./scripts/check-steps/<NN>.mjs`): `10-plan-lint` → 0; `65-mutation` → 0 ("consistent for tsir, front, translate");
+  `66-mutation-attestation` → 0; `68-test-time-budget` → 0 ("12512 tests judged, 0 over budget").
+- Tree: branch base still `da5c014b` (main is now `c147c561`; not rebased, the reviewer rebases per §9). Touches unchanged
+  (`scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts`). Flakes: none. Baseline-only: n/a (no full run).
+- Not changed (reviewer's non-blocking notes): the `takeLock` owner-less-lock race and keeping the units uninstalled until
+  H-16 (already in Open above).

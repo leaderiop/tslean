@@ -530,7 +530,12 @@ export function parseArgs(argv) {
   return args
 }
 
-export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }) {
+/**
+ * The CLI. Exit status (systemd and the operator read it): 2 for a bad command line; for `run`, 1 when a package failed
+ * (or the run threw), 0 when another run holds the lock or every package was attested or skipped. `run` is the one-run
+ * function (default runOnce; a test passes its own).
+ */
+export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }, run = runOnce) {
   let args
   try {
     args = parseArgs(argv)
@@ -548,7 +553,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     const tmp = path.join(stateDir, "tmp")
     mkdirSync(tmp, { recursive: true })
     process.env.TMPDIR = tmp
-    const outcome = await runOnce({ repo: args.repo, stateDir, packages: args.packages })
+    const outcome = await run({ repo: args.repo, stateDir, packages: args.packages })
     return outcome.busy || outcome.results.every((r) => r.outcome !== "failed") ? 0 : 1
   } catch (error) {
     io.stderr.write(`mutation-runner: ${error.message}\n`)
