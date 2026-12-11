@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -242,3 +242,55 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
   - (6) The proof stubs `proof/TsLeanProofs/Json*.lean` still describe these modules as refused. `proof/` is outside touches; T-P2-23 owns the proofs.
 - Open: the follow-ups in deviations (1) and (2); `containsValue`'s string branch still calls the opaque `String.prototype.includes` external (no `String.includes` facade row).
 - Next: the reviewer runs the full `pnpm check` (§9 step 5). If `main` moves before the merge, regenerate the goldens, the corpus, the censuses, the digest and the DRT pin on the rebased tree; never merge them by hand.
+
+### 2026-12-11T20:57Z · wf46-rev-T-P0-45 · review → in-progress (changes requested)
+- Reviewed: branch `tsl/T-P0-45-inspected-unknown` at `1f6d16fb` on `main` `c147c561` (no rebase needed). Merge train named in the prompt; not a solo exception (`vitest.config.ts` change is `SPAWNING_TESTS` membership only).
+- §9.1 diff: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. All 85 changed files are inside `touches` (amended list). Plan commit `1da043c6` (T-BLT-EXIT edge) is on `main`.
+- Acceptance commands, re-run:
+  - `gen-tsir-goldens.mjs --check` → exit 0, 51 byte-identical. `gen-corpus-lean.mjs --check` → exit 0, 142 byte-identical. Manifest diff: 11 declarations leave `refused`. `t:policy-relationship-signature#CustomPolicy` joins it (TSL-E101). Before, its `params?: unknown` mapped to the empty record `{}`, which dropped the value, so the new refusal is the correct one. No other extracted declaration regressed.
+  - `lake build TsLeanCorpus TsLeanCorpus.Oracle tsl-oracle TsLean.Tests` → exit 0. `check-lean-axioms.mjs TsLeanCorpus` → clean. `check-lean-axioms.mjs TsLean` → clean.
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts packages/translate/test/unknown-inspection.test.ts packages/drt/test/unknown-carrier.test.ts tests/vitest-projects.test.ts` → exit 0, 48 passed.
+  - Spec checks: `check-registries`, `check-links` and `check-ccr` → exit 0.
+  - Check-step 80-drt-pr → ok: 107 held, 0 rises, 0 stale, 0 unpinned. `npx vitest run packages/cli/test/drt-gate.test.ts tests/vitest-projects.test.ts` → exit 0, 50 passed.
+  - Digest claims part (`main` against the branch): `verdict` is `pass` on both. Counts move: declarations 353→363, extracted/translated/built 278→298, extractionRefused 75→65. The register gains `a:trust-39/40/41` (`numberInput`). No theorem leaves PROVEN, and no register id is removed.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → ok; `check-plan.mjs` → exit 0; check-steps 71-census-freshness and 88-census-generality-fresh → ok.
+- Independent probes (adversarial inputs at `.tmp/rev/probe*`, extracted → translated → elaborated by Lean, guards against Node):
+  - 128 `#guard`s on Node's answers all hold, for `shortCircuit`, `reassigned`, `switchTypeof`, `nonNullNarrow`, `objectNarrowKeys`, `valuesLen`, `elemCb` and `viaGeneric` over 16 values.
+  - A lying user predicate (`w is string` that always returns true) gives a model failure, never a wrong value.
+  - `v == null` → E200; `instanceof` → E213; `v === w` and `some(c => c === w)` → E303.
+- Reviewer mutations (independent of the implementer's list):
+  - Killed:
+    - R3: a cast admitted → `refused.ts#cast`.
+    - R5: the R-Exact exemption removed → 12 front tests.
+    - R6: `intoUnknown` maps `undefined` to `null` → translate "every row agrees with Node".
+    - R10: the catch binding not tracked → `refused.ts#caught`.
+    - L2: `length` owned by every object → `Value.lean` lemma, DRT test and translate test.
+    - L3: array index keys counted from 1 → the same three.
+  - Equivalent:
+    - R1: `eq` treated as a nil test always. R-Identity refuses first (E303).
+    - R9: a string-concatenation operand admitted. `refuseImplicitToString` refuses first.
+  - Survivors, findings below: R2, R4b, R7, R8, L1, L4.
+- baseline-only: n/a (no full gate: the outcome is not approve).
+- Findings (checklist):
+  - [ ] **F1 (ill-typed emission of a front-accepted declaration).** `unknownReadType` (`packages/front/src/lower/expr.ts`, the `plainArray` branch) lowers ANY plain-array narrowing of an `unknown` local as `List Unknown`. That includes a user predicate `v is number[]`, while element reads keep the checker's type `number`.
+    - Repro: `const isNums = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => typeof x === "number"); export const firstPlus = (v: unknown): number => { if (isNums(v)) { const x = v[0]; return x === undefined ? 0 : x + 1 } return 0 }`.
+    - Result: the front end reports it extracted, and Lean rejects it: `Application type mismatch: x_some_9 has type Unknown but is expected to have type JsNum` in `JsNum.add`. One such declaration breaks its module's whole Lean build.
+    - Fix: take `List Unknown` only when the checker's element type is `any` (the `Array.isArray` narrowing). Refuse any other typed-array narrowing TSL-E101, naming the use, or extract it soundly. Add a negative test.
+  - [ ] **F2 (soundness-bearing branch not pinned by any test).** The `Value.lean` `sameValueZero` arm `| .num .frac, .num .frac => none` keeps `includes` sound, and no test fails when it is mutated.
+    - Mutant L1 (`=> some true`) survives `lake build TsLean.Tests`, `unknown-carrier.test.ts` and `translate/unknown-inspection.test.ts`. Under it, `[0.5].includes(0.25)` would be `true`, where Node answers `false`.
+    - Cause: the only fraction any test uses is 0.5, compared with itself.
+    - Fix: add `#guard Unknown.sameValueZero (.num .frac) (.num .frac) == none` and a model-failure guard for `[0.5].includes(0.25)`. Put two distinct fractions among the DRT needles and leaves, for example 0.25.
+    - Also L4 (an integer against a fraction made undecided) survives: no test has `[0.5].includes(1)`. That is completeness only, but add the row (Node: `false`).
+  - [ ] **F3 (refusal branches of the use check without a negative test).** Add one `refused.ts` row each:
+    - R2: drop the string-key condition of the `index` case. `isRec(v) ? v[0] : undefined` is then extracted and ill-typed in Lean.
+    - R8: `throw` admitted. `(v: unknown): number => { throw v }` is then extracted and ill-typed in Lean.
+    - R4b: `&&`/`||`/`??` operands admitted. `(v, w) => v || w` is then front-extracted and only caught by a translator TSL-E500.
+  - [ ] **F4 (front/translator disagreement).** `unknownReadType` returns `null`/`undef`/`lit` for a read narrowed to them, which the translator's `unknownExtractor` does not handle.
+    - Repro: `export const nullBack = (v: unknown): null | number => { if (v === null) return v; return 0 }` is front-extracted, then the translator refuses it with TSL-E500 ("an `unknown` value read at `null` has no narrowing of the carrier").
+    - R7 (the front end returns the carrier for these reads) survives every test.
+    - Fix: emit these reads (a null read is the constant once `isNull` has held), or refuse at the front end with the registered code. Add a test either way.
+  - [ ] **F5 (process, §6 step 5).** Deviations (1) (narrowed reads by `getDM` rather than a match on the constructor) and (2) (`in` refused TSL-E201) both fall short of a Deliverable and of the binding H-14 plan amendment (2026-12-01).
+    - I accept the deviations themselves for this task: `getDM` is sound, and the lying-predicate probe shows a model failure, never a wrong value.
+    - But the follow-ups are only "proposed, not filed". File them as tasks under the lock: the constructor-match narrowing, `in` over the carrier, and the `String.includes` facade row named in Open. Record their ids here.
+    - For T-P2-23, which must discharge the `getDM` branches, add `asNum_isSome` and `asBool_isSome` next to `asArr_isSome`/`asStr_isSome`.
+- Next: fix F1–F4 with tests. Then the next review repeats steps 1–4 for the new diff, the finding-specific mutations (R2, R4b, R7, R8, L1, L4), and the pre-merge gate.
