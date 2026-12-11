@@ -3,7 +3,7 @@ id: T-P2-90
 title: "Translate Stryker raise, expr.ts slice s08: `assertNoNestedOption` … before `typeTestDecision` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf44-impl-T-P2-90
 claimed_at: 2026-12-11T02:57:04Z
 size: M
@@ -20,7 +20,7 @@ evidence: []
 
 # T-P2-90 — expr.ts slice s08 reaches a mutation score ≥ 80
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > One of ten slices that replace T-P2-72's whole-file goal (re-plan 2026-12-02, orchestrator, owner standing instruction). Read T-P2-72's handoff (measured cost, the model test file `mutation-expr.test.ts`) and T-P2-65's.
 
 ## Goal
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -118,3 +118,10 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Next: merge train §9.1 (full gate, ff-merge, status done, both trackers).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T06:21Z · wf44-train-8 · review → done
+- Merge train wf44-train-8 (§9.1), carrying T-P2-90 only. Boarded 709eb847; stacked by cherry-pick on `main` 533753fe in the detached worktree `../tsl-train-wf44-8` (clean, no conflict); the branch was then rebased onto 533753fe, and its tree (6baff850) equals the gated stack top ff6f3457.
+- R4: no regenerated artifact listed or changed (test-only diff); not applied.
+- Cold run still valid: `git diff 522ce334 533753fe -- packages/translate/src stryker.config.mjs` is empty, so the reviewer's cold run at 391f85e6 (standard 96.25, strict 96.25) has the same slice sources as the merged tree.
+- full gate: train wf44-train-8, `pnpm check` exit 0 ("run-check: all steps passed"; vitest 450/451 files, 15261 passed, 3 failed = the 3 KNOWN-FAILURE evaluate-decision.differential tests, baseline-only), on stack top ff6f3457 at 533753fe, 2026-12-11T05:53Z-06:19Z, load 3.14 at start. Ticks the `pnpm check` exits 0 line.
+- Main did not move during the gate (533753fe at start and end).
