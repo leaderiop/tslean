@@ -1,6 +1,8 @@
 // T-P6-23, the refused side: a literal-union-keyed read that is not total, or not a read of a `const` object literal.
 // (Its own project: a refused reader of a module table refuses the table, TSL-E244, and would hide the accepted cases.)
 
+import * as T from "./tables.ts"
+
 export type Op = ">" | ">=" | "=" | "<=" | "<" | "!="
 
 // Refused: the key type admits a value that is not a key.
@@ -96,4 +98,38 @@ export function assertedKey(): number {
 export function refusedKey(n: number): string {
   const table = { 1: "one", 2: "two" }
   return table[(n | 0) as 1 | 2]
+}
+
+// Refused: a lone-surrogate member that is not an own key (its exact code units decide, not the lossy U+FFFD the checker
+// reports for both).
+export function loneSurrogates(key: "\uD800" | "\uDC00"): number {
+  const table = { "\uD800": 1, plain: 2 }
+  return table[key]
+}
+
+// Refused: a member no source literal spells (a template literal type), whose lossy checker text hides its code units.
+type Built = `a${"\uD800"}`
+
+export function builtKey(key: Built | "plain"): number {
+  const table = { "a\uD800": 1, plain: 2 }
+  return table[key]
+}
+
+// A `const` annotated with a tagged union: the checker narrows the binding to the initializer's variant.
+type Shape = { kind: "circle"; size: number } | { kind: "square"; size: number }
+
+export function unionHolder(key: "kind" | "size"): string | number {
+  const shape: Shape = { kind: "circle", size: 2 }
+  return shape[key]
+}
+
+// A `const` whose literal is asserted to the union: its holder is the union, not a record (the constant-key path).
+export function asUnion(key: "kind" | "size"): string | number {
+  const shape = { kind: "circle", size: 2 } as Shape
+  return shape[key]
+}
+
+// Refused: a namespace import's member as the receiver (a member, not a `const` binding of this module).
+export function viaNamespace(flag: "yes" | "no"): number {
+  return T.table[flag]
 }

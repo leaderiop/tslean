@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { Diagnostic, TsirExpr, TsirModule } from "@ts-lean/tsir"
 import { extractProgram } from "../src/extract.ts"
@@ -24,7 +26,14 @@ async function extracted(dir: string) {
     return [outcome.status, outcome.codes]
   }
   const diagnostics = (result.program as unknown as { readonly diagnostics: readonly Diagnostic[] }).diagnostics
-  const at = (line: number): string[] => diagnostics.filter((d) => d.span.file === rel && d.span.line === line).map((d) => `${d.code} ${d.message}`)
+  // The diagnostics located inside a function of the fixture (from its `function` line to its closing `}`).
+  const source = readFileSync(join(repositoryRoot(), rel), "utf8").split("\n")
+  const at = (name: string): string[] => {
+    const first = source.findIndex((line) => new RegExp(`^(export )?function ${name}\\(`).test(line)) + 1
+    const last = first + source.slice(first).findIndex((line) => line === "}") + 1
+    if (first === 0) throw new Error(`no function ${name} in ${rel}`)
+    return diagnostics.filter((d) => d.span.file === rel && d.span.line >= first && d.span.line <= last).map((d) => `${d.code} ${d.message}`)
+  }
   return { mod, status, at }
 }
 
@@ -111,47 +120,67 @@ describe("a key that is not total, or a receiver that is not a `const` object li
   it("a `string` key and a wider union are refused at the key, naming the member that is not an own key", async () => {
     const { status, at } = await extracted(REFUSED)
     expect(status("byString")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(10).join("\n")).toMatch(/element access key on the `const` object literal table: its type is not a union of the literal's own keys: a member `string` that is not a string or number literal/)
+    expect(at("byString").join("\n")).toMatch(/element access key on the `const` object literal table: its type is not a union of the literal's own keys: a member `string` that is not a string or number literal/)
     expect(status("notOwnKey")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(15).join("\n")).toMatch(/its type admits "c", which is not one of the literal's own keys — the read would be `undefined` or a prototype member/)
+    expect(at("notOwnKey").join("\n")).toMatch(/its type admits "c", which is not one of the literal's own keys — the read would be `undefined` or a prototype member/)
   })
 
   it("an optional field, a `constructor` key in the literal and a key expression that is not a plain read are refused", async () => {
     const { status, at } = await extracted(REFUSED)
     expect(status("optionalField")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(21).join("\n")).toMatch(/the field "a" is optional in the record/)
+    expect(at("optionalField").join("\n")).toMatch(/the field "a" is optional in the record/)
     expect(status("ctorKey")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(27).join("\n")).toMatch(/the literal holds the key "constructor", which is not modelled as a plain field/)
+    expect(at("ctorKey").join("\n")).toMatch(/the literal holds the key "constructor", which is not modelled as a plain field/)
     expect(status("keyedByCall")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(37).join("\n")).toMatch(/a key expression that is not a plain read \(the match tests it once per arm\)/)
+    expect(at("keyedByCall").join("\n")).toMatch(/a key expression that is not a plain read \(the match tests it once per arm\)/)
   })
 
   it("a key type mixing a string and a number literal, a spread, a computed name and a key the lowering refuses are refused at the key", async () => {
     const { status, at } = await extracted(REFUSED)
     for (const name of ["mixedKey", "withSpread", "withComputed", "refusedKey"]) expect(status(name), name).toEqual(["refused", ["TSL-E214"]])
-    expect(at(63).join("\n")).toMatch(/a key type that mixes string and number literals/)
-    expect(at(70).join("\n")).toMatch(/the literal holds a spread, a method or an accessor, so its keys are not its static names/)
-    expect(at(76).join("\n")).toMatch(/the literal holds a computed or numeric name whose key is not static/)
+    expect(at("mixedKey").join("\n")).toMatch(/a key type that mixes string and number literals/)
+    expect(at("withSpread").join("\n")).toMatch(/the literal holds a spread, a method or an accessor, so its keys are not its static names/)
+    expect(at("withComputed").join("\n")).toMatch(/the literal holds a computed or numeric name whose key is not static/)
     // the key's own refusal, reported once: never a second "not a plain read" refusal of the match
-    expect(at(98)).toEqual([expect.stringMatching(/unsupported binary operator/)])
+    expect(at("refusedKey")).toEqual([expect.stringMatching(/unsupported binary operator/)])
+  })
+
+  it("a lone-surrogate member that is not an own key, a variant's tag and a member no source literal spells are refused", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("loneSurrogates")).toEqual(["refused", ["TSL-E214"]])
+    expect(at("loneSurrogates").join("\n")).toMatch(/its type admits "\\udc00", which is not one of the literal's own keys/)
+    // narrowed to the variant `circle`, whose record does not hold the tag as a field
+    expect(status("unionHolder")).toEqual(["refused", ["TSL-E214"]])
+    expect(at("unionHolder").join("\n")).toMatch(/its type admits "kind", which is not one of the literal's own keys/)
+    // the type mapper refuses the key's type first (its code units are unknown), so the body is never lowered
+    expect(status("builtKey")).toEqual(["refused", ["TSL-E103"]])
+    expect(at("builtKey").filter((d) => d.startsWith("TSL-E214"))).toEqual([])
+  })
+
+  it("a literal asserted to a union, and a namespace import's member, never reach the match", async () => {
+    const { status, at } = await extracted(REFUSED)
+    expect(status("asUnion")).toEqual(["refused", ["TSL-E214"]])
+    expect(at("asUnion").join("\n")).toMatch(/element access key on a record whose value is not fixed by the program's constants: a name that is not a `const`/)
+    expect(status("viaNamespace")).toEqual(["refused", ["TSL-E213"]])
+    expect(at("viaNamespace").filter((d) => d.startsWith("TSL-E214"))).toEqual([])
   })
 
   it("a `const` initialised by a call, and a constant key an assertion retypes, keep the constant-key path (never a match)", async () => {
     const { status, at } = await extracted(REFUSED)
     expect(status("fromCall")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(86).join("\n")).toMatch(/element access key on a record whose value is not fixed by the program's constants: a name that is not a `const`/)
+    expect(at("fromCall").join("\n")).toMatch(/element access key on a record whose value is not fixed by the program's constants: a name that is not a `const`/)
     expect(status("assertedKey")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(92).join("\n")).toMatch(/whose value "low" is not its checker type's literal "mid"/)
+    expect(at("assertedKey").join("\n")).toMatch(/whose value "low" is not its checker type's literal "mid"/)
   })
 
   it("a `let` receiver and a member receiver keep the constant-key refusal, which names the admitted read; a write does not name it", async () => {
     const { status, at } = await extracted(REFUSED)
     expect(status("letTable")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(43).join("\n")).toMatch(/whose value is not fixed by the program's constants: .*; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys/)
+    expect(at("letTable").join("\n")).toMatch(/whose value is not fixed by the program's constants: .*; a read of a `const` binding whose initializer is an object literal also admits a key whose type is a union of the literal's own keys/)
     expect(status("nestedOf")).toEqual(["refused", ["TSL-E214"]])
-    expect(at(57).join("\n")).toMatch(/also admits a key whose type is a union of the literal's own keys/)
+    expect(at("nestedOf").join("\n")).toMatch(/also admits a key whose type is a union of the literal's own keys/)
     expect(status("writeThrough")[0]).toBe("refused")
-    const write = at(49).filter((d) => d.startsWith("TSL-E214"))
+    const write = at("writeThrough").filter((d) => d.startsWith("TSL-E214"))
     expect(write).toHaveLength(1)
     expect(write[0]).toMatch(/whose value is not fixed by the program's constants/)
     expect(write[0]).not.toMatch(/also admits/)
