@@ -3,7 +3,7 @@ id: T-P6-30
 title: "Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P6-30
 claimed_at: 2026-12-11T09:12:31Z
 size: S
@@ -36,7 +36,7 @@ ccr: CCR-EL-291
 
 # T-P6-30 — Unary `+` on string and number
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-18](T-P6-18-es-global-functions.md) (it defines the ToNumber model of `Number(x)` on a primitive; this task reuses it, one construct, one model)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of `@std/semver` (D-13 §5): `TSL-E214` on unary `+` (SyntaxKind 39 in the pinned checker), 9 declarations.
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -65,11 +65,11 @@ ccr: CCR-EL-291
 
 ## Acceptance criteria
 
-- [ ] `+s` and `Number(s)` lower to the same function and agree with Node on the grid — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the moved declarations
-- [ ] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
+- [x] `+s` and `Number(s)` lower to the same function and agree with Node on the grid — `pnpm vitest run packages/front/test/<the new test>` → exit 0
+- [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the moved declarations
+- [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
-- [ ] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
+- [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
 
@@ -85,3 +85,32 @@ ccr: CCR-EL-291
 
 ### 2026-12-01T04:42Z · wf-plan-touches · todo (plan amendment, PROTOCOL §6.3)
 - touches narrowed (plan, wf-plan-touches): `packages/front/test/**` → `packages/front/test/unary-plus.test.ts`, `packages/front/test/fixtures/unary-plus/**`, `packages/front/test/lower-expr.test.ts`; `packages/translate/src/**` → `packages/translate/src/expr.ts`, `packages/translate/src/facade.ts`; `packages/translate/test/**` → `packages/translate/test/unary-plus.test.ts`, `packages/translate/test/fixtures/unary-plus/**`
+
+### 2026-12-11T10:55Z · wf43-impl-T-P6-30 · in-progress → review
+- Did: `lowerPrefixUnary` (`packages/front/src/lower/expr.ts`) gains `lowerUnaryPlus`. The operand is judged by the `globalThis.Number` catalogue row's own form (`selectForm`, the one judge of `Number(e)`, T-P6-18) and lowers to the same `libCall` (`lib:es/globalThis#Number`, form `globalThis.Number`): one construct, one ToNumber model, no second string-to-number function; the translator's existing `FACADE` row emits `TsLean.JsNum.ofJsString` / `ofBool`, so `packages/translate/src/**` needed no change. `+n` on a number (or a number literal type) is the operand itself. Refused `TSL-E214` at the `+`, naming the kind: a record / array (ToPrimitive runs `valueOf`), a union of primitive members, an option (the form's reason), a bigint (TypeError). An operand whose type has no TSIR form keeps the mapper's own refusal (`+JSON.parse(s)` `TSL-E100`, `+(s as unknown)` `TSL-E101`), reported once.
+- Deviations (for the reviewer):
+  1. Boolean and string-enum operands are admitted too: Instruction 2 keeps a boolean refused "unless the same model already covers it", and the `globalThis.Number` form and `FACADE` row cover boolean (`JsNum.ofBool`) and string enums (`stringCarried`) already. The Goal's "any other operand type stays refused" is read with that exception.
+  2. Touches amended (§6.3, no active task touches them; checked against every claimed/in-progress/review task): `+1e999` now lowers its literal first, so it is `TSL-E218` like the bare literal and no longer an "older cause": `packages/front/test/numeric-literal-range.test.ts` + its fixture (`olderPlus` became `refusedPlus` (E218) and `olderBitwiseNot` `~1e999` keeps an E214 older cause; Node fact `~1e999 === -1`). `case +1:` is now the integer label 1 (`+1 === 1`, exact): `packages/front/src/lower/stmt.ts` (the `NOT_A_LABEL` message no longer lists `+1`, says "a leading `-` or `+`"), `packages/front/test/switch-negative-label.test.ts` + fixture (`refusedPlus` became the extracted `plusLabel`, labels `[[1], [-1]]` with `case +-1:`), `packages/translate/test/loops.test.ts` (13 Node-vs-Lean rows for `plusLabel`, 192 → 205 guards, 18 → 17 refusals). Spec 008's `TSL-E235` row narrowed accordingly (in the same CCR).
+  3. `vitest.config.ts`: one `SPAWNING_TESTS` entry (`packages/translate/test/unary-plus.test.ts`, it spawns Lean via lean-probe), membership only (§8; not in touches; `npx vitest run tests/vitest-projects.test.ts` green). No §7 exception (a)/(b) applies, so no implementer full check.
+  4. `packages/front/test/lower-expr.test.ts`, `packages/translate/src/expr.ts`, `packages/translate/src/facade.ts` listed in touches but unchanged (not needed).
+- Acceptance:
+  - `+s` and `Number(s)` same function, Node grid: `npx vitest run packages/front/test/unary-plus.test.ts` → exit 0, 8 passed (same `libCall` modulo span; Node grid over 23 strings incl. whitespace, `""`, `"0x1F"`, `"1e3"`, `"Infinity"`, `"-0"`, `"1_000"`, `\u00a0`/`\u2028`; `+"1_000"` NaN). Real Lean: `npx vitest run packages/translate/test/unary-plus.test.ts` → exit 0, 2 passed (the emitted `plusString` body equals `numberString`'s; `#guard` of `plusString` against Node and against `numberString` on 20 strings, `plusFlag`, `plusNumber`, `parsePair` (the `@std/semver` `+g.major + +g.minor` shape); `"1.5"+"2"` fails `.model .nonIntegral`, never a rounded value, ADR-EL-008).
+  - census: `node scripts/tsl-census.mjs --corpus generality` then `--check` → exit 0. Moved declarations (9, all `@std/semver` `semver/parse_range.ts`, were `TSL-E214` "unsupported unary operator (SyntaxKind 39)"): `handleCaretOperator`, `handleTildeOperator`, `handleLessThanOperator`, `handleLessThanOrEqualOperator`, `handleGreaterThanOperator`, `handleGreaterOrEqualOperator`, `handleEqualOperator` → `TSL-E217` (they use `_shared.ts#parsePrerelease`, refused `TSL-E213`); `handleLeftHyphenRangeGroups`, `handleRightHyphenRangeGroups` → `TSL-E214` "object literal without a mapped record type". Extraction counts and TSL-C3 unchanged (51/524, 9.73 %; std-semver 22/89). A second regeneration only rewrote the `TSL-E235` example message (the label text), committed.
+  - spec: CCR-EL-291 (reserved at claim); `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (287 registered, 287 cited). EL-COMP-008 1.70 (`TSL-E214` row narrowed, `TSL-E218` older-cause example now `~`, `TSL-E235` row `case +1:` admitted), spec/README 1.291.
+  - `pnpm check` exits 0: deferred to §9 step 5 (reviewer / merge train).
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → exit 0.
+- Cheap gates (final tree 55d1bf1c + this commit): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (645 tasks valid, 1 warning: stale tracker, by design on a branch); census `--check` → 0; `npx vitest run tests/vitest-projects.test.ts packages/translate/test/unary-plus.test.ts` → 9 passed.
+- Pre-review gate (final tree): `npx vitest run packages/front` → exit 0, 124 files, 7789 passed; `npx vitest run packages/translate` → exit 0, 162 files, 3112 passed; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` one at a time → exit 0 each for 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 88-census-generality-fresh. No Lean file changed (76 not applicable). Load 5-10 throughout, no flakes seen.
+- Implementer mutations (each applied alone to `expr.ts`, run against unary-plus, switch-negative-label, numeric-literal-range front tests; all killed):
+  - M1 drop the unary `+` branch → `unary-plus` (every row) + `switch-negative-label` "extracts every function…"
+  - M2 drop the mapper-refusal guard → "an operand whose type has no TSIR form keeps the type mapper's own refusal" + "any other operand is refused TSL-E214"
+  - M3 drop the kind refusal → "any other operand is refused TSL-E214…" + "a bigint operand…"
+  - M4 drop the bigint branch → "a bigint operand (TS2736…) is refused TSL-E214 by the lowering itself"
+  - M5 drop the typeof-union branch → "any other operand is refused TSL-E214…" (plusUnion detail)
+  - M6 drop the record/array branch → "any other operand is refused TSL-E214…" (plusRecord/plusArray detail)
+  - M7 drop the number shortcut → `switch-negative-label` labels + `unary-plus` "`+n` on a number is the operand itself"
+  - M8 drop the form refusal → "any other operand is refused TSL-E214…" (plusOptional)
+  - M9 invert the number shortcut → `switch-negative-label` + `unary-plus`
+  - `stmt.ts`: message text only, no guard changed.
+- Diff inside touches: `git diff --stat main...HEAD` → only touches paths, plus the `SPAWNING_TESTS` membership line in `vitest.config.ts` (§8 exemption); no tracker edit on the branch.
+- Open: none. TSL-C3 does not move from this task alone: the 9 declarations now stop at `parsePrerelease` (`TSL-E213`) and the object-literal mapping (`TSL-E214`).
