@@ -129,6 +129,11 @@ describe("reflection on an unwritten `const` object literal (T-P6-24)", () => {
     expect(kept.exactnessFindings.find((f) => f.decl === `v:${REFUSED}#keysOfWritten`)?.message).toContain(`reflective operation on v:${REFUSED}#written`)
   })
 
+  it("an ownership-only extraction (the program is not final) keeps the opaque reads", async () => {
+    const only = await extractProgram(TSCONFIG, { repoRoot: REPO, reportOwnershipOnly: true })
+    expect(returned(fnOf(only.program, INPUT, "mixedKeys")).k).toBe("extCall")
+  })
+
   it("a computed name the lowering fixes to a constant key is a static key: listed, and Node agrees", async () => {
     const { program } = await result()
     const node = (await import(pathToFileURL(join(REPO, REFUSED)).href)) as Record<string, () => Plain>

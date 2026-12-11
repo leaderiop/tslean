@@ -1042,9 +1042,6 @@ export function ownKeysInOrder(keys: readonly string[]): readonly string[] {
 
 type ExtCallExpr = Extract<TsirExpr, { readonly k: "extCall" }>
 
-/** The reflective reads of `Object` whose answer an exact module constant fixes: `keys`, `values`, `entries`. */
-const LISTED: ReadonlySet<string> = new Set(["keys", "values", "entries"])
-
 /** The list `Object.keys` / `values` / `entries` returns on the exact module constant `constant` (its value is an
  * `object` literal, `exactConstants`), or undefined when the call is not one of them, or its result type is not the
  * list the elements are built at (a `values` / `entries` element of another type than the field's would need a
@@ -1052,7 +1049,7 @@ const LISTED: ReadonlySet<string> = new Set(["keys", "values", "entries"])
  * of `ownKeysInOrder` over the literal's members. */
 function listedReflection(call: ExtCallExpr, constant: TsirConst, decls: ReadonlyMap<string, TsirTypeDecl>): TsirExpr | undefined {
   const builtin = builtinCallOf(call)
-  if (builtin === undefined || builtin.ref.owner !== "Object" || builtin.ref.placement !== "static" || !LISTED.has(builtin.ref.member)) return undefined
+  if (builtin === undefined || builtin.ref.owner !== "Object" || builtin.ref.placement !== "static") return undefined
   const target = call.args[0]
   const value = constant.value
   const record = recordOf(constant.type, decls)
@@ -1074,9 +1071,12 @@ function listedReflection(call: ExtCallExpr, constant: TsirConst, decls: Readonl
       items = keys.map(read)
       if (items.some((item) => !sameType(typeOf(item), elem))) return undefined
       break
-    default:
+    case "entries":
       if (elem.k !== "tuple" || elem.elems.length !== 2 || elem.elems[0]?.k !== "str" || keys.some((key) => !sameType(typeOf(read(key)), elem.elems[1]))) return undefined
       items = keys.map((key): TsirExpr => ({ k: "array", items: [{ k: "item", value: str(key) }, { k: "item", value: read(key) }], type: elem, span }))
+      break
+    default:
+      return undefined
   }
   return { k: "array", items: items.map((item) => ({ k: "item" as const, value: item })), type: call.type, span }
 }

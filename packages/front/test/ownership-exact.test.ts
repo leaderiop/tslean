@@ -274,7 +274,7 @@ describe("exactness precision and holes (T-P3-08)", () => {
     },
   )
 
-  it.each(["spreadOfPassThrough", "spreadOfModuleConst"])(
+  it.each(["spreadOfPassThrough"])(
     "admits %s under realm assumption 6: a first-position spread of a declared record, whatever its origin (T-P3-11)",
     async (name) => {
       const { program, analysis } = await analyzed()
@@ -283,9 +283,17 @@ describe("exactness precision and holes (T-P3-08)", () => {
     },
   )
 
+  // T-P6-24: the module constant `SHARED` (an object literal no code writes) is an exact origin, so its spread needs no
+  // realm assumption and a helper returning it (`pickShared`) has an exact result. A field read of a constant
+  // (`HOLDER.inner`) still mentions no local and stays an unknown origin.
+  it.each(["spreadOfModuleConst", "keysOfUnknownCall"])("accepts %s: the module constant it reaches is exact, no reliance (T-P6-24)", async (name) => {
+    const { program, analysis } = await analyzed()
+    expect(codesOf(analysis, fnId(program, name))).toEqual([])
+    expect(analysis.reliances.filter((r) => r.decl === fnId(program, name))).toEqual([])
+  })
+
   it.each([
     "spreadNotFirstOfPassThrough",
-    "keysOfUnknownCall",
     "keysOfConstField",
   ])("refuses %s with TSL-E305", async (name) => {
     const { program, analysis } = await analyzed()
@@ -305,7 +313,8 @@ describe("exactness precision and holes (T-P3-08)", () => {
     expect(analysis.exactResults).toContain(fnId(program, "fieldsKey"))
     expect(analysis.exactResults).toContain(fnId(program, "makePoint"))
     expect(analysis.exactResults).not.toContain(fnId(program, "passThrough"))
-    expect(analysis.exactResults).not.toContain(fnId(program, "pickShared"))
+    // T-P6-24: it returns the exact module constant `SHARED`.
+    expect(analysis.exactResults).toContain(fnId(program, "pickShared"))
   })
 
   it("recursion does not make a result exact by itself: the greatest fixpoint keeps only literal paths", () => {
@@ -386,7 +395,15 @@ describe("realm assumption 6 and enforced R-Exact (T-P3-11)", () => {
     return { status: found?.status, codes: found?.codes.map(String) }
   }
 
-  it.each(["a6Update", "a6InCallback", "a6Widened", "a6Merge", "A6_CONSTANT", "spreadOfParam", "spreadOfPassThrough", "spreadOfModuleConst", "a6ErrorViewOverridden"])(
+  // T-P6-24: `A6_CONSTANT` spreads `BASE_RULE` and `spreadOfModuleConst` spreads `SHARED`, module constants that are
+  // exact origins now (object literals no code writes): extracted with no reliance on the assumption.
+  it.each(["A6_CONSTANT", "spreadOfModuleConst"])("%s is extracted with no reliance on a:realm.6: its spread source is an exact module constant (T-P6-24)", async (name) => {
+    const result = await enforcedResult()
+    expect(outcomeOf(result, name)).toEqual({ status: "extracted", codes: [] })
+    expect(result.realmReliances.filter((r) => r.decl === `v:${REL}#${name}`)).toEqual([])
+  })
+
+  it.each(["a6Update", "a6InCallback", "a6Widened", "a6Merge", "spreadOfParam", "spreadOfPassThrough", "a6ErrorViewOverridden"])(
     "%s is extracted with exactly one located reliance on a:realm.6",
     async (name) => {
       const result = await enforcedResult()
@@ -1559,6 +1576,20 @@ describe("exact module constants (T-P6-24)", () => {
     expect(codes(program(keysM, literal(), [{ name: "w", params: [{ name: "x" }], body: [writes({ k: "var", ref: "l:w_x", ...meta } as never)] }]))).toEqual([])
   })
 
+  it("a constant initializer that writes it (a write call, a call of a parameter-mutating function) makes it not exact; one that writes a fresh object does not", () => {
+    const withConstant = (p: TsirProgram, value: TsirExpr): TsirProgram =>
+      ({ ...p, modules: [{ ...p.modules[0]!, constants: [...p.modules[0]!.constants, { id: "v:input.ts#K", name: "K", exported: false, type: tableType, value, span: meta.span }] }] }) as never
+    const assign = (target: TsirExpr): TsirExpr => ({ k: "extCall", ext: ASSIGN, args: [target, literal()], ...meta, type: tableType } as never)
+    expect(codes(withConstant(program(keysM), assign(varM)))).toEqual(["TSL-E305"])
+    expect(codes(withConstant(program(keysM), assign(literal())))).toEqual([])
+    // `mut` mutates its parameter (effects.mutatesParams): a call of it with M writes M.
+    const mut = { name: "mut", params: [{ name: "p", type: tableType }], mutated: ["p"], body: [{ k: "return", value: lit(0) } as never] }
+    const callMut: TsirExpr = { k: "call", callee: "v:input.ts#mut" as never, args: [varM], ...meta }
+    expect(codes(withConstant(program(keysM, literal(), [mut]), callMut))).toEqual(["TSL-E305"])
+    // The same call of a function that writes nothing leaves M exact.
+    expect(codes(withConstant(program(keysM, literal(), [{ ...mut, mutated: [] }]), callMut))).toEqual([])
+  })
+
   it("the deep reading (JSON.stringify) needs every nested value deeply exact: a nested call is not", () => {
     const stringify = reflect("x:es/JSON#stringify", varM, { k: "str" })
     expect(codes(program(stringify))).toEqual([])
@@ -1579,7 +1610,7 @@ describe("exact module constants (T-P6-24)", () => {
     for (const [reader, items] of cases) {
       const p = program(reader)
       const ext = (reader as { ext: string }).ext
-      ;(p.modules[0] as { externals: unknown[] }).externals = [{ id: ext }]
+      ;(p.modules[0] as unknown as { externals: unknown[] }).externals = [{ id: ext }]
       listExactConstantReflection(p)
       const body = p.modules[0]!.functions.find((f) => f.name === "r")!.body
       expect((body[0] as { value: unknown }).value).toEqual({ k: "array", items: (items as unknown[]).map((value) => ({ k: "item", value })), type: (reader as { type: unknown }).type, span: meta.span })
@@ -1591,8 +1622,16 @@ describe("exact module constants (T-P6-24)", () => {
     const written = program(keysM, literal(), [{ name: "w", params: [{ name: "x" }], body: [{ k: "expr", expr: { k: "extCall", ext: ASSIGN, args: [varM, { k: "var", ref: "l:w_x", ...meta }], ...meta } } as never] }])
     listExactConstantReflection(written)
     expect((written.modules[0]!.functions.find((f) => f.name === "r")!.body[0] as { value: TsirExpr }).value.k).toBe("extCall")
-    const widened = program(reflect("x:es/ObjectConstructor#values", varM, { k: "array", elem: { k: "option", some: NUMBER, none: "undef" }, readonly: false }))
-    listExactConstantReflection(widened)
-    expect((widened.modules[0]!.functions.find((f) => f.name === "r")!.body[0] as { value: TsirExpr }).value.k).toBe("extCall")
+    const OPTION: TsirType = { k: "option", some: NUMBER, none: "undef" }
+    for (const [ext, type] of [
+      ["x:es/ObjectConstructor#values", { k: "array", elem: OPTION, readonly: false }],
+      ["x:es/ObjectConstructor#entries", { k: "array", elem: { k: "tuple", elems: [{ k: "str" }, OPTION], readonly: false }, readonly: false }],
+      // another reflective read of `Object` is no list
+      ["x:es/ObjectConstructor#getOwnPropertyNames", { k: "array", elem: { k: "str" }, readonly: false }],
+    ] as const) {
+      const widened = program(reflect(ext, varM, type as TsirType))
+      listExactConstantReflection(widened)
+      expect((widened.modules[0]!.functions.find((f) => f.name === "r")!.body[0] as { value: TsirExpr }).value.k, ext).toBe("extCall")
+    }
   })
 })
