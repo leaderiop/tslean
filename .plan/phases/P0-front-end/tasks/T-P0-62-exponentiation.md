@@ -3,7 +3,7 @@ id: T-P0-62
 title: "Model `a ** b`: a TSIR operation and a checked `JsNum.pow` (refused TSL-E214 since T-P0-52)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P0-62
 claimed_at: 2026-12-11T02:33:03Z
 size: M
@@ -25,6 +25,20 @@ touches:
   - "spec/components/005-tsir-v0.md"
   - "spec/components/006-*.md"
   - "spec/README.md"
+  - "spec/components/008-tsl-diagnostics.md"
+  - "lean/TsLean/Num.lean"
+  - "lean/TsLean/Spec.lean"
+  - "packages/translate/src/model-run.ts"
+  - "packages/translate/test/model-run.test.ts"
+  - "packages/translate/test/mutation-model-run-library.test.ts"
+  - "packages/translate/test/exponentiation.test.ts"
+  - "packages/translate/test/fixtures/exponentiation/**"
+  - "packages/front/test/lower-stmt.test.ts"
+  - "packages/front/test/fixtures/stmt/input.ts"
+  - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/fixtures/expr/input.ts"
+  - "packages/smt/test/exponentiation.test.ts"
+  - "scripts/grids/num.mjs"
 kpis: [TSL-C1]
 adrs: []
 evidence: []
