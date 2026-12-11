@@ -3,7 +3,7 @@ id: T-P6-23
 title: "Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' | '>=' | …`) lowers to a match on the key (TSL-E214 today)"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P6-23
 claimed_at: 2026-12-11T04:14:23Z
 size: S
@@ -29,7 +29,7 @@ ccr: CCR-EL-289
 
 # T-P6-23 — Element access on a `const` object literal with a key whose type is a union of its own keys
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `done` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from the end-to-end measurement of generality library A: `TSL-E214` *element access key on a record whose value is not fixed by the program's constants* (census rank 43: 1 declaration, compare-versions 1).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md) (and `compare`, library A's operator API; not on the minimal path T-P6-03a depends on)
@@ -69,7 +69,7 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 - [x] `v:src/compare.ts#compare` (compare-versions) no longer carries `TSL-E214`, and a probe copy of the fixture with `compare`'s other refusals removed extracts both `compare` and `v:src/compare.ts#operatorResMap` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t23` (codes listed in the handoff). *Amended at review (wf43-rev-T-P6-23, PROTOCOL §10, with the evidence in the 2026-12-11T07:20Z entry): the line first read "…, and `v:src/compare.ts#operatorResMap` no longer carries `TSL-E244`". That `TSL-E244` names `compare` as the unextracted writer, and `compare` stays refused for reasons outside this task: `assertValidOperator` (`TSL-E205` `new TypeError`, T-P6-17; `allowedOperators` `TSL-E305`, T-P6-24) and `compareVersions` (`TSL-E313`, T-P2-31, and its `utils.ts` chain). It clears when `compare` extracts.*
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -182,3 +182,9 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 - Baseline-only: n/a (train: no reviewer full run, §9.1). Flakes: none.
 - Verdict: approved (train). Status stays `review`.
 train: ready
+
+### 2026-12-11T06:55Z · wf43-train-6 · review → done
+- full gate: train wf43-train-6, `pnpm check` → exit 0 ("run-check: all steps passed"; vitest 3 failed | 15283 passed, the 3 failures are the known baseline KNOWN-FAILURE evaluate-decision.differential tests, baseline-only), on the stack top 6d69a0a2 (base main 83cffc81), 06:21Z–06:51Z, load 2.3 at start, peak about 16.
+- Stack: cherry-picked onto main 83cffc81 with no conflicts. R4: the listed regenerated artifact (generality census) re-generated on the stack top with no change; TSIR goldens, Lean corpus and digest not listed.
+- Main moved during the gate (5429d902, a plan(claim) commit for T-P2-92: one task file and `.plan/TRACKER.md`, no code); per §9 step 3 only the plan check can be affected: rebased onto 5429d902 cleanly, `node scripts/check-plan.mjs` → 645 valid (stale tracker warning only, by design); both trackers are regenerated at the merge.
+- Ticks the `pnpm check exits 0` acceptance line. Status done.
