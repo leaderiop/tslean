@@ -930,9 +930,9 @@
     {
       "source": "Errors.ts",
       "declared": 38,
-      "extracted": 6,
+      "extracted": 8,
       "typeOnly": 14,
-      "refused": 18,
+      "refused": 16,
       "advisory": 0,
       "loc": 619,
       "refusals": [
@@ -1003,12 +1003,6 @@
           ]
         },
         {
-          "decl": "v:packages/core/src/Errors.ts#errorCode",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
-        {
           "decl": "t:packages/core/src/Errors.ts#EnforcementError",
           "codes": [
             "TSL-E101"
@@ -1018,12 +1012,6 @@
           "decl": "t:packages/core/src/Errors.ts#EnforcementErrorClassTable",
           "codes": [
             "TSL-E122"
-          ]
-        },
-        {
-          "decl": "v:packages/core/src/Errors.ts#classifyEnforcementError",
-          "codes": [
-            "TSL-E214"
           ]
         },
         {
@@ -1390,7 +1378,7 @@
         {
           "decl": "v:packages/core/src/FieldLattice.ts#fieldStrategyLaws",
           "codes": [
-            "TSL-E214"
+            "TSL-E217"
           ]
         },
         {
@@ -1480,18 +1468,12 @@
     {
       "source": "HydrationMetrics.ts",
       "declared": 13,
-      "extracted": 3,
+      "extracted": 4,
       "typeOnly": 4,
-      "refused": 6,
+      "refused": 5,
       "advisory": 0,
       "loc": 273,
       "refusals": [
-        {
-          "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationDropMeaning",
-          "codes": [
-            "TSL-E214"
-          ]
-        },
         {
           "decl": "v:packages/core/src/HydrationMetrics.ts#hydrationDehydratedTotal",
           "codes": [
@@ -4867,12 +4849,12 @@
   "summary": {
     "modules": 73,
     "declaredTotal": 986,
-    "extractedTotal": 55,
+    "extractedTotal": 58,
     "typeOnlyTotal": 255,
-    "refusedTotal": 676,
+    "refusedTotal": 673,
     "advisoryTotal": 0,
     "panicTotal": 0,
-    "extractionRate": 0.0558,
+    "extractionRate": 0.0588,
     "codeRanking": [
       {
         "code": "TSL-E108",
@@ -4899,16 +4881,16 @@
         "count": 45
       },
       {
-        "code": "TSL-E214",
-        "count": 18
-      },
-      {
         "code": "TSL-E251",
         "count": 16
       },
       {
         "code": "TSL-E118",
         "count": 15
+      },
+      {
+        "code": "TSL-E214",
+        "count": 14
       },
       {
         "code": "TSL-E402",
@@ -4923,16 +4905,16 @@
         "count": 9
       },
       {
+        "code": "TSL-E217",
+        "count": 7
+      },
+      {
         "code": "TSL-E305",
         "count": 7
       },
       {
         "code": "TSL-E403",
         "count": 7
-      },
-      {
-        "code": "TSL-E217",
-        "count": 6
       },
       {
         "code": "TSL-E313",
@@ -5176,12 +5158,11 @@
       {
         "source": "Errors.ts",
         "legacyExtracted": 22,
-        "newExtracted": 6,
+        "newExtracted": 8,
         "newRefusedCodes": [
           "TSL-E101",
           "TSL-E108",
-          "TSL-E122",
-          "TSL-E214"
+          "TSL-E122"
         ]
       },
       {
@@ -5263,9 +5244,8 @@
       {
         "source": "HydrationMetrics.ts",
         "legacyExtracted": 7,
-        "newExtracted": 3,
+        "newExtracted": 4,
         "newRefusedCodes": [
-          "TSL-E214",
           "TSL-E401"
         ]
       },

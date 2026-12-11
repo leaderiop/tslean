@@ -20,6 +20,7 @@ touches:
   - "packages/translate/test/fixtures/literal-union-keyed-record-access/**"
   - "spec/components/008-tsl-diagnostics.md"
   - ".reports/tsl/census/generality/**"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
