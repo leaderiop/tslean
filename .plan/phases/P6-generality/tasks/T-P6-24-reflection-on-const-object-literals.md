@@ -3,7 +3,7 @@ id: T-P6-24
 title: "`Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 \"runtime key set is not provably the static type\" today)"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf43-impl-T-P6-24
 claimed_at: 2026-12-11T06:52:24Z
 size: S
@@ -144,3 +144,11 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 - Baseline-only: n/a (full gate is the train's).
 - Verdict: approved (train)
 train: ready
+
+
+### 2026-12-11T08:21Z · wf43-train-7 · review → in-progress (changes requested)
+- Merge train wf43-train-7 (§9.1), stack = main 8fb9d7fb + this branch (head db7f9b43, no rebase needed). Full gate `pnpm check` on the stack → exit 1: vitest ratchet 1 unexpected failure, 3 KNOWN-FAILURE evaluate-decision.differential (baseline); every other check-step ok.
+- Bisect (targeted reruns, not full gates): `npx vitest run packages/tsir/test/spread-calls.test.ts` on main 8fb9d7fb → 9 passed; on this branch → 1 failed. Load 1-min 6.05.
+- Changes requested:
+  - [ ] `packages/tsir/test/spread-calls.test.ts` > "every call that still spreads an array is listed as bounded, and every listed call still exists" (T-CHK-16, C09.14) fails: unlisted `packages/front/src/ownership/exact.ts:478: stack.push(...(mentions.get(id) ?? []))`. Replace the spread with a loop (or, if the array is provably bounded, list it in that test's BOUNDED table; the test file is outside touches, §6.3), then re-run the pre-review gate including `npx vitest run packages/tsir` (the gate scans every package source).
+- train: bounced (wf43-train-7)
