@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -362,3 +362,49 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - Flakes: none. Load stayed between 5 and 14 throughout.
 - Deviations: (1) to (6) of the previous entry stand. The follow-ups of (1) and (2), and the `String.includes` row, are now filed as T-P0-76/77/78.
 - Next: the reviewer repeats steps 1–4 for this diff, the finding-specific mutations, and the pre-merge gate. Nothing regenerated moved, so R4 has nothing new on a rebase unless `main` changes an input.
+
+### 2026-12-11T23:10Z · wf46-rev-T-P0-45 · review → in-progress (changes requested, round 2)
+- Reviewed: branch `tsl/T-P0-45-inspected-unknown` at `fa759fca` (base `c147c561`; `main` is at `3018c08e`, which moved only by plan commits and the T-P2-101 merge, which does not touch these packages). Merge train named in the prompt; not a solo exception. Not rebased, because the outcome is not approve.
+- §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. 85 changed files, all inside `touches`. The F5 filings are on `main` (`d7ee9426`): T-P0-76, T-P0-77 and T-P0-78 are each `status: todo` with `depends_on: [T-P0-45]`.
+- F1–F5 of round 1 are verified fixed:
+  - F1: `firstPlus`, `mixedLength` and `datesLength` are refused TSL-E101.
+  - F2: the frac guards are in `Tests/Unknown.lean`, and 0.25 is among the DRT needles and leaves.
+  - F3: the rows `numKey`, `thrown`, `either` and `orOne` exist.
+  - F4: `nullBack`, `undefBack` and `litBack` are emitted and agree with Node.
+  - F5: the follow-ups are filed and the lemmas are added.
+- Acceptance re-run:
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts packages/translate/test/unknown-inspection.test.ts packages/drt/test/unknown-carrier.test.ts tests/vitest-projects.test.ts` → exit 0, 60 passed.
+  - `lake build TsLean.Tests TsLeanCorpus` → exit 0.
+  - `check-lean-axioms.mjs TsLean` → clean; `check-lean-axioms.mjs TsLeanCorpus` → clean.
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 142 byte-identical.
+  - Spec checks (`check-registries`, `check-links`, `check-ccr`) → exit 0.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → ok; `check-plan.mjs` → exit 0.
+- Independent probes. Throwaway fixtures under `.tmp/rev/probe3..5` were extracted, translated and elaborated by the real Lean compiler through a temporary, untracked test, which has been deleted:
+  - These predicate narrowings are refused TSL-E101 at the use: `v is Record<string, number>` then `v["a"] + 1`, `v is { a: number }` then `v.a`, `v is [number]` then `v[0]` and `.length`, `interface NumList extends Array<number>`, and `readonly [number, number]`.
+  - `v is unknown[]` and `v is readonly unknown[]` are extracted, and the Lean elaborates. `uaFirst` of `[]` is a model failure, where Node gives `undefined`; that is sound.
+  - `v is 1` (`oneBack`) and `v is true` (`tBack`) are extracted and emitted with `asNum`/`asBool`; the Lean elaborates.
+  - `v is string | number` (`snBack`) and `v is "a" | "b"` (`abBack`, with `typeof` first) are front-extracted, then the translator refuses them **TSL-E512** (`an opaque type → StringOrNumber has no conversion`). See F7.
+- Reviewer mutations:
+  - Killed: MC, a mapped typed array accepted in `unknownReadType` (`if (t.k === "array") return t`) → front "a predicate's typed array is not" and `refused.ts#firstPlus`.
+  - Equivalent: MD, a type-argument or element-fact answer that is missing taken as `any[]` (`elementFacts === undefined || …`).
+    - `certain` throws on a contained panic (TSL-E241), so `undefined` comes only from a real answer of other than one argument.
+    - Every non-reference array subtype I could write (an interface extending `Array<number>`, a readonly tuple) has no plain `array` fact, so it takes the carrier path and is refused by the use check.
+    - The exhaustive lower-panic site runs (`PANIC_SITE=src/lower/expr.ts:287` and `:289`, `PANIC_SITE_ALL=1 PANIC_SAMPLES=100000 PANIC_STATIC=0 PANIC_FIXTURES=unknown-inspection`) pass with and without MD, 5 passed each.
+  - **Survivors:**
+    - **MA:** the `lit` case of `unknownExtractor` (`packages/translate/src/expr.ts:263`) maps a number literal to `TsLean.Unknown.asBool`. Every one of the 166 files and 3139 tests of `npx vitest run packages/translate` passes. The probe `oneBack` then fails in Lean: `Application type mismatch` / `Type mismatch`, status 1.
+    - **MB:** a boolean literal mapped to `asNum`. It survives `translate/test/unknown-inspection.test.ts` and `expr.test.ts`.
+- baseline-only: n/a (no full gate: the outcome is not approve).
+- Findings (checklist):
+  - [ ] **F6 (new translator branches without a test).** The number-literal and boolean-literal arms of the `lit` case in `unknownExtractor` are reachable. Examples: `const isOne = (v: unknown): v is 1 => typeof v === "number" && v === 1; export const oneBack = (v: unknown): number => (isOne(v) ? v : 0)`, and the same with `v is true`.
+    - No test pins them: MA and MB survive, and MA yields ill-typed Lean. That is the F1 class, where one declaration breaks its module's build.
+    - Fix:
+      - Add `oneBack` (`v is 1`) and `tBack` (`v is true`) to `packages/front/test/fixtures/unknown-inspection/input.ts`.
+      - Add them to the front positive list and to the front "typed at that kind" test, as `{ k: "lit", value: 1 }` and `{ k: "lit", value: true }`.
+      - Add them to the translate `RESULTS` (`num`, `bool`) and `ROWS`, over `VALUES` plus `1` and `true`, so MA and MB are killed by "every row agrees with Node".
+  - [ ] **F7 (front/translator disagreement, the F4 class).** A read narrowed by a user predicate to a union of primitives or literals is front-extracted, then refused by the translator. Examples: `const isSN = (v: unknown): v is string | number => typeof v === "string" || typeof v === "number"; export const snBack = (v: unknown): string | number => (isSN(v) ? v : 0)`, and `v is "a" | "b"`. Both are refused TSL-E512 (`opaque type → StringOrNumber has no conversion`).
+    - This is sound, and E512 is a registered code. But the front end reports the declaration as extracted, and spec 008's E101 row says such a read is admitted "at the narrowed kind".
+    - Fix, either way:
+      - (a) refuse it at the front end with TSL-E101, naming the use: a read narrowed to a union the carrier does not extract by one constructor;
+      - (b) or keep the translator refusal, add a negative row that pins the TSL-E512 outcome, and list it as a deviation.
+    - (a) is preferred, because it keeps the refusal at the use, like F1.
+- Next: fix F6 and F7 with tests. The next review repeats steps 1–4 for the new diff, MA, MB and an F7 mutation, then the pre-merge gate (merge train).
