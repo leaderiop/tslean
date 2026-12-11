@@ -138,7 +138,8 @@ function spanOfFirst(_s: TsirStmt): SourceSpan {
   return { file: "", start: 0, end: 0, line: 1, column: 1 }
 }
 
-/** Is `e` a nil constant (`undefined` or `null`)? */
+/** Is `e` a nil: an operand typed `undefined` or `null`, a constant or not (a parameter typed `null`, `const NIL = null`,
+ * a read narrowed to a nil)? The translator emits every such comparison as a nil test (`nilOperandKind`, review F9). */
 function isNil(e: TsirExpr): boolean {
   return e.type.k === "undef" || e.type.k === "null"
 }

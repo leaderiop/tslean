@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: in-progress
+status: review
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -618,3 +618,51 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
     - Fix: add a positive row with `v !== null` and a positive row with `v !== undefined` on a union-narrowed read. For example: `export const snNotNull = (v: unknown): boolean => (isStrOrNum(v) ? v !== null : false)`.
     - Put the rows in `input.ts`, the front positive list, the read-type test, and the translate `RESULTS`/`ROWS`, so R8 is killed in front and checked against Node in Lean.
 - Next: fix F9 and F10 with tests. The next review repeats steps 1–4 for the new diff, R8, an F9 mutation and the F8 mutations R1–R7, then the pre-merge gate (merge train). On a rebase, R4 has `qadi.json` as its regenerated file; re-check `JsonHazard.ts#rebuildJson` if the nil test changes.
+
+### 2026-12-11T23:34Z · wf47-impl-T-P0-45 · in-progress → review
+- Did: fixed F9 and F10 of wf47-rev-T-P0-45 round 4. Every edit is inside `touches`, so no scope amendment was needed. The branch is still on `main` `1b677a36`, so no rebase was needed.
+  - **F9, fix (b), generalised.** In the translator's `eq` case (`packages/translate/src/expr.ts`), the new `nilOperandKind` replaces `nilConstKind` as the nil test of an operand. An operand is a nil when it is a nil constant, as before, or when its TSIR type is `null` or `undefined`, whatever its form. That covers a parameter typed `null`, `const NIL = null`, and a read narrowed to a nil. The existing nil machinery then applies unchanged:
+    - against the carrier: `TsLean.Unknown.isNull` / `isUndef`;
+    - against an option: `.isNone`, or statically false when the option's absent value is the other nil;
+    - two nils: statically `null === undefined`.
+    Both operands' bindings are kept in source order; only the nil side's `Unit` term is dropped.
+    - `void` is deliberately not a nil: a `() => void` slot may hold a function that returns a value.
+    - Why (b) and not (a): the front end's type-based test is right, because a value of type `null` can only be `null`. Only the translator was narrower.
+    - The generalisation also fixes a bug that predates this task and is the same F9 class: `(o: string | undefined, u: undefined) => o === u` extracted on `main` and emitted `o == u` (Option against Unit, ill-typed). `(n: null, u: undefined) => n === u` would have compared `() == ()`, which is true where JavaScript says false. Both are now rows. It is a deviation in scope only, inside `packages/translate/src/**`.
+    - The `isNil` doc in `unknown-uses.ts` now says what it tests: a nil-typed operand, constant or not. Its code is unchanged.
+  - **F10:** new positive rows `snNotNull` (`v !== null`) and `snNotUndef` (`v !== undefined`) on a `string | number`-narrowed read.
+  - **Rows added:**
+    - `input.ts`, F9: `nullParam`, `nullParamFirst` (the nil on the left), `undefParam` (`!==`), `nullConst`, `nullVarPlain`, `optCmp`, `nullVar` (F8 union-narrowed), `optUndefParam`, `optUndefParamFirst` and `nilPair`.
+    - Front: all 12 rows are in the "is extracted" list. `snNotNull`, `snNotUndef` and `nullVar` are in the read-type test, where every read of `v` is the carrier.
+    - Translate: all are in `RESULTS`/`ROWS` and checked against Node in real Lean. The F9 rows run over all of `VALUES`, with `w ∈ {null, undefined, "a", 1}` and `o ∈ {undefined, "a"}`. `optUndefParam*` runs over `o ∈ {undefined, "a", ""}`.
+    - The emission test pins `nullParam` → `return (TsLean.Unknown.isNull v)`, `undefParam` → `return (!(TsLean.Unknown.isUndef v))` and `optUndefParam` → `return (o).isNone`.
+- Acceptance (re-run for this diff):
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts packages/translate/test/unknown-inspection.test.ts` → exit 0: 88 passed (front 85, translate 3, with real Lean).
+  - `npx vitest run tests/check-fixture-types.test.ts tests/vitest-projects.test.ts` → 13 passed.
+  - Spec checks (`check-registries && check-links && check-ccr`) → exit 0. No spec file changed.
+  - `pnpm check` exits 0: deferred to §9 step 5.
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → exit 0: 650 valid, and the only warnings are the 2 trackers that are stale on a branch.
+- Pre-review gate:
+  - Whole suites:
+    - `npx vitest run packages/front` → 127 files, 7921 passed.
+    - `packages/translate` → 166 files, 3139 passed.
+    - `packages/drt` → 14 files, 381 passed.
+    - `packages/tsir` → 31 files, 1952 passed.
+    - `packages/cli` → 31 files, 878 passed.
+  - Check-steps, one at a time with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, all ok: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus and 88-census-generality-fresh.
+  - Nothing generated moves: goldens, Lean corpus, digest and both censuses are unchanged. No corpus declaration compares with a non-constant nil. qadi `JsonHazard.ts#rebuildJson` is unaffected, because the front end did not change.
+- Implementer mutations → killing test (translate `unknown-inspection.test.ts` unless named):
+  - MA, the typed-nil arm off (`nilOperandKind` = `nilConstKind`, which is `main`'s behaviour) → "emitted on the carrier" and "every row agrees with Node" (Lean fails to elaborate).
+  - MB, a `null`-typed operand read as `undefined` → both tests.
+  - MC, the `undefined` arm dropped → both tests.
+  - MD, the `null` arm dropped → both tests.
+  - ME, an `undefined`-typed operand read as `null` → both tests.
+  - Reviewer R8 (front `inspectionOperand`: `!==` dropped from the operator test) → now killed by front `snNotNull is extracted`, `snNotUndef is extracted` and the read-type test.
+  - Superseded: an earlier draft added a separate unknown-only branch. Its l-side `isUnknownType` guard survived, and the `o === u` probe showed that the existing translator was ill-typed there too. That led to the generalisation above, which has no unknown-specific guard left to mutate.
+- Baseline-only: not applicable (no full check; §7).
+- Flakes: none. Load was between 3 and 12.
+- Deviations: the F9 fix also covers non-`unknown` comparisons with a nil-typed operand (an option against `undefined`, `null` against `undefined`), which were ill-typed or wrong on `main`. That is the same `eq` code path. (1) to (6) of the first entry still stand.
+- Next: the reviewer repeats steps 1–4 for this diff, MA, R8 and the F8 mutations R1–R7, then the pre-merge gate (merge train).

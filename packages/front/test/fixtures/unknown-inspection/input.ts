@@ -136,3 +136,35 @@ export const numListKind = (v: unknown): string => (isNumList(v) ? typeof v : "n
 const isDateList = (v: unknown): v is Date[] => Array.isArray(v)
 
 export const dateListKind = (v: unknown): string => (isDateList(v) ? typeof v : "none")
+
+// `!==` of a value narrowed to a union of kinds against `null` / `undefined` is an inspection too (review F10).
+export const snNotNull = (v: unknown): boolean => (isStrOrNum(v) ? v !== null : false)
+
+export const snNotUndef = (v: unknown): boolean => (isStrOrNum(v) ? v !== undefined : true)
+
+// `===` / `!==` of the carrier against an operand that is not a nil constant but whose TYPE is `null` / `undefined`
+// (review F9): a parameter typed `null` or `undefined`, a constant bound to `null`, an `unknown` or optional read
+// narrowed to a nil, on either side. That operand holds its one nil value, so the comparison is a nil test.
+export const nullParam = (v: unknown, n: null): boolean => v === n
+
+export const nullParamFirst = (v: unknown, n: null): boolean => n !== v
+
+export const undefParam = (v: unknown, u: undefined): boolean => v !== u
+
+const NIL = null
+
+export const nullConst = (v: unknown): boolean => v === NIL
+
+export const nullVarPlain = (v: unknown, w: unknown): boolean => (w === null ? v === w : false)
+
+export const optCmp = (v: unknown, o: string | undefined): boolean => (o === undefined ? v === o : false)
+
+export const nullVar = (v: unknown, w: unknown): boolean => (isStrOrNum(v) && w === null ? v === w : false)
+
+// The same comparison of a value that is not the carrier keeps its own emission (an option's `isNone`).
+export const optUndefParam = (o: string | undefined, u: undefined): boolean => o === u
+
+export const optUndefParamFirst = (o: string | undefined, u: undefined): boolean => u !== o
+
+// Two operands typed `null` and `undefined`: different values, whatever their form (`null === undefined` is false).
+export const nilPair = (n: null, u: undefined): boolean => n === u

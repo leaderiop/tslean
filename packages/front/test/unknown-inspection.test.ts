@@ -57,7 +57,8 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     "isPlainObject", "isObject", "lengthOf", "containsValue", "isPlainRecord", "getByPathAt", "getByPath", "exceedsJsonDepthRec",
     "exceedsJsonDepth", "isMissing", "numberOr", "flagOf", "keysOf", "hasKey", "kindOf", "nullBack", "undefBack", "litBack",
     "oneBack", "tBack", "strOrNumLen", "strOrNull", "isStrOrNum", "snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snFound", "snOrNull",
-    "isNumList", "numListKind", "isDateList", "dateListKind",
+    "isNumList", "numListKind", "isDateList", "dateListKind", "snNotNull", "snNotUndef", "nullParam", "nullParamFirst", "undefParam",
+    "nullConst", "nullVarPlain", "optCmp", "nullVar", "optUndefParam", "optUndefParamFirst", "nilPair",
   ])("%s is extracted", async (name) => {
     expect(outcomeOf(await extracted(), "input.ts", name)).toEqual({ status: "extracted", codes: [] })
   })
@@ -108,7 +109,7 @@ describe("an inspected `unknown` value is accepted (T-P0-45)", () => {
     expect(reads("strOrNumLen")).toEqual([UNKNOWN_TYPE, UNKNOWN_TYPE, UNKNOWN_TYPE, { k: "str" }, { k: "num" }])
     // `v === null` inside `string | null` is a nil test on the carrier.
     expect(reads("strOrNull")).toEqual([UNKNOWN_TYPE, UNKNOWN_TYPE, UNKNOWN_TYPE, { k: "str" }])
-    for (const name of ["snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snOrNull", "numListKind", "dateListKind"]) {
+    for (const name of ["snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snOrNull", "numListKind", "dateListKind", "snNotNull", "snNotUndef", "nullVar"]) {
       expect(reads(name).every((t) => isUnknownType(t as never)), name).toBe(true)
     }
   })

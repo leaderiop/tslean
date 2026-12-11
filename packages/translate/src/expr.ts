@@ -510,10 +510,11 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
       // "null"`; the front-end refuses a type that holds both, TSL-E123). A
       // comparison with a nil constant is therefore `isNone` only when the
       // constant is the option's own absent value; against the other one it is
-      // statically false (`null === undefined`).
-      const nilOf = (side: TsirExpr): NilKind | undefined => nilConstKind(side)
-      const lNil = nilOf(expr.l)
-      const rNil = nilOf(expr.r)
+      // statically false (`null === undefined`). An operand typed `null` or
+      // `undefined` is that nil too, whatever its form (T-P0-45, review F9):
+      // only its bindings are kept, in source order.
+      const lNil = nilOperandKind(expr.l)
+      const rNil = nilOperandKind(expr.r)
       // Comparing a (possibly narrowed-typed) local with a nil constant: test
       // the Lean option itself instead of unwrapping it first.
       const rawSide = (side: TsirExpr): Emission =>
@@ -1775,6 +1776,13 @@ function nilConstKind(expr: TsirExpr): NilKind | undefined {
   if (expr.k === "libConst" && builtinConstant(expr.model)?.value === "undefined") return "undef"
   if (expr.k === "lit" && expr.value === null) return "null"
   return undefined
+}
+
+/** The nil an operand of `===` always is: a nil constant, or an operand whose type is `null` or `undefined` (a parameter
+ * typed `null`, `const NIL = null`, a read narrowed to a nil; T-P0-45 review F9). `void` is not one: a `() => void`
+ * slot may hold a function that returns a value. */
+function nilOperandKind(expr: TsirExpr): NilKind | undefined {
+  return nilConstKind(expr) ?? (expr.type.k === "null" ? "null" : expr.type.k === "undef" ? "undef" : undefined)
 }
 
 /** The absent value of the Lean `Option` an expression has (its own option

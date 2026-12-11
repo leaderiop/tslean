@@ -51,6 +51,18 @@ const RESULTS: Readonly<Record<string, Result>> = {
   snOrNull: "unknown",
   numListKind: "str",
   dateListKind: "str",
+  snNotNull: "bool",
+  snNotUndef: "bool",
+  nullParam: "bool",
+  nullParamFirst: "bool",
+  undefParam: "bool",
+  nullConst: "bool",
+  nullVarPlain: "bool",
+  optCmp: "bool",
+  nullVar: "bool",
+  optUndefParam: "bool",
+  optUndefParamFirst: "bool",
+  nilPair: "bool",
 }
 
 class Point {
@@ -95,6 +107,21 @@ const ROWS: readonly Row[] = [
   // Inspections of a value narrowed to a union of kinds or to a typed array (review F8): `typeof`, `=== null` /
   // `=== undefined`, `Array.isArray`, a pass to an `unknown` parameter and a return at `unknown` read the carrier.
   ...VALUES.flatMap((v) => ["strOrNumLen", "strOrNull", "snKind", "snParen", "snUndef", "snIsArray", "snPlain", "snOrNull", "numListKind", "dateListKind"].map((fn) => ({ fn, args: [v] }))),
+  // `!==` of a union-narrowed read against `null` / `undefined` (review F10).
+  ...VALUES.flatMap((v) => ["snNotNull", "snNotUndef"].map((fn) => ({ fn, args: [v] }))),
+  // The carrier against an operand typed `null` / `undefined` that is not a nil constant (review F9): a parameter, a
+  // constant bound to `null`, an `unknown` or optional read narrowed to a nil, on either side of `===` / `!==`.
+  ...VALUES.flatMap((v) => [
+    { fn: "nullParam", args: [v, null] },
+    { fn: "nullParamFirst", args: [v, null] },
+    { fn: "undefParam", args: [v, undefined] },
+    { fn: "nullConst", args: [v] },
+    ...[null, undefined, "a", 1].flatMap((w) => [{ fn: "nullVarPlain", args: [v, w] }, { fn: "nullVar", args: [v, w] }]),
+    ...[undefined, "a"].map((o) => ({ fn: "optCmp", args: [v, o] })),
+  ]),
+  // The same comparison of an option (not the carrier) with a parameter typed `undefined` is the option's `isNone`.
+  ...[undefined, "a", ""].flatMap((o) => ["optUndefParam", "optUndefParamFirst"].map((fn) => ({ fn, args: [o, undefined] }))),
+  { fn: "nilPair", args: [null, undefined] },
   ...[[1, "a"], [Number.NaN], [-0], []].flatMap((xs) => [1, "a", Number.NaN, 0, "1", null].map((n) => ({ fn: "snFound", args: [xs, n] }))),
   ...[null, "a", 1].map((xs) => ({ fn: "snFound", args: [xs, 1] })),
   // `includes` (SameValueZero): NaN finds NaN, -0 finds 0, a string never finds a number; two objects need identity.
@@ -138,8 +165,12 @@ function resultTerm(kind: Result, v: unknown): string {
 
 /** A row's arguments as Lean terms: an `unknown` position is the carrier, a number a `JsNum`, a string a `JsString`. */
 function argTerm(fn: string, k: number, v: unknown): string {
+  if (fn === "nilPair") return "()"
   if ((fn === "numberOr" || fn === "exceedsJsonDepth") && k === 1) return leanNum(v as number)
   if ((fn === "hasKey" || fn === "getByPath") && k === 1) return leanStr(v as string)
+  // A parameter typed `null` / `undefined` is `Unit`; a `string | undefined` one an `Option JsString`.
+  if ((fn === "nullParam" || fn === "nullParamFirst" || fn === "undefParam" || fn.startsWith("optUndefParam")) && k === 1) return "()"
+  if ((fn === "optCmp" && k === 1) || (fn.startsWith("optUndefParam") && k === 0)) return v === undefined ? "none" : `(some ${leanStr(v as string)})`
   return leanUnknown(v)
 }
 
@@ -163,6 +194,11 @@ describe("inspected `unknown` values agree with Node in the real Lean compiler (
     // Reads narrowed to `null` / `undefined` / a literal string are extracted from the carrier, never assumed.
     expect(emitted).toContain("(TsLean.Unknown.asNull v).getDM")
     expect(emitted).toContain("(TsLean.Unknown.asUndef v).getDM")
+    // A comparison of the carrier (or of an option) with an operand typed `null` / `undefined` is its nil test, never a
+    // comparison with `Unit` (review F9).
+    expect(emitted).toContain("def nullParam {ε : Type} (v : TsLean.Unknown) (n : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (TsLean.Unknown.isNull v)")
+    expect(emitted).toContain("def undefParam {ε : Type} (v : TsLean.Unknown) (u : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (!(TsLean.Unknown.isUndef v))")
+    expect(emitted).toContain("def optUndefParam {ε : Type} (o : (Option TsLean.JsString)) (u : Unit) : TsLean.JsResult ε Bool :=\n  do\n    return (o).isNone")
     // No translated function takes the DRT wire value (the module's own codecs, indented, do).
     expect(emitted).not.toMatch(/^def [^\n]*\([a-zA-Z]+ : TsLean\.TslValue\)/m)
   })
