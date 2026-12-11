@@ -3,9 +3,9 @@ id: T-P2-89
 title: "Translate Stryker raise, expr.ts slice s07: `thunkList` … `stringPart` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf44-impl-T-P2-89
+claimed_at: 2026-12-11T02:56:58Z
 size: M
 priority: normal
 depends_on: [T-P2-72, T-P2-95]
