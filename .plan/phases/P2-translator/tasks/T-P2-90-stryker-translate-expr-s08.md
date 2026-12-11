@@ -3,9 +3,9 @@ id: T-P2-90
 title: "Translate Stryker raise, expr.ts slice s08: `assertNoNestedOption` … before `typeTestDecision` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf44-impl-T-P2-90
+claimed_at: 2026-12-11T02:57:04Z
 size: M
 priority: normal
 depends_on: [T-P2-72, T-P2-95]
