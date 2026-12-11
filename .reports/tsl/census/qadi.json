@@ -149,7 +149,7 @@
         {
           "decl": "v:packages/core/src/AuthSubject.ts#fromRoles",
           "codes": [
-            "TSL-E118"
+            "TSL-E106"
           ]
         },
         {
@@ -3981,7 +3981,7 @@
         {
           "decl": "v:packages/core/src/Role.ts#flattenPermissions",
           "codes": [
-            "TSL-E118"
+            "TSL-E110"
           ]
         },
         {
@@ -3993,19 +3993,19 @@
         {
           "decl": "v:packages/core/src/Role.ts#permissionProvenance",
           "codes": [
-            "TSL-E118"
+            "TSL-E116"
           ]
         },
         {
           "decl": "v:packages/core/src/Role.ts#flattenAll",
           "codes": [
-            "TSL-E118"
+            "TSL-E110"
           ]
         },
         {
           "decl": "v:packages/core/src/Role.ts#roleNames",
           "codes": [
-            "TSL-E118"
+            "TSL-E313"
           ]
         },
         {
@@ -4878,15 +4878,11 @@
       },
       {
         "code": "TSL-E106",
-        "count": 45
+        "count": 46
       },
       {
         "code": "TSL-E251",
         "count": 16
-      },
-      {
-        "code": "TSL-E118",
-        "count": 15
       },
       {
         "code": "TSL-E214",
@@ -4901,6 +4897,10 @@
         "count": 13
       },
       {
+        "code": "TSL-E118",
+        "count": 10
+      },
+      {
         "code": "TSL-E103",
         "count": 9
       },
@@ -4913,16 +4913,16 @@
         "count": 7
       },
       {
+        "code": "TSL-E313",
+        "count": 7
+      },
+      {
         "code": "TSL-E403",
         "count": 7
       },
       {
-        "code": "TSL-E313",
-        "count": 6
-      },
-      {
         "code": "TSL-E116",
-        "count": 5
+        "count": 6
       },
       {
         "code": "TSL-E244",
@@ -4930,6 +4930,10 @@
       },
       {
         "code": "TSL-E107",
+        "count": 4
+      },
+      {
+        "code": "TSL-E110",
         "count": 4
       },
       {
@@ -4943,10 +4947,6 @@
       {
         "code": "TSL-E111",
         "count": 3
-      },
-      {
-        "code": "TSL-E110",
-        "count": 2
       },
       {
         "code": "TSL-E115",
@@ -5013,8 +5013,8 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E103",
+          "TSL-E106",
           "TSL-E108",
-          "TSL-E118",
           "TSL-E213"
         ]
       },
@@ -5577,9 +5577,10 @@
         "newExtracted": 0,
         "newRefusedCodes": [
           "TSL-E110",
-          "TSL-E118",
+          "TSL-E116",
           "TSL-E122",
-          "TSL-E251"
+          "TSL-E251",
+          "TSL-E313"
         ]
       },
       {

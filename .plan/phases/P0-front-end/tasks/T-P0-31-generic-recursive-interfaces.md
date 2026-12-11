@@ -28,6 +28,7 @@ touches:
   - ".reports/tsl/drt/pr.json"
   - "packages/cli/test/golden/corpus.report.digest.json"
   - ".reports/tsl/verify/report.json"
+  - ".reports/tsl/census/qadi.json"
 kpis: [TSL-S2]
 adrs: [ADR-EL-005]
 evidence: []
