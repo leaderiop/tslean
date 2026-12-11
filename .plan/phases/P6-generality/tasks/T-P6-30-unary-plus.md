@@ -3,7 +3,7 @@ id: T-P6-30
 title: "Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P6-30
 claimed_at: 2026-12-11T09:12:31Z
 size: S
@@ -36,7 +36,7 @@ ccr: CCR-EL-291
 
 # T-P6-30 — Unary `+` on string and number
 
-> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-18](T-P6-18-es-global-functions.md) (it defines the ToNumber model of `Number(x)` on a primitive; this task reuses it, one construct, one model)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of `@std/semver` (D-13 §5): `TSL-E214` on unary `+` (SyntaxKind 39 in the pinned checker), 9 declarations.
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -131,3 +131,11 @@ ccr: CCR-EL-291
   - [ ] **F1 — the operand-refusal guard has no test (R4 survives, and it is observable).** Without `if (isDiagnostic(operand)) return operand` in the `PlusToken` branch of `lowerPrefixUnary` (`packages/front/src/lower/expr.ts`), every `+e` whose operand is itself refused crashes the lowering: `+~n`, `+/a/.source`, `+(delete o.a)` become `TSL-E241` "The lowering failed on this declaration: … Cannot read properties of undefined (reading 'code')" at the declaration, instead of the operand's own refusal (`TSL-E214` "bitwise not" at 1:48, `TSL-E208` at 2:38, `TSL-E214` SyntaxKind 221 at 3:54, as on the branch). Add a fixture row (e.g. `export const plusBitNot = (n: number): number => +~n` and one with a different code, e.g. a regex literal operand) to `packages/front/test/fixtures/unary-plus/input.ts` and assert in `unary-plus.test.ts` that each is refused with the operand's own code, located at the operand, reported once, and not `TSL-E241`. Re-run the R4 mutation and record its killing test (§7 implementer mutations).
   - [ ] Re-run the pre-review gate for `packages/front` after the fixture change (and `71-census-freshness` / `88` are unaffected, but state it).
 - Not run: the pre-merge gate (§9 step 5), since the outcome is changes requested.
+
+### 2026-12-11T11:06Z · wf43-impl-T-P6-30 · in-progress → review
+- Did (F1): two fixture rows in `packages/front/test/fixtures/unary-plus/input.ts` whose operand is refused by its own lowering: `plusBitNot = (n) => +~n` (line 32) and `plusRegexSource = () => +/a/.source` (line 33). New test in `packages/front/test/unary-plus.test.ts`, "an operand refused by its own lowering keeps that refusal, located at the operand, reported once (never TSL-E241)": outcomes `TSL-E214` / `TSL-E208`; diagnostics from line 30 on are exactly `[TSL-E214, 32, 51, width 2, "…: bitwise not"]` and `[TSL-E208, 33, 47, width 3, "…: regular expression literal"]` (at the operand, not at the `+`); no `TSL-E241` anywhere in the program. The two existing refusal tests now filter their lines (≤ 23, 27–28) so the new rows do not leak into their counts. `expr.ts` unchanged.
+- Mutation R4 (drop `if (isDiagnostic(operand)) return operand` in the `PlusToken` branch of `lowerPrefixUnary`), run against front unary-plus, switch-negative-label, numeric-literal-range → killed by `unary-plus` "an operand refused by its own lowering keeps that refusal… (never TSL-E241)" (1 failed / 30 passed); source restored, `git diff` on `expr.ts` empty.
+- [x] F1 fixed. [x] pre-review gate re-run.
+- Pre-review gate: `npx vitest run packages/front` → exit 0, 124 files, 7790 passed (was 7789, +1). `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 71-census-freshness` → exit 0; `… --step 88-census-generality-fresh` → exit 0 (unaffected: the fixture is not in a census corpus). Translate untouched by this fix (no re-run). `npx vitest run tests/check-fixture-types.test.ts` → 6 passed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (645 tasks valid, 1 warning: stale tracker, by design on a branch); `node scripts/tsl-census.mjs --corpus generality --check` → 0.
+- `pnpm check` exits 0: deferred to §9 step 5. Load 6–8 throughout, no flakes.

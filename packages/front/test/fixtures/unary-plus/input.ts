@@ -26,3 +26,8 @@ export const plusOptional = (s: string | undefined): number => +s
 
 export const plusParsed = (s: string): number => +JSON.parse(s)
 export const plusUnknown = (s: string): number => +(s as unknown)
+
+// --- refused inside the operand: the operand's own refusal, located at the operand, reported once -------------------
+
+export const plusBitNot = (n: number): number => +~n
+export const plusRegexSource = (): number => +/a/.source

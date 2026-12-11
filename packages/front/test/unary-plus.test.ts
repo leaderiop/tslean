@@ -81,7 +81,7 @@ describe("unary `+` lowers to the ToNumber model of `Number(x)` (T-P6-30)", () =
       plusUnion: { line: 22, column: 58, detail: "unary `+` on a union of primitive members: its conversion depends on the kind of value it holds; narrow it to one kind with `typeof` first" },
       plusOptional: { line: 23, column: 64, detail: "unary `+`: a `Number` argument that is not a number, a string or a boolean" },
     }
-    const diagnostics = program.diagnostics.filter((d) => d.span.file === REL && d.code === "TSL-E214")
+    const diagnostics = program.diagnostics.filter((d) => d.span.file === REL && d.code === "TSL-E214" && d.span.line <= 23)
     for (const [name, { line, column, detail }] of Object.entries(refused)) {
       expect(outcomes.find((o) => o.decl === decl(name)), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
       const found = diagnostics.filter((d) => d.span.line === line)
@@ -95,11 +95,25 @@ describe("unary `+` lowers to the ToNumber model of `Number(x)` (T-P6-30)", () =
     const { program, outcomes } = await extracted()
     expect(outcomes.find((o) => o.decl === decl("plusParsed"))).toMatchObject({ status: "refused", codes: ["TSL-E100"] })
     expect(outcomes.find((o) => o.decl === decl("plusUnknown"))).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
-    const found = program.diagnostics.filter((d) => d.span.file === REL && d.span.line >= 27)
+    const found = program.diagnostics.filter((d) => d.span.file === REL && d.span.line >= 27 && d.span.line <= 28)
     expect(found.map((d) => [d.code, d.span.line, d.span.column])).toEqual([
       ["TSL-E100", 27, 51],
       ["TSL-E101", 28, 58],
     ])
+  })
+
+  it("an operand refused by its own lowering keeps that refusal, located at the operand, reported once (never TSL-E241)", async () => {
+    const { program, outcomes } = await extracted()
+    // `+~n`: the operand `~n` is refused TSL-E214 "bitwise not"; `+/a/.source`: the regex literal is refused TSL-E208.
+    // The `+` adds no refusal of its own and does not judge a refused operand's (absent) type.
+    expect(outcomes.find((o) => o.decl === decl("plusBitNot"))).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
+    expect(outcomes.find((o) => o.decl === decl("plusRegexSource"))).toMatchObject({ status: "refused", codes: ["TSL-E208"] })
+    const found = program.diagnostics.filter((d) => d.span.file === REL && d.span.line >= 30)
+    expect(found.map((d) => [d.code, d.span.line, d.span.column, d.span.end - d.span.start, d.message])).toEqual([
+      ["TSL-E214", 32, 51, 2, "This expression form is outside the verified subset: bitwise not"],
+      ["TSL-E208", 33, 47, 3, "Regular expressions are outside the verified subset: regular expression literal"],
+    ])
+    expect(program.diagnostics.filter((d) => d.code === "TSL-E241")).toEqual([])
   })
 
   it("a bigint operand (TS2736; `+1n` throws a TypeError) is refused TSL-E214 by the lowering itself", async () => {
