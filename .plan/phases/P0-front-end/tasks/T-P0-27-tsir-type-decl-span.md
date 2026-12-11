@@ -18,6 +18,14 @@ touches:
   - "packages/front/src/types.ts"
   - "packages/tsir/src/version.ts"
   - "packages/cli/test/golden/corpus.report.digest.json"
+  - "packages/translate/src/translation.ts"
+  - "packages/cli/src/corpus.ts"
+  - "packages/translate/test/mutation-names-sourcemap.test.ts"
+  - "packages/translate/test/constant-line-sites.test.ts"
+  - "packages/translate/test/program.test.ts"
+  - "packages/cli/test/cast-assumption-report.test.ts"
+  - "packages/cli/test/cross-module-ref.test.ts"
+  - "packages/cli/test/support/drt-post-state-program.ts"
   - "packages/front/test/**"
   - "packages/translate/src/sourcemap.ts"
   - "packages/translate/test/sourcemap.test.ts"
@@ -98,3 +106,6 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
 - Reserves CCR-EL-293 (EL-COMP-005 and EL-COMP-004 change).
 - Touches amended: `packages/front/src/types.ts` (the type mapper is this file; the listed `packages/front/src/types/**` matches nothing), `packages/tsir/src/version.ts` (a new key on `TsirTypeDecl` is a TSIR spelling change, `tsir/0.10`, like every additive change since `tsir/0.1`; the version module is the only place that spells a version), `packages/cli/test/golden/corpus.report.digest.json` (PROTOCOL §8 R3: the task changes TSIR goldens, an input of the corpus verify report).
 - V10: `T-TRK-15` (front/test specs tests), `T-BLT-22` (effect-adapter goldens under `packages/tsir/test/fixtures/effect-adapter/`, which the front regenerates with type spans, and `form-migration.test.ts`) and `T-BLT-EXIT` (`packages/tsir/test/fixtures/mutation-catalogue/**`) now depend on in-flight T-P0-27, as check-plan requires.
+
+### 2026-12-11T16:33Z · wf43-impl-T-P0-27 · in-progress (plan amendment, PROTOCOL §6.3)
+- Touches amended (8 paths). The deliverable "sourcemap.ts uses the TSIR span for types and drops the manifest `typeSpans` side channel" reaches past `sourcemap.ts`: the type's TSIR span travels on its translation outcome like a function's (`packages/translate/src/translation.ts`, one key on the type outcome), `FrontFacts` loses `typeSpans`, so its one production caller (`packages/cli/src/corpus.ts`, `leanCorpusTranslation`, which now takes `Pick<GoldenManifest, "refused">`) and the tests that pass `{ refused: [], typeSpans: [] }` literals (`packages/translate/test/{mutation-names-sourcemap,constant-line-sites,program}.test.ts`, `packages/cli/test/{cast-assumption-report,cross-module-ref}.test.ts`, `packages/cli/test/support/drt-post-state-program.ts`) change by that key only (`mutation-names-sourcemap.test.ts` also restates the type rules). The manifest's `typeSpans` stay (TSL-C3 reads them, `tsl-c3.ts`).
