@@ -3,9 +3,9 @@ id: T-P2-98
 title: "Timeout re-confirmation inside the attestation: time-based Timeouts re-run through the seeded primitive at load ≤ 24, timeoutFactor ×2"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf45-impl-T-P2-98
+claimed_at: "2026-12-11T11:14:01Z"
 size: M
 priority: normal
 depends_on: [T-P2-96]
