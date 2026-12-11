@@ -301,10 +301,10 @@ type UnionDecl = Extract<TsirTypeDecl, { readonly k: "union" }>
  * the same canonical shape): a narrowing converts nothing (the one conversion point is `emitExpr`, D-02), so a variant
  * record of another Lean type (a member discriminated by `_tag` in one union and by `kind` in the other: each record
  * keeps the other's discriminant) is refused (TSL-E500), never emitted as a projection Lean rejects. */
-function variantNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): { readonly tag: TsirTag; readonly asFn: string } | undefined {
+function variantNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): VariantNarrowing | undefined {
   const decls = declsOf(ctx)
   const own = variantOf(useType, decls)
-  if (own === undefined) return undefined
+  if (own === undefined) return classNarrowing(declared, useType, ctx)
   const tag = own.union.tagField === declared.tagField ? own.tag : heldTag(useType, declared.tagField, decls)
   const variant = tag === undefined ? undefined : declared.variants.find((v) => v.tag === tag)
   if (variant === undefined) return undefined
@@ -313,6 +313,38 @@ function variantNarrowing(declared: UnionDecl, useType: TsirType, ctx: Declarati
     refuse("TSL-E500", `a value of the union \`${declared.name}\` narrowed to its \`${String(variant.tag)}\` member has no emission: the member is typed at a variant record of the union \`${own.union.name}\` (a member shared by both unions), which is not the same Lean type as \`${declared.name}\`'s own variant record`)
   }
   return { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag) }
+}
+
+/** How a union value narrowed to one variant is read: through the union's `tsAs_<tag>`, then, when the checker typed the
+ * narrowed value at a record that is not the variant record (`asRecord`, `classNarrowing`), rebuilt as that record. */
+interface VariantNarrowing {
+  readonly tag: TsirTag
+  readonly asFn: string
+  readonly asRecord?: { readonly decl: Extract<TsirTypeDecl, { readonly k: "record" }>; readonly tagField: string }
+}
+
+/** T-P2-54: a union of Effect data classes (`type Booms = Plain | Other`, `Plain extends Data.TaggedError("Boom")<{ n }>`)
+ * narrowed by its tag (`switch (e._tag) { case "Boom": … }`, `e._tag === "Boom" ? … : …`) is typed by the checker at the
+ * CLASS record (`Plain`: the tag field `_tag: "Boom"` and the data fields), not at the union's variant record
+ * (`BoomsBoom`: the data fields; the constructor carries the tag). The value is still the union's: it is narrowed through
+ * the variant of the tag the record holds, and rebuilt as the record the checker typed it at, so a field read, the tag
+ * read, a call that takes the class and a conversion back to the union all see the record they expect (a projection on
+ * the union, `e.n` on `Union_Booms`, did not elaborate). Only a record that holds `declared`'s tag field as one of its
+ * tags and otherwise has exactly that variant's fields (names, optionality and Lean types) is rebuilt: it is the same
+ * value with its tag spelled out; anything else is no narrowing of `declared` (`undefined`). */
+function classNarrowing(declared: UnionDecl, useType: TsirType, ctx: DeclarationScope): VariantNarrowing | undefined {
+  const decls = declsOf(ctx)
+  const record = useType.k === "ref" ? decls.get(useType.decl) : undefined
+  if (record?.k !== "record") return undefined
+  const tag = heldTag(useType, declared.tagField, decls)
+  const variant = tag === undefined ? undefined : declared.variants.find((v) => v.tag === tag)
+  const variantRecord = variant === undefined ? undefined : decls.get(variant.record)
+  if (variant === undefined || variantRecord?.k !== "record") return undefined
+  const data = record.fields.filter((f) => f.name !== declared.tagField)
+  const same = (a: (typeof data)[number], b: (typeof data)[number]): boolean => a.optional === b.optional && tyOf(a.type, ctx) === tyOf(b.type, ctx)
+  if (data.length !== variantRecord.fields.length) return undefined
+  if (!data.every((f) => variantRecord.fields.some((g) => g.name === f.name && same(f, g)))) return undefined
+  return { tag: variant.tag, asFn: asFnName(ctx.lean, declared, variant.tag), asRecord: { decl: record, tagField: declared.tagField } }
 }
 
 /** The tag literal (string or boolean) the record type `type` holds in its required field `tagField`, if any. */
@@ -335,9 +367,16 @@ function sameShape(a: string, b: string | undefined, ctx: DeclarationScope): boo
 
 /** `read` (a value of a union) narrowed to the variant `narrowing` names, after `before`: bound through the union's
  * `tsAs_<tag>`, a wrong narrowing a model failure, never a wrong value. */
-function narrowedVariant(name: string, read: string, narrowing: { readonly tag: TsirTag; readonly asFn: string }, before: readonly string[], ctx: DeclarationScope): Emission {
+function narrowedVariant(name: string, read: string, narrowing: VariantNarrowing, before: readonly string[], ctx: DeclarationScope): Emission {
   const bound = bindMonadic(`${name}_${variantName(narrowing.tag)}`, `(${narrowing.asFn} ${read}).getDM (${NARROW_FAIL})`, ctx)
-  return { bindings: [...before, bound.binding], doc: ident(bound.name) }
+  const as = narrowing.asRecord
+  if (as === undefined) return { bindings: [...before, bound.binding], doc: ident(bound.name) }
+  // The record the checker typed the narrowed value at (`classNarrowing`): the variant's fields, and the tag it holds.
+  const fields = as.decl.fields.map((f) => ({
+    name: projName(f.name),
+    value: f.name === as.tagField ? tagTerm(narrowing.tag) : `${bound.name}.${projName(f.name)}`,
+  }))
+  return { bindings: [...before, bound.binding], doc: raw(recordTerm(fields, tyOf({ k: "ref", decl: as.decl.id }, ctx))) }
 }
 
 /** `let x ← if <test> then do … else do …` as relative-indented lines. */
