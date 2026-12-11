@@ -3,9 +3,9 @@ id: T-P6-19
 title: "Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf43-impl-T-P6-19
+claimed_at: 2026-12-11T00:24:40Z
 size: M
 priority: normal
 depends_on: [T-P6-02]
@@ -24,7 +24,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-287
 ---
 
 # T-P6-19 — Destructuring `const`/`let` declarations lower to one binding per name through a single evaluation of the initializer
