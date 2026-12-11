@@ -372,6 +372,11 @@ class TypeMapCaches {
     for (const id of this.#recordsByShape.get(signature) ?? []) yield this.decls.get(id)!
   }
 
+  /** The ids of the registered unions that have `record` as a variant. */
+  unionsWithVariant(record: string): Iterable<string> {
+    return this.#variantTags.get(record)?.keys() ?? []
+  }
+
   /** The tag fields of the registered unions that have `record` as a variant. */
   variantTagFields(record: string): ReadonlySet<string> {
     const unions = this.#variantTags.get(record)
@@ -438,7 +443,8 @@ export function declarations(ctx: TypeMapContext): ReadonlyMap<string, TsirTypeD
 }
 
 /** The span of the registered declaration `id` (T-P0-27, EL-COMP-005 §2): the top-level statement of a named type, and
- * for a synthesized one the earliest site in the module's source the mapper synthesized it at ({@link noteDeclSite}).
+ * for a synthesized one the earliest site in the module's source at which the mapper mapped a type to it, registering it
+ * or re-using it ({@link noteDeclSite}, {@link noteReusedSites}).
  * Undefined for an id the mapper has not registered, or one it met only at nodes of other files. */
 export function declarationSpan(ctx: TypeMapContext, id: string): SourceSpan | undefined {
   return caches(ctx).decls.has(id) ? caches(ctx).sites.get(id)?.span : undefined
@@ -462,8 +468,9 @@ export function registerDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): vo
 }
 
 /** Records `at` as a site of the declaration `id` (T-P0-27). A named declaration's own top-level statement
- * (`statement`) is its site for good. Any other site (where the mapper synthesizes the declaration: an inline object
- * type, a literal union, a variant member, a generic instantiation) is kept when it is the earliest in source order of
+ * (`statement`) is its site for good. Any other site (where the mapper maps a type to a synthesized declaration: an
+ * inline object type, a literal union, a variant member, a generic instantiation, registered there or re-used,
+ * {@link noteReusedSites}) is kept when it is the earliest in source order of
  * those met so far (the smaller start, then the smaller end), so the order the mapper happens to visit types in does
  * not decide which one a declaration reports. A node of another file is no site: a declaration of this module is
  * reported in its own file (EL-COMP-005 §2). Journaled like `decls`: a rollback forgets the sites it undoes. */
@@ -477,6 +484,53 @@ function noteDeclSite(ctx: TypeMapContext, id: string, at: Node, statement = fal
   const end = at.getEnd()
   if (!statement && known !== undefined && (known.span.start < start || (known.span.start === start && known.span.end <= end))) return
   sites.set(id, { span: spanOf(at, ctx.sourceFile, ctx.repoRoot), statement })
+}
+
+/** True when `decl` is not synthesized: a type the module's own source declares by name (an interface, enum, class or
+ * union alias, pinned at its statement; the collection reads only top-level statements, so every pinned declaration
+ * has such a name), or a variant record of such a union (spanned at its member type node). */
+function isNamedDeclaration(ctx: TypeMapContext, decl: TsirTypeDecl): boolean {
+  const declared = declaredTypeNames(ctx.sourceFile)
+  if (declared.has(decl.name)) return true
+  if (decl.k !== "record") return false
+  for (const union of caches(ctx).unionsWithVariant(decl.id)) {
+    const name = caches(ctx).decls.get(union)?.name
+    if (name !== undefined && declared.has(name)) return true
+  }
+  return false
+}
+
+/** Notes `at` as a site of every synthesized declaration that `type` reaches (T-P0-27): the ref itself and, through it,
+ * every synthesized declaration its content refers to, stopping at a named one, as a fresh mapping of the type at `at`
+ * notes them. A path of the mapper that answers a type with an already-registered declaration (the instances cache, an
+ * unnamed union met again, an alias expansion) calls it, so the earliest site never depends on which site the mapper
+ * met first. Every declaration of the mapper is its own module's (the collection reads that file only); a ref to a
+ * built-in (`lib:`) has no declaration here and is skipped. */
+function noteReusedSites(ctx: TypeMapContext, type: TsirType, at: Node): void {
+  const seen = new Set<string>()
+  const visitDecl = (id: string): void => {
+    if (seen.has(id)) return
+    seen.add(id)
+    const decl = caches(ctx).decls.get(id)
+    if (decl === undefined || isNamedDeclaration(ctx, decl)) return
+    noteDeclSite(ctx, id, at)
+    if (decl.k === "union") for (const variant of decl.variants) visitDecl(variant.record)
+    else visitValue(decl)
+  }
+  const visitValue = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) visitValue(item)
+      return
+    }
+    if (typeof value !== "object" || value === null) return
+    const node = value as { readonly k?: unknown; readonly decl?: unknown }
+    if (node.k === "ref" && typeof node.decl === "string") {
+      visitDecl(node.decl)
+      return
+    }
+    for (const item of Object.values(value)) visitValue(item)
+  }
+  visitValue(type)
 }
 
 /** Registers `decl` (a new declaration, or a re-mapping of one with the same id) and notes `at` as its site. */
@@ -1578,7 +1632,10 @@ export function mapType(
   // or a parameter `T` read beside `type x`/`type T` took the alias.
   if (referenceName !== "" && namesAType(adapter, at)) {
     const aliased = caches(ctx).aliases.get(referenceName)
-    if (aliased !== undefined) return aliased
+    if (aliased !== undefined) {
+      if (!isDiagnostic(aliased)) noteReusedSites(ctx, aliased, at)
+      return aliased
+    }
   }
 
   // The checker gives an error type the `any` bit too: both refuse as `any` (ADR-EL-006 clause (d)), naming the origin.
@@ -2084,7 +2141,13 @@ function mapDiscriminatedUnion(
           // Its members are that union's members from now on (T-P2-82): a value of the inline union narrowed to one is
           // the named union's variant, not that of an earlier union of the same member shape.
           registerMemberUnion(ctx, members, named)
-          return { k: "ref", decl: named }
+          const ref: TsirType = { k: "ref", decl: named }
+          // A synthesized union met again (the same unnamed union at a second site) is noted here as at its first
+          // mapping, its variant records with it; a named union keeps its statement and its records their member nodes
+          // (T-P0-27). An unnamed union has no member nodes (only an alias target passes them, under its name), so `at`
+          // is every site of this mapping.
+          noteReusedSites(ctx, ref, at)
+          return ref
         }
       }
       const identity = unionIdentity(ctx, nameHint, name, tagField, variants, at)
@@ -2411,7 +2474,11 @@ function mapObject(
   const instance = genericInterfaceInstance(ctx, type)
   if (instance !== undefined) {
     const registered = caches(ctx).instances.get(handleId)
-    if (registered !== undefined) return { k: "ref", decl: registered }
+    if (registered !== undefined) {
+      const ref: TsirType = { k: "ref", decl: registered }
+      noteReusedSites(ctx, ref, at)
+      return ref
+    }
   }
   if (expanding.has(handleId)) {
     if (instance !== undefined) {
