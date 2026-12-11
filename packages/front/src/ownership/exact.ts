@@ -1,4 +1,4 @@
-import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirField, type TsirModule, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -1019,4 +1019,124 @@ export function analyzeExactness(
   reliances.sort((a, b) => a.decl.localeCompare(b.decl) || a.span.start - b.span.start || a.note.localeCompare(b.note))
 
   return { exactLocalsByFn, exactResults: [...shallowFns].sort() as DeclId[], violations, assumptions, reliances }
+}
+
+// ---------------------------------------------------------------------------
+// The own-key list of an exact module constant (T-P6-24, spec 007 §6)
+// ---------------------------------------------------------------------------
+
+/** Whether `key` is an array index (ECMA-262 §6.1.7: a canonical numeric string whose value is an integer in
+ * [0, 2³² − 2]). OrdinaryOwnPropertyKeys (§10.1.11.1) lists these first, in ascending numeric order. */
+export function isArrayIndexKey(key: string): boolean {
+  return /^(?:0|[1-9][0-9]*)$/.test(key) && Number(key) < 4294967295
+}
+
+/** The own property keys of an object created by a literal whose members define `keys` in source order, in the order
+ * `Object.keys` lists them (ECMA-262 OrdinaryOwnPropertyKeys): the array indices ascending, then the other strings in
+ * creation order. A key defined twice keeps its first position (a redefinition does not move it). */
+export function ownKeysInOrder(keys: readonly string[]): readonly string[] {
+  const unique = [...new Set(keys)]
+  const indices = unique.filter(isArrayIndexKey).sort((a, b) => Number(a) - Number(b))
+  return [...indices, ...unique.filter((key) => !isArrayIndexKey(key))]
+}
+
+type ExtCallExpr = Extract<TsirExpr, { readonly k: "extCall" }>
+
+/** The reflective reads of `Object` whose answer an exact module constant fixes: `keys`, `values`, `entries`. */
+const LISTED: ReadonlySet<string> = new Set(["keys", "values", "entries"])
+
+/** The list `Object.keys` / `values` / `entries` returns on the exact module constant `constant` (its value is an
+ * `object` literal, `exactConstants`), or undefined when the call is not one of them, or its result type is not the
+ * list the elements are built at (a `values` / `entries` element of another type than the field's would need a
+ * conversion). `keys` is the key strings, `values` the field reads `c.k`, `entries` the pairs `[k, c.k]`, in the order
+ * of `ownKeysInOrder` over the literal's members. */
+function listedReflection(call: ExtCallExpr, constant: TsirConst, decls: ReadonlyMap<string, TsirTypeDecl>): TsirExpr | undefined {
+  const builtin = builtinCallOf(call)
+  if (builtin === undefined || builtin.ref.owner !== "Object" || builtin.ref.placement !== "static" || !LISTED.has(builtin.ref.member)) return undefined
+  const target = call.args[0]
+  const value = constant.value
+  const record = recordOf(constant.type, decls)
+  if (call.args.length !== 1 || target?.k !== "var" || value.k !== "object" || record === undefined || call.type.k !== "array") return undefined
+  const keys = ownKeysInOrder(value.fields.map((f) => f.name))
+  const fields = new Map(record.fields.map((f) => [f.name, f] as const))
+  if (keys.length !== fields.size || keys.some((key) => fields.get(key)?.optional !== false)) return undefined
+  const span = call.span
+  const elem = call.type.elem
+  const str = (key: string): TsirExpr => ({ k: "lit", value: key, type: { k: "lit", value: key }, span })
+  const read = (key: string): TsirExpr => ({ k: "field", obj: { ...target }, name: key, optionalChain: false, type: fieldValueType(fields.get(key) as TsirField), span })
+  let items: readonly TsirExpr[]
+  switch (builtin.ref.member) {
+    case "keys":
+      if (elem.k !== "str") return undefined
+      items = keys.map(str)
+      break
+    case "values":
+      items = keys.map(read)
+      if (items.some((item) => !sameType(typeOf(item), elem))) return undefined
+      break
+    default:
+      if (elem.k !== "tuple" || elem.elems.length !== 2 || elem.elems[0]?.k !== "str" || keys.some((key) => !sameType(typeOf(read(key)), elem.elems[1]))) return undefined
+      items = keys.map((key): TsirExpr => ({ k: "array", items: [{ k: "item", value: str(key) }, { k: "item", value: read(key) }], type: elem, span }))
+  }
+  return { k: "array", items: items.map((item) => ({ k: "item" as const, value: item })), type: call.type, span }
+}
+
+/** `value` with every `Object.keys` / `values` / `entries` of an exact module constant replaced by its list
+ * (`listedReflection`); the same object when nothing below it changes. */
+function withListedReflection<T>(value: T, constants: ReadonlyMap<string, TsirConst>, decls: ReadonlyMap<string, TsirTypeDecl>): T {
+  if (value === null || typeof value !== "object") return value
+  if (Array.isArray(value)) {
+    const mapped = value.map((item) => withListedReflection(item, constants, decls))
+    return (mapped.some((item, i) => item !== value[i]) ? mapped : value) as T
+  }
+  const node = value as Record<string, unknown>
+  if (node["k"] === "extCall" && Array.isArray(node["args"])) {
+    const call = node as unknown as ExtCallExpr
+    const arg = call.args[0]
+    const constant = arg?.k === "var" ? constants.get(String(arg.ref)) : undefined
+    const listed = constant === undefined ? undefined : listedReflection(call, constant, decls)
+    if (listed !== undefined) return listed as T
+  }
+  let changed = false
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(node)) {
+    out[key] = withListedReflection(node[key], constants, decls)
+    if (out[key] !== node[key]) changed = true
+  }
+  return (changed ? out : value) as T
+}
+
+/** Lowers every `Object.keys` / `values` / `entries` of an exact module constant (`exactConstants`, shallow) to the
+ * list it returns, computed from the constant's literal (T-P6-24, spec 007 §6): the extraction runs this on the FINAL
+ * program, once the ownership and module-state refusals are in, so the constant is still in the program (its readers
+ * were refused with it otherwise) and the exactness judgement is the one R-Exact made. A built-in that no call uses any
+ * more leaves its module's externals. The read is otherwise an opaque external whose answer the model does not know.
+ * Mutates `program` (its `modules`), like `refuseAfterLowering`. */
+export function listExactConstantReflection(program: TsirProgram): void {
+  const functions = program.modules.flatMap((m) => m.functions)
+  const constants = program.modules.flatMap((m) => m.constants)
+  const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
+  const mutators = new Set(functions.filter((fn) => fn.effects.mutatesParams.length > 0).map((fn) => fn.id))
+  const exact = exactConstants(functions, constants, false, mutators, decls)
+  const table = new Map(constants.filter((c) => exact.has(c.id)).map((c) => [c.id as string, c] as const))
+  if (table.size === 0) return
+  ;(program as { modules: readonly TsirModule[] }).modules = program.modules.map((module) => {
+    const rewritten = withListedReflection({ functions: module.functions, constants: module.constants }, table, decls)
+    if (rewritten.functions === module.functions && rewritten.constants === module.constants) return module
+    const used = new Set<string>()
+    walkExternals([rewritten.functions, rewritten.constants], used)
+    return { ...module, functions: rewritten.functions, constants: rewritten.constants, externals: module.externals.filter((e) => used.has(e.id)) }
+  })
+}
+
+/** Every external id an `extCall` below `value` names. */
+function walkExternals(value: unknown, out: Set<string>): void {
+  if (value === null || typeof value !== "object") return
+  if (Array.isArray(value)) {
+    for (const item of value) walkExternals(item, out)
+    return
+  }
+  const node = value as Record<string, unknown>
+  if (node["k"] === "extCall" && typeof node["ext"] === "string") out.add(node["ext"])
+  for (const key of Object.keys(node)) walkExternals(node[key], out)
 }

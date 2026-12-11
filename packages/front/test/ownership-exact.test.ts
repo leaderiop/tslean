@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { analyzeExactness, missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
+import { analyzeExactness, listExactConstantReflection, missingOnWidening, nonRecordFlow } from "../src/ownership/exact.ts"
 import { BUILTIN_FLOW_FACTS } from "@ts-lean/tsir/builtins"
 import { extractProgram, type ExtractResult } from "../src/extract.ts"
 import { REALM_ASSUMPTIONS } from "../src/ownership/realm.ts"
@@ -1497,5 +1497,102 @@ describe("a flatMap callback result lands in the result element (T-FLOW-21)", ()
     const result = await enforcedResult()
     const message = result.exactnessFindings.find((f) => f.decl === `v:${REL}#fmArray`)?.message ?? ""
     expect(message).toBe("widening of a lambda expression to (Rule, number, Rule[]) => NotedRule[] reads `(result).[].note`, which the value's declared type does not have: an excess own key of the value would supply it (spec 007 R-Exact)")
+  })
+})
+
+/** T-P6-24 (spec 007 §6): a module constant whose value is an object literal, at its own type, with no `__proto__`
+ * member, which no body of the program that writes objects mentions (directly or through what it mentions), is an
+ * exact origin; `listExactConstantReflection` lists `Object.keys`/`values`/`entries` of it. */
+describe("exact module constants (T-P6-24)", () => {
+  const TABLE = "t:input.ts#Table"
+  const M = "v:input.ts#M"
+  const tableType = refTo(TABLE)
+  const table = recordDecl(TABLE, [["b", NUMBER], ["2", NUMBER], ["a", NUMBER]])
+  const varM: TsirExpr = { k: "var", ref: M as never, ...meta, type: tableType }
+  const literal = (fields: readonly string[] = ["b", "2", "a"]): TsirExpr =>
+    ({ k: "object", decl: TABLE, fields: fields.map((name, i) => ({ name, value: lit(i) })), ...meta, type: tableType }) as never
+  const reflect = (ext: string, arg: TsirExpr = varM, type: TsirType = { k: "array", elem: { k: "str" }, readonly: false }): TsirExpr =>
+    ({ k: "extCall", ext, args: [arg], ...meta, type }) as never
+  const KEYS = "x:es/ObjectConstructor#keys"
+  const ASSIGN = "x:es/ObjectConstructor#assign"
+  const keysM = reflect(KEYS)
+
+  /** A program with the reader `r` (returns `reader`), the constant `M` (value `value`, type `type`), and the extra functions. */
+  const program = (reader: TsirExpr, value: TsirExpr = literal(), extra: Parameters<typeof syntheticProgram>[0] = [], type: TsirType = tableType): TsirProgram => {
+    const base = withTypes(syntheticProgram([{ name: "r", body: [{ k: "return", value: reader } as never] }, ...extra]), [...hostRecords(), table])
+    const [module] = base.modules
+    const constant = { id: M, name: "M", exported: false, type, value, span: meta.span }
+    return { ...base, modules: [{ ...module!, constants: [constant] }] } as never
+  }
+  const codes = (p: TsirProgram): readonly string[] => analyzeExactness(p).violations.filter((v) => v.decl === "v:input.ts#r").map((v) => v.code)
+
+  it("Object.keys of an unwritten object-literal constant is exact", () => {
+    expect(codes(program(keysM))).toEqual([])
+  })
+
+  it("a constant built otherwise (a spread construction, an alias of another constant) is not", () => {
+    const spread = { k: "spreadMerge", sources: [{ k: "props", fields: [{ name: "b", value: lit(1) }, { name: "2", value: lit(2) }, { name: "a", value: lit(3) }] }], ...meta, type: tableType } as never
+    expect(codes(program(keysM, spread))).toEqual(["TSL-E305"])
+    expect(codes(program(keysM, { k: "var", ref: "v:input.ts#Other", ...meta, type: tableType } as never))).toEqual(["TSL-E305"])
+  })
+
+  it("a `__proto__` member, or a constant declared at another type than its literal's, is not", () => {
+    const PROTO = "t:input.ts#Proto"
+    const protoType = refTo(PROTO)
+    const protoValue = { k: "object", decl: PROTO, fields: [{ name: "b", value: lit(1) }, { name: "__proto__", value: lit(2) }], ...meta, type: protoType } as never
+    const protoProgram = program(reflect(KEYS, { ...varM, type: protoType }), protoValue, [], protoType)
+    const withProto = { ...protoProgram, modules: [{ ...protoProgram.modules[0]!, types: [...protoProgram.modules[0]!.types, recordDecl(PROTO, [["b", NUMBER], ["__proto__", NUMBER]])] }] } as TsirProgram
+    expect(codes(withProto)).toEqual(["TSL-E305"])
+    // The same program with an ordinary name in its place is exact: the name alone decides.
+    const plain = JSON.parse(JSON.stringify(withProto).replaceAll('"__proto__"', '"own"')) as TsirProgram
+    expect(codes(plain)).toEqual([])
+    expect(codes(program(keysM, literal(), [], refTo("t:input.ts#Rec")))).toEqual(["TSL-E305"])
+  })
+
+  it("a constant a writer mentions is not: directly, or through a function that returns it", () => {
+    const writes = (target: TsirExpr): TsirStmt => ({ k: "expr", expr: { k: "extCall", ext: ASSIGN, args: [target, { k: "var", ref: "l:w_x", ...meta }], ...meta } } as never)
+    expect(codes(program(keysM, literal(), [{ name: "w", params: [{ name: "x" }], body: [writes(varM)] }]))).toEqual(["TSL-E305"])
+    const getter = { name: "g", body: [{ k: "return", value: varM } as never] }
+    const viaGetter = { name: "w", params: [{ name: "x" }], body: [writes({ k: "call", callee: "v:input.ts#g", args: [], ...meta, type: tableType } as never)] }
+    expect(codes(program(keysM, literal(), [getter, viaGetter]))).toEqual(["TSL-E305"])
+    // A writer that never mentions it leaves it exact.
+    expect(codes(program(keysM, literal(), [{ name: "w", params: [{ name: "x" }], body: [writes({ k: "var", ref: "l:w_x", ...meta } as never)] }]))).toEqual([])
+  })
+
+  it("the deep reading (JSON.stringify) needs every nested value deeply exact: a nested call is not", () => {
+    const stringify = reflect("x:es/JSON#stringify", varM, { k: "str" })
+    expect(codes(program(stringify))).toEqual([])
+    const nestedCall = { ...(literal() as object), fields: [{ name: "b", value: { k: "call", callee: "v:input.ts#h", args: [], ...meta, type: tableType } }, { name: "2", value: lit(2) }, { name: "a", value: lit(3) }] } as never
+    expect(codes(program(stringify, nestedCall, [{ name: "h", body: [{ k: "return", value: literal() } as never] }]))).toEqual(["TSL-E305"])
+    expect(codes(program(keysM, nestedCall, [{ name: "h", body: [{ k: "return", value: literal() } as never] }]))).toEqual([])
+  })
+
+  it("listExactConstantReflection lists keys / values / entries in own-key order and drops the unused external", () => {
+    const strs: TsirType = { k: "array", elem: { k: "str" }, readonly: false }
+    const entry: TsirType = { k: "tuple", elems: [{ k: "str" }, NUMBER], readonly: false }
+    const read = (name: string) => ({ k: "field", obj: { ...varM }, name, optionalChain: false, ...meta, type: NUMBER })
+    const cases: readonly [TsirExpr, unknown][] = [
+      [reflect(KEYS, varM, strs), ["2", "b", "a"].map((key) => ({ k: "lit", value: key, type: { k: "lit", value: key }, span: meta.span }))],
+      [reflect("x:es/ObjectConstructor#values", varM, NUMBERS), ["2", "b", "a"].map(read)],
+      [reflect("x:es/ObjectConstructor#entries", varM, { k: "array", elem: entry, readonly: false }), ["2", "b", "a"].map((key) => ({ k: "array", items: [{ k: "item", value: { k: "lit", value: key, type: { k: "lit", value: key }, span: meta.span } }, { k: "item", value: read(key) }], type: entry, span: meta.span }))],
+    ]
+    for (const [reader, items] of cases) {
+      const p = program(reader)
+      const ext = (reader as { ext: string }).ext
+      ;(p.modules[0] as { externals: unknown[] }).externals = [{ id: ext }]
+      listExactConstantReflection(p)
+      const body = p.modules[0]!.functions.find((f) => f.name === "r")!.body
+      expect((body[0] as { value: unknown }).value).toEqual({ k: "array", items: (items as unknown[]).map((value) => ({ k: "item", value })), type: (reader as { type: unknown }).type, span: meta.span })
+      expect(p.modules[0]!.externals).toEqual([])
+    }
+  })
+
+  it("listExactConstantReflection leaves a read of a written constant, or one whose result type it would have to convert, alone", () => {
+    const written = program(keysM, literal(), [{ name: "w", params: [{ name: "x" }], body: [{ k: "expr", expr: { k: "extCall", ext: ASSIGN, args: [varM, { k: "var", ref: "l:w_x", ...meta }], ...meta } } as never] }])
+    listExactConstantReflection(written)
+    expect((written.modules[0]!.functions.find((f) => f.name === "r")!.body[0] as { value: TsirExpr }).value.k).toBe("extCall")
+    const widened = program(reflect("x:es/ObjectConstructor#values", varM, { k: "array", elem: { k: "option", some: NUMBER, none: "undef" }, readonly: false }))
+    listExactConstantReflection(widened)
+    expect((widened.modules[0]!.functions.find((f) => f.name === "r")!.body[0] as { value: TsirExpr }).value.k).toBe("extCall")
   })
 })

@@ -11,7 +11,7 @@ import { idModule, idName, pushAll } from "@ts-lean/tsir"
 import type { Assumption, DeclId, Diagnostic, SourceSpan, TsirProgram } from "@ts-lean/tsir"
 import type { LoadedProject } from "./project.ts"
 import { extractProgram as extractProgramInternal, refuseAfterLowering, refuseUnmodelledModuleState, type DeclarationOutcome as LoweredOutcome, type LateRefusal } from "./lower/module.ts"
-import { REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
+import { listExactConstantReflection, REALM_SIX, type ExactnessViolation, type RealmReliance } from "./ownership/exact.ts"
 import { attachOwnershipFacts, ownershipFindings } from "./ownership/integrate.ts"
 import { realmAssumptions } from "./ownership/realm.ts"
 import { asyncAssumptions } from "./adapters/async.ts"
@@ -167,6 +167,9 @@ export async function extractProgram(
         if (refuseUnmodelledModuleState(program, project, outcomes, options.repoRoot) === 0) break
       }
       exactnessFindings = [...exactness.values()].sort((a, b) => a.decl.localeCompare(b.decl) || a.message.localeCompare(b.message))
+      // `Object.keys`/`values`/`entries` of an exact module constant become the list they return, computed from its
+      // literal (T-P6-24): on the final program, so the constant and R-Exact's judgement of it are the ones that stand.
+      if (options.reportOwnershipOnly !== true) listExactConstantReflection(program)
       attachOwnershipFacts(program)
       resetTrustAssumptionIds()
       annotateTrust(program, project, options.repoRoot, policy, anyScans)

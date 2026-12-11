@@ -15,7 +15,7 @@ const operatorResMap = {
 const mixed = { b: 1, 2: 0, a: 1, 1: 0 }
 
 // Numeric names are their canonical strings (`0x10` is "16", `1_0` is "10"); "007" and 2^32 - 1 are not array indices.
-const spelled = { 0x10: "a", 1_0: "b", "007": "c", z: "d", 4294967295: "e", 4294967294: "f" } as const
+const spelled = { 0x10: "a", 1_0: "b", "007": "c", z: "d", 4294967295: "e", 4294967294: "f" }
 
 export function operators(n: number): string[] {
   return n > 0 ? Object.keys(operatorResMap) : []
