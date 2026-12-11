@@ -183,6 +183,8 @@ describe("decideReuse: keep, prune(testFiles) or cold", () => {
     expect(decide(C1)).toMatchObject({ kind: "keep" })
     // A plan-only commit changes no input: the hash is identical.
     expect(decide(commitOnto(root, C1, { ".plan/notes.md": "# changed\n" }))).toMatchObject({ kind: "keep" })
+    // The hash decides a resume, not the commit: a seed whose commit is gone (a rebase) still resumes at equal inputs.
+    expect(decide(C1, { ...sidecar, commit: "1".repeat(40) })).toMatchObject({ kind: "keep" })
   })
 
   it("an in-body-only edit keeps the seed", () => {
@@ -336,12 +338,15 @@ describe("prepareIncremental and the stryker.config option", () => {
   it("with uncommitted input changes runs cold, deletes the seed and leaves no sidecar", () => {
     writeSeed()
     writeFileSync(path.join(root, "packages/demo/test/support/scratch.ts"), "export {}\n")
+    // An untracked planning file is not an input: it alone would not make the tree dirty.
+    writeFileSync(path.join(root, ".plan/scratch.md"), "notes\n")
     try {
       expect(dirtyInputs(root)).toEqual(["packages/demo/test/support/scratch.ts"])
       expect(prepare()).toMatchObject({ kind: "cold" })
       expect([existsSync(seedFile()), existsSync(sidecarFile())]).toEqual([false, false])
     } finally {
       rmSync(path.join(root, "packages/demo/test/support/scratch.ts"))
+      rmSync(path.join(root, ".plan/scratch.md"))
     }
     expect(dirtyInputs(root)).toEqual([])
   })

@@ -93,17 +93,15 @@ function layoutOf(sourceFile, text) {
       const functions = node.arguments.filter((argument) => FUNCTION_KINDS.has(argument.kind))
       if (functions.length === 1 && functions[0].body?.kind === SyntaxKind.Block) {
         const body = functions[0].body
+        // The callee and the other arguments (a table, a title) stay outside text, searched no further.
         interiors.push([body.getStart(sourceFile) + 1, body.end - 1])
-        // The callee and the other arguments (a table, a title) are outside the body: search them too.
-        visit(node.expression)
-        for (const argument of node.arguments) if (argument !== functions[0]) visit(argument)
         return
       }
     }
     node.forEachChild(visit)
   }
+  // forEachChild visits in source order, so the interiors come sorted and never overlap.
   sourceFile.forEachChild(visit)
-  interiors.sort(([a], [b]) => a - b)
   const outside = []
   const bodies = []
   let at = 0
@@ -152,7 +150,8 @@ export function classifyChange(before, after, layouts) {
   if (before === after) return "same"
   const [old, now] = layouts ?? testLayouts([before, after])
   if (old.errors > 0 || now.errors > 0) return "outside"
-  if (old.bodies.length !== now.bodies.length || old.outside.length !== now.outside.length) return "outside"
+  // There is one more outside piece than bodies, so equal piece counts mean equal body counts.
+  if (old.outside.length !== now.outside.length) return "outside"
   if (old.outside.some((piece, index) => piece !== now.outside[index])) return "outside"
   for (const [index, body] of old.bodies.entries()) {
     if (body !== now.bodies[index] && (MOCK_CALL.test(body) || MOCK_CALL.test(now.bodies[index]))) return "outside"
