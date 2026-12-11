@@ -128,8 +128,8 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
   removal → "leaves main's ref … the worktree is removed" + "removes a worktree a killed run left behind"; busy branch →
   "a busy lock makes a run do nothing"; flaky-only kill, confirmed timeout, Hit-limit branches of `undetectedOf` → "ages and
   undetected mutants"; unit-file refusal → "parseUnit … refuses"; CLI command / status-packages / package-name refusals →
-  "parses run and status and refuses the rest"; state-dir env → "the state directory is outside the checkout". 28 mutants,
-  28 killed (2 first survived: tests added in 870fd328).
+  "parses run and status and refuses the rest"; state-dir env → "the state directory is outside the checkout". 27 mutants,
+  27 killed (2 first survived: tests added in 870fd328).
 - Regenerated artifacts: unchanged. Flakes: none.
 - Evidence: `mutation-ledger` 48a83d60 (the attestation above); runner log `~/.local/state/tsl-mutation-runner/runner.log`.
 - Deviations:
