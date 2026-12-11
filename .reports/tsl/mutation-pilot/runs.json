@@ -1,0 +1,230 @@
+{
+  "format": "tsl-mutation-pilot-runs/1",
+  "runs": [
+    {
+      "classes": {
+        "onlyStatic": 224
+      },
+      "concurrency": 4,
+      "cpuDryRunEstimated": true,
+      "cpuDryRunS": 474,
+      "cpuMutantPhaseS": 103619.6,
+      "cpuS": 104093.6,
+      "dryRun": "green",
+      "dryRunNetS": 476,
+      "dryRunS": 482,
+      "dryRunTests": 2947,
+      "executed": 224,
+      "extra": 0,
+      "file": "packages/translate/src/lean-tokens.ts",
+      "hybridDetected": 0,
+      "hybridsExecuted": 0,
+      "id": "phaseB-lean-tokens",
+      "ignoreStatic": false,
+      "load1": {
+        "max": 26.7,
+        "median": 9.6,
+        "min": 4.4,
+        "samples": 1044
+      },
+      "measuredOverModel": null,
+      "missing": 0,
+      "modelNetS": null,
+      "mutantPhaseWallS": 20856.9,
+      "perMutant": {
+        "cpuS": 462.6,
+        "wallS": 93.1,
+        "workerS": 372.4
+      },
+      "phase": "B",
+      "setupS": 3,
+      "statuses": {
+        "Killed": 9,
+        "Survived": 215
+      },
+      "targets": 224,
+      "wallS": 21341.9,
+      "what": "every only-static mutant of the file, ignoreStatic off (all tests, static activation, full reload)"
+    },
+    {
+      "classes": {
+        "hybrid": 80,
+        "runtime": 3
+      },
+      "concurrency": 4,
+      "cpuDryRunS": 465.9,
+      "cpuMutantPhaseS": 1183.7,
+      "cpuS": 1649.7,
+      "dryRun": "green",
+      "dryRunNetS": 408.3,
+      "dryRunS": 413,
+      "dryRunTests": 2947,
+      "executed": 83,
+      "extra": 0,
+      "file": "packages/translate/src/scope.ts",
+      "hybridDetected": 78,
+      "hybridsExecuted": 80,
+      "id": "phaseA-scope",
+      "ignoreStatic": true,
+      "load1": {
+        "max": 8.8,
+        "median": 6.9,
+        "min": 2.9,
+        "samples": 41
+      },
+      "measuredOverModel": 0.07,
+      "missing": 0,
+      "modelNetS": 20564,
+      "mutantPhaseWallS": 362.3,
+      "perMutant": {
+        "cpuS": 14.3,
+        "wallS": 4.4,
+        "workerS": 17.5
+      },
+      "phase": "A",
+      "setupS": 4,
+      "statuses": {
+        "Killed": 81,
+        "Survived": 2
+      },
+      "targets": 83,
+      "wallS": 779.3,
+      "what": "every mutant of the file, ignoreStatic on (the iterate profile)"
+    },
+    {
+      "classes": {
+        "hybrid": 78
+      },
+      "concurrency": 4,
+      "cpuDryRunS": 482.1,
+      "cpuMutantPhaseS": 2169.9,
+      "cpuS": 2652,
+      "dryRun": "green",
+      "dryRunNetS": 396.2,
+      "dryRunS": 400,
+      "dryRunTests": 2947,
+      "executed": 78,
+      "extra": 0,
+      "file": "packages/translate/src/scope.ts",
+      "hybridDetected": 77,
+      "hybridsExecuted": 78,
+      "id": "phaseC-scope",
+      "ignoreStatic": false,
+      "load1": {
+        "max": 11.3,
+        "median": 4.5,
+        "min": 1.8,
+        "samples": 52
+      },
+      "measuredOverModel": null,
+      "missing": 0,
+      "modelNetS": null,
+      "mutantPhaseWallS": 602.1,
+      "perMutant": {
+        "cpuS": 27.8,
+        "wallS": 7.7,
+        "workerS": 30.9
+      },
+      "phase": "C",
+      "setupS": 3,
+      "statuses": {
+        "Killed": 77,
+        "Survived": 1
+      },
+      "targets": 78,
+      "wallS": 1005.1,
+      "what": "every hybrid mutant Phase A reported Killed or Timeout, ignoreStatic off (all tests, static activation, full reload)"
+    },
+    {
+      "classes": {
+        "hybrid": 62,
+        "runtime": 54,
+        "uncovered": 4
+      },
+      "concurrency": 4,
+      "cpuDryRunS": 464.4,
+      "cpuMutantPhaseS": 5051.4,
+      "cpuS": 5515.8,
+      "dryRun": "green",
+      "dryRunNetS": 407.6,
+      "dryRunS": 412,
+      "dryRunTests": 2947,
+      "executed": 120,
+      "extra": 0,
+      "file": "translate (sample)",
+      "hybridDetected": 60,
+      "hybridsExecuted": 62,
+      "id": "phaseA-sample",
+      "ignoreStatic": true,
+      "load1": {
+        "max": 12,
+        "median": 7.6,
+        "min": 3.4,
+        "samples": 76
+      },
+      "measuredOverModel": 0.316,
+      "missing": 0,
+      "modelNetS": 13502.1,
+      "mutantPhaseWallS": 1066.2,
+      "perMutant": {
+        "cpuS": 42.1,
+        "wallS": 8.9,
+        "workerS": 35.5
+      },
+      "phase": "A",
+      "setupS": 3,
+      "statuses": {
+        "Killed": 110,
+        "NoCoverage": 4,
+        "Survived": 6
+      },
+      "targets": 120,
+      "wallS": 1481.2,
+      "what": "120 mutants drawn from all 14,686 iterate Run plans of translate (first 120 by sha256(\"T-P2-99\" + key)), ignoreStatic on"
+    },
+    {
+      "classes": {
+        "hybrid": 60
+      },
+      "concurrency": 4,
+      "cpuDryRunS": 510.5,
+      "cpuMutantPhaseS": 10371.6,
+      "cpuS": 10882.1,
+      "dryRun": "green",
+      "dryRunNetS": 420,
+      "dryRunS": 425,
+      "dryRunTests": 2947,
+      "executed": 60,
+      "extra": 0,
+      "file": "translate (sample)",
+      "hybridDetected": 59,
+      "hybridsExecuted": 60,
+      "id": "phaseC-sample",
+      "ignoreStatic": false,
+      "load1": {
+        "max": 25.5,
+        "median": 9.4,
+        "min": 4.7,
+        "samples": 136
+      },
+      "measuredOverModel": null,
+      "missing": 0,
+      "modelNetS": null,
+      "mutantPhaseWallS": 2246.2,
+      "perMutant": {
+        "cpuS": 172.9,
+        "wallS": 37.4,
+        "workerS": 149.7
+      },
+      "phase": "C",
+      "setupS": 3,
+      "statuses": {
+        "Killed": 59,
+        "Survived": 1
+      },
+      "targets": 60,
+      "wallS": 2674.2,
+      "what": "every hybrid of the Phase A sample that Phase A reported Killed or Timeout, ignoreStatic off"
+    }
+  ]
+}

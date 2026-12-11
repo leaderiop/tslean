@@ -1,0 +1,169 @@
+{
+  "dryRun": {
+    "netS": 407,
+    "tests": 2947
+  },
+  "files": {
+    "packages/translate/src/adapters/json.ts": {
+      "earlyResult": 23,
+      "modelNetS": 9659.3,
+      "run": 77
+    },
+    "packages/translate/src/backward-mode.ts": {
+      "earlyResult": 16,
+      "modelNetS": 28077.1,
+      "run": 320
+    },
+    "packages/translate/src/codec.ts": {
+      "earlyResult": 7,
+      "modelNetS": 96566,
+      "run": 527
+    },
+    "packages/translate/src/convert.ts": {
+      "earlyResult": 4,
+      "modelNetS": 113475.6,
+      "run": 1045
+    },
+    "packages/translate/src/expr.ts": {
+      "earlyResult": 23,
+      "modelNetS": 423517,
+      "run": 3240
+    },
+    "packages/translate/src/externals.ts": {
+      "earlyResult": 0,
+      "modelNetS": 15091.4,
+      "run": 156
+    },
+    "packages/translate/src/facade.ts": {
+      "earlyResult": 165,
+      "modelNetS": 19715.9,
+      "run": 247
+    },
+    "packages/translate/src/funs.ts": {
+      "earlyResult": 5,
+      "modelNetS": 101189.8,
+      "run": 671
+    },
+    "packages/translate/src/lean-names.ts": {
+      "earlyResult": 37,
+      "modelNetS": 109836.5,
+      "run": 361
+    },
+    "packages/translate/src/lean-tokens.ts": {
+      "earlyResult": 224,
+      "modelNetS": 0,
+      "run": 0
+    },
+    "packages/translate/src/leandoc.ts": {
+      "earlyResult": 12,
+      "modelNetS": 4926.3,
+      "run": 24
+    },
+    "packages/translate/src/library-args.ts": {
+      "earlyResult": 0,
+      "modelNetS": 719.7,
+      "run": 21
+    },
+    "packages/translate/src/loops.ts": {
+      "earlyResult": 0,
+      "modelNetS": 25490.5,
+      "run": 98
+    },
+    "packages/translate/src/model-run.ts": {
+      "earlyResult": 39,
+      "modelNetS": 30065.5,
+      "run": 3139
+    },
+    "packages/translate/src/names.ts": {
+      "earlyResult": 5,
+      "modelNetS": 63564.4,
+      "run": 260
+    },
+    "packages/translate/src/oracle.ts": {
+      "earlyResult": 1,
+      "modelNetS": 90685.5,
+      "run": 307
+    },
+    "packages/translate/src/print.ts": {
+      "earlyResult": 0,
+      "modelNetS": 98695.6,
+      "run": 402
+    },
+    "packages/translate/src/program.ts": {
+      "earlyResult": 32,
+      "modelNetS": 186799,
+      "run": 659
+    },
+    "packages/translate/src/refusal.ts": {
+      "earlyResult": 0,
+      "modelNetS": 1575.5,
+      "run": 12
+    },
+    "packages/translate/src/scope.ts": {
+      "earlyResult": 0,
+      "modelNetS": 20564,
+      "run": 83
+    },
+    "packages/translate/src/scoped-names.ts": {
+      "earlyResult": 1,
+      "modelNetS": 74002.6,
+      "run": 272
+    },
+    "packages/translate/src/shapes.ts": {
+      "earlyResult": 0,
+      "modelNetS": 47022.1,
+      "run": 204
+    },
+    "packages/translate/src/sourcemap.ts": {
+      "earlyResult": 1,
+      "modelNetS": 634.5,
+      "run": 377
+    },
+    "packages/translate/src/stmt.ts": {
+      "earlyResult": 15,
+      "modelNetS": 228100,
+      "run": 1318
+    },
+    "packages/translate/src/translation.ts": {
+      "earlyResult": 6,
+      "modelNetS": 64774.8,
+      "run": 245
+    },
+    "packages/translate/src/type-decls.ts": {
+      "earlyResult": 0,
+      "modelNetS": 37884.3,
+      "run": 279
+    },
+    "packages/translate/src/typeof-unions.ts": {
+      "earlyResult": 5,
+      "modelNetS": 7104.5,
+      "run": 86
+    },
+    "packages/translate/src/types.ts": {
+      "earlyResult": 8,
+      "modelNetS": 30771.8,
+      "run": 139
+    },
+    "packages/translate/src/unions.ts": {
+      "earlyResult": 33,
+      "modelNetS": 21790,
+      "run": 117
+    }
+  },
+  "format": "tsl-mutation-pilot-plan-model/1",
+  "ignoreStatic": true,
+  "targets": {
+    "phaseA-sample": {
+      "modelNetS": 13502.1,
+      "mutants": 120
+    },
+    "phaseA-scope": {
+      "modelNetS": 20564,
+      "mutants": 83
+    }
+  },
+  "totals": {
+    "modelNetS": 1952299.2,
+    "run": 14686
+  }
+}

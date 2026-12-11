@@ -1,0 +1,385 @@
+{
+  "assumptions": [
+    "Translate counts are measured at 8dcbb31b (counts-translate.json, plan-model.json); tsir and front counts come from INPUTS.",
+    "Profile table as committed today (IGNORE_STATIC = [translate]): tsir and front run without ignoreStatic, so their iterate run already activates every static and hybrid mutant fully; their Phases B and C are empty and the audit cycle is one full run. Translate is the only package with three phases.",
+    "Worker-seconds = mutant-phase wall time x concurrency (one worker = one Stryker test-runner slot); machine-hours = worker-seconds / 3600. CPU-hours are the cgroup CPU of the whole process tree (Stryker, runners, vitest, tsgo), measured per phase.",
+    "Translate Phase A: the uniform 120-mutant sample's measured worker-seconds per mutant times the 14,686 iterate Run plans (central); alternative: the sample's measured/model ratio times the plan's modelled net time (542 h).",
+    "Translate Phase B: the lean-tokens.ts per-mutant cost for all 662 only-static mutants (215 of its 224 survived and ran the whole suite; a killed static mutant still ran 342 to 2,600 of 2,619 tests). It is close to the full-suite cost, so it is an upper-side figure.",
+    "Translate Phase C: targets = translate hybrids x the share of hybrids Phase A detected (pooled scope.ts + sample). Central cost per target: the Phase C sample; low: scope.ts's Phase C; high: the Phase B per-mutant cost (every target runs the whole suite before it fails).",
+    "Front: no complete front mutation run exists (T-P2-102 Finding 1: the committed config could not finish a dry run before T-P2-103; 45 sandbox-failing tests still need the skip file). A static front mutant runs all front tests; its cost = front dry-run net x k, with k = translate's measured static per-mutant worker-seconds / translate's dry-run net (Phase B: survivor-like; Phase C sample: kill-early). T-P2-103 saw none of 80 static front mutants finish within 10 minutes at load 45, which is consistent with the high k.",
+    "Fixed cost per phase run = setup + dry run wall (measured per translate phase; front: T-P2-103 dry run; tsir: inside the measured run).",
+    "Load: wall time scales by f(L) = max(1, L / 32) at 1-minute load L (fair CPU share on 32 cores once the machine is oversubscribed). The pilot's runs were made at load 2 to 27 (median 4 to 10), where f = 1. This is a model, not a measurement at 20 to 70; memory, I/O and load-induced timeouts are not in it.",
+    "One runner slot runs the phases and packages one after another; nothing is sampled, dropped or skipped (D-15 Decision 13)."
+  ],
+  "cycle": {
+    "central": {
+      "machineH": 4961.9,
+      "perPackage": {
+        "front": {
+          "machineH": 4439,
+          "wallDaysAtLoad": {
+            "20": 46.25,
+            "30": 46.25,
+            "40": 57.82,
+            "50": 72.27,
+            "60": 86.73,
+            "70": 101.18
+          }
+        },
+        "translate": {
+          "machineH": 519.4,
+          "wallDaysAtLoad": {
+            "20": 5.43,
+            "30": 5.43,
+            "40": 6.78,
+            "50": 8.48,
+            "60": 10.17,
+            "70": 11.87
+          }
+        },
+        "tsir": {
+          "machineH": 3.4,
+          "wallDaysAtLoad": {
+            "20": 0.04,
+            "30": 0.04,
+            "40": 0.04,
+            "50": 0.06,
+            "60": 0.07,
+            "70": 0.08
+          }
+        }
+      },
+      "wallDaysAtLoad": {
+        "20": 51.72,
+        "30": 51.72,
+        "40": 64.65,
+        "50": 80.81,
+        "60": 96.97,
+        "70": 113.13
+      }
+    },
+    "high": {
+      "machineH": 5417.3,
+      "perPackage": {
+        "front": {
+          "machineH": 4439,
+          "wallDaysAtLoad": {
+            "20": 46.25,
+            "30": 46.25,
+            "40": 57.82,
+            "50": 72.27,
+            "60": 86.73,
+            "70": 101.18
+          }
+        },
+        "translate": {
+          "machineH": 974.9,
+          "wallDaysAtLoad": {
+            "20": 10.17,
+            "30": 10.17,
+            "40": 12.71,
+            "50": 15.89,
+            "60": 19.07,
+            "70": 22.25
+          }
+        },
+        "tsir": {
+          "machineH": 3.4,
+          "wallDaysAtLoad": {
+            "20": 0.04,
+            "30": 0.04,
+            "40": 0.04,
+            "50": 0.06,
+            "60": 0.07,
+            "70": 0.08
+          }
+        }
+      },
+      "wallDaysAtLoad": {
+        "20": 56.46,
+        "30": 56.46,
+        "40": 70.58,
+        "50": 88.22,
+        "60": 105.86,
+        "70": 123.51
+      }
+    },
+    "low": {
+      "machineH": 2232.4,
+      "perPackage": {
+        "front": {
+          "machineH": 2025.9,
+          "wallDaysAtLoad": {
+            "20": 21.12,
+            "30": 21.12,
+            "40": 26.4,
+            "50": 33,
+            "60": 39.6,
+            "70": 46.19
+          }
+        },
+        "translate": {
+          "machineH": 203.1,
+          "wallDaysAtLoad": {
+            "20": 2.13,
+            "30": 2.13,
+            "40": 2.66,
+            "50": 3.33,
+            "60": 3.99,
+            "70": 4.66
+          }
+        },
+        "tsir": {
+          "machineH": 3.4,
+          "wallDaysAtLoad": {
+            "20": 0.04,
+            "30": 0.04,
+            "40": 0.04,
+            "50": 0.06,
+            "60": 0.07,
+            "70": 0.08
+          }
+        }
+      },
+      "wallDaysAtLoad": {
+        "20": 23.28,
+        "30": 23.28,
+        "40": 29.11,
+        "50": 36.38,
+        "60": 43.66,
+        "70": 50.93
+      }
+    }
+  },
+  "fitsStalenessTarget": {
+    "central": {
+      "20": false,
+      "30": false,
+      "40": false,
+      "50": false,
+      "60": false,
+      "70": false
+    },
+    "high": {
+      "20": false,
+      "30": false,
+      "40": false,
+      "50": false,
+      "60": false,
+      "70": false
+    },
+    "low": {
+      "20": false,
+      "30": false,
+      "40": false,
+      "50": false,
+      "60": false,
+      "70": false
+    }
+  },
+  "format": "tsl-mutation-pilot-projection/1",
+  "hybridDetectedShare": 0.97,
+  "inputs": {
+    "cores": {
+      "source": "nproc on the shared machine (PROTOCOL §14)",
+      "value": 32
+    },
+    "frontDryRunNetS": {
+      "source": "T-P2-102 front dry run, 7,419 tests, net 882 s (isolated)",
+      "value": 882
+    },
+    "frontDryRunWallS": {
+      "source": "T-P2-103 front dry run under the committed shared config, 1,266 s at load 22 to 43",
+      "value": 1266
+    },
+    "frontMutants": {
+      "source": "T-P2-103 whole-package front plan",
+      "value": 26955
+    },
+    "frontNonStaticWorkerH": {
+      "source": "T-P2-102 row 8b (covering tests of the 3,830 non-static front mutants, survivor bound)",
+      "value": 6.5
+    },
+    "frontStatic": {
+      "source": "T-P2-103 whole-package front plan under the committed isolate:false config (static flag 23,125 of 26,955)",
+      "value": 23125
+    },
+    "slotConcurrency": {
+      "source": "stryker.config.mjs concurrency (TSL_STRYKER_CONCURRENCY default)",
+      "value": 4
+    },
+    "stalenessTargetDays": {
+      "source": "D-15 Decision 12 (target 7 days)",
+      "value": 7
+    },
+    "tsirFullRun": {
+      "load1": "26 to 45",
+      "mutants": 8098,
+      "source": "T-P2-111 cold full tsir run at c0e7fe51 ('Done in 51 minutes and 34 seconds', concurrency 4, ignoreStatic off)",
+      "wallS": 3094
+    }
+  },
+  "loadFactor": {
+    "20": 1,
+    "30": 1,
+    "40": 1.25,
+    "50": 1.56,
+    "60": 1.88,
+    "70": 2.19
+  },
+  "packages": {
+    "front": {
+      "A": {
+        "cpuH": {
+          "central": 5513.4,
+          "low": 2516.2
+        },
+        "k": {
+          "high": 0.78,
+          "low": 0.36
+        },
+        "machineH": {
+          "central": 4439,
+          "low": 2025.9
+        },
+        "mutants": 26955,
+        "wallDaysAtLoad": {
+          "central": {
+            "20": 46.25,
+            "30": 46.25,
+            "40": 57.82,
+            "50": 72.27,
+            "60": 86.73,
+            "70": 101.18
+          },
+          "low": {
+            "20": 21.12,
+            "30": 21.12,
+            "40": 26.4,
+            "50": 33,
+            "60": 39.6,
+            "70": 46.19
+          }
+        }
+      }
+    },
+    "translate": {
+      "A": {
+        "cpuH": {
+          "central": 171.5,
+          "low": 84.6,
+          "ratio": 203
+        },
+        "machineH": {
+          "central": 144.8,
+          "low": 71.4,
+          "ratio": 171.4
+        },
+        "mutants": 14686,
+        "wallDaysAtLoad": {
+          "central": {
+            "20": 1.51,
+            "30": 1.51,
+            "40": 1.89,
+            "50": 2.36,
+            "60": 2.84,
+            "70": 3.31
+          },
+          "low": {
+            "20": 0.75,
+            "30": 0.75,
+            "40": 0.94,
+            "50": 1.17,
+            "60": 1.4,
+            "70": 1.64
+          },
+          "ratio": {
+            "20": 1.79,
+            "30": 1.79,
+            "40": 2.24,
+            "50": 2.8,
+            "60": 3.36,
+            "70": 3.92
+          }
+        }
+      },
+      "B": {
+        "cpuH": {
+          "central": 85.1
+        },
+        "machineH": {
+          "central": 68.5
+        },
+        "mutants": 662,
+        "wallDaysAtLoad": {
+          "central": {
+            "20": 0.72,
+            "30": 0.72,
+            "40": 0.9,
+            "50": 1.12,
+            "60": 1.35,
+            "70": 1.57
+          }
+        }
+      },
+      "C": {
+        "cpuH": {
+          "central": 353.4,
+          "high": 879.1,
+          "low": 72.9
+        },
+        "machineH": {
+          "central": 306.1,
+          "high": 761.6,
+          "low": 63.2
+        },
+        "mutants": 7362,
+        "wallDaysAtLoad": {
+          "central": {
+            "20": 3.19,
+            "30": 3.19,
+            "40": 3.99,
+            "50": 4.99,
+            "60": 5.99,
+            "70": 6.99
+          },
+          "high": {
+            "20": 7.94,
+            "30": 7.94,
+            "40": 9.92,
+            "50": 12.4,
+            "60": 14.88,
+            "70": 17.36
+          },
+          "low": {
+            "20": 0.66,
+            "30": 0.66,
+            "40": 0.83,
+            "50": 1.04,
+            "60": 1.24,
+            "70": 1.45
+          }
+        }
+      }
+    },
+    "tsir": {
+      "A": {
+        "cpuH": {},
+        "machineH": {
+          "central": 3.4
+        },
+        "mutants": 8098,
+        "wallDaysAtLoad": {
+          "central": {
+            "20": 0.04,
+            "30": 0.04,
+            "40": 0.04,
+            "50": 0.06,
+            "60": 0.07,
+            "70": 0.08
+          }
+        }
+      }
+    }
+  }
+}

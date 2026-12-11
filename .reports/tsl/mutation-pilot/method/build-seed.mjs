@@ -40,8 +40,9 @@ for (const p of capture.plans) {
   if (seen.has(p.key)) throw new Error(`duplicate mutant key ${p.key}`)
   seen.add(p.key)
   const slot = (files[p.file] ??= { language: "typescript", source: readFileSync(p.file, "utf8"), mutants: [] })
-  const covering = p.coveredBy.map((id) => index.get(id)).filter((id) => id !== undefined)
-  if (covering.length !== p.coveredBy.length) throw new Error(`a covering test of ${p.key} is not a dry-run test`)
+  const covering = p.firstCovering === null ? [] : [index.get(p.firstCovering)]
+  if (covering[0] === undefined && covering.length === 1) throw new Error(`the covering test of ${p.key} is not a dry-run test`)
+  if ((p.covered > 0) !== (covering.length > 0)) throw new Error(`inconsistent coverage for ${p.key}`)
   const result = covering.length > 0 ? { status: "Killed", killedBy: [covering[0]], coveredBy: [covering[0]] } : { status: "Survived", coveredBy: [] }
   slot.mutants.push({ id: p.key, mutatorName: p.mutatorName, replacement: p.replacement, location: p.location, ...result })
   const c = (counts[p.file] ??= { total: 0, static: 0, hybrid: 0, onlyStatic: 0, runtime: 0, uncovered: 0 })

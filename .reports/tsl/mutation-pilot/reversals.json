@@ -1,0 +1,28 @@
+{
+  "format": "tsl-mutation-pilot-reversals/1",
+  "reversals": [
+    {
+      "key": "packages/translate/src/scope.ts:114:49-114:68 ConditionalExpression \"true\"",
+      "observed": [
+        {
+          "phaseA": "Killed",
+          "phaseAReason": "expected { …(6) } to deeply equal { …(6) }",
+          "phaseARun": "phaseA-scope",
+          "phaseC": "Survived",
+          "phaseCReason": null,
+          "phaseCRun": "phaseC-scope",
+          "phaseCTestsCompleted": 2357
+        },
+        {
+          "phaseA": "Killed",
+          "phaseAReason": "expected { …(6) } to deeply equal { …(6) }",
+          "phaseARun": "phaseA-sample",
+          "phaseC": "Survived",
+          "phaseCReason": null,
+          "phaseCRun": "phaseC-sample",
+          "phaseCTestsCompleted": 2357
+        }
+      ]
+    }
+  ]
+}

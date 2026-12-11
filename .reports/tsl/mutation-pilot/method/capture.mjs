@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Plan-only Stryker capture for the pilot (T-P2-99). Runs Stryker in-process over the pilot config at full translate
 // scope (TSL_STRYKER_MUTATE is dropped), with a reporter that copies the dry run's tests and the announced plan (key,
-// plan kind, static flag, covering test ids) and then empties the plan, so no mutant runs.
+// plan kind, static flag, covering-test count and first covering test id) and then empties the plan, so no mutant runs.
 //
 //   TSL_PILOT_IGNORE_STATIC=0 node capture.mjs <out.json>               cold: the coverage the seed is built from
 //   TSL_PILOT_IGNORE_STATIC=0 node capture.mjs <out.json> <seed.json>   seeded: what a seeded run with that seed would run
@@ -31,7 +31,7 @@ class CaptureReporter {
       const file = rel(mutant.fileName)
       const location = { start: schema(mutant.location.start), end: schema(mutant.location.end) }
       const key = `${file}:${location.start.line}:${location.start.column}-${location.end.line}:${location.end.column} ${mutant.mutatorName} ${JSON.stringify(mutant.replacement)}`
-      return { key, file, location, mutatorName: mutant.mutatorName, replacement: mutant.replacement, plan, static: mutant.static === true, coveredBy: mutant.coveredBy ?? [], status: mutant.status ?? null, netTime: netTime ?? null }
+      return { key, file, location, mutatorName: mutant.mutatorName, replacement: mutant.replacement, plan, static: mutant.static === true, covered: (mutant.coveredBy ?? []).length, firstCovering: mutant.coveredBy?.[0] ?? null, status: mutant.status ?? null, netTime: netTime ?? null }
     })
     event.mutantPlans.length = 0
   }

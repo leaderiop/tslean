@@ -1,0 +1,246 @@
+{
+  "files": {
+    "packages/translate/src/adapters/json.ts": {
+      "hybrid": 65,
+      "onlyStatic": 23,
+      "runtime": 11,
+      "static": 88,
+      "total": 100,
+      "uncovered": 1
+    },
+    "packages/translate/src/backward-mode.ts": {
+      "hybrid": 306,
+      "onlyStatic": 16,
+      "runtime": 10,
+      "static": 322,
+      "total": 336,
+      "uncovered": 4
+    },
+    "packages/translate/src/codec.ts": {
+      "hybrid": 382,
+      "onlyStatic": 7,
+      "runtime": 143,
+      "static": 389,
+      "total": 534,
+      "uncovered": 2
+    },
+    "packages/translate/src/convert.ts": {
+      "hybrid": 422,
+      "onlyStatic": 4,
+      "runtime": 616,
+      "static": 426,
+      "total": 1049,
+      "uncovered": 7
+    },
+    "packages/translate/src/expr.ts": {
+      "hybrid": 1667,
+      "onlyStatic": 23,
+      "runtime": 1568,
+      "static": 1690,
+      "total": 3263,
+      "uncovered": 5
+    },
+    "packages/translate/src/externals.ts": {
+      "hybrid": 27,
+      "onlyStatic": 0,
+      "runtime": 129,
+      "static": 27,
+      "total": 156,
+      "uncovered": 0
+    },
+    "packages/translate/src/facade.ts": {
+      "hybrid": 101,
+      "onlyStatic": 165,
+      "runtime": 145,
+      "static": 266,
+      "total": 412,
+      "uncovered": 1
+    },
+    "packages/translate/src/funs.ts": {
+      "hybrid": 305,
+      "onlyStatic": 5,
+      "runtime": 350,
+      "static": 310,
+      "total": 676,
+      "uncovered": 16
+    },
+    "packages/translate/src/lean-names.ts": {
+      "hybrid": 301,
+      "onlyStatic": 37,
+      "runtime": 58,
+      "static": 338,
+      "total": 398,
+      "uncovered": 2
+    },
+    "packages/translate/src/lean-tokens.ts": {
+      "hybrid": 0,
+      "onlyStatic": 224,
+      "runtime": 0,
+      "static": 224,
+      "total": 224,
+      "uncovered": 0
+    },
+    "packages/translate/src/leandoc.ts": {
+      "hybrid": 18,
+      "onlyStatic": 12,
+      "runtime": 6,
+      "static": 30,
+      "total": 36,
+      "uncovered": 0
+    },
+    "packages/translate/src/library-args.ts": {
+      "hybrid": 0,
+      "onlyStatic": 0,
+      "runtime": 21,
+      "static": 0,
+      "total": 21,
+      "uncovered": 0
+    },
+    "packages/translate/src/loops.ts": {
+      "hybrid": 85,
+      "onlyStatic": 0,
+      "runtime": 13,
+      "static": 85,
+      "total": 98,
+      "uncovered": 0
+    },
+    "packages/translate/src/model-run.ts": {
+      "hybrid": 703,
+      "onlyStatic": 39,
+      "runtime": 2408,
+      "static": 742,
+      "total": 3178,
+      "uncovered": 28
+    },
+    "packages/translate/src/names.ts": {
+      "hybrid": 189,
+      "onlyStatic": 5,
+      "runtime": 69,
+      "static": 194,
+      "total": 265,
+      "uncovered": 2
+    },
+    "packages/translate/src/oracle.ts": {
+      "hybrid": 287,
+      "onlyStatic": 1,
+      "runtime": 20,
+      "static": 288,
+      "total": 308,
+      "uncovered": 0
+    },
+    "packages/translate/src/print.ts": {
+      "hybrid": 264,
+      "onlyStatic": 0,
+      "runtime": 138,
+      "static": 264,
+      "total": 402,
+      "uncovered": 0
+    },
+    "packages/translate/src/program.ts": {
+      "hybrid": 525,
+      "onlyStatic": 32,
+      "runtime": 133,
+      "static": 557,
+      "total": 691,
+      "uncovered": 1
+    },
+    "packages/translate/src/refusal.ts": {
+      "hybrid": 9,
+      "onlyStatic": 0,
+      "runtime": 3,
+      "static": 9,
+      "total": 12,
+      "uncovered": 0
+    },
+    "packages/translate/src/scope.ts": {
+      "hybrid": 80,
+      "onlyStatic": 0,
+      "runtime": 3,
+      "static": 80,
+      "total": 83,
+      "uncovered": 0
+    },
+    "packages/translate/src/scoped-names.ts": {
+      "hybrid": 238,
+      "onlyStatic": 1,
+      "runtime": 33,
+      "static": 239,
+      "total": 273,
+      "uncovered": 1
+    },
+    "packages/translate/src/shapes.ts": {
+      "hybrid": 192,
+      "onlyStatic": 0,
+      "runtime": 12,
+      "static": 192,
+      "total": 204,
+      "uncovered": 0
+    },
+    "packages/translate/src/sourcemap.ts": {
+      "hybrid": 108,
+      "onlyStatic": 1,
+      "runtime": 266,
+      "static": 109,
+      "total": 378,
+      "uncovered": 3
+    },
+    "packages/translate/src/stmt.ts": {
+      "hybrid": 686,
+      "onlyStatic": 15,
+      "runtime": 593,
+      "static": 701,
+      "total": 1333,
+      "uncovered": 39
+    },
+    "packages/translate/src/translation.ts": {
+      "hybrid": 187,
+      "onlyStatic": 6,
+      "runtime": 58,
+      "static": 193,
+      "total": 251,
+      "uncovered": 0
+    },
+    "packages/translate/src/type-decls.ts": {
+      "hybrid": 186,
+      "onlyStatic": 0,
+      "runtime": 90,
+      "static": 186,
+      "total": 279,
+      "uncovered": 3
+    },
+    "packages/translate/src/typeof-unions.ts": {
+      "hybrid": 17,
+      "onlyStatic": 5,
+      "runtime": 68,
+      "static": 22,
+      "total": 91,
+      "uncovered": 1
+    },
+    "packages/translate/src/types.ts": {
+      "hybrid": 118,
+      "onlyStatic": 8,
+      "runtime": 21,
+      "static": 126,
+      "total": 147,
+      "uncovered": 0
+    },
+    "packages/translate/src/unions.ts": {
+      "hybrid": 107,
+      "onlyStatic": 33,
+      "runtime": 10,
+      "static": 140,
+      "total": 150,
+      "uncovered": 0
+    }
+  },
+  "format": "tsl-mutation-pilot-counts/1",
+  "tests": 2947,
+  "totals": {
+    "hybrid": 7575,
+    "onlyStatic": 662,
+    "runtime": 6995,
+    "static": 8237,
+    "total": 15348,
+    "uncovered": 116
+  }
+}
