@@ -3,7 +3,7 @@ id: T-P6-23
 title: "Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' | '>=' | …`) lowers to a match on the key (TSL-E214 today)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P6-23
 claimed_at: 2026-12-11T04:14:23Z
 size: S
@@ -27,7 +27,7 @@ ccr: CCR-EL-289
 
 # T-P6-23 — Element access on a `const` object literal with a key whose type is a union of its own keys
 
-> **Status:** `todo` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-02](T-P6-02-generality-census.md)
 > **Filed by:** wf17-plan-P6 (plan hygiene after T-P6-03a was blocked, PROTOCOL §10), from the end-to-end measurement of generality library A: `TSL-E214` *element access key on a record whose value is not fixed by the program's constants* (census rank 43: 1 declaration, compare-versions 1).
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md) (and `compare`, library A's operator API; not on the minimal path T-P6-03a depends on)
