@@ -22,6 +22,7 @@ import {
   filingRequests,
   isStrykerProcess,
   lockHolder,
+  main,
   parseArgs,
   parseUnit,
   requestDir,
@@ -136,10 +137,13 @@ beforeAll(async () => {
   outcomes.staleFail = await runner(day("2026-02-15"), boom)
   outcomes.staleAgain = await runner(day("2026-02-16"), boom)
 
-  // An ignoreStatic package is skipped before any Stryker stage.
+  // A worktree a killed run left behind is removed at the next start; an ignoreStatic package is skipped before any
+  // Stryker stage.
+  git(root, "worktree", "add", "--detach", path.join(stateDir, "worktrees", "left-by-a-killed-run"), C1)
   const coldBeforeStatic = calls.cold
   outcomes.static = await runner(day("2026-02-16"), { ignoresStatic: async (_: string, pkg: string) => (calls.ignoresStatic.push(pkg), true) })
   outcomes.staticCold = calls.cold - coldBeforeStatic
+  after.static = untouchable(root)
 }, 300_000)
 
 afterAll(() => {
@@ -178,6 +182,12 @@ describe("one run attests the pinned main into the ledger and writes nothing els
   it("skips a package already attested at its input hash, with no Stryker run", () => {
     expect(outcomes.again.results).toEqual([expect.objectContaining({ outcome: "skipped", reason: expect.stringMatching(/^already attested at input hash/) })])
     expect(outcomes.againCold).toBe(0)
+  })
+
+  it("removes a worktree a killed run left behind", () => {
+    expect(logs.filter((line) => line.includes("removed a worktree a killed run left"))).toEqual([expect.stringContaining("left-by-a-killed-run")])
+    expect(after.static.worktrees.split("\n").filter((line: string) => line.startsWith("worktree "))).toEqual([`worktree ${root}`])
+    expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
   })
 
   it("skips an ignoreStatic (iterate-profile) package before any Stryker stage", () => {
@@ -347,6 +357,16 @@ describe("the runner lock, the state directory, the CLI", () => {
     expect(() => parseArgs(["go"])).toThrow(/unknown command/)
     expect(() => parseArgs(["run", "--x", "1"])).toThrow(/unknown argument/)
     expect(() => parseArgs(["run", "--packages"])).toThrow(/needs a value/)
+  })
+
+  it("the CLI prints the status, and refuses a bad command with exit 2", async () => {
+    const out: string[] = []
+    const err: string[] = []
+    const io = { stdout: { write: (text: string) => out.push(text) }, stderr: { write: (text: string) => err.push(text) } }
+    expect(await main(["status", "--repo", root, "--state-dir", stateDir], io as Json)).toBe(0)
+    expect(out.join("")).toMatch(/^runner: idle\n/)
+    expect(await main(["bogus"], io as Json)).toBe(2)
+    expect(err.join("")).toMatch(/unknown command "bogus"\nusage: /)
   })
 
   it("ages and undetected mutants", () => {
