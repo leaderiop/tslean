@@ -3,7 +3,7 @@ id: T-P6-24
 title: "`Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 \"runtime key set is not provably the static type\" today)"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P6-24
 claimed_at: 2026-12-11T06:52:24Z
 size: S
