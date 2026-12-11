@@ -21,3 +21,8 @@ export const plusRecord = (o: Groups): number => +o
 export const plusArray = (xs: number[]): number => +xs
 export const plusUnion = (x: string | number): number => +x
 export const plusOptional = (s: string | undefined): number => +s
+
+// --- refused by the type mapper: an operand whose type has no TSIR form keeps the mapper's own refusal -----------------
+
+export const plusParsed = (s: string): number => +JSON.parse(s)
+export const plusUnknown = (s: string): number => +(s as unknown)

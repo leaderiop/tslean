@@ -81,7 +81,7 @@ describe("unary `+` lowers to the ToNumber model of `Number(x)` (T-P6-30)", () =
       plusUnion: { line: 22, column: 58, detail: "unary `+` on a union of primitive members: its conversion depends on the kind of value it holds; narrow it to one kind with `typeof` first" },
       plusOptional: { line: 23, column: 64, detail: "unary `+`: a `Number` argument that is not a number, a string or a boolean" },
     }
-    const diagnostics = program.diagnostics.filter((d) => d.span.file === REL)
+    const diagnostics = program.diagnostics.filter((d) => d.span.file === REL && d.code === "TSL-E214")
     for (const [name, { line, column, detail }] of Object.entries(refused)) {
       expect(outcomes.find((o) => o.decl === decl(name)), name).toMatchObject({ status: "refused", codes: ["TSL-E214"] })
       const found = diagnostics.filter((d) => d.span.line === line)
@@ -89,6 +89,17 @@ describe("unary `+` lowers to the ToNumber model of `Number(x)` (T-P6-30)", () =
       expect(found[0]!.message, name).toBe(`This expression form is outside the verified subset: ${detail}`)
     }
     expect(diagnostics).toHaveLength(Object.keys(refused).length)
+  })
+
+  it("an operand whose type has no TSIR form keeps the type mapper's own refusal, reported once", async () => {
+    const { program, outcomes } = await extracted()
+    expect(outcomes.find((o) => o.decl === decl("plusParsed"))).toMatchObject({ status: "refused", codes: ["TSL-E100"] })
+    expect(outcomes.find((o) => o.decl === decl("plusUnknown"))).toMatchObject({ status: "refused", codes: ["TSL-E101"] })
+    const found = program.diagnostics.filter((d) => d.span.file === REL && d.span.line >= 27)
+    expect(found.map((d) => [d.code, d.span.line, d.span.column])).toEqual([
+      ["TSL-E100", 27, 51],
+      ["TSL-E101", 28, 58],
+    ])
   })
 
   it("a bigint operand (TS2736; `+1n` throws a TypeError) is refused TSL-E214 by the lowering itself", async () => {

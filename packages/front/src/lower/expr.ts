@@ -1516,8 +1516,11 @@ const NUMBER_ORIGIN = { k: "lib" as const, name: globalOriginName("Number") }
  * one construct, one ToNumber model (StringToNumber §7.1.4.1.1 for a string: `+"  12  "` is 12, `+""` 0, `+"1_000"` NaN).
  * A number operand is its own value (`+n` is `n`, `-0` included). Any other operand (an object, whose ToPrimitive runs its
  * `valueOf`; a bigint; an option; a union of primitive members, whose conversion depends on the kind it holds) is
- * refused `TSL-E214`, located at the `+`, naming the operand's kind (T-P6-30). */
+ * refused `TSL-E214`, located at the `+`, naming the operand's kind (T-P6-30); an operand whose type has no TSIR form keeps
+ * the type mapper's own refusal. */
 function lowerUnaryPlus(ctx: LowerContext, node: Node, operand: TsirExpr): Lowered {
+  // An operand whose type the mapper refused (`+JSON.parse(s)`: `any`) is refused with that refusal, its own code.
+  if (isTypeDiagnostic(operand.type)) return refuseType(ctx, { refusal: operand.type })
   const what = unaryPlusRefusal(ctx, operand.type)
   if (what !== undefined) return refuseExpr(ctx, "TSL-E214", node, `unary \`+\` on ${what}`)
   if (isNumType(operand.type)) return operand
@@ -1530,7 +1533,6 @@ function lowerUnaryPlus(ctx: LowerContext, node: Node, operand: TsirExpr): Lower
 
 /** Why `+e` is refused before the `Number` form is asked, by the operand's kind; `undefined` when the form decides. */
 function unaryPlusRefusal(ctx: LowerContext, type: TsirType): string | undefined {
-  if ("code" in type) return "an operand whose type has no TSIR form"
   if (type.k === "bigint") return "a bigint (ToNumber of a bigint throws a TypeError)"
   const kind = implicitToStringKind(ctx, type)
   if (kind === TYPEOF_UNION_OPERAND) return "a union of primitive members: its conversion depends on the kind of value it holds; narrow it to one kind with `typeof` first"
