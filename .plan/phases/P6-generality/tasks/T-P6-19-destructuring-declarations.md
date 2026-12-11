@@ -3,7 +3,7 @@ id: T-P6-19
 title: "Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer"
 phase: P6
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P6-19
 claimed_at: 2026-12-11T00:24:40Z
 size: M
@@ -77,7 +77,7 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - [x] `v:src/utils.ts#compareStrings` (compare-versions) no longer carries `TSL-E230` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t19` (codes listed in the handoff)
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the group's declaration count before and after, per library, and every other group that moved
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim (PROTOCOL §8)
-- [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
+- [x] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
 - [x] `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (check-step 88)
 
 ## Pitfalls
@@ -182,3 +182,11 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - Baseline-only: n/a (no full gate by the reviewer: train)
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T02:30Z · wf43-train-5 · review → done
+- Merge train wf43-train-5 (§9.1), carrying T-P6-19 alone. Not the reviewer of this task.
+- Board: waited for train wf44-train-4 (T-P2-87) to finish and remove `.git/tsl-train` (one train at a time, §9.1), then wrote `.git/tsl-train` under the §5 lock (main cca39d21, branch head 143bfdb7, `train: ready` verified).
+- Stack: detached worktree at main cca39d21; the branch's 14 commits cherry-picked cleanly (main had moved by T-P2-87 only: one new translate test file and plan files, no overlap), stack top c51dc91a. Regenerated artifacts listed are the generality census and qadi.json only (no TSIR goldens, Lean corpus or digest), and main moved no census input, so R4 regenerated nothing; check-steps 71 and 88 green in the gate.
+- full gate: train wf43-train-5, `pnpm check` on the stack top c51dc91a → exit 0, "run-check: all steps passed"; vitest 3 failed | 15105 passed (15108), the 3 failures being the known `evaluate-decision.differential` KNOWN-FAILURE baseline; baseline-only: yes. Start 01:59Z at load 1.49, end 02:28Z. Main did not move during the gate.
+- Branch rebased onto main cca39d21 in this worktree; its tree is identical to the gated stack top (`git diff --quiet HEAD c51dc91a`).
+- Ticked: `pnpm check` exits 0. Status done.
