@@ -3,7 +3,7 @@ id: T-P2-99
 title: "Static and hybrid mutant pilot: Phase B on lean-tokens.ts, Phase C on one hybrid-heavy translate file, and the audit-cycle projection"
 phase: P2
 lane: process
-status: review
+status: done
 owner: wf45-impl-T-P2-99
 claimed_at: 2026-12-11T11:14:00Z
 size: M
@@ -20,7 +20,7 @@ ccr: null
 
 # T-P2-99 — Static and hybrid pilot
 
-> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clauses 8 and 12.
 
 ## Goal
@@ -53,7 +53,7 @@ A committed measurement table gives the real cost per mutant of the audit profil
 - [x] a committed measurement table at `.reports/tsl/mutation-pilot/README.md` with Phase B and Phase C cost per mutant, and every reversed Phase A kill listed
 - [x] a full audit-cycle projection for tsir, front and translate under §14 load at observed load 20 to 70 (input to T-P2-108 and H-16), with the figures recorded in the handoff
 - [x] `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src'` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Out of scope
 
@@ -155,3 +155,9 @@ A committed measurement table gives the real cost per mutant of the audit profil
 - baseline-only: n/a (no full gate run by the reviewer; the merge train runs it).
 - full gate: pending (merge train §9.1)
 train: ready
+
+### 2026-12-11T20:20Z · wf45-train-1 · review → done
+- full gate: train wf45-train-1, `pnpm check` exit 0 ("run-check: all steps passed"; Test Files 1 failed | 463 passed (464), Tests 3 failed | 15452 passed (15455); the 3 failures are the known `evaluate-decision.differential` KNOWN-FAILURE tests). baseline-only: yes. Load at start 8.69, at end 15.40.
+- Train: wf45-train-1 carried T-P2-99 alone; stack top 3017295b (detached worktree at `main` da5c014b, fast-forward, no conflict). R4: no regenerated artifact listed, nothing regenerated.
+- Main moved during the gate (da5c014b → 1da043c6, plan-only: `.tasks/epics/BLT/tasks/T-BLT-EXIT-blt-exit.md` and `.tasks/TRACKER.md`; no package the train touches). Rebased the branch onto 1da043c6 (6 commits, clean) and re-ran what it can affect: `node scripts/check-plan.mjs` → exit 0, 647 tasks valid (stale-tracker warning only, by design on a branch); `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. The full-gated tree differs from the rebased tree only by that plan commit.
+- "`pnpm check` exits 0" ticked from this run; status done.
