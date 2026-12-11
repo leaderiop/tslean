@@ -3,7 +3,7 @@ id: T-P0-27
 title: "TSIR type declarations carry a source span (synthesized types included)"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P0-27
 claimed_at: "2026-12-11T16:18:01Z"
 size: M
@@ -83,7 +83,7 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
 - [x] `node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs` reports `0 synthesized without one` (all types spanned)
 - [x] red gate: dropping a type span from a committed map, or shifting one by 1, exits 1; regeneration restores it
 - [x] spec gates and `node spec/scripts/check-dod-table.mjs` exit 0
-- [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (deferred to §9 step 5; the implementer's one §7(a) full run exited 0, see the handoff)
+- [x] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied (reviewer wf43-rev-T-P0-27, §9 step 5 solo full gate: exit 0, baseline-only)
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
@@ -292,3 +292,35 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
     - Steps 72, 74, 77, 88 and 71-census-freshness all ok.
   - `pnpm check exits 0`: the acceptance line stays the reviewer's (deferred to §9 step 5).
   - `git diff --name-only main...HEAD`: 113 files, all inside `touches`. Tracker diff empty.
+
+### 2026-12-11T18:55Z · wf43-rev-T-P0-27 · review → done (approved, train: solo)
+- Re-review of branch HEAD `72a0fd13` (base main `d23df885`; main had not moved, so no rebase was needed). §9 steps 1 to 5 done. **Solo** exception: the diff matches §7(a) (`packages/tsir/src/schema.ts`, `scripts/**`), so this reviewer ran the full gate once and merges alone (`train: solo`).
+- Step 1: the fix commits (`5b6eb7df`, `27889b98`, `72a0fd13`) stay inside `touches`; tracker diff vs main is empty. Deviations judged:
+  - Finding 1 fixed in code (`noteReusedSites` on the instance-cache hit, the unnamed-union re-use and the alias-expansion hit). Accepted; the third path (alias hit) is a correct extension of the same rule and has its own test.
+  - Finding 2: the R6 branch is reachable (TWINS); my old R6 mutant is now killed by type-decl-spans "one declaration of two instantiations apart in the checker … (early first: true)".
+  - Finding 3: `tsirSpanProblems` exported and unit-tested; the `@ts-expect-error` import of the `.mjs` follows the `front-hygiene.test.ts` precedent. Accepted.
+  - Finding 4: documented deviation (a site is the node being mapped) in EL-COMP-005 §2 and CCR-EL-293. Accepted: it is stated normatively, and the spans are deterministic and in-file.
+  - The three deleted redundant checks: accepted (each argued; no test or mutant depends on them).
+- Step 2, acceptance re-run on the clean branch:
+  - My round-1 reproductions plus 4 new probes (private scratch `zz-rev-probe2.test.ts`, removed after): the unnamed union `early`/`H`, `Role<"a">`, an array of an unnamed union then an alias of it, an alias reference before its statement, and a recursive generic instance with an inline record argument in both orders. Every synthesized declaration is now spanned at its line-1 (earliest) site, in either order.
+  - `node --experimental-strip-types scripts/check-corpus-sourcemaps.mjs` → exit 0, "155 types (155 spanned from TSIR, 0 synthesized without one)".
+  - Red gate on `TaggedDataUnion.sourcemap.json`: a type span's start shifted by 1 → exit 1; a type span dropped (`ts: null`) → exit 1 "has no span"; `gen-corpus-lean.mjs` after `git checkout` → tree clean, exit 0.
+  - Spec gates: `check-registries` (5 OK), `check-links` (261 OK), `check-ccr` (289/289), `check-dod-table` (46 rows) → all 0.
+- Step 3, independent reviewer mutations (runner `rev2-mutants.py` in my private scratch dir; each reverted, tree clean). All killed:
+  - N1 alias-hit `isDiagnostic` guard inverted → type-decl-spans "a type reference to an alias notes …".
+  - N2 `isNamedDeclaration` answers true for every non-record → "an unnamed discriminated union … (early first: true)".
+  - N3 the walk skips arrays → "a synthesized type reached through a re-used one … (early first: true)".
+  - N4 the walk does not recurse into object values → same, plus the alias test.
+  - N5 union re-use walks no variant records → the unnamed-union test.
+  - N6 instance hit notes only the instance id (`noteDeclSite`) → the NESTED test.
+  - N7 a variant record of a named union is not named → "a named type reached through a re-used one keeps its own sites" ×2.
+  - N8 `tsirSpanProblems` reports a missing entry → sourcemap.test "leaves a declaration without an entry to the oracle".
+  - N9 raw `JSON.stringify` instead of `canonical` → sourcemap.test "accepts … in any key order" (+1).
+  - N10 a `null` type span passes → sourcemap.test "rejects a type entry without a span …".
+  - Round-1 R6 re-run → now killed (see above).
+  - Test-side probe: the pre-fix `types.ts` (from `7f2e15fd`) against the new tests → 5 failed / 14 passed (the new tests are not vacuous).
+- Step 4, cheap gates: `pnpm -s typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (stale-tracker warnings only, expected on a branch).
+- Step 5: no rebase (main still `d23df885`). R4: `gen-tsir-goldens.mjs` and `gen-corpus-lean.mjs` re-run → no change; the digest is unchanged by the fix commits (the implementer's claims-part comparison stands; `verify.test.ts` green in the full run).
+  - Full `pnpm check` once, detached, load 5.80 at start → exit 0, "run-check: all steps passed". Vitest: 464 files, 15452 passed, 3 failed: exactly the 3 KNOWN-FAILURE `evaluate-decision.differential` tests. Step 79: "155 types (155 spanned from TSIR, 0 synthesized without one)". Step 80: "107 declaration(s) held …, 0 rise(s), 0 stale module(s), 0 unpinned". Steps 10, 72, 74, 77 ok.
+  - baseline-only: yes.
+- Verdict: approved. Status `done`; merge by `--ff-only` from the primary checkout, trackers regenerated on main.
