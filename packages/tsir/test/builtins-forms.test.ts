@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import "../src/builtins/es/index.ts"
 import { builtinRow } from "../src/builtins/catalogue.ts"
 import { builtinRef } from "../src/builtins/ref.ts"
-import { libCallThrows, selectForm } from "../src/builtins/forms.ts"
+import { defaultSortKind, formById, libCallThrows, selectForm } from "../src/builtins/forms.ts"
 import type { FormCall, FormId, TypeResolver } from "../src/builtins/forms.ts"
 import type { TsirExpr, TsirType } from "../src/schema.ts"
 
@@ -133,6 +133,55 @@ describe("builtins/forms — spec 014 §6.3 / 015 §2-4 call shapes", () => {
     // JavaScript passes the comparator exactly (x, y): a comparator declaring fewer parameters is not the facade form (T-BLT-03).
     for (const params of [[], [num], [num, num, num]]) {
       expect(selectForm(row, { receiver: numArray, args: [fn(params, num)], result: numArray }, identity).k, `${params.length} parameter(s)`).toBe("unmodelled")
+    }
+  })
+
+  it("Array#toSorted / ReadonlyArray#toSorted (T-P2-53): the `sort` element and comparator rules, as their own forms", () => {
+    for (const id of ["lib:es/Array#prototype.toSorted", "lib:es/ReadonlyArray#prototype.toSorted"]) {
+      const row = rowOf(id)
+      expect(row.forms.map((f) => f.id), id).toEqual(["Array.toSorted:default", "Array.toSorted:cmp"])
+      const picked = (call: FormCall): string => {
+        const out = selectForm(row, call, identity)
+        return out.k === "form" ? out.form.id : `unmodelled: ${out.reason}`
+      }
+      expect(picked({ receiver: numArray, args: [], result: numArray }), id).toBe("Array.toSorted:default")
+      expect(picked({ receiver: strArray, args: [], result: strArray }), id).toBe("Array.toSorted:default")
+      expect(picked({ receiver: numArray, args: [fn([num, num], num)], result: numArray }), id).toBe("Array.toSorted:cmp")
+      const boolArray: TsirType = { k: "array", elem: bool, readonly: false }
+      expect(picked({ receiver: boolArray, args: [], result: boolArray }), id).toMatch(/^unmodelled: /)
+      expect(formById("Array.toSorted:default").accepts({ receiver: boolArray, args: [], result: boolArray }, identity)).toBe("a comparator-less `toSorted` over an element type that is not string or number")
+      const maybe: TsirType = { k: "array", elem: { k: "option", some: num, none: "undef" }, readonly: false }
+      expect(picked({ receiver: maybe, args: [fn([num, num], num)], result: maybe }), id).toBe("unmodelled: a `toSorted` over elements that may be `undefined`")
+      expect(picked({ receiver: numArray, args: [fn([num], num)], result: numArray }), id).toMatch(/^unmodelled: /)
+      expect(picked({ receiver: numArray, args: [num], result: numArray }), id).toMatch(/^unmodelled: /)
+    }
+  })
+
+  it("comparator-less sorts read the element through the resolver (T-P2-53): an alias of string/number, a string-carried enum", () => {
+    const alias: TsirType = { k: "ref", decl: "t:a.ts#Name" }
+    const enumRef: TsirType = { k: "ref", decl: "t:a.ts#EnumAB" }
+    const unknown: TsirType = { k: "ref", decl: "t:a.ts#Other" }
+    const types: TypeResolver = {
+      resolve: (t) => (t === alias ? str : t),
+      declares: (t) => t === enumRef,
+      enumerates: (t) => t === enumRef,
+    }
+    expect(defaultSortKind(alias, types)).toBe("str")
+    expect(defaultSortKind(enumRef, types)).toBe("str")
+    expect(defaultSortKind(num, types)).toBe("num")
+    expect(defaultSortKind(unknown, types)).toBeUndefined()
+    expect(defaultSortKind(enumRef, identity)).toBeUndefined()
+    expect(defaultSortKind(bool, types)).toBeUndefined()
+    expect(defaultSortKind({ k: "lit", value: "a" }, types)).toBeUndefined()
+    expect(defaultSortKind({ k: "lit", value: 1 }, types)).toBeUndefined()
+    for (const id of ["lib:es/Array#prototype.sort", "lib:es/ReadonlyArray#prototype.toSorted"]) {
+      const row = rowOf(id)
+      for (const elem of [alias, enumRef]) {
+        const receiver: TsirType = { k: "array", elem, readonly: false }
+        expect(selectForm(row, { receiver, args: [], result: receiver }, types).k, `${id} ${JSON.stringify(elem)}`).toBe("form")
+        // Without the program's declarations the same element is unknown: never guessed to be a string.
+        expect(selectForm(row, { receiver, args: [], result: receiver }, identity).k, `${id} ${JSON.stringify(elem)}`).toBe("unmodelled")
+      }
     }
   })
 

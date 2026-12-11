@@ -239,6 +239,8 @@ const EXPECTED_TYPED_POSITIONS: Readonly<Record<string, readonly number[]>> = {
   "ReadonlyArray#every": [0],
   "ReadonlyArray#reduce": [0, 1],
   "ReadonlyArray#concat": [0, 1, 2, 3],
+  // T-P2-53: `toSorted` copies, so `ReadonlyArray` carries its row (and the comparator position) too.
+  "ReadonlyArray#toSorted": [0],
   "Array#sort": [0],
   "Array#reduceRight": [0, 1],
   "Array#fill": [0],

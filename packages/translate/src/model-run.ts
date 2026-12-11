@@ -1390,11 +1390,16 @@ class Run {
       // Lean, every `sort()` (numbers or strings, even of an empty array) fails, and `sort(cmp)` is reduced only for the
       // lists `toSorted` answers without a merge (zero or one element).
       case "Array.sort:default":
-        return fail("unsupported", `\`sort()\` at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
-      case "Array.sort:cmp": {
+      case "Array.toSorted:default": {
+        const member = form === "Array.sort:default" ? "sort" : "toSorted"
+        return fail("unsupported", `\`${member}()\` at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+      }
+      case "Array.sort:cmp":
+      case "Array.toSorted:cmp": {
         const xs = list()
         if (xs.length <= 1) return arr(xs)
-        return fail("unsupported", `\`sort(compare)\` of ${xs.length} elements at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
+        const member = form === "Array.sort:cmp" ? "sort" : "toSorted"
+        return fail("unsupported", `\`${member}(compare)\` of ${xs.length} elements at ${where} (its merge sort is a well-founded recursion that Lean's evaluator does not unfold)`)
       }
       case "Array.isArray":
         throw new Undecided("`Array.isArray`")

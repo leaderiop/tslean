@@ -66,6 +66,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/array-index-callbacks.test.ts",
   "packages/translate/test/at-call.test.ts",
   "packages/translate/test/array-sort.test.ts",
+  "packages/translate/test/array-to-sorted.test.ts",
   "packages/translate/test/backward-mode.test.ts",
   "packages/translate/test/block-lambda.test.ts",
   "packages/translate/test/literal-alias-text.test.ts",

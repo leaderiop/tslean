@@ -1,4 +1,4 @@
-import { conversionKind, ownResultOf } from "@ts-lean/tsir/builtins"
+import { conversionKind, defaultSortKind, ownResultOf } from "@ts-lean/tsir/builtins"
 import type { FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type { TsirExpr, TsirType } from "@ts-lean/tsir"
 import { TranslatorRefusal } from "./refusal.ts"
@@ -139,18 +139,14 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   // `xs.sort()` (ECMA-262 §23.1.3.30.2: the keys are `ToString` of the elements, compared by code units). Strings
   // are their own keys and the order is total, so the string sort is pure; numbers are displayed by the fallible
   // `String()` row. The element kind is Lean representation, not a form.
-  "Array.sort:default": {
-    names: ["TsLean.Array.sortDefaultStr", "TsLean.Array.sortDefault"],
-    emit: (call) => {
-      const elem = call.receiverType !== null && call.receiverType.k === "array" ? call.receiverType.elem.k : undefined
-      if (elem === "str") return { fn: "TsLean.Array.sortDefaultStr", monadic: false, args: [...recv(call), ...call.args] }
-      if (elem === "num") return { fn: "TsLean.Array.sortDefault", monadic: true, args: [...recv(call), ...call.args] }
-      return new TranslatorRefusal("TSL-E500", "the library call form `Array.sort:default` has no facade row for this element type (strings and numbers only)")
-    },
-  },
+  "Array.sort:default": defaultSortRow("Array.sort:default"),
   // `xs.sort(cmp)` (EL-COMP-014 §7): the comparator is called on every ordered pair and the sort is exact on a
   // consistent comparator; an inconsistent, throwing or frac-valued one fails the model.
   "Array.sort:cmp": receiverLast("TsLean.Array.sort"),
+  // `xs.toSorted()` / `xs.toSorted(cmp)` (ECMA-262 §23.1.3.34, T-P2-53): the same rows on a copy (`sort cmp` IS
+  // `toSorted cmp` in Lean; the receiver is never written).
+  "Array.toSorted:default": defaultSortRow("Array.toSorted:default"),
+  "Array.toSorted:cmp": receiverLast("TsLean.Array.toSorted"),
   // `Array.isArray` lowers to the `typeTest` node (T-BLT-03), never to a `libCall`.
   "Array.isArray": noEmission("Array.isArray", "is lowered to a type test, not emitted as a facade call"),
   "String.split": {
@@ -231,6 +227,21 @@ export const FACADE: { readonly [F in FormId]: FacadeRow } = {
   "globalThis.String": primitiveConversionRow("String", { num: ["TsLean.JsString.ofNum", true], str: ["_root_.id", false], bool: ["TsLean.JsString.ofBool", false] }),
   "globalThis.Number": primitiveConversionRow("Number", { num: ["_root_.id", false], str: ["TsLean.JsNum.ofJsString", true], bool: ["TsLean.JsNum.ofBool", false] }),
   "globalThis.Boolean": primitiveConversionRow("Boolean", { num: ["TsLean.JsNum.toBool", false], str: ["TsLean.JsString.toBool", false], bool: ["_root_.id", false] }),
+}
+
+/** A comparator-less sort (`sort()`, `toSorted()`) by the key kind of the receiver's elements: the catalogue's
+ * `defaultSortKind`, the decision the form accepted the call with (aliases followed, a string-carried enum included;
+ * T-P2-53). Without the program's types (a checker-less caller) only the structural kinds are read. */
+function defaultSortRow(form: FormId): FacadeRow {
+  return {
+    names: ["TsLean.Array.sortDefaultStr", "TsLean.Array.sortDefault"],
+    emit: (call) => {
+      const kind = call.receiverType !== null && call.receiverType.k === "array" ? defaultSortKind(call.receiverType.elem, call.types ?? { resolve: (type) => type }) : undefined
+      if (kind === "str") return { fn: "TsLean.Array.sortDefaultStr", monadic: false, args: [...recv(call), ...call.args] }
+      if (kind === "num") return { fn: "TsLean.Array.sortDefault", monadic: true, args: [...recv(call), ...call.args] }
+      return new TranslatorRefusal("TSL-E500", `the library call form \`${form}\` has no facade row for this element type (strings and numbers only)`)
+    },
+  }
 }
 
 /** A global conversion (`String(x)`, `Number(x)`, `Boolean(x)`): the Lean function, and whether it is fallible, per primitive

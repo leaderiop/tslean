@@ -30,6 +30,8 @@ for (const owner of ["Array", "ReadonlyArray"] as const) {
     instance(owner, "concat", ["Array.concat"], "ECMA-262 §23.1.3.2"),
     instance(owner, "includes", ["Array.includes:num"], "ECMA-262 §23.1.3.16"),
     instance(owner, "indexOf", ["Array.indexOf:num"], "ECMA-262 §23.1.3.17"),
+    // T-P2-53: `toSorted` sorts a copy, so `ReadonlyArray` has it too (`sort` writes its receiver and is `Array`'s only).
+    instance(owner, "toSorted", ["Array.toSorted:default", "Array.toSorted:cmp"], "ECMA-262 §23.1.3.34"),
   )
 }
 rows.push(instance("Array", "sort", ["Array.sort:default", "Array.sort:cmp"], "ECMA-262 §23.1.3.30"))
@@ -49,7 +51,7 @@ registerArea(
       placement: "instance",
       spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object",
       names:
-        "copyWithin entries fill findIndex findLast findLastIndex flatMap forEach join keys lastIndexOf pop push reverse shift splice toLocaleString toReversed toSorted toSpliced toString unshift values with",
+        "copyWithin entries fill findIndex findLast findLastIndex flatMap forEach join keys lastIndexOf pop push reverse shift splice toLocaleString toReversed toSpliced toString unshift values with",
     },
     { owner: "Array", placement: "instance", spec: "ECMA-262 §23.1.3 Properties of the Array Prototype Object", names: "length" },
     { owner: "Array", placement: "static", spec: "ECMA-262 §23.1.2 Properties of the Array Constructor", names: "of" },

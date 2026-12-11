@@ -5,10 +5,11 @@
 > | Property | Value |
 > | --- | --- |
 > | Document ID | EL-COMP-014 |
-> | Revision | 1.10 |
+> | Revision | 1.11 |
 > | Effective Date | 2026-09-27 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.11 (2026-12-11): CCR-EL-292 — T-P2-53 gives `toSorted` its own translator rows (§6.3): `xs.toSorted()` and `xs.toSorted(cmp)` (ECMA-262 §23.1.3.34), on an `Array` or a `ReadonlyArray` receiver, are the call forms `Array.toSorted:default` (`sortDefaultStr` / `sortDefault`) and `Array.toSorted:cmp` (`TsLean.Array.toSorted`, receiver last), with the call-shape and element rules of `sort`, where they were the opaque external. `toSorted` writes no receiver, so it has no freshness condition (no TSL-E313: a parameter receiver extracts). The comparator-less rows of `sort` and `toSorted` now read the element type through the program's declarations: an alias of `string` or `number` declared in any module (the checker erases it) and a string-carried enum declaration (a string-literal union or a string `enum`, T-BLT-36) reach the string row, where a literal union or an enum was the opaque external. |
 > | Change History | 1.10 (2026-12-01): CCR-EL-262 — T-P6-25 (ADR-EL-006 amendment "Types are an input", clause (e), H-14) adds to §3 that the `a[i]` row holds whatever `noUncheckedIndexedAccess` says: when the flag is off, the checker's bare element type is not evidence, and an index read whose checker type omits `undefined` and whose use needs the element is refused at its site or lowered option-typed. Text only; T-P6-27 implements it. |
 > | Change History | 1.9 (2026-10-08): CCR-EL-224 — T-BLT-15 (C03.16; D-03) states the element-option rule of §3 and emits it. For an array whose elements are `W \| undefined`, `a[i]`, `a.at(i)` and `a.find(f)` read `Option W`, not `Option (Option W)`: an element `undefined` and an index out of range (or a `find` that misses) are the same JavaScript value, so the Lean read of an element, `Option (Option W)`, is joined (`Option.join`) at one point in the translator. Before this change the nested option was loud for a returned result, `?? d`, `x !== undefined` narrowing and a pair, but `const x = a[i]; x === undefined` and `a.at(i) === undefined` elaborated and were silently wrong for an element `undefined` (`isNone` of the outer option). The `Array.at` form is now selected over such an array (the T-BLT-14 refusal is lifted). An element `W \| null` stays outside the model (`null` is not the missing index) and an option of an option is refused TSL-E500. |
 > | Change History | 1.8 (2026-10-08): CCR-EL-223 — T-BLT-14 (C03.15; D-03) gives the `.at()` call its own translator row (§6.3): `xs.at(i)` over an array or a readonly array is the call form `Array.at`, emitted as `TsLean.Array.atIndex` (fallible: a fractional index fails `nonIntegral`), where it was the opaque external; the bracket read `xs[i]` stays `getIndex` and the two constructs are tested side by side on the same inputs (a negative index is `undefined` for `[]` and counts from the end for `.at()`). A tuple receiver, an index that is not a plain number and any other arity stay the opaque external. |
@@ -201,6 +202,7 @@ records it on the `libCall` as `form` (EL-COMP-005 §6.2). The `FormId`s of the 
 | `concat` | `Array.concat` |
 | `includes`, `indexOf` | `Array.includes:num`, `Array.indexOf:num` |
 | `sort` | `Array.sort:default` (`sort()`), `Array.sort:cmp` (`sort(cmp)`) |
+| `toSorted` | `Array.toSorted:default` (`toSorted()`), `Array.toSorted:cmp` (`toSorted(cmp)`) |
 | `Array.isArray` | `Array.isArray` (lowered to a `typeTest`, not a `libCall`) |
 
 | Row | Modelled shape | Everything else |
@@ -212,7 +214,8 @@ records it on the `libCall` as `form` (EL-COMP-005 §6.2). The `FormId`s of the 
 | `at` | exactly one argument of type `number` (`atIndex`: a negative integer counts from the end, `nan` reads the first element, an infinity or an index out of range is `none`, a `frac` index fails `nonIntegral`, §3); the receiver is an array or a readonly array (an element type `W \| undefined` reads `Option W`: the row's `Option (Option W)` is joined, §3 element options) | a tuple receiver (a product, not a list); an index that is not a plain number; no argument |
 | `concat` | one argument that is an array of the receiver's element type | an element argument, several arguments, an array of another element type (TypeScript types `xs.concat(y)` with `y` an array as an element when the element type is itself an array, while JavaScript spreads it) |
 | `includes`, `indexOf` | one argument, number elements (`includesM sameValueZeroNumM`, `indexOfM strictNumM`, fallible on two `frac` operands, §5) | `fromIndex`; string, boolean or record elements (identity-keyed membership is refused, EL-COMP-007 R-Identity) |
-| `sort` | `sort()` over `string` elements (`sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, literal unions, aliases the IR does not resolve to `string` or `number`); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
+| `sort` | `sort()` over `string` elements or string-carried enum elements (a string-literal union or a string `enum`, aliases followed through the program's declarations: `sortDefaultStr`, pure) or `number` elements (`sortDefault`); `sort(cmp)` with a comparator of exactly two parameters over elements that cannot be `undefined` (`sort cmp`, receiver last, §7). The receiver must be a fresh temporary (`[...xs].sort()`), or the declaration is refused (TSL-E313), so the functional result is the whole effect | a comparator-less sort over any other element type (booleans, records, number or boolean literal types, refs the program's declarations do not resolve to `string`, `number` or a string-carried enum); a comparator with another arity, a rest parameter or no single call signature (an `undefined` comparator included); elements that may be `undefined` (sorted last without a comparison, ECMA-262 §23.1.3.30.1) |
+| `toSorted` | the shapes of `sort`, with the same element rule and comparator rule: `toSorted()` (`sortDefaultStr` / `sortDefault`) and `toSorted(cmp)` (`TsLean.Array.toSorted cmp`, receiver last, §7), on an `Array` or a `ReadonlyArray` receiver. `toSorted` sorts a copy (ECMA-262 §23.1.3.34) and writes no receiver, so it has **no** freshness condition: `xs.toSorted()` on a parameter extracts. It differs from `sort` in one row, a hole read as `undefined` where `sort` skips it, which is vacuous over the admitted elements (none may be `undefined`, and the input boundary has no holes, §1) | the shapes `sort` leaves to the opaque external, the same list |
 | `join` and the `String`/`Number`/`Object` entries | none yet | the opaque external |
 
 The `slice`, `at`, `concat`, `includes` and `indexOf` rows cover the `ReadonlyArray`
@@ -336,8 +339,9 @@ silently approximated:
   `fromIndex` argument of the search methods (§5);
 - `Array.from` with iterables, typed arrays, array subclasses, and
   `Array.isArray` (static, type-directed);
-- `sort`'s default form on element types other than `string` and `number`,
-  and `sort` over elements that may be `undefined` (§6.3, §7);
+- the default form of `sort` and `toSorted` on element types other than
+  `string`, a string-carried enum and `number`, and both over elements that
+  may be `undefined` (§6.3, §7);
 - element arguments to `concat`, and `flat` at depths other than 1.
 
 ## 9. Justification and validation obligations

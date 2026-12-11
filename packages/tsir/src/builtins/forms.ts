@@ -28,6 +28,8 @@ export const FORM_IDS = [
   "Array.indexOf:num",
   "Array.sort:default",
   "Array.sort:cmp",
+  "Array.toSorted:default",
+  "Array.toSorted:cmp",
   "Array.isArray",
   "String.split",
   "String.at",
@@ -118,6 +120,56 @@ const conversionForm = (id: FormId, name: string): CallForm => ({
   args: { min: 1, max: 1 },
   accepts: (call, types) => (conversionKind(call.args[0]!, types) === undefined ? `a \`${name}\` argument that is not a number, a string or a boolean` : undefined),
 })
+
+/** The key kind of a comparator-less sort (`sort()` / `toSorted()`, ECMA-262 §23.1.3.30.2 SortCompare: `ToString` of each
+ * element, compared by code units) over elements of `elem`, aliases followed: `str` for a string or a string-carried
+ * enum declaration (a string-literal union or a string `enum`, emitted `abbrev … := TsLean.JsString`, T-BLT-36), whose
+ * values are their own keys; `num` for a number, whose key is the `String()` row; `undefined` for every other element
+ * type (a boolean, a record, a literal type, an option, an unknown ref: no default-sort row reads it). The one decision
+ * the sort forms and the translator's `FACADE` rows share (T-P2-53), so an alias declared in another module (resolved
+ * through the program's declarations) reaches the same row as the type it names. */
+export function defaultSortKind(elem: TsirType, types: TypeResolver): "str" | "num" | undefined {
+  const resolved = types.resolve(elem)
+  if (resolved.k === "num") return "num"
+  if (resolved.k === "str") return "str"
+  return resolved.k === "ref" && types.enumerates?.(resolved) === true ? "str" : undefined
+}
+
+/** `xs.sort()` / `xs.toSorted()`: an array of strings or numbers (`defaultSortKind`) that cannot be `undefined`. */
+function sortDefaultForm(id: FormId, member: "sort" | "toSorted"): CallForm {
+  return {
+    id,
+    args: { min: 0, max: 0 },
+    accepts: (call, types) => {
+      if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
+      const elem = call.receiver.elem
+      if (mayHoldUndefined(elem, types)) return `a \`${member}\` over elements that may be \`undefined\``
+      return defaultSortKind(elem, types) !== undefined ? undefined : `a comparator-less \`${member}\` over an element type that is not string or number`
+    },
+  }
+}
+
+/** `xs.sort(cmp)` / `xs.toSorted(cmp)`: a comparator of exactly two parameters over elements that cannot be `undefined`. */
+function sortComparatorForm(id: FormId, member: "sort" | "toSorted"): CallForm {
+  return {
+    id,
+    args: { min: 1, max: 1 },
+    callback: { arg: 0, params: 2 },
+    accepts: (call, types) => {
+      if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
+      if (mayHoldUndefined(call.receiver.elem, types)) return `a \`${member}\` over elements that may be \`undefined\``
+      const cmp = call.args[0]
+      if (cmp === undefined) return undefined
+      const shapeIssue = callbackShapeRejection(member, cmp, 2, 0, undefined)
+      if (shapeIssue !== undefined) return shapeIssue
+      if (cmp.k !== "fn") return `a \`${member}\` comparator that is not a function value`
+      // JavaScript calls the comparator with exactly `(x, y)`: the facade form passes both, so a comparator declaring one
+      // (or none) is not this form (the checker-side shape check lets `expected - 1` through for the optional index of the
+      // element-callback forms, which a comparator has none of).
+      return cmp.params.length === 2 ? undefined : `the \`${member}\` comparator declares ${cmp.params.length} parameter(s): the facade form passes exactly the two compared elements`
+    },
+  }
+}
 
 function mayHoldUndefined(type: TsirType, types: TypeResolver, seen: ReadonlySet<TsirType> = new Set()): boolean {
   switch (type.k) {
@@ -572,34 +624,13 @@ const FORMS: Record<FormId, CallForm> = {
       return call.args[0] !== undefined && isNumType(call.args[0]) ? undefined : "an `indexOf` argument that is not a plain number"
     },
   },
-  "Array.sort:default": {
-    id: "Array.sort:default",
-    args: { min: 0, max: 0 },
-    accepts: (call, types) => {
-      if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
-      const elem = call.receiver.elem
-      if (mayHoldUndefined(elem, types)) return "a `sort` over elements that may be `undefined`"
-      return elem.k === "str" || elem.k === "num" ? undefined : "a comparator-less `sort` over an element type that is not string or number"
-    },
-  },
-  "Array.sort:cmp": {
-    id: "Array.sort:cmp",
-    args: { min: 1, max: 1 },
-    callback: { arg: 0, params: 2 },
-    accepts: (call, types) => {
-      if (call.receiver === null || call.receiver.k !== "array") return "the receiver is not an array value"
-      if (mayHoldUndefined(call.receiver.elem, types)) return "a `sort` over elements that may be `undefined`"
-      const cmp = call.args[0]
-      if (cmp === undefined) return undefined
-      const shapeIssue = callbackShapeRejection("sort", cmp, 2, 0, undefined)
-      if (shapeIssue !== undefined) return shapeIssue
-      if (cmp.k !== "fn") return "a `sort` comparator that is not a function value"
-      // JavaScript calls the comparator with exactly `(x, y)`: the facade form passes both, so a comparator declaring one
-      // (or none) is not this form (the checker-side shape check lets `expected - 1` through for the optional index of the
-      // element-callback forms, which a comparator has none of).
-      return cmp.params.length === 2 ? undefined : `the \`sort\` comparator declares ${cmp.params.length} parameter(s): the facade form passes exactly the two compared elements`
-    },
-  },
+  "Array.sort:default": sortDefaultForm("Array.sort:default", "sort"),
+  "Array.sort:cmp": sortComparatorForm("Array.sort:cmp", "sort"),
+  // `xs.toSorted()` / `xs.toSorted(cmp)` (ECMA-262 §23.1.3.34, T-P2-53): the same element rule and comparator shape as
+  // `sort`, on a copy (the receiver is never written, so no freshness condition applies). `toSorted` reads a hole as
+  // `undefined` where `sort` skips it: vacuous over the element types admitted here, none of which may be `undefined`.
+  "Array.toSorted:default": sortDefaultForm("Array.toSorted:default", "toSorted"),
+  "Array.toSorted:cmp": sortComparatorForm("Array.toSorted:cmp", "toSorted"),
   "Array.isArray": { id: "Array.isArray", args: { min: 1, max: 1 }, accepts: () => undefined },
   // A string-literal-typed receiver (`s: "a,b"`, a `const` of literal type) is a string value: one rule, here.
   "String.split": { id: "String.split", args: { min: 0, max: 2 }, accepts: (call) => (call.receiver !== null && (call.receiver.k === "str" || (call.receiver.k === "lit" && typeof call.receiver.value === "string")) ? undefined : "the receiver is not a string value") },
