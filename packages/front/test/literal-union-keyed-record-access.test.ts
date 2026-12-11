@@ -55,7 +55,7 @@ function arms(expr: TsirExpr): (readonly [string | number, string])[] {
 describe("a literal-union-keyed read of a `const` object literal lowers to a match on the key (T-P6-23)", () => {
   it("every accepted declaration, and the tables it reads, extract", async () => {
     const { status } = await extracted(DIR)
-    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf", "byStringEnum"]) {
+    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf", "byStringEnum", "surrogate", "surrogateOf"]) {
       expect(status(name), name).toEqual(["extracted", []])
     }
   })
@@ -70,6 +70,8 @@ describe("a literal-union-keyed read of a `const` object literal lowers to a mat
     const byEnum = returned(mod, "byStringEnum") as Extract<TsirExpr, { k: "cond" }>
     expect(arms(byEnum)).toEqual([["on", "on"], ["else", "off"]])
     expect(byEnum.test).toMatchObject({ k: "eq", l: { k: "var", ref: "l:mode", type: { k: "ref" } }, r: { k: "lit", value: "on" } })
+    // a lone surrogate key: the exact code units of the source literal, never the checker's lossy U+FFFD
+    expect(arms(returned(mod, "surrogateOf"))).toEqual([["\uD800", "\uD800"], ["else", "plain"]])
     const holds = returned(mod, "holds")
     expect(holds).toMatchObject({ k: "libCall", model: "lib:es/Array#prototype.includes" })
     const receiver = (holds as Extract<TsirExpr, { k: "libCall" }>).receiver!

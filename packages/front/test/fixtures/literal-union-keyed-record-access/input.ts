@@ -79,3 +79,10 @@ export function byStringEnum(mode: Mode): number {
   const table = { on: 1, off: 0 }
   return table[mode]
 }
+
+// A key with a lone surrogate: the checker's text of it is lossy (U+FFFD); the source literal fixes its code units.
+const surrogate = { "\uD800": 1, plain: 2 }
+
+export function surrogateOf(key: "\uD800" | "plain"): number {
+  return surrogate[key]
+}
