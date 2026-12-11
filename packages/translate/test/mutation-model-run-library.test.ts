@@ -138,14 +138,29 @@ describe("Math", () => {
   it.each([
     [2, 10, "1024"], [0, 0, "1"], [0, 3, "0"], [0, 60, "0"], [1, 1000, "1"], [-1, 1001, "-1"], [-1, 1000, "1"], [-1, 2, "1"], [-1, 3, "-1"], [-1, 0, "1"],
     [2, 52, "4503599627370496"], [-2, 3, "-8"], [7, 0, "1"],
+    // T-P0-62: the exact special-value steps of Number::exponentiate (each checked against Node in `GridNum.lean`).
+    [2 ** 53, 0, "1"], [0.5, 0, "1"], [NaN, 0, "1"], [Infinity, 0, "1"], [0, 2 ** 53, "0"], [1, -3, "1"], [-1, -3, "-1"], [-1, -4, "1"], [1, 2 ** 60, "1"],
+    [NaN, 2, "NaN"], [2, NaN, "NaN"], [NaN, NaN, "NaN"], [1, NaN, "NaN"], [0, -2, "Infinity"], [0, -4, "Infinity"],
+    [2, Infinity, "Infinity"], [-2, Infinity, "Infinity"], [2, -Infinity, "0"], [1, Infinity, "NaN"], [-1, -Infinity, "NaN"], [0, Infinity, "0"], [0, -Infinity, "Infinity"],
+    [Infinity, 2, "Infinity"], [Infinity, -1, "0"], [-Infinity, 3, "-Infinity"], [-Infinity, 2, "Infinity"], [-Infinity, 2 ** 53, "Infinity"], [-Infinity, -3, "0"],
+    [Infinity, Infinity, "Infinity"], [-Infinity, Infinity, "Infinity"], [Infinity, -Infinity, "0"], [-Infinity, -Infinity, "0"],
+    [1, 0.5, "1"], [-8, 0.5, "NaN"], [-1, 0.5, "NaN"],
   ] as const)("Math.pow(%s, %s)", (a, b, expected) => {
     expect(lib("Math.pow", null, lit(a), lit(b))).toBe(`${B} ${expected}`)
   })
   it.each([
-    [2, 53, "`2 ** 53`"], [3, 53, "`3 ** 53`"], [2, -1, "`2 ** -1`"], [0.5, 2, `\`${NF} ** 2\``], [2, 0.5, `\`2 ** ${NF}\``], [2 ** 53, 0, "`9007199254740992 ** 0`"],
-    [0, 2 ** 53, "`0 ** 9007199254740992`"], [NaN, 0, "`NaN ** 0`"], [2, Infinity, "`2 ** Infinity`"],
+    [2, 53, "`2 ** 53`"], [3, 53, "`3 ** 53`"], [3, 34, "`3 ** 34`"], [2, 1000, "`2 ** 1000`"], [2 ** 53, 1, "`9007199254740992 ** 1`"], [-(2 ** 53), 2, "`-9007199254740992 ** 2`"],
   ] as const)("Math.pow(%s, %s) is unsupported", (a, b, what) => {
     expect(lib("Math.pow", null, lit(a), lit(b))).toBe(fails(what, "unsupported", false))
+  })
+  it.each([
+    [2, -1, "`2 ** -1`"], [-3, -2, "`-3 ** -2`"], [0.5, 2, `\`${NF} ** 2\``], [0.5, Infinity, `\`${NF} ** Infinity\``], [2, 0.5, `\`2 ** ${NF}\``],
+    [0, 0.5, `\`0 ** ${NF}\``], [Infinity, 0.5, `\`Infinity ** ${NF}\``], [-Infinity, 0.5, `\`-Infinity ** ${NF}\``],
+  ] as const)("Math.pow(%s, %s) is a fraction or an erased value (nonIntegral)", (a, b, what) => {
+    expect(lib("Math.pow", null, lit(a), lit(b))).toBe(fails(what, "nonIntegral", false))
+  })
+  it.each([[0, -1, "`0 ** -1`"], [0, -3, "`0 ** -3`"]] as const)("Math.pow(%s, %s) depends on the folded zero's sign", (a, b, what) => {
+    expect(lib("Math.pow", null, lit(a), lit(b))).toBe(fails(what, "signOfZero", false))
   })
   it.each([
     ["Math.max", [1, 3, 2], "3"], ["Math.min", [1, 3, 2], "1"], ["Math.max", [], "-Infinity"], ["Math.min", [], "Infinity"],

@@ -237,16 +237,44 @@ function mod(a: Num, b: Num): Num {
   return fail("nonIntegral", `\`${showNum(a)} % ${showNum(b)}\``)
 }
 
+/** `a ** b`: `JsNum.pow` (Num.lean, T-P0-62), the exact special-value steps of Number::exponentiate and the exact safe
+ * powers; a fraction or an erased value fails `nonIntegral`, a folded zero's sign `signOfZero`, an unsafe power `unsupported`. */
 function pow(a: Num, b: Num): Num {
   const what = `\`${showNum(a)} ** ${showNum(b)}\``
-  if (a.k === "int" && b.k === "int" && safeInt(a.v) && safeInt(b.v) && b.v >= 0n && (a.v === 0n || a.v === 1n || a.v === -1n || b.v < 53n)) {
-    if (a.v === 0n) return int(b.v === 0n ? 1n : 0n)
-    if (a.v === 1n) return int(1n)
-    if (a.v === -1n) return int(b.v % 2n === 0n ? 1n : -1n)
-    const exact = a.v ** b.v
-    return safeInt(exact) ? int(exact) : fail("unsupported", what)
+  if (b.k === "nan") return NAN
+  if (b.k === "int") {
+    const j = b.v
+    if (j === 0n) return int(1n)
+    const even = j % 2n === 0n
+    switch (a.k) {
+      case "nan": return NAN
+      case "frac": return fail("nonIntegral", what)
+      case "pinf": return j > 0n ? PINF : int(0n)
+      case "ninf": return j > 0n ? (even ? PINF : NINF) : int(0n)
+      case "int": {
+        const i = a.v
+        if (i === 1n) return int(1n)
+        if (i === -1n) return int(even ? 1n : -1n)
+        if (i === 0n) return j > 0n ? int(0n) : even ? PINF : fail("signOfZero", what)
+        if (j < 0n) return fail("nonIntegral", what)
+        if (safeInt(i) && j < 53n) {
+          const exact = i ** j
+          return safeInt(exact) ? int(exact) : fail("unsupported", what)
+        }
+        return fail("unsupported", what)
+      }
+    }
   }
-  return fail("unsupported", what)
+  if (a.k === "nan") return NAN
+  if (a.k === "frac") return fail("nonIntegral", what)
+  if (a.k === "int") {
+    const i = a.v
+    if (b.k === "frac") return i === 1n ? int(1n) : i < 0n ? NAN : fail("nonIntegral", what)
+    if (b.k === "pinf") return i === 0n ? int(0n) : i === 1n || i === -1n ? NAN : PINF
+    return i === 0n ? PINF : i === 1n || i === -1n ? NAN : int(0n)
+  }
+  if (b.k === "frac") return fail("nonIntegral", what)
+  return b.k === "pinf" ? PINF : int(0n)
 }
 
 /** `lt` and `le` share their table; `strict` is `<`. */

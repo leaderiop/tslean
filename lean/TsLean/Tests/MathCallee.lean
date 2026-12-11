@@ -49,9 +49,11 @@ concerns non-integers, and a `frac` is a model failure, never a wrong value). A
 folded signed zero is the model's decision (EL-COMP-006 §2): `Math.ceil(-0)` and
 `Math.sign(-0)` are `-0` in JavaScript, `int 0` here. `pow` is exact for safe
 integer bases and non-negative exponents with a safe result (a 1375-case grid
-over bases -40..40 and exponents 0..60 matched `Math.pow` and `**` exactly) and
-fails `unsupported` on every other shape, including `NaN ** 0` (JS: 1) and
-`1 ** Infinity` (JS: NaN), which the model cannot answer faithfully. -/
+over bases -40..40 and exponents 0..60 matched `Math.pow` and `**` exactly); since
+T-P0-62 the exact special-value steps of Number::exponentiate are modeled too
+(`NaN ** 0 = 1`, `1 ** Infinity = NaN`, `2 ** Infinity = Infinity`, `0 ** -2 =
+Infinity`, `(-8) ** 0.5 = NaN`), a fraction fails `nonIntegral`, a zero whose sign
+decides fails `signOfZero`, and an unsafe power fails `unsupported`. -/
 
 -- ceil / trunc / round: integers, NaN and the infinities are fixed points
 #guard run (TsLean.Math.ceil (.int 5)) = some (.ok (.int 5))
@@ -92,14 +94,18 @@ fails `unsupported` on every other shape, including `NaN ** 0` (JS: 1) and
 #guard run (TsLean.Math.pow (.int (-2)) (.int 3)) = some (.ok (.int (-8)))
 #guard run (TsLean.Math.pow (.int 1) (.int 50)) = some (.ok (.int 1))
 #guard run (TsLean.Math.pow (.int 3) (.int 33)) = some (.ok (.int 5559060566555523))
--- unmodelled shapes fail `unsupported` (Node: NaN**0 = 1, 1**Infinity = NaN, 2**-1 = 0.5, 0**-1 = Infinity,
--- (-8)**(1/3) = NaN, 2**Infinity = Infinity, 2**53 = 9007199254740992 is not a safe result, 10**308 = 1e308)
-#guard run (TsLean.Math.pow .nan (.int 0)) = some (.error (.model .unsupported))
-#guard run (TsLean.Math.pow (.int 1) .posInf) = some (.error (.model .unsupported))
-#guard run (TsLean.Math.pow (.int 2) (.int (-1))) = some (.error (.model .unsupported))
-#guard run (TsLean.Math.pow (.int 0) (.int (-1))) = some (.error (.model .unsupported))
-#guard run (TsLean.Math.pow (.int (-8)) .frac) = some (.error (.model .unsupported))
-#guard run (TsLean.Math.pow (.int 2) .posInf) = some (.error (.model .unsupported))
+-- the exact special-value steps (T-P0-62; Node: NaN**0 = 1, 1**Infinity = NaN, (-8)**(1/3) = NaN,
+-- 2**Infinity = Infinity, 0**-2 = Infinity, (-Infinity)**3 = -Infinity)
+#guard run (TsLean.Math.pow .nan (.int 0)) = some (.ok (.int 1))
+#guard run (TsLean.Math.pow (.int 1) .posInf) = some (.ok .nan)
+#guard run (TsLean.Math.pow (.int (-8)) .frac) = some (.ok .nan)
+#guard run (TsLean.Math.pow (.int 2) .posInf) = some (.ok .posInf)
+#guard run (TsLean.Math.pow (.int 0) (.int (-2))) = some (.ok .posInf)
+#guard run (TsLean.Math.pow .negInf (.int 3)) = some (.ok .negInf)
+-- failing shapes (Node: 2**-1 = 0.5, a fraction; 0**-1 = Infinity but -0**-1 = -Infinity, the folded zero's sign
+-- decides; 2**53 = 9007199254740992 is not a safe result, 10**308 = 1e308)
+#guard run (TsLean.Math.pow (.int 2) (.int (-1))) = some (.error (.model .nonIntegral))
+#guard run (TsLean.Math.pow (.int 0) (.int (-1))) = some (.error (.model .signOfZero))
 #guard run (TsLean.Math.pow (.int 2) (.int 53)) = some (.error (.model .unsupported))
 #guard run (TsLean.Math.pow (.int 10) (.int 308)) = some (.error (.model .unsupported))
 

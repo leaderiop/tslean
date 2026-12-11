@@ -171,29 +171,56 @@ def mod (a b : JsNum) : JsResult ε JsNum :=
   | .int i, .posInf | .int i, .negInf => pure (.int i)
   | _, _ => failModel .nonIntegral
 
-/-- JS `a ** b` and `Math.pow(a, b)` (§3; ECMA-262 §13.7.4).
+/-- JS `a ** b` and `Math.pow(a, b)` (§3; ECMA-262 §6.1.6.1.3
+Number::exponentiate, T-P0-62).
 
-Only safe integer exponents on safe integer bases with a safe exact result
-are modeled (`0 ** 0 = 1`); every other shape fails `unsupported`. ECMA-262
-leaves exponentiation implementation-approximated, so exact safe powers are a
-documented engine assumption validated against Node. The `j < 53` guard keeps
-the computation bounded — `|i| ≥ 2 ∧ j ≥ 53` already exceeds `MAX_SAFE` — and
-the `i ∈ {0, 1, -1}` rows never raise a big power at all (`-1` uses the
-parity of `j`), so no exponentiation with an unbounded exponent is ever
-evaluated. -/
+The special-value steps of Number::exponentiate are exact in ECMAScript and
+are modeled exactly: a `nan` exponent gives `nan`, a zero exponent gives
+`int 1` (`NaN ** 0 = 1`), a `nan` base `nan`, an infinite base or exponent the
+infinity or zero the steps name (`1 ** ±Infinity = NaN`, `2 ** -Infinity = 0`),
+a negative finite base under a non-integral exponent `nan`. A folded zero
+(`int 0`, §2) under a negative odd exponent fails `signOfZero` (`0 ** -1` is
+`Infinity`, `-0 ** -1` is `-Infinity`); a `frac` whose erased value decides the
+result fails `nonIntegral`, as does an int power with a negative exponent (a
+fraction, or an underflow to zero). Of the implementation-approximated last
+step, only exact safe powers of a safe base are modeled, a documented engine
+assumption validated against Node; an unsafe base or result fails
+`unsupported`. The `j < 53` guard keeps the computation bounded — `|i| ≥ 2 ∧
+j ≥ 53` already exceeds `MAX_SAFE` — and the `i ∈ {0, 1, -1}` rows never raise
+a power at all (`-1` and the infinities use the parity of `j`). -/
 def pow (a b : JsNum) : JsResult ε JsNum :=
   match a, b with
-  | .int i, .int j =>
-      if safeInt i ∧ safeInt j ∧ 0 ≤ j ∧ (i = 0 ∨ i = 1 ∨ i = -1 ∨ j < 53) then
-        if i = 0 then
-          if j = 0 then pure (.int 1) else pure (.int 0)
-        else if i = 1 then pure (.int 1)
-        else if i = -1 then pure (.int (if j % 2 = 0 then 1 else -1))
-        else
-          let exact := Int.pow i j.toNat
-          if safeInt exact then pure (.int exact) else failModel .unsupported
-      else failModel .unsupported
-  | _, _ => failModel .unsupported
+  | _, .nan => pure .nan
+  | a, .int j =>
+      if j = 0 then pure (.int 1)
+      else match a with
+        | .nan => pure .nan
+        | .frac => failModel .nonIntegral
+        | .posInf => pure (if 0 < j then .posInf else .int 0)
+        | .negInf => pure (if 0 < j then (if j % 2 = 0 then .posInf else .negInf) else .int 0)
+        | .int i =>
+            if i = 1 then pure (.int 1)
+            else if i = -1 then pure (.int (if j % 2 = 0 then 1 else -1))
+            else if i = 0 then
+              (if 0 < j then pure (.int 0)
+               else if j % 2 = 0 then pure .posInf
+               else failModel .signOfZero)
+            else if j < 0 then failModel .nonIntegral
+            else if safeInt i ∧ j < 53 then
+              let exact := Int.pow i j.toNat
+              if safeInt exact then pure (.int exact) else failModel .unsupported
+            else failModel .unsupported
+  | .nan, _ => pure .nan
+  | .frac, _ => failModel .nonIntegral
+  | .int i, .frac =>
+      if i = 1 then pure (.int 1) else if i < 0 then pure .nan else failModel .nonIntegral
+  | .int i, .posInf =>
+      pure (if i = 0 then .int 0 else if i = 1 ∨ i = -1 then .nan else .posInf)
+  | .int i, .negInf =>
+      pure (if i = 0 then .posInf else if i = 1 ∨ i = -1 then .nan else .int 0)
+  | .posInf, .frac | .negInf, .frac => failModel .nonIntegral
+  | .posInf, .posInf | .negInf, .posInf => pure .posInf
+  | .posInf, .negInf | .negInf, .negInf => pure (.int 0)
 
 /-- JS `Math.floor(a / b)` recognized as a floor division (§3.1).
 
@@ -548,14 +575,15 @@ theorem truncDiv_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt
 theorem neg_int {ε : Type} (i : Int) :
     (neg (.int i) : JsResult ε JsNum) = pure (.int (-i)) := rfl
 
-theorem pow_int_safe {ε : Type} {i j : Int} (hi : safeInt i) (hj : safeInt j)
+theorem pow_int_safe {ε : Type} {i j : Int} (hi : safeInt i)
     (hj0 : 0 ≤ j) (hj53 : j < 53) (hbase : i ≠ 0 ∧ i ≠ 1 ∧ i ≠ -1)
     (hij : safeInt (Int.pow i j.toNat)) :
     (pow (.int i) (.int j) : JsResult ε JsNum) = pure (.int (Int.pow i j.toNat)) := by
   simp only [pow]
-  rw [ite_eq_left (by simp only [safeInt, MAX_SAFE] at hi hj hj0 hj53 ⊢; omega),
-    ite_eq_right hbase.1, ite_eq_right hbase.2.1, ite_eq_right hbase.2.2,
-    ite_eq_left hij]
+  by_cases hz : j = 0
+  · subst hz; rw [ite_eq_left rfl, show Int.pow i (Int.toNat 0) = 1 from Int.pow_zero i]
+  · rw [ite_eq_right hz, ite_eq_right hbase.2.1, ite_eq_right hbase.2.2, ite_eq_right hbase.1,
+      ite_eq_right (by omega), ite_eq_left ⟨hi, hj53⟩, ite_eq_left hij]
 
 end JsNum
 end TsLean

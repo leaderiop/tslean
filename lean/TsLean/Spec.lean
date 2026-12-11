@@ -395,16 +395,22 @@ exact quotient truncated toward zero (`Int.tdiv`) otherwise. -/
     | split)
 
 /-- JS `i ** j` / `Math.pow(i, j)` on integral Numbers, every row (ECMA-262
-§13.7.4; EL-COMP-006 §3), no premise: a safe non-negative exponent on a safe
-base with a safe exact result is that result (`0 ** 0 = 1`, `(-1) ** j` by the
-parity of `j`); every other row fails `unsupported`. -/
+§6.1.6.1.3; EL-COMP-006 §3), no premise: a zero exponent is `1`, `1 ** j = 1`,
+`(-1) ** j` by the parity of `j`; a zero base is `0` under a positive exponent,
+`posInf` under a negative even one and fails `signOfZero` under a negative odd
+one (the folded zero's sign decides); any other base under a negative exponent
+fails `nonIntegral` (a fraction); a safe base under an exponent below 53 with a
+safe exact power is that power; every other row fails `unsupported`. -/
 @[tsl_spec] theorem pow_int_spec {Q : PostCond JsNum (ResultShape ε)} (i j : Int) :
-    ⦃if safeInt i ∧ safeInt j ∧ 0 ≤ j ∧ (i = 0 ∨ i = 1 ∨ i = -1 ∨ j < 53) then
-        if i = 0 then (if j = 0 then Q.1 (.int 1) else Q.1 (.int 0))
-        else if i = 1 then Q.1 (.int 1)
-        else if i = -1 then Q.1 (.int (if j % 2 = 0 then 1 else -1))
-        else if safeInt (Int.pow i j.toNat) then Q.1 (.int (Int.pow i j.toNat))
-        else Q.2.1 (.model .unsupported)
+    ⦃if j = 0 then Q.1 (.int 1)
+      else if i = 1 then Q.1 (.int 1)
+      else if i = -1 then Q.1 (.int (if j % 2 = 0 then 1 else -1))
+      else if i = 0 then
+        (if 0 < j then Q.1 (.int 0) else if j % 2 = 0 then Q.1 .posInf else Q.2.1 (.model .signOfZero))
+      else if j < 0 then Q.2.1 (.model .nonIntegral)
+      else if safeInt i ∧ j < 53 then
+        (if safeInt (Int.pow i j.toNat) then Q.1 (.int (Int.pow i j.toNat))
+         else Q.2.1 (.model .unsupported))
       else Q.2.1 (.model .unsupported)⦄ (pow (.int i) (.int j) : JsResult ε JsNum) ⦃Q⦄ := by
   simp only [pow]
   repeat' (first

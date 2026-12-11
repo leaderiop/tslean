@@ -37,6 +37,13 @@ const SHIFT_MASK_PAIRS = [
   [-1, 32], [3, 35], [-7, 33], [1, 2 ** 32],
 ]
 
+// The `**` cross of small integers and every special value (T-P0-62): the
+// parity rows (odd/even exponent on a negative base, a zero and an infinity), the
+// negative exponents, the |base| = 1 rows under an infinite exponent, and the
+// boundary of the safe power (3 ** 33 is safe, 3 ** 34 and 2 ** 53 are not).
+const POW_BASES = [0, 1, -1, 2, -2, 3, -3, 10, 0.5, -0.5, 1.5, NaN, Infinity, -Infinity]
+const POW_EXPONENTS = [0, 1, 2, 3, -1, -2, -3, 33, 34, 52, 53, 0.5, -0.5, NaN, Infinity, -Infinity]
+
 // Small dedicated min/max argument lists exercising NaN and frac propagation.
 const MINMAX_LISTS = [
   [1, 2, 3],
@@ -314,18 +321,68 @@ function encMod(a, b) {
   return fail("nonIntegral")
 }
 
+// `a ** b` (ECMA-262 Number::exponentiate, §6.1.6.1.3; EL-COMP-006 §3). The
+// special-value steps are exact in ECMAScript and exact in the model; only the
+// final "implementation-approximated" step is narrowed to exact safe powers.
+// `expected` is the model's row, `r` Node's answer: every exact row must equal
+// Node (zeros folded), and every failing row is justified by Node's value.
 function encPow(a, b) {
   const r = a ** b
   const ka = kindOf(a)
   const kb = kindOf(b)
-  const admittedShape = ka === "int" && kb === "int" && isSafe(a) && isSafe(b) && b >= 0
-  if (admittedShape && isSafe(r) && Number.isInteger(r)) {
-    return okNum(r)
+  const exact = (v) => {
+    check(Object.is(v, r) || (v === 0 && r === 0), `${a} ** ${b} = ${r}, but the model row gives ${v}`)
+    return okNum(v)
   }
-  check(
-    !(admittedShape && Number.isInteger(r) && isSafe(r)),
-    `${a} ** ${b} = ${r}: expected a shape outside the safe-integer power model`,
-  )
+  const even = (v) => BigInt(v) % 2n === 0n
+  // Steps 1-3: a NaN exponent, a zero exponent, a NaN base.
+  if (kb === "nan") return exact(NaN)
+  if (b === 0) return exact(1)
+  if (ka === "nan") return exact(NaN)
+  if (kb === "frac") {
+    // A frac exponent: its magnitude and sign are erased; a negative finite base gives NaN (step 13),
+    // 1 ** x is 1; every other base depends on the erased value.
+    if (ka === "int" && a === 1) return exact(1)
+    if (ka === "int" && a < 0) return exact(NaN)
+    check(ka !== "int" || a === 0 || a > 1 || isInfiniteKind(a), `${a} ** ${b}: unexpected frac-exponent shape`)
+    return fail("nonIntegral")
+  }
+  if (ka === "frac") {
+    // A frac base under a nonzero exponent: 0.5 ** -1 = 2, 1.5 ** 2 = 2.25; the value is erased.
+    return fail("nonIntegral")
+  }
+  if (kb === "posInf" || kb === "negInf") {
+    // Steps 4-5 for an infinite base, 6-9 for an infinite exponent on an int base.
+    if (ka === "posInf" || ka === "negInf") return exact(kb === "posInf" ? Infinity : 0)
+    if (a === 1 || a === -1) return exact(NaN)
+    if (a === 0) return exact(kb === "posInf" ? 0 : Infinity)
+    return exact(kb === "posInf" ? Infinity : 0)
+  }
+  // b is a nonzero int from here on.
+  if (ka === "posInf") return exact(b > 0 ? Infinity : 0)
+  if (ka === "negInf") return exact(b > 0 ? (even(b) ? Infinity : -Infinity) : 0)
+  if (a === 1) return exact(1)
+  if (a === -1) return exact(even(b) ? 1 : -1)
+  if (a === 0) {
+    if (b > 0) return exact(0)
+    if (even(b)) return exact(Infinity)
+    // (+0) ** -1 = Infinity, (-0) ** -1 = -Infinity: the folded zero's sign decides.
+    check(r === Infinity && (-0) ** b === -Infinity, `${a} ** ${b}: expected a zero-sign-dependent infinity`)
+    return fail("signOfZero")
+  }
+  if (b < 0) {
+    check(!Number.isInteger(r) || r === 0, `${a} ** ${b} = ${r}: expected a fraction (or an underflow to zero)`)
+    return fail("nonIntegral")
+  }
+  if (isSafe(a) && b < 53) {
+    const power = BigInt(a) ** BigInt(b)
+    if (power >= -BigInt(Number.MAX_SAFE_INTEGER) && power <= BigInt(Number.MAX_SAFE_INTEGER)) {
+      // The engine assumption (§3): Node's power is the exact one on every safe row.
+      check(BigInt(r) === power, `${a} ** ${b} = ${r}: Node differs from the exact power ${power}`)
+      return okNum(r)
+    }
+  }
+  check(!(Number.isSafeInteger(r) && isSafe(a)) || Math.abs(a) < 2, `${a} ** ${b} = ${r}: expected a result outside the safe range`)
   return fail("unsupported")
 }
 
@@ -688,6 +745,11 @@ function generate() {
     }
   }
 
+  guards.push(sectionComment("pow — JS `**` over small integers and the special values, EL-COMP-006 §3"))
+  for (const a of POW_BASES) {
+    for (const b of POW_EXPONENTS) guards.push(guardJsResult("pow", [a, b], encPow(a, b)))
+  }
+
   // Comparisons (§4).
   const comparisons = [
     ["lt", (a, b) => a < b, (a, b) => ltRows(a, b, a < b, "<")],
@@ -804,7 +866,7 @@ function generate() {
   }
 
   const pairwiseOpCount = BINARY_OPS.length + comparisons.length + BITWISE_OPS.length + SHIFT_OPS.length + 2
-  const counts = `Grid: ${VALUES.length} values × ${pairwiseOpCount} binary operations over all pairs (${VALUES.length * VALUES.length * pairwiseOpCount} pair rows), plus ${VALUES.length * 13} unary rows, ${SHIFT_MASK_PAIRS.length * SHIFT_OPS.length} shift-mask rows, ${MINMAX_LISTS.length * 2} variadic min/max rows, 2 zero-argument rows.`
+  const counts = `Grid: ${VALUES.length} values × ${pairwiseOpCount} binary operations over all pairs (${VALUES.length * VALUES.length * pairwiseOpCount} pair rows), plus ${VALUES.length * 13} unary rows, ${SHIFT_MASK_PAIRS.length * SHIFT_OPS.length} shift-mask rows, ${POW_BASES.length * POW_EXPONENTS.length} pow rows, ${MINMAX_LISTS.length * 2} variadic min/max rows, 2 zero-argument rows.`
   return {
     title: "GridNum",
     intro: [

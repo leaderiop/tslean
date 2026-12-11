@@ -159,8 +159,8 @@ theorem div_int_symbolic (i j : Int) (hi : JsNum.safeInt i) (hj : JsNum.safeInt 
   tsl_finish
 
 /-- The power leaf spec: `2 ** 10 = 1024`, `(-1) ** 3 = -1`, `0 ** 0 = 1`;
-`2 ** 60` (unsafe result) and `2 ** -1` (negative exponent) fail
-`unsupported`. -/
+`2 ** 60` (unsafe result) fails `unsupported` and `2 ** -1` (a fraction)
+fails `nonIntegral` (T-P0-62). -/
 theorem pow_int_specs :
     ⦃⌜True⌝⦄ (do
       let a ← JsNum.pow (.int 2) (.int 10)
@@ -171,12 +171,12 @@ theorem pow_int_specs :
   tsl_vcgen
   tsl_finish
 
-/-- Symbolic exponent: `1 ** j = 1` for every safe non-negative `j`, through
+/-- Symbolic exponent: `1 ** j = 1` for every integral `j` (T-P0-62: no
+safety or sign premise; `1 ** -3 = 1` and `1 ** 2^60 = 1` in Node too), through
 the registered `pow_int_spec` (the concrete rows above also reduce without
 it; this one does not). -/
-theorem pow_one_symbolic (j : Int) (hj : JsNum.safeInt j) (h0 : 0 ≤ j) :
+theorem pow_one_symbolic (j : Int) :
     ⦃⌜True⌝⦄ (JsNum.pow (.int 1) (.int j) : JsResult Empty JsNum) ⦃⇓ r => ⌜r = .int 1⌝⦄ := by
-  have h1safe : JsNum.safeInt 1 := by decide
   tsl_vcgen
   tsl_finish
 
@@ -188,7 +188,7 @@ theorem pow_unsafe_fails :
 
 theorem pow_neg_exp_fails :
     ⦃⌜True⌝⦄ (JsNum.pow (.int 2) (.int (-1)) : JsResult Empty JsNum)
-    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .unsupported⌝, fun _ => ⌜False⌝⟩⦄ := by
+    ⦃post⟨fun _ => ⌜False⌝, fun f => ⌜f = .model .nonIntegral⌝, fun _ => ⌜False⌝⟩⦄ := by
   tsl_vcgen
   tsl_finish
 
