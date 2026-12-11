@@ -15,6 +15,7 @@ touches:
   - "packages/front/test/literal-union-keyed-record-access.test.ts"
   - "packages/front/test/fixtures/literal-union-keyed-record-access/**"
   - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/lower-panic.test.ts"
   - "packages/translate/test/literal-union-keyed-record-access.test.ts"
   - "packages/translate/test/fixtures/literal-union-keyed-record-access/**"
   - "spec/components/008-tsl-diagnostics.md"
