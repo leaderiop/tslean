@@ -1581,7 +1581,8 @@ describe("exact module constants (T-P6-24)", () => {
       ({ ...p, modules: [{ ...p.modules[0]!, constants: [...p.modules[0]!.constants, { id: "v:input.ts#K", name: "K", exported: false, type: tableType, value, span: meta.span }] }] }) as never
     const assign = (target: TsirExpr): TsirExpr => ({ k: "extCall", ext: ASSIGN, args: [target, literal()], ...meta, type: tableType } as never)
     expect(codes(withConstant(program(keysM), assign(varM)))).toEqual(["TSL-E305"])
-    expect(codes(withConstant(program(keysM), assign(literal())))).toEqual([])
+    // `Object.assign({ … }, M)` writes the fresh target and only reads M.
+    expect(codes(withConstant(program(keysM), { ...(assign(literal()) as object), args: [literal(), varM] } as never))).toEqual([])
     // `mut` mutates its parameter (effects.mutatesParams): a call of it with M writes M.
     const mut = { name: "mut", params: [{ name: "p", type: tableType }], mutated: ["p"], body: [{ k: "return", value: lit(0) } as never] }
     const callMut: TsirExpr = { k: "call", callee: "v:input.ts#mut" as never, args: [varM], ...meta }
@@ -1626,6 +1627,8 @@ describe("exact module constants (T-P6-24)", () => {
     for (const [ext, type] of [
       ["x:es/ObjectConstructor#values", { k: "array", elem: OPTION, readonly: false }],
       ["x:es/ObjectConstructor#entries", { k: "array", elem: { k: "tuple", elems: [{ k: "str" }, OPTION], readonly: false }, readonly: false }],
+      // a list the lowering would not build at its element type
+      ["x:es/ObjectConstructor#keys", NUMBERS],
       // another reflective read of `Object` is no list
       ["x:es/ObjectConstructor#getOwnPropertyNames", { k: "array", elem: { k: "str" }, readonly: false }],
     ] as const) {
