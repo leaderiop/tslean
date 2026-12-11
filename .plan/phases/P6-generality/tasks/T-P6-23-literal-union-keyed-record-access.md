@@ -3,9 +3,9 @@ id: T-P6-23
 title: "Element access on a `const` object literal with a key whose type is a union of its own keys (`map[op]`, `op: '>' | '>=' | …`) lowers to a match on the key (TSL-E214 today)"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf43-impl-T-P6-23
+claimed_at: 2026-12-11T04:14:23Z
 size: S
 priority: normal
 depends_on: [T-P6-02]
@@ -22,7 +22,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001]
 evidence: []
-ccr: null
+ccr: CCR-EL-289
 ---
 
 # T-P6-23 — Element access on a `const` object literal with a key whose type is a union of its own keys
