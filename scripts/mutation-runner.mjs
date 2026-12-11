@@ -1,0 +1,518 @@
+#!/usr/bin/env node
+// The dedicated mutation runner (T-P2-101, D-15 decisions 2, 6 and 11): attests `main` package by package into the
+// orphan branch `mutation-ledger`, from a clean worktree it owns, never from an agent session.
+//
+// One run (`run`):
+//   1. takes the runner lock <state>/runner.lock (one run at a time; a lock whose pid is dead is stale and replaced);
+//      it never takes `.git/tsl-main.lock` and never switches, edits or commits in the primary checkout;
+//   2. pins C = refs/heads/main of the local repository (no fetch, no network) and adds a detached worktree at C in
+//      <state>/worktrees/<C> (`git worktree add --detach`), then `pnpm install --offline --frozen-lockfile` there;
+//   3. for each package (default tsir, front, translate, in that order): computes the T-P2-96 input hash at C; skips
+//      the package when the ledger already holds an attestation at that input hash; skips it when its Stryker config
+//      sets `ignoreStatic` (translate until T-P2-100's audit profile exists: the verifier refuses the iterate profile);
+//      otherwise, each Stryker stage after the load back-off (waitForSlot): the T-P2-94 enumeration at C, one cold
+//      full-scope non-incremental run at a load-aware concurrency, then `attest` (scripts/mutation-ledger.mjs: the
+//      T-P2-98 timeout re-confirmation through the seeded primitive, then verify and publish to `mutation-ledger`);
+//   4. files requests: a red attestation (strict full-denominator score < 80) appends a filing request with its
+//      survivors file to the ledger; a package that could not be attested while its latest attestation is older than
+//      STALE_DAYS appends a stale request (once per stale attestation). The orchestrator turns a request into a §5-locked
+//      plan commit; the runner never edits `main`, a task file or a tracker;
+//   5. removes the worktree (also on failure; a worktree a killed run left behind is removed at the next start).
+//
+// Incremental reuse (D-15 decision 7, T-P2-97) is limited to what the T-P2-96 verifier accepts: an identical input hash
+// (the package is already attested: skipped). A seed from an earlier commit is not a run of the evidence at C, so the
+// verifier's `kind` clause refuses it (seedFrom must name earlier runs of the same evidence); any other change runs cold.
+//
+// Install (systemd --user, timer-driven continuous mode; units in scripts/mutation-runner/):
+//   printf 'TSL_REPO=%s\nPATH=%s\n' "$PWD" "$PATH" > ~/.config/tsl-mutation-runner.env     # from the primary checkout
+//   mkdir -p ~/.config/systemd/user
+//   ln -sf "$PWD"/scripts/mutation-runner/tsl-mutation-runner.{service,timer} ~/.config/systemd/user/
+//   systemctl --user daemon-reload && systemctl --user enable --now tsl-mutation-runner.timer
+// Start now:   systemctl --user start tsl-mutation-runner.service   (or by hand: nice -n 19 ionice -c3 node scripts/mutation-runner.mjs run)
+// Stop:        systemctl --user stop tsl-mutation-runner.service    (kills its Stryker workers; disable the timer to stop for good:
+//              systemctl --user disable --now tsl-mutation-runner.timer); by hand: kill the pid in <state>/runner.lock/owner
+// Status:      node scripts/mutation-runner.mjs status   (lock holder, latest attestation per package, filing requests)
+//              systemctl --user status tsl-mutation-runner.service tsl-mutation-runner.timer
+// Logs:        <state>/runner.log (the runner's own lines) and journalctl --user -u tsl-mutation-runner (everything,
+//              Stryker's output included). <state> is $TSL_MUTATION_RUNNER_STATE, else $XDG_STATE_HOME/tsl-mutation-runner,
+//              else ~/.local/state/tsl-mutation-runner: outside the primary checkout.
+//
+// PROTOCOL §14: a run counts as one of the agent slots while it holds the runner lock, and its Stryker workers
+// (`mutation-ledger.mjs --worker`, `mutation-enumerate.mjs --worker`) count against the machine-wide cap of 3 runs.
+import { execFileSync } from "node:child_process"
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { homedir, loadavg, tmpdir } from "node:os"
+import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { canonicalJson, enumerate as enumeratePackage } from "./mutation-enumerate.mjs"
+import { currentVersions } from "./mutation-incremental.mjs"
+import {
+  EVIDENCE_FORMAT,
+  LEDGER_BRANCH,
+  LEDGER_REF,
+  LOAD_LIMIT,
+  attest as attestEvidence,
+  casUpdateRef,
+  coldRun,
+  inputHash,
+  isFlakyOnlyKill,
+  latestAttestations,
+  ledgerHead,
+  readAttestation,
+} from "./mutation-ledger.mjs"
+import { BREAK, HIT_LIMIT_REASON, PACKAGES, formatScore } from "../stryker.config.gate.mjs"
+
+const SELF = fileURLToPath(import.meta.url)
+const ROOT = path.resolve(path.dirname(SELF), "..")
+
+/** The format tag of a filing request on the ledger. */
+export const REQUEST_FORMAT = "tsl-mutation-filing-request/1"
+
+/** Machine-wide cap on concurrent Stryker runs (PROTOCOL §14). */
+export const STRYKER_CAP = 3
+
+/** The pgrep pattern of a running Stryker: an agent's `stryker run`, or a ledger or enumeration worker. */
+export const STRYKER_PATTERN = "exec stryker run|mutation-(ledger|enumerate)\\.mjs --worker"
+
+/** The concurrency of a cold run at load 0 (stryker.config.mjs's default). */
+export const MAX_CONCURRENCY = 4
+
+/** The age (days) after which an attestation that could not be renewed is stale (D-15 decision 12's target; T-P2-108 binds it). */
+export const STALE_DAYS = 7
+
+/** The runner's state directory (worktrees, lock, log, temporary files): outside the primary checkout. */
+export function stateDirOf(env = process.env) {
+  if (env.TSL_MUTATION_RUNNER_STATE) return path.resolve(env.TSL_MUTATION_RUNNER_STATE)
+  return path.join(env.XDG_STATE_HOME || path.join(homedir(), ".local/state"), "tsl-mutation-runner")
+}
+
+const git = (cwd, args, options = {}) =>
+  execFileSync("git", args, { cwd, encoding: "utf8", input: options.input, env: options.env === undefined ? process.env : { ...process.env, ...options.env }, maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] }).trim()
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// ---------------------------------------------------------------------------------------------------------------
+// Load back-off (PROTOCOL §14).
+
+/**
+ * The concurrency of a cold run started at 1-minute load `load`: MAX_CONCURRENCY with headroom, one worker less for
+ * every 3 load points above 12, never below 1. A load above `limit` never gets here (waitForSlot waits first).
+ */
+export function concurrencyFor(load, { max = MAX_CONCURRENCY, limit = LOAD_LIMIT } = {}) {
+  if (!Number.isFinite(load) || load < 0) return 1
+  return Math.max(1, Math.min(max, Math.floor((limit - load) / 3)))
+}
+
+/** The number of Stryker runs on the machine (STRYKER_PATTERN); pgrep exits 1 when there is none. */
+export function strykerRunning() {
+  try {
+    return Number(execFileSync("pgrep", ["-fc", STRYKER_PATTERN], { encoding: "utf8" }).trim())
+  } catch (error) {
+    if (error.status === 1) return 0
+    throw error
+  }
+}
+
+/**
+ * Waits, with no time limit, until the 1-minute load is at most `limit` (24) and fewer than `cap` (3) Stryker runs are
+ * on the machine, re-checking every `interval` ms (PROTOCOL §14: wait rather than start anyway). Returns the samples
+ * `[{ load, running }]`, the last one admitting the run.
+ */
+export async function waitForSlot({ limit = LOAD_LIMIT, cap = STRYKER_CAP, sampleLoad = () => loadavg()[0], countRunning = strykerRunning, sleep = pause, interval = 60_000, log = () => {} } = {}) {
+  const samples = []
+  for (;;) {
+    const load = sampleLoad()
+    const running = load > limit ? null : countRunning()
+    samples.push({ load, running })
+    if (load <= limit && running < cap) return samples
+    log(`backing off: 1-minute load ${load}${running === null ? "" : `, ${running} Stryker run(s)`} (limit ${limit}, cap ${cap})`)
+    await sleep(interval)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The systemd units (parsed by the test; the runner itself never reads them).
+
+/** Parses a systemd unit file into `{ <Section>: { <Key>: [values] } }` (comments and blank lines dropped). */
+export function parseUnit(text) {
+  const unit = {}
+  let section
+  for (const raw of text.split("\n")) {
+    const line = raw.trim()
+    if (line === "" || line.startsWith("#") || line.startsWith(";")) continue
+    const header = /^\[(.+)\]$/.exec(line)
+    if (header !== null) {
+      section = unit[header[1]] ??= {}
+      continue
+    }
+    const eq = line.indexOf("=")
+    if (section === undefined || eq < 1) throw new Error(`not a unit-file line: ${raw}`)
+    const key = line.slice(0, eq).trim()
+    ;(section[key] ??= []).push(line.slice(eq + 1).trim())
+  }
+  return unit
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The runner lock and the worktree.
+
+const pidAlive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === "EPERM"
+  }
+}
+
+/** The holder of the runner lock, `{ pid, since, alive }`, or null when it is free. */
+export function lockHolder(stateDir) {
+  const owner = path.join(stateDir, "runner.lock", "owner")
+  if (!existsSync(path.join(stateDir, "runner.lock"))) return null
+  const [pid, since] = (existsSync(owner) ? readFileSync(owner, "utf8") : "").trim().split(" ")
+  return { pid: Number(pid), since: since ?? null, alive: Number(pid) > 0 && pidAlive(Number(pid)) }
+}
+
+/**
+ * Takes the runner lock (a directory, created atomically) and returns its release function, or null when a live run
+ * holds it. A lock whose pid is dead (a killed run) is the runner's own and is replaced.
+ */
+export function takeLock(stateDir, pid = process.pid) {
+  const dir = path.join(stateDir, "runner.lock")
+  mkdirSync(stateDir, { recursive: true })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      mkdirSync(dir)
+      writeFileSync(path.join(dir, "owner"), `${pid} ${new Date().toISOString()}\n`)
+      return () => rmSync(dir, { recursive: true, force: true })
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error
+      const holder = lockHolder(stateDir)
+      if (holder?.alive) return null
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  return null
+}
+
+/** The pinned commit: refs/heads/main of `repo` (the local ref; the runner never fetches). */
+export const pinnedMain = (repo, ref = "refs/heads/main") => git(repo, ["rev-parse", "--verify", `${ref}^{commit}`])
+
+/** Adds a detached worktree of `repo` at `commit` under `<stateDir>/worktrees/<commit>`; returns its path. */
+export function addWorktree(repo, stateDir, commit) {
+  const dir = path.join(stateDir, "worktrees", commit)
+  mkdirSync(path.dirname(dir), { recursive: true })
+  git(repo, ["worktree", "add", "--detach", dir, commit])
+  return dir
+}
+
+/** Removes a runner worktree (forced: its node_modules and reports are untracked) and prunes the worktree list. */
+export function removeWorktree(repo, dir) {
+  try {
+    git(repo, ["worktree", "remove", "--force", "--force", dir])
+  } catch {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  git(repo, ["worktree", "prune"])
+}
+
+/** Removes every worktree a killed run left under `<stateDir>/worktrees`. Returns the removed paths. */
+export function removeStaleWorktrees(repo, stateDir) {
+  const base = path.join(stateDir, "worktrees")
+  if (!existsSync(base)) return []
+  const removed = readdirSync(base).map((name) => path.join(base, name))
+  for (const dir of removed) removeWorktree(repo, dir)
+  return removed
+}
+
+/** The default install stage: the worktree's own node_modules, offline, from the lockfile. */
+export function pnpmInstall(dir) {
+  execFileSync("pnpm", ["install", "--offline", "--frozen-lockfile"], { cwd: dir, stdio: ["ignore", 2, 2] })
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The ledger: what is attested, and filing requests.
+
+/** The attestation directories of `pkg` at input hash `hash` on the ledger (any commit). */
+export function attestedAt(root, pkg, hash) {
+  if (ledgerHead(root) === null) return []
+  const listing = git(root, ["ls-tree", "-r", "--name-only", LEDGER_REF, "--", `attestations/${pkg}/`])
+  return listing
+    .split("\n")
+    .filter((line) => line.endsWith(`/${hash}/manifest.json`))
+    .map((line) => path.posix.dirname(line))
+}
+
+/** The ledger directory of a filing request: one per (package, kind, attestation). */
+export const requestDir = (pkg, kind, commit, hash) => `filing-requests/${pkg}/${kind}/${commit}/${hash}`
+
+/**
+ * Every mutant of a verified attestation that its strict full-denominator score counts undetected, as `{ key, status,
+ * statusReason }` sorted by key: anything but a Killed mutant (unless killed only by known-flaky tests), a Hit-limit
+ * Timeout, or a time-based Timeout the re-confirmation confirmed (T-P2-95, T-P2-98). Register equivalents are listed too.
+ */
+export function undetectedOf(merged, reconfirmation) {
+  const confirmed = new Set((reconfirmation?.outcomes ?? []).filter((o) => o.reason === "time-based-timeout" && o.detected && o.after === "Timeout").map((o) => o.key))
+  const out = []
+  for (const [file, slot] of Object.entries(merged?.files ?? {})) {
+    for (const mutant of slot.mutants ?? []) {
+      const key = mutant.id
+      const hitLimit = mutant.status === "Timeout" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON)
+      const detected = (mutant.status === "Killed" && !isFlakyOnlyKill(mutant)) || hitLimit || (mutant.status === "Timeout" && confirmed.has(key))
+      if (!detected) out.push({ key, file, status: mutant.status, statusReason: mutant.statusReason ?? null })
+    }
+  }
+  return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+}
+
+/**
+ * Appends a filing request to the ledger as one commit (git plumbing on a private index and a compare-and-swap ref
+ * update, like publish): `<dir>/request.json` and any extra `files` (name => JSON value). A request already on the
+ * ledger at `dir` is not written again (returns null). Never touches HEAD, the index, the working tree or `main`.
+ */
+export function appendRequest(root, dir, request, files = {}) {
+  const parent = ledgerHead(root)
+  if (parent === null) throw new Error(`no ${LEDGER_BRANCH} branch to append a filing request to`)
+  const scratch = mkdtempSync(path.join(tmpdir(), "tsl-runner-index-"))
+  const env = { GIT_INDEX_FILE: path.join(scratch, "index") }
+  try {
+    git(root, ["read-tree", parent], { env })
+    if (git(root, ["ls-files", "--", `${dir}/request.json`], { env }) !== "") return null
+    const entries = { "request.json": request, ...files }
+    for (const [name, value] of Object.entries(entries)) {
+      const blob = git(root, ["hash-object", "-w", "--stdin"], { input: canonicalJson(value) })
+      git(root, ["update-index", "--add", "--cacheinfo", `100644,${blob},${dir}/${name}`], { env })
+    }
+    const tree = git(root, ["write-tree"], { env })
+    const commit = git(root, ["commit-tree", tree, "-p", parent, "-m", `filing request: ${request.package} ${request.kind} at ${request.commit.slice(0, 12)}\n\n${request.reason}`])
+    casUpdateRef(root, LEDGER_REF, commit, parent)
+    return commit
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+/** The filing requests on the ledger: `[{ dir, request }]`, oldest first. */
+export function filingRequests(root) {
+  if (ledgerHead(root) === null) return []
+  const listing = git(root, ["ls-tree", "-r", "--name-only", LEDGER_REF, "--", "filing-requests/"])
+  return listing
+    .split("\n")
+    .filter((line) => line.endsWith("/request.json"))
+    .map((line) => ({ dir: path.posix.dirname(line), request: JSON.parse(git(root, ["show", `${LEDGER_REF}:${line}`])) }))
+    .sort((a, b) => (a.request.date < b.request.date ? -1 : a.request.date > b.request.date ? 1 : 0))
+}
+
+/** Whole days from an ISO date (YYYY-MM-DD) to `now`. */
+export const ageInDays = (date, now) => Math.floor((now.getTime() - Date.parse(`${date}T00:00:00Z`)) / 86_400_000)
+
+/**
+ * The stale request of a package that could not be attested at `commit`: null when its latest attestation is younger
+ * than STALE_DAYS or it has none (absence is T-P2-108's to enforce); otherwise the request, keyed by that attestation.
+ */
+export function staleRequest(root, pkg, commit, reason, now) {
+  const latest = latestAttestations(root).get(pkg)
+  if (latest === undefined) return null
+  const manifest = JSON.parse(git(root, ["show", `${LEDGER_REF}:${latest.dir}/manifest.json`]))
+  const age = ageInDays(manifest.date, now)
+  if (age <= STALE_DAYS) return null
+  return {
+    dir: requestDir(pkg, "stale", manifest.commit, manifest.inputHash),
+    request: {
+      format: REQUEST_FORMAT,
+      kind: "stale",
+      package: pkg,
+      commit,
+      date: now.toISOString().slice(0, 10),
+      attestation: latest.dir,
+      score: { strict: manifest.score?.strict ?? null, standard: manifest.score?.standard ?? null },
+      survivors: null,
+      reason: `${pkg}: the latest attestation (${manifest.commit.slice(0, 12)}, ${manifest.date}) is ${age} days old (> ${STALE_DAYS}) and the run at ${commit.slice(0, 12)} produced none: ${reason}`,
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// One package, one run.
+
+/** The real stages; a test passes its own for any of them. */
+export const DEFAULT_STAGES = {
+  install: pnpmInstall,
+  enumerate: (pkg, options) => enumeratePackage(pkg, options),
+  cold: (options) => coldRun(options),
+  attest: (evidence, options) => attestEvidence(evidence, options),
+  ignoresStatic: async (root, pkg) => {
+    const env = { ...process.env, TSL_STRYKER_PACKAGE: pkg }
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `const c = (await import(${JSON.stringify(pathToFileURL(path.join(root, "stryker.config.mjs")).href)})).default; process.stdout.write(String(c.ignoreStatic === true))`], { cwd: root, env, encoding: "utf8" })
+    return out.trim() === "true"
+  },
+}
+
+/**
+ * Attests one package in the worktree `root` checked out at `commit`. Returns `{ package, outcome, … }` where outcome is
+ * `attested` (with `verdict`, `dir`, `strict`, and `request` when red), `skipped` (with `reason`) or `failed` (with
+ * `error`, and `request` when the latest attestation is stale).
+ */
+export async function attestPackage({ root, pkg, commit, stages = DEFAULT_STAGES, slot = {}, log = () => {}, now = () => new Date() }) {
+  const versions = currentVersions(root)
+  const hash = inputHash(root, commit, pkg, versions)
+  const already = attestedAt(root, pkg, hash)
+  if (already.length > 0) return { package: pkg, outcome: "skipped", reason: `already attested at input hash ${hash.slice(0, 12)} (${already[0]})` }
+  try {
+    if (await stages.ignoresStatic(root, pkg)) {
+      return { package: pkg, outcome: "skipped", reason: "its Stryker config sets ignoreStatic (the iterate profile), which no attestation accepts until the audit profile (T-P2-100) exists" }
+    }
+    await waitForSlot({ ...slot, log })
+    log(`${pkg}: enumerating at ${commit.slice(0, 12)}`)
+    const enumeration = await stages.enumerate(pkg, { root })
+    const samples = await waitForSlot({ ...slot, log })
+    const concurrency = concurrencyFor(samples[samples.length - 1].load)
+    log(`${pkg}: cold full-scope run at concurrency ${concurrency}`)
+    const run = await stages.cold({ root, id: "cold", env: { TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_CONCURRENCY: String(concurrency) } })
+    const evidence = { format: EVIDENCE_FORMAT, package: pkg, commit, profile: "audit", versions, inputHash: hash, enumeration, runs: [run] }
+    log(`${pkg}: timeout re-confirmation, verify and publish`)
+    const published = await stages.attest(evidence, { root, env: { TSL_STRYKER_PACKAGE: pkg, TSL_STRYKER_CONCURRENCY: String(concurrency) }, sampleLoad: slot.sampleLoad, sleep: slot.sleep, date: now().toISOString().slice(0, 10) })
+    const { manifest, dir } = published
+    const result = { package: pkg, outcome: "attested", verdict: manifest.verdict, dir, strict: manifest.score.strict }
+    if (manifest.verdict === "red") {
+      const { result: verified } = readAttestation(root, dir)
+      const survivors = undetectedOf(verified.merged, verified.reconfirmation)
+      const where = requestDir(pkg, "red", commit, hash)
+      const request = {
+        format: REQUEST_FORMAT,
+        kind: "red",
+        package: pkg,
+        commit,
+        date: now().toISOString().slice(0, 10),
+        attestation: dir,
+        score: { strict: manifest.score.strict, standard: manifest.score.standard },
+        survivors: `${where}/survivors.json`,
+        reason: `${pkg} at ${commit.slice(0, 12)}: strict full-denominator ${formatScore(manifest.score.strict)} % < ${BREAK}: ${survivors.length} undetected mutant(s)`,
+      }
+      appendRequest(root, where, request, { "survivors.json": survivors })
+      result.request = where
+    }
+    return result
+  } catch (error) {
+    const message = String(error?.message ?? error).split("\n")[0]
+    const result = { package: pkg, outcome: "failed", error: message }
+    const stale = staleRequest(root, pkg, commit, message, now())
+    if (stale !== null && appendRequest(root, stale.dir, stale.request) !== null) result.request = stale.dir
+    return result
+  }
+}
+
+/**
+ * One run of the runner (see the header). `options`: `repo` (default this checkout), `stateDir`, `packages`, `ref`
+ * (the ref to pin, default refs/heads/main), `stages`, `slot` (waitForSlot options), `log`, `now`.
+ * Returns `{ commit, results }`, or `{ busy: true }` when another run holds the lock.
+ */
+export async function runOnce(options = {}) {
+  const repo = options.repo ?? ROOT
+  const stateDir = options.stateDir ?? stateDirOf()
+  const stages = { ...DEFAULT_STAGES, ...options.stages }
+  const packages = options.packages ?? PACKAGES
+  mkdirSync(stateDir, { recursive: true })
+  const logFile = path.join(stateDir, "runner.log")
+  const log = (line) => {
+    const stamped = `${new Date().toISOString()} mutation-runner: ${line}`
+    appendFileSync(logFile, `${stamped}\n`)
+    ;(options.log ?? ((text) => process.stderr.write(`${text}\n`)))(stamped)
+  }
+  const release = takeLock(stateDir)
+  if (release === null) {
+    log(`another run holds ${path.join(stateDir, "runner.lock")}; nothing to do`)
+    return { busy: true }
+  }
+  let worktree
+  try {
+    for (const dir of removeStaleWorktrees(repo, stateDir)) log(`removed a worktree a killed run left: ${dir}`)
+    const commit = pinnedMain(repo, options.ref)
+    log(`pinned ${options.ref ?? "refs/heads/main"} at ${commit}`)
+    worktree = addWorktree(repo, stateDir, commit)
+    await stages.install(worktree)
+    const results = []
+    for (const pkg of packages) {
+      const result = await attestPackage({ root: worktree, pkg, commit, stages, slot: options.slot, log, now: options.now })
+      log(`${pkg}: ${result.outcome}${result.verdict ? ` ${result.verdict} (strict ${formatScore(result.strict)} %) ${result.dir}` : ""}${result.reason ? `: ${result.reason}` : ""}${result.error ? `: ${result.error}` : ""}${result.request ? `; filing request ${result.request}` : ""}`)
+      results.push(result)
+    }
+    return { commit, results }
+  } finally {
+    if (worktree !== undefined) removeWorktree(repo, worktree)
+    release()
+  }
+}
+
+/** The status lines: the lock holder, the latest attestation of each package, the filing requests, the log. */
+export function statusLines({ repo = ROOT, stateDir = stateDirOf() } = {}) {
+  const lines = []
+  const holder = lockHolder(stateDir)
+  lines.push(holder === null ? "runner: idle" : `runner: ${holder.alive ? "running" : "stale lock"} (pid ${holder.pid} since ${holder.since})`)
+  const latest = latestAttestations(repo)
+  for (const pkg of PACKAGES) {
+    const entry = latest.get(pkg)
+    if (entry === undefined) {
+      lines.push(`${pkg}: no attestation`)
+      continue
+    }
+    const manifest = JSON.parse(git(repo, ["show", `${LEDGER_REF}:${entry.dir}/manifest.json`]))
+    lines.push(`${pkg}: ${manifest.verdict} at ${manifest.commit.slice(0, 12)} (${manifest.date}), strict ${formatScore(manifest.score.strict)} %`)
+  }
+  for (const { dir, request } of filingRequests(repo)) lines.push(`filing request: ${dir} (${request.date}): ${request.reason}`)
+  lines.push(`log: ${path.join(stateDir, "runner.log")}; journalctl --user -u tsl-mutation-runner`)
+  return lines
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// CLI.
+
+const USAGE = "usage: node scripts/mutation-runner.mjs run [--packages tsir,front,translate] [--state-dir <dir>] [--repo <dir>] | status [--state-dir <dir>] [--repo <dir>]"
+
+export function parseArgs(argv) {
+  const [command, ...rest] = argv
+  const args = { command }
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i]
+    const value = rest[i + 1]
+    if (value === undefined) throw new Error(`${flag} needs a value`)
+    if (flag === "--packages") args.packages = value.split(",").map((p) => p.trim()).filter((p) => p !== "")
+    else if (flag === "--state-dir") args.stateDir = path.resolve(value)
+    else if (flag === "--repo") args.repo = path.resolve(value)
+    else throw new Error(`unknown argument "${flag}"`)
+    i++
+  }
+  if (command !== "run" && command !== "status") throw new Error(`unknown command ${JSON.stringify(command)}`)
+  if (command === "status" && args.packages !== undefined) throw new Error("--packages is an option of run")
+  for (const pkg of args.packages ?? []) if (!PACKAGES.includes(pkg)) throw new Error(`--packages: "${pkg}" is not one of ${PACKAGES.join(", ")}`)
+  return args
+}
+
+export async function main(argv, io = { stdout: process.stdout, stderr: process.stderr }) {
+  let args
+  try {
+    args = parseArgs(argv)
+  } catch (error) {
+    io.stderr.write(`mutation-runner: ${error.message}\n${USAGE}\n`)
+    return 2
+  }
+  try {
+    if (args.command === "status") {
+      io.stdout.write(`${statusLines({ repo: args.repo, stateDir: args.stateDir }).join("\n")}\n`)
+      return 0
+    }
+    const stateDir = args.stateDir ?? stateDirOf()
+    // Every temporary file of the run (Stryker's hand-over files, private indexes) under the runner's own directory.
+    const tmp = path.join(stateDir, "tmp")
+    mkdirSync(tmp, { recursive: true })
+    process.env.TMPDIR = tmp
+    const outcome = await runOnce({ repo: args.repo, stateDir, packages: args.packages })
+    return outcome.busy || outcome.results.every((r) => r.outcome !== "failed") ? 0 : 1
+  } catch (error) {
+    io.stderr.write(`mutation-runner: ${error.message}\n`)
+    return 1
+  }
+}
+
+const invoked = process.argv[1] !== undefined && path.resolve(process.argv[1]) === SELF
+if (invoked) main(process.argv.slice(2)).then((status) => process.exit(status))

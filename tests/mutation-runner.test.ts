@@ -1,0 +1,352 @@
+/**
+ * T-P2-101 (D-15 decisions 2, 6 and 11): the dedicated mutation runner, scripts/mutation-runner.mjs, and its systemd
+ * --user units (scripts/mutation-runner/).
+ *
+ * The end-to-end runs are real: beforeAll copies tests/fixtures/mutation-ledger/repo (T-P2-96's one-package fixture,
+ * `demo`) into a throwaway git repository with a task file and both trackers, and runs the runner on it: a detached
+ * worktree at refs/heads/main, a real cold Stryker run, the real attest (re-confirmation, verify, publish). Only the
+ * install (node_modules linked), the enumeration (the fixture is not a measured package, so T-P2-94's enumerator
+ * refuses it: the keys of a cold run at the same source) and the load sampler are the test's. In SPAWNING_TESTS: it
+ * starts git, node and Stryker workers.
+ */
+import { execFileSync } from "node:child_process"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import {
+  REQUEST_FORMAT,
+  STALE_DAYS,
+  ageInDays,
+  concurrencyFor,
+  filingRequests,
+  lockHolder,
+  parseArgs,
+  parseUnit,
+  requestDir,
+  runOnce,
+  stateDirOf,
+  statusLines,
+  takeLock,
+  undetectedOf,
+  waitForSlot,
+} from "../scripts/mutation-runner.mjs"
+import { LEDGER_REF, coldRun, latestAttestations, readAttestation, reportKeys } from "../scripts/mutation-ledger.mjs"
+import { run as runStep } from "../scripts/check-steps/66-mutation-attestation.mjs"
+
+const REPO = path.resolve(import.meta.dirname, "..")
+const FIXTURE = path.join(REPO, "tests/fixtures/mutation-ledger/repo")
+const TEST_FILE = "packages/demo/test/calc.spec.ts"
+const TASK_FILE = ".plan/phases/P9-demo/tasks/T-P9-01-demo.md"
+const TRACKERS = [".plan/TRACKER.md", ".tasks/TRACKER.md"]
+const GIT_ENV = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" }
+
+type Json = any
+const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", env: GIT_ENV }).trim()
+
+function fixtureRepo(): string {
+  const root = mkdtempSync(path.join(tmpdir(), "tsl-runner-test-"))
+  cpSync(FIXTURE, root, { recursive: true })
+  symlinkSync(path.join(REPO, "node_modules"), path.join(root, "node_modules"))
+  writeFileSync(path.join(root, ".gitignore"), "node_modules\n.reports/\n")
+  for (const file of [TASK_FILE, ...TRACKERS]) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    writeFileSync(path.join(root, file), `# ${file}\nstatus: todo\n`)
+  }
+  git(root, "init", "-q", "-b", "main")
+  git(root, "config", "user.name", "t")
+  git(root, "config", "user.email", "t@t")
+  git(root, "add", "-A")
+  git(root, "commit", "-q", "-m", "fixture")
+  return root
+}
+
+const commitAll = (root: string, message: string): string => {
+  git(root, "add", "-A")
+  git(root, "commit", "-q", "-m", message)
+  return git(root, "rev-parse", "HEAD")
+}
+
+/** What a runner must never change: every ref but the ledger, HEAD, the index and working tree, the plan files. */
+function untouchable(root: string): Json {
+  return {
+    refs: git(root, "for-each-ref", "--format=%(refname) %(objectname)").split("\n").filter((line) => !line.startsWith(`${LEDGER_REF} `)),
+    head: git(root, "symbolic-ref", "HEAD"),
+    status: git(root, "status", "--porcelain"),
+    worktrees: git(root, "worktree", "list", "--porcelain"),
+    files: Object.fromEntries([TASK_FILE, ...TRACKERS].map((file) => [file, readFileSync(path.join(root, file), "utf8")])),
+  }
+}
+
+const day = (iso: string) => () => new Date(`${iso}T12:00:00Z`)
+const quiet = { sampleLoad: () => 0, countRunning: () => 0, sleep: async () => {} }
+
+let root: string
+let stateDir: string
+let keys: string[]
+let C1: string
+let C2: string
+let C3: string
+const logs: string[] = []
+const before: Json = {}
+const after: Json = {}
+const outcomes: Json = {}
+const calls = { cold: 0, ignoresStatic: [] as string[] }
+
+/** The runner's stages for the fixture: linked node_modules, the enumeration from `keys`, the real cold run and attest. */
+const stages = (extra: Json = {}) => ({
+  install: (dir: string) => symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules")),
+  enumerate: (pkg: string) => ({ format: "tsl-mutation-plan/1", package: pkg, files: { "packages/demo/src/calc.ts": { mutants: keys.map((key) => ({ key })) } } }),
+  cold: (options: Json) => {
+    calls.cold++
+    return coldRun(options)
+  },
+  ...extra,
+})
+
+const runner = (now: () => Date, extra: Json = {}) => runOnce({ repo: root, stateDir, packages: ["demo"], stages: stages(extra), slot: quiet, log: (line: string) => logs.push(line), now })
+
+beforeAll(async () => {
+  root = fixtureRepo()
+  stateDir = mkdtempSync(path.join(tmpdir(), "tsl-runner-state-"))
+  C1 = git(root, "rev-parse", "HEAD")
+  keys = reportKeys((await coldRun({ root, id: "keys" })).report).sort()
+
+  before.green = untouchable(root)
+  outcomes.green = await runner(day("2026-01-01"))
+  after.green = untouchable(root)
+  const coldBefore = calls.cold
+  outcomes.again = await runner(day("2026-01-01"))
+  outcomes.againCold = calls.cold - coldBefore
+
+  // C2: most tests removed, so most mutants survive: a red attestation and its filing request.
+  writeFileSync(path.join(root, TEST_FILE), 'import { expect, it } from "vitest"\nimport { clamp } from "../src/calc.ts"\n\nit("raises a value below the range", () => expect(clamp(-5, 0, 10)).toBe(0))\n')
+  C2 = commitAll(root, "fewer tests")
+  before.red = untouchable(root)
+  outcomes.red = await runner(day("2026-01-02"))
+  after.red = untouchable(root)
+
+  // C3: a run that cannot attest, first while C2's attestation is fresh, then twice after it went stale.
+  writeFileSync(path.join(root, "packages/demo/src/extra.ts"), "export const one = 1\n")
+  C3 = commitAll(root, "a new source file")
+  const boom = { cold: () => Promise.reject(new Error("Stryker failed (boom)")) }
+  outcomes.freshFail = await runner(day("2026-01-05"), boom)
+  outcomes.staleFail = await runner(day("2026-02-15"), boom)
+  outcomes.staleAgain = await runner(day("2026-02-16"), boom)
+
+  // An ignoreStatic package is skipped before any Stryker stage.
+  const coldBeforeStatic = calls.cold
+  outcomes.static = await runner(day("2026-02-16"), { ignoresStatic: async (_: string, pkg: string) => (calls.ignoresStatic.push(pkg), true) })
+  outcomes.staticCold = calls.cold - coldBeforeStatic
+}, 300_000)
+
+afterAll(() => {
+  if (root !== undefined) rmSync(root, { recursive: true, force: true })
+  if (stateDir !== undefined) rmSync(stateDir, { recursive: true, force: true })
+})
+
+describe("one run attests the pinned main into the ledger and writes nothing else", () => {
+  it("publishes a green attestation of the pinned commit that check-step 66 verifies", () => {
+    expect(outcomes.green.commit).toBe(C1)
+    expect(outcomes.green.results).toEqual([expect.objectContaining({ package: "demo", outcome: "attested", verdict: "green" })])
+    const dir = outcomes.green.results[0].dir
+    expect(dir).toMatch(new RegExp(`^attestations/demo/${C1}/[0-9a-f]{64}$`))
+    const { manifest, result, integrity } = readAttestation(root, dir)
+    expect(integrity).toEqual([])
+    expect(result.verdict).toBe("green")
+    expect(manifest.profile).toBe("audit")
+    expect(manifest.provenance).toEqual([{ id: "cold", kind: "cold" }])
+    expect(manifest.date).toBe("2026-01-01")
+  })
+
+  it("leaves main's ref, HEAD, the working tree, the task file and both trackers unchanged; the worktree is removed", () => {
+    expect(after.green).toEqual(before.green)
+    expect(after.red).toEqual(before.red)
+    expect(readdirSync(path.join(stateDir, "worktrees"))).toEqual([])
+    expect(lockHolder(stateDir)).toBeNull()
+  })
+
+  it("adds commits only to the ledger branch, each on top of the last (append-only)", () => {
+    const ledger = git(root, "log", "--format=%s", LEDGER_REF).split("\n")
+    expect(ledger.at(-1)).toMatch(/^mutation-ledger: created/)
+    expect(ledger.filter((subject) => subject.startsWith("attest demo"))).toHaveLength(2)
+    expect(git(root, "rev-list", "--count", "main")).toBe("3")
+  })
+
+  it("skips a package already attested at its input hash, with no Stryker run", () => {
+    expect(outcomes.again.results).toEqual([expect.objectContaining({ outcome: "skipped", reason: expect.stringMatching(/^already attested at input hash/) })])
+    expect(outcomes.againCold).toBe(0)
+  })
+
+  it("skips an ignoreStatic (iterate-profile) package before any Stryker stage", () => {
+    expect(calls.ignoresStatic).toEqual(["demo"])
+    expect(outcomes.static.results).toEqual([expect.objectContaining({ outcome: "skipped", reason: expect.stringMatching(/ignoreStatic/) })])
+    expect(outcomes.staticCold).toBe(0)
+  })
+})
+
+describe("filing requests", () => {
+  it("a red attestation appends a filing request with its survivors file to the ledger", () => {
+    const [result] = outcomes.red.results
+    expect(result).toMatchObject({ package: "demo", outcome: "attested", verdict: "red" })
+    expect(result.strict).toBeLessThan(80)
+    expect(result.request).toBe(requestDir("demo", "red", C2, result.dir.split("/")[3]))
+    const request = JSON.parse(git(root, "show", `${LEDGER_REF}:${result.request}/request.json`))
+    expect(request).toMatchObject({ format: REQUEST_FORMAT, kind: "red", package: "demo", commit: C2, date: "2026-01-02", attestation: result.dir, survivors: `${result.request}/survivors.json` })
+    expect(request.score.strict).toBe(result.strict)
+    const survivors = JSON.parse(git(root, "show", `${LEDGER_REF}:${request.survivors}`))
+    const { result: verified } = readAttestation(root, result.dir)
+    expect(survivors.length).toBe(verified.score.counts.total - verified.score.counts.detected)
+    expect(survivors.length).toBeGreaterThan(0)
+    expect(survivors.every((s: Json) => s.status !== "Killed")).toBe(true)
+  })
+
+  it("a run that cannot attest files nothing while the latest attestation is fresh", () => {
+    expect(outcomes.freshFail.results).toEqual([{ package: "demo", outcome: "failed", error: "Stryker failed (boom)" }])
+  })
+
+  it("a run that cannot attest files one stale request per stale attestation", () => {
+    const [result] = outcomes.staleFail.results
+    expect(result.outcome).toBe("failed")
+    const latest = latestAttestations(root).get("demo")
+    expect(result.request).toBe(requestDir("demo", "stale", C2, latest.dir.split("/")[3]))
+    expect(outcomes.staleAgain.results[0].request).toBeUndefined()
+    const stale = filingRequests(root).filter(({ request }: Json) => request.kind === "stale")
+    expect(stale).toHaveLength(1)
+    expect(stale[0].request).toMatchObject({ kind: "stale", package: "demo", commit: C3, attestation: latest.dir, survivors: null })
+    expect(stale[0].request.reason).toMatch(/44 days old .*boom/)
+  })
+
+  it("status lists the latest attestation and the requests; check-step 66 reports the red attestation", () => {
+    const lines = statusLines({ repo: root, stateDir })
+    expect(lines[0]).toBe("runner: idle")
+    expect(lines.filter((line: string) => line.startsWith("filing request: "))).toHaveLength(2)
+    const out: string[] = []
+    expect(runStep({ root, log: (line: string) => out.push(line), error: (line: string) => out.push(line) })).toBe(0)
+    expect(out.find((line) => line.startsWith("mutation attestation: demo:"))).toMatch(/red \(below 80\) at /)
+  })
+})
+
+describe("load back-off (PROTOCOL §14)", () => {
+  it("waits while the load is above 24 or 3 Stryker runs are on the machine, and never gives up", async () => {
+    const loads = [30, 24.5, 10, 10, 3]
+    const running = [3, 2]
+    let slept = 0
+    const samples = await waitForSlot({ sampleLoad: () => loads.shift() as number, countRunning: () => running.shift() as number, sleep: async () => void slept++ })
+    expect(samples).toEqual([
+      { load: 30, running: null },
+      { load: 24.5, running: null },
+      { load: 10, running: 3 },
+      { load: 10, running: 2 },
+    ])
+    expect(slept).toBe(3)
+  })
+
+  it("admits a run at exactly the limit with 2 runs on the machine", async () => {
+    expect(await waitForSlot({ sampleLoad: () => 24, countRunning: () => 2, sleep: async () => expect.unreachable() })).toEqual([{ load: 24, running: 2 }])
+  })
+
+  it("lowers the cold run's concurrency as the load rises", () => {
+    expect([0, 12, 12.5, 15, 18, 21, 24, Number.NaN, -1].map((load) => concurrencyFor(load))).toEqual([4, 4, 3, 3, 2, 1, 1, 1, 1])
+  })
+})
+
+describe("the systemd --user units", () => {
+  const unit = (name: string) => parseUnit(readFileSync(path.join(REPO, "scripts/mutation-runner", name), "utf8"))
+
+  it("the service runs the runner once, at nice 19 and the idle I/O class, without a start timeout", () => {
+    const { Service } = unit("tsl-mutation-runner.service")
+    expect(Service.Type).toEqual(["oneshot"])
+    expect(Service.Nice).toEqual(["19"])
+    expect(Service.IOSchedulingClass).toEqual(["idle"])
+    expect(Service.CPUSchedulingPolicy).toEqual(["batch"])
+    expect(Service.TimeoutStartSec).toEqual(["infinity"])
+    expect(Service.ExecStart).toEqual([`/bin/sh -c 'exec node "$TSL_REPO/scripts/mutation-runner.mjs" run'`])
+  })
+
+  it("the timer starts the service an hour after each run ends", () => {
+    const { Timer, Install } = unit("tsl-mutation-runner.timer")
+    expect(Timer.Unit).toEqual(["tsl-mutation-runner.service"])
+    expect(Timer.OnUnitInactiveSec).toEqual(["1h"])
+    expect(Install.WantedBy).toEqual(["timers.target"])
+  })
+
+  it("parseUnit keeps repeated keys and refuses a line outside a section", () => {
+    expect(parseUnit("# c\n[A]\nK=1\nK = 2\n\n[B]\nX=a=b\n")).toEqual({ A: { K: ["1", "2"] }, B: { X: ["a=b"] } })
+    expect(() => parseUnit("K=1\n")).toThrow(/not a unit-file line/)
+    expect(() => parseUnit("[A]\nnot a line\n")).toThrow(/not a unit-file line/)
+  })
+})
+
+describe("the runner lock, the state directory, the CLI", () => {
+  it("one run at a time; a lock whose pid is dead is replaced", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-lock-"))
+    try {
+      const release = takeLock(dir)
+      expect(release).toBeTypeOf("function")
+      expect(lockHolder(dir)).toMatchObject({ pid: process.pid, alive: true })
+      expect(takeLock(dir)).toBeNull()
+      release?.()
+      expect(lockHolder(dir)).toBeNull()
+      mkdirSync(path.join(dir, "runner.lock"))
+      writeFileSync(path.join(dir, "runner.lock", "owner"), "2147483646 2026-01-01T00:00:00Z\n")
+      expect(lockHolder(dir)).toMatchObject({ alive: false })
+      const again = takeLock(dir)
+      expect(again).toBeTypeOf("function")
+      expect(lockHolder(dir)).toMatchObject({ pid: process.pid })
+      again?.()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("a busy lock makes a run do nothing", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tsl-runner-busy-"))
+    try {
+      const release = takeLock(dir)
+      expect(await runOnce({ repo: root, stateDir: dir, packages: ["demo"], stages: stages(), slot: quiet, log: () => {} })).toEqual({ busy: true })
+      expect(existsSync(path.join(dir, "worktrees"))).toBe(false)
+      release?.()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("the state directory is outside the checkout", () => {
+    expect(stateDirOf({ TSL_MUTATION_RUNNER_STATE: "/x/y" })).toBe("/x/y")
+    expect(stateDirOf({ XDG_STATE_HOME: "/s" })).toBe("/s/tsl-mutation-runner")
+    expect(stateDirOf({})).toMatch(/\/\.local\/state\/tsl-mutation-runner$/)
+  })
+
+  it("parses run and status and refuses the rest", () => {
+    expect(parseArgs(["run", "--packages", "tsir,front"])).toEqual({ command: "run", packages: ["tsir", "front"] })
+    expect(parseArgs(["status", "--state-dir", "/tmp/s"])).toEqual({ command: "status", stateDir: "/tmp/s" })
+    expect(() => parseArgs(["run", "--packages", "demo"])).toThrow(/not one of/)
+    expect(() => parseArgs(["status", "--packages", "tsir"])).toThrow(/option of run/)
+    expect(() => parseArgs(["go"])).toThrow(/unknown command/)
+    expect(() => parseArgs(["run", "--x", "1"])).toThrow(/unknown argument/)
+    expect(() => parseArgs(["run", "--packages"])).toThrow(/needs a value/)
+  })
+
+  it("ages and undetected mutants", () => {
+    expect(ageInDays("2026-01-01", new Date("2026-01-08T23:00:00Z"))).toBe(STALE_DAYS)
+    const merged = {
+      files: {
+        f: {
+          mutants: [
+            { id: "a", status: "Killed", killedBy: ["t@1:1\nx"] },
+            { id: "b", status: "Survived" },
+            { id: "c", status: "Timeout", statusReason: "Hit limit reached (1/1)" },
+            { id: "d", status: "Timeout" },
+            { id: "e", status: "Timeout" },
+            { id: "g", status: "NoCoverage" },
+            { id: "h", status: "Killed", killedBy: ["packages/front/test/scale-sweep.test.ts@1:1\nx"] },
+          ],
+        },
+      },
+    }
+    const reconfirmation = { outcomes: [{ key: "d", reason: "time-based-timeout", detected: true, after: "Timeout" }] }
+    expect(undetectedOf(merged, reconfirmation).map((m: Json) => m.key)).toEqual(["b", "e", "g", "h"])
+    expect(undetectedOf(merged, null).map((m: Json) => m.key)).toEqual(["b", "d", "e", "g", "h"])
+  })
+})

@@ -1,0 +1,12 @@
+# Continuous mode of the mutation runner (T-P2-101): a new run an hour after the previous one ends. A run that finds
+# every package already attested at main's input hashes does no Stryker work.
+[Unit]
+Description=ts-lean mutation runner: re-attest main continuously (T-P2-101)
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=1h
+Unit=tsl-mutation-runner.service
+
+[Install]
+WantedBy=timers.target
