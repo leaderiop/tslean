@@ -3,9 +3,9 @@ id: T-P0-27
 title: "TSIR type declarations carry a source span (synthesized types included)"
 phase: P0
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf43-impl-T-P0-27
+claimed_at: "2026-12-11T16:18:01Z"
 size: M
 priority: normal
 depends_on: [T-P2-08]
@@ -15,6 +15,9 @@ touches:
   - "packages/tsir/test/**"
   - "packages/front/src/lower/module.ts"
   - "packages/front/src/types/**"
+  - "packages/front/src/types.ts"
+  - "packages/tsir/src/version.ts"
+  - "packages/cli/test/golden/corpus.report.digest.json"
   - "packages/front/test/**"
   - "packages/translate/src/sourcemap.ts"
   - "packages/translate/test/sourcemap.test.ts"
@@ -30,7 +33,7 @@ touches:
 kpis: []
 adrs: [ADR-EL-005]
 evidence: []
-ccr: null
+ccr: CCR-EL-293
 ---
 
 # T-P0-27 — TSIR type declarations carry a source span
@@ -90,3 +93,8 @@ T-P2-08 (CCR-EL-143) found the gap: TSIR type declarations are span-less (EL-COM
 ### 2026-11-30T08:54Z · wf13-hygiene · todo (plan amendment, PROTOCOL §6.3)
 - Scope: `.reports/tsl/drt/pr.json` added to `touches`, and one acceptance criterion (the re-pin). Reason: T-P4-14 pin freshness: re-pin after changing corpus TSIR. Since T-P4-14 (EL-COMP-009 revision 1.12 §8.6, CCR-EL-251) `ts-lean drt --pin` (check-step 80) and the drt-gate freshness test fail on a pin whose `modules` (`{path, tsirHash}`) differ from the run's; this task changes corpus TSIR (its `touches` include the TSIR goldens or a new corpus module), so it re-pins in the same change.
 - `pr.json` is not a D-11 regenerated artifact (D-11 lists it as excluded; T-P4-14 decision (3) keeps it outside the closed class), so it is listed here and concurrent re-pinning tasks do not run together (§3.4). No ordering edge is added: V8 binds `.tasks` pairs only. On a rebase onto a `main` that re-pinned, regenerate the pin on the rebased tree; never merge it by hand.
+
+### 2026-12-11T16:18Z · wf43-impl-T-P0-27 · todo → claimed (plan amendment, PROTOCOL §6.3, in the claim commit)
+- Reserves CCR-EL-293 (EL-COMP-005 and EL-COMP-004 change).
+- Touches amended: `packages/front/src/types.ts` (the type mapper is this file; the listed `packages/front/src/types/**` matches nothing), `packages/tsir/src/version.ts` (a new key on `TsirTypeDecl` is a TSIR spelling change, `tsir/0.10`, like every additive change since `tsir/0.1`; the version module is the only place that spells a version), `packages/cli/test/golden/corpus.report.digest.json` (PROTOCOL §8 R3: the task changes TSIR goldens, an input of the corpus verify report).
+- V10: `T-TRK-15` (front/test specs tests), `T-BLT-22` (effect-adapter goldens under `packages/tsir/test/fixtures/effect-adapter/`, which the front regenerates with type spans, and `form-migration.test.ts`) and `T-BLT-EXIT` (`packages/tsir/test/fixtures/mutation-catalogue/**`) now depend on in-flight T-P0-27, as check-plan requires.

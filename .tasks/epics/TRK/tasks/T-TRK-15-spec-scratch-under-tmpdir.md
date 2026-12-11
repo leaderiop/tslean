@@ -8,7 +8,7 @@ owner: null
 claimed_at: null
 size: S
 priority: normal
-depends_on: [T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23]
+depends_on: [T-TRK-08, T-TRK-09, T-RUN-05, T-P3-13, T-BLT-23, T-P0-27]
 human_gate: null
 touches:
   - "packages/front/src/specs.ts"
