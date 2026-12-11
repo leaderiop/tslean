@@ -1,7 +1,7 @@
 // T-P0-31: a recursive GENERIC interface maps by named instantiation: each
 // resolved instantiation is one declaration, and its recursive field is a ref
 // to that declaration.
-import type { Chain as OtherChain } from "./other.ts"
+import type { Chain as OtherChain, Link } from "./other.ts"
 
 // A self-recursive generic with a defaulted parameter, as in
 // fixtures/apps/iterative-role-names.ts (`inherits` is `Role<string>`).
@@ -63,3 +63,23 @@ export const treeValue = (t: Tree<number>): number => t.value
 // Another module's generic of the same name at the same argument has the same
 // instantiation name but a different record: refused (TSL-E108), never shared.
 export const otherItem = (c: OtherChain<number>): number => c.item
+
+// Polymorphic recursion whose growth is nested: `Deep<number>` needs
+// `Deep<ReadonlyArray<ReadonlyArray<number>>>`.
+export interface Deep<T> {
+  readonly value: T
+  readonly inner: Deep<ReadonlyArray<ReadonlyArray<T>>> | undefined
+}
+export const deepValue = (d: Deep<number>): number => d.value
+
+// Another module's non-generic recursive interface.
+export const linkValue = (l: Link): number => l.n
+
+// An interface merged with a class: its primary declaration is the class, so
+// it is not mapped by named instantiation.
+export interface Merged<T> {
+  readonly value: T
+  readonly next: Merged<T> | undefined
+}
+export declare class Merged<T> {}
+export const mergedValue = (m: Merged<number>): number => m.value

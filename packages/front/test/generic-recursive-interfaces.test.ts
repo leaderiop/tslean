@@ -85,6 +85,20 @@ describe("generic recursive interfaces map by named instantiation (T-P0-31)", as
     expect([...decls.keys()].filter((key) => key.includes("#Nest"))).toEqual([])
   })
 
+  it("refuses polymorphic recursion whose growth is nested in the argument (Deep<number> needs Deep<ReadonlyArray<ReadonlyArray<number>>>)", () => {
+    expect(status("deepValue")).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
+    expect(program.diagnostics.some((d) => d.code === "TSL-E118" && d.message.includes("polymorphic recursion: Deep re-enters itself"))).toBe(true)
+    expect([...decls.keys()].filter((key) => key.includes("#Deep"))).toEqual([])
+  })
+
+  it("keeps the T-P0-29 refusal for what is not a generic interface's instantiation: a non-generic interface of another module, a class merge", () => {
+    for (const [name, type] of [["linkValue", "Link"], ["mergedValue", "Merged<number>"]] as const) {
+      expect(status(name), name).toMatchObject({ status: "refused", codes: ["TSL-E118"] })
+      expect(program.diagnostics.some((d) => d.code === "TSL-E118" && d.message.includes(`recursive type ${type} has no non-generic declaration to refer to`)), name).toBe(true)
+    }
+    expect([...decls.keys()].filter((key) => key.includes("#Link") || key.includes("#Merged"))).toEqual([])
+  })
+
   it("still refuses a generic recursion through a Map value (TSL-E109), emitting no declaration for it", () => {
     expect(status("mapTreeLabel")).toMatchObject({ status: "refused", codes: ["TSL-E109"] })
     expect(program.diagnostics.find((d) => d.code === "TSL-E109")?.message).toContain("MapTree__num recurses through a Map/Set/function position")

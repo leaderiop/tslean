@@ -2631,8 +2631,8 @@ function declaredInterfaceName(ctx: TypeMapContext, type: CheckerType): string |
   return ctx.adapter.symbolName(symbol)
 }
 
-/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and name, and the type arguments of its own
- * type parameters in declaration order (the checker's trailing `this` argument dropped). */
+/** An instantiation of a generic interface (T-P0-31): the generic's symbol id and name, and its type arguments in the
+ * checker's order (those of enclosing declarations first, then its own). */
 export interface GenericInstance {
   readonly symbolId: number
   readonly name: string
@@ -2646,10 +2646,9 @@ function genericInterfaceInstance(ctx: TypeMapContext, type: CheckerType): Gener
   if (symbol === undefined || !ctx.adapter.symbolFacts(symbol).has("interface")) return undefined
   const declaration = certain(() => ctx.adapter.primaryDeclaration(symbol))
   if (declaration === undefined || declaration.kind !== SyntaxKind.InterfaceDeclaration || !isGenericDeclaration(declaration)) return undefined
-  const count = (declaration as unknown as { readonly typeParameters: readonly Node[] }).typeParameters.length
   const args = typeArgumentsOf(ctx, type)
-  if (args === undefined || args.length < count) return undefined
-  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args: args.slice(0, count) }
+  if (args === undefined) return undefined
+  return { symbolId: ctx.adapter.symbolId(symbol), name: ctx.adapter.symbolName(symbol), args }
 }
 
 /** The declaration id of a recursive instantiation (T-P0-31): `<generic>__<key>` in the module being mapped, the key the
