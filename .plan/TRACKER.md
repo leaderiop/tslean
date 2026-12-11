@@ -6,8 +6,8 @@
 
 | Status | Count |
 |---|---|
-| `todo` | 63 |
-| `claimed` | 3 |
+| `todo` | 62 |
+| `claimed` | 4 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
@@ -226,7 +226,7 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-51](phases/P2-translator/tasks/T-P2-51-synthesized-name-collisions.md) | Synthesized declaration names are built by concatenation (`Record` + capitalized field names / tags) and registered with an unchecked `ctx.decls.set`: two different shapes, or a shape and a user declaration, share one name and the later one silently replaces the earlier in TSIR | front | M |  | T-P2-48 |  | `done` | wf30-impl-T-P2-51 |
 | [T-P2-52](phases/P2-translator/tasks/T-P2-52-schema-tagged-struct-text-path.md) | The Schema initializer text path never reads a `Schema.TaggedStruct("Tag", …)` tag (`schemaLiteralValue` expects `Literal(…)`): a `Schema.Union` of TaggedStruct members is refused TSL-E103 at its alias | front | S |  | T-P2-48 |  | `done` | wf19-impl-T-P2-52 |
 | [T-P2-53](phases/P2-translator/tasks/T-P2-53-array-to-sorted.md) | `Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows | translate | S |  | T-P2-29 |  | `done` | wf43-impl-T-P2-53 |
-| [T-P2-54](phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md) | Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`) | translate | M |  | T-P2-50 |  | `todo` | — |
+| [T-P2-54](phases/P2-translator/tasks/T-P2-54-refused-owner-lean-errors.md) | Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`) | translate | M |  | T-P2-50 |  | `claimed` | wf43-impl-T-P2-54 |
 | [T-P2-55](phases/P2-translator/tasks/T-P2-55-cross-module-value-reference.md) | A reference to another module's constant is emitted unqualified (and its module not imported): `Unknown identifier`, or silently the wrong constant | translate | S | ★ | T-P2-50 |  | `done` | claude-impl-p255 |
 | [T-P2-56](phases/P2-translator/tasks/T-P2-56-module-statements-ambient-consts.md) | A module-level statement that is not a declaration (`W.A = 5`, `Object.defineProperty(G, …)`) is refused on its own while the constants it changes and every reader stay extracted, and a `declare const k = "q"` is extracted as a program constant (SILENT: Lean reads the initial / ambient value, Node the changed one or throws) | front | M | ★ | T-P2-50 |  | `done` | claude-impl-p256 |
 | [T-P2-57](phases/P2-translator/tasks/T-P2-57-unconverted-record-flows-ill-typed.md) | Extracted declarations whose record flows the translator does not convert emit ill-typed Lean (callback type arguments, function values, variant injection, a non-null assertion's field read) | translate | M |  | T-P3-14 |  | `done` | impl-T-FLOW-06 |
