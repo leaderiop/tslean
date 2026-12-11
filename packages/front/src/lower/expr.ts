@@ -1,4 +1,4 @@
-import { builtinConstants, builtinRefOfOrigin, builtinRow, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, GLOBAL_OWNER } from "@ts-lean/tsir/builtins"
+import { builtinConstants, builtinRefOfOrigin, builtinRow, canonicalModelId, constantBySpelling, constructorModelId, constructorRefusalReason, constructorOriginName, formById, globalOriginName, memberResultOf, selectForm, GLOBAL_OWNER } from "@ts-lean/tsir/builtins"
 import type { BuiltinRef, BuiltinRow, CallShapeFacts, FormCall, FormId, TypeResolver } from "@ts-lean/tsir/builtins"
 import type {
   ArrayItem,
@@ -1162,6 +1162,9 @@ function refuseExplicitConversion(ctx: LowerContext, name: "String" | "Number", 
  * comparisons become `num` relations; strict equality keeps operand types
  * only primitive-typed operands pass (R-Identity, TSL-E303). Loose equality
  * refuses. */
+/** The model of `a ** b`: the catalogue's `Math.pow` row (`lib:es/Math#pow`). */
+const MATH_POW = canonicalModelId({ owner: "Math", member: "pow", placement: "static" })
+
 /** Where an update's value may be used (`stmt.ts` `lowerUpdateValue`). */
 const VALUE_POSITION = "only the whole initializer of a declaration, the whole returned value or the whole right-hand side of an assignment statement is hoisted before its statement (T-P0-61); write the update as its own statement"
 
@@ -1203,9 +1206,13 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     return refuseExpr(ctx, "TSL-E212", node, "`+` operands are neither both numeric nor string-involved")
   }
   if (operator === SyntaxKind.AsteriskAsteriskToken) {
-    // No TSIR operation denotes `**`: it lowered to `floorDiv` (`2 ** 3` was
-    // `Math.floor(2 / 3)` = 0 in the model, 8 in JavaScript; T-P0-52).
-    return refuseExpr(ctx, "TSL-E214", node, "exponentiation `**` has no operation in the model — compute the power with an explicit loop or a helper")
+    // `a ** b` on numbers is `Math.pow(a, b)` (ECMA-262 §13.6.1 and §21.3.2.26 both apply Number::exponentiate to the
+    // operands in the same order), so it is the `Math.pow` libCall: one TSIR spelling, one `JsNum.pow` (T-P0-62; it
+    // lowered to `floorDiv` until T-P0-52, then was refused TSL-E214). BigInt exponentiation is not modelled.
+    if (!isNumType(l.type) || !isNumType(r.type)) {
+      return refuseExpr(ctx, "TSL-E212", node, "`**` on operands that are not both numbers (BigInt exponentiation is not modelled)")
+    }
+    return lowerOpaqueCall(ctx, { synthesized: "**" }, { libCall: { model: MATH_POW, form: "Math.pow", receiver: null, args: [l, r], type } }, node, "`**`")
   }
   if (operator === SyntaxKind.MinusToken || operator === SyntaxKind.AsteriskToken ||
       operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken) {
@@ -1248,7 +1255,7 @@ function lowerBinary(ctx: LowerContext, node: Node): Lowered {
     return { k: "logic", op, l, r, type, span: ctxSpan(ctx, node) }
   }
   if (operator === SyntaxKind.AsteriskAsteriskEqualsToken) {
-    return refuseExpr(ctx, "TSL-E215", node, "`**=` needs `**`, which has no operation in the model (T-P0-62) — compute the power with an explicit loop or a helper")
+    return refuseExpr(ctx, "TSL-E215", node, "`**=` is not lowered: write the assignment `x = x ** e`")
   }
   if (operator === SyntaxKind.EqualsToken || operator === SyntaxKind.PlusEqualsToken ||
       operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||

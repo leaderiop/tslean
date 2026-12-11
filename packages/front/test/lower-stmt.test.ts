@@ -361,16 +361,31 @@ describe("T-P0-52 updates, labels and case terminators", () => {
     })
   })
 
-  it("refuses `++` of a non-number (ToNumeric), an update at a value position, and `**` (it lowered to floorDiv)", async () => {
+  it("refuses `++` of a non-number (ToNumeric) and an update at a value position", async () => {
     await refusalFixture((r) => {
       expect(r.code).toBe("TSL-E215")
       expect(r.message).toMatch(/ToNumeric/)
     }, "bigintInc")
     await refusalFixture((r) => expect(r.code).toBe("TSL-E215"), "valueUpdate")
+  })
+
+  it("`a ** b` on numbers is the `Math.pow` libCall (T-P0-62; it lowered to floorDiv, then was TSL-E214), right-associative", async () => {
+    const pow = (args: unknown[]) => ({ k: "libCall", model: "lib:es/Math#pow", form: "Math.pow", receiver: null, args, type: { k: "num" } })
+    await stmtFixture(({ lowerBodyOf }) => {
+      const [ret] = asStmts(lowerBodyOf("power"))
+      expect(ret).toMatchObject({ k: "return", value: pow([{ k: "var", ref: "l:a" }, { k: "lit", value: 2 }]) })
+      expect(ret).not.toMatchObject({ value: { k: "num" } })
+      const [chain] = asStmts(lowerBodyOf("powerChain"))
+      // `a ** b ** c` is `a ** (b ** c)` (ECMA-262 §13.6: ExponentiationExpression is right-recursive).
+      expect(chain).toMatchObject({ k: "return", value: pow([{ k: "var", ref: "l:a" }, pow([{ k: "var", ref: "l:b" }, { k: "var", ref: "l:c" }])]) })
+    })
+  })
+
+  it("`**` on an operand that is not a number is TSL-E212 (BigInt exponentiation is not modelled)", async () => {
     await refusalFixture((r) => {
-      expect(r.code).toBe("TSL-E214")
-      expect(r.message).toMatch(/exponentiation/)
-    }, "power")
+      expect(r.code).toBe("TSL-E212")
+      expect(r.message).toMatch(/\*\*/)
+    }, "powerBigint")
   })
 
   it("the label stack names the loop at the jump: `continue outer` at the level of a labelled `while` holding a `for`", async () => {
@@ -574,10 +589,11 @@ describe("T-P0-61 updates at a value position", () => {
     }, "rootOverwrite")
   })
 
-  it("`**=` stays TSL-E215 (it needs `**`, T-P0-62); ToNumeric of a bigint at a value position stays TSL-E215", async () => {
+  it("`**=` stays TSL-E215 (its statement form is not lowered; T-P0-62 models `**` itself); ToNumeric of a bigint at a value position stays TSL-E215", async () => {
     await refusalFixture((r) => {
       expect(r.code).toBe("TSL-E215")
       expect(r.message).toMatch(/\*\*=/)
+      expect(r.message).toMatch(/x = x \*\* e/)
     }, "powerAssign")
     await refusalFixture((r) => {
       expect(r.code).toBe("TSL-E215")

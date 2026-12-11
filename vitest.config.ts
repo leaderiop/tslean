@@ -97,6 +97,7 @@ export const SPAWNING_TESTS = [
   "packages/translate/test/index-semantics.test.ts",
   "packages/translate/test/lean-reserved-names.test.ts",
   "packages/translate/test/expression-chain-depth.test.ts",
+  "packages/translate/test/exponentiation.test.ts",
   "packages/translate/test/facade.test.ts",
   "packages/translate/test/es-global-functions.test.ts",
   "packages/translate/test/library-callback-flows.test.ts",

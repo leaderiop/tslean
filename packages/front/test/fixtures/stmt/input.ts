@@ -339,6 +339,10 @@ export const valueUpdate = (xs: readonly number[]): number => {
 
 export const power = (a: number): number => a ** 2
 
+export const powerChain = (a: number, b: number, c: number): number => a ** b ** c
+
+export const powerBigint = (a: bigint): bigint => a ** 2n
+
 export const continueOuterWhile = (n: number): number => {
   let i = 0
   let s = 0
