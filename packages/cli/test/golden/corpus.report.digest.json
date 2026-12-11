@@ -59,9 +59,9 @@
     "d:fixture.apps/permission-provenance.ts": "fixture-deviation"
   },
   "report": {
-    "bytes": 1115969,
+    "bytes": 1115972,
     "format": "tsl-report/1",
-    "sha256": "dbe35895b3bb37c9df444b98916ba15645a7eaf38f482c2c02208c2dbf9454ea"
+    "sha256": "71bab4740b4f024b734a65ea62b52b27842c7e7c40360c05453e5c86a2037c00"
   },
   "steps": {
     "audit": "pass",
