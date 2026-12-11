@@ -3,7 +3,7 @@ id: T-P6-24
 title: "`Object.keys`/`values`/`entries` on a `const` object literal that no code writes is exact by construction (TSL-E305 \"runtime key set is not provably the static type\" today)"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P6-24
 claimed_at: 2026-12-11T06:52:24Z
 size: S
@@ -150,5 +150,14 @@ train: ready
 - Merge train wf43-train-7 (§9.1), stack = main 8fb9d7fb + this branch (head db7f9b43, no rebase needed). Full gate `pnpm check` on the stack → exit 1: vitest ratchet 1 unexpected failure, 3 KNOWN-FAILURE evaluate-decision.differential (baseline); every other check-step ok.
 - Bisect (targeted reruns, not full gates): `npx vitest run packages/tsir/test/spread-calls.test.ts` on main 8fb9d7fb → 9 passed; on this branch → 1 failed. Load 1-min 6.05.
 - Changes requested:
-  - [ ] `packages/tsir/test/spread-calls.test.ts` > "every call that still spreads an array is listed as bounded, and every listed call still exists" (T-CHK-16, C09.14) fails: unlisted `packages/front/src/ownership/exact.ts:478: stack.push(...(mentions.get(id) ?? []))`. Replace the spread with a loop (or, if the array is provably bounded, list it in that test's BOUNDED table; the test file is outside touches, §6.3), then re-run the pre-review gate including `npx vitest run packages/tsir` (the gate scans every package source).
+  - [x] `packages/tsir/test/spread-calls.test.ts` > "every call that still spreads an array is listed as bounded, and every listed call still exists" (T-CHK-16, C09.14) fails: unlisted `packages/front/src/ownership/exact.ts:478: stack.push(...(mentions.get(id) ?? []))`. Replace the spread with a loop (or, if the array is provably bounded, list it in that test's BOUNDED table; the test file is outside touches, §6.3), then re-run the pre-review gate including `npx vitest run packages/tsir` (the gate scans every package source).
 - train: bounced (wf43-train-7)
+
+### 2026-12-11T08:28Z · wf43-impl-T-P6-24 · in-progress → review
+- Did (train wf43-train-7 finding): `packages/front/src/ownership/exact.ts:478` `stack.push(...(mentions.get(id) ?? []))` replaced by a loop `for (const next of mentions.get(id) ?? []) stack.push(next)` (same push order, so the reachability walk is unchanged; no spread of an input-sized array, T-CHK-16/C09.14). No BOUNDED entry needed; touches unchanged.
+- Finding check: `npx vitest run packages/tsir/test/spread-calls.test.ts` → exit 0, 9 passed (was 1 failed on db7f9b43).
+- Pre-review gate (§7): `npx vitest run packages/front` → exit 0, 123 files, 7781 passed; `npx vitest run packages/tsir` → exit 0, 1939 passed; `npx vitest run packages/translate/test/reflection-on-const-object-literals.test.ts` → exit 0, 3 passed (the fix is front-only and behaviour-preserving; the translate suite ran whole in the previous round); `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 88-census-generality-fresh` → all steps passed (census unchanged).
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0; `node scripts/check-plan.mjs` → exit 0 (645 tasks valid, 1 warning: stale tracker, by design on a branch).
+- Mutations: restore the spread → `packages/tsir/test/spread-calls.test.ts` fails (1 failed); drop the loop (no transitive reach) → 4 failures in `packages/front/test/ownership-exact.test.ts` ("a constant a writer mentions is not…", "a constant initializer that writes it…", "listExactConstantReflection leaves a read of a written constant…") and `packages/front/test/reflection-on-const-object-literals.test.ts` ("a written constant stays TSL-E305…").
+- `pnpm check` exits 0: deferred to §9 step 5 (train). Load 1-min 5.9-9.2 throughout.
+- Open: none.

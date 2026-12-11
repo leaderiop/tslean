@@ -475,7 +475,7 @@ function exactConstants(functions: readonly TsirFunction[], constants: readonly 
     const id = stack.pop() as string
     if (reached.has(id)) continue
     reached.add(id)
-    stack.push(...(mentions.get(id) ?? []))
+    for (const next of mentions.get(id) ?? []) stack.push(next)
   }
   const none: Members<string> = { has: () => false }
   const out = new Set<string>()
