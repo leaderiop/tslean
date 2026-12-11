@@ -3,7 +3,7 @@ id: T-P2-87
 title: "Translate Stryker raise, expr.ts slice s05: `emitExprInner` arms from `spreadUpdate` to its end ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf40-impl-T-P2-87
 claimed_at: "2026-12-03T06:52:04Z"
 size: M
@@ -42,10 +42,10 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
+- [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -70,3 +70,25 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Decision: owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record D-15. Accepted on a COLD non-incremental narrowed run at its own head, strict full-denominator ≥ 80 over the slice's enumerated mutants; the reviewer cites the cold run's commit and both scores.
 - Deleted the claim that ten slices at ≥ 80 give the file ≥ 80 exactly: cut-spanning mutants (at least the `emitExprInner` body `BlockStatement`, 331-949) belong to no slice and are covered only by the T-P2-69 attestation.
 - depends_on += T-P2-95 (the strict scoring function). Title, Goal, Why, Instructions 1, 3, 4, Acceptance, Pitfalls and Out of scope edited.
+
+### 2026-12-11T00:35Z · wf40-impl-T-P2-87 (continued by wf44-impl-T-P2-87) · in-progress → review
+- Continuation of the wf40 claim (owner and claimed_at kept, no re-claim). The branch held only the status commit; rebased onto main 0f368d9b (clean). The Dec 3 report `.tmp/base.json` (at 823c570f, before 18:40) was reference only. Removed the stray `.lake/.lake` copy artefact; `.lake` re-copied from the primary checkout.
+- Range: anchors `case "spreadUpdate": {` (890) to the closing brace of `emitExprInner` (1042) → **890-1042** on the rebased tree, 271 mutants (instrumenter count; 259 at 29a2620c before expr.ts grew).
+- Baseline cold run at 6fa1c3d9 (status commit on 0f368d9b; `.tmp/base2.json`): standard 84.50; Killed 229, Survived 33, NoCoverage 9.
+- Did: `packages/translate/test/mutation-expr-s05.test.ts` (in-process `translateOne`/`translate`, no spawning; 18 tests): spread update (structure update, hoisted bindings; tuple base TSL-E500), array literals (element and set-element conversion at the flow site, spread set values), lambdas (Lean local name of a shadowing parameter, `return` and bare `return` at the lambda's own result type, `let mut` for a reassigned parameter, model failure at a non-void fall-off end, empty body `pure ()`, backward write-back to two enclosing locals TSL-E500 naming both), type tests (`_tag` with no value, narrowed variant, plain `_tag` field; `typeof` of a primitive-member union and its option, of a tag-fixing type, and TSL-E500 for an opaque operand and an option absent as both `null` and `undefined`).
+- Acceptance:
+  - cold, non-incremental narrowed run (`env -u TSL_STRYKER_INCREMENTAL TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:890-1042 npx stryker run stryker.config.mjs`, nohup + exit file, incremental file removed first) at head **bfbda29401d49f221a7f499f8b7d2bfee931a26e** (tree clean; the report's embedded `expr.ts` equals `git show HEAD:packages/translate/src/expr.ts`), start 2026-12-11T00:07:43Z at load 11.19 with 1 other real Stryker run (`pgrep -fc '^npm exec stryker run'`; the `exec stryker run` pattern also matched 4 wait-loop shells of other agents), end 00:25:37Z (load 16.92), exit 0. **standard 97.79, strict full-denominator 97.79** (`fullDenominatorScore(cold.json, { enumerated: <plan>, register: [] })`; the plan is `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/expr.ts:890-1042 --json` → 271 mutants; `.plan/mutation-equivalents.json` has no `expr.ts` entry): Killed 265, Survived 4, NoCoverage 2, Ignored 0, Timeout 0 (Hit-limit 0, time-based 0), CompileError/RuntimeError 0, missing 0, extra 0, equivalent 0. Report `<worktree>/.tmp/cold.json` (sha256 af80f08e…15548612), log `.tmp/cold.log`, meta `.tmp/cold.meta`, plan `.tmp/enum.json`.
+  - `npx vitest run packages/translate` → exit 0, 152 files, 2891 passed (at bfbda294, after the worktree's Lake build was warm). The first run at the same tree failed one spawning file, `oracle.test.ts` (Lake: `no such file or directory … TsLean/Global.olean`, a concurrent-build race in a freshly copied `.lake`). Re-run alone → 14 passed (load 19.99, §11.10). The test-only diff cannot affect it.
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → 0 bytes.
+  - `pnpm check` exits 0 → deferred to §9 step 5 / merge train (no §7 exception: the diff is one test file and this task file).
+- Cheap gates (at bfbda294): `pnpm typecheck:packages` → exit 0 (tests included via `*/test/**/*.ts`); `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (645 tasks valid, 2 warnings: the T-P0-61/T-PS-25 spec/README.md overlap, not this task's, and stale trackers on a branch, by design). `npx vitest run tests/vitest-projects.test.ts` → 7 passed (the new file spawns nothing, so it is not a SPAWNING_TESTS entry). No generator output or check-step 71-76 input changes (test-only diff).
+- Implementer mutations: each of the 42 undetected baseline mutants applied alone to `expr.ts` with only the new file run, then the source restored (`git diff --quiet packages/translate/src` checked; scratch script `apply-mutants-s05.mjs`, output `.tmp/apply-s05-2.txt`): 36 killed (e.g. #10 894:24 bindings `[]`, #35 912:45 `true` (a set element not converted), #86 934:44 `&&`, #96 940:69 `&&` (bare `return` gives `()`), #107 952:26, #121 954:131 join separator, #128 958:9, #134 965:11, #175-#181 986, #191-#210 995-999 including #206 998:13 `true`). The cold run agrees: the same 6 remain.
+- The 6 survivors are unregistered and counted as undetected in the score above. Why no test kills them:
+  - #71 927:29 `segments.length === 0` → `false`: equivalent on every input. A non-empty literal leaves an element in `run` or in `segments`, and an empty one returned at 925.
+  - #91 938:22 `expr.type.k === "fn"` → `true`: equivalent on every input. Only an `fn` type has a `result` field, so `expr.type.result` is `undefined` exactly where the original takes `undefined`.
+  - #219 1010:11 `isUndef || isNull || isArray` → `true`: equivalent on every input. `typeof` takes the first branch of the conditional, `tagEq` returned at 968-991, and the schema's op union has no other member.
+  - #215 1009:33 `typeof expr.value === "string"` → `true`: equivalent on every input probed. With `value === null`, 1009 is reached only when `typeofTerm` is `undefined`, and then `typeofDecision(type, null)` is `undefined` too. Probed: an opaque operand, and an option of `SN` absent as both, each refused identically.
+  - #275 1039:5 (`default:` removed) and #276 1040:32 (NoCoverage): unreachable. `scoped-names.ts:348` walks every declaration before emission and throws the same `no emission for TSIR expression "<k>"` for an unknown kind. Probed with `{ k: "bogus" }`: the error comes from scoped-names, so no in-process input reaches this arm.
+- Note for the reviewer: `main` moved to f58ae25c after the rebase (T-P0-61, T-P2-111, T-PS-25). `git diff --name-only 0f368d9b f58ae25c -- packages stryker.config.*` lists no `packages/translate/src` file and no Stryker config, but it does list `packages/translate/test/loops.test.ts` and `test/fixtures/loops/input.ts` (translate test inputs) plus front/cli files. I did not rebase, so that the cold run stays at the branch's own head. The handoff commit changes only this file.
+- Evidence: `.tmp/base2.json`, `.tmp/cold.json`, `.tmp/enum.json`, `.tmp/apply-s05*.txt` (worktree scratch, gitignored).
+- Next: reviewer §9 (merge train): confirm or re-run the cold run (the slice's sources at the rebased head vs bfbda294), cite both scores, and sample slice mutants.
