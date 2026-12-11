@@ -16,7 +16,8 @@ import * as js from "./fixtures/tuples/input.ts"
  * structure of this file:
  *
  *  - rows 1, 3, 4, 5, 8 (modelled), 13: `input.ts`, run in Node here and `#guard`-checked in the real Lean compiler;
- *  - rows 2, 6, 7, 9, 10, 11, 12 (refused): `refused.ts`, one assertion per function (code and message);
+ *  - rows 2, 6, 7, 9, 10, 12 (refused): `refused.ts`, one assertion per function (code and message); row 11
+ *    (`const [a, b] = t`) is lowered since T-P6-19 and stays in `refused.ts` as an emitted position;
  *  - the position sweep: a tuple placed in every position of `packages/tsir/test/support/positions.ts`'s
  *    field table, over synthetic TSIR.
  *
@@ -350,7 +351,6 @@ const REFUSALS: Readonly<Record<string, Refusal & { readonly row: string }>> = {
   mapEntriesCall: { row: "9 m.entries()", where: "front", code: "TSL-E118" },
   mapSpread: { row: "9 [...m]", where: "translator", code: "TSL-E512", message: "[str, num][] has no conversion" },
   interiorWrite: { row: "10 t[0] = v", where: "front", code: "TSL-E314" },
-  destructure: { row: "11 const [a, b] = t", where: "front", code: "TSL-E230" },
   tupleEq: { row: "12 t === u", where: "front", code: "TSL-E303" },
   setOfTuples: { row: "tuple as a Set element", where: "front", code: "TSL-E304" },
   tupleKeyedMap: { row: "tuple as a Map key", where: "front", code: "TSL-E113" },
@@ -425,6 +425,9 @@ describe("refused tuple positions carry a located code", () => {
     // Audit row 9's `for…of` over a Map is emitted since T-P2-36: entries in insertion order, each the pair `[key, value]`
     // (its Node-vs-Lean rows: narrow-translator-refusals.test.ts).
     expect(translation.declarations.get(`v:${REFUSED}#mapForOf`)?.status).toBe("emitted")
+    // Audit row 11 (`const [a, b] = t`) is lowered since T-P6-19: a temp holds the tuple, each name reads its member (its
+    // Node-vs-Lean rows: destructuring-declarations.test.ts).
+    expect(translation.declarations.get(`v:${REFUSED}#destructure`)?.status).toBe("emitted")
     // The catalogue types `concat`'s array and tuple arguments at the result, and a tuple has no conversion to an array:
     // JavaScript spreads a tuple's members, so the opaque external's `xs t` was the wrong shape (the libCall form
     // refuses the same case, TSL-E500).
@@ -437,7 +440,7 @@ describe("refused tuple positions carry a located code", () => {
 
   it("no function of refused.ts is silently dropped: every function is accounted for", async () => {
     const { refused, outcomes } = await extract()
-    const accounted = new Set([...Object.keys(REFUSALS), "mapArrayFrom", "mapForOf", "concatTuple", "total"])
+    const accounted = new Set([...Object.keys(REFUSALS), "mapArrayFrom", "mapForOf", "concatTuple", "destructure", "total"])
     const names = outcomes.filter((o) => o.decl.startsWith(`v:${REFUSED}#`)).map((o) => o.decl.slice(o.decl.indexOf("#") + 1))
     expect(names.filter((n) => !accounted.has(n))).toEqual([])
     expect(refused.functions.every((f) => accounted.has(f.name))).toBe(true)
