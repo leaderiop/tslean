@@ -3,7 +3,7 @@ id: T-P2-53
 title: "`Array#toSorted` (comparator and comparator-less) lowers to the facade like `sort`; an imported alias element type reaches the comparator-less rows"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf43-impl-T-P2-53
 claimed_at: 2026-12-11T10:46:13Z
 size: S
@@ -48,3 +48,60 @@ ccr: CCR-EL-292
 - A test like `packages/translate/test/array-sort.test.ts`: Node-computed `#guard` rows with the same failure justification (throws / frac / inconsistent), a `toSorted` on a parameter extracting (no TSL-E313), and the unmodelled shapes staying external. The test must be red on main.
 - A probe for an imported alias element type: resolve it, or refuse it with a located reason.
 - EL-COMP-014 §6.3 row, with a CCR.
+
+## Handoff log
+
+### 2026-12-11T11:15Z · wf43-impl-T-P2-53 · claimed → review
+- Did:
+  - Plan drift (the task predates the BLT epic): `packages/front/src/registry/es.ts` no longer exists; the registry is the built-in catalogue (`packages/tsir/src/builtins/es/array.ts`, call forms in `packages/tsir/src/builtins/forms.ts`) and the translator rows are `packages/translate/src/facade.ts` (keyed by `FormId`) plus the reference run `packages/translate/src/model-run.ts`. Touches amended per §6.3 to those files (none in any active task's touches; T-P2-92 had `translate/src/expr.ts` only as its mutation target, which this task no longer touches). Also measured on main: `toSorted` was no longer TSL-E212 but the opaque external `x:es/(Readonly)Array#prototype.toSorted` (a classified row without forms); a throwing comparator was refused TSL-E240.
+  - `es/array.ts`: `toSorted` rows for `Array` and `ReadonlyArray` with forms `Array.toSorted:default`, `Array.toSorted:cmp` (ECMA-262 §23.1.3.34); facts unchanged (the catalogue's tables: fresh result, `unlessElementsPrimitive`, comparator flow at arg 0).
+  - `forms.ts`: two new `FormId`s; `sort` and `toSorted` share `sortDefaultForm` / `sortComparatorForm` (same rules, member named in the reason); new exported `defaultSortKind(elem, types)`: `str` for a string or a string-carried enum declaration (string-literal union or string `enum`, T-BLT-36), `num` for a number, aliases followed through the resolver; literals, booleans, records, options, unknown refs stay unmodelled.
+  - `facade.ts`: `defaultSortRow` (both default forms) emits `sortDefaultStr` / `sortDefault` by `defaultSortKind` with the call's `types` (one rule with the form); `Array.toSorted:cmp` → `TsLean.Array.toSorted` receiver last.
+  - `model-run.ts`: the `toSorted` forms answer like `sort`'s (merge sort not unfolded by Lean's evaluator; comparator sort of ≤ 1 element answers), the member named in the reason.
+  - Imported alias probe (deliverable 3): an imported `type Name = string` is erased by the checker (TSIR `str`), so `sort()`/`toSorted()` over `Name[]` were already/now `sortDefaultStr` (no work needed). The case that stayed external was a string-literal union or a string `enum` (local or imported: TSIR `ref` to an enum declaration): resolved through the declarations, now `sortDefaultStr` (checked against Node).
+  - Tests: new `packages/translate/test/array-to-sorted.test.ts` (Node-computed `#guard` rows with the throws/frac/inconsistent justification; parameter receivers extract, no TSL-E313; unmodelled shapes stay external; side-effecting comparators TSL-E302/E313; imported string enum in its own module because `erasableSyntaxOnly` rejects `enum` in modules the test imports; the reference run of a constant), fixtures `packages/translate/test/fixtures/array-to-sorted/**`, classified in `SPAWNING_TESTS` (membership-only, §8); `builtins-forms.test.ts` (toSorted forms, `defaultSortKind`); `builtins-flow-facts.test.ts` expected table gains `ReadonlyArray#toSorted: [0]`; `catalogue.golden.json` regenerated with `TSL_UPDATE_CATALOGUE_GOLDEN=1` (diff: the two toSorted rows gain forms and clause §23.1.3.34, a new `ReadonlyArray#toSorted` row with the same facts the conservative probe answered before, that probe entry removed; no fact changes).
+  - Spec: EL-COMP-014 rev 1.11 (§6.3 FormId table and `toSorted` row, `sort` row's element rule, §8), `spec/README.md` rev 1.292, CCR-EL-292.
+  - Plan commit on main 5224d14f: T-BLT-EXIT depends_on gains T-P2-53 (V10: its touches `packages/tsir/test/fixtures/mutation-catalogue/**` overlap this task's golden; same as the T-P6-18 precedent 9a376e2d).
+- Deliverables:
+  - [x] registry rows (`Array` + `ReadonlyArray`) with sort's rules, translator rows by shape → `npx vitest run packages/tsir/test/builtins-forms.test.ts` exit 0, 26 passed; array-to-sorted.test.ts below.
+  - [x] Node-computed test, red on main → `npx vitest run packages/translate/test/array-to-sorted.test.ts` exit 0, 5 passed; with `packages/tsir/src` and `packages/translate/src` reverted to main: exit 1 (`lowers every modelled shape…` fails: `toSortedThrowing` refused TSL-E240 and every call is the external).
+  - [x] imported-alias probe → resolved (see Did); rows `toSortedNames`, `toSortedKeys`, `sortKeys`, `toSortedColors`, `sortColors`, `toSortedLocal` match Node in Lean.
+  - [x] EL-COMP-014 §6.3 row with CCR-EL-292 → `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` exit 0 (5 registries, 261 links, 288 registered/288 cited).
+  - [ ] `pnpm check` exits 0 → deferred to §9 step 5 (no §7 (a)/(b) exception: `vitest.config.ts` change is SPAWNING_TESTS membership only).
+- Acceptance (cheap gates and pre-review gate, on the rebased tree):
+  - `pnpm typecheck:packages` → exit 0
+  - `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok)
+  - `node scripts/check-plan.mjs` → exit 0, 645 tasks valid (2 warnings: stale trackers, by design on a branch)
+  - `npx vitest run packages/tsir` → exit 0, 31 files, 1941 passed
+  - `npx vitest run packages/translate` → exit 0, 163 files, 3117 passed
+  - `npx vitest run packages/front` → exit 0, 124 files, 7790 passed (not touched; run because lowering outcomes change)
+  - `npx vitest run tests/vitest-projects.test.ts packages/translate/test/array-to-sorted.test.ts` → exit 0, 11 passed (SPAWNING_TESTS rule (d))
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>` → all exit 0, one at a time: 12-fixture-types, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 83-builtin-ids, 88-census-generality-fresh
+  - `npx vitest run packages/translate/test/mutation-expr-s10.test.ts` (new on main since the base) → exit 0, 10 passed
+- Tree: 8a85b861 (code HEAD before this handoff commit); base main e8f217a6.
+- Baseline-only: n/a (no full check run by the implementer, §7).
+- Probes (implementer mutations, each reverted; script-driven, killing test(s)):
+  - M1 default form accepts any element kind → builtins-forms (sort comparator-less), array-to-sorted (shapes stay external)
+  - M2 `defaultSortKind` drops the enum branch → array-to-sorted (Lean rows), builtins-forms (resolver test)
+  - M3 `defaultSortKind` reads the element unresolved → builtins-forms (alias)
+  - M4 enum branch on `enumerates !== false` → builtins-forms (`defaultSortKind(enumRef, identity)` undefined)
+  - M5 no `toSorted` row → builtins-forms, array-to-sorted
+  - M6 `Array` owner only (no `ReadonlyArray` row) → builtins-forms, builtins-flow-facts, array-to-sorted
+  - M7 facade string kind emits `sortDefault` → array-to-sorted
+  - M8 facade kind read without the declarations → array-to-sorted (enum rows refuse)
+  - M9 `Array.toSorted:cmp` emits `TsLean.Array.sort` (semantically equal in Lean; the emitted name is pinned) → array-to-sorted
+  - M10 reference run: comparator toSorted of ≤ 1 element fails → array-to-sorted (reference run)
+  - M11 reference run reason names `sort` for `toSorted()` → array-to-sorted (reference run)
+  - M12 comparator form without the may-be-undefined guard → builtins-forms, array-to-sorted (`toSortedOptional` external)
+  - M13 comparator form accepts any arity → builtins-forms, array-to-sorted (`toSortedOneParam` external)
+  - M14 default form without the may-be-undefined guard → mutation-forms.test.ts (reason text; otherwise equivalent: `defaultSortKind` of an option or of a ref resolving to one is already `undefined`)
+  - survivors: none
+- Regenerated artifacts: unchanged (TSIR goldens, Lean corpus, generality census: steps 72/74/88 green; no corpus fixture calls `toSorted` or sorts an enum array). `catalogue.golden.json` is a test golden, regenerated as above.
+- Flakes: none (load 4.7–10.4 during the runs).
+- Evidence: this branch; test `packages/translate/test/array-to-sorted.test.ts`.
+- Deviations:
+  1. Touches rewritten (§6.3) to the post-BLT homes of the registry and translator rows; justification above. Reviewer: accept or bounce.
+  2. The comparator-less element rule is widened beyond literal `str`/`num` to string-carried enum declarations (string-literal unions, string enums), for `sort` as well as `toSorted`: this is the "aliases the IR does not resolve" case the T-P2-29 handoff left open, measured and checked against Node; number/boolean literal types stay excluded (the pinned `mutation-forms.test.ts` row `sort(arr(lit(1)))` is unchanged).
+  3. No `fixtures/README.md` provenance row: package-test fixtures (`packages/*/test/fixtures/**`) have none (array-sort has none either).
+- Open: none.
+- Next: reviewer re-runs the deliverable commands; §9 step 5 / train full gate ticks the `pnpm check` line.
