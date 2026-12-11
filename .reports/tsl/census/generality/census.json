@@ -325,9 +325,9 @@
       },
       {
         "code": "TSL-E244",
-        "declarations": 6,
+        "declarations": 7,
         "libraries": {
-          "std-semver@f834d02": 2,
+          "std-semver@f834d02": 3,
           "tempo@e80e7f2": 2,
           "zod@ca42965": 2
         }
@@ -341,19 +341,19 @@
         }
       },
       {
-        "code": "TSL-E305",
-        "declarations": 5,
-        "libraries": {
-          "std-semver@f834d02": 3,
-          "tempo@e80e7f2": 2
-        }
-      },
-      {
         "code": "TSL-E115",
         "declarations": 4,
         "libraries": {
           "tempo@e80e7f2": 2,
           "zod@ca42965": 2
+        }
+      },
+      {
+        "code": "TSL-E305",
+        "declarations": 4,
+        "libraries": {
+          "std-semver@f834d02": 2,
+          "tempo@e80e7f2": 2
         }
       },
       {
@@ -917,6 +917,28 @@
     },
     {
       "stage": "extract",
+      "code": "TSL-E244",
+      "construct": "<name> holds module state that the function <name>, which is not extracted",
+      "class": "consequence",
+      "declarations": 5,
+      "diagnostics": 5,
+      "libraries": {
+        "std-semver@f834d02": 3,
+        "tempo@e80e7f2": 2
+      },
+      "examples": {
+        "std-semver@f834d02": {
+          "decl": "v:semver/_constants.ts#ALL",
+          "message": "Module state that code the model does not run can change: ALL holds module state that the function isComparator, which is not extracted (semver/is_range.ts:8:1) can write, and the model does not run that code"
+        },
+        "tempo@e80e7f2": {
+          "decl": "v:src/common.ts#genitiveTokens",
+          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
+        }
+      }
+    },
+    {
+      "stage": "extract",
       "code": "TSL-E213",
       "construct": "callee does not resolve to a local or a collected declaration",
       "class": "consequence",
@@ -954,28 +976,6 @@
         }
       },
       "rank": 24
-    },
-    {
-      "stage": "extract",
-      "code": "TSL-E244",
-      "construct": "<name> holds module state that the function <name>, which is not extracted",
-      "class": "consequence",
-      "declarations": 4,
-      "diagnostics": 4,
-      "libraries": {
-        "std-semver@f834d02": 2,
-        "tempo@e80e7f2": 2
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_constants.ts#ANY",
-          "message": "Module state that code the model does not run can change: ANY holds module state that the function isComparator, which is not extracted (semver/is_range.ts:8:1) can write, and the model does not run that code"
-        },
-        "tempo@e80e7f2": {
-          "decl": "v:src/common.ts#genitiveTokens",
-          "message": "Module state that code the model does not run can change: genitiveTokens holds module state that the function fill, which is not extracted (src/common.ts:196:1) can write, and the model does not run that code"
-        }
-      }
     },
     {
       "stage": "extract",
@@ -2028,24 +2028,6 @@
     },
     {
       "stage": "extract",
-      "code": "TSL-E305",
-      "construct": "spread construction on <decl>, whose runtime key set is not provably the static type",
-      "class": "construct",
-      "declarations": 1,
-      "diagnostics": 1,
-      "libraries": {
-        "std-semver@f834d02": 1
-      },
-      "examples": {
-        "std-semver@f834d02": {
-          "decl": "v:semver/_constants.ts#ALL",
-          "message": "A reflective operation on a value that is not exact: spread construction on v:semver/_constants.ts#ANY, whose runtime key set is not provably the static type (spec 007 R-Exact); realm assumption 6 does not admit it: the spread is not in first position (an excess own key of its value would override an earlier explicit field)"
-        }
-      },
-      "rank": 61
-    },
-    {
-      "stage": "extract",
       "code": "TSL-E313",
       "construct": "`RegExp#test` mutates its receiver, the module constant `<name>`",
       "class": "construct",
@@ -2060,7 +2042,7 @@
           "message": "A built-in that mutates its receiver is called on a value that is not a fresh temporary: `RegExp#test` mutates its receiver, the module constant `ipv4Regex`; the value semantics cannot carry that update, so the caller and any later read would see the value from before the call (and 1 more in this declaration)"
         }
       },
-      "rank": 62
+      "rank": 61
     },
     {
       "stage": "extract",
@@ -2078,7 +2060,7 @@
           "message": "An interior assignment (`o.f = v`, `xs[i] = v`, `xs.length = n`) updates a value other names may hold: `part.value` is assigned in place; the emitted Lean rebinds only the root name, so another name, an element or a closure holding the same value would keep the value from before the assignment"
         }
       },
-      "rank": 63
+      "rank": 62
     }
   ],
   "typeInput": [

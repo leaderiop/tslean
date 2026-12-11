@@ -55,10 +55,10 @@ Controls line: **0 declarations extracted from unchecked input** (expected 0 dec
 | TSL-E104 | 8 | 0 | 6 | 2 |
 | TSL-E117 | 8 | 0 | 6 | 2 |
 | TSL-E101 | 7 | 5 | 0 | 2 |
-| TSL-E244 | 6 | 2 | 2 | 2 |
+| TSL-E244 | 7 | 3 | 2 | 2 |
 | TSL-E246 | 5 | 0 | 4 | 1 |
-| TSL-E305 | 5 | 3 | 2 | 0 |
 | TSL-E115 | 4 | 0 | 2 | 2 |
+| TSL-E305 | 4 | 2 | 2 | 0 |
 | TSL-E235 | 3 | 3 | 0 | 0 |
 | TSL-E242 | 3 | 0 | 0 | 3 |
 | TSL-E108 | 2 | 0 | 0 | 2 |
@@ -138,9 +138,8 @@ Rule: a construct group is a task candidate when it is not a consequence of anot
 | 58 | extract | TSL-E230 | destructuring for…of bindings are outside the verified subset | 1 | 1 | 1 | 0 | 1 | 0 |
 | 59 | extract | TSL-E246 | `<name>` observes key presence on a value whose optional property `<name>` may hold an explicit undefined, with `<name>` off | 1 | 1 | 1 | 0 | 1 | 0 |
 | 60 | extract | TSL-E303 | identity comparison on non-primitive operand(s) | 1 | 1 | 1 | 1 | 0 | 0 |
-| 61 | extract | TSL-E305 | spread construction on <decl>, whose runtime key set is not provably the static type | 1 | 1 | 1 | 1 | 0 | 0 |
-| 62 | extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
-| 63 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
+| 61 | extract | TSL-E313 | `RegExp#test` mutates its receiver, the module constant `<name>` | 1 | 1 | 1 | 0 | 0 | 1 |
+| 62 | extract | TSL-E314 | `<name>` is assigned in place | 1 | 1 | 1 | 0 | 1 | 0 |
 
 ### Idiom-shaped (the key names the program's own declarations; not a task, ADR-EL-001)
 
@@ -151,8 +150,8 @@ None.
 | Stage | Code | Construct | Declarations | Diagnostics | Libraries | std-semver@f834d02 | tempo@e80e7f2 | zod@ca42965 |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | extract | TSL-E213 | identifier <name> does not resolve to a local or a collected declaration | 35 | 35 | 1 | 0 | 0 | 35 |
+| extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 5 | 5 | 2 | 3 | 2 | 0 |
 | extract | TSL-E213 | callee does not resolve to a local or a collected declaration | 5 | 5 | 1 | 0 | 0 | 5 |
-| extract | TSL-E244 | <name> holds module state that the function <name>, which is not extracted | 4 | 4 | 2 | 2 | 2 | 0 |
 | extract | TSL-E217 | canParse uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | comparatorIntersects uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
 | extract | TSL-E217 | comparatorsSatisfiable uses <decl>, and it is refused | 1 | 1 | 1 | 1 | 0 | 0 |
