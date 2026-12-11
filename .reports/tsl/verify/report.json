@@ -18203,15 +18203,15 @@
     "modules": [
       {
         "path": "apps/authorization-service.ts",
-        "tsirHash": "4ea06816188c1830127fa52726a2de5d4b6b2afaf564d58d8007490bbd41d398"
+        "tsirHash": "f2ea154ce94e1e8ffb8d5199070aaffe2c8e7a393df77127521a98c2301858ec"
       },
       {
         "path": "apps/class-service-port.ts",
-        "tsirHash": "c27975d1c157015c228697fd41d3307d107cd9e4aa5ea89acaedde1e86df518d"
+        "tsirHash": "dbdd1a4014ae3e11ec24cf563b6302da9899524280a57393a4ebb14fda43b7ea"
       },
       {
         "path": "apps/combining-algorithms.ts",
-        "tsirHash": "130b30f499b18ee3cbdcb023e7e783cb3d2997df8013f3a5aeec0aa1a7f04c5c"
+        "tsirHash": "dfb9fd8ac6def3f6751cd51a1e76b95d4a59a4cd7487fbe6291077195dd2342d"
       },
       {
         "path": "apps/cross-module-tagged-error.ts",
@@ -18219,15 +18219,15 @@
       },
       {
         "path": "apps/decision-fold.ts",
-        "tsirHash": "e18eaecb5aad63e3e0a01c385f452cb50d82d21cd02cfea0fc084dd4a7277d7c"
+        "tsirHash": "e2a40e54a6da5734ade87726685c1fb407aea4132ee44f1ec1beb164c2c41f47"
       },
       {
         "path": "apps/decisions-fail-closed.ts",
-        "tsirHash": "f5debfb8c5beae2297528db7afe900eef60ead329dde2411a0cd0f44188350a1"
+        "tsirHash": "4448b4fb0821f66d6870a4b7143d43c0995d97423fb175adc00766cbd21b0616"
       },
       {
         "path": "apps/evaluator-kernels.ts",
-        "tsirHash": "aab5d6d530aa46a2c9c2d2d31cf74eb9e388275c18d7a51c31fb3c2744ce4ce8"
+        "tsirHash": "20a435bf964e094df5a86165c30238b92d97d746a36d12e4ed9fb9c8d31613f0"
       },
       {
         "path": "apps/field-path-project.ts",
@@ -18235,7 +18235,7 @@
       },
       {
         "path": "apps/field-path-shape.ts",
-        "tsirHash": "9e7f370097ebcab43864ed003c09756a12fefd292636271d39986b021f8589c2"
+        "tsirHash": "2bfbe37c28baad32c2ab42d20412e5132c692b383cd57744f86a521dc71259a3"
       },
       {
         "path": "apps/group-by-head.ts",
@@ -18247,7 +18247,7 @@
       },
       {
         "path": "apps/inline-object-param.ts",
-        "tsirHash": "3aaa7263b819b7a574f369d10c49fcab10fe2601218353faee7c7bfd7d693733"
+        "tsirHash": "40bdfe9bd90e9edd1305bd3173de064779ddbfbb1db46e278f9ef6cd649f20ce"
       },
       {
         "path": "apps/iterative-json-depth-guard.ts",
@@ -18255,7 +18255,7 @@
       },
       {
         "path": "apps/iterative-role-names.ts",
-        "tsirHash": "8ce6830e81246a310ccfc3f590ddcd1aa6f54fdd585c85d966b179c2cb85badc"
+        "tsirHash": "631b3f0cc054bf924ac994899dc28b5d6d7142e0ba07c732280fa0071c8c8148"
       },
       {
         "path": "apps/json-depth-guard.ts",
@@ -18267,7 +18267,7 @@
       },
       {
         "path": "apps/json-keys.ts",
-        "tsirHash": "1abf9eb40d1f7ba7fe4df2c1550c7b594cd7126c32e87833a7fed4b5f60895d6"
+        "tsirHash": "9314fe1394ddaf30f62b1d1d698bfd7b9b61b2bd1d5d91ccf1f9d1e84cc00bc2"
       },
       {
         "path": "apps/json-predicates.ts",
@@ -18275,23 +18275,23 @@
       },
       {
         "path": "apps/label-lattice.ts",
-        "tsirHash": "2ecd23049db42a3d7ff8d9908f2ac846fd1ca15e9f92f5beb8b1ea6a1e587b73"
+        "tsirHash": "0220ff901b80c85c45fb214ef3eb7ceb2177bf0da09b19923c0fb4d23b23a4bb"
       },
       {
         "path": "apps/ledger-service.ts",
-        "tsirHash": "3586b1900669c7415bfad06c5281b11f8daec2ffc5145abe0b862621dc31bd70"
+        "tsirHash": "d1bda46d5d133c2f690e9f6d6293d01417a32810dc8c8b3f487fed7658274287"
       },
       {
         "path": "apps/matcher-eval.ts",
-        "tsirHash": "56046cab17387d7387167e0a7da500a080887f5198c620fc42ce87b885c02fe3"
+        "tsirHash": "fc3c4c6df3b5f147b0a763ddf870567a8f92710ebfe77f357d5c958ef7fdf421"
       },
       {
         "path": "apps/matcher-refs.ts",
-        "tsirHash": "3e3dc9487b5abae6c6c5d47dfaf62f834379900c69c1fd8a3b5a7569d48558a5"
+        "tsirHash": "d85baaba18e04dcfc0de1679817ffc88e6c80c0021cc1f58dcfc243e83935c1c"
       },
       {
         "path": "apps/matcher-union.ts",
-        "tsirHash": "7c45d3aecca99cc19ea8eb28ac25f64b756add265cc775979e5ed7b253204e0b"
+        "tsirHash": "14f250677d1203683f5d4a6f89a30b8e1a36132ff2c348e4b7b33f10a29f1922"
       },
       {
         "path": "apps/number-guard-erasure.ts",
@@ -18299,47 +18299,47 @@
       },
       {
         "path": "apps/payment-port.ts",
-        "tsirHash": "98e830681a3e5a33d4063a5f6a177691715a5844628cab825f155d8458cbd10c"
+        "tsirHash": "4a57b32c56a180efb3f8e79796e782b8a9480f9722b5fb781484375ff09c45af"
       },
       {
         "path": "apps/payment-service.ts",
-        "tsirHash": "3f42df9bb0821fcdf6636acea7eaa2e87b566868ff02a7932d559d2bd74e2425"
+        "tsirHash": "5c71d694530ab58b771c64558cadf0eb069ce09a743c25edc6b39209b2b62398"
       },
       {
         "path": "apps/permission-key.ts",
-        "tsirHash": "125592795cfad41ee39daf3c5e1c496f1a76893aee8a70fe410d3ba6578f72d9"
+        "tsirHash": "577325468773e022ff924a8908e30e710507fe8303ab1a3b655b7f6f45a91391"
       },
       {
         "path": "apps/permission-provenance.ts",
-        "tsirHash": "91ff97f5a4d30d06d2bdd4ae2f785a77b053ac1d9f1b5a9226ca2f796fd4f4cb"
+        "tsirHash": "6853442efee23be64dca2e4d8d7c7c41c8829d2a825ff721110d8e0f337cf1e3"
       },
       {
         "path": "apps/permission-support.ts",
-        "tsirHash": "b140134a8eb84940f7cc0417651961689bc1a551394b6c5eeea745f98a813ec3"
+        "tsirHash": "32c62852cf8f827550a0fd173f09db66e98a764763efcf556b87e35f58abf056"
       },
       {
         "path": "apps/policy-field-options.ts",
-        "tsirHash": "40b2182d281e51d8f0d9e9794b976d38d8cf0c8be4d2f9b96f865585700a60ea"
+        "tsirHash": "c32449eab2bb133b83089f33811550c0cbc4a700fab5ab161a771cc033d01157"
       },
       {
         "path": "apps/policy-history-options.ts",
-        "tsirHash": "7ab685ed148f283213b6cbcc6abba82fbd9c770d3e864fc778ba75f24f969237"
+        "tsirHash": "10a9e7905fc1b13579b4b069818603061e52cd37d9568cf1d965d59bd5010bb0"
       },
       {
         "path": "apps/policy-relationship-signature.ts",
-        "tsirHash": "bc8c0a3bdb2034bacda13de1e1928818eb219ce1f9f1a6c077c562f5e562d444"
+        "tsirHash": "a9b246e32d8097e5061d8891991440817d84b325b0574f53ba405250ba262070"
       },
       {
         "path": "apps/policy-trees.ts",
-        "tsirHash": "876c347ec3ac1b200ab424125807f0d12b6ad09b5e91e5eaf6937ec99199c76a"
+        "tsirHash": "7d40f0f9b5d8fe8d9015f5a8c59087333196636ba2fbccfdd8aca647d5dbf220"
       },
       {
         "path": "apps/predicate-agreement.ts",
-        "tsirHash": "5c092e0ed62db78d708281dd4b579db4bd6b1571c3a3f0b158b4ad1568bfd192"
+        "tsirHash": "84ade19f0fbfc1915e423db4635d70246d33f4f763a07fa076431138c79dbb59"
       },
       {
         "path": "apps/predicate-tree.ts",
-        "tsirHash": "12009ae6737442154f73f3be558322a83e3a2d9c090ad810326c8ced4fe067a7"
+        "tsirHash": "9eace50f10188d9c9e2a7769fae279037ac037fcedeea9f8a704751e9ff932d4"
       },
       {
         "path": "apps/record-unknown-widening.ts",
@@ -18347,15 +18347,15 @@
       },
       {
         "path": "apps/role-permissions.ts",
-        "tsirHash": "b2f5888d0c2bb72c7593a48899c572d89fcb8b50b3cb0f434ffe0091de1436b9"
+        "tsirHash": "4a96fc3600f30d9fff50bacc0e5aa328a5d9efe2ffa312dcefda40e3db897309"
       },
       {
         "path": "apps/rule-policy-mutual.ts",
-        "tsirHash": "b2f7412081e3d101ed801e345ad69dc8d91b04abad154b277aaadfa7318de370"
+        "tsirHash": "082f4196b5b79d227d5ebe88b87be343ecceec84e175029d4bb0c2d13867fe4f"
       },
       {
         "path": "apps/schema-alias-widening.ts",
-        "tsirHash": "fa2c10ffa2db8ff1d113cd2a03256c2172e53c54e52fa34c7df0b61cb941a7a8"
+        "tsirHash": "d5b559ae62bbba342de7b69510ccb5b100385ce8a8d3cc000f1b15607503d64e"
       },
       {
         "path": "apps/schema-struct-widening.ts",
@@ -18363,23 +18363,23 @@
       },
       {
         "path": "apps/schema-union-widening.ts",
-        "tsirHash": "b540ba0a51c9926c7644fc9abf82e4d0467eeceffc15509e45ab43267366e5e8"
+        "tsirHash": "e52047294d1918b3957f69d1b8bdc551be28de055d8de59ab4144d4717efd267"
       },
       {
         "path": "apps/security-label.ts",
-        "tsirHash": "1c66ca158b47cab6cfc2f5a05e43949bd89662a0f60758063b5cc40a10a63e37"
+        "tsirHash": "84be12a5d8bd840d6a32d6c2cccd37b0784fe877c90d4e1e8c12b6e29ad1b397"
       },
       {
         "path": "apps/service-port.ts",
-        "tsirHash": "960d310129bc8b46f61b1b6a28e5eb2adfa2f907994d3217fcfa08b3b240bae1"
+        "tsirHash": "7588f3de477b6735a330fe465d861f45a682970a511d151916125f512c69f457"
       },
       {
         "path": "apps/signature-history.ts",
-        "tsirHash": "b98d32a42d22bcdcf12c91a75f2e26c09cb08912d1ad74ba6ec4ac1eb2a32d37"
+        "tsirHash": "394ab35dc3b4311685f9819e27fdcf6869fb6192c70716fd94bab98bfd9795f4"
       },
       {
         "path": "apps/simplify-policy.ts",
-        "tsirHash": "11d53b008240fa30e5f8aeeec5e79b22442ed725b514e9834ea43fcbfb4a8f4b"
+        "tsirHash": "894b9dabdb2a4f3baaa116f1ba5c9dc6e436eb67f81d59b196a361963a6da883"
       },
       {
         "path": "apps/spec-claims.ts",
@@ -18387,7 +18387,7 @@
       },
       {
         "path": "apps/tagged-data-union.ts",
-        "tsirHash": "ac68ca2cecb7cf59d7e480e55e232f842aed3d608c52c31e3009322742439842"
+        "tsirHash": "b62c639116d77468bdb760fe02b168cd5f0f434c61f52bef91e6bdf05a4ec716"
       },
       {
         "path": "apps/visible-fields.ts",
@@ -18395,19 +18395,19 @@
       },
       {
         "path": "apps/void-and-return-record.ts",
-        "tsirHash": "26e1b44353fa02399e2f781121f2e79be283b3b665a2095de577aad360d8494c"
+        "tsirHash": "2f3648945a11c9debfdd6e13aaebad777dbcc00df73cfced2f79cc0dcc8cd997"
       },
       {
         "path": "apps/volume-quote.ts",
-        "tsirHash": "5cd7e6ff3a61a0d3ec8c994ec2de7dfe3c606a1a57bc7ae219c16a97da21f997"
+        "tsirHash": "70b17e0218bae9ab54e75440475ce121a014cae67ba1caf211f60a8c653a0584"
       }
     ],
     "proofLibrary": "TsLeanProofs",
     "scope": "fixtures/apps",
     "sourceRoot": "fixtures",
     "tsconfig": "fixtures/tsconfig.json",
-    "tsirProducedVersion": "tsir/0.9",
-    "tsirSchemaVersion": "tsir/0.9"
+    "tsirProducedVersion": "tsir/0.10",
+    "tsirSchemaVersion": "tsir/0.10"
   },
   "steps": [
     {
@@ -18417,7 +18417,7 @@
       "step": "extract"
     },
     {
-      "detail": "50 modules (TSIR tsir/0.9, strict decoder), 278 declarations translated, 0 refused by the translator; committed Lean corpus identical",
+      "detail": "50 modules (TSIR tsir/0.10, strict decoder), 278 declarations translated, 0 refused by the translator; committed Lean corpus identical",
       "failures": [],
       "status": "pass",
       "step": "translate"
