@@ -3,7 +3,7 @@ id: T-P2-89
 title: "Translate Stryker raise, expr.ts slice s07: `thunkList` … `stringPart` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf44-impl-T-P2-89
 claimed_at: 2026-12-11T02:56:58Z
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1) → full gate: train wf44-train-6, exit 0
 
 ## Pitfalls
 
@@ -103,3 +103,8 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Step 4 (cheap gates, rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → exit 0 (645 tasks valid, 1 warning: stale tracker on a branch, by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed. No generator output and no check-step input changes (test-only diff), so no check-step module applies.
 - Step 5 (pre-merge gate): rebased onto main 522ce334 (clean; head a830910b). R4: the task lists no regenerated artifact, nothing to regenerate. Pre-review gate: translate is the only touched package, whole suite green (above); cheap gates green (above). baseline-only: n/a (no full check run by the reviewer; the train runs it).
 - train: ready
+
+### 2026-12-11T05:25Z · wf44-train-6 · review → done
+- full gate: train wf44-train-6, `pnpm check` exit 0 ("run-check: all steps passed"; vitest 3 failed | 15212 passed (15215), the 3 failures = the baseline KNOWN-FAILURE `tests/differential/evaluate-decision.differential.test.ts` INV-QD-018 tests, baseline-only), on the stack top 7a09fac3 (= this branch's head, main 522ce334 + T-P2-89 only) in detached worktree `../tsl-train-wf44-6`, started 04:51Z at load 21.37, done 05:24Z. Ticks the "`pnpm check` exits 0" acceptance line.
+- Stack: T-P2-89 alone, applied cleanly (branch already on main 522ce334). R4: no regenerated artifact listed by the carried task, nothing regenerated. Main did not move during the gate.
+- Status: done; merged `--ff-only` from the primary checkout under the §5 lock, trackers regenerated on main.
