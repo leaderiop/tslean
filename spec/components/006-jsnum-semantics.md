@@ -4,10 +4,11 @@
 >
 > | Property | Value |
 > | --- | --- |
-> | Revision | 1.3 |
+> | Revision | 1.4 |
 > | Effective Date | 2026-12-02 |
 > | Status | Effective — normative component specification |
 > | Author | Effect Lean Engineering |
+> | Change History | 1.4 (2026-12-11): CCR-EL-288 — T-P0-62 (TSL-C1): §3 states the `a ** b` / `Math.pow(a, b)` row per step of ECMA-262 Number::exponentiate (§6.1.6.1.3). The special-value steps are exact in ECMAScript and now exact in the model: a `nan` exponent gives `nan`, a zero exponent `int 1` (`NaN ** 0 = 1`), a `nan` base `nan`, an infinite base or exponent the infinity or zero the steps name (`1 ** ±Infinity = NaN`, `2 ** -Infinity = 0`, `(-Infinity) ** 3 = -Infinity`), a negative finite base under a non-integral exponent `nan`, `1 ** x = 1`, `(-1) ** j` by parity (any int `j`, safe or not). A fraction or an erased `frac` value that decides the result fails `nonIntegral` (`2 ** -1`, `4 ** 0.5`), a folded zero under a negative odd exponent fails `signOfZero` (`0 ** -1` is `Infinity`, `-0 ** -1` `-Infinity`), and only the implementation-approximated last step keeps the exact-safe-power engine assumption (`unsupported` otherwise). Before, every shape outside safe non-negative int powers failed `unsupported`. The front end lowers `a ** b` to the `Math.pow` libCall (EL-COMP-005 §6), so both forms share this row. Node-derived grid: `lean/TsLean/Tests/GridNum.lean` (`scripts/grids/num.mjs`, the value cross plus a 14 × 16 cross of small integers and special values); Node-vs-Lean rows: `packages/translate/test/exponentiation.test.ts`. |
 > | Change History | 1.3 (2026-12-02): CCR-EL-280 — T-P6-18: §5 adds the rows of the ES global functions `parseInt` and `parseFloat` (ECMA-262 §19.2.5, §19.2.4) and of `Number(s)`, `Boolean(a)`, `String(b)`, `Number(b)` called without `new` (§21.1.1.1, §20.3.1.1, §22.1.1.1), over the exact parsed value: a safe integer is `int`, a value of at least `2^1024` an infinity, a decimal far from every integer `frac`, one of at most `2^-1076` `int 0`, and the model fails `unsafeNumber` beyond the safe range and `unsupported` where the rounding may land on an integer or on zero. §4 names their call forms `globalThis.parseInt`, `globalThis.parseFloat`, `globalThis.isNaN`, `globalThis.isFinite`, `globalThis.String`, `globalThis.Number`, `globalThis.Boolean` as `FormId`s (the global `isNaN`/`isFinite` over a number are the `Number` predicates of §4). §7 no longer refuses `Number(string)`, `parseInt`, `parseFloat`; unary `+` on strings and implicit coercion stay refused. The grid `lean/TsLean/Tests/GridGlobals.lean` (`scripts/grids/globals.mjs`) checks the rows against Node. |
 > | Change History | 1.2 (2026-12-01): CCR-EL-265 — T-P2-26: §4 names the call forms `Number.isInteger`, `Number.isFinite` and `Number.isNaN` as `FormId`s of the built-in catalogue (`packages/tsir/src/builtins/forms.ts`), which the translator interprets onto the `JsNum` predicates of the §4 rows instead of opaque externals; the safe-integer predicate has no form and stays an opaque external. Check-step 83 (`scripts/check-builtin-ids.mjs`, rule (b)) reads §4 as one of its specification sources. The normative rows are unchanged. |
 > | Change History | 1.1 (2026-09-27): CCR-EL-105 — §8 rewritten as the model's justification-and-trust record: the IEEE-domain exactness lemma stated precisely with its representability/correct-rounding proof sketch, the explicit TCB declaration (risk R-15, ASSUMED in every relying report), the scope limits excluding division, remainder, and bitwise rows, the deterministic boundary-grid evidence `.reports/tsl/jsnum/boundary-grid.json` (363 Node rows at ±2^53, ±(2^53−1), ±2^52, 2^52±1), and the two grid-caught model defects kept as regression guards. |
@@ -110,15 +111,33 @@ sign rule. NaN cases take precedence unless a row says otherwise.
 | | remaining case containing `frac` | `fail nonIntegral` |
 | `-a` | `int i` | `int (-i)`; zero folds to `int 0` |
 | | `posInf`, `negInf`, `nan`, `frac` | `negInf`, `posInf`, `nan`, `frac`, respectively |
-| `a ** b`, `Math.pow(a,b)` | safe `int i`, safe `int j` with `j ≥ 0`, and safe `i^j` | `int (i^j)`; `0 ** 0 = 1` |
-| | every other case | `fail unsupported` |
+| `a ** b`, `Math.pow(a,b)` (Number::exponentiate, in this order) | `b` is `nan` | `nan` |
+| | `b` is `int 0` | `int 1` (`NaN ** 0 = 1`) |
+| | `a` is `nan` | `nan` |
+| | `a` is `frac` | `fail nonIntegral` |
+| | `a` is `int 1`, `b` is an int or `frac` | `int 1` |
+| | `a` is `int (-1)`, `b` is `int j` | `int 1` for even `j`, `int (-1)` for odd `j` |
+| | `a` is `int i`, `b` is `posInf` | `int 0` for `i = 0`, `nan` for `\|i\| = 1`, `posInf` otherwise |
+| | `a` is `int i`, `b` is `negInf` | `posInf` for `i = 0`, `nan` for `\|i\| = 1`, `int 0` otherwise |
+| | `a` is `int 0`, nonzero `int j` | `int 0` for `j > 0`; `posInf` for even `j < 0`; `fail signOfZero` for odd `j < 0` (the folded zero's sign decides) |
+| | `a` is `int i` with `i < 0`, `b` is `frac` | `nan` |
+| | `a` is `int 0` or `int i` with `i ≥ 2`, `b` is `frac` | `fail nonIntegral` |
+| | `\|i\| ≥ 2`, `int j` with `j < 0` | `fail nonIntegral` (a fraction, or an underflow to zero) |
+| | safe `int i` with `\|i\| ≥ 2`, `0 < j < 53`, safe `i^j` | `int (i^j)` |
+| | any other `int i`, nonzero `int j` | `fail unsupported` |
+| | `posInf`, nonzero `int j` | `posInf` for `j > 0`, `int 0` for `j < 0` |
+| | `negInf`, nonzero `int j` | `j > 0`: `negInf` for odd `j`, `posInf` for even `j`; `j < 0`: `int 0` (a `-0` folds) |
+| | infinite `a`, `b` is `posInf` / `negInf` | `posInf` / `int 0` |
+| | infinite `a`, `b` is `frac` | `fail nonIntegral` |
 
 ECMAScript remainder truncates the implied quotient toward zero, so the model
 uses `Int.tmod`, not Lean's Euclidean `%`/`Int.emod`; for example,
 `-7 % 2 = -1`. Exponentiation is
 [implementation-approximated](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate).
-Exact safe-integer powers are therefore an engine assumption, checked against
-Node rather than introduced as a Lean axiom. Unlike the planning draft, the
+Every special-value step of Number::exponentiate is exact and modeled exactly;
+only the last, implementation-approximated step is narrowed: exact safe-integer
+powers are an engine assumption, checked against Node rather than introduced as
+a Lean axiom. Unlike the planning draft, the
 power row explicitly requires safe operands as well as a safe result, matching
 ADR-EL-008's checked-arithmetic boundary.
 
@@ -234,8 +253,8 @@ not silently approximated:
 - numeric built-ins not tabulated in this document, including trigonometric,
   logarithmic, and random-number functions.
 
-Unsupported exponentiation shapes are modeled as `fail unsupported` rather
-than approximated. This is an admitted operation with an explicit failure, not
+Exponentiation shapes outside these rows are modeled as an explicit failure
+(`nonIntegral`, `signOfZero` or `unsupported`, §3) rather than approximated. This is an admitted operation with an explicit failure, not
 a translation-time refusal.
 
 ## 8. Justification and trust
