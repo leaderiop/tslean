@@ -63,7 +63,7 @@ const SUM = "TsLeanCorpus.Input.Sum_Prim"
 const jsStr = (s: string): string => `(TsLean.JsString.ofUtf16 "${s}")`
 
 describe("isUndef / isNull / isArray: decided by the operand's static type", () => {
-  const test = (op: string, type: TsirType, declared: TsirType = type) => e({ k: "typeTest", op, arg: v("x", type), value: null }, BOOL)
+  const test = (op: string, type: TsirType) => e({ k: "typeTest", op, arg: v("x", type), value: null }, BOOL)
   const decided = (op: string, type: TsirType): readonly string[] => body(test(op, type), { x: type })
 
   it("a list is an array, `undefined`/`void` is undefined, `null` is null; any other fixed kind is none of them", () => {
@@ -94,7 +94,7 @@ describe("isUndef / isNull / isArray: decided by the operand's static type", () 
   })
 
   it("a type that does not fix the answer is refused TSL-E500, alone or as an option's payload", () => {
-    const unknown = { k: "unknown" } as TsirType
+    const unknown = { k: "unknown" } as unknown as TsirType
     for (const type of [unknown, opt(unknown)]) {
       expect(refusal(test("isArray", type), { x: type })).toMatchObject({
         status: "refused",
