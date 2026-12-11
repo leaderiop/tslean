@@ -3,7 +3,7 @@ id: T-P6-30
 title: "Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214"
 phase: P6
 lane: front
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P6-30
 claimed_at: 2026-12-11T09:12:31Z
 size: S
