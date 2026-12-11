@@ -3,7 +3,7 @@ id: T-P4-08
 title: "Nightly CI: DRT nightly profile, canaries, 7-day record"
 phase: P4
 lane: drt
-status: review
+status: in-progress
 owner: wf47-impl-T-P4-08
 claimed_at: 2026-12-11T22:41:51Z
 size: M
@@ -108,3 +108,25 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
   3. "Runner heartbeat": T-P2-101's runner posts no heartbeat, and adding one is outside touches. The check fails when the ledger branch is absent (nothing posted) and otherwise judges liveness by attestation age. Consequence: a live runner whose `main` inputs have not changed for more than 7 days posts nothing, and the night goes red. Recommendation: T-P2-108 (staleness), or a filed follow-up, adds a runner heartbeat or a skip record to the ledger.
   4. The 7-night acceptance stays open and cannot be ticked before merge. Recording it needs: the merge; `main` and `mutation-ledger` pushed to `origin` (the runner writes only the local branch; CI reads `origin`); and front and translate attested. Today the ledger holds only tsir, and translate is not attestable until T-P2-100. Until then `mutation-liveness` is honestly red and no night is green. The orchestrator decides whether T-P4-08 merges now with the record left to a follow-up, or waits.
 - Open: the record rows are appended by hand on `main` (README "Recording a night"). Each append needs a plan commit under the §5 lock, which §11.9 does not list explicitly; the orchestrator should confirm.
+
+### 2026-12-12T01:20Z · wf47-rev-T-P4-08 · review → in-progress (changes requested)
+- Step 1 (diff): files = nightly.yml, record page, the test, the task file, `vitest.config.ts` (`SPAWNING_TESTS` entry only, §8 membership rule); all inside touches as amended (§6.3, justified). `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. No §7 exception (a)/(b). Deviations 1 and 2 accepted (one source for the bound). Deviation 3 accepted as an approximation, with its consequence (a live runner on unchanged inputs goes red after 7 days) to be fixed by a heartbeat/skip record (finding 4).
+- Step 2 (acceptance, re-run): `npx vitest run tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → 21 passed; js-yaml load → jobs drt, ts-canary, lean-canary, mutation-liveness, record. Liveness step extracted from the YAML against the real ledger → tsir ok, front MISSING, translate MISSING, exit 1 (reproduced). Shallow-clone probe (`git clone --depth 1` of main, then the job's `git fetch … mutation-ledger`) → full ledger history (2/2 commits), same output: the fetch works under `actions/checkout`'s depth 1. `pnpm ts-lean drt --profile nightly --seed 20261212 --jobs 4 --out .tmp/drt-nightly` → exit 0, PASS, 1 000 067 cases, 1467.9 s (one shard dominates again); the `drt` Summary step run on that report → `summary=pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212`.
+- Step 3 (reviewer probes on nightly.yml, each restored):
+  - `ledgerHead` guard → `if (false)`: killed ("ledger branch does not exist")
+  - commit label → constant: killed ("past the bound … names it")
+  - cron with 6 fields: killed (shape)
+  - drop `--seed "$SEED"`: killed ("nightly profile")
+  - local `STALE_DAYS = 30` in place of the import: killed (4 tests)
+  - **SURVIVED** drop `|| Number.isNaN(Date.parse(…))` from the date check: no test. Probe ledger with translate dated `2026-13-45`: original → `translate: UNREADABLE`, exit 1; mutated → `translate: ok: … is NaN days old (<= 7)`, `liveness: PASS`, exit 0.
+  - **SURVIVED** record verdict loop over `"$DRT"` only: 14 passed.
+  - **SURVIVED** record verdict always green (`|| verdict=red` → `|| true`): 14 passed. The green rule, which the whole 7-night acceptance counts, is not tested.
+- Step 4 (cheap gates): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 650 tasks valid (1 warning: stale tracker, by design on a branch). Load 2.85 to 9.98.
+- Step 5: not run (changes requested). baseline-only: n/a.
+- Findings (implementer):
+  - [ ] F1. Test the `record` job's verdict: extract the record step's `run` from the YAML and run it in bash (as the liveness tests do) with `GITHUB_STEP_SUMMARY` set to a temp file; all four results `success` → row ends `**green** |`; each of `DRT`, `TS_CANARY`, `LEAN_CANARY`, `LIVENESS` set in turn to `failure`, `cancelled` and `skipped` (others `success`) → `**red**`; `DRT_SUMMARY` empty → `no report`. It must kill both survivors above.
+  - [ ] F2. Add a fixture-ledger test with a well-formed but impossible date (`2026-13-45`) expecting `UNREADABLE` and exit 1, killing the `Number.isNaN` survivor.
+- Findings (orchestrator / plan, not the implementer's to decide):
+  - [ ] F3. The acceptance line "after H-10: 7 consecutive green runs recorded" cannot be met before the merge (it needs the merge, the push of `main` and `mutation-ledger`, front and translate attested (translate waits on T-P2-100), and 7 nights), and §7 lets a task reach review/done only with every box ticked. Recommendation: a plan commit files a follow-up task that owns the 7-night record (and the ledger push), and re-points this line to it; otherwise T-P4-08 cannot be approved.
+  - [ ] F4. Recording a night is a hand edit of `.reports/tsl/nightly/README.md` on `main`, which is not a §11.9 plan-commit kind; the follow-up of F3 should own it (as task work on a branch) or the protocol should name it. The same follow-up (or T-P2-108) should add the runner heartbeat/skip record of deviation 3.
+- Next review: re-run the 3 survivors and F1/F2 tests, steps 1 to 4 on the new diff, then the pre-merge gate (train) once F3 is settled.
