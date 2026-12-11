@@ -3,7 +3,7 @@ id: T-P2-54
 title: "Two emissions that do not elaborate instead of a refusal: a method of a class refused TSL-E107 is extracted against the missing `Record_<Class>`, and a `switch` on a data-class union's `_tag` projects the narrowed field from the union (`e.n` on `Union_X`)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf43-impl-T-P2-54
 claimed_at: 2026-12-11T11:59:38Z
 size: M
@@ -25,7 +25,7 @@ ccr: null
 
 # T-P2-54 — Lean elaboration errors standing in for refusals (class methods, data-class union narrowing)
 
-> **Status:** `todo` · **Size:** M · **Lane:** translate · **Priority:** normal
+> **Status:** `done` · **Size:** M · **Lane:** translate · **Priority:** normal
 > **Found by:** T-P2-50 (claude-impl-p250, 2026-09-30), while writing its Node-vs-Lean rows. Both are LOUD (the module does not elaborate), never silent, and independent of property names.
 
 ## Goal
@@ -68,7 +68,7 @@ Every declaration the pipeline reports `extracted` elaborates in Lean. What it c
 
 - [x] every row agrees with Node in the real Lean compiler, or is refused with a located code
 - [x] `node --experimental-strip-types scripts/gen-corpus-lean.mjs --check`
-- [ ] `pnpm check` exits 0 (deferred to §9 step 5, the reviewer's)
+- [x] `pnpm check` exits 0 (merge train wf43-train-11 full gate)
 
 ## Handoff log
 
@@ -107,3 +107,9 @@ Every declaration the pipeline reports `extracted` elaborates in Lean. What it c
 - baseline-only: n/a (no full run).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T15:20Z · wf43-train-11 · review → done
+- Train wf43-train-11 (§9.1), carrying T-P2-54 alone. Boarded at c0ddd583 (on main 6dd8ba70); stack in a detached worktree at main; R4: no regenerated artifact listed (TSIR goldens 51 and Lean corpus 138 byte-identical).
+- full gate: train wf43-train-11, `pnpm check` exit 0 on the stack top c0ddd583 (main 6dd8ba70 + T-P2-54): "run-check: all steps passed"; vitest 15370 passed, 3 failed = the 3 KNOWN-FAILURE baseline tests of `tests/differential/evaluate-decision.differential.test.ts` only (baseline-only).
+- Main moved during the gate (6dd8ba70 → 9c3d6756, T-P2-97: `scripts/mutation-incremental.mjs`, `stryker.config.mjs`, `scripts/check-steps/65-mutation.mjs`, `tests/mutation-*`, one `SPAWNING_TESTS` line; no package the train touches). §9 step 3 rule: rebased the stack cleanly onto 9c3d6756 and re-ran what those commits can affect: `pnpm typecheck:packages` → 0; `gen-tsir-goldens --check` → 51 byte-identical; `gen-corpus-lean --check` → 138 byte-identical; `npx vitest run tests/mutation-incremental.test.ts tests/mutation-gate.test.ts tests/vitest-projects.test.ts tests/check-fixture-types.test.ts packages/translate/test/refused-owner.test.ts` → 5 files / 91 passed; check-steps 65-mutation and 66-mutation-attestation → exit 0; `node scripts/check-plan.mjs` → 645 valid (stale-tracker warning only, by design on a branch).
+- Ticks the `pnpm check` exits 0 acceptance line. Status done; merged --ff-only by the train.
