@@ -265,10 +265,9 @@ describe("for…of: the list it iterates and its binding's type", () => {
   const loop = (type: TsirType, binding: TsirType, use: TsirType = binding) =>
     translateOne(
       { stmts: [{ k: "forOf", binding: "l:y", iterable: v("xs", type), body: [{ k: "return", value: v("y", use) }], label: null } as unknown as TsirStmt, { k: "return", value: v("d", use) } as unknown as TsirStmt] },
-      // `y` is also a parameter, declared optional: inside the loop the binding is the element, so it is not unwrapped.
-      { types: TYPES, params: { xs: type, y: opt(use), d: use }, result: use },
+      { types: TYPES, params: { xs: type, d: use }, result: use },
     ).bodyLines
-  const header = (list: string): readonly string[] => [`for «y#0» in ${list} do`, "  return «y#0»", "return d"]
+  const header = (list: string): readonly string[] => [`for y in ${list} do`, "  return y", "return d"]
 
   it("an array's elements, as they are", () => {
     expect(loop(arr(STR), STR)).toEqual(header("xs"))
@@ -291,13 +290,15 @@ describe("for…of: the list it iterates and its binding's type", () => {
     expect(loop(mapOf(NUM, NUM), tup(NUM, NUM))).toEqual(header("(_root_.List.filterMap (fun o => match o with | (TsLean.JsKey.num k, v) => some (k, v) | _ => none) (TsLean.JsMap.entriesOf xs))"))
   })
 
-  it("an element that is itself optional, read at its payload, is unwrapped like a narrowed local", () => {
-    expect(loop(arr(opt(STR)), STR, STR)).toEqual([
-      "for «y#0» in xs do",
-      "  let y_0_some_1 ← «y#0».getDM (TsLean.failModel TsLean.ModelError.unsupported)",
-      "  return y_0_some_1",
+  it("an element that is itself optional, of an array or a set, read at its payload, is unwrapped like a narrowed local", () => {
+    const unwrapped = (list: string): readonly string[] => [
+      `for y in ${list} do`,
+      "  let y_some_1 ← y.getDM (TsLean.failModel TsLean.ModelError.unsupported)",
+      "  return y_some_1",
       "return d",
-    ])
+    ]
+    expect(loop(arr(opt(STR)), STR, STR)).toEqual(unwrapped("xs"))
+    expect(loop(setOf(opt(STR)), STR, STR)).toEqual(unwrapped("(_root_.List.filterMap (fun k => match k with | TsLean.JsKey.str x => some x | _ => none) (TsLean.JsSet.values xs))"))
   })
 
   it("any other iterable is refused TSL-E500", () => {
