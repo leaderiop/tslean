@@ -150,3 +150,24 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
 - Cheap gates (load 10.2 7.4 9.6): `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → exit 0, 650 tasks valid, 1 warning: stale tracker, by design on a branch (this branch predates b40824d7, so it does not see T-P4-16 yet). Generators: the diff touches no regenerated artifact.
 - Pre-review gate: no `packages/<pkg>` in the diff. No check-step input of 71-76 changes. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0, "all steps passed" (10-plan-lint ok).
 - Open: the reviewer rebases onto `main`, which now has b40824d7. The DECISIONS-NEEDED H-10 log line is the orchestrator's to reconcile (above).
+
+### 2026-12-11T23:45Z · wf47-rev-T-P4-08 · review (approved (train))
+- Rebased onto `main` b40824d7 (the T-P4-16 filing): no conflict; branch head before this entry c97b7665. Re-review after changes requested: steps 1 to 4 on the new diff, the finding-specific tests and mutations, then the pre-merge gate (merge train, §9.1; no solo exception: no §7 (a)/(b) diff, `vitest.config.ts` gains only its `SPAWNING_TESTS` entry, not an exit task, priority normal).
+- Step 1 (diff): `git diff --name-only main...HEAD` → nightly.yml, the task file, the record page, the test, `vitest.config.ts` (`SPAWNING_TESTS` entry only); all inside touches as amended. Tracker diff on the branch → empty. F1 and F2 done as asked. F3: T-P4-16 exists on `main` (b40824d7: task file, P4 README, T-P7-01 depends_on += T-P4-16, tracker), depends on T-P4-08 and T-P2-100, owns the 7-night record and the push request; the struck acceptance line here points to it and is ticked as moved, not met. Accepted. F4: T-P4-16 owns the record rows as task-branch work and the runner heartbeat (acceptance names a stale attestation confirmed by a fresh heartbeat, and a heartbeat for a different input hash); the record page says so. Accepted. Deviation 1 (DECISIONS-NEEDED H-10 log line of 2026-12-03 still says "the 7 consecutive green nights are still recorded by T-P4-08") is a real conflict, the orchestrator's to amend; it does not block this task (the push and the enabling stay the orchestrator's as resolved). Deviation 2 (filing by the implementer): accepted, done under the §5 lock with both trackers and `--check-trackers` on `main`.
+- Step 2 (acceptance, re-run on the rebased tree): `npx vitest run tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → 2 files, 25 passed; js-yaml load → jobs drt, ts-canary, lean-canary, mutation-liveness, record. The 7-night line is T-P4-16's. `pnpm check` exits 0: the train's (§9.1 step 4).
+- Step 3 (reviewer probes on nightly.yml, each applied, the test file run, the file restored; `git status` clean afterwards):
+  - verdict loop over `"$DRT"` only (previous survivor): killed ("is red when any one job …")
+  - loop without `"$LIVENESS"`: killed (same)
+  - `|| verdict=red` → `|| true` (previous survivor): killed ("is red …", "prints `no report` …")
+  - `= success` → `!= failure` (cancelled/skipped would be green): killed ("is red …")
+  - initial `verdict=red`: killed ("is green only when …")
+  - drop `|| Number.isNaN(Date.parse(…))` (previous survivor): killed ("well-formed but impossible date (2026-13-45)")
+  - record row `>> "$GITHUB_STEP_SUMMARY"` → `> /dev/null`: killed (green and red tests)
+  - `${SHA:0:12}` → `$SHA`: killed (exact row regex)
+  - `${DRT_SUMMARY:-no report}` → `${DRT_SUMMARY}`: killed ("no report")
+  - drop the record job's `if: always()`: killed ("record job runs after every other job")
+  - SURVIVED (nit, non-blocking): date regex `^\d{4}-\d{2}-\d{2}$` loosened to `/\d/`. Only truncated forms (`2026-12`, `2026`) then parse (as the 1st of the month/year); `2026-12-1`, `20261211`, `12/11/2026` still read NaN → UNREADABLE. Unreachable from the ledger writer (`mutation-ledger.mjs` writes `toISOString().slice(0, 10)`, check-step 66 verifies manifests). T-P4-16 edits this step and may add a `2026-12` fixture.
+- Step 4 (cheap gates, load 6.0 to 8.9): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0, 651 tasks valid (1 warning: stale tracker, by design on a branch); generators: no regenerated artifact in the diff.
+- Pre-merge gate (step 5, train): no `packages/<pkg>` in the diff (no package suite); no input of check-steps 71-76 changes; `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → ok, all steps passed; `tests/vitest-projects.test.ts` + the classified file → passed (above). R4: the task lists no regenerated artifact. Full gate not run (train). baseline-only: n/a until the train's run.
+- Verdict: approved (train). Status stays `review`.
+train: ready
