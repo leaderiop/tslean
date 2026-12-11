@@ -3,7 +3,7 @@ id: T-P2-90
 title: "Translate Stryker raise, expr.ts slice s08: `assertNoNestedOption` … before `typeTestDecision` ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: in-progress
+status: review
 owner: wf44-impl-T-P2-90
 claimed_at: 2026-12-11T02:57:04Z
 size: M
@@ -42,10 +42,10 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 
 ## Acceptance criteria
 
-- [ ] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
+- [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
 - [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
-- [ ] `npx vitest run packages/translate` green
-- [ ] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
+- [x] `npx vitest run packages/translate` green
+- [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
@@ -70,3 +70,30 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Decision: owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record D-15. Accepted on a COLD non-incremental narrowed run at its own head, strict full-denominator ≥ 80 over the slice's enumerated mutants; the reviewer cites the cold run's commit and both scores.
 - Deleted the claim that ten slices at ≥ 80 give the file ≥ 80 exactly: cut-spanning mutants (at least the `emitExprInner` body `BlockStatement`, 331-949) belong to no slice and are covered only by the T-P2-69 attestation.
 - depends_on += T-P2-95 (the strict scoring function). Title, Goal, Why, Instructions 1, 3, 4, Acceptance, Pitfalls and Out of scope edited.
+
+### 2026-12-11T05:40Z · wf44-impl-T-P2-90 · in-progress → review
+- Claimed at main 0c6c7a7c's successor f874d1ec (plan(claim) commit); branch `tsl/T-P2-90-stryker-expr-s08` from it, worktree `../tsl-T-P2-90` (`.lake` copied from the primary checkout, no stray `.lake/.lake`).
+- Range: anchors, the doc comment of `function assertNoNestedOption` (1594) to the line before the doc comment of `function typeTestDecision` (1761) → **1594-1760** on this tree, 320 mutants (instrumenter count; the same 320 as at 29a2620c, where the range was 1439-1605).
+- Baseline cold run at f6b462a8 (the status commit; `.tmp/base.json`): standard 74.69; Killed 239, Survived 54, NoCoverage 27.
+- Did: `packages/translate/test/mutation-expr-s08.test.ts` (in-process `translateOne`, no spawning; 19 tests): tuple reads (computed index TSL-E500, an optional member read at its value type unwrapped by a `tup_some` binding, one-member and pair projections), tuple literals (product, one-member literal is the member, arity mismatch and the empty tuple TSL-E500), strict-equality operands (`NaN` is a number through `JsNum.strictEq`, an uncatalogued library constant refused by its own emission, a `typeof` value is not the `null` literal, `undefined` against a binding of no declared type decided by its own type, `JsNum.strictEq` only when both option payloads are numbers), `typeof` of every type kind (num, str, bool, bigint, undef, void, null, number/string/boolean literals, array, tuple, map, set, fn, enum, record, union, alias of number), a reference to no declaration TSL-E500, static decisions against a literal, never the wrong constant for an alias of `number`, options (absent tag `object` for `null`, opaque payload and absent-as-both TSL-E500, `!isNone` / `isNone` / `false`, and `true` for `R | null` against `"object"`).
+- Acceptance:
+  - cold, non-incremental narrowed run (`env -u TSL_STRYKER_INCREMENTAL TSL_STRYKER_PACKAGE=translate TSL_STRYKER_MUTATE=packages/translate/src/expr.ts:1594-1760 npx stryker run stryker.config.mjs`, nohup + exit file, incremental and report files removed first) at head **c48bc6aeda9fbff9ed266e930718c29da571b4af** (tree clean; the report's embedded `expr.ts` equals `git show HEAD:packages/translate/src/expr.ts`), start 2026-12-11T03:45:45Z at load 12.88 with 0 other real Stryker runs (`pgrep -fa '^npm exec stryker run'`; the `exec stryker run` pattern counted 2, both shells), end 04:09:55Z (load 15.22), exit 0. **standard 96.25, strict full-denominator 96.25** (`fullDenominatorScore(cold.json, { enumerated: <plan>, register: [] })`; the plan is `node scripts/mutation-enumerate.mjs --package translate --mutate packages/translate/src/expr.ts:1594-1760 --json` → 320 mutants, onlyStatic 0; `.plan/mutation-equivalents.json` has no `expr.ts` entry): Killed 308, Survived 12, NoCoverage 0, Ignored 0, Timeout 0 (Hit-limit 0, time-based 0), CompileError/RuntimeError 0, missing 0, extra 0, equivalent 0. Report `<worktree>/.tmp/cold.json` (sha256 3ca700eb…bdd09d347), log `.tmp/cold.log`, meta `.tmp/cold.meta`, plan `.tmp/enum.json`.
+  - `npx vitest run packages/translate` → exit 0, 156 files, 2986 passed (at c48bc6ae, load 22.79 at start). The first run at the same tree failed one spawning file, `oracle.test.ts` (Lake `no such file or directory … TsLean/List.olean`, the concurrent-build race of a freshly copied `.lake`, as T-P2-87 saw); re-run alone → 14 passed (load 39.27, §11.10); then the whole suite re-run green as above. The test-only diff cannot affect it.
+  - `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → 0 bytes.
+  - `pnpm check` exits 0 → deferred to §9 step 5 / merge train (no §7 exception: the diff is one test file and this task file).
+- Cheap gates (at c48bc6ae): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → "front hygiene: ok"; `node scripts/check-plan.mjs` → exit 0 (645 tasks valid, 1 warning: stale tracker on a branch, by design); `npx vitest run tests/vitest-projects.test.ts` → 7 passed (the new file spawns nothing, so no SPAWNING_TESTS entry). No generator output or check-step 71-76 input changes (test-only diff), so none run.
+- Implementer mutations: each of the 81 undetected baseline mutants applied alone to `expr.ts` with only the new file run, then the source restored (`git diff --quiet packages/translate/src/expr.ts` checked; scratch script `apply-mutants-s08.mjs`, output `.tmp/apply-s08.txt`): 69 killed, e.g. #78 1646 `"tup_some"` → `""` (optional member read), #94-#102 1655-1656 (arity/empty tuple literal), #107 1660 (one-member literal), #121/#125 1670 and #142 1677 (number payload), #154/#158/#160/#166 1684-1685 (nil constants), #181/#183/#184 1696 (no declared type), #193-#240 1703-1713 (every `typeofTag` arm, incl. #231 `record || union` → `true`, killed by the alias "never the wrong constant" test), #269/#272/#277 1740-1741, #291/#293/#301/#307/#310/#312/#320 1752-1758. The cold run agrees: the same 12 remain.
+- The 12 survivors are unregistered and counted as undetected in the score above. Why no test kills them (each equivalent on every well-formed input):
+  - #27 1627 `n === 1` → `false`: for `n = 1` the only in-range `i` is 0, and `"".repeat(0)` plus `0 === n - 1 ? "" : ".1"` is the term itself (the other caller, `stmt.ts` `projection`, also passes an in-range `i`).
+  - #44, #47 (`… ? expr.index.value` taken unconditionally), #46 (`&&` → `||`), #50 (`typeof … === "number"` → `true`) at 1636: every index the mutants now let through is a non-number (`undefined` for a non-literal, a string, boolean or `{ bigint }` literal value), and `!Number.isInteger(k)` at 1637 refuses it with the same message as `k === undefined`.
+  - #56 1637 `k === undefined` → `false`: `!Number.isInteger(undefined)` is `true`, the same refusal.
+  - #73 1642 `Object.is(k, -0)` → `Object.is(k, +0)`: a `-0` index then reaches `tupleProjection` as `-0`, and `".2".repeat(-0)` and `-0 === n - 1` behave as for `0`.
+  - #122 1670 `type.k === "lit"` → `true`: only a `lit` type has a `value` field (schema.ts:77), so `typeof type.value === "number"` alone decides.
+  - #155 1684 `expr.k === "libConst"` → `true`: `builtinConstant` keys only constant ids (`lib:es/…#value`, `Number#…`, `Math#…`); no other expression kind carries a `model` that is one, so the lookup is `undefined` exactly when the kind test fails.
+  - #178 1694 `expr.k !== "var"` → `false`: a non-`var` has no `ref`, `localType("undefined", ctx)` looks up the constant id `"undefined"`, which no constant has, so the result is `undefined` as before.
+  - #186 1696 `declared.k === "option"` → `true`: a declared type that is not an option has no `none` field, so the result is `undefined` as before.
+  - #241 1715 `default: return undefined` → `default:`: the last clause of the switch; falling off it returns `undefined` too.
+- Observation (not this task's scope, not filed): `typeof x === "number"` with `x: AN` (an alias of `number`) is refused (TSL-E500): `typeofDecision` reads the unresolved type, while `typeof x` alone resolves aliases (`typeofTerm`). It is a completeness gap, not a wrong answer; the new test pins only that it is never decided `false`. Likewise `neverNullish` has no `fn` arm, so `f === undefined` on a function reference is not decided statically (expr.ts:1843, outside the slice). For the orchestrator to file if wanted.
+- Note for the reviewer: `main` moved after the claim (522ce334: T-P0-62, T-P6-23 claim). `git diff --name-only f874d1ec 522ce334 -- packages/translate/src/expr.ts stryker.config.*` is empty, but it lists `packages/translate/src/model-run.ts` and translate test files. I did not rebase, so the cold run stays at the branch's own head.
+- Evidence: `.tmp/base.json`, `.tmp/cold.json`, `.tmp/enum.json`, `.tmp/apply-s08.txt`, `.tmp/vitest-translate2.log` (worktree scratch, gitignored).
+- Next: reviewer §9 (merge train): confirm or re-run the cold run (the slice's sources at the rebased head vs c48bc6ae), cite both scores, and sample slice mutants.
