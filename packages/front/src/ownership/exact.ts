@@ -1,4 +1,4 @@
-import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
+import { alignFunctionParams, fieldValueType, isPrimitiveType, programFlows, recordOf, stmtParts, unaliased, walkExpr, walkStmts, toCanonicalJson, type FlowSite, type TsirVisitor, type DeclId, type LocalId, type ObjectSource, type SourceSpan, type TsirExpr, type TsirFunction, type TsirProgram, type TsirStmt, type TsirConst, type TsirTag, type TsirType, type TsirTypeDecl } from "@ts-lean/tsir"
 import { BUILTIN_FLOW_FACTS, builtinCallOf } from "@ts-lean/tsir/builtins"
 import { identitySources, isFreshStorage, valueShape, writeCallOf } from "../value-sources.ts"
 import { REALM_ASSUMPTIONS } from "./realm.ts"
@@ -205,6 +205,8 @@ function sameType(a: TsirType | undefined, b: TsirType | undefined): boolean {
 interface Exactness {
   readonly locals: Members<LocalId>
   readonly fns: Members<string>
+  /** The exact module constants (`exactConstants`, T-P6-24). */
+  readonly consts: Members<string>
   readonly deep: boolean
   readonly decls: ReadonlyMap<string, TsirTypeDecl>
 }
@@ -251,9 +253,10 @@ function slotType(type: TsirType | undefined, name: string, decls: ReadonlyMap<s
  * Shallow: an allocation in verified code (object or array literal), a spread
  * construction over exact values (at a target whose record names every field
  * of its own type, `keysWithin`), a conditional / logical choice between exact
- * values, an exact local, or the result of a same-program function in `fns`.
- * A parameter, a field or index read, a module constant, a cast, and every
- * external or library call are unknown origins.
+ * values, an exact local, an exact module constant (`exactConstants`, T-P6-24),
+ * or the result of a same-program function in `fns`. A parameter, a field or
+ * index read, any other module constant, a cast, and every external or library
+ * call are unknown origins.
  *
  * Deep adds: every nested value of a literal is primitive-typed or itself a
  * deeply exact literal. A nested local or call is refused: the field's
@@ -302,7 +305,8 @@ function flowExact(expr: TsirExpr, target: TsirType | undefined, ctx: Exactness)
       return spreadInto(expr, target, ctx) && sourcesExact(expr.sources, landing(target, expr.type), ctx)
     case "var": {
       const ref = String(expr.ref)
-      return ref.startsWith("l:") && ctx.locals.has(ref as LocalId) && (target === undefined || sameType(typeOf(expr), target))
+      const exact = ref.startsWith("l:") ? ctx.locals.has(ref as LocalId) : ref.startsWith("v:") && ctx.consts.has(ref)
+      return exact && (target === undefined || sameType(typeOf(expr), target))
     }
     case "call":
       return ctx.fns.has(String(expr.callee)) && (target === undefined || sameType(typeOf(expr), target))
@@ -398,7 +402,7 @@ function writesObjects(fn: TsirFunction, mutators: ReadonlySet<string>, deep: bo
  * than one pass in source order, so an alias taken before a later rebinding
  * (in a loop) is not exact either. Parameters, `for…of` bindings and lambda
  * parameters have no definition here: never exact. */
-function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): readonly LocalId[] {
+function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, consts: Members<string>): readonly LocalId[] {
   const order: LocalId[] = []
   const types = new Map<LocalId, TsirType>()
   const defs = new Map<LocalId, TsirExpr[]>()
@@ -418,7 +422,7 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
   })
   if (writesObjects(fn, mutators, deep)) return []
   const exact = new Set(order.filter((l) => defs.has(l)))
-  const ctx: Exactness = { locals: exact, fns, deep, decls }
+  const ctx: Exactness = { locals: exact, fns, consts, deep, decls }
   for (let changed = true; changed; ) {
     changed = false
     for (const local of [...exact]) {
@@ -431,21 +435,75 @@ function exactLocalsOf(fn: TsirFunction, fns: Members<string>, deep: boolean, mu
   return order.filter((l) => exact.has(l))
 }
 
+/** The module constants that are exact origins (T-P6-24, spec 007 §6): a `const` whose initializer is an object
+ * literal (a TSIR `object`: a literal with a spread lowers to a `spreadUpdate`/`spreadMerge`, which is not one), at
+ * the constant's own type, with no `__proto__` member (it would set the prototype, not create a key), whose nested
+ * values are exact for the deep reading, and which no code of the program writes. Its runtime key set is then the
+ * literal's.
+ *
+ * Unwritten. Verified code writes no object it did not just allocate: the lowering refuses a receiver-mutating
+ * built-in on anything but a fresh temporary (`TSL-E313`) and an interior assignment outside one unaliased `let`
+ * shape (`TSL-E314`), and a refused declaration is code the model does not run. The module-state analysis
+ * (`lower/module-init.ts`, `TSL-E244`) refuses every module-level object such code can reach and write, with every
+ * declaration whose source names it (`TSL-E217`). Here, in addition, a constant is not exact when a body of the
+ * program that writes objects (`writesObjects`, or a constant initializer with a write call) mentions it, directly or
+ * through the declarations it mentions (a callee, a function value, another constant): the analysis stays sound on a
+ * program that keeps such a body (the `keepReceiverMutation` test option, a hand-built TSIR). */
+function exactConstants(functions: readonly TsirFunction[], constants: readonly TsirConst[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): Set<string> {
+  const mentions = new Map<string, readonly string[]>()
+  const writers: string[] = []
+  for (const fn of functions) {
+    mentions.set(fn.id, referencedDecls((visitor) => walkStmts(fn.body, visitor)).map((r) => r.id))
+    if (writesObjects(fn, mutators, deep)) writers.push(fn.id)
+  }
+  for (const constant of constants) {
+    mentions.set(constant.id, referencedDecls((visitor) => walkExpr(constant.value, visitor)).map((r) => r.id))
+    let writes = false
+    walkExpr(constant.value, {
+      expr: (expr) => {
+        const call = writeCallOf(expr)
+        if (call !== undefined && !(call.operand !== null && isFreshStorage(call.operand))) writes = true
+        if (expr.k === "call" && mutators.has(String(expr.callee))) writes = true
+      },
+    })
+    if (writes) writers.push(constant.id)
+  }
+  // Everything a writer reaches through what it mentions, transitively.
+  const reached = new Set<string>()
+  const stack = [...writers]
+  while (stack.length > 0) {
+    const id = stack.pop() as string
+    if (reached.has(id)) continue
+    reached.add(id)
+    stack.push(...(mentions.get(id) ?? []))
+  }
+  const none: Members<string> = { has: () => false }
+  const out = new Set<string>()
+  for (const constant of constants) {
+    const value = constant.value
+    if (value.k !== "object" || reached.has(constant.id) || !sameType(constant.type, value.type)) continue
+    if (value.fields.some((f) => f.name === "__proto__")) continue
+    if (!flowExact(value, undefined, { locals: { has: () => false }, fns: none, consts: none, deep, decls })) continue
+    out.add(constant.id)
+  }
+  return out
+}
+
 /** The greatest fixpoint of "every return value is exact at the declared
  * result type" over the program's functions: start from all, drop a function
  * with a non-exact return until nothing changes. Sound because a returned
  * value is built by a finite chain of returns that ends at a non-call
  * expression. */
-function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>): Set<string> {
+function exactResultFunctions(functions: readonly TsirFunction[], deep: boolean, mutators: ReadonlySet<string>, decls: ReadonlyMap<string, TsirTypeDecl>, consts: Members<string>): Set<string> {
   const fns = new Set<string>(functions.map((fn) => fn.id))
   for (let changed = true; changed; ) {
     changed = false
     for (const fn of functions) {
       if (!fns.has(fn.id)) continue
-      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators, decls))
+      const locals = new Set(exactLocalsOf(fn, fns, deep, mutators, decls, consts))
       const returns: TsirExpr[] = []
       returnValues(fn.body, returns)
-      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, deep, decls }))) {
+      if (!returns.every((value) => flowExact(value, fn.result, { locals, fns, consts, deep, decls }))) {
         fns.delete(fn.id)
         changed = true
       }
@@ -830,8 +888,10 @@ export function analyzeExactness(
   const constants = program.modules.flatMap((m) => m.constants)
   const decls = new Map<string, TsirTypeDecl>(program.modules.flatMap((m) => m.types.map((t) => [t.id as string, t] as const)))
   const mutators = new Set(functions.filter((fn) => fn.effects.mutatesParams.length > 0).map((fn) => fn.id))
-  const shallowFns = exactResultFunctions(functions, false, mutators, decls)
-  const deepFns = exactResultFunctions(functions, true, mutators, decls)
+  const shallowConsts = exactConstants(functions, constants, false, mutators, decls)
+  const deepConsts = exactConstants(functions, constants, true, mutators, decls)
+  const shallowFns = exactResultFunctions(functions, false, mutators, decls, shallowConsts)
+  const deepFns = exactResultFunctions(functions, true, mutators, decls, deepConsts)
 
   // Every place a value lands in a declared type, enumerated ONCE for the whole program (the `v:` signature
   // table spans modules): exactness has no position list of its own (T-FLOW-04, D-02 Decision 5).
@@ -917,9 +977,9 @@ export function analyzeExactness(
       const id = paramsByName.get(name)
       if (id !== undefined) declaredExact.add(id)
     }
-    const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls)
-    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, deep: false, decls }
-    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls)), fns: deepFns, deep: true, decls }
+    const shallow = exactLocalsOf(fn, shallowFns, false, mutators, decls, shallowConsts)
+    const shallowCtx: Exactness = { locals: new Set(shallow), fns: shallowFns, consts: shallowConsts, deep: false, decls }
+    const deepCtx: Exactness = { locals: new Set(exactLocalsOf(fn, deepFns, true, mutators, decls, deepConsts)), fns: deepFns, consts: deepConsts, deep: true, decls }
     checkBody(fn.id, (visitor) => walkStmts(fn.body, visitor), shallowCtx, deepCtx, declaredExact)
     exactLocalsByFn.set(fn.id, shallow)
   }
@@ -927,7 +987,7 @@ export function analyzeExactness(
   // it has no locals, only the exact-result functions.
   for (const constant of constants) {
     const none: Members<LocalId> = { has: () => false }
-    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, deep: false, decls }, { locals: none, fns: deepFns, deep: true, decls }, new Set())
+    checkBody(constant.id, (visitor) => walkExpr(constant.value, visitor), { locals: none, fns: shallowFns, consts: shallowConsts, deep: false, decls }, { locals: none, fns: deepFns, consts: deepConsts, deep: true, decls }, new Set())
   }
 
   // Transitively: a declaration that calls (or passes as a value) a relying
