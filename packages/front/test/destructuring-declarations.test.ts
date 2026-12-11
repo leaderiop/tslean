@@ -47,6 +47,8 @@ declare const u: unknown
 export function refusedType(): [number, unknown] { return [1, u] }
 export function refusedTypeD(): number { const [x] = refusedType(); return x }
 export function formFirstD(t: [number, number]): number { const [a = 1] = (t as unknown as { k: [number] }).k; return a }
+export function letNestedD(m: [[number, number], { readonly k: number }]): number { let [[a, b], { k }] = m; a = a + k; b = b * 2; k = k - 1; return a * 100 + b + k }
+export function forD(t: [number, number]): number { let s = 0; for (let [i, n] = t; i < n; i++) { s += i; n = n - 1 } return s }
 `
 
 const repositoryRoot = (): string => resolve(import.meta.dirname, "../../..")
@@ -114,6 +116,19 @@ describe("destructuring declarations (T-P6-19)", () => {
     expect(temp).toMatchObject({ k: "let", id: "l:pat'", mutable: false })
     expect(a).toMatchObject({ k: "let", id: "l:a", mutable: true })
     expect(b).toMatchObject({ k: "let", id: "l:b", mutable: true })
+  })
+
+  it("a nested `let` pattern binds its inner names mutable; every temp stays immutable", () => {
+    expect(outcome(on, "letNestedD")).toMatchObject({ status: "extracted", codes: [] })
+    const lets = fn(on, "letNestedD").body.filter((s) => s.k === "let").map((s) => (s.k === "let" ? [s.id, s.mutable] : []))
+    expect(lets).toEqual([["l:pat'", false], ["l:pat'#2", false], ["l:a", true], ["l:b", true], ["l:pat'#3", false], ["l:k", true]])
+  })
+
+  it("a destructuring `for` initialiser lowers through the same declaration list: a temp and `let` names in the loop's init", () => {
+    expect(outcome(on, "forD")).toMatchObject({ status: "extracted", codes: [] })
+    const loop = fn(on, "forD").body.find((s) => s.k === "loop" && s.kind === "for") as { readonly init: readonly { readonly k: string; readonly id?: string; readonly mutable?: boolean }[] } | undefined
+    expect(loop, "for").toBeDefined()
+    expect(loop!.init.map((s) => [s.k, s.id, s.mutable])).toEqual([["let", "l:pat'", false], ["let", "l:i", true], ["let", "l:n", true]])
   })
 
   it("a nested pattern reads its value into a temp of its own, then destructures it", () => {

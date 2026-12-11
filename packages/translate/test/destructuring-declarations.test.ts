@@ -38,7 +38,7 @@ const PAIRS: readonly (readonly [number, number])[] = [[3, 4], [0, -2], [-5, 6]]
 const ARRAYS: readonly (readonly number[])[] = [[], [1], [1, 2], [1, 2, 3], [4, 5, 6, 7]]
 
 const ROWS: readonly Row[] = [
-  ...PAIRS.flatMap(([a, b]) => ["tuplePair", "arrayPair", "objectPattern", "nestedTuple", "letPattern", "twoPatterns"].map((fn) => ({ fn, args: [a, b] }))),
+  ...PAIRS.flatMap(([a, b]) => ["tuplePair", "arrayPair", "objectPattern", "nestedTuple", "letPattern", "twoPatterns", "letNested", "forPattern"].map((fn) => ({ fn, args: [a, b] }))),
   ...ARRAYS.flatMap((xs) => [{ fn: "holes", args: [xs] }, { fn: "secondOnly", args: [xs] }]),
   ...[3, 0, -4].flatMap((n) => [{ fn: "objectInTuple", args: [n] }, { fn: "shadowTemp", args: [n] }]),
   // The initializer throws for a negative argument: Node's thrown value, once.
@@ -127,6 +127,12 @@ describe("destructuring declarations agree with Node in the real Lean compiler (
     expect(bodyOf(emitted, "holes")).toMatch(/let a := TsLean\.Array\.getIndex pat' \(TsLean\.JsNum\.int 0\)\n\s+let c := TsLean\.Array\.getIndex pat' \(TsLean\.JsNum\.int 2\)/)
     // A tuple member is the projection; a `let` pattern binds mutable names.
     expect(bodyOf(emitted, "letPattern")).toMatch(/let mut x := pat'\.1\n\s+let mut y := pat'\.2/)
+    // A nested `let` pattern: the names bound through an inner pattern are mutable, the inner temps are not.
+    const letNested = bodyOf(emitted, "letNested")
+    expect(letNested).toMatch(/let mut x := /)
+    expect(letNested).toMatch(/let mut y := /)
+    expect(letNested).toMatch(/let mut k := /)
+    expect(letNested).not.toMatch(/let mut «?pat'/)
     // A source `pat` and the synthesized temp are distinct bindings.
     expect(bodyOf(emitted, "shadowTemp")).toMatch(/let pat := \(TsLean\.JsNum\.int 7\)[\s\S]*let pat' :=/)
   })

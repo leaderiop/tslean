@@ -89,3 +89,23 @@ export function twoPatterns(a: number, b: number): number {
   const [x] = [a] as [number], { y } = { y: b }
   return x - y
 }
+
+/** A nested `let` pattern: the names bound through the inner patterns are mutable too. */
+export function letNested(a: number, b: number): number {
+  const m: [[number, number], { readonly k: number }] = [[a, b], { k: a + b }]
+  let [[x, y], { k }] = m
+  x = x + k
+  y = y * 2
+  k = k - 1
+  return x * 100 + y * 10 + k
+}
+
+/** A destructuring `for` initialiser: the temp and the `let` names live in the loop's state. */
+export function forPattern(a: number, b: number): number {
+  let s = 0
+  for (let [i, n] = [a, b] as [number, number]; i < n; i++) {
+    s = s * 2 + i
+    n = n - 1
+  }
+  return s
+}

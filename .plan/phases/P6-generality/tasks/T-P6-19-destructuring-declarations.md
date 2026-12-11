@@ -3,7 +3,7 @@ id: T-P6-19
 title: "Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer"
 phase: P6
 lane: front
-status: in-progress
+status: review
 owner: wf43-impl-T-P6-19
 claimed_at: 2026-12-11T00:24:40Z
 size: M
@@ -142,3 +142,20 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - Findings (to fix before the next review):
   - [ ] F1: add a regression test for a nested `let` pattern whose inner names are reassigned. (a) Front: in `packages/front/test/destructuring-declarations.test.ts`, assert that the names bound through a nested pattern of a `let` (for example `let [[a, b], c] = m`) are `mutable: true` and that the temps stay `mutable: false`. (b) Translate: add a Node-vs-Lean row to `packages/translate/test/fixtures/destructuring-declarations/input.ts` and `ROWS` that reassigns a nested name, for example `let [[a, b], c] = m; a = a + c; b = b * 2; return a * 100 + b`. Show that mutation R12 above is killed by both.
   - [ ] F2 (optional, recommended): a destructuring `for (let [i, n] = …; …)` initialiser is now lowered too, because the `for` initialiser goes through `lowerDeclarationList`. It agrees with Node in the reviewer's probe, but no test pins it and the handoff and spec row do not mention it. Either add one row (front or translate) and name it in the TSL-E230 row and the handoff, or state that it is covered by the existing `for` tests.
+
+### 2026-12-11T02:35Z · wf43-impl-T-P6-19 · in-progress → review
+- Did (reviewer findings of 02:20Z):
+  - F1 fixed. `packages/front/test/destructuring-declarations.test.ts`: new `letNestedD` (`let [[a, b], { k }] = m; a = a + k; b = b * 2; k = k - 1`) and the test "a nested `let` pattern binds its inner names mutable; every temp stays immutable" (lets in order: `l:pat'` false, `l:pat'#2` false, `l:a` true, `l:b` true, `l:pat'#3` false, `l:k` true). `packages/translate/test/fixtures/destructuring-declarations/input.ts`: new `letNested(a, b)` (a nested tuple and a nested object pattern under `let`, each inner name reassigned), run for the three PAIRS rows against Node (1086, −243, −280), plus an emitted-shape check (`let mut x/y/k`, no `let mut pat'`).
+  - F2 taken (recommended option). Front: `forD` (`for (let [i, n] = t; i < n; i++) { s += i; n = n - 1 }`) and a test that the loop's `init` is `[let l:pat' immutable, let l:i mutable, let l:n mutable]`. Translate: `forPattern(a, b)` (names reassigned in the body and the update), three Node-vs-Lean rows (3, 0, −258). Spec 008: the `TSL-E230` row and the CCR-EL-287 Change History entry (1.66, this task's own entry, amended in place) now say a `for (let [i, n] = …; …)` initialiser is lowered through the same declaration list and that every name of a `let` pattern, nested ones included, is mutable. No new CCR (same task, unmerged entry).
+- Mutation R12 (`destructure(ctx, name, lowered, mutable)` → `false`, stmt.ts:380), applied alone and reverted: KILLED by 3 tests — front "a nested `let` pattern binds its inner names mutable…", translate "every row agrees with Node…" (Lean: `Variable \`x\` cannot be mutated`), translate "the initializer is bound once…" (`let mut x` shape). `git diff --stat packages/front/src/lower/stmt.ts` empty after revert. No source file changed in this round.
+- Acceptance / gates:
+  - `npx vitest run packages/front/test/destructuring-declarations.test.ts` → exit 0, 27 passed; `npx vitest run packages/translate/test/destructuring-declarations.test.ts` → exit 0, 4 passed (51 Node-vs-Lean rows)
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (283 registered, 283 cited)
+  - `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → exit 0 (645 valid; stale-tracker warning by design on a branch)
+  - Pre-review gate: `npx vitest run packages/front` → exit 0, 121 files, 7727 tests; `npx vitest run packages/translate` → exit 0, 152 files, 2877 tests
+  - Check-steps: none re-run this round: the round changes only test files, a test fixture under `packages/translate/test/fixtures/` (not a corpus, census or golden input) and spec 008 prose; no lowering, translator, census or Lean input changed since the 02:40Z entry's runs.
+  - `pnpm check` → deferred to §9 step 5 (reviewer / train)
+- Load: `cat /proc/loadavg` 8–10 during the runs. Flakes: none.
+- Baseline-only: n/a (no full check by the implementer, §7)
+- Deviations: none new; all files inside touches (spec 008 already listed).
+- Next: reviewer re-review; §9 step 5 / train.
