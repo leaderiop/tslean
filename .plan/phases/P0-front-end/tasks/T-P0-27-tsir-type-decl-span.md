@@ -3,7 +3,7 @@ id: T-P0-27
 title: "TSIR type declarations carry a source span (synthesized types included)"
 phase: P0
 lane: front
-status: claimed
+status: in-progress
 owner: wf43-impl-T-P0-27
 claimed_at: "2026-12-11T16:18:01Z"
 size: M
