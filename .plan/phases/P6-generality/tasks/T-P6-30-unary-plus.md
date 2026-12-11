@@ -3,9 +3,9 @@ id: T-P6-30
 title: "Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214"
 phase: P6
 lane: front
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf43-impl-T-P6-30
+claimed_at: 2026-12-11T09:12:31Z
 size: S
 priority: normal
 depends_on: [T-P6-18]
@@ -25,7 +25,7 @@ touches:
 kpis: [TSL-C3]
 adrs: [ADR-EL-001, ADR-EL-008]
 evidence: []
-ccr: null
+ccr: CCR-EL-291
 ---
 
 # T-P6-30 — Unary `+` on string and number
