@@ -3,7 +3,7 @@ id: T-P2-101
 title: "Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch"
 phase: P2
 lane: process
-status: review
+status: in-progress
 owner: wf46-impl-T-P2-101
 claimed_at: 2026-12-11T18:57:36Z
 size: L
@@ -150,3 +150,75 @@ D-15: attestations are made by a committed runner in a clean dedicated worktree,
   choice; H-16 hardware still open). front has no attestation yet (its full run is far longer; T-P2-102: ~6,000 machine-h).
 - Next: reviewer re-runs the acceptance; the e2e attestation is on `mutation-ledger` at 48a83d60 (re-running the runner at the
   same main skips tsir as already attested; a fresh e2e needs `--state-dir` anywhere and a main whose tsir input hash differs).
+
+### 2026-12-11T21:40Z · wf46-rev-T-P2-101 · review → in-progress (changes requested)
+- Verdict: **changes requested**. The implementation and the e2e attestation hold up. The bounce is for test gaps only:
+  five guards or wirings the runner adds survive removal (§7 implementer mutations, §9 step 3).
+- §9.1 diff: 7 files. Six are inside `touches`; the seventh is the `vitest.config.ts` hunk, which only adds
+  `tests/mutation-runner.test.ts` to `SPAWNING_TESTS` and counts as inside (§8 SPAWNING_TESTS rule).
+  `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` prints nothing. This is a solo exception
+  (§7 (a): scripts/**). Deviations 1–6 are judged acceptable:
+  1. `verify` line 532 (`kind`: seedFrom must name earlier runs) refuses a cross-commit seed, so the runner runs cold.
+     The deliverable allows "cold, or …".
+  2. The translate config sets `ignoreStatic`. The real `ignoresStatic` stage returns tsir false, front false,
+     translate true.
+  3. `processTable` ppid parsing matched `process.ppid` on this machine.
+  4. No comment.
+  5. No comment.
+  6. No comment.
+- §9.2 acceptance, re-run:
+  - `mutation-ledger` 48a83d60 = "attest tsir at da5c014bbfb4: green, strict 85.49 %"; da5c014b is an ancestor of
+    main.
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 66-mutation-attestation` → "all steps passed".
+  - The step module (re-verifies the stored evidence) → "tsir: >= 80 attested at da5c014bbfb4 (2026-12-11), strict
+    full-denominator 85.49 % (7001/8189)", exit 0.
+  - `npx vitest run tests/mutation-runner.test.ts tests/check-plan.test.ts tests/vitest-projects.test.ts` → 3 files,
+    220 passed. Load was 11, with 0 real Stryker runs.
+- §9.3 reviewer probes, each applied alone to `scripts/mutation-runner.mjs` and run with
+  `npx vitest run tests/mutation-runner.test.ts`. 12 probes: 3 killed, 9 survived.
+  - Killed:
+    - red branch on `=== "green"` → "a red attestation appends a filing request…";
+    - `removeStaleWorktrees` scans nothing → "removes a worktree a killed run left behind";
+    - `undetectedOf` lists every mutant → "a red attestation…" + "ages and undetected mutants".
+  - Survived:
+    - (S1) `pinnedMain` default ref `refs/heads/main` → `HEAD`;
+    - (S2) the `await waitForSlot(…)` before the enumeration removed;
+    - (S3) the `waitForSlot` before the cold run replaced by `[{ load: 0 }]`;
+    - (S4) `TSL_STRYKER_CONCURRENCY` dropped from the cold run's env;
+    - (S5) `main`'s run exit code inverted (`=== "failed"`);
+    - (S6) stale bound `age <= STALE_DAYS` → `age < STALE_DAYS`;
+    - (S7) `processTable` ppid field `[1]` → `[0]`;
+    - equivalent: `appendRequest`'s no-ledger throw removed (`read-tree null` throws anyway, and the caller never
+      reaches it without a ledger);
+    - not a defect: `process.env.TMPDIR = tmp` removed (hygiene only).
+- §9.4 cheap gates:
+  - `pnpm typecheck:packages` → 0;
+  - `node scripts/check-front-hygiene.mjs` → "front hygiene: ok";
+  - `node scripts/check-plan.mjs` → 0.
+- §9.5 not run (the outcome is not approve). No rebase, no full gate, no merge.
+- Findings (fix, then record each `mutation → killing test`):
+  - [ ] F1 (S2, S3: §14 back-off wiring). No test shows that `attestPackage` waits before each Stryker stage. Every
+        test uses the `quiet` slot, which always admits. Add an `attestPackage` test with a slot whose samples start
+        above 24, or with 3 runs. Record the stage order, for example `sleep` calls happen before `enumerate` and again
+        before `cold`. The acceptance line "load back-off … tested" must cover the runner, not only `waitForSlot` alone.
+  - [ ] F2 (S4: load-aware concurrency). No test checks that the cold run (and `attest`) receive
+        `TSL_STRYKER_CONCURRENCY = concurrencyFor(<admitting load>)`. Assert it, for example: admitting load 15 → "3"
+        in the env passed to the `cold` stage.
+  - [ ] F3 (S1: pinning). The fixture's HEAD is always `main`, so pinning `HEAD` is indistinguishable. Add a run made
+        while the repository's HEAD is on another branch at a different commit. Assert that `outcome.commit` is
+        `refs/heads/main`'s sha, and that HEAD and the other branch are unchanged.
+  - [ ] F4 (S5: CLI exit status). systemd and the operator read `run`'s exit status (1 when a package failed, 0 when
+        busy or all attested or skipped), and nothing tests it. Make `main` testable (for example, pass the
+        `runOnce` options or stages through an injectable parameter) and test both statuses.
+  - [ ] F5 (S6: boundary). Add `staleRequest` / run cases at exactly `STALE_DAYS` (no request) and `STALE_DAYS + 1`
+        (request). Only 44 days and 3 days are covered now.
+  - [ ] F6 (S7, minor). `processTable()` on the real `/proc` is untested. Assert that the entry for `process.pid`
+        has `ppid === process.ppid` and the argv of the running process.
+- Notes, not blocking:
+  - The `takeLock` stale-lock path can, in a narrow race, remove a live lock whose `owner` is not yet written:
+    `mkdir` then `writeFileSync`, and a concurrent taker reads an empty owner as dead. The oneshot unit makes it
+    unlikely; consider treating an owner-less lock younger than a few seconds as live.
+  - The timer-driven runner would start front's cold full-scope run (T-P2-102 estimate: thousands of machine-hours)
+    on this shared machine. Keep the units uninstalled until H-16 is decided; the handoff already says so.
+- baseline-only: n/a (no full gate run).
+
