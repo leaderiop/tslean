@@ -666,3 +666,32 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - Flakes: none. Load was between 3 and 12.
 - Deviations: the F9 fix also covers non-`unknown` comparisons with a nil-typed operand (an option against `undefined`, `null` against `undefined`), which were ill-typed or wrong on `main`. That is the same `eq` code path. (1) to (6) of the first entry still stand.
 - Next: the reviewer repeats steps 1–4 for this diff, MA, R8 and the F8 mutations R1–R7, then the pre-merge gate (merge train).
+
+### 2026-12-11T23:56Z · wf47-rev-T-P0-45 · review (approved (train), round 5)
+- Reviewed: branch `tsl/T-P0-45-inspected-unknown`, the F9/F10 fix `59fd3aea`, rebased onto `main` `b40824d7` (head after rebase `77569ddf`; `main` moved only by the plan commit filing T-P4-16, which touches no input of this task). The merge train is named in the prompt; not a solo exception (the `vitest.config.ts` hunk only adds `SPAWNING_TESTS` entries, priority `normal`). Train applies: no full gate, no merge.
+- §9 step 1: `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; 85 changed files, all inside `touches`. The F9 fix (b) is in `packages/translate/src/expr.ts` (`nilOperandKind`), the front `isNil` code is unchanged (doc only), and F10's rows are present.
+- Deviation judged: the F9 generalisation also changes non-`unknown` comparisons with a nil-typed operand. Accepted: reproduced below that those shapes were reachable (extracted) and are now emitted correctly against Node; same `eq` code path, inside `packages/translate/src/**`.
+- Acceptance re-run:
+  - `npx vitest run packages/front/test/unknown-inspection.test.ts packages/translate/test/unknown-inspection.test.ts packages/drt/test/unknown-carrier.test.ts tests/vitest-projects.test.ts` → exit 0, 98 passed.
+  - `lake build TsLean.Tests TsLeanCorpus` → exit 0; `check-lean-axioms.mjs TsLeanCorpus` and `TsLean` → clean.
+  - `gen-tsir-goldens.mjs --check` → 51 byte-identical; `gen-corpus-lean.mjs --check` → 142 byte-identical (before and after the rebase).
+  - Spec checks (`check-registries && check-links && check-ccr`) → exit 0.
+  - `pnpm check` exits 0: left to the merge train (§9.1), not ticked here.
+- Independent probe (throwaway fixture `packages/front/test/fixtures/zz-rev-f9` + `packages/translate/test/zz-rev-f9.test.ts`, deleted; worktree clean): 13 declarations extracted, translated and checked by 89 `#guard`s against Node in real Lean → status 0. Shapes: a nil-typed CALL operand on either side (`v === mkNull()`, `mkNull() !== v`: the call's binding is kept, result `isNull`), `u === v` with `u: undefined` on the left, a statement-level `if (v === n)`, `w === undefined ? w === v : true`, non-`unknown` sides (`number === undefined`, `string|null === undefined`, `string|null !== null`, `null === boolean`, `string|undefined === null`), `n === null` with `n: null`. `v === x` with `x: void` → refused TSL-E303 (front and translator agree that `void` is not a nil).
+- Reviewer mutations (independent):
+  - RM1 the `null`-type arm of `nilOperandKind` off → killed by translate "emitted on the carrier" and "every row agrees with Node".
+  - RM2 the `undefined`-type arm off → killed by the same two tests.
+  - R8 (round 4 survivor, `!==` dropped from `inspectionOperand`'s operator test) → now killed: front `snNotNull`, `snNotUndef` "is extracted" and the read-type test.
+  - R1 the F8 exemption returns `false` → 15 front tests fail.
+  - R10 the nil facts test `null` only → killed by `snUndef`, `snNotUndef`, read-type test.
+  - R11 front `isNil` made syntactic (literal/libConst only) → killed by 7 F9 "is extracted" rows and the read-type test.
+  - RM4 the type arm preferred over the constant → survives; equivalent (a nil constant's TSIR type is its own nil).
+  - RM3 the type arm restricted to a `var` operand → survives: every F9 fixture row's nil side is a variable read. Not a removed or inverted guard (the implementation has no form-dependent branch); the non-variable form is covered by the probe above (`mkNull()` rows). Recorded as a non-blocking note; a regression test for a call-form nil operand would be a cheap follow-up.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → ok; `check-plan.mjs` → exit 0 (651 valid; 2 warnings, the trackers stale on a branch); `npx vitest run tests/check-fixture-types.test.ts tests/vitest-projects.test.ts tests/qadi-snapshot.test.ts tests/spec-gate.test.ts` → 31 passed.
+- Pre-merge gate (on `1b677a36`, then rebased onto the plan-only `b40824d7`; `check-plan`, goldens and corpus `--check` re-run after the rebase):
+  - `npx vitest run packages/front` → 127 files, 7921 passed; `packages/translate` → 166, 3139; `packages/drt` → 14, 381; `packages/tsir` → 31, 1952; `packages/cli` → 31, 878 (includes the digest freshness test `verify.test.ts`).
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <name>`, one at a time: 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 80-drt-pr, 88-census-generality-fresh → all passed.
+  - R4: goldens, Lean corpus, digest and both censuses are fresh on the rebased tree; nothing to regenerate (no commit).
+- baseline-only: n/a here (the full gate is the train's). Flakes: none; load 3–10.
+- Verdict: approved (train). Findings F9 and F10 closed.
+train: ready
