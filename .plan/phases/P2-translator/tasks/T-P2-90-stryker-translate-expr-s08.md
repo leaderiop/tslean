@@ -118,4 +118,3 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Next: merge train §9.1 (full gate, ff-merge, status done, both trackers).
 - Verdict: approved (train)
 train: ready
-
