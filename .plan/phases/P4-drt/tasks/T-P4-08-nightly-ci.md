@@ -3,7 +3,7 @@ id: T-P4-08
 title: "Nightly CI: DRT nightly profile, canaries, 7-day record"
 phase: P4
 lane: drt
-status: in-progress
+status: review
 owner: wf47-impl-T-P4-08
 claimed_at: 2026-12-11T22:41:51Z
 size: M
@@ -55,7 +55,7 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
 
 - [x] the YAML parses
 - [x] the mutation job is a runner liveness check only (cite the job lines; it fails on a fixture ledger whose newest attestation is past the bound)
-- [ ] after H-10: 7 consecutive green runs recorded
+- [x] ~~after H-10: 7 consecutive green runs recorded~~ moved to [T-P4-16](T-P4-16-nightly-record.md) (filed 2026-12-12 in plan commit b40824d7 from review finding F3; T-P7-01 now depends on T-P4-16). Here: the record job's green rule is tested (green only when all four jobs succeed)
 - [ ] `pnpm check` exits 0 on the branch, and PROTOCOL §7 Definition of Done is satisfied
 
 ## Pitfalls
@@ -130,3 +130,23 @@ The cutover checklist needs 7 nightly DRT runs (ARCHITECTURE §5), and R-1/R-2 n
   - [ ] F3. The acceptance line "after H-10: 7 consecutive green runs recorded" cannot be met before the merge (it needs the merge, the push of `main` and `mutation-ledger`, front and translate attested (translate waits on T-P2-100), and 7 nights), and §7 lets a task reach review/done only with every box ticked. Recommendation: a plan commit files a follow-up task that owns the 7-night record (and the ledger push), and re-points this line to it; otherwise T-P4-08 cannot be approved.
   - [ ] F4. Recording a night is a hand edit of `.reports/tsl/nightly/README.md` on `main`, which is not a §11.9 plan-commit kind; the follow-up of F3 should own it (as task work on a branch) or the protocol should name it. The same follow-up (or T-P2-108) should add the runner heartbeat/skip record of deviation 3.
 - Next review: re-run the 3 survivors and F1/F2 tests, steps 1 to 4 on the new diff, then the pre-merge gate (train) once F3 is settled.
+
+### 2026-12-12T00:55Z · wf47-impl-T-P4-08 · in-progress → review
+- Did (F1): `tests/nightly-workflow.test.ts` gains `record(env)`, which takes the `record` step's `run` from the YAML and runs it in `bash -e` with `GITHUB_STEP_SUMMARY` set to a temp file, and 3 tests. (1) All four results `success` → the row (stdout, exact regex) ends `| **green** |` and the same row is in the step summary. (2) Each of `DRT`, `TS_CANARY`, `LEAN_CANARY` and `LIVENESS` set in turn to `failure`, `cancelled` and `skipped`, the others `success` (12 cases) → `| **red** |`, no `**green**`, red in the summary. (3) An empty `DRT_SUMMARY` → `| failure (no report) |`, red.
+- Did (F2): a fixture-ledger test with translate dated `2026-13-45` → `translate: UNREADABLE: the manifest of <12 hex> has no YYYY-MM-DD date`, no `NaN` in the output, `liveness: FAIL`, exit 1.
+- Did (F3): filed **T-P4-16** "Nightly record: runner heartbeat in the liveness check, then 7 consecutive green nights recorded" (plan commit b40824d7 on `main`, under the §5 lock, §6 step 5; `--write`, then `--check-trackers` → exit 0, 651 tasks valid). It depends on T-P4-08 and T-P2-100, and owns the 7-night record and the request to the orchestrator to push `main` and `mutation-ledger`. T-P7-01 depends_on += T-P4-16. The P4 README lists it. This task's acceptance line is struck and re-pointed to T-P4-16 (ticked as moved, not as met). **Conflict for the orchestrator:** the DECISIONS-NEEDED H-10 resolution log (2026-12-03) says "the 7 consecutive green nights are still recorded by T-P4-08". This filing moves the record to T-P4-08's follow-up, as the reviewer recommended. The push and the enabling stay the orchestrator's. I did not edit DECISIONS-NEEDED; the orchestrator should confirm or amend that log line.
+- Did (F4): T-P4-16 owns the record rows as task work on its own branch (`T-P4-16: record night <date>`), merged at the end, so no hand edit on `main` is needed. It also owns the runner heartbeat or skip record of deviation 3: touches `scripts/mutation-runner.mjs`, `tests/mutation-runner.test.ts` and the liveness step. Its acceptance names a fixture ledger with a stale attestation confirmed by a fresh heartbeat (passes) and one with a heartbeat for a different input hash (fails). The record page (`.reports/tsl/nightly/README.md`) now says this: the heading names T-P4-16, the "Recording a night" section points to T-P4-16's branch and no longer says "plan commit on `main`", the heartbeat is listed as a precondition, and the tests line names the record-step tests.
+- Acceptance:
+  - the YAML parses: `npx vitest run tests/nightly-workflow.test.ts tests/vitest-projects.test.ts` → 2 files, 25 passed (nightly 18: the 14 before plus 4 new)
+  - liveness only, failing on a stale fixture ledger: unchanged, and now also on an impossible date (F2)
+  - 7 nights: moved to T-P4-16 (F3 above)
+  - `pnpm check` exits 0: deferred to §9 step 5. No §7 exception: the diff touches no `scripts/**`, `package.json`, lockfile, lakefile or schema, and `vitest.config.ts` only gains its `SPAWNING_TESTS` entry.
+- Implementer mutations on nightly.yml. Each was applied, then `npx vitest run tests/nightly-workflow.test.ts` was run and the file restored (`git diff` on nightly.yml empty afterwards):
+  - verdict loop over `"$DRT"` only (reviewer survivor): killed by "is red when any one job failed, was cancelled or was skipped"
+  - `|| verdict=red` → `|| true` (reviewer survivor): killed by "is red when …" and "prints `no report` …"
+  - drop `|| Number.isNaN(Date.parse(…))` (reviewer survivor): killed by "fails on a well-formed but impossible date (2026-13-45)"
+  - `${DRT_SUMMARY:-no report}` → `${DRT_SUMMARY}`: killed by "prints `no report` …"
+  - drop the `>> "$GITHUB_STEP_SUMMARY"` append of the record row: killed by "is green only when …" and "is red when …"
+- Cheap gates (load 10.2 7.4 9.6): `pnpm typecheck:packages` → exit 0. `node scripts/check-front-hygiene.mjs` → ok. `node scripts/check-plan.mjs` → exit 0, 650 tasks valid, 1 warning: stale tracker, by design on a branch (this branch predates b40824d7, so it does not see T-P4-16 yet). Generators: the diff touches no regenerated artifact.
+- Pre-review gate: no `packages/<pkg>` in the diff. No check-step input of 71-76 changes. `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step 10-plan-lint` → exit 0, "all steps passed" (10-plan-lint ok).
+- Open: the reviewer rebases onto `main`, which now has b40824d7. The DECISIONS-NEEDED H-10 log line is the orchestrator's to reconcile (above).

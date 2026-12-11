@@ -1,4 +1,4 @@
-# Nightly CI record (T-P4-08)
+# Nightly CI record (T-P4-08; the record is T-P4-16's)
 
 The record of the scheduled workflow [`.github/workflows/nightly.yml`](../../../.github/workflows/nightly.yml): one row per night. The cutover checklist ([ARCHITECTURE §5](../../../.plan/ARCHITECTURE.md), T-P7-01) needs **7 consecutive green nights**.
 
@@ -12,17 +12,18 @@ The record of the scheduled workflow [`.github/workflows/nightly.yml`](../../../
 | `mutation-liveness` | A liveness check of the T-P2-101 mutation runner **only** (D-15, re-scope of 2026-12-02): fetches `mutation-ledger` from `origin` and reads the manifest date of the newest attestation of `tsir`, `front` and `translate`. It never runs Stryker, and its result is never a mutation score (scores are attestations, verified by check-step 66; enforcement is T-P2-108). | each package has an attestation at most `STALE_DAYS` (7, `scripts/mutation-runner.mjs`, D-15 decision 12's target) days old; the bound moves to T-P2-108's when that task binds one |
 | `record` | Runs after the four, also when one failed, and prints the night's row (job log and run summary). | — |
 
-A night is **green** when all four jobs succeed (the `record` job's verdict column). Tests: `tests/nightly-workflow.test.ts` (shape, and the liveness step run against fixture ledgers).
+A night is **green** when all four jobs succeed (the `record` job's verdict column). Tests: `tests/nightly-workflow.test.ts` (shape; the liveness step run against fixture ledgers; the `record` step run with each job result: green only when all four are `success`, red on any `failure`, `cancelled` or `skipped`).
 
 ## Preconditions (before the first green night can be recorded)
 
 - `main` is pushed and the workflow enabled (H-10: resolved 2026-12-03, the orchestrator pushes and enables it).
 - `mutation-ledger` is pushed to `origin` with every new attestation: the runner writes only to the local branch (T-P2-101), and the CI job reads `origin`.
 - The runner has attested `front` and `translate`. On 2026-12-11 the ledger holds only `tsir` (da5c014bbfb4); translate is not attestable until T-P2-100's audit profile exists (the runner skips an `ignoreStatic` package), so `mutation-liveness` is red, and no night is green, until then.
+- The runner posts a heartbeat the liveness step accepts (T-P4-16): without one, a live runner whose `main` inputs have not changed for more than `STALE_DAYS` attests nothing new, and the night is red.
 
 ## Recording a night
 
-After each scheduled run, copy the row the `record` job printed (`gh run view <run id> --log --job <record job id>`, or the run summary) to the end of the table below, oldest first, in a plan commit on `main`. Do not edit or remove a recorded row; a red night resets the consecutive count.
+After each scheduled run, copy the row the `record` job printed (`gh run view <run id> --log --job <record job id>`, or the run summary) to the end of the table below, oldest first, as a commit on T-P4-16's task branch (`T-P4-16: record night <date>`; it is task work, not a plan commit on `main`), merged when 7 consecutive green nights are recorded. Do not edit or remove a recorded row; a red night resets the consecutive count.
 
 ## Record
 

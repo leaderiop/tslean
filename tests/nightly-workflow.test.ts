@@ -9,7 +9,9 @@
  *   - the liveness step's own script, extracted from the YAML and run as bash against fixture ledgers, fails on a
  *     ledger whose newest attestation of tsir, front or translate is past the staleness bound (STALE_DAYS of
  *     scripts/mutation-runner.mjs until T-P2-108 binds one), on a package with no attestation and on a missing ledger
- *     branch, and passes on a fresh ledger.
+ *     branch, and passes on a fresh ledger;
+ *   - the record step's own script, run as bash with each job result, prints a **green** row only when all four jobs
+ *     succeed (the rule the 7-consecutive-green-nights record counts).
  */
 import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -220,5 +222,58 @@ describe("nightly.yml: the liveness step against fixture ledgers", () => {
     const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: "yesterday" }]))
     expect(status).toBe(1)
     expect(out).toMatch(/translate: UNREADABLE/)
+  })
+
+  it("fails on a well-formed but impossible date (2026-13-45), never reading it as NaN days old", () => {
+    const { status, out } = liveness(fixtureLedger([...fresh().slice(0, 2), { pkg: "translate", date: "2026-13-45" }]))
+    expect(out).toMatch(/translate: UNREADABLE: the manifest of [0-9a-f]{12} has no YYYY-MM-DD date/)
+    expect(out).not.toMatch(/NaN/)
+    expect(out).toMatch(/liveness: FAIL/)
+    expect(status).toBe(1)
+  })
+})
+
+/** Runs the record step's own `run` script (extracted from the YAML) in bash, as GitHub would, with the given job results. */
+function record(env: Record<string, string>): { status: number | null; out: string; summary: string } {
+  const step = workflow().jobs.record.steps.find((candidate) => candidate.run?.includes("verdict="))
+  if (step?.run === undefined) throw new Error("no record step")
+  const dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-record-"))
+  temps.push(dir)
+  const summaryFile = path.join(dir, "summary.md")
+  writeFileSync(summaryFile, "")
+  const base = { RUN_URL: "https://example.invalid/runs/42", RUN_ID: "42", SHA: "0123456789abcdef0123456789abcdef01234567", DRT_SUMMARY: "pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212" }
+  const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: dir, env: { ...process.env, ...base, ...env, GITHUB_STEP_SUMMARY: summaryFile }, encoding: "utf8" })
+  return { status: result.status, out: `${result.stdout}${result.stderr}`, summary: readFileSync(summaryFile, "utf8") }
+}
+
+const JOB_RESULTS = ["DRT", "TS_CANARY", "LEAN_CANARY", "LIVENESS"] as const
+const allSuccess = Object.fromEntries(JOB_RESULTS.map((name) => [name, "success"])) as Record<string, string>
+
+describe("nightly.yml: the record job's verdict (the green rule the 7-night record counts)", () => {
+  it("is green only when all four jobs succeed, and writes the row to stdout and the step summary", () => {
+    const { status, out, summary } = record(allSuccess)
+    expect(status).toBe(0)
+    const row = out.trim().split("\n").at(-1) ?? ""
+    expect(row).toMatch(/^\| \d{4}-\d{2}-\d{2} \| \[42\]\(https:\/\/example\.invalid\/runs\/42\) \| `0123456789ab` \| success \(pass: 1000067 cases, 0 divergences, 0 flaky, 0 harness, seed 20261212\) \| success \| success \| success \| \*\*green\*\* \|$/)
+    expect(summary).toContain(row)
+  })
+
+  it("is red when any one job failed, was cancelled or was skipped", () => {
+    for (const name of JOB_RESULTS) {
+      for (const result of ["failure", "cancelled", "skipped"]) {
+        const { status, out, summary } = record({ ...allSuccess, [name]: result })
+        const label = `${name}=${result}`
+        expect(status, label).toBe(0)
+        expect(out.trim(), label).toMatch(/\| \*\*red\*\* \|$/)
+        expect(out, label).not.toMatch(/\*\*green\*\*/)
+        expect(summary, label).toMatch(/\*\*red\*\*/)
+      }
+    }
+  })
+
+  it("prints `no report` when the DRT job produced no summary", () => {
+    const { out } = record({ ...allSuccess, DRT: "failure", DRT_SUMMARY: "" })
+    expect(out).toMatch(/\| failure \(no report\) \|/)
+    expect(out.trim()).toMatch(/\| \*\*red\*\* \|$/)
   })
 })
