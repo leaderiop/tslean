@@ -3,7 +3,7 @@ id: T-P2-87
 title: "Translate Stryker raise, expr.ts slice s05: `emitExprInner` arms from `spreadUpdate` to its end ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: review
+status: done
 owner: wf40-impl-T-P2-87
 claimed_at: "2026-12-03T06:52:04Z"
 size: M
@@ -46,7 +46,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
-- [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
+- [x] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
 
 ## Pitfalls
 
@@ -124,3 +124,10 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - baseline-only: n/a (no full gate here; the train runs it).
 - Verdict: approved (train)
 train: ready
+
+### 2026-12-11T02:03Z · wf44-train-4 · review → done
+- Merge train wf44-train-4 (§9.1), carrying T-P2-87 alone. Not the reviewer of this task.
+- Board: `.git/tsl-train` written under the §5 lock (main e8370024, branch head 8454cb9e, `train: ready` verified).
+- Stack: detached worktree at main e8370024; the branch's 4 commits cherry-picked cleanly (main had moved by T-P2-88 only: a test-only translate diff, no overlap). No regenerated artifact listed, so R4 regenerated nothing.
+- full gate: train wf44-train-4, `pnpm check` on the stack top 0b6e8744 → exit 0, "run-check: all steps passed"; vitest 3 failed | 15074 passed (15077), the 3 failures being the known `evaluate-decision.differential` KNOWN-FAILURE baseline; baseline-only: yes. Start 01:36Z at load 8.41, end 02:02Z. Main did not move during the gate.
+- Ticked: `pnpm check` exits 0. Status done.
