@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 62 |
-| `claimed` | 4 |
+| `claimed` | 3 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 315 |
+| `done` | 316 |
 | `dropped` | 6 |
 | **total** | **387** |
 
@@ -270,7 +270,7 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P2-95](phases/P2-translator/tasks/T-P2-95-mutation-full-denominator-score.md) | Full-denominator mutation scoring in step 65: detected over all enumerated mutants, with the timeout split | process | S |  | — |  | `done` | wf38-impl-T-P2-95 |
 | [T-P2-96](phases/P2-translator/tasks/T-P2-96-mutation-ledger-verifier.md) | Mutation ledger, same-commit seeded re-run primitive and attestation verifier (orphan branch mutation-ledger, D-15) | process | L |  | T-P2-94, T-P2-95 |  | `done` | wf39-impl-T-P2-96 |
 | [T-P2-97](phases/P2-translator/tasks/T-P2-97-mutation-incremental-exactness.md) | Incremental exactness wrapper: AST strict-inside-test-body reuse rule, sidecar and seed pruning | process | M |  | T-P2-96 |  | `claimed` | wf45-impl-T-P2-97 |
-| [T-P2-98](phases/P2-translator/tasks/T-P2-98-mutation-timeout-reconfirm.md) | Timeout re-confirmation inside the attestation: time-based Timeouts re-run through the seeded primitive at load ≤ 24, timeoutFactor ×2 | process | M |  | T-P2-96 |  | `claimed` | wf45-impl-T-P2-98 |
+| [T-P2-98](phases/P2-translator/tasks/T-P2-98-mutation-timeout-reconfirm.md) | Timeout re-confirmation inside the attestation: time-based Timeouts re-run through the seeded primitive at load ≤ 24, timeoutFactor ×2 | process | M |  | T-P2-96 |  | `done` | wf45-impl-T-P2-98 |
 | [T-P2-99](phases/P2-translator/tasks/T-P2-99-mutation-static-hybrid-pilot.md) | Static and hybrid mutant pilot: Phase B on lean-tokens.ts, Phase C on one hybrid-heavy translate file, and the audit-cycle projection | process | M |  | T-P2-94, T-P2-96 |  | `claimed` | wf45-impl-T-P2-99 |
 | [T-P2-100](phases/P2-translator/tasks/T-P2-100-mutation-audit-profile.md) | Audit profile: replace the IGNORE_STATIC table with an iterate/audit profile table (Phases A, B, C at one commit, full scope) | process | M |  | T-P2-99 |  | `todo` | — |
 | [T-P2-101](phases/P2-translator/tasks/T-P2-101-mutation-runner.md) | Dedicated mutation runner: committed script and systemd --user unit that attests main package by package into the mutation-ledger branch | process | L |  | T-P2-96, T-P2-97, T-P2-98 |  | `todo` | — |
