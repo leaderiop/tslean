@@ -7,12 +7,12 @@
 | Status | Count |
 |---|---|
 | `todo` | 67 |
-| `claimed` | 3 |
+| `claimed` | 2 |
 | `in-progress` | 0 |
 | `blocked` | 0 |
 | `needs-human` | 0 |
 | `review` | 0 |
-| `done` | 311 |
+| `done` | 312 |
 | `dropped` | 6 |
 | **total** | **387** |
 
@@ -425,7 +425,7 @@ Sizes: S = 146, M = 189, L = 52 (S ≤ ½ day · M 1–2 days · L 3–5 days of
 | [T-P6-27](phases/P6-generality/tasks/T-P6-27-clause-e-flag-dependent-types.md) | Clause (e): with `noUncheckedIndexedAccess` or `exactOptionalPropertyTypes` off, every construct that reads a type the flag weakens is lowered from the model or refused at its site; retire the `a:compilerOption` assumption | front | L | ★ | T-P6-25, T-P6-26 |  | `done` | wf18-impl-T-P6-27 |
 | [T-P6-28](phases/P6-generality/tasks/T-P6-28-extract-crash-freedom.md) | `ts-lean extract` crashes with an uncaught SchemaError (Declaration id) on badrap/valita@87b62bb instead of a located refusal: fix it, keep a regression fixture, and add a crash-freedom test over the generality corpus | front | M |  | T-P6-01b |  | `done` | wf18-impl-T-P6-28 |
 | [T-P6-29](phases/P6-generality/tasks/T-P6-29-census-controls-and-type-input.md) | Generality census: luxon and compare-versions move to a non-scored `controls` group (last rows frozen in retired.md), a per-library type-input line, and the re-measurement of the D-13 corpus | evidence | M | ★ | T-P6-01b, T-P6-26, T-P6-27, T-P6-28, T-P6-04 |  | `done` | wf30-impl-T-P6-29 |
-| [T-P6-30](phases/P6-generality/tasks/T-P6-30-unary-plus.md) | Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214 | front | S |  | T-P6-18 |  | `claimed` | wf43-impl-T-P6-30 |
+| [T-P6-30](phases/P6-generality/tasks/T-P6-30-unary-plus.md) | Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214 | front | S |  | T-P6-18 |  | `done` | wf43-impl-T-P6-30 |
 | [T-P6-31](phases/P6-generality/tasks/T-P6-31-default-parameter-values.md) | Default parameter values (`function f(x: T = e)`) lower to an optional parameter whose `undefined` is replaced by `e`, evaluated at call time, instead of TSL-E230 | front | M |  | T-P6-02 |  | `todo` | — |
 | [T-P6-32](phases/P6-generality/tasks/T-P6-32-date-intl-model.md) | A pure `Date` (and the `Intl` members @formkit/tempo uses) library model: time-value arithmetic over a modelled time value, host-dependent reads behind explicit realm assumptions, no facade added to raise TSL-C3 | lean | L |  | T-P6-01b |  | `todo` | — |
 | [T-P6-33](phases/P6-generality/tasks/T-P6-33-tsl-c3-counting-definition.md) | H-15: one TSL-C3 counting definition shared by the census and `ts-lean verify` (re-exports out of the denominator, type-only outcomes reported apart, end-to-end counting, a refusal-transparency row); the ≥ 60 % hard threshold does not move | evidence | M | ★ | T-P6-29 | H-15 | `done` | wf39-impl-T-P6-33 |
