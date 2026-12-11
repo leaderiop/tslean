@@ -30,6 +30,20 @@ const CORPUS_DIR = `${LEAN_DIR}/${CORPUS_ROOT}`
 /** A span's JSON with sorted keys: the committed map and the TSIR golden spell one span with their own key order. */
 const canonical = (span) => (span === undefined || span === null ? String(span) : JSON.stringify(Object.keys(span).sort().map((k) => [k, span[k]])))
 
+/** The span problems of one module's committed map against its TSIR golden: every function, constant and type entry
+ * carries exactly its TSIR span, a type's included (`tsir/0.10`, T-P0-27), so a type entry without a span, or with
+ * another one, is a problem. A declaration without an entry is the oracle's concern, not this one's. */
+export function tsirSpanProblems(mod, map) {
+  const problems = []
+  for (const f of [...mod.functions, ...mod.constants, ...mod.types]) {
+    const entry = map.entries.find((e) => e.tsirId === f.id)
+    if (entry === undefined) continue
+    if (entry.ts === null) problems.push(`${mod.path}: ${f.id} has no span`)
+    else if (canonical(entry.ts) !== canonical(f.span)) problems.push(`${mod.path}: ${f.id} span differs from its TSIR span`)
+  }
+  return problems
+}
+
 export function checkCorpusSourceMaps() {
   const problems = []
   const manifest = JSON.parse(readFileSync(resolve(GOLDEN_DIR, "manifest.json"), "utf8"))
@@ -85,12 +99,7 @@ export function checkCorpusSourceMaps() {
     for (const e of map.entries) {
       if (!need.some(([id]) => id === e.tsirId)) problems.push(`${mod.path}: map entry ${e.tsirId} is not a TSIR declaration`)
     }
-    for (const f of [...mod.functions, ...mod.constants, ...mod.types]) {
-      const entry = map.entries.find((e) => e.tsirId === f.id)
-      if (entry === undefined) continue
-      if (entry.ts === null) problems.push(`${mod.path}: ${f.id} has no span`)
-      else if (canonical(entry.ts) !== canonical(f.span)) problems.push(`${mod.path}: ${f.id} span differs from its TSIR span`)
-    }
+    problems.push(...tsirSpanProblems(mod, map))
     for (const r of manifest.refused.filter((row) => idModule(row.decl) === mod.path)) {
       if (!map.refused.some((m) => m.reporter === "front" && m.tsirId === r.decl)) problems.push(`${mod.path}: front refusal ${r.decl} is missing from the map`)
     }

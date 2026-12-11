@@ -240,8 +240,9 @@ export const variantName = (tag: TsirTag): string => String(tag)
 const TsirVariant: Schema.Codec<TsirVariant> = Schema.Struct({ tag: Schema.Union([Schema.String, Schema.Boolean]), record: TypeId })
 /** `tsir/0.10` (T-P0-27): where a type declaration comes from in its module's source, UTF-16 offsets as for every TSIR
  * span: the top-level statement of a named type (an interface, alias, enum or class), and for a type the type mapper
- * synthesizes (an inline object type, a string-literal union, a variant record, a generic instantiation) the node the
- * mapper first registered it at, the earliest such node in source order. Its file is the declaring module's. Optional in
+ * synthesizes (an inline object type, a string-literal union, a variant record, a generic instantiation) the earliest
+ * node in source order at which the mapper maps a type to it, registering it or re-using it. Its file is the declaring
+ * module's. Optional in
  * the codec, so a document of an older spelling and a hand-built declaration still read; the front end writes it on
  * every declaration it emits (EL-COMP-005 §2). A source location only: two declarations that differ in their spans
  * alone mean the same type. */

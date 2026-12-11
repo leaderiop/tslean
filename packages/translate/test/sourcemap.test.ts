@@ -8,6 +8,8 @@ import { buildSourceMap, leanToTs, renderSourceMap, summarize, translate, tsToLe
 import type { Translation } from "../src/index.ts"
 import { positionOf } from "../src/sourcemap.ts"
 import { functionOf, moduleOf } from "./support/translate-one.ts"
+// @ts-expect-error The gate is a plain ES module with no declarations.
+import { tsirSpanProblems } from "../../../scripts/check-corpus-sourcemaps.mjs"
 
 /** Source maps are built from the translator's per-declaration outcomes (D-05, T-OUT-02): the Lean line, the Lean name,
  * the TSIR span and the refusal code are read from `Translation.declarations`, never recovered from the Lean text. */
@@ -246,5 +248,31 @@ describe("corpus source maps (50 modules)", () => {
   // synthesized ones at their first site in source order.
   it("totals: 117 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10), 6 constants, 155 types (all spanned, T-P0-27; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31), 75 front refusals, no translator refusals", () => {
     expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 117, constants: 6, types: 155, typesWithSpan: 155, typesWithoutSpan: 0, refusedFront: 75, refusedTranslator: 0 })
+  })
+})
+
+describe("check-step 79: every map entry carries exactly its TSIR span (scripts/check-corpus-sourcemaps.mjs, T-P0-27)", () => {
+  const span = (start: number, end: number): SourceSpan => ({ file: "apps/x.ts", start, end, line: 1, column: start + 1 })
+  const mod = {
+    path: "apps/x.ts",
+    functions: [{ id: "f:apps/x.ts#run", span: span(0, 10) }],
+    constants: [],
+    types: [{ id: "t:apps/x.ts#Box", span: span(20, 30) }],
+  }
+  // The committed map spells a span with its own key order: the comparison is by content.
+  const reordered = (s: SourceSpan) => ({ column: s.column, end: s.end, file: s.file, line: s.line, start: s.start })
+  const mapWith = (typeTs: unknown) => ({ entries: [{ tsirId: "f:apps/x.ts#run", ts: reordered(span(0, 10)) }, { tsirId: "t:apps/x.ts#Box", ts: typeTs }] })
+
+  it("accepts a type entry that carries its TSIR span, in any key order", () => {
+    expect(tsirSpanProblems(mod, mapWith(reordered(span(20, 30))))).toEqual([])
+  })
+
+  it("rejects a type entry without a span, and one whose span differs from its TSIR span", () => {
+    expect(tsirSpanProblems(mod, mapWith(null))).toEqual(["apps/x.ts: t:apps/x.ts#Box has no span"])
+    expect(tsirSpanProblems(mod, mapWith(reordered(span(21, 30))))).toEqual(["apps/x.ts: t:apps/x.ts#Box span differs from its TSIR span"])
+  })
+
+  it("leaves a declaration without an entry to the oracle", () => {
+    expect(tsirSpanProblems(mod, { entries: [] })).toEqual([])
   })
 })
