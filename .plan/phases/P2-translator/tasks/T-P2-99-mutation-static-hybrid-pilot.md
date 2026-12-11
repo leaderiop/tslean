@@ -3,7 +3,7 @@ id: T-P2-99
 title: "Static and hybrid mutant pilot: Phase B on lean-tokens.ts, Phase C on one hybrid-heavy translate file, and the audit-cycle projection"
 phase: P2
 lane: process
-status: claimed
+status: in-progress
 owner: wf45-impl-T-P2-99
 claimed_at: 2026-12-11T11:14:00Z
 size: M
@@ -20,7 +20,7 @@ ccr: null
 
 # T-P2-99 — Static and hybrid pilot
 
-> **Status:** `todo` · **Size:** M · **Lane:** process · **Priority:** normal
+> **Status:** `in-progress` · **Size:** M · **Lane:** process · **Priority:** normal
 > **Decision:** owner-delegated agent panel, 2026-12-02 (wf_50afc3f3-c64), record [D-15](../../../../.tasks/decisions/D-15-mutation-ledger.md) clauses 8 and 12.
 
 ## Goal
