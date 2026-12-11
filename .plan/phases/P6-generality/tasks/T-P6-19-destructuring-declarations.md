@@ -3,7 +3,7 @@ id: T-P6-19
 title: "Destructuring `const`/`let` declarations (`const [a, b] = e`, `const { x, y } = o`, holes and nesting) lower to one binding per name through a single evaluation of the initializer"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf43-impl-T-P6-19
 claimed_at: 2026-12-11T00:24:40Z
 size: M
@@ -122,3 +122,23 @@ Evidence (`ts-lean extract --project … --json`; probes in a scratch copy under
 - Open: none filed. Destructuring parameters and `for…of` heads remain TSL-E230 (luxon); a follow-up could reuse `destructure` with a statement prefix.
 - Next: reviewer: §9 step 5 / train; the census and qadi.json regenerate after rebase if main moved them.
 
+
+### 2026-12-11T02:20Z · wf43-rev-T-P6-19 · review → in-progress (changes requested)
+- Reviewed: branch head a977167b on main f58ae25c (main has not moved). Diff read against Deliverables, Out of scope, Pitfalls and §7; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Deviations 1 to 4 accepted: the touches amendments overlap no active task (`node scripts/check-plan.mjs` reports no V9), the README CCR row and the `SPAWNING_TESTS` entry are outside touches by rule, and the record-or-union receiver of an object pattern is a conservative refusal.
+- Acceptance re-run (reviewer):
+  - `npx vitest run packages/front/test/destructuring-declarations.test.ts packages/translate/test/destructuring-declarations.test.ts` → exit 0, 29 passed
+  - `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t19r` → exit 1 (other declarations refused, as on main); `v:src/utils.ts#compareStrings` is `TSL-E246`, and no `TSL-E230` appears in the output
+  - `node scripts/tsl-census.mjs --corpus generality --check` → exit 0 (TSL-C3 51/524, 9.73 %)
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (283 registered, 283 cited)
+- Cheap gates: `pnpm typecheck:packages` exit 0; `node scripts/check-front-hygiene.mjs` ok; `node scripts/check-plan.mjs` exit 0 (the stale-tracker warning is expected on a branch); `npx vitest run tests/vitest-projects.test.ts packages/translate/test/destructuring-declarations.test.ts` → 11 passed.
+- Throwaway probes, Lean `#guard` against Node with the fixture's flags, all agree: a destructuring `for (let [i, m] = … ; …)` initialiser (the temp rides in the loop state), `as const` tuples, a temp in a lambda and in a block (`pat'#2`), a `let` pattern reassigned inside a `for…of` body, and a nested `let [[a, b], c] = m` with `a` and `b` reassigned. An object pattern over a discriminated union reading a non-tag field gets the translator's `TSL-E500`, the same refusal a hand-written `u.v` gets.
+- Reviewer mutations (each applied alone; tests: the two new files, `tuples.test.ts`, `internal-error-sweep.test.ts`):
+  - R8 temp name `pat'` → `pat`: killed (front temp test)
+  - R25 temp `mutable: true`: killed (the four hand-written equivalence tests)
+  - R26 object key read from the binding name instead of `propertyName`: killed (objD, loneD, nested, flag-off)
+  - R9 `ctx.diagnostics.push(refusal)` removed in `destructure`'s refused-type guard: survived. It is equivalent on the probed input: the program diagnostics and the outcome are identical with and without the push (`TSL-E101` at 3:54, once). Not a finding.
+  - **R12 nested pattern bound with `mutable` → `false` (`stmt.ts:380`, `destructure(ctx, name, lowered, mutable)`): SURVIVED.** On `let [[a, b], c] = m; a = a + c; b = b * 2` the mutant still reports `extracted` and `emitted`, but the emitted Lean fails: `error: Variable \`a\` cannot be mutated. Only variables declared using \`let mut\` can be mutated.` The unmutated branch agrees with Node (608, 302, 98 for n = 3, 0, −2). No test covers a `let` pattern with a nested pattern, yet "nesting, and a `let` pattern" are Deliverables, and the handoff's M21 covers only the flat `letD`.
+- Baseline-only: n/a (no full gate: changes requested).
+- Findings (to fix before the next review):
+  - [ ] F1: add a regression test for a nested `let` pattern whose inner names are reassigned. (a) Front: in `packages/front/test/destructuring-declarations.test.ts`, assert that the names bound through a nested pattern of a `let` (for example `let [[a, b], c] = m`) are `mutable: true` and that the temps stay `mutable: false`. (b) Translate: add a Node-vs-Lean row to `packages/translate/test/fixtures/destructuring-declarations/input.ts` and `ROWS` that reassigns a nested name, for example `let [[a, b], c] = m; a = a + c; b = b * 2; return a * 100 + b`. Show that mutation R12 above is killed by both.
+  - [ ] F2 (optional, recommended): a destructuring `for (let [i, n] = …; …)` initialiser is now lowered too, because the `for` initialiser goes through `lowerDeclarationList`. It agrees with Node in the reviewer's probe, but no test pins it and the handoff and spec row do not mention it. Either add one row (front or translate) and name it in the TSL-E230 row and the handoff, or state that it is covered by the existing `for` tests.
