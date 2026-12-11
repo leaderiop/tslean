@@ -66,7 +66,7 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 ## Acceptance criteria
 
 - [x] a lookup table indexed by a literal-union parameter extracts and agrees with Node; a `string` key stays `TSL-E214` — `pnpm vitest run packages/front/test/<the new test>` → exit 0
-- [ ] `v:src/compare.ts#compare` (compare-versions) no longer carries `TSL-E214`, and `v:src/compare.ts#operatorResMap` no longer carries `TSL-E244` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t23` (codes listed in the handoff)
+- [x] `v:src/compare.ts#compare` (compare-versions) no longer carries `TSL-E214`, and a probe copy of the fixture with `compare`'s other refusals removed extracts both `compare` and `v:src/compare.ts#operatorResMap` — `node --experimental-strip-types packages/cli/src/main.ts extract --project fixtures/generality/compare-versions@497a7e0/tsconfig.ts-lean.json --json --out .tmp/t23` (codes listed in the handoff). *Amended at review (wf43-rev-T-P6-23, PROTOCOL §10, with the evidence in the 2026-12-11T07:20Z entry): the line first read "…, and `v:src/compare.ts#operatorResMap` no longer carries `TSL-E244`". That `TSL-E244` names `compare` as the unextracted writer, and `compare` stays refused for reasons outside this task: `assertValidOperator` (`TSL-E205` `new TypeError`, T-P6-17; `allowedOperators` `TSL-E305`, T-P6-24) and `compareVersions` (`TSL-E313`, T-P2-31, and its `utils.ts` chain). It clears when `compare` extracts.*
 - [x] the census is regenerated: `node scripts/tsl-census.mjs --corpus generality` then `node scripts/tsl-census.mjs --corpus generality --check` → exit 0; the handoff lists the declarations that moved per library
 - [x] if spec 008 changes: `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0, with a CCR reserved at claim
 - [ ] `pnpm check` exits 0 on the branch (reviewer, §9 step 5), and PROTOCOL §7 Definition of Done is satisfied
@@ -148,3 +148,37 @@ Evidence (`ts-lean extract --project … --json`; probe in a scratch copy under 
 - Flakes: none.
 - Deviations: (1) acceptance line 2 left unticked with the §10 record above, and status set to `review` as the orchestration asked; §10's "mark your task blocked" for a wrong plan line is left to the reviewer/orchestrator, since every other line is met and the correction is a plan edit. (2) Observed, not fixed (outside touches: `packages/translate/src/expr.ts`): a plain `rec?.f` / `rec?.["f"]` on a receiver that is never absent lowers with `optionalChain: true` and translates to `Option.map` on a record, a Lean type error (probe `weights?.low`; loud, never a wrong answer). Not filed yet; candidate for a small front/translate task.
 - Next: reviewer: re-run both new test files, the lower-panic sweep and steps 71/73/88; the full `pnpm check` is yours (§9 step 5).
+
+### 2026-12-11T07:20Z · wf43-rev-T-P6-23 · review (approved (train))
+- Reviewed: the fix commit (fbc3b5e6 before the rebase, 87c5abdc after it) against findings F1–F3, then §9 steps 1–4 again for the whole diff. Rebased onto main 533753fe with no conflicts; main's new commits (T-P2-89, T-P2-91) change only translate test files and plan files. The tracker diff against main is empty. The diff stays inside touches, plus the `spec/README.md` CCR cell and the single `SPAWNING_TESTS` line in `vitest.config.ts`.
+- F1 (fail-open last arm): fixed. Every arm is now guarded, and the fallback is `undefined` cast under a recorded `a:cast.N` TSL-S4 assumption, which translates to `none.getDM (failModel unsupported)`. The assumption is created after every refusal. Reviewer probe (a throwaway translate test under `.tmp/rv2/fx`, now deleted; real Lean, Node values from a fresh import, `lean` exit 0 on every row): a table whose fields are typed `number | undefined` agrees with Node for both members and for `?? -1`, and a lying `s is "a"` predicate with `"b"` makes the model fail (Node gives -1); with number keys `1e21`/`0x10`, the reads `odd[1e21]` and `odd[16]` agree with Node; `keyof typeof kt` agrees, and so does a boolean table read in an `if`. The emitted Lean type-checks in each case. The fallback inside an `Option` access is emitted as `pure (some nonNull)`, which is well-typed.
+- F2: acceptance line 2 was amended on this branch and ticked by the reviewer. This is a §10 decision, following the precedent of tasks accepted with an amended acceptance. It is not a gate change: the removed half is not this task's construct, and compare-versions is a `controls` library, so it is not in the TSL-C3 score (T-P6-EXIT step 2). Evidence, reproduced on the rebased tree:
+  - Real fixture (`extract … --out .tmp/rv2/real-out`, exit 1, refusals as on main): `compare` TSL-E217 ("uses … assertValidOperator, and it is refused (TSL-E205)"), `operatorResMap` TSL-E244 (its writer `compare` is not extracted), `allowedOperators` TSL-E305, `assertValidOperator` TSL-E205, `compareVersions` TSL-E313 (`Array#pop` on `n1`). No `TSL-E214`.
+  - The reviewer's own probe copy `.tmp/rv2/cv` (the `assertValidOperator(operator)` call removed, `compareVersions(v1, v2)` replaced by `v1 === v2 ? 0 : 1`, `satisfies.ts` and its re-export deleted): `compare` and `operatorResMap` both extracted.
+  - The owning tasks, T-P6-17, T-P6-24, T-P2-31 and T-P6-07, are all `todo`.
+- F3 (`rec?.[k]`): fixed and covered (`optionalChainOf`, `optionalReceiverOf`, Node rows `chained`, `chainedOptional`); my earlier R5 mutation is now killed by the front optional-chain test. The pre-existing `rec?.f` translator defect the implementer reports (Deviation 2, `packages/translate/src/expr.ts`, outside touches) fails loudly as a Lean type error and is not part of this diff. It is not filed yet; filing it is left to the orchestrator.
+- Acceptance re-run (reviewer, this worktree):
+  - `npx vitest run packages/front/test/literal-union-keyed-record-access.test.ts packages/translate/test/literal-union-keyed-record-access.test.ts` → exit 0, 17 passed (Lean ran: `TSL_LEAN_PROBE` unset; "every row agrees with Node" 1.4 s, the control 6.0 s).
+  - Line 2: see F2.
+  - `node scripts/tsl-census.mjs --corpus generality` → exit 0, no diff; `--check` → exit 0.
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (5 registries; 261 links; 285 registered, 285 cited).
+  - Check-step 88 → exit 0.
+  - `pnpm check`: the train's (§9.1).
+- Reviewer mutations (`packages/front/src/lower/expr.ts`, each run against both new test files and `lower-panic.test.ts`; source restored, `git status` clean):
+  - X1, every arm tests the first member's value → killed (front: the predicate, number-key and optional-chain tests; translate: "every row agrees with Node").
+  - X3, the fallback's `libConst` typed with the bare type instead of `Option T` → killed (front: 4 tests).
+  - X4, each `cond` typed with the present type instead of the access's type → killed (front optional-chain test; translate rows).
+  - X2, `freshAssumption` moved before the refusals → **survives**, and it is not equivalent. On the refused fixture the module register grows from 10 to 21 entries: 11 orphan `a:cast` entries for reads that are refused. The shipped code is correct, so this does not block; it is a regression-guard gap (no test pins "a refused read records no assumption"). Suggested one-line test for a follow-up: count the literal-union `cast` assumptions in `refused/input.ts`, which is exactly 1 today.
+- Pre-merge gate on the rebased tree (HEAD 87c5abdc, base 533753fe), started load 3.6, peak 11.1:
+  - `npx vitest run packages/front` → exit 0, 122 files / 7748 passed.
+  - `npx vitest run packages/translate` → exit 0, 3088 passed.
+  - Each check-step on its own with `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`: `71-census-freshness`, `71-tsir-determinism`, `72-tsir-goldens`, `73-assumptions`, `74-corpus-lean`, `75-lake-corpus` and `88-census-generality-fresh` → each "all steps passed".
+- Cheap gates:
+  - `pnpm typecheck:packages` → exit 0.
+  - `node scripts/check-front-hygiene.mjs` → ok.
+  - `node scripts/check-plan.mjs` → 645 valid (1 warning, the stale tracker on a branch, by design).
+  - `npx vitest run tests/vitest-projects.test.ts` → 7 passed.
+- R4: the listed regenerated artifacts (generality census; `qadi.json` through step 71) were regenerated on the rebased tree with no change. The TSIR goldens, the Lean corpus and the digest are not touched (steps 72, 74 and 75 are green).
+- Baseline-only: n/a (train: no reviewer full run, §9.1). Flakes: none.
+- Verdict: approved (train). Status stays `review`.
+train: ready
