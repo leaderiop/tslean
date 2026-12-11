@@ -56,7 +56,31 @@ describe("nightly.yml: shape", () => {
     const jobs = workflow().jobs
     expect(runText(jobs["ts-canary"])).toMatch(/sh scripts\/ts-canary\.sh\b/)
     expect(runText(jobs["lean-canary"])).toMatch(/sh scripts\/lean-canary\.sh\b/)
-    for (const name of ["ts-canary", "lean-canary"]) expect(runText(jobs[name]), name).toMatch(/grep -q skipped/)
+    for (const name of ["ts-canary", "lean-canary"]) expect(runText(jobs[name]), name).toMatch(/grep -qF ": skipped \(" [a-z-]+\.log/)
+  })
+
+  it("each canary step, run with a stub canary, fails on a skip or a break and passes a measured result", () => {
+    // The stub `sh` prints $CANARY_LINE and exits with $CANARY_EXIT, in place of the real canary script.
+    const bin = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "tsl-nightly-canary-"))
+    temps.push(bin)
+    writeFileSync(path.join(bin, "sh"), '#!/bin/bash\nprintf "%s\\n" "$CANARY_LINE"\nexit "$CANARY_EXIT"\n', { mode: 0o755 })
+    const cases: Array<[string, number, number]> = [
+      ["canary: build pass", 0, 0],
+      ["ts-canary: typescript@7.0.3 is clean against the pin 7.0.2 (exit 0)", 0, 0],
+      ["canary: install skipped (already installed)", 0, 0],
+      ["canary: skipped (offline) — cannot resolve the latest candidate toolchain", 0, 1],
+      ["canary: skipped (no elan) — cannot evaluate leanprover/lean4:v4.35.0-rc1", 0, 1],
+      ["ts-canary: skipped (offline) — could not query npm for the latest 7.x", 0, 1],
+      ["canary: build fail", 1, 1],
+    ]
+    for (const name of ["ts-canary", "lean-canary"]) {
+      const step = workflow().jobs[name].steps.find((candidate) => candidate.run?.includes(`scripts/${name}.sh`))
+      if (step?.run === undefined) throw new Error(`no ${name} step`)
+      for (const [line, exit, expected] of cases) {
+        const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: bin, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CANARY_LINE: line, CANARY_EXIT: String(exit) }, encoding: "utf8" })
+        expect(result.status, `${name}: "${line}" (canary exit ${exit})`).toBe(expected)
+      }
+    }
   })
 
   it("the record job runs after every other job, also when one failed", () => {
@@ -142,7 +166,7 @@ function liveness(ledgerRoot: string): { status: number | null; out: string } {
   if (step?.run === undefined) throw new Error("no liveness step")
   const env: NodeJS.ProcessEnv = { ...process.env, TSL_LEDGER_ROOT: ledgerRoot, ...step.env }
   delete env.GITHUB_STEP_SUMMARY
-  const result = spawnSync("bash", ["-e", "-o", "pipefail", "-c", step.run], { cwd: REPO, env, encoding: "utf8" })
+  const result = spawnSync("bash", ["-e", "-c", step.run], { cwd: REPO, env, encoding: "utf8" })
   return { status: result.status, out: `${result.stdout}${result.stderr}` }
 }
 
