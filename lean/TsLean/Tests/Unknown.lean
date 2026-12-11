@@ -47,6 +47,10 @@ private def record : Unknown := .obj [(s "0", .num (.int 3)), (s "10", .num (.in
 #guard (Unknown.includes (ε := Unit) [.str (s "1")] (.num (.int 1))).run = some (.ok false)
 -- [{}].includes({}) is false in Node (two objects); the carrier has no identity: a model failure, never `true`
 #guard (Unknown.includes (ε := Unit) [.obj []] (.obj [])).run = some (.error (.model .unsupported))
+-- two `Date`s (or functions, symbols, bigints) of one tag: Node answers by identity, which the carrier does not have
+#guard Unknown.sameValueZero (.other .object) (.other .object) == none
+#guard (Unknown.includes (ε := Unit) [.other .function] (.other .function)).run = some (.error (.model .unsupported))
+#guard Unknown.sameValueZero (.other .object) (.other .bigint) == some false
 -- ...but a decided match settles it: [{}, 1].includes(1) === true
 #guard (Unknown.includes (ε := Unit) [.obj [], .num (.int 1)] (.num (.int 1))).run = some (.ok true)
 -- ({ a: 1 })["toString"] is Object.prototype.toString: not an own key, a model failure (never `undefined`)

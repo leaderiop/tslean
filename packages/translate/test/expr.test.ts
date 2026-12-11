@@ -266,6 +266,14 @@ describe("type tests decided by the static type (T-P2-36)", () => {
     expect(test("isUndef", opt(LIB, "undef"))).toMatch(/^TSL-E500: the type test `isUndef`/)
   })
 
+  it("a test of an `unknown` value is the carrier's own predicate (T-P0-45)", () => {
+    const UNKNOWN: TsirType = { k: "opaque", origin: { k: "lib", name: "unknown" } } as TsirType
+    expect(test("isNull", UNKNOWN)).toBe("return (TsLean.Unknown.isNull x)")
+    expect(test("isUndef", UNKNOWN)).toBe("return (TsLean.Unknown.isUndef x)")
+    expect(test("isArray", UNKNOWN)).toBe("return (TsLean.Unknown.isArray x)")
+    expect(test("typeof", UNKNOWN, "string")).toMatch(/^return \(\(TsLean\.Unknown\.typeOf x\) == /)
+  })
+
   it("keeps the operand's bindings when the answer is a constant", () => {
     const call = expr({ k: "call", callee: "v:input.ts#f", args: [] })
     const e = expr({ k: "typeTest", op: "isArray", arg: call, value: null }, BOOL)

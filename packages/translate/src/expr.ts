@@ -1065,8 +1065,9 @@ function emitExprInner(expr: TsirExpr, ctx: DeclarationScope): Emission {
           const tag = `(TsLean.Unknown.typeOf ${arg(a.doc)})`
           return { bindings: a.bindings, doc: expr.value === null ? raw(tag) : paren(binop("==", raw(tag), raw(jsStringTerm(expr.value)))) }
         }
-        const predicate = expr.op === "isArray" ? "isArray" : expr.op === "isNull" ? "isNull" : "isUndef"
-        return { bindings: a.bindings, doc: raw(`(TsLean.Unknown.${predicate} ${arg(a.doc)})`) }
+        if (expr.op === "isArray" || expr.op === "isNull" || expr.op === "isUndef") {
+          return { bindings: a.bindings, doc: raw(`(TsLean.Unknown.${expr.op} ${arg(a.doc)})`) }
+        }
       }
       // `typeof x` of a union of primitive members is its constructor's tag (`Sum_X.tsTypeof`, T-P6-08): the value of
       // `typeof x` itself, and `typeof x === "…"` a comparison of it with the literal.
