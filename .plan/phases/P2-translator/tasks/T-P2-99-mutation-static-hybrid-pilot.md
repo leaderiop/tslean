@@ -141,3 +141,17 @@ A committed measurement table gives the real cost per mutant of the audit profil
 - Pre-review gate: no `packages/<pkg>/` file in the diff, no check-step input changed.
 - Implementer mutations: none new (no guard, branch or fallback added; text only).
 - Open: none.
+
+### 2026-12-11T21:30Z · wf45-rev-T-P2-99 · review → review (approved (train))
+- Verdict: **approved (train)**. F1, F2 and F3 are fixed; the fix is text-only (README and this file); the JSON figures and `method/` are byte-identical to the tree of the previous review (`git diff --quiet` from before that review's commit to HEAD over `*.json` and `method/` → identical).
+- §9 step 1: rebased onto `main` (8 → 5 commits replayed cleanly, head 2b4dc982 before this entry). `git diff --name-only main...HEAD`: only `.reports/tsl/mutation-pilot/**` plus the own task file (within touches). Tracker diff: empty. `git diff main...HEAD -- 'stryker.config.*' 'packages/*/src' | wc -c` → 0. Deviations: the in-place corrections of the earlier handoff lines are marked with italic notes and listed in the new entry. Accepted, because they correct factual errors and do not rewrite history silently.
+- §9 step 2 / finding-specific checks: README text compared against `packages/translate/src/scope.ts:113-116` (line 114 = the `fn.params.find((p) => String(p.id) === id)` lookup; line 115 = the parenthesisation) and `backward-mode.test.ts:21` (`const translation = translate([MODULE])` at module scope) and `:154-155` ("is deterministic"). The F1 description is accurate. `stryker.config.vitest.mjs` keeps the Lean-probe-only files with `TSL_LEAN_PROBE=skip` and excludes the other spawning files, as the F2 text says.
+- §9 step 3 probe (reviewer's own, load 9.1): mutant applied by `sed` to `scope.ts:114` (`String(p.id) === id` → `true`), restored from a copy afterwards (`git status --short packages` empty):
+  - `npx vitest run packages/translate/test/backward-mode.test.ts packages/translate/test/oracle-post-state.test.ts` → 2 files failed, 4 failed | 31 passed | 5 skipped: the four "real Lean compiler" tests named in the README and the `oracle-post-state.test.ts` suite.
+  - `TSL_LEAN_PROBE=skip npx vitest run packages/translate/test/backward-mode.test.ts` → passed, 27 passed | 5 skipped. This matches the README.
+- §9 step 4 cheap gates (rebased tree, load 8.8): `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0; `node scripts/check-plan.mjs` → 647 tasks valid (stale-tracker warning only, by design on a branch); `check-lean-seam`, `check-extract-callers`, `check-translate-imports` → 0 each; `npx vitest run tests/test-tree-purity.test.ts packages/cli/test/lean-toolchain.test.ts tests/vitest-projects.test.ts` → 3 files, 81 passed.
+- §9 step 5 pre-merge gate: no `packages/<pkg>/` file in the diff (no package suite), and no check-step reads `.reports/tsl/mutation-pilot/` (no check-step input changes). R4: the task lists no regenerated artifact, so there is nothing to regenerate. This is not a solo exception (no §7 (a)/(b) path; priority normal; not an exit task). So the full gate is the train's.
+- Mutations: the method-script probes R1 to R7 from the previous review stand (the scripts are unchanged). This round's finding-specific probe is the static application above. No new guard to mutate (text only).
+- baseline-only: n/a (no full gate run by the reviewer; the merge train runs it).
+- full gate: pending (merge train §9.1)
+train: ready
