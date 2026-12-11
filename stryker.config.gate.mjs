@@ -97,7 +97,9 @@ function registerKey(entry) {
  *   with its parts in `stryker: { detected, valid }`; Ignored, CompileError and RuntimeError mutants are outside its
  *   denominator, and neither the enumeration nor the register nor a confirmation changes it.
  * - strict: detected / every enumerated mutant. Detected = Killed, a Timeout whose statusReason is Hit limit reached,
- *   and a time-based Timeout whose key is in `confirmedTimeouts` (T-P2-98 supplies them; until then none is). Every
+ *   and a time-based Timeout whose key is in `confirmedTimeouts` (T-P2-98: re-run through the seeded primitive at load
+ *   <= 24 with timeoutFactor x2, it timed out again). A Killed mutant whose key is in `unconfirmedKills` (T-P2-98: still
+ *   killed only by known-flaky tests after that re-run) is not detected, and is counted in `kills.unconfirmed`. Every
  *   other mutant is undetected: Survived, NoCoverage, Ignored (static or not), CompileError, RuntimeError, an
  *   unconfirmed time-based Timeout, and a mutant enumerated but absent from the report (`missing`).
  * - The denominator is `enumerated` (T-P2-94: a tsl-mutation-plan/1 plan or the keys) when given, otherwise every mutant
@@ -111,8 +113,10 @@ function registerKey(entry) {
  * Mutants are keyed with mutantKey (scripts/mutation-enumerate.mjs). Scores are percentages, or null when their
  * denominator is 0; a key listed twice in the report or the enumeration is an error.
  */
-export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [], register = [] } = {}) {
+export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [], unconfirmedKills = [], register = [] } = {}) {
   const confirmed = new Set(confirmedTimeouts)
+  const flakyOnly = new Set(unconfirmedKills)
+  const kills = { unconfirmed: 0 }
   const equivalents = new Set(register.map(registerKey))
   const scope = enumerated === undefined ? undefined : enumeratedKeys(enumerated)
   const counts = { total: 0, detected: 0, killed: 0, survived: 0, noCoverage: 0, timeout: 0, ignored: 0, compileError: 0, runtimeError: 0, other: 0, missing: 0, extra: 0, equivalent: 0 }
@@ -132,6 +136,10 @@ export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [
       }
       counts[STATUS_COUNTS[mutant.status] ?? "other"]++
       let detected = mutant.status === "Killed"
+      if (detected && flakyOnly.has(key)) {
+        kills.unconfirmed++
+        detected = false
+      }
       if (mutant.status === "Timeout") {
         if (isHitLimit(mutant)) {
           timeouts.hitLimit++
@@ -162,7 +170,7 @@ export function fullDenominatorScore(report, { enumerated, confirmedTimeouts = [
     counts.total++
   }
   const percent = (part, whole) => (whole === 0 ? null : (part / whole) * 100)
-  return { standard: percent(stryker.detected, stryker.valid), strict: percent(counts.detected, counts.total), stryker, counts, timeouts }
+  return { standard: percent(stryker.detected, stryker.valid), strict: percent(counts.detected, counts.total), stryker, counts, timeouts, kills }
 }
 
 /** A score as printed and cited: two decimals, or `n/a` for a null score (an empty denominator). */

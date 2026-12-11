@@ -519,7 +519,7 @@ describe("verify(evidence, C) (D-15 decision 5)", () => {
   })
 
   it("names every clause it checks", () => {
-    expect(VERIFY_CLAUSES).toEqual(["format", "source", "scope", "kind", "dry-run", "superset", "enumeration", "profile", "versions", "input-hash", "equivalents"])
+    expect(VERIFY_CLAUSES).toEqual(["format", "source", "scope", "kind", "dry-run", "superset", "timeouts", "enumeration", "profile", "versions", "input-hash", "equivalents"])
   })
 })
 

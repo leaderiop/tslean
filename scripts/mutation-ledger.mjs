@@ -5,6 +5,7 @@
 //   node scripts/mutation-ledger.mjs verify  <evidence.json> [--commit <sha>] [--root <dir>]
 //   node scripts/mutation-ledger.mjs publish <evidence.json> [--root <dir>]
 //   node scripts/mutation-ledger.mjs latest  [--root <dir>]
+//   node scripts/mutation-ledger.mjs attest  <evidence.json> [--root <dir>]     reconfirmTimeouts, then publish
 //
 // Evidence (`tsl-mutation-evidence/1`) is what an attestation of one package at one commit C is made from:
 //
@@ -13,7 +14,14 @@
 //     equivalents?,                   mutant keys the producer claims equivalent: each must apply in the committed register
 //     runs: [ { id, kind: "cold" | "seeded", scope: "full" | ["<file>" | "<file>:<l1>-<l2>", …], dryRun: "green",
 //               report,               the run's full mutation-testing-report-schema report (Stryker's `json` reporter)
-//               seedFrom?, targets?, executed? } ] }        seeded runs only, see seededRerun
+//               seedFrom?, targets?, executed? } ] },       seeded runs only, see seededRerun
+//     reconfirmation? }               the timeout re-confirmation stage's record (T-P2-98, see reconfirmTimeouts)
+//
+// Timeouts (D-15 decision 9, T-P2-98): before an attestation is published, reconfirmTimeouts re-runs R = every
+// time-based Timeout plus every mutant killed only by known-flaky tests (FLAKY_TESTS) through the seeded primitive, at
+// full scope, with timeoutFactor x2, once the 1-minute load is at most LOAD_LIMIT. The re-run is the evidence's last
+// run; verify refuses evidence with an R that no such run re-ran (clause `timeouts`) and judges each mutant of R from
+// the re-run's own report: a repeat timeout or a kill by a non-flaky test is detected, anything else undetected.
 //
 // The runs merge in order, by mutant key (mergeReports); a later run's result replaces an earlier one. A run whose
 // scope is a recorded shard contributes only the mutants that scope includes (the rest are dropped before the merge):
@@ -33,7 +41,7 @@ import { loadavg, tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { gunzipSync, gzipSync } from "node:zlib"
-import { BREAK, formatScore, fullDenominatorScore, fullMutateScope } from "../stryker.config.gate.mjs"
+import { BREAK, HIT_LIMIT_REASON, formatScore, fullDenominatorScore, fullMutateScope } from "../stryker.config.gate.mjs"
 import { FORMAT as PLAN_FORMAT, canonicalJson, mutantKey } from "./mutation-enumerate.mjs"
 import { REGISTER_PATH, applicableEntries, entryKey, validateRegister } from "./mutation-equivalents.mjs"
 
@@ -50,7 +58,7 @@ export const CACHE_DIR = ".reports/tsl/mutation"
 export const REPORTER = "tsl-mutation-ledger"
 
 /** The clauses of verify, in the order it checks them; each failure starts with `<clause>: `. */
-export const VERIFY_CLAUSES = ["format", "source", "scope", "kind", "dry-run", "superset", "enumeration", "profile", "versions", "input-hash", "equivalents"]
+export const VERIFY_CLAUSES = ["format", "source", "scope", "kind", "dry-run", "superset", "timeouts", "enumeration", "profile", "versions", "input-hash", "equivalents"]
 
 /** The directory of an attestation on the ledger branch and in the cache. */
 export const attestationDir = (pkg, commit, inputHash) => `attestations/${pkg}/${commit}/${inputHash}`
@@ -285,6 +293,90 @@ export const gitSource = (root) => (commit, file) => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Timeout re-confirmation (D-15 decision 9, T-P2-98), the pure part.
+
+/** The 1-minute load at or below which the re-confirmation run may start (PROTOCOL §14's load guard). */
+export const LOAD_LIMIT = 24
+
+/** The re-confirmation run's timeoutFactor is this multiple of the factor every earlier run used. */
+export const TIMEOUT_FACTOR_MULTIPLIER = 2
+
+/** The id of the re-confirmation run in the evidence. */
+export const RECONFIRM_RUN = "reconfirm-timeouts"
+
+/** Stryker's default timeoutFactor, used by a run whose report records none. */
+export const DEFAULT_TIMEOUT_FACTOR = 1.5
+
+/**
+ * The known-flaky test files of the §11.10 reviews: the tests the handoffs record failing under load and passing when
+ * re-run alone. A kill by any test of a listed file is a flaky kill (file granularity: conservative, it re-verifies
+ * more, never less). A mutant whose only killers are flaky is re-verified by reconfirmTimeouts. Adding an entry makes
+ * the verifier refuse an older attestation that relied on the file without a re-run: re-attest.
+ */
+export const FLAKY_TESTS = Object.freeze([
+  { file: "packages/front/test/scale-sweep.test.ts", reason: "wall-clock bounds on 10,000 to 20,000-interface extractions fail under load (T-P2-65, T-P2-67, T-P2-82, T-P2-106 full gates)" },
+  { file: "packages/translate/test/scale-translate.test.ts", reason: "the linear-time ratio tests fail under load (T-P2-33, T-P4-13, T-P4-14; filed as T-TRK-38)" },
+  { file: "packages/smt/test/check-isolation.test.ts", reason: "Z3 returns unknown at its budget under load (T-PS-19, T-P2-29, T-P2-43, T-P2-48)" },
+  { file: "packages/cli/test/oracle-build.test.ts", reason: "fake-lake tests see empty stdout and stderr under load (§11.10 known flake)" },
+  { file: "packages/cli/test/drt.test.ts", reason: "fake-lake tests see empty stdout and stderr under load (T-P0-53, T-P0-64)" },
+])
+
+/** Whether a test key (testKey) names a test of a flaky-list file. */
+export const isFlakyTest = (key, flaky = FLAKY_TESTS) => flaky.some((entry) => typeof key === "string" && key.startsWith(`${entry.file}@`))
+
+/** A Timeout that is not Hit limit reached: time-based, so load can cause it (D-15 decision 9). */
+export const isTimeBasedTimeout = (mutant) => mutant?.status === "Timeout" && !(typeof mutant.statusReason === "string" && mutant.statusReason.startsWith(HIT_LIMIT_REASON))
+
+/** A Killed mutant (killedBy as test keys) whose killers are all known-flaky; a kill naming no test is not one. */
+export const isFlakyOnlyKill = (mutant, flaky = FLAKY_TESTS) =>
+  mutant?.status === "Killed" && Array.isArray(mutant.killedBy) && mutant.killedBy.length > 0 && mutant.killedBy.every((key) => isFlakyTest(key, flaky))
+
+/**
+ * The re-confirmation set of a merged report: `timeBased` (every time-based Timeout), `flakyOnly` (every mutant killed
+ * only by known-flaky tests) and `targets`, their union R, each sorted.
+ */
+export function reconfirmTargets(report, flaky = FLAKY_TESTS) {
+  const timeBased = []
+  const flakyOnly = []
+  for (const [key, { mutant }] of normalizeReport(report).mutants) {
+    if (isTimeBasedTimeout(mutant)) timeBased.push(key)
+    else if (isFlakyOnlyKill(mutant, flaky)) flakyOnly.push(key)
+  }
+  return { timeBased: sorted(timeBased), flakyOnly: sorted(flakyOnly), targets: sorted([...timeBased, ...flakyOnly]) }
+}
+
+/**
+ * The outcome of one mutant of R, from its result in the re-confirmation run (`after`, killedBy as test keys):
+ * `{ detected, why }`. A Hit-limit Timeout is detected (deterministic). A time-based Timeout is detected only when the
+ * mutant was a time-based Timeout before (`reason` "time-based-timeout"): it timed out again. A Killed mutant is
+ * detected when some killer is not known-flaky. Anything else is undetected.
+ */
+export function judgeReconfirmation(reason, after, flaky = FLAKY_TESTS) {
+  if (after === undefined) return { detected: false, why: "the re-run's report does not hold the mutant" }
+  if (after.status === "Timeout") {
+    if (!isTimeBasedTimeout(after)) return { detected: true, why: "Hit limit reached in the re-run (deterministic)" }
+    if (reason === "time-based-timeout") return { detected: true, why: `timed out again at timeoutFactor x${TIMEOUT_FACTOR_MULTIPLIER}` }
+    return { detected: false, why: "killed only by known-flaky tests before, a time-based Timeout in the re-run: neither a repeat nor a kill" }
+  }
+  if (after.status === "Killed") {
+    if (!isFlakyOnlyKill(after, flaky)) return { detected: true, why: `killed in the re-run by a test that is not known-flaky${after.killedBy?.length ? ` (${after.killedBy[0].replace("\n", " ")})` : ""}` }
+    return { detected: false, why: "killed again only by known-flaky tests" }
+  }
+  const was = reason === "time-based-timeout" ? "the timeout did not repeat" : "the flaky-only kill did not repeat"
+  return { detected: false, why: `${after.status} in the re-run: ${was}` }
+}
+
+/** The timeoutFactor of a run, from its report's own config (Stryker's default when the config records none). */
+const timeoutFactorOf = (run) => run.report.config?.timeoutFactor ?? DEFAULT_TIMEOUT_FACTOR
+
+/** The one timeoutFactor every run of `runs` used, or an error message. */
+export function baseTimeoutFactor(runs) {
+  const factors = [...new Set(runs.map(timeoutFactorOf))]
+  if (factors.length !== 1 || typeof factors[0] !== "number" || !(factors[0] > 0)) return { error: `the runs before the re-confirmation used timeoutFactor ${JSON.stringify(factors)}, not one positive factor` }
+  return { factor: factors[0] }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // The verifier.
 
 /** The keys of a T-P2-94 enumeration, or an error message. */
@@ -338,18 +430,25 @@ function registerAt(readSource, commit) {
  * the T-P2-94 enumeration at C (enumeration); the profile is `audit` and no run set `ignoreStatic` (profile, until
  * T-P2-100 defines the audit phases); the Stryker version is the one every report names (versions); the input hash is
  * the one recomputed at C (input-hash); every claimed equivalent applies in the committed register at C, and only
- * register entries adjust the score (equivalents). No time-based Timeout is confirmed here (T-P2-98).
+ * register entries adjust the score (equivalents). Timeouts (T-P2-98): R = every time-based Timeout and every mutant
+ * killed only by known-flaky tests in the merge of the runs before the re-confirmation run is empty, or the evidence's
+ * last run is the re-confirmation run (`evidence.reconfirmation.run`): seeded from every earlier run, full scope,
+ * targets exactly R, timeoutFactor x2 the earlier runs' one, started after a load sample at most LOAD_LIMIT (timeouts).
+ * Each mutant of R is judged from that run's report (judgeReconfirmation); a time-based Timeout that timed out again is
+ * a confirmed timeout, and every mutant of the final merge still killed only by known-flaky tests is undetected.
+ * `result.reconfirmation` holds the judgement (null when R is empty and no re-confirmation ran).
  *
  * `options`: `root` (the repository, default the current directory), `readSource` ((commit, file) => text | null),
- * `fullScope` (pkg => the full mutate scope; default fullMutateScope).
+ * `fullScope` (pkg => the full mutate scope; default fullMutateScope), `flakyTests` (default FLAKY_TESTS).
  */
 export function verify(evidence, commit, options = {}) {
   const root = options.root ?? process.cwd()
   const readSource = options.readSource ?? gitSource(root)
   const fullScope = options.fullScope ?? fullMutateScope
+  const flaky = options.flakyTests ?? FLAKY_TESTS
   const failures = []
   const fail = (clause, message) => failures.push(`${clause}: ${message}`)
-  const refused = () => ({ verdict: "refused", failures, score: null, merged: null })
+  const refused = () => ({ verdict: "refused", failures, score: null, merged: null, reconfirmation: null })
 
   // format
   if (!isObject(evidence) || evidence.format !== EVIDENCE_FORMAT) {
@@ -463,6 +562,9 @@ export function verify(evidence, commit, options = {}) {
     if (drifted.length > 0) fail("superset", `run ${run.id}: ${drifted.length} mutant(s) neither executed nor byte-identical to the seed: ${few(drifted)}`)
   }
 
+  // timeouts: every time-based Timeout and flaky-only kill re-run (D-15 decision 9)
+  const reconfirmation = judgeTimeouts(evidence, includes, flaky, fail)
+
   // enumeration: the merged key set equals the enumeration at C
   const merged = mergeReports(evidence.runs.map((run) => ({ report: run.report, include: includes.get(run.id) })))
   const mergedKeys = new Set(reportKeys(merged))
@@ -506,8 +608,60 @@ export function verify(evidence, commit, options = {}) {
   }
   if (failures.length > 0) return refused()
 
-  const score = fullDenominatorScore(merged, { enumerated: enumerated.keys, register: register.applicable })
-  return { verdict: score.strict !== null && score.strict >= BREAK ? "green" : "red", failures, score, merged }
+  const unconfirmedKills = [...normalizeReport(merged).mutants].filter(([, { mutant }]) => isFlakyOnlyKill(mutant, flaky)).map(([key]) => key)
+  const confirmedTimeouts = (reconfirmation?.outcomes ?? []).filter((outcome) => outcome.reason === "time-based-timeout" && outcome.detected && outcome.after === "Timeout").map((outcome) => outcome.key)
+  const score = fullDenominatorScore(merged, { enumerated: enumerated.keys, register: register.applicable, confirmedTimeouts, unconfirmedKills })
+  return { verdict: score.strict !== null && score.strict >= BREAK ? "green" : "red", failures, score, merged, reconfirmation }
+}
+
+/**
+ * The `timeouts` clause of verify: checks the re-confirmation run against R (the merge of the runs before it) and
+ * judges each mutant of R from that run's report. Returns the judgement `{ run, loadLimit, loadSamples, factor,
+ * timeoutFactor: { base, rerun }, outcomes: [{ key, reason, before, after, detected, why }] }`, or null when R is
+ * empty and no re-confirmation ran (or a failure was recorded).
+ */
+function judgeTimeouts(evidence, includes, flaky, fail) {
+  const record = evidence.reconfirmation
+  const runs = evidence.runs
+  const last = runs[runs.length - 1]
+  if (record === undefined) {
+    const { timeBased, flakyOnly } = reconfirmTargets(mergeReports(runs.map((run) => ({ report: run.report, include: includes.get(run.id) }))), flaky)
+    if (timeBased.length > 0) fail("timeouts", `${timeBased.length} time-based Timeout(s) are unconfirmed (no re-confirmation run, D-15 decision 9): ${few(timeBased)}`)
+    if (flakyOnly.length > 0) fail("timeouts", `${flakyOnly.length} mutant(s) killed only by known-flaky tests are not re-verified (no re-confirmation run): ${few(flakyOnly)}`)
+    return null
+  }
+  if (!isObject(record) || record.run !== last.id || runs.length < 2) {
+    fail("timeouts", `the re-confirmation record must name the evidence's last run, after at least one other run; it names ${JSON.stringify(record?.run)}`)
+    return null
+  }
+  const before = runs.slice(0, -1)
+  const failuresBefore = []
+  const local = (message) => {
+    failuresBefore.push(message)
+    fail("timeouts", message)
+  }
+  const pre = mergeReports(before.map((run) => ({ report: run.report, include: includes.get(run.id) })))
+  const { timeBased, targets } = reconfirmTargets(pre, flaky)
+  if (last.kind !== "seeded" || last.scope !== "full") local(`the re-confirmation run ${last.id} must be a full-scope seeded run (the seeded primitive)`)
+  if (!sameList(last.seedFrom, before.map((run) => run.id))) local(`the re-confirmation run ${last.id} must be seeded from every earlier run, in order`)
+  if (!sameList(sorted(last.targets ?? []), targets)) local(`the re-confirmation run ${last.id} targets ${JSON.stringify(last.targets)}, not R = ${JSON.stringify(targets)} (every time-based Timeout and flaky-only kill before it)`)
+  const base = baseTimeoutFactor(before)
+  const rerun = last.report.config?.timeoutFactor
+  if (base.error !== undefined) local(base.error)
+  else if (rerun !== base.factor * TIMEOUT_FACTOR_MULTIPLIER) local(`the re-confirmation run ${last.id} used timeoutFactor ${JSON.stringify(rerun)}, not x${TIMEOUT_FACTOR_MULTIPLIER} the earlier runs' ${base.factor}`)
+  const samples = record.loadSamples
+  if (!Array.isArray(samples) || samples.length === 0 || samples.some((load) => typeof load !== "number" || !Number.isFinite(load) || load < 0)) local("the re-confirmation record holds no load samples")
+  else if (samples[samples.length - 1] > LOAD_LIMIT) local(`the re-confirmation run started at 1-minute load ${samples[samples.length - 1]}, above ${LOAD_LIMIT}`)
+  if (failuresBefore.length > 0) return null
+  const own = normalizeReport(last.report).mutants
+  const preMutants = normalizeReport(pre).mutants
+  const timeBasedSet = new Set(timeBased)
+  const outcomes = targets.map((key) => {
+    const reason = timeBasedSet.has(key) ? "time-based-timeout" : "flaky-only-kill"
+    const after = own.get(key)?.mutant
+    return { key, reason, before: preMutants.get(key).mutant.status, after: after?.status ?? null, ...judgeReconfirmation(reason, after, flaky) }
+  })
+  return { run: last.id, loadLimit: LOAD_LIMIT, loadSamples: samples, factor: TIMEOUT_FACTOR_MULTIPLIER, timeoutFactor: { base: base.factor, rerun }, outcomes }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -553,11 +707,14 @@ export function executedOf(plans, seedKeys) {
 
 /**
  * The Stryker options of a seeded run over its config file: the seed as the incremental file, incremental on and
- * `force` off (so Stryker reuses what the seed holds), the ledger reporter alone. `mutate` is never overridden: the
- * worker's environment drops TSL_STRYKER_MUTATE, so the run has the package's full scope.
+ * `force` off (so Stryker reuses what the seed holds), the ledger reporter alone, and `timeoutFactor` when one is
+ * given (the timeout re-confirmation's x2). `mutate` is never overridden: the worker's environment drops
+ * TSL_STRYKER_MUTATE, so the run has the package's full scope.
  */
-export function seededOptions(base, configFile, seedFile, pluginPath) {
-  return { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: true, incrementalFile: seedFile, force: false }
+export function seededOptions(base, configFile, seedFile, pluginPath, timeoutFactor) {
+  const options = { configFile, plugins: [...(base.plugins ?? []), pluginPath], reporters: [REPORTER], incremental: true, incrementalFile: seedFile, force: false }
+  if (timeoutFactor !== undefined) options.timeoutFactor = timeoutFactor
+  return options
 }
 
 /** The worker environment: the caller's, with any mutate narrowing and incremental switch removed. */
@@ -572,13 +729,13 @@ const SELF = fileURLToPath(import.meta.url)
 const ROOT = path.resolve(path.dirname(SELF), "..")
 
 /** Runs the worker in `root` and returns what its reporter recorded, plus the load sampled before and after. */
-async function runWorker(mode, root, configFile, seedFile, extraEnv) {
+async function runWorker(mode, root, configFile, seedFile, extraEnv, timeoutFactor) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-"))
   const out = path.join(dir, "out.json")
   try {
     const before = loadavg()[0]
     const status = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [SELF, "--worker", mode, configFile, seedFile ?? "-", out], { cwd: root, env: workerEnv(process.env, extraEnv), stdio: ["ignore", 2, 2] })
+      const child = spawn(process.execPath, [SELF, "--worker", mode, configFile, seedFile ?? "-", out, timeoutFactor === undefined ? "-" : String(timeoutFactor)], { cwd: root, env: workerEnv(process.env, extraEnv), stdio: ["ignore", 2, 2] })
       child.on("error", reject)
       child.on("exit", (code, signal) => resolve(signal ? 1 : code))
     })
@@ -608,7 +765,7 @@ export async function coldRun(options = {}) {
  * the new dry run, and `executed` records every mutant whose result is fresh. It never claims to re-test exactly R.
  *
  * `options`: `root`, `configFile` (default stryker.config.mjs), `env` (extra environment, e.g. TSL_STRYKER_PACKAGE),
- * `id`, `seedFrom` (the ids of the runs the seed merges).
+ * `id`, `seedFrom` (the ids of the runs the seed merges), `timeoutFactor` (Stryker's, when not the config's).
  */
 export async function seededRerun(seed, targets, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "tsl-ledger-seed-"))
@@ -616,7 +773,7 @@ export async function seededRerun(seed, targets, options = {}) {
   const seeded = withoutTargets(seed, targets)
   try {
     writeFileSync(seedFile, JSON.stringify(seeded))
-    const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env)
+    const raw = await runWorker("seeded", options.root ?? ROOT, options.configFile ?? "stryker.config.mjs", seedFile, options.env, options.timeoutFactor)
     return {
       id: options.id ?? "seeded",
       kind: "seeded",
@@ -642,13 +799,73 @@ export function coldOptions(base, configFile, pluginPath) {
 }
 
 /** The worker: Stryker in-process over `configFile` with the ledger reporter (and the seed); writes what it recorded. */
-async function worker(mode, configFile, seedFile, out) {
+async function worker(mode, configFile, seedFile, out, timeoutFactor) {
   const base = (await import(pathToFileURL(path.resolve(configFile)).href)).default
   const { Stryker } = await import("@stryker-mutator/core")
-  const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF) : coldOptions(base, configFile, SELF)
+  const factor = timeoutFactor === undefined || timeoutFactor === "-" ? undefined : Number(timeoutFactor)
+  const options = mode === "seeded" ? seededOptions(base, configFile, seedFile, SELF, factor) : coldOptions(base, configFile, SELF)
   await new Stryker(options).runMutationTest()
   if (recorded.plans === undefined || recorded.report === undefined) throw new Error("Stryker announced no plan or no report (the ledger reporter did not run)")
   writeFileSync(out, JSON.stringify(recorded))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The timeout re-confirmation stage (D-15 decision 9, T-P2-98).
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Samples the 1-minute load (`sample`, default os.loadavg) until a sample is at most `limit` (LOAD_LIMIT), sleeping
+ * `interval` ms (60 s) between samples, with no time limit (PROTOCOL §14: wait rather than start anyway). Returns every
+ * sample, the last one at most `limit`.
+ */
+export async function waitForLoad({ limit = LOAD_LIMIT, sample = () => loadavg()[0], sleep = pause, interval = 60_000 } = {}) {
+  const samples = []
+  for (;;) {
+    const load = sample()
+    samples.push(load)
+    if (load <= limit) return samples
+    await sleep(interval)
+  }
+}
+
+/**
+ * The re-confirmation stage of an attestation: R = every time-based Timeout and every mutant killed only by known-flaky
+ * tests in the merge of the evidence's runs (reconfirmTargets). When R is empty the evidence is returned unchanged.
+ * Otherwise it waits for the load (waitForLoad), then re-runs R through the seeded primitive at the commit checked out
+ * in `root` (which must be the evidence's commit), at full scope, seeded with the merge, with timeoutFactor x2 the runs'
+ * one, and returns the evidence with that run appended (id RECONFIRM_RUN) and `reconfirmation: { run, loadLimit,
+ * loadSamples, factor }`. verify judges the outcomes from the run's own report; nothing here is trusted by it.
+ *
+ * `options`: `root`, `configFile`, `env` (as for seededRerun), `flakyTests` (default FLAKY_TESTS), `sampleLoad`,
+ * `sleep` and `interval` (as for waitForLoad).
+ */
+export async function reconfirmTimeouts(evidence, options = {}) {
+  const root = options.root ?? ROOT
+  if (evidence.reconfirmation !== undefined) throw new Error("the evidence already holds a re-confirmation run")
+  const runs = evidence.runs ?? []
+  const merged = mergeReports(runs.map((run) => ({ report: run.report, include: includeOf(run) })))
+  const { targets } = reconfirmTargets(merged, options.flakyTests ?? FLAKY_TESTS)
+  if (targets.length === 0) return evidence
+  const head = git(root, ["rev-parse", "HEAD"])
+  if (head !== evidence.commit) throw new Error(`the re-confirmation runs at the checked-out commit, ${head}, which is not the evidence's commit ${evidence.commit}`)
+  const base = baseTimeoutFactor(runs)
+  if (base.error !== undefined) throw new Error(base.error)
+  const loadSamples = await waitForLoad({ sample: options.sampleLoad, sleep: options.sleep, interval: options.interval })
+  const run = await seededRerun(merged, targets, {
+    root,
+    configFile: options.configFile,
+    env: options.env,
+    id: RECONFIRM_RUN,
+    seedFrom: runs.map((r) => r.id),
+    timeoutFactor: base.factor * TIMEOUT_FACTOR_MULTIPLIER,
+  })
+  return { ...evidence, runs: [...runs, run], reconfirmation: { run: run.id, loadLimit: LOAD_LIMIT, loadSamples, factor: TIMEOUT_FACTOR_MULTIPLIER } }
+}
+
+/** An attestation: the re-confirmation stage, then publish (which refuses evidence verify refuses). */
+export async function attest(evidence, options = {}) {
+  return publish(await reconfirmTimeouts(evidence, options), options)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -678,8 +895,9 @@ export function ledgerHead(root) {
 
 /**
  * The manifest of an accepted attestation (D-15 decision 6): commit, input hash, versions, concurrency, sampled load,
- * per-run mutate scope, the provenance chain, status counts, the timeout split, both scores and the sha256 of the
- * gzipped report and evidence.
+ * per-run mutate scope, the provenance chain, status counts, the timeout split, the timeout re-confirmation (the
+ * re-run, its load samples, its factor and each mutant's outcome and why; null when none ran), both scores and the
+ * sha256 of the gzipped report and evidence.
  */
 export function manifestOf(evidence, result, blobs, date) {
   return {
@@ -700,6 +918,8 @@ export function manifestOf(evidence, result, blobs, date) {
     score: { standard: result.score.standard, strict: result.score.strict, break: BREAK },
     statusCounts: result.score.counts,
     timeouts: result.score.timeouts,
+    kills: result.score.kills,
+    reconfirmation: result.reconfirmation ?? null,
     reportSha256: blobs.reportSha256,
     evidenceSha256: blobs.evidenceSha256,
   }
@@ -716,7 +936,7 @@ export function manifestOf(evidence, result, blobs, date) {
  */
 export function publish(evidence, options = {}) {
   const root = options.root ?? ROOT
-  const result = verify(evidence, evidence?.commit, { root, readSource: options.readSource, fullScope: options.fullScope })
+  const result = verify(evidence, evidence?.commit, { root, readSource: options.readSource, fullScope: options.fullScope, flakyTests: options.flakyTests })
   if (result.verdict === "refused") throw new Error(`refused evidence is not published:\n  ${result.failures.join("\n  ")}`)
   const report = gzipSync(canonicalJson(result.merged))
   const evidenceGz = gzipSync(canonicalJson(evidence))
@@ -803,7 +1023,7 @@ export function readAttestation(root, dir, options = {}) {
     integrity.push(`${dir}: the evidence's package, commit or input hash is not the manifest's`)
     return { manifest, result: null, integrity }
   }
-  const result = verify(evidence, manifest.commit, { root, readSource: options.readSource, fullScope: options.fullScope })
+  const result = verify(evidence, manifest.commit, { root, readSource: options.readSource, fullScope: options.fullScope, flakyTests: options.flakyTests })
   if (result.merged !== null && canonicalJson(result.merged) !== gunzipSync(report).toString("utf8")) integrity.push(`${dir}/report.json.gz is not the merge of its evidence`)
   return { manifest, result, integrity }
 }
@@ -811,7 +1031,7 @@ export function readAttestation(root, dir, options = {}) {
 // ---------------------------------------------------------------------------------------------------------------
 // CLI.
 
-const USAGE = "usage: node scripts/mutation-ledger.mjs verify <evidence.json> [--commit <sha>] [--root <dir>] | publish <evidence.json> [--root <dir>] | latest [--root <dir>]"
+const USAGE = "usage: node scripts/mutation-ledger.mjs verify <evidence.json> [--commit <sha>] [--root <dir>] | publish <evidence.json> [--root <dir>] | attest <evidence.json> [--root <dir>] | latest [--root <dir>]"
 
 /** One line describing a verify result. */
 export function describe(pkg, commit, result) {
@@ -831,7 +1051,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
     else positional.push(rest[i])
   }
   try {
-    if ((command === "verify" || command === "publish") && positional.length === 1) {
+    if ((command === "verify" || command === "publish" || command === "attest") && positional.length === 1) {
       const evidence = JSON.parse(readFileSync(path.resolve(positional[0]), "utf8"))
       if (command === "verify") {
         const at = commit ?? evidence.commit
@@ -839,7 +1059,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
         io.stdout.write(`mutation-ledger: ${describe(evidence.package, at, result)}\n`)
         return result.verdict === "green" ? 0 : 1
       }
-      const { ledgerCommit, dir, manifest } = publish(evidence, { root })
+      const { ledgerCommit, dir, manifest } = command === "attest" ? await attest(evidence, { root }) : publish(evidence, { root })
       io.stdout.write(`mutation-ledger: published ${dir} (${manifest.verdict}) as ${LEDGER_BRANCH} ${ledgerCommit}\n`)
       return 0
     }
@@ -859,7 +1079,7 @@ export async function main(argv, io = { stdout: process.stdout, stderr: process.
 
 const invoked = process.argv[1] !== undefined && path.resolve(process.argv[1]) === SELF
 if (invoked && process.argv[2] === "--worker") {
-  worker(process.argv[3], process.argv[4], process.argv[5], process.argv[6]).then(
+  worker(process.argv[3], process.argv[4], process.argv[5], process.argv[6], process.argv[7]).then(
     () => process.exit(0),
     (error) => {
       console.error(`mutation-ledger worker: ${error.stack ?? error}`)
