@@ -3,7 +3,7 @@ id: T-P0-45
 title: "Values typed `unknown` that are only inspected (typeof / Array.isArray / hasOwn / keys / values) map to a JSON-like carrier and are emitted"
 phase: P0
 lane: front
-status: review
+status: in-progress
 owner: wf46-impl-T-P0-45
 claimed_at: 2026-12-11T18:57:37Z
 size: L
@@ -459,3 +459,32 @@ they can be proved about. Today all 11 are `refused` with TSL-E101 in `fixtures/
 - Flakes: none. The load rose to about 34 (other agents) while `packages/translate` ran; that run still passed.
 - Deviations: (1) to (6) of the first entry stand, and follow-ups T-P0-76/77/78 are filed.
 - Next: the reviewer repeats steps 1–4 for this diff, MA, MB and an F7 mutation, then the pre-merge gate (merge train). On a rebase, R4 has `qadi.json` as its one regenerated file.
+
+### 2026-12-11T22:40Z · wf46-rev-T-P0-45 · review → in-progress (changes requested, round 3)
+- Reviewed: branch `tsl/T-P0-45-inspected-unknown` at `bdf91c53` (base `c147c561`; `main` at `3018c08e`). Merge train named in the prompt; not a solo exception. Not rebased, because the outcome is not approve. (Timestamp note: the round-2 reviewer entry's `23:10Z` was a wrong stamp; this entry uses `date -u`.)
+- §9 step 1: tracker diff `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; 85 changed files, all inside `touches`.
+- F6 verified fixed: `oneBack`/`tBack` rows exist. Reviewer re-ran MA (number literal → `asBool`) and MB (boolean literal → `asNum`) in `packages/translate/src/expr.ts` `unknownExtractor`: each killed by `translate/test/unknown-inspection.test.ts` "every row agrees with Node" (real Lean).
+- F7 refusal: unmutated `npx vitest run packages/front/test/unknown-inspection.test.ts` → 52 passed; M1 (the `primitiveUnion` refusal disabled) → killed by `refused.ts#snBack`, `#abBack`, `#optStrBack`.
+- Cheap gates: `pnpm typecheck:packages` → exit 0; `check-front-hygiene` → ok; `check-plan.mjs` → exit 0.
+- Independent probe (throwaway fixture + test under `packages/front/test`/`packages/translate/test`, deleted; worktree clean afterwards):
+  ```ts
+  export const strOrNumLen = (v: unknown): number => {
+    if (typeof v === "string" || typeof v === "number") return typeof v === "string" ? v.length : v
+    return 0
+  }
+  export const strOrNull = (v: unknown): number => {
+    if (typeof v === "string" || v === null) return v === null ? 0 : v.length
+    return 1
+  }
+  const isSN = (v: unknown): v is string | number => typeof v === "string" || typeof v === "number"
+  export const snKind = (v: unknown): number => (isSN(v) ? (typeof v === "string" ? 1 : 2) : 0)
+  ```
+  - At `bdf91c53`: all three are **refused TSL-E101** "…a type predicate narrowed it to a union of kinds", at the `typeof v` (lines 3, 19) and `v === null` (line 10) operands.
+  - With the F7 line disabled (the `fa759fca` behaviour): all three are extracted, translated (`def strOrNumLen … (v : TsLean.Unknown)`, `strOrNull`, `snKind`) and the emitted module elaborates in Lean (status 0).
+- baseline-only: n/a (no full gate: the outcome is not approve).
+- Findings (checklist):
+  - [ ] **F8 (F7 fix over-refuses admitted inspections; regression).** `unknownReadType` is reached for **every** read of an `unknown` local, including the operand of an inspection. The new `primitiveUnion` check therefore refuses `typeof v`, `v === null` / `v === undefined` (and by the same path `Array.isArray(v)`, a pass to an `unknown` parameter) whenever the checker has narrowed `v` to a union of primitive kinds, e.g. after `typeof v === "string" || typeof v === "number"` with no user predicate at all. These are inspections that spec 008's E101 row lists as admitted, they extracted and elaborated before F7, and the diagnostic's text ("a type predicate narrowed it") is wrong for them.
+    - Fix: refuse the union-of-kinds narrowing only where the read is used as a value at that union (a return, a binding, an argument to a non-`unknown` parameter, an operand that needs the kind); an inspection operand (`typeof`, `===`/`!==` against `null`/`undefined`/a literal, `Array.isArray`, a pass to an `unknown` parameter) of a union-narrowed read keeps the carrier (`UNKNOWN_TYPE`), as at `fa759fca`. Make the message name the narrowing without assuming a type predicate (e.g. "narrowed to a union of kinds").
+    - Tests: add `strOrNumLen`, `strOrNull` and `snKind` (above) to `input.ts` as positive rows (front "is extracted"; translate `RESULTS`/`ROWS` over `VALUES` so Lean agrees with Node); keep `snBack`/`abBack`/`optStrBack` refused. Show that disabling the inspection-operand exemption is killed by the new positive rows.
+    - Update the spec 008 E101 row / CCR-EL-294 Change History wording to match (refused at a value read of the union, not at an inspection).
+- Next: fix F8 with tests; the next review repeats steps 1–4 for the new diff, an F8 mutation (exemption removed) and M1, then the pre-merge gate (merge train). On a rebase, R4 has `qadi.json` as its regenerated file (re-check its `JsonHazard.ts#rebuildJson` code after the fix).
