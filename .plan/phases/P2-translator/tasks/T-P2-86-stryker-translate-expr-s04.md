@@ -43,7 +43,7 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 ## Acceptance criteria
 
 - [x] the final **cold, non-incremental** narrowed run of the slice at the branch's head reaches a strict full-denominator score ≥ 80 over the slice's mutants; cite the head commit, the range, the standard and the strict score, the Killed/Survived/NoCoverage/Ignored/Timeout (Hit-limit vs time-based) counts and the report path
-- [ ] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
+- [x] the reviewer cites the cold run's commit and both scores (re-running it, or confirming its sources equal the head's)
 - [x] `npx vitest run packages/translate` green
 - [x] `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` is empty
 - [ ] `pnpm check` exits 0 (reviewer §9 step 5, or the merge train §9.1)
@@ -113,3 +113,13 @@ T-P2-72 measured 11.5 to 31 s per mutant at concurrency 4, so the whole of `expr
 - Implementer mutations: none new (no guard, branch or test logic changed).
 - `pnpm check` exits 0 → deferred to §9 step 5.
 - Next: reviewer §9 re-review (steps 1-4 on the one-line diff), then pre-merge gate and train.
+
+### 2026-12-11T02:40Z · wf44-rev-T-P2-86 · review (approved (train))
+- Re-review of the change request at 1507e0a0 (base = main f58ae25c, unchanged, no rebase needed). New diff since 59ae8e96: one doc-comment word in `packages/translate/test/mutation-expr-s04.test.ts` line 8 (`spawn` → `start`) plus the implementer handoff. Whole branch diff: the test file and this task file, inside `touches`; `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty; `git diff main...HEAD -- 'stryker.config.*' packages/translate/src` → 0 bytes. `grep -nE 'spawn|child_process|execFile|execSync|execa'` on the test file → no match; not in SPAWNING_TESTS (correct: it spawns nothing).
+- Findings: [x] reworded line 8; [x] `npx vitest run tests/vitest-projects.test.ts` → 7 passed. Reverse probe: restoring `spawn` on line 8 → 1 failed (rule (d), names this file); restored, `git diff --quiet` → clean.
+- Cold run cited: commit **7f59c25513cf16c5e0dc9d9e2eda140d26826d14**, range 725-889, **standard 94.25, strict full-denominator 94.25** (Killed 295, Survived 17, NoCoverage 1, Ignored 0, Timeout 0, missing 0; register empty), `.tmp/cold2.json` sha256 c07181ef…. Sources at head 1507e0a0 vs the report: `expr.ts` and 132 of 133 testFiles byte-equal; `mutation-expr-s04.test.ts` differs at line 8 only (`8c8`, the comment word). Comments are not mutated and no test logic changed, so the cold run stands (mutation probes of round 1 unchanged).
+- Pre-merge gate (rebased tree = 1507e0a0): `npx vitest run packages/translate` → exit 0, 152 files, 2889 passed (load 9.2); no check-step 71-76 input changes (test-only diff); R4: no regenerated artifact listed.
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → 0 ("front hygiene: ok"); `node scripts/check-plan.mjs` → 0 (645 valid, stale-tracker warning only, by design on a branch).
+- Not a solo exception (normal priority, no §7 (a)/(b) path, not an exit task): full gate left to the merge train (§9.1); `pnpm check` acceptance line ticked by the train.
+- Verdict: approved (train).
+train: ready
