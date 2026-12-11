@@ -17,6 +17,7 @@ touches:
   - "packages/front/test/fixtures/destructuring-declarations/**"
   - "packages/front/test/lower-stmt.test.ts"
   - "packages/front/test/lower-expr.test.ts"
+  - "packages/front/test/internal-error-sweep.test.ts"
   - "packages/translate/test/destructuring-declarations.test.ts"
   - "packages/translate/test/fixtures/destructuring-declarations/**"
   - "spec/components/008-tsl-diagnostics.md"

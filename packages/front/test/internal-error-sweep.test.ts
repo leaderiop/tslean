@@ -97,7 +97,7 @@ interface Kind {
   readonly callee: (a: ArgKind) => string
   /** The declaration of the callee itself adds `undefined` (an optional property: `exactOptionalPropertyTypes` keeps it distinct). */
   readonly declaresUndef?: boolean
-  /** The refusal of the callee's declaration (a destructuring) comes before any the expression gets. */
+  /** The refusal of the callee's declaration, which comes before any the expression gets (a destructuring was one until T-P6-19 lowered it). */
   readonly declarationRefusal?: string
   /** The callee type picks up `undefined` on the way in (an index read under `noUncheckedIndexedAccess`, `Map#get`, `find`). */
   readonly addsUndef: boolean
@@ -120,7 +120,7 @@ const KINDS: readonly Kind[] = [
   { name: "local of Array#find", sig: (ct) => `gs: ReadonlyArray<${ct}>`, prelude: () => "const g = gs.find(() => n > 0)", callee: same("g"), addsUndef: true },
   { name: "local of a property read", sig: (ct) => `o: { readonly g: ${ct} }`, prelude: () => "const g = o.g", callee: same("g"), addsUndef: false },
   { name: "local of an optional property read", sig: (ct) => `o: { readonly g?: ${ct} }`, prelude: () => "const g = o.g", callee: same("g"), addsUndef: true, declaresUndef: true },
-  { name: "local of a destructuring", sig: (ct) => `o: { readonly g: ${ct} }`, prelude: () => "const { g } = o", callee: same("g"), addsUndef: false, declarationRefusal: "TSL-E230" },
+  { name: "local of a destructuring", sig: (ct) => `o: { readonly g: ${ct} }`, prelude: () => "const { g } = o", callee: same("g"), addsUndef: false },
   { name: "local of a call result", sig: (ct) => `mk: () => ${ct}`, prelude: () => "const g = mk()", callee: same("g"), addsUndef: false },
   { name: "reassigned let", sig: (ct) => `gs: ReadonlyArray<${ct}>`, prelude: () => "let g = gs[0]\n  g = gs[1]", callee: same("g"), addsUndef: true },
   {
