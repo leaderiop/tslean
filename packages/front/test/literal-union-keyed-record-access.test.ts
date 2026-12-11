@@ -55,7 +55,7 @@ function arms(expr: TsirExpr): (readonly [string | number, string])[] {
 describe("a literal-union-keyed read of a `const` object literal lowers to a match on the key (T-P6-23)", () => {
   it("every accepted declaration, and the tables it reads, extract", async () => {
     const { status } = await extracted(DIR)
-    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf"]) {
+    for (const name of ["opMap", "holds", "weights", "weightOf", "weightOfSubset", "mixed", "mixedOf", "numeric", "nameOf", "localTable", "localOps", "single", "constantKey", "reversed", "reversedOf", "byStringEnum"]) {
       expect(status(name), name).toEqual(["extracted", []])
     }
   })
@@ -66,6 +66,10 @@ describe("a literal-union-keyed read of a `const` object literal lowers to a mat
     // only the members of the key type, in the literal's order (not the union's: `AB` is spelled "a" | "b" before the literal)
     expect(arms(returned(mod, "weightOfSubset"))).toEqual([["low", "low"], ["else", "high"]])
     expect(arms(returned(mod, "reversedOf"))).toEqual([["b", "b"], ["else", "a"]])
+    // a string-enum key: its members' values, tested against the enum-typed key
+    const byEnum = returned(mod, "byStringEnum") as Extract<TsirExpr, { k: "cond" }>
+    expect(arms(byEnum)).toEqual([["on", "on"], ["else", "off"]])
+    expect(byEnum.test).toMatchObject({ k: "eq", l: { k: "var", ref: "l:mode", type: { k: "ref" } }, r: { k: "lit", value: "on" } })
     const holds = returned(mod, "holds")
     expect(holds).toMatchObject({ k: "libCall", model: "lib:es/Array#prototype.includes" })
     const receiver = (holds as Extract<TsirExpr, { k: "libCall" }>).receiver!

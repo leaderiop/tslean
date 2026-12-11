@@ -638,7 +638,8 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
   arms.sort((a, b) => ownKeys.indexOf(a.field.name) - ownKeys.indexOf(b.field.name))
   const read = (field: TsirField): TsirExpr => ({ k: "field", obj, name: field.name, optionalChain, type: field.type, span })
   const last = arms[arms.length - 1]!
-  // Each test is the comparison `k === m` lowers to (`lowerBinary`): `num` equality on numbers, strict `eq` otherwise.
+  // Each test is the comparison `k === m` lowers to (`lowerBinary`): `num` equality on numbers, strict `eq` otherwise (a
+  // string-literal key is an enum of its literals, a literal or a `str`, all primitive identity types).
   const numeric = arms.every((arm) => typeof arm.value === "number")
   if (numeric ? !isNumType(key.type) : arms.some((arm) => typeof arm.value !== "string")) {
     return refuse("a key type that mixes string and number literals")
@@ -649,11 +650,7 @@ function literalUnionKeyedRead(ctx: LowerContext, node: Node, obj: TsirExpr, rec
       ? { k: "num", op: "eq", args: [key, lit], type: { k: "bool" }, span }
       : { k: "eq", strict: true, negate: false, l: key, r: lit, type: { k: "bool" }, span }
   }
-  if (!numeric) {
-    const identity = checkIdentityEquality(key.type, { k: "str" }, { isEnumDecl: (decl) => primitiveDeclaration(ctx, decl) })
-    if (!identity.ok) return refuse(`a key the match cannot compare: ${identity.reason}`)
-  }
-  let out: TsirExpr = arms.length === 1 ? { ...read(last.field), type } : read(last.field)
+  let out: TsirExpr = read(last.field)
   for (const { field, value } of arms.slice(0, -1).reverse()) out = { k: "cond", test: test(value), then: read(field), else: out, type, span }
   return out
 }

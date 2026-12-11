@@ -44,3 +44,14 @@ export function describe(key: "count" | "label"): string {
   const value = mixed[key]
   return typeof value === "number" ? `n:${value}` : `s:${value}`
 }
+
+export enum Mode {
+  On = "on",
+  Off = "off",
+}
+
+/** A string-enum key: the members' values are the table's keys. */
+export function byMode(mode: Mode): number {
+  const table = { on: 1, off: 0 }
+  return table[mode] * 3
+}

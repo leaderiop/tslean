@@ -68,3 +68,14 @@ const reversed = { b: "bee", a: "ay" }
 export function reversedOf(key: AB): string {
   return reversed[key]
 }
+
+// A string-enum key: its members' values are the literal's keys.
+export enum Mode {
+  On = "on",
+  Off = "off",
+}
+
+export function byStringEnum(mode: Mode): number {
+  const table = { on: 1, off: 0 }
+  return table[mode]
+}

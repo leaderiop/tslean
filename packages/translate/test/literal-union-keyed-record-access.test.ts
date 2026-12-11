@@ -12,7 +12,8 @@ import { HEADER, REPO, lean, moduleText } from "./support/lean-probe.ts"
 /** T-P6-23: a read `rec[k]` of a `const` object literal whose key type is a union of its own keys lowers to a match on
  * `k` (`k === m₁ ? rec.m₁ : … rec.mₙ`). Each row runs the fixture function in a FRESH Node import and turns the answer
  * into a `#guard` on the emitted Lean, in the real Lean compiler: compare-versions' `operatorResMap[operator]` for
- * every operator, a numeric-keyed table, a local table, and arms of different types joined into `number | string`. */
+ * every operator, a numeric-keyed table, a local table, a string-enum key (its members' values; the model carries a string
+ * enum as its string), and arms of different types joined into `number | string`. */
 
 const REL = "packages/translate/test/fixtures/literal-union-keyed-record-access/input.ts"
 const namespacePrefix = (path: string): string => prefixUnder(path, DEFAULT_LEAN_ROOT)
@@ -43,6 +44,8 @@ const ROWS: readonly Row[] = [
   { fn: "localTable", args: ["no"], node: 1 },
   { fn: "describe", args: ["count"], node: "n:7" },
   { fn: "describe", args: ["label"], node: "s:seven" },
+  { fn: "byMode", args: ["on"], node: 3 },
+  { fn: "byMode", args: ["off"], node: 0 },
 ]
 
 /** A JS value as a Lean term of the model (integers only here). */
@@ -69,7 +72,7 @@ async function fixture(): Promise<{ readonly mod: TsirModule; readonly generic: 
 describe("a literal-union-keyed read of a `const` object literal in the real Lean compiler against fresh Node runs (T-P6-23)", () => {
   it("every read is a match (a `cond` chain on the key), never an index read", async () => {
     const { mod } = await fixture()
-    for (const name of ["holds", "weightOf", "weightOfSubset", "nameOf", "localTable", "describe"]) {
+    for (const name of ["holds", "weightOf", "weightOfSubset", "nameOf", "localTable", "describe", "byMode"]) {
       const kinds: string[] = []
       walkStmts(mod.functions.find((f) => f.name === name)!.body, { expr: (e: TsirExpr) => { kinds.push(e.k) } })
       expect(kinds, name).toContain("cond")
