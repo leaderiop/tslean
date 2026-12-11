@@ -3,7 +3,7 @@ id: T-P6-30
 title: "Unary `+` on a `string` (and on `number`) lowers to the ToNumber model shared with `Number(x)` instead of TSL-E214"
 phase: P6
 lane: front
-status: review
+status: in-progress
 owner: wf43-impl-T-P6-30
 claimed_at: 2026-12-11T09:12:31Z
 size: S
@@ -36,7 +36,7 @@ ccr: CCR-EL-291
 
 # T-P6-30 — Unary `+` on string and number
 
-> **Status:** `review` · **Size:** S · **Lane:** front · **Priority:** normal
+> **Status:** `in-progress` · **Size:** S · **Lane:** front · **Priority:** normal
 > **Depends on:** [T-P6-18](T-P6-18-es-global-functions.md) (it defines the ToNumber model of `Number(x)` on a primitive; this task reuses it, one construct, one model)
 > **Filed by:** wf17-plan-H14 (H-14 plan change 11), from the panel's extraction of `@std/semver` (D-13 §5): `TSL-E214` on unary `+` (SyntaxKind 39 in the pinned checker), 9 declarations.
 > **Unblocks:** [T-P6-EXIT](T-P6-EXIT-p6-exit.md)
@@ -114,3 +114,20 @@ ccr: CCR-EL-291
   - `stmt.ts`: message text only, no guard changed.
 - Diff inside touches: `git diff --stat main...HEAD` → only touches paths, plus the `SPAWNING_TESTS` membership line in `vitest.config.ts` (§8 exemption); no tracker edit on the branch.
 - Open: none. TSL-C3 does not move from this task alone: the 9 declarations now stop at `parsePrerelease` (`TSL-E213`) and the object-literal mapping (`TSL-E214`).
+
+### 2026-12-11T11:20Z · wf43-rev-T-P6-30 · review → in-progress (changes requested)
+- Reviewed head 4464a463 (already on main 8d5300d3, no rebase needed). Diff read against Deliverables / Out of scope / Pitfalls / Instructions; tracker diff on the branch empty; diff inside touches plus the `SPAWNING_TESTS` membership line (§8). Deviations judged: 1 (boolean / string enum admitted) accepted: Instruction 2's "unless the same model already covers it" holds, the `globalThis.Number` form and `FACADE` row already cover both; 2 (touches amended) accepted: no claimed / in-progress / review task touches those paths (only T-P2-115, T-P2-92 active, disjoint); `+1 === 1` makes `case +1:` an exact label; 3 accepted (membership only); 4 noted.
+- Acceptance re-run (reviewer): `npx vitest run packages/front/test/unary-plus.test.ts packages/translate/test/unary-plus.test.ts packages/front/test/switch-negative-label.test.ts packages/front/test/numeric-literal-range.test.ts tests/vitest-projects.test.ts` → 5 files, 39 passed; `node scripts/tsl-census.mjs --corpus generality --check` → 0 (TSL-C3 51/524 unchanged; the 9 `parse_range.ts` moves match the report diff: E214 "unsupported unary operator" 9 → gone, E217 21 → 28, E214 object literal 2 → 4); `check-registries && check-links && check-ccr` → 0 (287 registered, 287 cited).
+- Cheap gates: `pnpm typecheck:packages` → 0; `node scripts/check-front-hygiene.mjs` → ok; `node scripts/check-plan.mjs` → 0 (stale-tracker warning, by design on a branch).
+- Throwaway probes at the interface (scratch fixture, deleted): numeric / mixed enum → mapper `TSL-E114`; `+null`, `+undefined`, `+f` (function), `+t` (tuple), `+m` (Map), `+s` with `s: string | null` → `TSL-E214`; `` `a${string}` `` → `TSL-E110`; symbol → `TSL-E102`; `1 | 2` → the operand; `"1" | "2"` → Number libCall on the literal-union enum; `+true`, `+(+s)`, `-+s`, `+(n)`, alias of string → as expected. All sound.
+- Reviewer mutations (independent; run against front unary-plus, switch-negative-label, numeric-literal-range and translate unary-plus):
+  - R1 refusal code `TSL-E214` → `TSL-E212` → killed (unary-plus "any other operand…", "a bigint operand…")
+  - R2 `+s` on a string returns the operand (no ToNumber) → killed (5 tests, front and translate)
+  - R3 libCall model `Number` → `String` → killed (3 tests)
+  - R4 drop `if (isDiagnostic(operand)) return operand` in `lowerPrefixUnary` → **SURVIVED**
+  - R5 (test) front fixture `plusString` → `parseFloat(s)` → killed (Node grid + libCall rows)
+  - R6 (test) translate fixture `majorPlusMinor` → `+g.major + +g.major` → killed (real-Lean grid test)
+- Findings (fix, then re-request review):
+  - [ ] **F1 — the operand-refusal guard has no test (R4 survives, and it is observable).** Without `if (isDiagnostic(operand)) return operand` in the `PlusToken` branch of `lowerPrefixUnary` (`packages/front/src/lower/expr.ts`), every `+e` whose operand is itself refused crashes the lowering: `+~n`, `+/a/.source`, `+(delete o.a)` become `TSL-E241` "The lowering failed on this declaration: … Cannot read properties of undefined (reading 'code')" at the declaration, instead of the operand's own refusal (`TSL-E214` "bitwise not" at 1:48, `TSL-E208` at 2:38, `TSL-E214` SyntaxKind 221 at 3:54, as on the branch). Add a fixture row (e.g. `export const plusBitNot = (n: number): number => +~n` and one with a different code, e.g. a regex literal operand) to `packages/front/test/fixtures/unary-plus/input.ts` and assert in `unary-plus.test.ts` that each is refused with the operand's own code, located at the operand, reported once, and not `TSL-E241`. Re-run the R4 mutation and record its killing test (§7 implementer mutations).
+  - [ ] Re-run the pre-review gate for `packages/front` after the fixture change (and `71-census-freshness` / `88` are unaffected, but state it).
+- Not run: the pre-merge gate (§9 step 5), since the outcome is changes requested.
