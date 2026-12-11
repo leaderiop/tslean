@@ -3,9 +3,9 @@ id: T-P2-97
 title: "Incremental exactness wrapper: AST strict-inside-test-body reuse rule, sidecar and seed pruning"
 phase: P2
 lane: process
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf45-impl-T-P2-97
+claimed_at: "2026-12-11T11:14:06Z"
 size: M
 priority: normal
 depends_on: [T-P2-96]
