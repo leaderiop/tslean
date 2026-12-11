@@ -105,3 +105,38 @@ ccr: CCR-EL-292
   3. No `fixtures/README.md` provenance row: package-test fixtures (`packages/*/test/fixtures/**`) have none (array-sort has none either).
 - Open: none.
 - Next: reviewer re-runs the deliverable commands; §9 step 5 / train full gate ticks the `pnpm check` line.
+
+### 2026-12-11T11:26Z · wf43-rev-T-P2-53 · review → review (approved (train))
+- Verdict: approved (train). Merge train §9.1 named by this wave; not a solo exception (no §7 (a)/(b) diff: `vitest.config.ts` hunk is one `SPAWNING_TESTS` entry; not an exit task; `normal` priority).
+- Step 1 (diff): against Deliverables, Pitfalls and §7. `git diff --name-only main...HEAD -- .plan/TRACKER.md .tasks/TRACKER.md` → empty. Every changed path is in touches (plus the `SPAWNING_TESTS` membership hunk, §8). `toSorted` rows on `Array` and `ReadonlyArray` with sort's element and comparator rules; `TsLean.Array.toSorted` is the exact Lean row (`sort` is defined as `toSorted`, lean/TsLean/Array.lean:547-563). `enumerates` is true only for TSIR `enum` declarations, which the front creates only for string-literal unions and string-only `enum`s (packages/front/src/types.ts:1714-1733, 2885-2901; numeric/mixed enums are refused), so mapping them to `sortDefaultStr` is sound; the Lean carrier holds the enum VALUES (the `Color` rows check "Green" < "blue" < "red" against Node).
+  - Deviation 1 (touches rewritten to the post-BLT homes, §6.3): accepted; `packages/front/src/registry/es.ts` no longer exists (registry dir holds effect.ts only), and the new touches are disjoint from the active tasks T-P2-97/98/99.
+  - Deviation 2 (comparator-less rule widened to string-carried enum declarations, `sort` too): accepted; this is deliverable 3's "resolve it" for the case that actually stayed external, Node-checked, and refs without declarations stay unmodelled (builtins-forms resolver test).
+  - Deviation 3 (plan commit 5224d14f: T-BLT-EXIT depends_on += T-P2-53, V10): accepted; matches the T-P6-18 precedent; check-plan exits 0.
+  - Deviation 4 (no fixtures/README.md row): accepted; no `packages/translate/test/fixtures/**` has a row (0 matches), array-sort included.
+  - Deviation 5 (no Acceptance section; deliverables ticked): accepted.
+  - Nit (non-blocking): EL-COMP-014 §6.3 "Everything else" for `sort`/`toSorted` lists number/boolean literal types but not a single string-literal element type (`lit`), which `defaultSortKind` also leaves external (conservative, tested: `defaultSortKind({k:"lit",value:"a"})` undefined).
+- Step 2 (acceptance, re-run on the branch rebased onto main a9e027a0, head 1b1a90e1 before this entry):
+  - `npx vitest run packages/translate/test/array-to-sorted.test.ts packages/tsir/test/builtins-forms.test.ts packages/tsir/test/builtins-flow-facts.test.ts tests/vitest-projects.test.ts` → exit 0, 4 files, 70 passed
+  - red on main: `packages/tsir/src` + `packages/translate/src` checked out from main → array-to-sorted.test.ts 3 failed / 2 passed (both Lean tests and the reference-run test); restored
+  - `node spec/scripts/check-registries.mjs && node spec/scripts/check-links.mjs && node spec/scripts/check-ccr.mjs` → exit 0 (288 registered, 288 cited)
+- Step 3 (reviewer mutations, independent; each applied, tests array-to-sorted + builtins-forms + mutation-forms + array-sort, restored):
+  - R1 `defaultSortKind` enum → "num" → KILLED (array-to-sorted Lean rows, enum test; builtins-forms resolver test)
+  - R2 enum branch on `declares` instead of `enumerates` (records/unions as strings) → KILLED (array-to-sorted shapes stay external)
+  - R3 facade `sortDefault` emitted non-monadic → KILLED (array-sort, array-to-sorted)
+  - R4 `toSorted` row without the default form → KILLED (array-to-sorted, builtins-forms)
+  - R5 model-run comparator `toSorted` answers only empty lists (`< 1`) → KILLED (array-to-sorted reference run)
+  - R6 `toSorted` row lists `Array.sort:default` instead of its own default form → KILLED (array-to-sorted, builtins-forms incl. unreachable-form check)
+  - R7 (test) enum expected values reversed → KILLED (the Lean guards are really evaluated)
+  - R8 (test) faulty comparator rows expected to answer → KILLED
+  - survivors: none
+- Step 4 (cheap gates, rebased tree): `pnpm typecheck:packages` → exit 0; `node scripts/check-front-hygiene.mjs` → exit 0 (front hygiene: ok); `node scripts/check-plan.mjs` → exit 0, 645 tasks valid (2 warnings: stale trackers, by design on a branch).
+- Step 5 (pre-merge gate, rebased tree, load 1.1–6.0):
+  - `npx vitest run packages/tsir` → exit 0, 31 files, 1941 passed
+  - `npx vitest run packages/translate` → exit 0, 164 files, 3127 passed
+  - `npx vitest run packages/front` → exit 0, 124 files, 7790 passed (not touched; lowering outcomes change)
+  - `TSL_PARTIAL_OK=1 node scripts/run-check.mjs --step <s>`, one at a time → all exit 0: 12-fixture-types, 71-census-freshness, 71-tsir-determinism, 72-tsir-goldens, 73-assumptions, 74-corpus-lean, 75-lake-corpus, 83-builtin-ids, 88-census-generality-fresh
+  - R4: the task lists no D-11 regenerated artifact (the catalogue golden is a test golden, checked by the tsir suite); steps 72/74/88 green → TSIR goldens, Lean corpus and generality census unchanged, so the digest inputs are unchanged; nothing regenerated.
+- Full gate: not run by the reviewer (merge train §9.1); the `pnpm check` deliverable line is ticked by the train.
+- Baseline-only: n/a (no full check run).
+- Flakes: none.
+train: ready
