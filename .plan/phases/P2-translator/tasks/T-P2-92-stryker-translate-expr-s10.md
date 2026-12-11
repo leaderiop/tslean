@@ -3,9 +3,9 @@ id: T-P2-92
 title: "Translate Stryker raise, expr.ts slice s10: `emitOptionalChainCall` to the end of the file ≥ 80 (strict full-denominator, cold run)"
 phase: P2
 lane: translate
-status: todo
-owner: null
-claimed_at: null
+status: claimed
+owner: wf44-impl-T-P2-92
+claimed_at: 2026-12-11T06:20:57Z
 size: M
 priority: normal
 depends_on: [T-P2-72, T-P2-95]
