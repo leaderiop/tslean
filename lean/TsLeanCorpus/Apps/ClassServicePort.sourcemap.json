@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_DirectoryShape",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 898,
@@ -18,15 +18,21 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_ServicesQadi_Directoryᵤ002D4831b4de3c9d",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 30,
+        "end": 1077,
+        "file": "apps/class-service-port.ts",
+        "line": 26,
+        "start": 1025
+      },
       "tsirId": "t:apps/class-service-port.ts#ServicesQadi_Directory-4831b4de3c9d"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ClassServicePort.Record_User",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 796,

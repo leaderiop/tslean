@@ -4,8 +4,14 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SchemaAliasWidening.Enum_EnumDenyOverridesFirstApplicablePermitOverrides",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1957,
+        "file": "apps/schema-alias-widening.ts",
+        "line": 34,
+        "start": 1912
+      },
       "tsirId": "t:apps/schema-alias-widening.ts#EnumDenyOverridesFirstApplicablePermitOverrides"
     }
   ],

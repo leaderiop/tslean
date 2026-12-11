@@ -4,23 +4,35 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Enum_EnumAnyResource",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3453,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 75,
+        "start": 3326
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#EnumAnyResource"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Enum_EnumApprovedAuthoredWitnessed",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 3324,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 73,
+        "start": 3256
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#EnumApprovedAuthoredWitnessed"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_CustomPolicy",
       "leanLine": 27,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 4111,
@@ -34,7 +46,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_DepthOption",
       "leanLine": 17,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 2323,
@@ -48,7 +60,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_FieldOptions",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 2102,
@@ -62,47 +74,77 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_MergedDepthFieldsᵤ002D49419af40a50",
       "leanLine": 33,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 2575,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 56,
+        "start": 2560
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#MergedDepthFields-49419af40a50"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordDepthᵤ002Decd88799b936",
       "leanLine": 29,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 90,
+        "end": 2423,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 51,
+        "start": 2414
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#RecordDepth-ecd88799b936"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RecordFieldsᵤ002Df15a707a244b",
       "leanLine": 31,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 2545,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 54,
+        "start": 2535
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Record_tagFieldsMeaningScopeSignerRoleᵤ002Dcc054b5f2128",
       "leanLine": 35,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 24,
+        "end": 3957,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 91,
+        "start": 3763
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#Record_tagFieldsMeaningScopeSignerRole-cc054b5f2128"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_Recordᵤ002D2d9b305be449",
       "leanLine": 25,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 4111,
+        "file": "apps/policy-relationship-signature.ts",
+        "line": 99,
+        "start": 3960
+      },
       "tsirId": "t:apps/policy-relationship-signature.ts#Record-2d9b305be449"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_RelationshipPolicy",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 2263,
@@ -116,7 +158,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignatureOptions",
       "leanLine": 21,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 3453,
@@ -130,7 +172,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyRelationshipSignature.Record_SignaturePolicy",
       "leanLine": 23,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 3640,

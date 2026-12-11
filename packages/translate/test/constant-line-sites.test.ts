@@ -45,7 +45,7 @@ describe("leanLine after a multi-line constant (T-OUT-12)", () => {
 
   it("the source map round-trips: each entry's line declares it, and the spans name the declaration", async () => {
     const { translation, mod, identity, text } = await run()
-    const map = buildSourceMap(translation, mod.path, { refused: [], typeSpans: [] })
+    const map = buildSourceMap(translation, mod.path, { refused: [] })
     expect(map.entries.length).toBe(9)
     const source = readFileSync(join(REPO, DIR, "input.ts"), "utf8")
     const readSource = (file: string) => (file === mod.path ? source : undefined)

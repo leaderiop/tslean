@@ -64,8 +64,8 @@ interface OutcomeBase {
   readonly kind: "function" | "constant" | "type"
   /** 1-based line in the module's file: the declaration, or (refused) its refusal comment. */
   readonly leanLine: number
-  /** Functions and constants: the declaration's own TSIR span, UTF-16 offsets, as the TSIR declares it (source maps read
-   * it here). Absent for a type: TSIR type declarations carry none; the statement span is a front-end fact. */
+  /** The declaration's own TSIR span, UTF-16 offsets, as the TSIR declares it (source maps read it here): always for a
+   * function or constant; for a type, its `TsirTypeDecl.span` (`tsir/0.10`, T-P0-27), absent when the TSIR has none. */
   readonly span?: SourceSpan
 }
 
@@ -273,7 +273,7 @@ export function translate(modules: readonly TsirModule[], options: TranslateOpti
     const funBase = funsAt + 2
     for (const decl of module.types) {
       const id = decl.id as string
-      const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1 }
+      const base: OutcomeBase = { id, module: module.path, kind: "type", leanLine: typeBase + types.sites.get(id)! + 1, ...(decl.span === undefined ? {} : { span: decl.span }) }
       const why = types.refused.get(id)
       declarations.set(id, why === undefined
         ? { ...base, status: "emitted", lean: lean.ref(id, decl.k), invented: [] }

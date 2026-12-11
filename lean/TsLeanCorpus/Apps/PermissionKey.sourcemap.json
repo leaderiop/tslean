@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionKey.Record_Grant",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1135,
@@ -18,7 +18,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionKey.Record_Permission",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 913,

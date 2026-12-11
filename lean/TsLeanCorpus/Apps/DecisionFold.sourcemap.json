@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.DecisionFold.Record_PNode",
       "leanLine": 10,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1347,

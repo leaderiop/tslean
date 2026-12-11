@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyTrees.Record_PChain",
       "leanLine": 10,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1079,

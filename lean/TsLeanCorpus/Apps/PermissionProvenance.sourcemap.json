@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Permission",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 5187,
@@ -18,7 +18,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_PermissionGrant",
       "leanLine": 17,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 5471,
@@ -32,7 +32,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_Role",
       "leanLine": 12,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 5332,
@@ -46,7 +46,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionProvenance.Record_WalkState",
       "leanLine": 18,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 5585,

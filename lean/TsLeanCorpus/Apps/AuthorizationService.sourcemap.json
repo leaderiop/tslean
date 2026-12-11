@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Execution",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 948,
@@ -18,7 +18,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_Grant",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 615,
@@ -32,8 +32,14 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.AuthorizationService.Record_RecordPermissionUserᵤ002Da289df7a718b",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 3,
+        "end": 1319,
+        "file": "apps/authorization-service.ts",
+        "line": 36,
+        "start": 1086
+      },
       "tsirId": "t:apps/authorization-service.ts#RecordPermissionUser-a289df7a718b"
     },
     {

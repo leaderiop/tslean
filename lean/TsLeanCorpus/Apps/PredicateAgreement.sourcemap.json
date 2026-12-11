@@ -4,31 +4,49 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.Enum_EnumEqGteLtNeq",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1275,
+        "file": "apps/predicate-agreement.ts",
+        "line": 26,
+        "start": 1224
+      },
       "tsirId": "t:apps/predicate-agreement.ts#EnumEqGteLtNeq"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.Enum_EnumGteLt",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 7,
+        "end": 2016,
+        "file": "apps/predicate-agreement.ts",
+        "line": 51,
+        "start": 2012
+      },
       "tsirId": "t:apps/predicate-agreement.ts#EnumGteLt"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.Enum_EnumGteLtNeq",
       "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 7,
+        "end": 1959,
+        "file": "apps/predicate-agreement.ts",
+        "line": 48,
+        "start": 1955
+      },
       "tsirId": "t:apps/predicate-agreement.ts#EnumGteLtNeq"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.Record_Compare",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1435,
@@ -42,7 +60,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PredicateAgreement.Record_RowFilter",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1588,

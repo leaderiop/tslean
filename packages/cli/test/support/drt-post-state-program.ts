@@ -83,7 +83,7 @@ export function appCorpus(keep: (name: string) => boolean = () => true): {
   // hand-built module's stand-ins for the rest (`contentHash`, `project`, `dependencies`, `diagnostics`) are dropped.
   const module = { assumptions: moved.assumptions, constants: moved.constants, externals: moved.externals, functions: moved.functions.filter((f) => keep(f.name)), path: moved.path, types: moved.types } as TsirModule
   const goldens = tsirGoldenFiles({ program: { modules: [module], diagnostics: [] }, outcomes: [], realmReliances: [] } as never, { prefix: CORPUS.scopePrefix, source: CORPUS.source, scope: CORPUS.scope }).files
-  const lean = leanCorpusFiles({ refused: [], typeSpans: [] }, [module], { root: CORPUS.leanRoot })
+  const lean = leanCorpusFiles({ refused: [] }, [module], { root: CORPUS.leanRoot })
   return { goldens, lean, source: readFileSync(join(FIXTURE, PATH), "utf8") }
 }
 

@@ -4,39 +4,63 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessA",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 12,
+        "end": 2568,
+        "file": "apps/field-path-shape.ts",
+        "line": 52,
+        "start": 2529
+      },
       "tsirId": "t:apps/field-path-shape.ts#EnumALessBBLessA"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBBLessAEqualIncomparable",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1290,
+        "file": "apps/field-path-shape.ts",
+        "line": 25,
+        "start": 1218
+      },
       "tsirId": "t:apps/field-path-shape.ts#EnumALessBBLessAEqualIncomparable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumALessBIncomparable",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 12,
+        "end": 2808,
+        "file": "apps/field-path-shape.ts",
+        "line": 58,
+        "start": 2744
+      },
       "tsirId": "t:apps/field-path-shape.ts#EnumALessBIncomparable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.Enum_EnumBLessAIncomparable",
       "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 12,
+        "end": 2688,
+        "file": "apps/field-path-shape.ts",
+        "line": 55,
+        "start": 2624
+      },
       "tsirId": "t:apps/field-path-shape.ts#EnumBLessAIncomparable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.FieldPathShape.Record_SpecShape",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1216,

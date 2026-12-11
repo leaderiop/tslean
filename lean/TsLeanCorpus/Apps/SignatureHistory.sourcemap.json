@@ -4,15 +4,21 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_ServicesQadi_SignatureHistoryᵤ002Dccbf1342dc46",
       "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 35,
+        "end": 1725,
+        "file": "apps/signature-history.ts",
+        "line": 40,
+        "start": 1643
+      },
       "tsirId": "t:apps/signature-history.ts#ServicesQadi_SignatureHistory-ccbf1342dc46"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureHistoryShape",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1477,
@@ -26,7 +32,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureInput",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 2078,
@@ -40,7 +46,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SignatureHistory.Record_SignatureQuery",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1289,

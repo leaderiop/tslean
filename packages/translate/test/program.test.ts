@@ -436,7 +436,7 @@ describe("T-P2-34: a refusal closes across modules and is counted", () => {
     const b = modules.find((m) => m.path === "b.ts")!
     const text = translation.files[translation.modules.get("b.ts")!.file]!
     expect(text).toContain("-- TSL-E507: function user: uses k of a.ts, which the translator refused (TSL-E500)")
-    const map = buildSourceMap(translation, b.path, { refused: [], typeSpans: [] })
+    const map = buildSourceMap(translation, b.path, { refused: [] })
     expect(map.refused).toEqual([
       expect.objectContaining({ tsirId: user.id, reporter: "translator", codes: ["TSL-E507"], message: expect.stringContaining("uses k of a.ts") }),
     ])

@@ -59,7 +59,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, "src/probe.ts"), SOURCE)
   const { program } = await extractTypeValid(join(dir, "tsconfig.json"), { repoRoot: dir })
   mod = program.modules.find((m) => m.path === "src/probe.ts") as TsirModule
-  const { files, translation } = leanCorpusTranslation({ refused: [], typeSpans: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
+  const { files, translation } = leanCorpusTranslation({ refused: [] }, [mod], { root: "TsLeanCorpus", prefix: "" })
   const maps = Object.entries(files).filter(([rel]) => rel.endsWith(".sourcemap.json")).map(([, text]) => JSON.parse(text) as ModuleSourceMap)
   const lean = (name: string): string => maps[0]!.entries.find((e) => e.tsirId === `v:src/probe.ts#${name}`)!.lean
   ctx = {

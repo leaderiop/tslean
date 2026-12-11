@@ -4,95 +4,161 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules",
       "leanLine": 86,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 7,
+        "end": 3334,
+        "file": "apps/simplify-policy.ts",
+        "line": 65,
+        "start": 3324
+      },
       "tsirId": "t:apps/simplify-policy.ts#EnumAllOfAnyOfHasPermissionHasRoleLabeledNotObligedRules"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumAllowDeny",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1951,
+        "file": "apps/simplify-policy.ts",
+        "line": 31,
+        "start": 1909
+      },
       "tsirId": "t:apps/simplify-policy.ts#EnumAllowDeny"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumDenyOverridesFirstApplicable",
       "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1908,
+        "file": "apps/simplify-policy.ts",
+        "line": 30,
+        "start": 1848
+      },
       "tsirId": "t:apps/simplify-policy.ts#EnumDenyOverridesFirstApplicable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Enum_EnumFirstIntersectionUnion",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1847,
+        "file": "apps/simplify-policy.ts",
+        "line": 29,
+        "start": 1784
+      },
       "tsirId": "t:apps/simplify-policy.ts#EnumFirstIntersectionUnion"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAllOf",
       "leanLine": 21,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2322,
+        "file": "apps/simplify-policy.ts",
+        "line": 41,
+        "start": 2192
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyAllOf"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyAnyOf",
       "leanLine": 24,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2457,
+        "file": "apps/simplify-policy.ts",
+        "line": 46,
+        "start": 2327
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyAnyOf"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasPermission",
       "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2130,
+        "file": "apps/simplify-policy.ts",
+        "line": 39,
+        "start": 2072
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyHasPermission"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyHasRole",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2187,
+        "file": "apps/simplify-policy.ts",
+        "line": 40,
+        "start": 2135
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyHasRole"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyLabeled",
       "leanLine": 35,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2785,
+        "file": "apps/simplify-policy.ts",
+        "line": 54,
+        "start": 2708
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyLabeled"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyNot",
       "leanLine": 30,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2616,
+        "file": "apps/simplify-policy.ts",
+        "line": 52,
+        "start": 2567
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyNot"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyObliged",
       "leanLine": 32,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2703,
+        "file": "apps/simplify-policy.ts",
+        "line": 53,
+        "start": 2621
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyObliged"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRule",
       "leanLine": 48,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 2045,
@@ -106,15 +172,21 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Record_PolicyRules",
       "leanLine": 27,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 2562,
+        "file": "apps/simplify-policy.ts",
+        "line": 51,
+        "start": 2462
+      },
       "tsirId": "t:apps/simplify-policy.ts#PolicyRules"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SimplifyPolicy.Union_Policy",
       "leanLine": 39,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 2786,

@@ -33,7 +33,7 @@ const entry = (lean: string, kind: SourceMapEntry["kind"], tsirId: string, leanL
   tsirId,
   leanLine,
   ts,
-  spanSource: ts === null ? null : kind === "type" ? "statement" : "tsir",
+  spanSource: ts === null ? null : "tsir",
 })
 const kEntry = entry("R.M.k", "constant", "v:m.ts#k", 2, K)
 const fEntry = entry("R.M.f", "function", "v:m.ts#f", 3, F)
@@ -155,6 +155,29 @@ describe("verifySourceMap: entry problems", () => {
     const inner = spanOf("g(1", ")", MOD, own)
     expect(verify(map([{ ...gEntry, ts: inner }]), { ...ENV, readSource: () => own })).toEqual([])
     expect(verify(map([{ ...gEntry, tsirId: "v:m.ts#g.", ts: inner }]), { ...ENV, readSource: () => own })).toEqual(["R.M.g: span text does not mention `g.`"])
+  })
+
+  it("a type the source declares by name is spanned at a text naming it; a synthesized type is exempt (T-P0-27)", () => {
+    const source = "export interface Point { readonly x: number }\nexport function f(p: { readonly a: number }) { return p }\n"
+    const lean = "namespace R.M\nstructure Point where\nstructure «RecordA-1» where\nend R.M"
+    const env = { ...ENV, leanFile: lean, readSource: () => source }
+    const statement = spanOf("export interface Point", "}", MOD, source)
+    const site = spanOf("{ readonly a", "}", MOD, source)
+    const point = entry("R.M.Point", "type", "t:m.ts#Point", 2, statement)
+    const synthesized = entry("R.M.«RecordA-1»", "type", "t:m.ts#RecordA-1", 3, site)
+    expect(verify(map([point, synthesized]), env)).toEqual([])
+    // A declared type spanned elsewhere is a problem; so is a synthesized-looking name the source does declare.
+    expect(verify(map([{ ...point, ts: site }]), env)).toEqual(["R.M.Point: span text does not mention `Point`"])
+    for (const keyword of ["type", "enum", "class"]) {
+      const declares = `${source}export ${keyword} RecordA-1 {}\n`
+      expect(verify(map([synthesized]), { ...env, readSource: () => declares }), keyword).toEqual(["R.M.«RecordA-1»: span text does not mention `RecordA-1`"])
+    }
+    // A declaration of the name is the whole name after the keyword and blanks, never a longer name, a name's tail or a
+    // property access: those names are synthesized, so a site that does not spell them is fine.
+    const withAccess = `${source}const v = x.type Foo\n`
+    for (const name of ["Poin", "oint", "Foo"]) {
+      expect(verify(map([{ ...point, tsirId: `t:m.ts#${name}`, ts: site }]), { ...env, readSource: () => withAccess }), name).toEqual([])
+    }
   })
 
   it("a reverse lookup that finds a smaller span of another entry not inside this one", () => {
@@ -306,25 +329,25 @@ describe("buildSourceMap", () => {
     ({ modules: new Map(modules.map((m) => [m, {}])), declarations: new Map(outcomes.map((o) => [o.id as string, o])) }) as unknown as Translation
   const emitted = (id: string, kind: string, lean: string, leanLine: number, span?: SourceSpan, module = MOD): Outcome => ({ id, kind, module, status: "emitted", lean, leanLine, ...(span === undefined ? {} : { span }) })
   const refusedOutcome = (id: string, kind: string, leanLine: number, span?: SourceSpan): Outcome => ({ id, kind, module: MOD, status: "refused", code: "TSL-E501", detail: `no model for ${id}`, leanLine, ...(span === undefined ? {} : { span }) })
-  const NO_FRONT = { refused: [], typeSpans: [] }
+  const NO_FRONT = { refused: [] }
 
   it("maps the module's emitted outcomes, sorted by Lean name, and skips other modules", () => {
     const t = translation(
       [
         emitted("v:m.ts#z", "function", "R.M.z", 9, F),
         emitted("v:m.ts#a", "constant", "R.M.a", 2, K),
-        emitted("t:m.ts#T", "type", "R.M.Record_T", 1),
+        emitted("t:m.ts#T", "type", "R.M.Record_T", 1, K),
         emitted("v:n.ts#a", "function", "R.N.a", 1, F, "n.ts"),
         emitted("v:m.ts#m", "function", "R.M.m", 5, G),
       ],
       [MOD, "n.ts"],
     )
-    const m = buildSourceMap(t, MOD, { refused: [], typeSpans: [{ decl: "t:m.ts#T", span: K }] })
+    const m = buildSourceMap(t, MOD, NO_FRONT)
     expect(m).toEqual({
       version: "tsl-map/1",
       module: MOD,
       entries: [
-        { lean: "R.M.Record_T", kind: "type", tsirId: "t:m.ts#T", leanLine: 1, ts: K, spanSource: "statement" },
+        { lean: "R.M.Record_T", kind: "type", tsirId: "t:m.ts#T", leanLine: 1, ts: K, spanSource: "tsir" },
         { lean: "R.M.a", kind: "constant", tsirId: "v:m.ts#a", leanLine: 2, ts: K, spanSource: "tsir" },
         { lean: "R.M.m", kind: "function", tsirId: "v:m.ts#m", leanLine: 5, ts: G, spanSource: "tsir" },
         { lean: "R.M.z", kind: "function", tsirId: "v:m.ts#z", leanLine: 9, ts: F, spanSource: "tsir" },
@@ -336,19 +359,22 @@ describe("buildSourceMap", () => {
     expect(buildSourceMap(reversed, MOD, NO_FRONT).entries.map((e) => e.lean)).toEqual(["R.M.a", "R.M.m", "R.M.z"])
   })
 
-  it("a type takes its statement span by id, or null; it needs no TSIR span", () => {
-    const t = translation([emitted("t:m.ts#T", "type", "R.M.Record_T", 1), emitted("t:m.ts#U", "type", "R.M.Record_U", 2, F)])
-    const m = buildSourceMap(t, MOD, { refused: [], typeSpans: [{ decl: "t:m.ts#T", span: K }, { decl: "t:m.ts#V", span: G }] })
+  it("a type takes its outcome's TSIR span (T-P0-27), or null when its TSIR has none: no internal error", () => {
+    const t = translation([emitted("t:m.ts#T", "type", "R.M.Record_T", 1, K), emitted("t:m.ts#U", "type", "R.M.Record_U", 2)])
+    const m = buildSourceMap(t, MOD, NO_FRONT)
     expect(m.entries).toEqual([
-      { lean: "R.M.Record_T", kind: "type", tsirId: "t:m.ts#T", leanLine: 1, ts: K, spanSource: "statement" },
+      { lean: "R.M.Record_T", kind: "type", tsirId: "t:m.ts#T", leanLine: 1, ts: K, spanSource: "tsir" },
       { lean: "R.M.Record_U", kind: "type", tsirId: "t:m.ts#U", leanLine: 2, ts: null, spanSource: null },
     ])
+    // A type refused by the translator keeps its TSIR span too.
+    const refused = buildSourceMap(translation([refusedOutcome("t:m.ts#V", "type", 3, G)]), MOD, NO_FRONT)
+    expect(refused.refused).toEqual([{ tsirId: "t:m.ts#V", reporter: "translator", codes: ["TSL-E501"], ts: G, message: "no model for t:m.ts#V", leanLine: 3 }])
   })
 
   it("translator refusals carry code, detail, line and span; front refusals their codes and span (or null)", () => {
     const t = translation([refusedOutcome("v:m.ts#h", "function", 4, F), refusedOutcome("t:m.ts#T", "type", 3)])
     const codes = ["TSL-E101", "TSL-E102"]
-    const m = buildSourceMap(t, MOD, { refused: [{ decl: "v:m.ts#q", codes, span: K }, { decl: "v:m.ts#a", codes: ["TSL-E103"] }], typeSpans: [] })
+    const m = buildSourceMap(t, MOD, { refused: [{ decl: "v:m.ts#q", codes, span: K }, { decl: "v:m.ts#a", codes: ["TSL-E103"] }] })
     expect(m.entries).toEqual([])
     expect(m.refused).toEqual([
       { tsirId: "t:m.ts#T", reporter: "translator", codes: ["TSL-E501"], ts: null, message: "no model for t:m.ts#T", leanLine: 3 },
@@ -362,20 +388,20 @@ describe("buildSourceMap", () => {
 
   it("sorts refusals by id, then reporter (front first), then Lean line", () => {
     const t = translation([refusedOutcome("v:m.ts#b", "function", 7, F)])
-    const m = buildSourceMap(t, MOD, { refused: [{ decl: "v:m.ts#b", codes: ["TSL-E101"], span: K }, { decl: "v:m.ts#a", codes: ["TSL-E102"], span: K }], typeSpans: [] })
+    const m = buildSourceMap(t, MOD, { refused: [{ decl: "v:m.ts#b", codes: ["TSL-E101"], span: K }, { decl: "v:m.ts#a", codes: ["TSL-E102"], span: K }] })
     expect(m.refused.map((r) => [r.tsirId, r.reporter])).toEqual([["v:m.ts#a", "front"], ["v:m.ts#b", "front"], ["v:m.ts#b", "translator"]])
     const twice = translation([refusedOutcome("v:m.ts#b", "function", 7, F)])
-    const after = buildSourceMap(twice, MOD, { refused: [{ decl: "v:m.ts#c", codes: ["TSL-E101"] }], typeSpans: [] })
+    const after = buildSourceMap(twice, MOD, { refused: [{ decl: "v:m.ts#c", codes: ["TSL-E101"] }] })
     expect(after.refused.map((r) => r.tsirId)).toEqual(["v:m.ts#b", "v:m.ts#c"])
   })
 
   it("the sort is stable: two front rows of one declaration keep their manifest order", () => {
-    const m = buildSourceMap(translation([]), MOD, { refused: [{ decl: "v:m.ts#a", codes: ["TSL-E101"] }, { decl: "v:m.ts#a", codes: ["TSL-E102"] }, { decl: "v:m.ts#a", codes: ["TSL-E103"] }], typeSpans: [] })
+    const m = buildSourceMap(translation([]), MOD, { refused: [{ decl: "v:m.ts#a", codes: ["TSL-E101"] }, { decl: "v:m.ts#a", codes: ["TSL-E102"] }, { decl: "v:m.ts#a", codes: ["TSL-E103"] }] })
     expect(m.refused.map((r) => r.codes[0])).toEqual(["TSL-E101", "TSL-E102", "TSL-E103"])
   })
 
   it("the sort's id key is followed by a separator below every character, so `a` sorts before `a-b`", () => {
-    const m = buildSourceMap(translation([]), MOD, { refused: [{ decl: "v:m.ts#a!", codes: ["TSL-E101"] }, { decl: "v:m.ts#a", codes: ["TSL-E101"] }], typeSpans: [] })
+    const m = buildSourceMap(translation([]), MOD, { refused: [{ decl: "v:m.ts#a!", codes: ["TSL-E101"] }, { decl: "v:m.ts#a", codes: ["TSL-E101"] }] })
     expect(m.refused.map((r) => r.tsirId)).toEqual(["v:m.ts#a", "v:m.ts#a!"])
   })
 

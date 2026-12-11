@@ -34,7 +34,7 @@ const ret = (value: unknown) => ({ k: "return", value }) as never
 /** `twice` is emitted; `broken` calls a library function the translator has no model of, so it is refused. */
 const mini: TsirModule = {
   ...moduleOf("apps/mini.ts", {
-    types: [{ k: "record", id: "t:apps/mini.ts#Point", name: "Point", fields: [], exact: true }] as never,
+    types: [{ k: "record", id: "t:apps/mini.ts#Point", name: "Point", fields: [], exact: true, span: typeSpan }] as never,
     functions: [
       { ...functionOf("apps/mini.ts", "twice", { params: { x: NUM }, result: NUM, body: [ret({ k: "num", op: "mul", args: [{ k: "var", ref: "l:x", type: NUM, span: SP }, lit(2)], type: NUM, span: SP })] }), span: fnSpan },
       { ...functionOf("apps/mini.ts", "broken", { result: NUM, body: [ret({ k: "libCall", model: "lib:es/Math#nope", form: null, receiver: null, args: [], type: NUM, span: SP })] }), span: brokenSpan },
@@ -43,7 +43,7 @@ const mini: TsirModule = {
   }),
 }
 const translation: Translation = translate([mini])
-const FRONT = { refused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }], typeSpans: [{ decl: "t:apps/mini.ts#Point", span: typeSpan }] }
+const FRONT = { refused: [{ decl: "v:apps/mini.ts#nope", codes: ["TSL-E101"], span: fnSpan }] }
 const ns = `TsLeanCorpus.Apps.Mini`
 const leanText = translation.files[translation.modules.get("apps/mini.ts")!.file]!
 const env = { prefix: translation.modules.get("apps/mini.ts")!.lean, leanFile: leanText, readSource: (f: string) => (f === "apps/mini.ts" ? SOURCE : undefined) }
@@ -62,8 +62,8 @@ describe("buildSourceMap", () => {
     expect(leanText.split("\n")[map.entries.find((e) => e.lean === `${ns}.twice`)!.leanLine - 1]).toMatch(/^def twice /)
   })
 
-  it("a type takes the front end's statement span, a function or constant the TSIR span", () => {
-    expect(map.entries.map((e) => [e.kind, e.spanSource])).toEqual([["type", "statement"], ["constant", "tsir"], ["function", "tsir"]])
+  it("every declaration takes its TSIR span, a type's included (tsir/0.10, T-P0-27)", () => {
+    expect(map.entries.map((e) => [e.kind, e.spanSource])).toEqual([["type", "tsir"], ["constant", "tsir"], ["function", "tsir"]])
     expect(map.entries.find((e) => e.kind === "type")!.ts).toBe(typeSpan)
   })
 
@@ -81,8 +81,9 @@ describe("buildSourceMap", () => {
     expect(leanText.split("\n")[refusal.leanLine! - 1]).toContain(refusal.codes[0])
   })
 
-  it("a type without a statement span maps with ts null, not silently absent", () => {
-    const bare = buildSourceMap(translation, "apps/mini.ts", { ...FRONT, typeSpans: [] })
+  it("a type whose TSIR has no span (an older spelling) maps with ts null, not silently absent", () => {
+    const spanless: TsirModule = { ...mini, types: mini.types.map(({ span: _span, ...decl }) => decl as never) }
+    const bare = buildSourceMap(translate([spanless]), "apps/mini.ts", FRONT)
     const entry = bare.entries.find((e) => e.kind === "type")
     expect(entry?.ts).toBeNull()
     expect(entry?.spanSource).toBeNull()
@@ -90,16 +91,17 @@ describe("buildSourceMap", () => {
   })
 
   it("is deterministic and canonical", () => {
-    const again = renderSourceMap(buildSourceMap(translate([mini]), "apps/mini.ts", { refused: [...FRONT.refused], typeSpans: [...FRONT.typeSpans] }))
+    const again = renderSourceMap(buildSourceMap(translate([mini]), "apps/mini.ts", { refused: [...FRONT.refused] }))
     expect(again).toBe(renderSourceMap(map))
     expect(again.endsWith("}\n")).toBe(true)
   })
 
-  it("a function's and a constant's TSIR span is on its outcome (emitted or refused); a type's is not", () => {
+  it("a function's, a constant's and a type's TSIR span is on its outcome (emitted or refused)", () => {
     expect(translation.declarations.get("v:apps/mini.ts#twice")?.span).toBe(fnSpan)
     expect(translation.declarations.get("v:apps/mini.ts#broken")).toMatchObject({ status: "refused", span: brokenSpan })
     expect(translation.declarations.get("v:apps/mini.ts#limit")?.span).toBe(constSpan)
-    expect(translation.declarations.get("t:apps/mini.ts#Point")?.span).toBeUndefined()
+    expect(translation.declarations.get("t:apps/mini.ts#Point")?.span).toBe(typeSpan)
+    expect(translate([{ ...mini, types: mini.types.map(({ span: _span, ...decl }) => decl as never) }]).declarations.get("t:apps/mini.ts#Point")).not.toHaveProperty("span")
     expect(map.entries.find((e) => e.tsirId === "v:apps/mini.ts#twice")).toMatchObject({ ts: fnSpan, spanSource: "tsir" })
     expect(map.refused.find((r) => r.reporter === "translator")).toMatchObject({ tsirId: "v:apps/mini.ts#broken", ts: brokenSpan })
   })
@@ -191,7 +193,7 @@ describe("corpus source maps (50 modules)", () => {
   const modules = golden.modules.filter((m) => m.path.startsWith("apps/"))
   const corpus = translate(modules, { root: "TsLeanCorpus" })
   const ofModule = (path: string) => (row: { decl: string }) => idModule(row.decl) === path
-  const built = (path: string) => buildSourceMap(corpus, path, { refused: golden.manifest.refused.filter(ofModule(path)), typeSpans: golden.manifest.typeSpans.filter(ofModule(path)) })
+  const built = (path: string) => buildSourceMap(corpus, path, { refused: golden.manifest.refused.filter(ofModule(path)) })
   const committedOf = (path: string) => {
     const identity = corpus.modules.get(path)!
     return { identity, leanText: readFileSync(join(REPO, "lean", identity.file), "utf8"), committed: readFileSync(join(REPO, "lean", identity.file.replace(/\.lean$/, ".sourcemap.json")), "utf8") }
@@ -219,8 +221,9 @@ describe("corpus source maps (50 modules)", () => {
       for (const r of golden.manifest.refused.filter(ofModule(m.path))) {
         if (!map.refused.some((x) => x.reporter === "front" && x.tsirId === r.decl && x.ts !== null)) missing.push(`refusal ${r.decl}`)
       }
-      for (const e of [...m.functions, ...m.constants]) {
-        expect(map.entries.find((x) => x.tsirId === e.id)?.ts).toEqual(e.span)
+      for (const e of [...m.functions, ...m.constants, ...m.types]) {
+        expect(e.span, e.id).toBeDefined()
+        expect(map.entries.find((x) => x.tsirId === e.id)?.ts, e.id).toEqual(e.span)
       }
     }
     expect(missing).toEqual([])
@@ -237,9 +240,11 @@ describe("corpus source maps (50 modules)", () => {
   // T-P0-32 (H-11 option A): permission-provenance#visit compares `seen` by
   // `name`, so visit (was TSL-E303) and permissionProvenance (was TSL-E217)
   // extract: +2 functions, 2 fewer front refusals.
-  // T-P0-31 (named instantiation of recursive generic interfaces): +1 type
-  // without a span, the synthesized `Role__str` of apps/iterative-role-names.ts.
-  it("totals: 117 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10), 6 constants, 155 types (69 spanned; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31), 75 front refusals, no translator refusals", () => {
-    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 117, constants: 6, types: 155, typesWithSpan: 69, typesWithoutSpan: 86, refusedFront: 75, refusedTranslator: 0 })
+  // T-P0-31 (named instantiation of recursive generic interfaces): +1 type,
+  // the synthesized `Role__str` of apps/iterative-role-names.ts.
+  // T-P0-27 (tsir/0.10 type declaration spans): every type is spanned, the 86
+  // synthesized ones at their first site in source order.
+  it("totals: 117 functions (2 of them fixtures/apps/spec-claims.ts, T-CLAIM-10; 6 the async fixtures/apps/volume-quote.ts, T-P5-05; 13 the JSON fixtures/apps/json-keys.ts, T-P5-06 and T-P5-10), 6 constants, 155 types (all spanned, T-P0-27; 3 the anonymous records of json-keys.ts, T-P5-10; 1 the instantiation Role__str of apps/iterative-role-names.ts, T-P0-31), 75 front refusals, no translator refusals", () => {
+    expect(summarize(modules.map((m) => built(m.path)))).toEqual({ functions: 117, constants: 6, types: 155, typesWithSpan: 155, typesWithoutSpan: 0, refusedFront: 75, refusedTranslator: 0 })
   })
 })

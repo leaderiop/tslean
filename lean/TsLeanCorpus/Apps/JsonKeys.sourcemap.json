@@ -4,24 +4,42 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.JsonKeys.Record_Record102ActorAtNoteReviewerᵤ002D365621ec807f",
       "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 18,
+        "end": 2965,
+        "file": "apps/json-keys.ts",
+        "line": 48,
+        "start": 2869
+      },
       "tsirId": "t:apps/json-keys.ts#Record102ActorAtNoteReviewer-365621ec807f"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.JsonKeys.Record_RecordLabelScoreᵤ002D167c032cb223",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 18,
+        "end": 3219,
+        "file": "apps/json-keys.ts",
+        "line": 52,
+        "start": 3146
+      },
       "tsirId": "t:apps/json-keys.ts#RecordLabelScore-167c032cb223"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.JsonKeys.Record_RecordXYᵤ002D5b5a22a736cd",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 75,
+        "end": 2322,
+        "file": "apps/json-keys.ts",
+        "line": 40,
+        "start": 2314
+      },
       "tsirId": "t:apps/json-keys.ts#RecordXY-5b5a22a736cd"
     },
     {

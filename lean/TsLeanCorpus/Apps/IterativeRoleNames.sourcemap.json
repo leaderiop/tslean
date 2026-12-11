@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Permission",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 3555,
@@ -18,8 +18,14 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.IterativeRoleNames.Record_Role__str",
       "leanLine": 12,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 5010,
+        "file": "apps/iterative-role-names.ts",
+        "line": 88,
+        "start": 4992
+      },
       "tsirId": "t:apps/iterative-role-names.ts#Role__str"
     }
   ],

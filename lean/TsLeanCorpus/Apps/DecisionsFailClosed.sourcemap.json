@@ -4,8 +4,14 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.DecisionsFailClosed.Enum_EnumAllowDeny",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 936,
+        "file": "apps/decisions-fail-closed.ts",
+        "line": 19,
+        "start": 897
+      },
       "tsirId": "t:apps/decisions-fail-closed.ts#EnumAllowDeny"
     },
     {

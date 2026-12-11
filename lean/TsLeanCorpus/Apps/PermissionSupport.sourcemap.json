@@ -4,8 +4,14 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PermissionSupport.Record_RecordActionResourceᵤ002Dde241a875725",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 3,
+        "end": 939,
+        "file": "apps/permission-support.ts",
+        "line": 25,
+        "start": 935
+      },
       "tsirId": "t:apps/permission-support.ts#RecordActionResource-de241a875725"
     }
   ],

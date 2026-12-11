@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_Charge",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 749,
@@ -18,7 +18,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_GatewayResult",
       "leanLine": 17,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1061,
@@ -32,7 +32,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_GatewayService",
       "leanLine": 19,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1403,
@@ -46,7 +46,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentOutcome",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 941,
@@ -60,7 +60,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_PaymentState",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 825,
@@ -74,8 +74,14 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PaymentPort.Record_ServicesGatewayᵤ002D2f4efb4dc8c1",
       "leanLine": 21,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 1994,
+        "file": "apps/payment-port.ts",
+        "line": 63,
+        "start": 1986
+      },
       "tsirId": "t:apps/payment-port.ts#ServicesGateway-2f4efb4dc8c1"
     },
     {

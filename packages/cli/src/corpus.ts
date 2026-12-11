@@ -97,9 +97,9 @@ export function tsirGoldenFiles(
   const refused = result.outcomes
     .filter((o) => o.status === "refused" && inScope(o.decl))
     .map((o) => ({ decl: o.decl, codes: o.codes.map((c) => String(c)), span: o.span }))
-  // Type-only declarations carry the only span a named type has (TSIR type
-  // declarations are span-less); the source maps (T-P2-08) resolve named
-  // types through it. Synthesized types have no source statement and are absent.
+  // The statement spans of the type-only declarations (named types and type
+  // aliases): TSL-C3 counts them (`tsl-c3.ts`). The source maps read a type's
+  // span from its TSIR declaration (tsir/0.10, T-P0-27), not from here.
   const typeSpans = result.outcomes
     .filter((o) => o.status === "typeOnly" && o.span !== undefined && inScope(o.decl))
     .map((o) => ({ decl: o.decl, span: o.span! }))
@@ -158,7 +158,7 @@ export function readTsirGoldens(dir: string): { readonly manifest: GoldenManifes
  * (`buildSourceMap`); {@link leanCorpusTranslation} also returns the
  * `Translation`, for a caller that reads module identities or outcomes. */
 export function leanCorpusTranslation(
-  manifest: Pick<GoldenManifest, "refused" | "typeSpans">,
+  manifest: Pick<GoldenManifest, "refused">,
   decoded: readonly TsirModule[],
   options: { readonly reverse?: boolean; readonly prefix?: string; readonly root: string },
 ): { readonly files: Readonly<Record<string, string>>; readonly translation: Translation } {
@@ -176,15 +176,12 @@ export function leanCorpusTranslation(
   const files: Record<string, string> = { ...translation.files }
   for (const mod of covered) {
     const identity = translation.modules.get(mod.path)!
-    // Functions and constants carry their TSIR span on their outcome; type
-    // declarations carry none, the manifest's statement spans locate the named
-    // ones. Refused declarations come from the same manifest.
+    // Every emitted or translator-refused declaration carries its TSIR span on
+    // its outcome (a type's since tsir/0.10, T-P0-27); the front end's refusals
+    // come from the manifest.
     const ofModule = (row: { readonly decl: string }): boolean => idModule(row.decl) === mod.path
     files[identity.file.replace(/\.lean$/, ".sourcemap.json")] = renderSourceMap(
-      buildSourceMap(translation, mod.path, {
-        refused: manifest.refused.filter(ofModule),
-        typeSpans: manifest.typeSpans.filter(ofModule),
-      }),
+      buildSourceMap(translation, mod.path, { refused: manifest.refused.filter(ofModule) }),
     )
   }
   return { files, translation }

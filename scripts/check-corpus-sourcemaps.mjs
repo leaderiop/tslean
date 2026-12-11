@@ -9,6 +9,8 @@
 // constant and type is an entry (or a translator refusal), each front-end
 // refusal is in `refused`. That second half is an oracle independent of the
 // map builder, so a builder that silently dropped a declaration fails here.
+// Every function, constant and type entry carries exactly its TSIR span: a type
+// too (tsir/0.10, T-P0-27), so a type entry without a span is a problem.
 //
 // Byte-identity of the maps with a fresh translation is `gen-corpus-lean.mjs
 // --check` (step 74). Writes nothing.
@@ -24,6 +26,9 @@ const GOLDEN_DIR = "fixtures/golden/tsir"
 const LEAN_DIR = "lean"
 const CORPUS_ROOT = "TsLeanCorpus"
 const CORPUS_DIR = `${LEAN_DIR}/${CORPUS_ROOT}`
+
+/** A span's JSON with sorted keys: the committed map and the TSIR golden spell one span with their own key order. */
+const canonical = (span) => (span === undefined || span === null ? String(span) : JSON.stringify(Object.keys(span).sort().map((k) => [k, span[k]])))
 
 export function checkCorpusSourceMaps() {
   const problems = []
@@ -80,9 +85,11 @@ export function checkCorpusSourceMaps() {
     for (const e of map.entries) {
       if (!need.some(([id]) => id === e.tsirId)) problems.push(`${mod.path}: map entry ${e.tsirId} is not a TSIR declaration`)
     }
-    for (const f of [...mod.functions, ...mod.constants]) {
+    for (const f of [...mod.functions, ...mod.constants, ...mod.types]) {
       const entry = map.entries.find((e) => e.tsirId === f.id)
-      if (entry !== undefined && JSON.stringify(entry.ts) !== JSON.stringify(f.span)) problems.push(`${mod.path}: ${f.id} span differs from its TSIR span`)
+      if (entry === undefined) continue
+      if (entry.ts === null) problems.push(`${mod.path}: ${f.id} has no span`)
+      else if (canonical(entry.ts) !== canonical(f.span)) problems.push(`${mod.path}: ${f.id} span differs from its TSIR span`)
     }
     for (const r of manifest.refused.filter((row) => idModule(row.decl) === mod.path)) {
       if (!map.refused.some((m) => m.reporter === "front" && m.tsirId === r.decl)) problems.push(`${mod.path}: front refusal ${r.decl} is missing from the map`)
@@ -103,7 +110,7 @@ if (process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].sp
   const t = summarize(maps)
   console.log(
     `check-corpus-sourcemaps: ${maps.length} modules round-trip: ${t.functions} functions + ${t.constants} constants spanned from TSIR; ` +
-      `${t.types} types (${t.typesWithSpan} with a statement span, ${t.typesWithoutSpan} synthesized without one); ` +
+      `${t.types} types (${t.typesWithSpan} spanned from TSIR, ${t.typesWithoutSpan} synthesized without one); ` +
       `${t.refusedFront} front-end refusals and ${t.refusedTranslator} translator refusals reported`,
   )
 }

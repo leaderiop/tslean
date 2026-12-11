@@ -18,23 +18,35 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumActedNotActedUnknown",
       "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1501,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 32,
+        "start": 1441
+      },
       "tsirId": "t:apps/evaluator-kernels.ts#EnumActedNotActedUnknown"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Enum_EnumDenyPermit",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1227,
+        "file": "apps/evaluator-kernels.ts",
+        "line": 25,
+        "start": 1188
+      },
       "tsirId": "t:apps/evaluator-kernels.ts#EnumDenyPermit"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.EvaluatorKernels.Record_ErrorCode",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 3088,

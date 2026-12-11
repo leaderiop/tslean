@@ -10,13 +10,13 @@ import type { Translation } from "./translation.ts"
  * refused by the translator) is reported in `refused`, never silently absent.
  *
  * Where the TS span comes from (never recomputed, PITFALL of the task):
- *  - functions and constants: the TSIR node's own `span` (UTF-16 offsets);
- *  - named types: the span of the top-level statement the front end reported
- *    for the declaration (`typeSpans`, from the golden manifest). TSIR type
- *    declarations carry NO span, and the ones the type mapper synthesizes
- *    (inline object types, literal unions) have no statement of their own:
- *    their entry has `ts: null`, `spanSource: null`. That is a recorded gap of
- *    the TSIR contract, counted by `summarize`, not a decision of this module;
+ *  - functions, constants and types: the TSIR declaration's own `span` (UTF-16
+ *    offsets), carried on its outcome (`spanSource: "tsir"`). A type's is the
+ *    top-level statement of a named type and, for a type the type mapper
+ *    synthesizes (an inline object type, a literal union), the earliest site the
+ *    front end synthesized it at (`tsir/0.10`, T-P0-27). A type whose TSIR has no
+ *    span (a document of an older spelling) has `ts: null`, `spanSource: null`,
+ *    counted by `summarize`;
  *  - refused declarations: the top-level statement span from the front end's
  *    census outcome (`span` of the golden manifest's `refused` rows).
  *
@@ -26,7 +26,8 @@ import type { Translation } from "./translation.ts"
 
 export const SOURCE_MAP_VERSION = "tsl-map/1" as const
 
-export type SpanSource = "tsir" | "statement"
+/** Where an entry's span comes from: the TSIR declaration's own `span` (every kind, since T-P0-27). */
+export type SpanSource = "tsir"
 
 export interface SourceMapEntry {
   /** Fully qualified Lean name, `TsLeanCorpus.<Module>.<name>`. */
@@ -63,18 +64,11 @@ export interface FrontRefusal {
   readonly span?: SourceSpan | undefined
 }
 
-export interface TypeStatementSpan {
-  readonly decl: string
-  readonly span: SourceSpan
-}
-
-/** What the translation does not hold about a module: what only the front end knows, the refusals it reported and the
- * statement spans of its named types (a function's or constant's TSIR span is on its outcome). */
+/** What the translation does not hold about a module: the refusals the front end reported (every emitted or
+ * translator-refused declaration's TSIR span is on its outcome). */
 export interface FrontFacts {
   /** Manifest rows of this module (front-end refusals). */
   readonly refused: ReadonlyArray<FrontRefusal>
-  /** Statement spans of the module's named type declarations. */
-  readonly typeSpans: ReadonlyArray<TypeStatementSpan>
 }
 
 function bug(message: string): never {
@@ -84,27 +78,25 @@ function bug(message: string): never {
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /** The tsl-map/1 map of one module of `t`, from its outcomes: an emitted declaration is an entry at its `leanLine`
- * with its `lean` name, a refused one is a translator refusal at its `leanLine` with its code and detail; the spans
- * (the outcome's TSIR span for a function or constant, the statement span in `front` for a type) and the front end's
- * refusals come from `front`. Nothing is read back from the Lean text. Throws (internal error) when `module` is not a
+ * with its `lean` name, a refused one is a translator refusal at its `leanLine` with its code and detail; the spans are
+ * the outcomes' TSIR spans (a type's may be absent), and the front end's refusals come from `front`. Nothing is read back from the Lean text. Throws (internal error) when `module` is not a
  * module of `t` (a refused project has none), when a function or constant outcome has no span, or when two declarations
  * map to one Lean name. */
 export function buildSourceMap(t: Translation, module: string, front: FrontFacts): ModuleSourceMap {
   if (!t.modules.has(module)) bug(`source map: module ${module} is not a module of the translation`)
-  const typeSpanById = new Map(front.typeSpans.map((s) => [s.decl, s.span]))
   const entries: SourceMapEntry[] = []
   const refused: RefusedEntry[] = []
   const seen = new Set<string>()
   for (const outcome of t.declarations.values()) {
     if (outcome.module !== module) continue
-    const ts = outcome.kind === "type" ? (typeSpanById.get(outcome.id) ?? null) : (outcome.span ?? bug(`source map: ${outcome.kind} ${outcome.id} has no TSIR span on its outcome`))
+    const ts = outcome.span ?? (outcome.kind === "type" ? null : bug(`source map: ${outcome.kind} ${outcome.id} has no TSIR span on its outcome`))
     if (outcome.status === "refused") {
       refused.push({ tsirId: outcome.id, reporter: "translator", codes: [outcome.code], ts, message: outcome.detail, leanLine: outcome.leanLine })
       continue
     }
     if (seen.has(outcome.lean)) bug(`source map: two declarations map to the Lean name \`${outcome.lean}\``)
     seen.add(outcome.lean)
-    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, leanLine: outcome.leanLine, ts, spanSource: ts === null ? null : outcome.kind === "type" ? "statement" : "tsir" })
+    entries.push({ lean: outcome.lean, kind: outcome.kind, tsirId: outcome.id, leanLine: outcome.leanLine, ts, spanSource: ts === null ? null : "tsir" })
   }
   entries.sort((a, b) => (a.lean < b.lean ? -1 : a.lean > b.lean ? 1 : 0))
   for (const f of front.refused) {
@@ -124,7 +116,7 @@ export function renderSourceMap(map: ModuleSourceMap): string {
 }
 
 /** Forward lookup: the TS span of a Lean declaration (`null` when the name is
- * not in the map, or the declaration is a span-less synthesized type). */
+ * not in the map, or the declaration is a type whose TSIR carries no span). */
 export function leanToTs(map: ModuleSourceMap, lean: string): SourceSpan | null {
   return map.entries.find((e) => e.lean === lean)?.ts ?? null
 }
@@ -191,6 +183,12 @@ export function positionOf(text: string, offset: number): { line: number; column
   return { line, column: offset - lineStart + 1 }
 }
 
+/** Whether `source` declares a type named `name` (an interface, type alias, enum or class declaration): the types whose
+ * span is their own statement. Any other type of a map is one the front end synthesized. */
+function declaresType(source: string, name: string): boolean {
+  return new RegExp(`(?<![\\w$.])(?:interface|type|enum|class)\\s+${escapeRegExp(name)}(?![\\w$])`).test(source)
+}
+
 export interface RoundTripEnv {
   /** The Lean module name of the map's module (`ModuleOutcome.lean`): the namespace its entries live under. */
   readonly prefix: string
@@ -204,7 +202,8 @@ export interface RoundTripEnv {
  * Returns the problems (empty = the map round-trips):
  *  - every entry's Lean declaration exists at `leanLine` (and only once);
  *  - every span lies inside its source file, its line/column agree with the
- *    UTF-16 offsets, and its text names the declaration's TS identifier;
+ *    UTF-16 offsets, and its text names the declaration's TS identifier (a type
+ *    the source does not declare by name is synthesized, and is exempt);
  *  - forward and reverse lookups agree for every spanned entry;
  *  - every translator refusal's Lean line holds its code;
  *  - every refused entry has a code, and a span unless it is a translator
@@ -246,9 +245,12 @@ export function verifySourceMap(map: ModuleSourceMap, env: RoundTripEnv): string
     // A function bound as `const f = (..) => ..` has the ARROW's span (TSIR
     // records the function node), so the identifier sits before the span on
     // its first line: accept the span's text extended back to that line start.
+    // A type the source does not declare by its name is synthesized: its span is
+    // a site where the front end synthesized it, which never spells that name.
     const lineStart = source.lastIndexOf("\n", ts.start - 1) + 1
     const text = source.slice(lineStart, ts.end)
-    if (!new RegExp(`(?<![\\w$])${escapeRegExp(tsName)}(?![\\w$])`).test(text)) problems.push(`${entry.lean}: span text does not mention \`${tsName}\``)
+    const named = entry.kind !== "type" || declaresType(source, tsName)
+    if (named && !new RegExp(`(?<![\\w$])${escapeRegExp(tsName)}(?![\\w$])`).test(text)) problems.push(`${entry.lean}: span text does not mention \`${tsName}\``)
     if (leanToTs(map, entry.lean) !== ts) problems.push(`${entry.lean}: forward lookup disagrees`)
     const back = tsToLean(map, ts.file, ts.start)
     const contained = back?.ts !== undefined && back.ts !== null && back.ts.start >= ts.start && back.ts.end <= ts.end

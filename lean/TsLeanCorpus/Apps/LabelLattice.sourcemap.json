@@ -4,15 +4,21 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.LabelLattice.Enum_EnumDominatedByDominatesEqualIncomparable",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1274,
+        "file": "apps/label-lattice.ts",
+        "line": 29,
+        "start": 1192
+      },
       "tsirId": "t:apps/label-lattice.ts#EnumDominatedByDominatesEqualIncomparable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.LabelLattice.Record_SecLabel",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 925,

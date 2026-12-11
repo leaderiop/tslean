@@ -4,55 +4,91 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumAllOfHasRoleNotRules",
       "leanLine": 49,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 7,
+        "end": 2517,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 49,
+        "start": 2511
+      },
       "tsirId": "t:apps/rule-policy-mutual.ts#EnumAllOfHasRoleNotRules"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Enum_EnumDenyPermit",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1322,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 22,
+        "start": 1280
+      },
       "tsirId": "t:apps/rule-policy-mutual.ts#EnumDenyPermit"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyAllOf",
       "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 1613,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 32,
+        "start": 1545
+      },
       "tsirId": "t:apps/rule-policy-mutual.ts#PolicyAllOf"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyHasRole",
       "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 1486,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 30,
+        "start": 1435
+      },
       "tsirId": "t:apps/rule-policy-mutual.ts#PolicyHasRole"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyNot",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 1540,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 31,
+        "start": 1491
+      },
       "tsirId": "t:apps/rule-policy-mutual.ts#PolicyNot"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_PolicyRules",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 5,
+        "end": 1681,
+        "file": "apps/rule-policy-mutual.ts",
+        "line": 33,
+        "start": 1618
+      },
       "tsirId": "t:apps/rule-policy-mutual.ts#PolicyRules"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Record_Rule",
       "leanLine": 27,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1408,
@@ -66,7 +102,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.RulePolicyMutual.Union_Policy",
       "leanLine": 22,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1681,

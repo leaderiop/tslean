@@ -4,15 +4,21 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Enum_EnumAnyResource",
       "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1031,
+        "file": "apps/policy-history-options.ts",
+        "line": 20,
+        "start": 937
+      },
       "tsirId": "t:apps/policy-history-options.ts#EnumAnyResource"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_FieldOptions",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 935,
@@ -26,7 +32,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryOptions",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1031,
@@ -40,7 +46,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_HistoryPolicy",
       "leanLine": 17,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1183,
@@ -54,16 +60,28 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_RecordFieldsᵤ002Df15a707a244b",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 1304,
+        "file": "apps/policy-history-options.ts",
+        "line": 32,
+        "start": 1294
+      },
       "tsirId": "t:apps/policy-history-options.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyHistoryOptions.Record_Record_tagEventFieldsScopeᵤ002Def5e1012eff0",
       "leanLine": 21,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 97,
+        "end": 1506,
+        "file": "apps/policy-history-options.ts",
+        "line": 34,
+        "start": 1402
+      },
       "tsirId": "t:apps/policy-history-options.ts#Record_tagEventFieldsScope-ef5e1012eff0"
     },
     {

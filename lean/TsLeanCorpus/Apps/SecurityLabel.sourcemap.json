@@ -4,23 +4,35 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.Enum_EnumDominatedByDominatesEqualIncomparable",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 1,
+        "end": 1415,
+        "file": "apps/security-label.ts",
+        "line": 28,
+        "start": 1333
+      },
       "tsirId": "t:apps/security-label.ts#EnumDominatedByDominatesEqualIncomparable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.Enum_EnumDominatedByDominatesIncomparable",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 34,
+        "end": 2173,
+        "file": "apps/security-label.ts",
+        "line": 51,
+        "start": 2165
+      },
       "tsirId": "t:apps/security-label.ts#EnumDominatedByDominatesIncomparable"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.SecurityLabel.Record_SecurityLabel",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1331,

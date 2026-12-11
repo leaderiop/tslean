@@ -223,7 +223,7 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
     const empty = (path: string): TsirModule => ({ path, types: [], functions: [], constants: [], externals: [], assumptions: [] }) as unknown as TsirModule
     let refused: unknown
     try {
-      leanCorpusFiles({ refused: [], typeSpans: [] }, ["lib/tsLean/jsNum.ts", "tsLeanProject/x.ts", "apps/ok.ts"].map(empty), { prefix: "", root: "TsLeanProject" })
+      leanCorpusFiles({ refused: [] }, ["lib/tsLean/jsNum.ts", "tsLeanProject/x.ts", "apps/ok.ts"].map(empty), { prefix: "", root: "TsLeanProject" })
     } catch (error) {
       refused = error
     }
@@ -241,7 +241,7 @@ describe("ts-lean verify --project: references across modules (T-P2-55)", () => 
     const modules = [mod("apps/ca.ts", [record("apps/ca.ts", "P", "t:apps/cb.ts#Q")]), mod("apps/cb.ts", [record("apps/cb.ts", "Q", "t:apps/ca.ts#P")])]
     let refused: unknown
     try {
-      leanCorpusFiles({ refused: [], typeSpans: [] }, modules, { root: "TsLeanCorpus" })
+      leanCorpusFiles({ refused: [] }, modules, { root: "TsLeanCorpus" })
     } catch (error) {
       refused = error
     }

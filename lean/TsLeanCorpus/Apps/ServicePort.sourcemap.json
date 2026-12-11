@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_AuditService",
       "leanLine": 15,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1061,
@@ -18,7 +18,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_DatabaseService",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 906,
@@ -32,31 +32,49 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesAuditDatabaseᵤ002D5ba0254e660d",
       "leanLine": 17,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 1568,
+        "file": "apps/service-port.ts",
+        "line": 44,
+        "start": 1560
+      },
       "tsirId": "t:apps/service-port.ts#ServicesAuditDatabase-5ba0254e660d"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesAuditᵤ002D5e9d267232aa",
       "leanLine": 21,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 26,
+        "end": 1870,
+        "file": "apps/service-port.ts",
+        "line": 53,
+        "start": 1865
+      },
       "tsirId": "t:apps/service-port.ts#ServicesAudit-5e9d267232aa"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_ServicesDatabaseᵤ002Dbb36a52372b5",
       "leanLine": 19,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 23,
+        "end": 1714,
+        "file": "apps/service-port.ts",
+        "line": 48,
+        "start": 1706
+      },
       "tsirId": "t:apps/service-port.ts#ServicesDatabase-bb36a52372b5"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.ServicePort.Record_User",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 778,

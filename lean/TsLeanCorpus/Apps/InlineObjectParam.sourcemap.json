@@ -4,16 +4,28 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.InlineObjectParam.Record_RecordCountIdᵤ002D0627b86fe527",
       "leanLine": 11,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 1365,
+        "file": "apps/inline-object-param.ts",
+        "line": 26,
+        "start": 1356
+      },
       "tsirId": "t:apps/inline-object-param.ts#RecordCountId-0627b86fe527"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.InlineObjectParam.Record_RecordLabelᵤ002Dc9d2fa5039c9",
       "leanLine": 13,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 14,
+        "end": 1472,
+        "file": "apps/inline-object-param.ts",
+        "line": 28,
+        "start": 1462
+      },
       "tsirId": "t:apps/inline-object-param.ts#RecordLabel-c9d2fa5039c9"
     },
     {

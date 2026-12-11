@@ -4,7 +4,7 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_FieldOptions",
       "leanLine": 11,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 886,
@@ -18,15 +18,21 @@
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_RecordFieldsᵤ002Df15a707a244b",
       "leanLine": 15,
-      "spanSource": null,
-      "ts": null,
+      "spanSource": "tsir",
+      "ts": {
+        "column": 31,
+        "end": 1443,
+        "file": "apps/policy-field-options.ts",
+        "line": 32,
+        "start": 1433
+      },
       "tsirId": "t:apps/policy-field-options.ts#RecordFields-f15a707a244b"
     },
     {
       "kind": "type",
       "lean": "TsLeanCorpus.Apps.PolicyFieldOptions.Record_RolePolicy",
       "leanLine": 13,
-      "spanSource": "statement",
+      "spanSource": "tsir",
       "ts": {
         "column": 1,
         "end": 1322,
