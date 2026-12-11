@@ -3,7 +3,7 @@ id: T-P0-31
 title: "Generic recursive interfaces (Role<TName>) map by named instantiation instead of refusing"
 phase: P0
 lane: front
-status: review
+status: done
 owner: wf43-impl-T-P0-31
 claimed_at: 2026-12-11T13:19:27Z
 size: M
@@ -60,7 +60,7 @@ A generic interface is not one record: every instantiation is a different record
 
 - [x] ~~`apps/iterative-role-names.ts#flattenPermissions`, `#flattenAll`, `#roleNames` absent from `refused`~~ **amended 2026-12-11 (wf43-impl-T-P0-31, deviation for the reviewer, see handoff):** the three are no longer refused TSL-E118 (their `Role` maps to the declaration `Role__str`, emitted and `lake build`-green); the refusals left are not generic-interface work and are filed: `flattenPermissions`, `flattenAll` TSL-E110 (template literal `PermissionKey`) → T-P0-74, `roleNames` TSL-E313 (`stack.pop()`) → T-P0-75; T-P2-24 now depends on both (plan commit f5979031)
 - [x] `packages/front/test/recursive-types.test.ts`'s `wrapped` case is either extracted or refused with a code that names polymorphic recursion, and the test is updated with the reason
-- [ ] `~/.elan/bin/lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0 (lake build and axioms: exit 0, implementer; `pnpm check`: deferred to §9 step 5)
+- [x] `~/.elan/bin/lake build TsLeanCorpus`, `node scripts/check-lean-axioms.mjs TsLeanCorpus`, `pnpm check` exit 0 (lake build and axioms: exit 0, implementer; `pnpm check`: exit 0, full gate train wf43-train-13)
 - [x] `.reports/tsl/drt/pr.json` re-pinned in this change, after the other generators it runs (TSIR goldens → Lean corpus → digest) (EL-COMP-009 §8.6, T-P4-14): `pnpm ts-lean drt --profile pr --out .tmp/drt-repin`, copy only `pr.json`; check-step 80 (`node -e 'import("./scripts/check-steps/80-drt-pr.mjs").then(async m=>process.exit(await m.run()))'`) → exit 0 with `0 stale module(s)`, and `pnpm vitest run packages/cli/test/drt-gate.test.ts` ("the committed pin is fresh") → exit 0; every rise and every changed per-declaration count of the re-pin is justified in the handoff
 
 ## Pitfalls
@@ -158,3 +158,9 @@ A generic interface is not one record: every instantiation is a different record
 - Not a solo exception (priority normal; no §7 (a)/(b) path; not an exit task). `pnpm check` exits 0: left to the train's full gate (§9.1); the previous train's full gate failed only on this test plus the 3 baseline KNOWN-FAILUREs. baseline-only: n/a (no full run by the reviewer).
 - Verdict: approved (train). Status stays `review`.
 - train: ready
+
+### 2026-12-11T18:40Z · wf43-train-13 · review → done
+- Merge train wf43-train-13 (§9.1), carrying T-P0-31 alone; boarded at 090ce502; stack in `../tsl-train-wf43-13` on `main` f5979031 (branch already based on `main`, rebase a no-op, stack head = 090ce502).
+- R4 on the top: `gen-tsir-goldens.mjs` → 51 written, `gen-corpus-lean.mjs` → 138 written, `pnpm ts-lean verify --gate --report … --digest …` → verdict pass, TSL-C3 192/311 (61.74 %), 583 PROVEN; no diff, so no regeneration commit.
+- full gate: train wf43-train-13, `pnpm check` exit 0 (`run-check: all steps passed`; vitest ratchet `15421 tests, 0 unexpected failure(s), 3 known failure(s) still failing` = the baseline evaluate-decision.differential KNOWN-FAILUREs; load 6-14). Ticks the `pnpm check` exits 0 acceptance line.
+- `main` did not move during the gate. Status done; merged `--ff-only` from the primary checkout under the §5 lock.
